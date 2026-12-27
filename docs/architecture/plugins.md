@@ -34,6 +34,7 @@ It has no UI of its own, cannot call Cove's operations, does not run on nodes, a
 A **plugin library** is a folder or public repository with `cove-library.json` (`{ "schema": 1, "name": "…" }`) and one folder per plugin under `plugins/`. A repository or folder with `cove-plugin.json` at its root is a **single plugin**.
 
 - **From a repository**: the hub asks `<address>.git/info/refs` for the default branch's commit and downloads that commit's archive. It needs no git. This works with GitHub, GitLab and Forgejo sites (Codeberg); Gitee serves no archive without signing in. Only `https`, only public repositories, at most 50 MB.
+- **From a private repository**: the hub holds no git credentials. When it cannot read an address, `cove plugin install` clones it with git and the sign-in of the device it runs on, then goes on as with a folder. Addresses git alone knows (`git@host:path`, `ssh://`) are cloned at once. The hub sees no newer version of such a plugin; the same command updates it.
 - **From a folder**: the desktop and `cove plugin install` pack it (without `.git`, `node_modules` and `.env`) and upload it like an attachment, at most 50 MB packed.
 - **Short name** (`Plugin.key`): by default the manifest's `id`. A second account of the same service gets another one, such as `lark-2`. It is part of the tools' names and never changes.
 - **Updates**: raising `version` on the default branch is all. The hub looks once a day, clients when they open the page. An update never installs itself.

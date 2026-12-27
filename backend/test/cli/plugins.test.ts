@@ -9,7 +9,7 @@ import type { JsonObject, JsonValue } from "@agent-bridge/protocol";
 import { CliSocketClient } from "../../src/cli/client.js";
 import type { CliAction } from "../../src/cli/index.js";
 import { parseCliArgs } from "../../src/cli/index.js";
-import { installPlugin, newPlugin } from "../../src/cli/plugins.js";
+import { type GitHere, installPlugin, newPlugin } from "../../src/cli/plugins.js";
 import type { CliCaller } from "../../src/cli/wait.js";
 import { CliSocketServer } from "../../src/node/cli-socket/server.js";
 import { callTimeoutMs } from "../../src/ops/index.js";
@@ -48,7 +48,8 @@ const meta = expect.anything();
 
 describe("cove plugin arguments", () => {
   test("tells a repository from a folder", () => {
-    for (const url of ["https://example.com/a/b.git", "github.com/owner/plugins"]) expect(parse("plugin", "install", url)).toMatchObject({ kind: "plugin_install", from: { url } });
+    for (const url of ["https://example.com/a/b.git", "github.com/owner/plugins", "git@github.com:owner/plugins.git", "ssh://git@github.com/owner/plugins"])
+      expect(parse("plugin", "install", url)).toMatchObject({ kind: "plugin_install", from: { url } });
     for (const path of ["plugins", "./github.com/owner", "../x", "my.plugins"]) expect(parse("plugin", "install", path)).toMatchObject({ from: { folder: `/here/${path}` } });
   });
 
@@ -126,6 +127,15 @@ describe("cove plugin install", () => {
   type Install = Extract<CliAction, { kind: "plugin_install" }>;
   const action = (given: Partial<Install>): Install => ({ kind: "plugin_install", from: { url: "https://example.com/a" }, requestId: "r1", meta: {} as never, ...given });
 
+  const noGit: GitHere = {
+    runner: {
+      exec: async () => {
+        throw new Error("no git here");
+      },
+    },
+    env: {},
+  };
+
   function hub(offers: readonly JsonValue[], present: readonly JsonValue[] = []) {
     const calls: { op: string; params: JsonObject; package?: string[] }[] = [];
     const replies: Record<string, (params: JsonObject) => JsonValue> = {
@@ -164,16 +174,65 @@ describe("cove plugin install", () => {
     for (const file of ["cove-plugin.json", "src/server.ts", "node_modules/x/index.js", ".git/config", ".env"]) writeFileSync(join(path, file), "{}");
     symlinkSync("/etc/hosts", join(path, "hosts"));
     const { calls, call } = hub([offer("mail")]);
-    expect(await installPlugin(action({ from: { folder: path } }), call)).toEqual({ ok: true, result: "installed" });
+    expect(await installPlugin(action({ from: { folder: path } }), call, noGit)).toEqual({ ok: true, result: "installed" });
     expect(calls[0]?.package).toEqual(["cove-plugin.json", "src/server.ts"]);
     expect(calls.at(-1)).toMatchObject({ op: "plugin/install", params: { request_id: "r1", source: { from: "package", package: "up_1" } } });
+  });
+
+  /** Git that clones one plugin's files, or fails. */
+  function git(stderr?: string) {
+    const runs: { args: readonly string[]; prompt: string | undefined; path: string | undefined }[] = [];
+    const exec: GitHere["runner"]["exec"] = async (_, args, options) => {
+      runs.push({ args: args.slice(0, -1), prompt: options?.env?.GIT_TERMINAL_PROMPT, path: options?.env?.PATH });
+      if (stderr !== undefined) return { exitCode: 128, stdout: "", stderr };
+      mkdirSync(join(args.at(-1) ?? "", ".git"), { recursive: true });
+      for (const file of ["cove-plugin.json", ".git/config"]) writeFileSync(join(args.at(-1) ?? "", file), "{}");
+      return { exitCode: 0, stdout: "", stderr: "" };
+    };
+    return { runs, here: { runner: { exec }, env: { PATH: "/bin" } } };
+  }
+
+  /** A hub that cannot read the repository. */
+  function blind(reason: string) {
+    const { calls, call } = hub([offer("mail")]);
+    const refusing: CliCaller = {
+      call: async (op, params, files) => (op === "plugin/library_add" ? { ok: false, error: { name: "library_unreachable", retryable: true, reason } } : call.call(op, params, files)),
+    };
+    return { calls, call: refusing };
+  }
+
+  test("clones what the hub cannot read with this device's git, and never waits for an answer to git", async () => {
+    const { calls, call } = blind("not_found");
+    for (const [url, cloned] of [
+      ["https://git.example/ada/private", "https://git.example/ada/private"],
+      ["git.example/ada/private", "https://git.example/ada/private"],
+      ["git@git.example:ada/private.git", "git@git.example:ada/private.git"],
+      ["ssh://git@git.example/ada/private", "ssh://git@git.example/ada/private"],
+    ] as const) {
+      const { runs, here } = git();
+      expect(await installPlugin(action({ from: { url } }), call, here)).toEqual({ ok: true, result: "installed" });
+      expect(runs).toEqual([{ args: ["clone", "--quiet", "--depth", "1", "--", cloned], prompt: "0", path: "/bin" }]);
+      expect(calls.at(-3)?.package).toEqual(["cove-plugin.json"]);
+      expect(calls.at(-1)).toMatchObject({ op: "plugin/install", params: { source: { from: "package", package: "up_1" } } });
+    }
+  });
+
+  test("says what git said, and does not clone when the hub's network is the trouble", async () => {
+    const failing = git("Cloning into 'x'...\nfatal: Authentication failed");
+    expect(await installPlugin(action({}), blind("not_found").call, failing.here)).toMatchObject({
+      ok: false,
+      error: { name: "library_unreachable", message: "git clone: fatal: Authentication failed" },
+    });
+    const unused = git();
+    expect(await installPlugin(action({}), blind("network").call, unused.here)).toMatchObject({ ok: false, error: { reason: "network" } });
+    expect(unused.runs).toEqual([]);
   });
 
   test("asks which one when a library has several", async () => {
     const offers = [offer("mail"), offer("chat")];
     const { calls, call } = hub(offers);
-    expect(await installPlugin(action({}), call)).toMatchObject({ ok: false, error: { message: "name one with --plugin: mail, chat" } });
-    expect(await installPlugin(action({ plugin: "chat" }), call)).toMatchObject({ ok: true });
+    expect(await installPlugin(action({}), call, noGit)).toMatchObject({ ok: false, error: { message: "name one with --plugin: mail, chat" } });
+    expect(await installPlugin(action({ plugin: "chat" }), call, noGit)).toMatchObject({ ok: true });
     expect(calls.at(-1)).toMatchObject({ op: "plugin/install", params: { source: { from: "library", library: "lib_1", path: "plugins/chat" } } });
   });
 
@@ -183,7 +242,7 @@ describe("cove plugin install", () => {
     const offers = [offer("mail")];
     const last = async (present: readonly JsonValue[], key?: string) => {
       const { calls, call } = hub(offers, present);
-      await installPlugin(action(key === undefined ? {} : { key }), call);
+      await installPlugin(action(key === undefined ? {} : { key }), call, noGit);
       return calls.at(-1);
     };
     expect(await last([first])).toMatchObject({ op: "plugin/upgrade", params: { plugin: "plg_1" } });

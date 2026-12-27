@@ -15,9 +15,9 @@ function parseNew(args: readonly string[], meta: CliGlobalMeta, opts: ParseCliOp
   return { kind: "plugin_new", folder: opts.resolveCwd(folder), ...(id !== undefined && { id }), ...(name !== undefined && { name }), meta };
 }
 
-/** An address has a scheme, or a host with a dot before its first slash; a folder that looks like one is written `./name`. */
+/** An address has a scheme, a user and a host (`git@host:path`), or a host with a dot before its first slash; a folder that looks like one is written `./name`. */
 function isAddress(source: string): boolean {
-  return /^[a-z][a-z0-9+.-]*:\/\//i.test(source) || /^[a-z0-9-]+(?:\.[a-z0-9-]+)+\/[^/]/i.test(source);
+  return /^(?:[a-z][a-z0-9+.-]*:\/\/|[\w.-]+@[\w.-]+:)/i.test(source) || /^[a-z0-9-]+(?:\.[a-z0-9-]+)+\/[^/]/i.test(source);
 }
 
 function parseInstall(args: readonly string[], meta: CliGlobalMeta, opts: ParseCliOptions): CliAction {

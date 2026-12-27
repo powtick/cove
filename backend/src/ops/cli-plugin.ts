@@ -17,7 +17,7 @@ export const PLUGIN_COMMANDS: readonly CommandGuide[] = [
   {
     usage: PLUGIN_INSTALL_USAGE,
     summary:
-      "Install a plugin on the hub from a folder on this device or a public repository. A plugin that is installed already is upgraded to the given version. With several plugins in the source, name one with --plugin. --as installs another account next to the first. Signing in is left to a person, in the App. The plugin runs on the hub as the hub's own user, so install only code you trust.",
+      "Install a plugin on the hub from a folder on this device or a repository. One the hub cannot read, such as a private one, is cloned with this device's own git sign-in. A plugin that is installed already is upgraded to the given version. With several plugins in the source, name one with --plugin. --as installs another account next to the first. Signing in is left to a person, in the App. The plugin runs on the hub as the hub's own user, so install only code you trust.",
     output: "The plugin and its state.",
     errors: ["invalid_params", ...PLUGIN_OPS["plugin/install"].errors],
   },

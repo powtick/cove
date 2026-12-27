@@ -101,7 +101,10 @@ export const ERROR_GUIDE = {
   once_done: ["The one-time task already ran.", "Create a new schedule or run the task explicitly when appropriate."],
   run_started: ["The execution already started.", "Interrupt it in its session instead."],
   device_not_usable: ["The selected device cannot run this task.", "Choose an eligible node from cove device ls."],
-  library_unreachable: ["The plugin library's repository could not be read.", "Check the address and that the repository is public. GitHub, GitLab and Forgejo sites work."],
+  library_unreachable: [
+    "The plugin library's repository could not be read.",
+    "Check the address. Public repositories on GitHub, GitLab and Forgejo sites work; cove plugin install also takes any that git on this device can clone.",
+  ],
   plugin_invalid: ["The plugin's files cannot be used.", "Correct the named field in cove-plugin.json, or the file the reason names, and try again."],
   plugin_failed: ["The plugin did not start.", "Read the reason and run cove plugin logs. On an upgrade the version before is still running."],
   plugin_not_running: ["The plugin cannot answer now.", "Check its state with cove plugin list. A person signs in or enables it in the App."],
