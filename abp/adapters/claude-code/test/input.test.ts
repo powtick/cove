@@ -120,7 +120,7 @@ describe("typing", () => {
   });
 
   test("a Windows attachment path matches its image marker and source line", () => {
-    const staged = "C:\\Users\\me\\.cove\\node\\staged\\s1\\abc.jpg";
+    const staged = "C:\\Users\\me\\.bridge\\node\\staged\\s1\\abc.jpg";
     const request: TextInputRequest = {
       input_id: "in-win",
       parts: [
