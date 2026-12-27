@@ -149,6 +149,53 @@ export const syncCases: CapabilityCase[] = [
 
   define({
     card: "protocol",
+    title: "the turns of a snapshot are at most half of max_frame_payload: fewer than tail_turns, or part of a newest one that is too large, and paging back brings the rest",
+    needs: ["deliver", "reply", "endTurn"],
+    run: async (ctx) => {
+      const { script } = ctx;
+      const max = 16 * 1024;
+      const world = ctx.world.another({ config: { max_frame_payload: max } });
+      const session = await script.start(world);
+      const answers = (n: number) => Array.from({ length: n }, (_, i) => `${String(i + 1).padStart(2, "0")} ${"x".repeat(600)}`);
+      const ask = async (text: string, replies: readonly string[]) => {
+        await script.deliver!(world, session, text);
+        for (const reply of replies) await script.reply!(world, session, reply);
+        await script.endTurn!(world, session);
+      };
+      /** Subscribes, checks the size, pages back to the first turn and gives each turn's answers. */
+      const read = async (name: string, texts: readonly string[]) => {
+        const client = await world.connect(name);
+        const { turns: held, items, interactions, has_more_before } = await client.subscribe(session);
+        const size = utf8Encode(JSON.stringify({ turns: held, items, interactions })).length;
+        check(size <= max / 2, `the turns of the snapshot within half a frame: ${size}`);
+        check(held.length > 0 && items.length > 0 && has_more_before, "it holds the newest turn and says there is more");
+        let pages = 0;
+        for (let at = client.snapshot(session); at.has_more_before; at = client.snapshot(session)) {
+          await client.call("session/history", { session, before: at.before!, epoch: at.cursor.epoch });
+          check(++pages < 50, "paging ends");
+        }
+        const whole = client.snapshot(session);
+        equal(userTexts(whole), texts, "every turn");
+        return whole.turns.map((t) => whole.items.filter((i) => i.turn === t.id && i.body.type === "agent_message").map((i) => (i.body as { text: string }).text));
+      };
+      // Eight turns of about 2.5 KB each: together more than a frame.
+      const texts = Array.from({ length: 8 }, (_, i) => `turn ${i + 1}`);
+      for (const text of texts) await ask(text, answers(3));
+      const many = await read("many", texts);
+      equal(
+        many,
+        texts.map(() => answers(3)),
+        "every answer of many turns, once, in order",
+      );
+      // Now the newest turn alone is larger than a frame.
+      await ask("a long one", answers(40));
+      const long = await read("long", [...texts, "a long one"]);
+      equal(long.at(-1), answers(40), "every answer of the long turn, once, in order");
+    },
+  }),
+
+  define({
+    card: "protocol",
     title: "session/history with a filter needs sync.filter@1: capability_missing",
     needs: ["deliver", "reply", "endTurn"],
     run: async (ctx) => {

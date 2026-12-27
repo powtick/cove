@@ -4855,6 +4855,7 @@ export class BridgeEngine {
       ...(sub.filter ? { filter: sub.filter } : {}),
       fold: pending.fold,
       ...(emptyBefore === undefined ? {} : { emptyBefore }),
+      maxBytes: Math.floor(this.#maxPayload / 2),
     });
     const channel = pending.terminal ? this.#attachChannel(client, s, true) : undefined;
     const info = channel === undefined ? undefined : this.#terminalInfo(s, channel);
