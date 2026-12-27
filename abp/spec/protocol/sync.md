@@ -74,7 +74,7 @@ An event of another epoch is never a duplicate, whatever its `seq`: a new epoch'
 `session/subscribe` starts receiving a session. Its parameters:
 
 - `after`: the cursor of the last event the client applied. Absent means "give me a snapshot".
-- `tail_turns`: how many recent turns the snapshot holds. Default the bridge's `tail_turns` (20).
+- `tail_turns`: how many recent turns the snapshot holds at most. Default the bridge's `tail_turns` (20).
 - `terminal`: also attach to the terminal plane ([terminal.md](terminal.md)). On a session without a terminal the result simply has no `terminal`.
 - `filter`: what to leave out (`sync.filter@1`, [below](#filters)).
 - `fold`: fold finished turns in the snapshot (`history.fold@1`, [below](#folding)).
@@ -118,7 +118,7 @@ A subscription without `after` never carries a `reset`. When `after` names anoth
 
 - `session`: the whole session object (state, capabilities, configuration, context, …), see [sessions.md](sessions.md#the-session-object).
 - `cursor`: the position the snapshot stands at. Events after it follow.
-- `turns`: the last `tail_turns` turns, oldest first. The newest turn is always last.
+- `turns`: the last `tail_turns` turns, oldest first. The newest turn is always last. Together with their items and interactions they are never larger than half of `max_frame_payload`: when they would be, the snapshot holds fewer turns, or only the newest items of a newest turn that is too large by itself, and `before` leads to the rest, as on a [history page](#history-pages).
 - `items`: the items of those turns, sorted by `pos`.
 - `interactions`: the interactions of those turns, **plus every interaction still waiting for an answer, wherever it is**. An open interaction is never outside the snapshot.
 - `inputs`: every pending input that is not over (`queued`, `sending`, `unknown` and retryable `failed`), whatever the paging ([input.md](input.md#pending-inputs)).

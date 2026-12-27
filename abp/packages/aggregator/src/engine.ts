@@ -2253,6 +2253,7 @@ export class AggregatorEngine {
       ...(sub.filter ? { filter: sub.filter } : {}),
       fold: read.fold,
       ...(emptyBefore === undefined ? {} : { emptyBefore }),
+      maxBytes: Math.floor(this.#maxPayload / 2),
     });
     sub.cursor = read.cursor;
     sub.overlaid = away;

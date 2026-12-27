@@ -10,6 +10,10 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ## [Unreleased]
 
+### Fixed
+
+- Opening a session whose latest turns are very long no longer cuts the connection, again and again. The newest part opens first and older turns load as you scroll up. This needs the hub of this version.
+
 ## [0.1.19] - 2026-12-28
 
 ### Added
