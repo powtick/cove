@@ -60,6 +60,11 @@ export function skillText(bytes: Uint8Array): string | undefined {
   return header !== undefined && /^description: *\S/m.test(header) ? text : undefined;
 }
 
+/** The one line of a skill that says when to use it. */
+export function skillUse(skill: string | undefined): string | undefined {
+  return skill && /^description: *(\S.*?) *$/m.exec(skill)?.[1]?.replace(/^(["'])(.*)\1$/, "$2");
+}
+
 const inFolder = (path: string) => path.replace(/^\.\//, "");
 
 async function readPlugin(archive: Archive, folder: string, path: string, hubVersion: string): Promise<Read> {

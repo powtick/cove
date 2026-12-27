@@ -72,7 +72,7 @@ The example uses every part once. Read `src/server.ts`, keep what you need and d
 ## Data and a skill
 
 - `start(context)` gets `data_dir`, a folder of the plugin's own that stays through updates and is in the hub's backups. The folder the plugin runs in is replaced by every update. An older hub gives none: throw an `Error` that says so when the plugin cannot do without. Write a file under a name with a leading dot (backups leave those out), then rename it, so that nobody catches half of it. Do not leave an open database there without a whole copy.
-- `"skill": "skill/SKILL.md"` gives every agent Cove starts the skill `cove-<plugin>`, at most 32 KB: when to reach for the tools, in what order, what good input looks like. Every session reads its `description`, so keep that to a sentence or two. Name the tools `<plugin>__<name>`, and `cove plugin call` for sessions without them.
+- `"skill": "skill/SKILL.md"` gives every agent Cove starts the skill `cove-<plugin>`, at most 32 KB: when to reach for the tools, in what order, what good input looks like. Every session reads its `description`: one line, at most 200 characters, that starts with when to use which tool. Name the tools `<plugin>__<name>`, and `cove plugin call` for sessions without them.
 
 ## Try it
 

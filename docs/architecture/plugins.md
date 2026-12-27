@@ -64,7 +64,7 @@ Agents do not connect to the hub themselves: its certificate is self-signed and 
 
 ### Skills
 
-A plugin that can work now and has a `skill` gives it to every session. `launch_params` carries the skills (`skills: { plugin, text }[]`), and before the agent starts the node writes each to `skills/cove-<short name>/SKILL.md` beside the agent's hooks, with its `name` set to the folder's and a marker line. The list is complete: a folder with that marker whose plugin is no longer in it is deleted. A folder without the marker is the person's and is left alone, and so are all of them when the hub sends no list. An agent started by hand finds the skills of the last start by Cove. Uninstalling the node's agent files takes them along.
+A plugin that can work now and has a `skill` gives it to every session. `launch_params` carries the skills (`skills: { plugin, text }[]`), and before the agent starts the node writes each to `skills/cove-<short name>/SKILL.md` beside the agent's hooks, with its `name` set to the folder's and a marker line. The list is complete: a folder with that marker whose plugin is no longer in it is deleted. A folder without the marker is the person's and is left alone, and so are all of them when the hub sends no list. An agent started by hand finds the skills of the last start by Cove. The `description` also opens the instructions of `cove mcp`: with many skills Codex names them without it, and of a server it shows only the first line of its instructions. Uninstalling the node's agent files takes them along.
 
 Hooks are not part of a plugin: they would run its code on every device.
 
