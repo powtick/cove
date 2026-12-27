@@ -683,6 +683,8 @@
     "remove": "Remove",
     "removeAsk": "Remove “{name}”?",
     "removeBody": "Its sign-in, settings and received events are deleted too",
+    "removeKeepsData": "Its sign-in, settings and received events are deleted too. The data it saved stays.",
+    "removeWithData": "Remove with Data",
     "checkUpdates": "Check for Updates",
     "openRepository": "Open Repository",
     "removeLibrary": "Remove Library",

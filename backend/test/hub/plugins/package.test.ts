@@ -4,7 +4,7 @@ import { gzipSync } from "node:zlib";
 
 import { openPackage } from "../../../src/hub/modules/plugins/libraries.js";
 import { archiveUrls, downloadCommit, headCommit, latestCommit, type RepositoryHttp, repositoryUrl } from "../../../src/hub/modules/plugins/repository.js";
-import { PLUGIN_ICON_MAX_BYTES } from "../../../src/shared/constants.js";
+import { PLUGIN_ICON_MAX_BYTES, PLUGIN_SKILL_MAX_BYTES } from "../../../src/shared/constants.js";
 import { tarParts } from "../../../src/shared/plugin-package.js";
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1]);
@@ -65,6 +65,15 @@ describe("a package", () => {
     big.set(PNG);
     const files = { "cove-plugin.json": { ...manifest, ...change }, "a.svg": "<svg/>", "big.png": big };
     expect(await content(files)).toMatchObject({ ok: false, error: "plugin_invalid", data: { field } });
+  });
+
+  test("has the skill it names, with a header that says when to use it", async () => {
+    const reading = (text: string | Uint8Array | undefined) => content({ "cove-plugin.json": { ...manifest, skill: "skill/SKILL.md" }, ...(text !== undefined && { "skill/SKILL.md": text }) });
+    expect(await reading("---\r\ndescription: When asked\r\n---\r\nDo it.")).toMatchObject({ offers: [{ manifest: { skill: "skill/SKILL.md" } }] });
+    const long = `---\ndescription: Long\n---\n${"x".repeat(PLUGIN_SKILL_MAX_BYTES)}`;
+    for (const text of [undefined, "Do it.", "---\nname: one\n---\nDo it.", new Uint8Array([0xff, 0xfe]), long]) {
+      expect(await reading(text)).toMatchObject({ ok: false, error: "plugin_invalid", data: { field: "skill" } });
+    }
   });
 
   test("one bad plugin does not take the library's others with it", async () => {

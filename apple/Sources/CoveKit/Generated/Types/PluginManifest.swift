@@ -17,6 +17,8 @@ public struct PluginManifest: Codable, Hashable, Sendable {
     /// The command, from the plugin's folder. `bun` is the one inside Cove.
     public var server: [String]
     public var runsOn: PluginManifest.RunsOn?
+    /// A `SKILL.md` in the plugin's folder: when and how agents use its tools.
+    public var skill: String?
     /// The addresses it uses, for people to read; Cove does not enforce them.
     public var hosts: [String]
     public var login: Bool
@@ -34,6 +36,7 @@ public struct PluginManifest: Codable, Hashable, Sendable {
         cove: String? = nil,
         server: [String],
         runsOn: PluginManifest.RunsOn? = nil,
+        skill: String? = nil,
         hosts: [String] = [],
         login: Bool = false,
         config: [PluginConfigField] = [],
@@ -49,6 +52,7 @@ public struct PluginManifest: Codable, Hashable, Sendable {
         self.cove = cove
         self.server = server
         self.runsOn = runsOn
+        self.skill = skill
         self.hosts = hosts
         self.login = login
         self.config = config
@@ -66,6 +70,7 @@ public struct PluginManifest: Codable, Hashable, Sendable {
         case cove
         case server
         case runsOn = "runs_on"
+        case skill
         case hosts
         case login
         case config
@@ -84,6 +89,7 @@ public struct PluginManifest: Codable, Hashable, Sendable {
         self.cove = try c.decodeIfPresent(String.self, forKey: .cove)
         self.server = try c.decode([String].self, forKey: .server)
         self.runsOn = try c.decodeIfPresent(PluginManifest.RunsOn.self, forKey: .runsOn)
+        self.skill = try c.decodeIfPresent(String.self, forKey: .skill)
         self.hosts = try c.decodeIfPresent([String].self, forKey: .hosts) ?? []
         self.login = try c.decodeIfPresent(Bool.self, forKey: .login) ?? false
         self.config = try c.decodeIfPresent([PluginConfigField].self, forKey: .config) ?? []
@@ -100,6 +106,9 @@ public struct PluginManifest: Codable, Hashable, Sendable {
         if self.server.count < 1 { throw schemaViolation("server must have at least 1 elements", at: c.codingPath + [CodingKeys.server]) }
         for e0 in self.server {
             if e0.utf16.count < 1 { throw schemaViolation("server elements must have at least 1 characters", at: c.codingPath + [CodingKeys.server]) }
+        }
+        if let v = self.skill {
+            if v.utf16.count < 1 { throw schemaViolation("skill must have at least 1 characters", at: c.codingPath + [CodingKeys.skill]) }
         }
         if self.hosts.count > 100 { throw schemaViolation("hosts must have at most 100 elements", at: c.codingPath + [CodingKeys.hosts]) }
         for e0 in self.hosts {
@@ -121,6 +130,7 @@ public struct PluginManifest: Codable, Hashable, Sendable {
         try c.encodeIfPresent(self.cove, forKey: .cove)
         try c.encode(self.server, forKey: .server)
         try c.encodeIfPresent(self.runsOn, forKey: .runsOn)
+        try c.encodeIfPresent(self.skill, forKey: .skill)
         try c.encode(self.hosts, forKey: .hosts)
         try c.encode(self.login, forKey: .login)
         try c.encode(self.config, forKey: .config)

@@ -167,9 +167,12 @@ extension AppCoordinator {
         domain.plugins.accept(result.plugin)
     }
 
-    /// Its sign-in, settings and events go with it.
-    public func removePlugin(_ plugin: String, in domain: DomainModel) async throws(PluginFailure) {
-        _ = try await pluginCall(CoveOps.pluginRemove, PluginRemoveParams(plugin: plugin), in: domain)
+    /// Its sign-in, settings and events go with it. What it saved for itself stays, unless `withData`.
+    public func removePlugin(_ plugin: String, withData: Bool = false, in domain: DomainModel)
+        async throws(PluginFailure)
+    {
+        let params = PluginRemoveParams(plugin: plugin, deleteData: withData ? true : nil)
+        _ = try await pluginCall(CoveOps.pluginRemove, params, in: domain)
         domain.plugins.apply(upserts: nil, removes: [plugin])
     }
 

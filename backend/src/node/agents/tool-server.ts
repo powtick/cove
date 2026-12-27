@@ -1,8 +1,9 @@
-// How the plugins' tools reach an agent Cove starts: as the MCP server `cove mcp` (docs/architecture/plugins.md §4).
+// How the plugins' tools and skills reach an agent Cove starts: the tools as the MCP server `cove mcp`
+// (docs/architecture/plugins.md §4).
 import { ABP_SESSION_ENV } from "@agent-bridge/adapter";
 import type { JsonObject } from "@agent-bridge/protocol";
 
-import { PLUGIN_TOOL_SERVER } from "../../ops/index.js";
+import { PLUGIN_TOOL_SERVER, type PluginSkill } from "../../ops/index.js";
 import { AGENT_TOOL_TIMEOUT_S, NODE_DIR_ENV } from "../../shared/constants.js";
 import type { AgentDescriptor } from "./catalog.js";
 
@@ -40,10 +41,23 @@ export interface ToolWiring {
   readonly nodeDir: string;
   /** Enters the server in the file, below the home directory, of an agent that has no argument for it. It reports its own failures. */
   readonly addToFile?: ((file: string, server: ToolServer) => Promise<void>) | undefined;
+  /** Has an agent know the skills of the domain's plugins, and no others of theirs. It reports its own failures. */
+  readonly syncSkills?: ((agent: string, skills: readonly PluginSkill[]) => Promise<void>) | undefined;
+}
+
+/** Gives an agent about to start what the domain's plugins have for it; the arguments it needs for that. */
+export async function pluginArgs(
+  given: { readonly tools?: true | undefined; readonly skills?: readonly PluginSkill[] | undefined },
+  agent: { readonly id: string; readonly tools: AgentDescriptor["tools"] },
+  session: string,
+  wiring: ToolWiring,
+): Promise<readonly string[]> {
+  if (given.skills) await wiring.syncSkills?.(agent.id, given.skills);
+  return given.tools ? toolArgs(agent.tools, session, wiring) : [];
 }
 
 /** Gives an agent the tools; the arguments it needs for them. */
-export async function toolArgs(tools: AgentDescriptor["tools"], session: string, { self, nodeDir, addToFile }: ToolWiring): Promise<readonly string[]> {
+async function toolArgs(tools: AgentDescriptor["tools"], session: string, { self, nodeDir, addToFile }: ToolWiring): Promise<readonly string[]> {
   if (tools === undefined || self === undefined) return [];
   if ("args" in tools) return tools.args(toolServer(self, nodeDir, session));
   await addToFile?.(tools.file, toolServer(self, nodeDir));

@@ -40,6 +40,8 @@ export function backupErrorName(error: unknown): BackupErrorName {
 export interface BackupTree {
   readonly from: string;
   readonly into: string;
+  /** Its files are written again under the same name: every backup copies all of them. */
+  readonly changing?: boolean;
 }
 
 export interface BackupSources {
@@ -47,7 +49,7 @@ export interface BackupSources {
   dumpDatabase(file: string): Promise<void>;
   /** Small non-secret files to write as they are (the config without the database password, the hub id, the certificate). */
   plainFiles(): Promise<Readonly<Record<string, Uint8Array>>>;
-  /** Immutable attachment trees, safe to hard-link from the live store or a previous backup. */
+  /** Trees of files; those not marked as changing are safe to hard-link from the live store or a previous backup. */
   trees(): readonly BackupTree[];
   /** What goes into the key bundle. */
   secrets(): Promise<Readonly<Record<string, Uint8Array>>>;
@@ -200,7 +202,7 @@ export class BackupService implements BackupStarter {
     for (const [rel, bytes] of Object.entries(await sources.plainFiles())) await target.writeFile(location, `${BACKUP_LAYOUT.data}/${rel}`, bytes);
     const trees: Record<string, string[]> = {};
     const links = migration ? "live" : previous ? { previous } : undefined;
-    for (const tree of sources.trees()) trees[tree.into] = await target.copyTree(location, tree.from, `${BACKUP_LAYOUT.data}/${tree.into}`, links);
+    for (const tree of sources.trees()) trees[tree.into] = await target.copyTree(location, tree.from, `${BACKUP_LAYOUT.data}/${tree.into}`, tree.changing ? "changing" : links);
     // Before setup there is no recovery key. Preserve the dump and attachments without exporting any secrets.
     const beforeSetup = migration?.hasDomain === false;
     if (!beforeSetup) {

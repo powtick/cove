@@ -278,7 +278,7 @@ export class HubApp {
         publisher: this.gateway.publisher,
         launches: this.launches,
         secretBox: this.#secretBox,
-        offersTools: () => this.plugins?.plugins.hasTools() ?? Promise.resolve(false),
+        pluginParams: () => this.plugins?.plugins.launchParams() ?? Promise.resolve({}),
         callCli: (principal, op, params, isOpen, requestId) => this.gateway.callCli(principal, op, params, isOpen, requestId),
         applyEffects: (effects) => this.gateway.applyEffects(effects),
         updateDeps: this.gateway.deps,

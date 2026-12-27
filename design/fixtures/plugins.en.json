@@ -407,7 +407,8 @@
       {
         "kind": "lark",
         "account": "Studio bot",
-        "state": "running"
+        "state": "running",
+        "has_data": true
       },
       {
         "kind": "sentry",

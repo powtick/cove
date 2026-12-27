@@ -28,14 +28,10 @@ The example uses every part once. Read `src/server.ts`, keep what you need and d
 
 ```json
 {
-  "schema": 1,
-  "id": "mail",
-  "name": "Mail",
+  "schema": 1, "id": "mail", "name": "Mail",
   "description": "New mail as events; search and send",
-  "icon": "icon.png",
-  "version": "0.1.0",
-  "cove": "0.1.18",
-  "server": ["bun", "src/server.ts"],
+  "icon": "icon.png", "version": "0.1.0", "cove": "0.1.18",
+  "server": ["bun", "src/server.ts"], "skill": "skill/SKILL.md",
   "hosts": ["api.mail.example"],
   "login": true,
   "config": [{ "key": "folders", "label": "Folders", "type": "list" }],
@@ -46,8 +42,7 @@ The example uses every part once. Read `src/server.ts`, keep what you need and d
 
 - `id`: at most 20 lower-case letters, digits and `-`. It is also the folder's name and stays the same for good.
 - `server`: `bun` is the one inside Cove. The hub's image has no Node.js, Python or shell tools to rely on.
-- `icon`: a square PNG, at most 64 KB.
-- `hosts`: every address the plugin talks to. The person sees them before installing.
+- `icon`: a square PNG, at most 64 KB. `hosts`: every address the plugin talks to. The person sees them before installing.
 - `config`: what the person chooses, of type `text`, `list`, `switch` or `select`. With `options()` in the program the App offers the service's own choices. A change restarts the plugin.
 - `version`: raise it for every update; the hub offers only a higher one. `cove`: the oldest hub it runs on, 0.1.18 at least.
 
@@ -72,7 +67,12 @@ The example uses every part once. Read `src/server.ts`, keep what you need and d
 - `description` tells an agent when to use the tool and what comes back. Name the units, the limits and where an id comes from.
 - `access` is `read` only when nothing changes at the service. Agents run reads side by side and repeat them after a timeout.
 - `input_schema`: a JSON Schema object with `required` and a description for each property. Cove checks the arguments before your code runs.
-- Return short text an agent can read, not a raw answer. Page long lists. Throw an `Error` that says what to do next. A call has 60 seconds.
+- Return short text an agent can read, not a raw answer. Page long lists. Throw an `Error` that says what to do next. A call has 60 seconds. The second argument says who calls: `session`, `device` (its name) and `repo` (`id`, `name`), each only when Cove knows it.
+
+## Data and a skill
+
+- `start(context)` gets `data_dir`, a folder of the plugin's own that stays through updates and is in the hub's backups. The folder the plugin runs in is replaced by every update. An older hub gives none: throw an `Error` that says so when the plugin cannot do without. Write a file under a name with a leading dot (backups leave those out), then rename it, so that nobody catches half of it. Do not leave an open database there without a whole copy.
+- `"skill": "skill/SKILL.md"` gives every agent Cove starts the skill `cove-<plugin>`, at most 32 KB: when to reach for the tools, in what order, what good input looks like. Every session reads its `description`, so keep that to a sentence or two. Name the tools `<plugin>__<name>`, and `cove plugin call` for sessions without them.
 
 ## Try it
 
@@ -93,7 +93,7 @@ cove plugin call mail search '{"text":"hi"}'
 ## Hand it over
 
 - Keep the plugin complete by itself: no file outside its folder. Packages go into `package.json` with `bun.lock` committed; their install scripts do not run.
-- Push the library to a public repository's default branch. In the App: Plugins, Add, Remote repository. For an update raise `version` and push.
+- Push the library to a public repository's default branch. In the App: Plugins, Add, Remote repository. For an update raise `version` and push. From a private repository, `cove plugin install <address> --plugin <id>` clones with the device's own git sign-in; the same command later updates.
 - A plugin runs on the hub as the hub's own user, without isolation. Say in its README what it reads, writes and connects to.
 - Tell the person what you tried against the real service and what you did not.
 

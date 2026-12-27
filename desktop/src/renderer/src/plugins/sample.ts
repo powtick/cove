@@ -12,6 +12,7 @@ interface Kept {
   readonly manifest: PluginManifest;
   readonly settings: PluginSettings;
   readonly events: readonly PluginEvent[];
+  readonly has_data?: boolean;
 }
 
 interface Sample {
@@ -20,7 +21,7 @@ interface Sample {
   readonly libraries: Readonly<Record<string, readonly PluginLibrary[]>>;
 }
 
-type Installed = { kind: string; account: string; state: string; settings?: PluginSettings; update?: string; last_event_at?: string };
+type Installed = { kind: string; account: string; state: string; settings?: PluginSettings; update?: string; last_event_at?: string; has_data?: boolean };
 type Event = { type: string; title: string; source: string; at: string; summary?: string; body?: string; link?: { label: string; url: string } };
 interface Data {
   manifests: Record<string, PluginManifest>;
@@ -70,12 +71,12 @@ function fresh(): Sample {
   const offers = [...Object.values(newer), ...library.offers.flatMap((id) => (manifests[id] ? [manifests[id]] : []))].map(offerOf);
   for (const [domain, list] of Object.entries(installed)) {
     plugins[domain] = {};
-    for (const [i, { kind, account, settings = {}, state, ...more }] of list.entries()) {
+    for (const [i, { kind, account, settings = {}, state, has_data = false, ...more }] of list.entries()) {
       const manifest = manifests[kind];
       if (!manifest) continue;
       const id = `${domain}-${kind}`;
       plugins[domain][id] = viewOf(id, kind, manifest, { ...more, state, account: { id: account, name: account }, created_at: `2026-11-0${i + 1}T08:00:00Z`, library: from.id });
-      kept[id] = { manifest, settings, events: kind === "github" ? events.map((event, n) => eventOf(id, n, event)) : [] };
+      kept[id] = { manifest, settings, has_data, events: kind === "github" ? events.map((event, n) => eventOf(id, n, event)) : [] };
     }
   }
   return { plugins, kept, libraries: { [library.domain]: [{ ...from, offers }] } };
@@ -195,7 +196,7 @@ const ANSWERS: Answers = {
   "plugin/get": (domain, { plugin }) => {
     const kept = usePluginSample.getState().kept[plugin];
     if (!kept) throw new CoveError("not_found");
-    return { plugin: domain.find(plugin), manifest: kept.manifest, settings: kept.settings };
+    return { plugin: domain.find(plugin), manifest: kept.manifest, settings: kept.settings, has_data: kept.has_data === true };
   },
   "plugin/library_list": (domain) => ({ items: [...domain.libraries()] }),
   "plugin/library_add": (domain, { url }) => ({ library: domain.addLibrary(url) }),
@@ -256,7 +257,7 @@ const ANSWERS: Answers = {
 const QUIET = /\/(get|icon|library_list|events|recent|logs|config_options|preview|library_refresh)$/;
 
 export const sampleAsk: Ask = async (domain, op, params) => {
-  if (!QUIET.test(op)) recordAction({ action: op, domain, ...("plugin" in params && { plugin: String(params.plugin) }) });
+  if (!QUIET.test(op)) recordAction({ action: op, domain, ...("plugin" in params && { plugin: String(params.plugin) }), ...("delete_data" in params && { delete_data: true }) });
   const answer = ANSWERS[op];
   if (!answer) throw new CoveError("not_found");
   return answer(new Domain(domain), params);

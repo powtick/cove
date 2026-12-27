@@ -4,5 +4,6 @@ An example that needs no service. Sign in with any name, a key that starts with 
 
 - `cove-plugin.json`: what the plugin is, its events, tools and settings.
 - `src/server.ts`: what it does.
+- `skill/SKILL.md`: when and how agents use its tools.
 - `src/cove.ts`: the plugin protocol. Copy it as it is.
 - `test/`: `bun test`.

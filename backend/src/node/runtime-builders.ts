@@ -30,7 +30,7 @@ import { ControlLink, type OpCallHandler } from "./hub-link/control.js";
 import type { LinkManager } from "./hub-link/links.js";
 import { FileOutbox, type FileOutboxFs } from "./hub-link/outbox.js";
 import type { ReconcileMode } from "./integrations/plan.js";
-import { reconcileAgentFiles } from "./integrations/reconcile.js";
+import { reconcileAgentFiles, reconcilePluginSkillsOf } from "./integrations/reconcile.js";
 import { reconcileToolFile } from "./integrations/tool-file.js";
 import type { SettingsMerger } from "./launcher/assemble.js";
 import { AttachmentStager } from "./launcher/attachments.js";
@@ -254,6 +254,12 @@ export function buildLauncher(deps: {
       const failed = (error: unknown) => ({ state: "error", reason: errorCodeForLog(error, "io_error") });
       const done = await reconcileToolFile({ path: join(homeDir, file), server, mode: "add", clock, platform }).catch(failed);
       if (done?.reason !== undefined) deps.log.warn("agent_file_failed", { kind: "tools", state: done.state, reason: done.reason });
+    },
+    syncSkills: async (agent, skills) => {
+      const { homeDir, baseEnv, platform = process.platform } = deps.options;
+      const codexHome = baseEnv === undefined ? undefined : envValue(baseEnv, "CODEX_HOME", platform);
+      const done = await reconcilePluginSkillsOf(agent, skills, { homeDir, codexHome, platform });
+      if (done?.reason !== undefined) deps.log.warn("agent_file_failed", { kind: "skill", state: done.state, reason: done.reason });
     },
     platform: deps.options.platform ?? process.platform,
     ...(deps.onEndedAtStart && { onEndedAtStart: deps.onEndedAtStart }),

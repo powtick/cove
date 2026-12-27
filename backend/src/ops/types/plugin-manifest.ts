@@ -77,6 +77,7 @@ export const PluginManifestSchema = z.object({
     .describe("The oldest hub it runs on."),
   server: z.array(z.string().min(1)).min(1).describe("The command, from the plugin's folder. `bun` is the one inside Cove."),
   runs_on: z.literal("hub").optional(),
+  skill: z.string().min(1).optional().describe("A `SKILL.md` in the plugin's folder: when and how agents use its tools."),
   hosts: z.array(z.string().min(1)).max(PLUGIN_FIELDS_MAX).default([]).describe("The addresses it uses, for people to read; Cove does not enforce them."),
   login: z.boolean().default(false),
   config: z
@@ -145,6 +146,10 @@ export const PluginLoginStepSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("qr"), content: z.string().min(1), hint: Text.optional() }),
 ]);
 export type PluginLoginStep = z.infer<typeof PluginLoginStepSchema>;
+
+/** A plugin's skill on its way to the agents. */
+export const PluginSkillSchema = z.object({ plugin: PluginKey.describe("The plugin's short name."), text: z.string().describe("Its `SKILL.md`.") });
+export type PluginSkill = z.infer<typeof PluginSkillSchema>;
 
 /** A tool's result, as MCP has it. */
 export const PluginToolResultSchema = z.object({

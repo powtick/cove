@@ -299,6 +299,8 @@ describe("node/launcher", () => {
     const paths = createNodePaths(makeTempDir());
     const { starts, terminals } = await openTerminals(paths);
     const files: unknown[] = [];
+    const synced: unknown[] = [];
+    const skill = { plugin: "notes", text: "---\ndescription: Notes\n---\n" };
     let tools = true;
     const launcher = new NodeLauncher({
       paths,
@@ -311,7 +313,10 @@ describe("node/launcher", () => {
       addToolServer: async (file, server) => {
         files.push({ file, server });
       },
-      fetchLaunchParams: async () => ({ env: {}, ...(tools && { tools: true as const }) }),
+      syncSkills: async (agent, skills) => {
+        synced.push({ agent, skills, running: starts.length });
+      },
+      fetchLaunchParams: async () => ({ env: {}, ...(tools && { tools: true as const, skills: [skill] }) }),
     });
     const start = async (session: string, program: string) => {
       expect((await launcher.launch(session, { abp_session: session, mode: "new" }, { program, args: ["--prompt"], env: {} }, {})).ok).toBe(true);
@@ -331,8 +336,12 @@ describe("node/launcher", () => {
     expect(await start("s-agy", "agy")).toEqual(["--prompt"]);
     expect(files).toEqual([{ file: ".gemini/config/mcp_config.json", server: { command: "/opt/cove", args: ["--flag", "mcp"], env: { COVE_NODE_DIR: paths.root } } }]);
     expect(await start("s-shell", "/bin/zsh")).toEqual(["--prompt"]);
+    // The skills are there before the agent is; a hub that sends none leaves them alone.
+    expect(synced.slice(0, 3)).toEqual(["claude-code", "codex", "agy"].map((agent, running) => ({ agent, skills: [skill], running })));
+    const before = synced.length;
     tools = false;
     expect(await start("s-none", "codex")).toEqual(["--prompt"]);
+    expect(synced).toHaveLength(before);
     terminals.detachAll();
     terminals.close();
   });

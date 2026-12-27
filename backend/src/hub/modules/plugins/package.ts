@@ -1,10 +1,12 @@
 // What an uploaded folder or a repository contains (docs/architecture/plugins.md §3): a plugin library, with one plugin
 // per folder under `plugins/`, or a single plugin.
+
+import { utf8DecodeStrict } from "@agent-bridge/protocol";
 import { PluginLibraryFileSchema, type PluginManifest, PluginManifestSchema, type PluginOffer } from "../../../ops/index.js";
 import type { Archive } from "../../../platform/archive.js";
 import { sha256Hex } from "../../../platform/crypto.js";
 import { UNRELEASED_VERSION } from "../../../shared/build.js";
-import { PLUGIN_ICON_MAX_BYTES } from "../../../shared/constants.js";
+import { PLUGIN_ICON_MAX_BYTES, PLUGIN_SKILL_MAX_BYTES } from "../../../shared/constants.js";
 import { compareVersions } from "../../../shared/release.js";
 import { type Outcome, ok, refuse } from "../../outcome.js";
 
@@ -51,6 +53,15 @@ function hubIsOlder(manifest: PluginManifest, hubVersion: string): boolean {
   return manifest.cove !== undefined && hubVersion !== UNRELEASED_VERSION && compareVersions(hubVersion, manifest.cove) < 0;
 }
 
+/** A plugin's `SKILL.md`, with `\n` line ends; `undefined` when agents could not use it. */
+export function skillText(bytes: Uint8Array): string | undefined {
+  const text = bytes.byteLength > PLUGIN_SKILL_MAX_BYTES ? undefined : utf8DecodeStrict(bytes)?.replaceAll("\r\n", "\n");
+  const header = text === undefined ? undefined : /^---\n([\s\S]*?)\n---\n/.exec(text)?.[1];
+  return header !== undefined && /^description: *\S/m.test(header) ? text : undefined;
+}
+
+const inFolder = (path: string) => path.replace(/^\.\//, "");
+
 async function readPlugin(archive: Archive, folder: string, path: string, hubVersion: string): Promise<Read> {
   const raw = await readJson(archive, folder + MANIFEST_FILE);
   if (raw === undefined) return unusable(MANIFEST_FILE, "it is not valid JSON");
@@ -61,8 +72,13 @@ async function readPlugin(archive: Archive, folder: string, path: string, hubVer
   }
   const manifest = parsed.data;
   if (hubIsOlder(manifest, hubVersion)) return unusable("cove", `it needs Cove ${manifest.cove} or later`);
+  if (manifest.skill !== undefined) {
+    const skill = await archive.bytes(folder + inFolder(manifest.skill));
+    if (skill === undefined) return unusable("skill", `there is no ${manifest.skill}`);
+    if (skillText(skill) === undefined) return unusable("skill", "it must be a SKILL.md of at most 32 KB that starts with a header with a description");
+  }
   if (manifest.icon === undefined) return { ok: true, offer: { path, manifest } };
-  const icon = await archive.bytes(folder + manifest.icon.replace(/^\.\//, ""));
+  const icon = await archive.bytes(folder + inFolder(manifest.icon));
   if (icon === undefined) return unusable("icon", `there is no ${manifest.icon}`);
   if (icon.byteLength > PLUGIN_ICON_MAX_BYTES || PNG.some((byte, i) => icon[i] !== byte)) return unusable("icon", "it must be a PNG of at most 64 KB");
   return { ok: true, offer: { path, manifest, icon: sha256Hex(icon) }, icon };

@@ -1,10 +1,12 @@
-// An example that needs no service: it ticks once a minute and keeps a few notes in memory.
+// An example that needs no service: it ticks once a minute and keeps a few notes.
 // It uses every part of a plugin once; delete what yours does not need.
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { type Context, type CoveEvent, emit, loginExpired, run } from "./cove.ts";
 
 const MINUTE = 60_000;
 let context: Context;
-const notes: { id: string; text: string; at: string }[] = [];
+let notes: { id: string; text: string; at: string }[] = [];
 
 /** The event of one minute. Its number is its id and its cursor, so nothing is missing or double after a restart. */
 export function tick(minute: number): CoveEvent {
@@ -24,11 +26,19 @@ function expireLater(): void {
   if (context.secrets.key?.startsWith("demo-short")) setTimeout(loginExpired, 5 * MINUTE);
 }
 
+const file = () => context.data_dir && join(context.data_dir, "notes.json");
+
+async function readNotes(): Promise<void> {
+  const path = file();
+  if (path) notes = JSON.parse(await readFile(path, "utf8").catch(() => "[]"));
+}
+
 if (import.meta.main) {
   let form: Record<string, string> = {};
   await run({
-    start: (given) => {
+    start: async (given) => {
       context = given;
+      await readNotes();
       if (given.account) expireLater();
     },
     listen: (cursor) => {
@@ -75,9 +85,12 @@ if (import.meta.main) {
     ],
     tools: {
       list: () => (notes.length === 0 ? "There are no notes yet." : notes.map((note) => `- ${note.text}`).join("\n")),
-      add: async ({ text }) => {
+      add: async ({ text }, caller) => {
         const note = { id: `note-${crypto.randomUUID()}`, text: String(text), at: new Date().toISOString() };
         notes.push(note);
+        const path = file();
+        if (path) await writeFile(path, JSON.stringify(notes));
+        console.error(`A note from ${caller.session ?? caller.device ?? "somewhere"}`);
         await emit({ id: note.id, at: note.at, type: "note_added", source: { id: "notes", name: "Notes" }, title: note.text });
         return "Added.";
       },

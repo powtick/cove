@@ -1,6 +1,6 @@
-// The hub's `plugins/` directory: what is installed, the libraries' archives and the pictures
-// (docs/architecture/storage.md). A folder here belongs to one version of one plugin and never changes.
-import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+// The hub's `plugins/` directory: what is installed, the libraries' archives, the pictures and the plugins' own data
+// (docs/architecture/storage.md). A folder in `installed/` belongs to one version of one plugin and never changes.
+import { mkdir, readdir, readFile, rename, rm, rmdir, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import * as z from "zod";
 
@@ -10,6 +10,7 @@ import type { ChildSpec } from "../../../platform/child.js";
 import { BUN_EXECUTABLE, type CommandRunner } from "../../../platform/process.js";
 import { PLUGIN_LINE_MAX_BYTES, PLUGIN_PACKAGES_TIMEOUT_MS } from "../../../shared/constants.js";
 import { type Outcome, ok, refuse } from "../../outcome.js";
+import { skillText } from "./package.js";
 
 /** The variable that makes a compiled Bun program behave as `bun` itself. */
 const AS_BUN = { BUN_BE_BUN: "1" } as const;
@@ -119,6 +120,30 @@ export class PluginFiles {
 
   remove(folder: string): Promise<void> {
     return rm(this.#path("installed", folder), { recursive: true, force: true });
+  }
+
+  async skill(folder: string, path: string): Promise<string | undefined> {
+    const bytes = await readIfThere(this.#path("installed", folder, path));
+    return bytes && skillText(bytes);
+  }
+
+  /** Where a plugin keeps what it likes, by its short name: the same through every version of it. */
+  dataOf(key: string): string {
+    return this.#path("data", key);
+  }
+
+  async openData(key: string): Promise<void> {
+    await mkdir(this.dataOf(key), { recursive: true, mode: 0o700 });
+  }
+
+  async hasData(key: string): Promise<boolean> {
+    return (await readdir(this.dataOf(key)).catch(() => [])).length > 0;
+  }
+
+  /** After a plugin is gone. What it kept stays for the next time it is installed, unless `all`. */
+  async closeData(key: string, all: boolean): Promise<void> {
+    if (all) await rm(this.dataOf(key), { recursive: true, force: true });
+    else if (!(await this.hasData(key))) await rmdir(this.dataOf(key)).catch(() => undefined);
   }
 
   /** At start: folders an interrupted installation or removal left behind, and pictures nothing shows any more. */

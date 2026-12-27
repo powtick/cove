@@ -1,6 +1,6 @@
 // Plugins against a real database, with their processes in memory: what is stored, what survives a failure.
 import { afterEach, expect, test } from "bun:test";
-import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -36,8 +36,8 @@ afterEach(async () => {
   open = undefined;
 });
 
-async function unpacked(change: object = {}): Promise<Unpacked> {
-  const opened = await openPackage(packed({ "cove-plugin.json": { ...manifest, ...change } }), "0.2.0");
+async function unpacked(change: object = {}, files: Record<string, Uint8Array> = {}): Promise<Unpacked> {
+  const opened = await openPackage(packed({ "cove-plugin.json": { ...manifest, ...change }, ...files }), "0.2.0");
   const picked = opened.ok ? pick(opened.value, "") : opened;
   if (!picked.ok) throw new Error(picked.error);
   return picked.value;
@@ -212,10 +212,47 @@ test("what was asked last is what runs: nothing outlives a removal, and the newe
   expect(service.live(id)?.phase).toBe("ready");
   expect(fake.last.paramsOf("initialize")).toMatchObject({ settings: { room: "new" } });
   expect(fake.children.filter((child) => child.signals.length === 0)).toEqual([fake.last]);
-  await Promise.all([service.apply(id, { settings: {} }), service.restart(id), service.remove(await row())]);
+  await Promise.all([service.apply(id, { settings: {} }), service.restart(id), service.remove(await row(), false)]);
   await rest();
   expect(fake.children.filter((child) => child.signals.length === 0)).toEqual([]);
   expect(await folders()).toEqual([]);
+});
+
+test("what a plugin keeps stays through upgrades and a removal, until it is removed with it", async () => {
+  const { service, fake, root, installed, row } = await fixture();
+  const data = join(root, "data", "chat");
+  const id = await installed();
+  expect(fake.last.paramsOf("initialize")).toMatchObject({ data_dir: data });
+  await writeFile(join(data, "kept.md"), "kept");
+  expect(await service.upgrade(await row(), await unpacked({ version: "1.1.0" }), null)).toEqual({ ok: true, value: id });
+  expect(fake.last.paramsOf("initialize")).toMatchObject({ data_dir: data });
+  await service.remove(await row(), false);
+  expect(await readFile(join(data, "kept.md"), "utf8")).toBe("kept");
+  await installed();
+  expect(await readFile(join(data, "kept.md"), "utf8")).toBe("kept");
+  await service.remove(await row(), true);
+  expect(await readdir(join(root, "data"))).toEqual([]);
+});
+
+test("a plugin that kept nothing leaves no folder", async () => {
+  const { service, root, installed, row } = await fixture();
+  await installed();
+  await service.remove(await row(), false);
+  expect(await readdir(join(root, "data"))).toEqual([]);
+});
+
+test("sessions get the skill of a plugin that can work, as its installed version has it", async () => {
+  const { service, installed, signIn, row } = await fixture();
+  const skill = (text: string) => ({ "skill/SKILL.md": new TextEncoder().encode(`---\ndescription: Chat\n---\n${text}\n`) });
+  const id = await installed();
+  await service.upgrade(await row(), await unpacked({ skill: "./skill/SKILL.md" }, skill("One")), null);
+  expect(await service.launchParams()).toEqual({ tools: true, skills: [] });
+  await signIn(id);
+  expect((await service.launchParams()).skills).toEqual([{ plugin: "chat", text: "---\ndescription: Chat\n---\nOne\n" }]);
+  await service.upgrade(await row(), await unpacked({ skill: "skill/SKILL.md" }, skill("Two")), null);
+  expect((await service.launchParams()).skills).toEqual([{ plugin: "chat", text: "---\ndescription: Chat\n---\nTwo\n" }]);
+  await service.apply(id, { enabled: false });
+  expect(await service.launchParams()).toEqual({ skills: [] });
 });
 
 test("a start throws away the pictures that no plugin and no library shows", async () => {
@@ -230,7 +267,7 @@ test("a start throws away the pictures that no plugin and no library shows", asy
 
 test("tools are there while a plugin is set up, through its restarts too, and their revision follows", async () => {
   const { service, fake, installed, signIn, view } = await fixture();
-  expect(await service.hasTools()).toBe(false);
+  expect(await service.launchParams()).toEqual({ skills: [] });
   const id = await installed();
   const before = await service.tools();
   expect(before.tools).toEqual([]);
@@ -238,13 +275,13 @@ test("tools are there while a plugin is set up, through its restarts too, and th
   const after = await service.tools();
   expect(after.tools).toMatchObject([{ plugin: id, plugin_key: "chat", plugin_name: "Chat", name: "send", account: "Ada" }]);
   expect(after.revision).not.toBe(before.revision);
-  expect(await service.hasTools()).toBe(true);
+  expect(await service.launchParams()).toEqual({ tools: true, skills: [] });
   fake.last.exit(1);
   expect((await view(id)).state).toBe("starting");
   expect(await service.tools()).toEqual(after);
   await service.apply(id, { enabled: false });
   await settled();
   expect((await view(id)).state).toBe("disabled");
-  expect(await service.hasTools()).toBe(false);
+  expect(await service.launchParams()).toEqual({ skills: [] });
   expect(await service.call(id, "tools/call", {})).toMatchObject({ ok: false, reason: "closed" });
 });

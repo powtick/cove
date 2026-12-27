@@ -65,7 +65,11 @@ export function backupLayout(paths: HubPaths): DataDirLayout {
     config: paths.config,
     plain: { "hub-id": paths.hubId, "cert.pem": paths.cert },
     // A library's archive is left out: the hub downloads it again when it needs it.
-    trees: [{ from: paths.files, into: "files" }, ...["installed", "icons"].map((name) => ({ from: join(paths.plugins, name), into: `plugins/${name}` }))],
+    trees: [
+      { from: paths.files, into: "files" },
+      ...["installed", "icons"].map((name) => ({ from: join(paths.plugins, name), into: `plugins/${name}` })),
+      { from: join(paths.plugins, "data"), into: "plugins/data", changing: true },
+    ],
     secrets: { "key.pem": paths.key, "master.key": paths.masterKey, "apns.p8": join(paths.apns, APNS_KEY_FILE) },
     recoveryKey: paths.recoveryKey,
   };

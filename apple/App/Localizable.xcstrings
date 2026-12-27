@@ -503,6 +503,26 @@
         }
       }
     },
+    "Its sign-in, settings and received events are deleted too. The data it saved stays.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登录信息、设置和收到的事件会一起删除，它保存的数据会留下"
+          }
+        }
+      }
+    },
+    "Remove with Data": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "连同数据移除"
+          }
+        }
+      }
+    },
     "Check for Updates": {
       "localizations": {
         "zh-Hans": {

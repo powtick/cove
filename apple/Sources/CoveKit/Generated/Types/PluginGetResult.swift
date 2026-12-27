@@ -10,17 +10,21 @@ public struct PluginGetResult: Codable, Hashable, Sendable {
     /// By field key: a string (`text`, `select`), a boolean (`switch`) or a list of strings
     /// (`list`).
     public var settings: JSONObject
+    /// It has something in its data folder.
+    public var hasData: Bool?
 
-    public init(plugin: Plugin, manifest: PluginManifest, settings: JSONObject) {
+    public init(plugin: Plugin, manifest: PluginManifest, settings: JSONObject, hasData: Bool? = nil) {
         self.plugin = plugin
         self.manifest = manifest
         self.settings = settings
+        self.hasData = hasData
     }
 
     private enum CodingKeys: String, CodingKey {
         case plugin
         case manifest
         case settings
+        case hasData = "has_data"
     }
 
     public init(from decoder: any Decoder) throws {
@@ -28,6 +32,7 @@ public struct PluginGetResult: Codable, Hashable, Sendable {
         self.plugin = try c.decode(Plugin.self, forKey: .plugin)
         self.manifest = try c.decode(PluginManifest.self, forKey: .manifest)
         self.settings = try c.decode(JSONObject.self, forKey: .settings)
+        self.hasData = try c.decodeIfPresent(Bool.self, forKey: .hasData)
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -35,5 +40,6 @@ public struct PluginGetResult: Codable, Hashable, Sendable {
         try c.encode(self.plugin, forKey: .plugin)
         try c.encode(self.manifest, forKey: .manifest)
         try c.encode(self.settings, forKey: .settings)
+        try c.encodeIfPresent(self.hasData, forKey: .hasData)
     }
 }

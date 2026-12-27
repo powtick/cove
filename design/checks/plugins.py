@@ -98,8 +98,17 @@ async def trouble(browser, base):
             await box.get_by_role("button", name=answer, exact=True).click()
             await still(p)
             assert await domain(p, "studio").get_by_role("button", name="GitHub", exact=True).count() == left, answer
+        # One that saved something keeps it, unless the person takes the other way out.
+        lark = domain(p, "studio").locator("li", has=p.get_by_role("button", name="飞书", exact=True))
+        await lark.hover()
+        await lark.get_by_role("button", name="更多").click()
+        await p.get_by_role("menuitem", name="移除").click()
+        await expect(box).to_contain_text("它保存的数据会留下")
+        await box.get_by_role("button", name="连同数据移除", exact=True).click()
+        await expect(lark).to_have_count(0)
         log = [entry[0] for entry in await p.evaluate(LOG)]
-        assert log == ["plugin/login_start", "plugin/login_answer", "plugin/upgrade", "plugin/remove"], log
+        assert log == ["plugin/login_start", "plugin/login_answer", "plugin/upgrade", "plugin/remove", "plugin/remove"], log
+        assert await p.evaluate(f"{ST}.log.slice(-2).map((r) => r.delete_data === true)") == [False, True]
         assert not p.errors, p.errors
     finally:
         await p.close()

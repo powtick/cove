@@ -2,14 +2,31 @@
 import type { JsonObject } from "@agent-bridge/protocol";
 import * as z from "zod";
 
-import { type PluginTool, type PluginToolEntry, type PluginToolResult, PluginToolResultSchema } from "../../../ops/index.js";
+import { type CoveActor, type PluginTool, type PluginToolEntry, type PluginToolResult, PluginToolResultSchema } from "../../../ops/index.js";
+import type { SqlRunner } from "../../../platform/db.js";
 import { PLUGIN_RESULT_MAX_BYTES } from "../../../shared/constants.js";
+import { getDevice } from "../../db/repos/devices.js";
 import type { PluginRow } from "../../db/repos/plugins.js";
+import { sessionLocation } from "../../db/repos/session-location.js";
+import { sessionWorkspace } from "../../db/repos/workspaces.js";
 import { type Outcome, ok, refuse } from "../../outcome.js";
 import type { RpcReply } from "./rpc.js";
 
 export function toolEntries(row: PluginRow): PluginToolEntry[] {
   return row.manifest.tools.map((tool) => ({ ...tool, plugin: row.id, plugin_key: row.key, plugin_name: row.manifest.name, ...(row.account && { account: row.account.name }) }));
+}
+
+/** Who calls, for the plugin: ids and names, nothing of what the session says. */
+export async function toolCaller(db: SqlRunner, actor: CoveActor): Promise<JsonObject> {
+  const session = actor.kind === "agent" ? await sessionLocation(db, actor.session) : undefined;
+  const id = actor.kind === "device" ? actor.device : session?.device;
+  const device = id === undefined ? undefined : await getDevice(db, id);
+  const workspace = session && (await sessionWorkspace(db, session.id));
+  return {
+    ...(session && { session: session.id }),
+    ...(device && { device: device.name }),
+    ...(workspace?.kind === "git" && { repo: { id: workspace.repo?.identity ?? workspace.id, name: workspace.repo?.name ?? workspace.name } }),
+  };
 }
 
 /** What is wrong with the arguments, for whoever wrote them. A schema zod cannot read is left to the plugin. */
