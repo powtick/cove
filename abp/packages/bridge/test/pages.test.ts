@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { type Event, type Interaction, type Item, type KnownEvent, knownEvent, type SubscribeFilter, type Turn } from "@agent-bridge/protocol";
+import { type Event, type Interaction, type Item, type KnownEvent, knownEvent, type Session, type SubscribeFilter, type Turn } from "@agent-bridge/protocol";
 
-import { boundText, filterEvent, fitPage, pageToken, parsePageToken, shapePage, snapshotInteractions, Timeline } from "../src/index.js";
+import { boundText, filterEvent, fitPage, pageToken, parsePageToken, shapePage, snapshotFromPage, snapshotInteractions, Timeline } from "../src/index.js";
 
 const AT = "2026-01-01T00:00:00.000Z";
 const source = { decoder: "x/terminal", decoder_version: "1", channel: "transcript" };
@@ -57,6 +57,21 @@ describe("page size", () => {
     expect(size({ turns: fitted.turns, items: fitted.items, interactions: fitted.interactions, has_more_before: true, before: "1.2.10" })).toBeLessThanOrEqual(max);
     // At least one item, whatever the limit.
     expect(fitPage(page, 10).items.map((i) => i.id)).toEqual(["i9"]);
+  });
+
+  test("a snapshot keeps room for the open interactions of turns that are cut away", () => {
+    const turns = [turn("t1", 1), turn("t2", 10), turn("t3", 20), turn("t4", 30)];
+    const items = turns.map((t) => big(`i-${t.id}`, t.id, t.pos + 1));
+    const open = [{ id: "p", turn: "t1", rev: 1, state: "pending", subject: { plan: "y".repeat(700) } } as unknown as Interaction];
+    const whole = { turns, items, interactions: open, has_more_before: false };
+    const at = { session: {} as Session, cursor: { epoch: 1, seq: 40 }, inputs: [], open };
+    const max = 500 + size(open) + 2 * (size(turns[0]) + size(items[0])); // with the interaction two turns, without it three
+    const snapshot = snapshotFromPage(whole, { ...at, maxBytes: max });
+    expect(snapshot.interactions.map((i) => i.id)).toEqual(["p"]);
+    expect(snapshot.turns.map((t) => t.id)).toEqual(["t3", "t4"]);
+    expect([snapshot.has_more_before, snapshot.before]).toEqual([true, pageToken(1, 20)]);
+    expect(size({ turns: snapshot.turns, items: snapshot.items, interactions: snapshot.interactions })).toBeLessThanOrEqual(max);
+    expect(snapshotFromPage(whole, { ...at, maxBytes: 1 << 20 })).toMatchObject({ turns, items, has_more_before: false });
   });
 });
 

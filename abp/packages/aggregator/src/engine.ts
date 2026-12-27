@@ -2050,7 +2050,10 @@ export class AggregatorEngine {
     for (const turn of turns) if (!tl.turns.has(turn.id)) this.#out.push({ type: "store_turn", session: m.id, epoch, turn });
     for (const item of (result.items ?? []) as unknown as Item[]) {
       const known = tl.items.get(item.id);
-      if (!known || known.rev < item.rev) this.#out.push({ type: "store_item", session: m.id, epoch, item });
+      if (known && known.rev >= item.rev) continue;
+      this.#out.push({ type: "store_item", session: m.id, epoch, item });
+      // The rest of a turn the snapshot held only in part: known like the items that came with it.
+      if (tl.turns.has(item.turn)) tl.items.set(item.id, itemMeta(item));
     }
     for (const interaction of (result.interactions ?? []) as unknown as Interaction[]) {
       const known = tl.interactions.get(interaction.id);

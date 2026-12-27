@@ -118,7 +118,7 @@ A subscription without `after` never carries a `reset`. When `after` names anoth
 
 - `session`: the whole session object (state, capabilities, configuration, context, …), see [sessions.md](sessions.md#the-session-object).
 - `cursor`: the position the snapshot stands at. Events after it follow.
-- `turns`: the last `tail_turns` turns, oldest first. The newest turn is always last. Together with their items and interactions they are never larger than half of `max_frame_payload`: when they would be, the snapshot holds fewer turns, or only the newest items of a newest turn that is too large by itself, and `before` leads to the rest, as on a [history page](#history-pages).
+- `turns`: the last `tail_turns` turns, oldest first. The newest turn is always last. Together with `items` and `interactions` they are never larger than half of `max_frame_payload`: when they would be, the snapshot holds fewer turns, or only the newest items of a newest turn that is too large by itself, and `before` leads to the rest, as on a [history page](#history-pages).
 - `items`: the items of those turns, sorted by `pos`.
 - `interactions`: the interactions of those turns, **plus every interaction still waiting for an answer, wherever it is**. An open interaction is never outside the snapshot.
 - `inputs`: every pending input that is not over (`queued`, `sending`, `unknown` and retryable `failed`), whatever the paging ([input.md](input.md#pending-inputs)).
