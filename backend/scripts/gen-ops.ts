@@ -69,6 +69,7 @@ export function collect(): Collected {
   const method = (name: string, wire: string, spec: { description: string; params: z.ZodType; result: z.ZodType }) =>
     methods.push({
       swift: camel(name),
+      op: name,
       method: wire,
       description: spec.description,
       params: names.add(`${pascal(name)}Params`, spec.params, true),

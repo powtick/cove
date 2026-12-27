@@ -45,6 +45,85 @@ struct PluginIconView: View {
     }
 }
 
+/// The top of a plugin's page: picture, name and one line.
+struct PluginHead: View {
+    let coordinator: AppCoordinator
+    let domain: DomainModel
+    let icon: String?
+    let name: String
+    let line: String?
+
+    var body: some View {
+        HStack(spacing: CoveTheme.Space.s1Half) {
+            PluginIconView(coordinator: coordinator, domain: domain, icon: icon, size: CoveTheme.Size.markHero)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(verbatim: name)
+                    .font(CoveTheme.Typography.headline)
+                    .foregroundStyle(CoveTheme.Colors.text)
+                if let line {
+                    Text(verbatim: line)
+                        .font(CoveTheme.Typography.footnote)
+                        .foregroundStyle(CoveTheme.Colors.text2)
+                }
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Its version and the repository it comes from.
+struct PluginInformation: View {
+    let version: String
+    let library: PluginLibrary?
+
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        Section("Information") {
+            LabeledContent("Version", value: version)
+            if let library, let url = URL(string: library.url) {
+                Button {
+                    openURL(url)
+                } label: {
+                    LabeledContent("plugin.source") {
+                        Text(verbatim: library.name).foregroundStyle(CoveTheme.Colors.link)
+                    }
+                }
+                .foregroundStyle(CoveTheme.Colors.text)
+            }
+        }
+    }
+}
+
+/// A label with its field at the row's end.
+struct PluginTextRow: View {
+    let label: String
+    @Binding var text: String
+    var secret = false
+    var invalid = false
+
+    @FocusState private var typing: Bool
+
+    var body: some View {
+        LabeledContent {
+            Group {
+                if secret { SecureField("", text: $text) } else { TextField("", text: $text) }
+            }
+            .focused($typing)
+            .accessibilityLabel(label)
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            .multilineTextAlignment(.trailing)
+            .registrationField(invalid: invalid)
+        } label: {
+            Text(verbatim: label)
+        }
+        // The label is part of the field.
+        .contentShape(.rect)
+        .onTapGesture { typing = true }
+    }
+}
+
 extension PluginTrouble {
     var sentence: String {
         switch self {
@@ -69,6 +148,17 @@ extension PluginFailure {
         case .hubUnreachable: String(localized: "Couldn't reach the hub")
         case .notRunning: String(localized: "The plugin isn't running")
         case .noAnswer: String(localized: "The plugin didn't respond")
+        case .cannotStart: String(localized: "Couldn't start the plugin")
+        case .nameTaken: String(localized: "This short name is in use")
+        case .badSettings: String(localized: "The settings aren't valid")
+        case .changedElsewhere: String(localized: "Couldn't save: changed elsewhere")
+        case .badAddress: String(localized: "This isn't a repository address")
+        case .noRepository: String(localized: "Couldn't find this repository")
+        case .unsupportedSite: String(localized: "Repositories on this site aren't supported")
+        case .tooLarge: String(localized: "This repository is too large")
+        case .repositoryUnreachable: String(localized: "The hub can't reach this repository")
+        case .noPlugin: String(localized: "There is no plugin here")
+        case .badManifest: String(localized: "Can't use this plugin: its manifest has an error")
         case .other: fallback
         }
     }

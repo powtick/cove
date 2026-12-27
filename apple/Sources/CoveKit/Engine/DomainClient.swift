@@ -172,11 +172,11 @@ public actor DomainClient {
         await setState(.disconnected)
     }
 
-    /// Calls a typed generated ``CoveMethod`` operation and decodes its typed result.
+    /// Calls a typed generated ``CoveMethod`` operation and decodes its typed result. `timeoutMs`: by default the method's.
     public func call<Params: Encodable & Sendable, Result: Decodable & Sendable>(
         _ method: CoveMethod<Params, Result>,
         _ params: Params,
-        timeoutMs: Int = 30_000
+        timeoutMs: Int? = nil
     ) async throws -> Result {
         let encoded: JSONValue
         do {
@@ -185,7 +185,8 @@ public actor DomainClient {
             throw CoveCallError.encodingFailed(String(describing: error))
         }
 
-        let raw = try await callRaw(method: method.name, params: encoded, timeoutMs: timeoutMs)
+        let raw = try await callRaw(
+            method: method.name, params: encoded, timeoutMs: timeoutMs ?? method.timeoutMs)
         do {
             return try method.decodeResult(raw)
         } catch {

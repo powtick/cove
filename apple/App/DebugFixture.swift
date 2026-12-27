@@ -17,6 +17,12 @@
             let hello: HelloResult
             let tasks: [CoveTask]
             let plugins: [Plugin]
+            let pluginLibraries: [PluginLibrary]
+
+            private enum CodingKeys: String, CodingKey {
+                case sessions, devices, workspaces, hello, tasks, plugins
+                case pluginLibraries = "plugin_libraries"
+            }
         }
 
         static func makeCoordinator() -> AppCoordinator? {
@@ -56,6 +62,7 @@
                 domain.replaceTasks(tasks, cursor: nil)
                 // Lab's one is signed out.
                 domain.plugins.replace(fixture.plugins.filter { ($0.state == .loginExpired) == (index == 1) })
+                domain.plugins.replace(libraries: index == 0 ? fixture.pluginLibraries : [])
                 return domain
             }
             guard !domains.isEmpty else { return nil }

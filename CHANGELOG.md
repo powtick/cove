@@ -10,6 +10,10 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ## [Unreleased]
 
+### Added
+
+- iPhone and iPad: add a plugin repository, install, set up, update, turn off and remove plugins. Adding a folder, trying a tool and the log stay on the desktop.
+
 ### Changed
 
 - Updating the hub no longer keeps it away while the database is changed: that happens before the restart, and the hub serves meanwhile. A backup is taken first only when stored data is changed or removed. This starts with the update after this version.

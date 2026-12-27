@@ -324,7 +324,7 @@ struct ConnectionSettingsView: View {
 
                 if let install = domain.domainInfo?.install {
                     HStack {
-                        Text("Install")
+                        Text("hub.install")
                             .foregroundStyle(CoveTheme.Colors.text)
                         Spacer()
                         Text(install == .docker ? "Docker" : "Direct")
