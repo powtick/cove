@@ -37,6 +37,10 @@
       "type": "boolean",
       "description": "The hub closes the session a run opened once the run succeeded, its background work is over and nobody else wrote in it."
     },
+    "same_session": {
+      "type": "boolean",
+      "description": "Every run works in one session: the first opens it, later ones write to it, and resume it when it is archived. One that cannot be resumed is replaced by a new one, as after a change of what the session is started with. Needs `max_running` 1."
+    },
     "paused": {
       "type": "boolean"
     }

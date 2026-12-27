@@ -35,6 +35,7 @@ export interface Draft {
   readonly parallel: number;
   readonly full: Task["full"];
   readonly closes: boolean;
+  readonly same: boolean;
   readonly action: TaskAction;
 }
 
@@ -50,7 +51,7 @@ function newAction(snap: Snapshot, domain: string): NewAction {
 function startWith({ domain, example }: Editing, task: Task | undefined, snap: Snapshot): Draft {
   if (task) return task;
   const { name = "", rule = { kind: "weekdays", time: "09:00" }, prompt = "" } = example ?? {};
-  return { name, rule, tz: snap.time_zone, parallel: 1, full: "queue", closes: false, action: { ...newAction(snap, domain), prompt } };
+  return { name, rule, tz: snap.time_zone, parallel: 1, full: "queue", closes: false, same: false, action: { ...newAction(snap, domain), prompt } };
 }
 
 /** The dialog every way in opens (modules §2): “New”, an example, a part of an automation's page. */
@@ -131,7 +132,17 @@ function Body({ editing, onDirty, onCancel }: { editing: Editing; onDirty: (dirt
           <TriggerFields draft={draft} times={times} onChange={change} />
         </Stage>
         <Stage icon={<Icon icon={Play} />} title={t("tasks.what")} last={!opens}>
-          <LaunchFields domain={domain} action={action} fresh={fresh} launch={launch} draftKey={key} autoFocus={editing.part === "action"} onChange={(next) => change({ action: next })} />
+          <LaunchFields
+            domain={domain}
+            action={action}
+            same={draft.same}
+            written={was?.action}
+            launch={launch}
+            draftKey={key}
+            autoFocus={editing.part === "action"}
+            onChange={(next) => change({ action: next })}
+            onSame={(same) => change({ same, action: action.kind === "new" ? action : { ...fresh, prompt: action.prompt, attachments: action.attachments } })}
+          />
         </Stage>
         {opens && (
           <Stage icon={<Icon icon={Flag} />} title={t("tasks.after")} last>
@@ -179,11 +190,11 @@ function filesOf(action: TaskAction, hubId: string): Picked[] {
 }
 
 function toSave({ draft, was, domain, files, launch, unnamed }: { draft: Draft; was: Task | undefined; domain: string; files: readonly Picked[]; launch: TaskLaunch; unnamed: string }): TaskDraft {
-  const { action, rule, tz, parallel, full, closes } = draft;
+  const { action, rule, tz, parallel, full, closes, same } = draft;
   const name = draft.name.trim() || nameFrom(action.prompt) || unnamed;
-  if (action.kind === "send") return { was, domain, name, rule, tz, parallel: 1, full, closes: false, action, files };
+  if (action.kind === "send") return { was, domain, name, rule, tz, parallel: 1, full, closes: false, same: false, action, files };
   const { service: _service, ...rest } = action;
   const { service } = launch.ready ? launch.choice : action;
   const set: NewAction = { ...rest, ...(service ? { service } : {}), config: { ...(launch.ready ? launch.config : action.config) } };
-  return { was, domain, name, rule, tz, parallel, full, closes, action: set, files: canAttachFiles(action.agent) ? forModel(files, launch.image) : [] };
+  return { was, domain, name, rule, tz, parallel, full, closes, same: same && !writesCommands(action.agent), action: set, files: canAttachFiles(action.agent) ? forModel(files, launch.image) : [] };
 }

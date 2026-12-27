@@ -27,8 +27,7 @@ struct AutomationTriggerFields: View {
             Picker("While one is running", selection: $model.whileRunning) {
                 Text("Queue").tag(WhileRunning.queue)
                 Text("Skip").tag(WhileRunning.skip)
-                // A session takes one message at a time.
-                if model.sessionID == nil {
+                if model.canRunSeveral {
                     ForEach(2...10, id: \.self) { Text("Up to \($0) at once").tag(WhileRunning.atOnce($0)) }
                 }
             }

@@ -13,6 +13,7 @@ import { defineTask, deleteTask, getTask, insertTask, listTasks, lockTask, markF
 import { findWorktree, workspacePath } from "../db/repos/workspaces.js";
 import { commitTx, type Handled, type HandlerDeps, jsonObject } from "../handlers/context.js";
 import { type Outcome, ok, Refused, refusal, refuse } from "../outcome.js";
+import { opensConversation, startsAlike } from "./launch.js";
 import { nextRuns, RuleError } from "./rule.js";
 import { type Schedules, upcoming } from "./service.js";
 import { runView, taskViews } from "./view.js";
@@ -51,6 +52,7 @@ export function taskCreate(deps: TaskDeps, by: CoveActor, p: OpParams<"task/crea
       max_running: p.max_running ?? 1,
       when_full: p.when_full ?? "queue",
       close_session: p.close_session ?? false,
+      same_session: p.same_session ?? false,
     };
     const next = checkedNext(definition, now);
     await checkAction(deps, definition, now);
@@ -69,11 +71,12 @@ export function taskUpdate(deps: TaskDeps, by: CoveActor, p: OpParams<"task/upda
     // Clients send the triggers with every edit. The same ones leave the schedule alone, a time that has just come included.
     const retimed = !jsonEqual(jsonObject(definition).triggers, jsonObject(before).triggers);
     const next = retimed ? checkedNext(definition, now) : undefined;
-    if (p.changes.action || p.changes.max_running !== undefined || p.changes.close_session !== undefined) await checkAction(deps, definition, now);
+    // A new name or time needs nothing of the action: it may have lost its session or folder meanwhile.
+    if (p.changes.action || SHAPES.some((field) => p.changes[field] !== undefined)) await checkAction(deps, definition, now);
     const stale = await commitTx(deps)(async (tx) => {
       const task = await lockTask(tx, p.task);
       if (task?.version !== p.version) return true;
-      await defineTask(tx, task.id, { ...definition, by }, now);
+      await defineTask(tx, task.id, { ...definition, by, leaves: !definition.same_session || !startsAlike(task.action, definition.action) }, now);
       if (p.changes.action) await keepForTask(tx, { task: task.id, refs: refsOf(definition.action), newId: deps.newId }, now);
       // A one-time task that is over is armed again by a new time; what the user paused stays paused.
       const armed = task.paused_reason === null || task.paused_reason === "once_done";
@@ -90,14 +93,22 @@ export function taskUpdate(deps: TaskDeps, by: CoveActor, p: OpParams<"task/upda
   });
 }
 
-async function redefined(db: SqlRunner, before: TaskRow, { name, triggers, action, max_running, when_full, close_session }: OpParams<"task/update">["changes"]): Promise<TaskDefinition> {
+/** What has to fit the action. */
+const SHAPES = ["max_running", "close_session", "same_session"] as const;
+
+async function redefined(db: SqlRunner, before: TaskRow, changes: OpParams<"task/update">["changes"]): Promise<TaskDefinition> {
+  const { name, triggers, max_running, when_full, close_session, same_session } = changes;
+  const action = changes.action ? await withFileNames(db, changes.action) : before.action;
+  // What the new action has no use for goes with the old one.
+  const same = same_session ?? (before.same_session && opensConversation(action));
   return {
     name: name === undefined ? before.name : named(name),
     triggers: triggers ?? before.triggers,
-    action: action ? await withFileNames(db, action) : before.action,
-    max_running: max_running ?? (action?.kind === "send" ? 1 : before.max_running),
+    action,
+    max_running: max_running ?? (same || action.kind === "send" ? 1 : before.max_running),
     when_full: when_full ?? before.when_full,
-    close_session: close_session ?? (action?.kind === "send" ? false : before.close_session),
+    close_session: close_session ?? (before.close_session && action.kind === "create"),
+    same_session: same,
   };
 }
 
@@ -116,8 +127,8 @@ export async function taskDuplicate(deps: TaskDeps, by: CoveActor, p: OpParams<"
   const from = await getTask(deps.db, p.task);
   if (!from) return refuse("not_found");
   const id = deps.newId();
-  const { name, triggers, action, max_running, when_full, close_session } = from;
-  await store(deps, { definition: { name, triggers, action, max_running, when_full, close_session }, id, by, paused: true, next: undefined }, deps.clock.now());
+  const { name, triggers, action, max_running, when_full, close_session, same_session } = from;
+  await store(deps, { definition: { name, triggers, action, max_running, when_full, close_session, same_session }, id, by, paused: true, next: undefined }, deps.clock.now());
   return changed(deps, id);
 }
 
@@ -211,23 +222,35 @@ function comingRuns(task: Pick<TaskRow, "triggers">, now: Date): string[] {
   return schedule === undefined ? [] : times(schedule.rule, schedule.timezone, now, TASK_PREVIEW_DEFAULT);
 }
 
-async function checkAction(deps: TaskDeps, { action, max_running, close_session }: TaskDefinition, now: Date): Promise<void> {
+async function checkAction(deps: TaskDeps, task: TaskDefinition, now: Date): Promise<void> {
   const { db } = deps;
-  if (action.kind === "send") {
-    if (max_running !== 1 || close_session) throw new Refused("invalid_params");
-    const session = await sessionFacts(db, action.session);
-    if (!session) throw new Refused("not_found");
-    if (session.archived) throw new Refused("archived");
-  } else {
-    if (action.new_worktree && action.worktree !== undefined) throw new Refused("invalid_params");
-    const node = await getNode(db, action.device);
-    if (!node || node.removed_at !== null) throw new Refused("device_not_usable");
-    const place = action.worktree === undefined ? await workspacePath(db, action.device, action.workspace) : await findWorktree(db, action.device, action.worktree);
-    if (place === undefined) throw new Refused("not_found");
-  }
+  const { action } = task;
+  if (!fits(task)) throw new Refused("invalid_params");
+  const refused = action.kind === "send" ? await closedSession(db, action.session) : await missingPlace(db, action);
+  if (refused) throw new Refused(refused);
   const refs = refsOf(action);
   const usable = await usableRefs(db, { refs }, now);
   if (refs.some((ref) => !usable.has(ref))) throw new Refused("attachment_unavailable");
+}
+
+/** Whether the options are ones this action can have: one session takes one message at a time, and only one it opened is closed. */
+function fits({ action, max_running, close_session, same_session }: TaskDefinition): boolean {
+  if (same_session && (max_running !== 1 || !opensConversation(action))) return false;
+  if (action.kind === "send") return max_running === 1 && !close_session;
+  return !action.new_worktree || action.worktree === undefined;
+}
+
+async function closedSession(db: SqlRunner, id: string): Promise<"not_found" | "archived" | undefined> {
+  const session = await sessionFacts(db, id);
+  if (!session) return "not_found";
+  return session.archived ? "archived" : undefined;
+}
+
+async function missingPlace(db: SqlRunner, action: Extract<TaskAction, { kind: "create" }>): Promise<"device_not_usable" | "not_found" | undefined> {
+  const node = await getNode(db, action.device);
+  if (!node || node.removed_at !== null) return "device_not_usable";
+  const place = action.worktree === undefined ? await workspacePath(db, action.device, action.workspace) : await findWorktree(db, action.device, action.worktree);
+  return place === undefined ? "not_found" : undefined;
 }
 
 /** Clients show an attachment by its file's own name, whatever they sent. */

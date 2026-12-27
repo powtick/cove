@@ -198,25 +198,41 @@ struct AutomationEditorTests {
         #expect(model.times.isEmpty && !model.neverRuns)
     }
 
-    @Test func writingToASessionQueuesAndKeepsTheText() async throws {
+    @Test func goingOnInTheSameSessionRunsOneAtATime() async throws {
         let setup = try await Self.connected()
-        let model = AutomationEditorModel(coordinator: setup.coordinator, domainID: setup.domain.id)
-        model.box.draftText = "Anything new?"
+        let model = AutomationEditorModel(
+            coordinator: setup.coordinator, domainID: setup.domain.id, original: try setup.task())
+        await model.box.loadModelMenu()
+        #expect(model.sessions == .each && model.writtenSession == nil)
         model.whileRunning = .atOnce(5)
         model.closesSession = true
-        #expect(setup.domain.sessions.values.contains { $0.archivedAt != nil })
-        #expect(model.sessions.allSatisfy { $0.archivedAt == nil })
-        let session = try #require(model.sessions.first)
-        model.sessionID = session.summary.id
-        #expect(model.name(of: session).isEmpty == false && model.canSave)
+        model.sessions = .same
+        #expect(!model.canRunSeveral && model.whileRunning == .queue && model.canCloseSession && model.canSave)
         #expect(await model.save())
-        let sent = try await setup.sent(CoveOps.taskCreate.name, as: TaskCreateParams.self)
-        #expect(sent.action == .send(.init(session: session.summary.id, prompt: "Anything new?", attachments: [])))
-        #expect(sent.maxRunning == 1 && model.whileRunning == .queue)
-        #expect(!model.canCloseSession && sent.closeSession == false)
+        let sent = try await setup.sent(CoveOps.taskUpdate.name, as: TaskUpdateParams.self)
+        #expect(sent.changes.sameSession == true && sent.changes.maxRunning == 1 && sent.changes.closeSession == true)
+    }
 
-        model.sessionID = setup.domain.sessions.values.first { $0.archivedAt != nil }?.summary.id
-        #expect(model.sessionID != nil && model.session == nil && !model.canSave)
+    /// Made with `cove task`: it stays what it is until another choice is made.
+    @Test func oneThatWritesToASessionKeepsItsSession() async throws {
+        let menu = try await MenuHarness.connected()
+        let open = try #require(menu.domain.sessions.values.first { $0.archivedAt == nil }).summary.id
+        let closed = try #require(menu.domain.sessions.values.first { $0.archivedAt != nil }).summary.id
+        for (session, name) in [(open, menu.domain.sessionName(open)), (closed, nil)] {
+            let setup = try await Self.connected { task in
+                task.action = .send(.init(session: session, prompt: "Anything new?", attachments: []))
+            }
+            let model = AutomationEditorModel(
+                coordinator: setup.coordinator, domainID: setup.domain.id, original: try setup.task())
+            #expect(model.sessions == .written(session) && model.writtenSession == session && model.writes)
+            #expect(model.openSessionName(session) == name && model.canSave == (name != nil))
+            #expect(!model.canCloseSession && !model.canRunSeveral)
+            guard name != nil else { continue }
+            #expect(await model.save())
+            let sent = try await setup.sent(CoveOps.taskUpdate.name, as: TaskUpdateParams.self)
+            #expect(sent.changes.action == .send(.init(session: session, prompt: "Anything new?", attachments: [])))
+            #expect(sent.changes.sameSession == false && sent.changes.closeSession == false)
+        }
     }
 
     @Test func aTerminalCommandStaysOne() async throws {

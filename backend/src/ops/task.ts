@@ -13,6 +13,7 @@ import {
   pageParams,
   RequestId,
   RuleSchema,
+  SameSession,
   TaskActionSchema,
   TaskRunSchema,
   TaskTriggersSchema,
@@ -52,6 +53,7 @@ export const TASK_OPS = {
       max_running: MaxRunning.optional(),
       when_full: WhenFull.optional(),
       close_session: CloseSession.optional(),
+      same_session: SameSession.optional(),
       paused: z.boolean().optional(),
     }),
     result: TaskResult,
@@ -63,7 +65,17 @@ export const TASK_OPS = {
     description: "Changes a task. Queued runs start with the changed task. A new time for a one-time task that already ran arms it again.",
     params: z.object({
       task: Id,
-      changes: z.object({ name: z.string().min(1), triggers: TaskTriggersSchema, action: TaskActionSchema, max_running: MaxRunning, when_full: WhenFull, close_session: CloseSession }).partial(),
+      changes: z
+        .object({
+          name: z.string().min(1),
+          triggers: TaskTriggersSchema,
+          action: TaskActionSchema,
+          max_running: MaxRunning,
+          when_full: WhenFull,
+          close_session: CloseSession,
+          same_session: SameSession,
+        })
+        .partial(),
       version: Version,
     }),
     result: TaskResult,

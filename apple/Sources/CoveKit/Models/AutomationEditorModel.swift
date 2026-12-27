@@ -13,10 +13,8 @@ public final class AutomationEditorModel: Identifiable {
     public var rule: Rule { didSet { failure = nil } }
     public var zone: String { didSet { failure = nil } }
     public var whileRunning: WhileRunning
-    /// The session it writes to; nil: a new one each time.
-    public var sessionID: String? {
-        // A session takes one message at a time.
-        didSet { if sessionID != nil, whileRunning.count > 1 { whileRunning = .queue } }
+    public var sessions: AutomationSessions {
+        didSet { if !canRunSeveral, whileRunning.count > 1 { whileRunning = .queue } }
     }
     /// A worktree of its own for each run.
     public var ownWorktree: Bool
@@ -38,7 +36,7 @@ public final class AutomationEditorModel: Identifiable {
         let rule: Rule
         let zone: String
         let whileRunning: WhileRunning
-        let sessionID: String?
+        let sessions: AutomationSessions
         let ownWorktree: Bool
         let closesSession: Bool
         let box: NewSessionModel.Written
@@ -46,13 +44,13 @@ public final class AutomationEditorModel: Identifiable {
 
     public init(coordinator: AppCoordinator, domainID: String, original: CoveTask? = nil) {
         let box = NewSessionModel(store: coordinator.appStore, coordinator: coordinator, pickNameIndex: { _ in 0 })
-        var (session, own): (String?, Bool) = (nil, false)
+        var (sessions, own) = (original?.sameSession == true ? AutomationSessions.same : .each, false)
         switch original?.action {
         case .create(let action):
             own = action.newWorktree
             box.start(in: domainID, prompt: action.prompt, files: action.files, launch: action)
         case .send(let action):
-            session = action.session
+            sessions = .written(action.session)
             box.start(in: domainID, prompt: action.prompt, files: action.files)
         case .unknown, nil:
             box.start(in: domainID, prompt: "", files: [])
@@ -61,7 +59,7 @@ public final class AutomationEditorModel: Identifiable {
             name: original?.name ?? "",
             rule: original?.schedule?.rule ?? .weekdays(time: "09:00"),
             zone: original?.schedule?.timezone ?? TimeZone.current.identifier, whileRunning: WhileRunning(original),
-            sessionID: session, ownWorktree: own, closesSession: original?.closeSession == true,
+            sessions: sessions, ownWorktree: own, closesSession: original?.closeSession == true,
             box: box.written)
         self.coordinator = coordinator
         self.domainID = domainID
@@ -72,7 +70,7 @@ public final class AutomationEditorModel: Identifiable {
         rule = opened.rule
         zone = opened.zone
         whileRunning = opened.whileRunning
-        sessionID = opened.sessionID
+        self.sessions = opened.sessions
         ownWorktree = opened.ownWorktree
         closesSession = opened.closesSession
     }
@@ -81,7 +79,7 @@ public final class AutomationEditorModel: Identifiable {
         opened
             != Written(
                 name: name, rule: rule, zone: zone, whileRunning: whileRunning,
-                sessionID: sessionID, ownWorktree: ownWorktree, closesSession: closesSession, box: box.written)
+                sessions: sessions, ownWorktree: ownWorktree, closesSession: closesSession, box: box.written)
     }
 
     public var timeZone: TimeZone { TimeZone(identifier: zone) ?? .current }
@@ -93,23 +91,27 @@ public final class AutomationEditorModel: Identifiable {
     }
 
     /// A command's terminal closes itself, and a session it only writes to is not its own to close.
-    public var canCloseSession: Bool { sessionID == nil && !isCommand }
+    public var canCloseSession: Bool { !writes && !isCommand }
 
     private var domain: DomainModel? { coordinator?.appStore.domain(id: domainID) }
 
-    /// The conversations it can write to, oldest first.
-    public var sessions: [CoveSession] {
-        let open =
-            domain?.sessions.values.filter {
-                $0.archivedAt == nil && $0.summary.agent.id != AutomationText.terminalAgent
-            } ?? []
-        return open.sorted { ($0.openedAt.rawValue, $0.summary.id) < ($1.openedAt.rawValue, $1.summary.id) }
+    /// The session the one being changed writes to: `cove task` can name one that is there.
+    public var writtenSession: String? {
+        guard case .send(let action) = original?.action else { return nil }
+        return action.session
     }
 
-    public func name(of session: CoveSession) -> String { domain?.sessionName(session.summary.id) ?? "" }
+    /// What that session is called while it is open.
+    public func openSessionName(_ id: String) -> String? {
+        guard let session = domain?.sessions[id], session.archivedAt == nil else { return nil }
+        return domain?.sessionName(id)
+    }
 
-    /// The one it writes to, while that one is open.
-    public var session: CoveSession? { sessions.first { $0.summary.id == sessionID } }
+    /// Whether it only writes to a session that is there: it opens none of its own.
+    public var writes: Bool { if case .written = sessions { true } else { false } }
+
+    /// A session takes one message at a time.
+    public var canRunSeveral: Bool { sessions == .each }
 
     /// A git project can give each run a worktree; a plain folder has none.
     public var canHaveWorktree: Bool {
@@ -123,7 +125,8 @@ public final class AutomationEditorModel: Identifiable {
         guard !saving, rule.isComplete, !neverRuns, box.attachments.allSatisfy(\.isReadyToSend),
             !box.draftText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         else { return false }
-        return sessionID == nil ? action != nil : session != nil
+        if case .written(let id) = sessions { return openSessionName(id) != nil }
+        return action != nil
     }
 
     /// Asks the hub for the next times of the rule as it is written.
@@ -140,8 +143,8 @@ public final class AutomationEditorModel: Identifiable {
     }
 
     private var action: TaskAction? {
-        if let sessionID {
-            return .send(.init(session: sessionID, prompt: box.draftText, attachments: box.taskFiles.map(\.sent)))
+        if case .written(let id) = sessions {
+            return .send(.init(session: id, prompt: box.draftText, attachments: box.taskFiles.map(\.sent)))
         }
         guard case .create(let kept) = original?.action, isCommand else {
             return box.launchAction(own: ownWorktree && canHaveWorktree).map(TaskAction.create)
@@ -162,14 +165,14 @@ public final class AutomationEditorModel: Identifiable {
         let name =
             [written, defaultName].first { !$0.isEmpty } ?? NSLocalizedString("Untitled", comment: "An automation")
         let triggers: TaskTriggers = [.schedule(.init(rule: rule, timezone: zone))]
-        let running = sessionID == nil ? whileRunning.count : 1
         let closes = closesSession && canCloseSession
+        let same = sessions == .same
         do {
             guard let client = coordinator.client(for: domainID) else { throw CoveCallError.notConnected }
             if let original {
                 let changes = TaskUpdateParams.Changes(
-                    name: name, triggers: triggers, action: action, maxRunning: running,
-                    whenFull: .init(rawValue: whileRunning.full), closeSession: closes)
+                    name: name, triggers: triggers, action: action, maxRunning: whileRunning.count,
+                    whenFull: .init(rawValue: whileRunning.full), closeSession: closes, sameSession: same)
                 _ = try await client.call(
                     CoveOps.taskUpdate, .init(task: original.id, changes: changes, version: original.version))
             } else {
@@ -177,8 +180,8 @@ public final class AutomationEditorModel: Identifiable {
                     CoveOps.taskCreate,
                     .init(
                         requestID: UUIDv7.generate(), name: name, triggers: triggers, action: action,
-                        maxRunning: running, whenFull: .init(rawValue: whileRunning.full),
-                        closeSession: closes))
+                        maxRunning: whileRunning.count, whenFull: .init(rawValue: whileRunning.full),
+                        closeSession: closes, sameSession: same))
             }
             return true
         } catch {
@@ -186,6 +189,14 @@ public final class AutomationEditorModel: Identifiable {
             return false
         }
     }
+}
+
+/// Which session a run works in: one of its own, or the same one every time, which the first run opens. Only `cove task`
+/// makes an automation that writes to a session that was there before it.
+public enum AutomationSessions: Hashable, Sendable {
+    case each
+    case same
+    case written(String)
 }
 
 /// What becomes of a time that comes while a run goes on: it waits, is left out, or runs next to it, up to that many.

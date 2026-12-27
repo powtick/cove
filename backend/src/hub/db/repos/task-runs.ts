@@ -149,6 +149,16 @@ export async function sessionMadeFor(db: SqlRunner, run: string): Promise<string
   return row && text(row, "id");
 }
 
+/** The session its task goes on in, once the run's message has arrived there although the answer never came. */
+export async function sessionWrittenTo(db: SqlRunner, run: Pick<RunRow, "id" | "task_id">): Promise<string | undefined> {
+  const { rows } = await db.query(
+    "select session_id from tasks t where id = $1 and same_session and exists (select 1 from abp_events e where e.session = t.session_id and strpos(e.envelope, $2) > 0)",
+    [run.task_id, run.id],
+  );
+  const row = first(rows);
+  return row && text(row, "session_id");
+}
+
 export async function noteTurn(db: SqlRunner, id: string, turn: string): Promise<void> {
   await db.query("update task_runs set turn_id = $2 where id = $1", [id, turn]);
 }

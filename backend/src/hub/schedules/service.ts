@@ -6,14 +6,15 @@ import { type EventEnvelope, knownEvent, type PendingInput } from "@agent-bridge
 import { scheduleOf, type TaskAction, TERMINAL_AGENT } from "../../ops/index.js";
 import type { Scheduler } from "../../platform/clock.js";
 import type { SqlRunner } from "../../platform/db.js";
-import { TASK_ANSWER_LATE_MS, TASK_DEVICE_GRACE_MS, TASK_DEVICE_RETRY_MS, TASK_LAUNCH_LOST_MS, TASK_RUNS_KEPT } from "../../shared/constants.js";
+import { TASK_ANSWER_LATE_MS, TASK_DEVICE_GRACE_MS, TASK_DEVICE_RETRY_MS, TASK_LAUNCH_LOST_MS, TASK_RUNS_KEPT, TASK_SESSION_GRACE_MS, TASK_SESSION_RETRY_MS } from "../../shared/constants.js";
 import { errorCodeForLog } from "../../shared/log.js";
 import { deleteJobByKey, insertJob, type JobRow } from "../db/repos/jobs.js";
 import { turnReplies } from "../db/repos/notifications.js";
+import { sessionFacts } from "../db/repos/sessions.js";
 import { readSettings } from "../db/repos/settings.js";
 import { messageArrived, runTurn, turnOfItem } from "../db/repos/task-facts.js";
 import * as runs from "../db/repos/task-runs.js";
-import { getTask, lockTask, setSchedule, type TaskRow } from "../db/repos/tasks.js";
+import { getTask, goOnIn, lockTask, setSchedule, type TaskRow } from "../db/repos/tasks.js";
 import { JOB_KINDS } from "../jobs/kinds.js";
 import type { JobOutcome } from "../jobs/runner.js";
 import { type Outcome, ok, refuse } from "../outcome.js";
@@ -21,7 +22,7 @@ import { sessionSummary } from "../sessions/model.js";
 import { firstSentence, replyTurn } from "../sessions/reply.js";
 import { Awake, admitted, isHeld, startable, whenDue } from "./admission.js";
 import { type ClosePorts, Closer } from "./closing.js";
-import { failureReason, type LaunchPorts, launch } from "./launch.js";
+import { failureReason, type LaunchPorts, LEAVING, launch, startsAlike } from "./launch.js";
 import { exitResult, inputResult, type Settled, turnResult } from "./outcome.js";
 import { nextRun } from "./rule.js";
 
@@ -211,17 +212,34 @@ export class Schedules {
     const { db, clock, scheduler } = this.#deps;
     const task = await getTask(db, run.task_id);
     if (!task) return;
-    const answer = await launch(this.#deps, { task, run: run.id });
-    if (answer.ok) return this.#attach(run, answer.session);
+    const known = task.same_session ? (task.session_id ?? undefined) : undefined;
+    if (known !== undefined) this.#follow(known, run.id);
+    const answer = await launch(this.#deps, { task, run: run.id, goesOnIn: known === undefined ? undefined : { session: known, closing: this.#closer.isClosing(known) } });
+    if (answer.ok) {
+      if (task.same_session && answer.session !== known) await this.#keepSession(task, answer.session);
+      return this.#attach(run, answer.session);
+    }
     const now = clock.now();
     // Right after the hub started or woke, its devices are still connecting.
     if (answer.error === "host_unreachable" && now.getTime() < this.#awake.look(now) + TASK_DEVICE_GRACE_MS) {
       scheduler.scheduleOnce(() => this.#begin(run), TASK_DEVICE_RETRY_MS);
       return;
     }
+    if (known !== undefined && LEAVING.has(answer.error) && now.getTime() < Date.parse(run.started_at ?? run.created_at) + TASK_SESSION_GRACE_MS) {
+      scheduler.scheduleOnce(() => this.#begin(run), TASK_SESSION_RETRY_MS);
+      return;
+    }
     // The session may still come up: the sweep finds it or gives up on it.
     if (answer.error === "result_unknown" && task.action.kind === "create") return;
     return this.#settle(run, { state: "failed", reason: await failureReason(db, task.action, answer.error) });
+  }
+
+  /** The task goes on in the session this run opened, unless it was changed meanwhile and would start another one. */
+  async #keepSession(launched: TaskRow, session: string): Promise<void> {
+    await this.#deps.db.transaction(async (tx) => {
+      const task = await lockTask(tx, launched.id);
+      if (task?.same_session && startsAlike(task.action, launched.action)) await goOnIn(tx, task.id, session);
+    });
   }
 
   async #attach(run: runs.RunRow, session: string): Promise<void> {
@@ -264,7 +282,7 @@ export class Schedules {
     for (const [session, { until }] of this.#answered) if (until < now) this.#answered.delete(session);
     for (const run of await runs.runningRuns(db)) {
       if (this.#launching.has(run.id)) continue;
-      const session = run.session_id ?? (await runs.sessionMadeFor(db, run.id));
+      const session = run.session_id ?? (await runs.sessionMadeFor(db, run.id)) ?? (await runs.sessionWrittenTo(db, run));
       if (session !== undefined && run.session_id === null) await this.#attach(run, session);
       else if (session !== undefined) {
         this.#follow(session, run.id);
@@ -301,7 +319,9 @@ export class Schedules {
     const created = (await runs.sessionMadeFor(db, id)) === run.session_id;
     const command = created && session?.agent.id === TERMINAL_AGENT;
     const found = command ? undefined : await runTurn(db, run, created);
-    const result = (found && turnResult(found.turn, found.superseded)) ?? (session && exitResult(session, command));
+    // One that was there before can still read as ended until its resumption is recorded: the archive says it is over.
+    const ended = created || (await sessionFacts(db, run.session_id))?.archived;
+    const result = (found && turnResult(found.turn, found.superseded)) ?? (session && ended ? exitResult(session, command) : undefined);
     if (found && found.turn.id !== run.turn_id) await runs.noteTurn(db, id, found.turn.id);
     if (!result) return;
     if (!found || result.state !== "ok") return this.#settle(run, result);

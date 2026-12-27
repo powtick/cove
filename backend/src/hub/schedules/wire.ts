@@ -36,13 +36,8 @@ export function wireSchedules(on: ScheduleWiring): Schedules {
     newId,
     wake,
     log,
-    create: async (as, params) => {
-      const { outcome, effects } = await gateway().calls.call(as, "session/create", jsonObject(params));
-      await gateway().applyEffects(effects);
-      if (!outcome.ok) return { ok: false, error: outcome.error };
-      const session = isJsonObject(outcome.value) && isJsonObject(outcome.value.session) ? outcome.value.session.id : undefined;
-      return typeof session === "string" ? { ok: true, session } : { ok: false, error: "internal" };
-    },
+    create: (as, params) => opened(gateway(), as, "session/create", params),
+    resume: (as, params) => opened(gateway(), as, "session/resume", params),
     prompt: (as, params) => abp(gateway(), as, "session/prompt", params, String(params.input_id)),
     close: (as, params) => abp(gateway(), as, "session/close", params, String(params.idempotency_key)),
     takesCommand: (device) => {
@@ -52,6 +47,14 @@ export function wireSchedules(on: ScheduleWiring): Schedules {
     publish: (tasks, runs) => gateway().applyEffects({ tasks, task_runs: runs }),
     notify: async (notice) => push?.taskRun(noticeOf(notice)),
   });
+}
+
+async function opened(gateway: Gateway, as: Principal, op: "session/create" | "session/resume", params: object): Promise<Answer> {
+  const { outcome, effects } = await gateway.calls.call(as, op, jsonObject(params));
+  await gateway.applyEffects(effects);
+  if (!outcome.ok) return { ok: false, error: outcome.error };
+  const session = isJsonObject(outcome.value) && isJsonObject(outcome.value.session) ? outcome.value.session.id : undefined;
+  return typeof session === "string" ? { ok: true, session } : { ok: false, error: "internal" };
 }
 
 async function abp(gateway: Gateway, as: Principal, method: string, params: JsonObject, requestId: string): Promise<Answer> {

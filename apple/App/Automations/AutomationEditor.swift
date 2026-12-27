@@ -75,8 +75,8 @@ struct AutomationEditor: View {
     }
 }
 
-/// What it does: whether each run opens a session of its own or writes to one that is there, then the new-session
-/// page's own target and box, saved instead of sent.
+/// What it does: whether each run opens a session of its own or all go on in the same one, then the new-session page's
+/// own target and box, saved instead of sent.
 private struct AutomationActionFields: View {
     @Bindable var model: AutomationEditorModel
     var promptFocused: FocusState<Bool>.Binding
@@ -84,26 +84,29 @@ private struct AutomationActionFields: View {
     let chooseEnvironment: () -> Void
 
     private var writes: NewSessionBox.Writes {
-        model.sessionID != nil ? .message : model.isCommand ? .command : .launch
+        model.writes ? .message : model.isCommand ? .command : .launch
     }
 
     var body: some View {
         let box = model.box
         Section("Action") {
-            Picker("Session", selection: $model.sessionID) {
-                Text("A new session each time").tag(String?.none)
-                if let sessionID = model.sessionID, model.session == nil {
-                    Text("The session was closed. Pick another").tag(String?.some(sessionID))
-                }
-                Section("Send to a session") {
-                    ForEach(model.sessions, id: \.summary.id) { session in
-                        Text(verbatim: model.name(of: session)).tag(String?.some(session.summary.id))
+            // A command's terminal ends with it: there is nothing to go on in.
+            if !model.isCommand {
+                let written = model.writtenSession.map { ($0, model.openSessionName($0)) }
+                Picker("Session", selection: $model.sessions) {
+                    Text("A new session each time").tag(AutomationSessions.each)
+                    Text("The same session").tag(AutomationSessions.same)
+                    if let (id, name) = written {
+                        Group {
+                            if let name { Text("To “\(name)”") } else { Text("The session was closed. Pick another") }
+                        }
+                        .tag(AutomationSessions.written(id))
                     }
                 }
+                .pickerStyle(.menu)
+                .tint(model.writes && written?.1 == nil ? CoveTheme.Colors.err : CoveTheme.Colors.text2)
             }
-            .pickerStyle(.menu)
-            .tint(model.sessionID != nil && model.session == nil ? CoveTheme.Colors.err : CoveTheme.Colors.text2)
-            if model.sessionID == nil {
+            if !model.writes {
                 NewSessionTargetBar(
                     model: box, locked: box.visibleComposerBlock != nil, onOpen: chooseEnvironment
                 )
@@ -116,7 +119,7 @@ private struct AutomationActionFields: View {
             NewSessionBox(model: box, promptFocused: promptFocused, picker: $picker, writes: writes)
                 .listRowInsets(EdgeInsets())
         } footer: {
-            if model.sessionID == nil, let unavailable = box.unavailableReason { Text(verbatim: unavailable.sentence) }
+            if !model.writes, let unavailable = box.unavailableReason { Text(verbatim: unavailable.sentence) }
         }
         .task(id: writes == .launch ? box.modelTarget : nil) { if writes == .launch { await box.loadModelMenu() } }
         if model.canCloseSession {

@@ -88,6 +88,9 @@ export const TASK_DEVICE_GRACE_MS = 30 * SECOND_MS;
 export const TASK_DEVICE_RETRY_MS = 2 * SECOND_MS;
 /** A run whose launch gave no answer has failed when no session of it appeared by then. */
 export const TASK_LAUNCH_LOST_MS = 2 * MINUTE_MS;
+/** A run waits this long for the session it goes on in to finish closing, asking this often. */
+export const TASK_SESSION_GRACE_MS = 30 * SECOND_MS;
+export const TASK_SESSION_RETRY_MS = 2 * SECOND_MS;
 /** A session that closes after its run waits this long, for the end of its record to arrive. */
 export const TASK_CLOSE_AFTER_MS = 10 * SECOND_MS;
 /** The answer of a run that ended well can still be written or completed for this long. */

@@ -222,28 +222,75 @@ async def agent_login(browser, base):
     assert results == [(1, True, False, 0), (0, False, True, 1)], results
 
 
-async def sending(browser, base):
-    """What was written stays while the message goes to a session instead, and back; the queue setting belongs to new sessions."""
+async def sessions(browser, base):
+    """What was written stays through every choice of session; one session runs one at a time; a terminal has none to go on in."""
+    session, busy = "会话", "上一次运行未结束时"
     async with form(browser, base, "") as p:
+        async def offered(field):
+            rows = await choices(p, field)
+            names = [name.strip() for name in await rows.all_inner_texts()]
+            await p.keyboard.press("Escape")
+            await still(p)
+            return names
+
         text = p.get_by_role("textbox", name="提示词")
         await text.fill("核对操作字号")
         assert await text.evaluate("e => [getComputedStyle(e).fontSize, getComputedStyle(e).lineHeight]") == ["15px", "25px"]
-        create = p.get_by_role("button", name="创建", exact=True)
-        assert await create.is_enabled() and await pill(p, "上一次运行未结束时").count() == 1
-        await p.locator(BOX).get_by_role("region", name="执行").get_by_role("button").first.click()
-        await p.get_by_role("menuitem", name="发到已有会话").hover()
-        await p.get_by_role("menuitem", name="整理命令行帮助文案").click()
-        await still(p)
+        assert await offered(session) == ["每次新会话", "同一个会话"]
+        assert (await offered(busy))[:3] == ["排队", "跳过", "并发 2 个"]
+        await pick(p, busy, "并发 3 个")
+        await pick(p, session, "同一个会话")
+        assert await offered(busy) == ["排队", "跳过"] and await pill(p, busy).inner_text() == "排队"
+        await pick(p, busy, "跳过")
         assert await text.input_value() == "核对操作字号"
-        assert [await pill(p, x).count() for x in ("设备", "模型", "权限", "上一次运行未结束时")] == [0, 0, 0, 0]
-        await p.locator(BOX).get_by_role("region", name="执行").get_by_role("button").first.click()
-        await p.get_by_role("menuitem", name="每次新会话").click()
-        await still(p)
-        assert await text.input_value() == "核对操作字号" and await pill(p, "设备").count() == 1
+        assert [await pill(p, x).count() for x in ("设备", "模型", "权限")] == [1, 1, 1]
+        close = p.get_by_role("switch", name="关闭会话")
+        await close.click()
         # Enter is a new line: nothing is sent from here.
         await text.press("End")
         await text.press("Enter")
         assert await text.input_value() == "核对操作字号\n" and await p.locator(BOX).count() == 1
+        await p.get_by_role("button", name="创建", exact=True).click()
+        await still(p)
+        saved = await p.evaluate(f"(({{ same, closes, full, parallel }}) => ({{ same, closes, full, parallel }}))({TASKS}.tasks.at(-1))")
+        assert saved == {"same": True, "closes": True, "full": "skip", "parallel": 1}, saved
+        await p.get_by_role("button", name="核对操作字号").click()
+        await still(p)
+        page = await p.locator("main").inner_text()
+        assert all(said in page for said in ("上一次运行未结束时跳过", "同一个会话", "成功后关闭会话")), page
+        await p.get_by_role("button", name="执行").click()
+        await still(p)
+        await pick(p, "agent", "终端")
+        assert await offered(session) == ["每次新会话"] and await close.count() == 0
+
+
+async def written(browser, base):
+    """An automation made to write to a session offers that one, no other, next to the two choices, and can come back to it."""
+    p = await open_desktop(browser, base, "module=tasks&still=1")
+    try:
+        p.set_default_timeout(3500)
+        await p.evaluate(f"{TASKS}.openEditor({{ id: 't2', domain: {ST}.domain }})")
+        await p.locator(BOX).wait_for()
+        await still(p)
+        async def shown():
+            return (await pill(p, "会话").inner_text()).replace("\n", "")
+
+        before = await shown()
+        assert before.startswith("发到「") and await pill(p, "设备").count() == 0
+        assert await p.get_by_role("switch", name="关闭会话").count() == 0
+        text = p.get_by_role("textbox", name="提示词")
+        kept = await text.input_value()
+        rows = await choices(p, "会话")
+        offered = [name.strip() for name in await rows.all_inner_texts()]
+        assert offered == ["每次新会话", "同一个会话", before], (offered, before)
+        await rows.filter(has_text="同一个会话").click()
+        await still(p)
+        assert await pill(p, "设备").count() == 1 and await text.input_value() == kept
+        await pick(p, "会话", before)
+        assert await shown() == before and await pill(p, "设备").count() == 0
+        assert not p.errors, p.errors
+    finally:
+        await p.close()
 
 
 # One small file picked in the dialog's box.

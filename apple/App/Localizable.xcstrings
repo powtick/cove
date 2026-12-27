@@ -8835,12 +8835,12 @@
         }
       }
     },
-    "Send to a session": {
+    "The same session": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "发到已有会话"
+            "value": "同一个会话"
           }
         }
       }

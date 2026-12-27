@@ -391,7 +391,8 @@ Letters and agents' operation records are defined separately in M3 per agent-com
 | `action` | `jsonb` | not null (`TaskAction`; the model stores the real model id, not the level) |
 | `max_running` | `int` | not null; check 1 to 10 |
 | `when_full` | `text` | not null, default `queue`; check `in ('queue', 'skip')`. What becomes of a due time while `max_running` runs go on |
-| `close_session` | `boolean` | not null, default false |
+| `close_session`, `same_session` | `boolean` | not null, default false |
+| `session_id` | `text` | FK → `sessions(id)` on delete set null, indexed. The session a task with `same_session` goes on in |
 | `paused_reason` | `text` | Nullable; check `in ('user', 'once_done', 'restored')`. A task is paused when it has one |
 | `next_at` | `timestamptz` | Nullable. The `task_due` job with another time is not this task's any more |
 | `failure_seen_at` | `timestamptz` | Nullable ("unseen failure" = the last failure's `finished_at` later than it, with no success after that failure) |

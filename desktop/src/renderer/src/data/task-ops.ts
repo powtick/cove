@@ -18,6 +18,7 @@ export interface SavedTask {
   readonly parallel: number;
   readonly full: Task["full"];
   readonly closes: boolean;
+  readonly same: boolean;
   readonly action: TaskAction;
 }
 
@@ -25,7 +26,7 @@ export interface SavedTask {
 export async function saveTaskOp(
   runtime: HubDataRuntime,
   hubId: string,
-  { was, name, rule, tz, parallel, full, closes, action }: SavedTask,
+  { was, name, rule, tz, parallel, full, closes, same, action }: SavedTask,
   files: readonly TaskFile[],
   requestId: string,
 ): Promise<string> {
@@ -35,9 +36,10 @@ export async function saveTaskOp(
     name,
     triggers: [{ kind: "schedule" as const, rule, timezone: tz }],
     action: hubActionOf(action, files),
-    max_running: action.kind === "send" ? 1 : parallel,
+    max_running: same || action.kind === "send" ? 1 : parallel,
     when_full: full,
     close_session: closes && action.kind === "new",
+    same_session: same,
   };
   const { task } = was
     ? await call(link, "task/update", { task: readyLinkFor(runtime, was.id).id, changes: set, version: was.version ?? 1 })

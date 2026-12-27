@@ -68,7 +68,8 @@ const WRITTEN_SINCE = `
 export async function sessionUse(db: SqlRunner, run: Pick<RunRow, "id" | "created_at" | "turn_id"> & { readonly session_id: string }): Promise<SessionUse> {
   const { rows } = await db.query<{ archived: boolean; taken: boolean; awaited: boolean }>(
     `select s.archived_at is not null as archived,
-       exists (select 1 from task_runs r where r.session_id = s.id and (r.created_at, r.id) > ($2::timestamptz, $3)) or exists (${WRITTEN_SINCE}) as taken,
+       exists (select 1 from task_runs r join tasks t on t.id = r.task_id
+         where (r.session_id = s.id or (t.session_id = s.id and r.state = 'running')) and (r.created_at, r.id) > ($2::timestamptz, $3)) or exists (${WRITTEN_SINCE}) as taken,
        exists (select 1 from sessions o join abp_summaries su on su.session = o.id
          where o.created_by ->> 'kind' = 'agent' and o.created_by ->> 'session' = s.id and o.purpose is null and o.archived_at is null
            and abp_projection(su.summary)#>>'{state,activity}' in ('working', 'waiting')) as awaited

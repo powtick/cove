@@ -138,7 +138,7 @@ function What({ task, disabled }: { task: Task; disabled: boolean }) {
     <Part name={t("tasks.what")} disabled={disabled} onClick={() => openEditor({ id: task.id, domain: task.domain, part: "action" })}>
       <span className="flex flex-wrap items-center gap-x-1 text-text2">
         <Who task={task} />
-        {action.kind === "new" && <Settings action={action} />}
+        {action.kind === "new" && <Settings action={action} same={task.same} />}
       </span>
       <span className={`whitespace-pre-wrap wrap-anywhere ${command ? "font-mono text-code" : ""}`}>{action.prompt}</span>
       {action.attachments.length > 0 && (
@@ -156,11 +156,16 @@ function What({ task, disabled }: { task: Task; disabled: boolean }) {
   );
 }
 
-/** What its sessions start with: a worktree of their own, the model and its effort, the permission mode. */
-function Settings({ action }: { action: NewAction }) {
+/** Whether its runs share a session, and what one starts with: a worktree of their own, the model and its effort, the permission mode. */
+function Settings({ action, same }: { action: NewAction; same: boolean }) {
   const t = useT();
   const launch = useTaskLaunch(action);
-  const said = [action.own && t("tasks.own"), hasModel(action.agent) && modelText(action, launch), ...launch.left.map((o) => o.choices.find((c) => c.value === o.value)?.label)];
+  const said = [
+    same && t("tasks.same"),
+    action.own && t("tasks.own"),
+    hasModel(action.agent) && modelText(action, launch),
+    ...launch.left.map((o) => o.choices.find((c) => c.value === o.value)?.label),
+  ];
   const text = said.filter(Boolean).join(" · ");
   return text && <span>· {text}</span>;
 }

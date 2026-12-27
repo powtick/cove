@@ -32,6 +32,7 @@ function taskView(task: TaskRow, runs: TaskRuns | undefined): CoveTask {
     max_running: task.max_running,
     when_full: task.when_full,
     close_session: task.close_session,
+    same_session: task.same_session,
     created_at: task.created_at,
     updated_at: task.updated_at,
     created_by: task.created_by,

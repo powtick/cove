@@ -1,7 +1,7 @@
 import { TASK_RUNNING_MAX } from "@cove/backend/ops";
 import { Clock } from "lucide-react";
 import { useT } from "../i18n";
-import { describeRule } from "../shared";
+import { describeRule, writesCommands } from "../shared";
 import { useStore } from "../store";
 import { Select } from "../ui/Form";
 import { Icon } from "../ui/Icon";
@@ -14,7 +14,6 @@ import type { Times } from "./use-times";
 /** What becomes of a time that comes while a run goes on: it waits, is left out, or runs next to it, up to that many. */
 type WhileRunning = Draft["full"] | number;
 const WHILE_RUNNING: readonly WhileRunning[] = ["queue", "skip", ...Array.from({ length: TASK_RUNNING_MAX - 1 }, (_, i) => i + 2)];
-/** A session takes one message at a time. */
 const ONE_AT_A_TIME = WHILE_RUNNING.filter((to) => typeof to === "string");
 const chosen = ({ parallel, full }: Pick<Draft, "parallel" | "full">): WhileRunning => (parallel > 1 ? parallel : full);
 const choose = (to: WhileRunning): Pick<Draft, "parallel" | "full"> => (typeof to === "number" ? { parallel: to, full: "queue" } : { parallel: 1, full: to });
@@ -24,7 +23,9 @@ export function TriggerFields({ draft, times, onChange }: { draft: Draft; times:
   const t = useT();
   const near = useNearTime();
   const { now, time_zone: local } = useStore((s) => s.snap);
-  const { rule, tz, action } = draft;
+  const { rule, tz, action, same } = draft;
+  // A session takes one message at a time.
+  const several = action.kind === "new" && (!same || writesCommands(action.agent));
   const valid = isRule(rule) && !times.invalid;
   return (
     <Card>
@@ -45,8 +46,8 @@ export function TriggerFields({ draft, times, onChange }: { draft: Draft; times:
       <Field label={t("tasks.busy")}>
         <Select
           label={t("tasks.busy")}
-          value={action.kind === "new" ? chosen(draft) : draft.full}
-          options={action.kind === "new" ? WHILE_RUNNING : ONE_AT_A_TIME}
+          value={several ? chosen(draft) : draft.full}
+          options={several ? WHILE_RUNNING : ONE_AT_A_TIME}
           name={(to) => (typeof to === "number" ? t("tasks.atOnce", { n: to }) : t(to === "skip" ? "detail.skip" : "detail.queue"))}
           onChange={(to) => onChange(choose(to))}
         />

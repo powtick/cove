@@ -25,8 +25,8 @@ export const CliTaskUpdateParamsSchema = update.extend({ changes: update.shape.c
 
 const WHEN = '(--daily HH:MM | --weekdays HH:MM | --weekly mon,fri@HH:MM | --every 30m|2h | --once YYYY-MM-DDTHH:MM | --cron "m h dom mon dow") [--tz zone]';
 const WHERE = "[--agent claude|codex|agy] [--on device] [--cwd dir] [--worktree name] [--new-worktree] [--mode mode] [--service provider] [--model model] [--effort level]";
-export const TASK_CREATE_USAGE = `cove task create "task" --name name ${WHEN} (${WHERE} | --terminal | --session session) [--max-running N] [--when-full queue|skip] [--close-session on|off] [--paused] [--request-id id]`;
-export const TASK_EDIT_USAGE = `cove task edit <task> --version N [--name name] [${WHEN}] ["task" with the flags of cove task create] [--max-running N] [--when-full queue|skip] [--close-session on|off]`;
+export const TASK_CREATE_USAGE = `cove task create "task" --name name ${WHEN} (${WHERE} | --terminal | --session session) [--max-running N] [--when-full queue|skip] [--close-session on|off] [--same-session on|off] [--paused] [--request-id id]`;
+export const TASK_EDIT_USAGE = `cove task edit <task> --version N [--name name] [${WHEN}] ["task" with the flags of cove task create] [--max-running N] [--when-full queue|skip] [--close-session on|off] [--same-session on|off]`;
 
 export const TASK_COMMANDS: readonly CommandGuide[] = [
   {
@@ -44,7 +44,7 @@ export const TASK_COMMANDS: readonly CommandGuide[] = [
   {
     usage: TASK_CREATE_USAGE,
     summary:
-      "Schedule work the hub starts by itself, even when no app is open. Each time it opens a session in the current directory or --cwd, runs the text as a command in a terminal with --terminal, or sends it to --session. Times are local to --tz, by default this device's zone. A run waits for the previous one unless --max-running allows more at once; with --when-full skip, times that come meanwhile are left out instead. With --close-session on, a session it opened is closed once its run succeeded.",
+      "Schedule work the hub starts by itself, even when no app is open. Each time it opens a session in the current directory or --cwd, runs the text as a command in a terminal with --terminal, or sends it to --session. Times are local to --tz, by default this device's zone. A run waits for the previous one unless --max-running allows more at once; with --when-full skip, times that come meanwhile are left out instead. With --close-session on, a session it opened is closed once its run succeeded. With --same-session on, the first run opens a session and later ones go on in it.",
     output: "Created task with its next time.",
     errors: TASK_OPS["task/create"].errors,
   },

@@ -1,4 +1,4 @@
-import { Check, GitFork, MessagesSquare, SquarePen } from "lucide-react";
+import { Check, GitFork, MessageSquare, MessagesSquare, SquarePen } from "lucide-react";
 import { useMemo, useRef } from "react";
 import { agentIdOf } from "../../../shared/agents";
 import { maxAttachmentsFor, useAttachLimit } from "../detail/attach-limit";
@@ -8,51 +8,39 @@ import { Chip, TargetChips } from "../detail/NewSessionTarget";
 import { startAgent, useAgentsOn } from "../detail/new-session";
 import { Pills } from "../detail/SessionPills";
 import { useT } from "../i18n";
-import { AgentMark } from "../marks/AgentMark";
 import { rememberModel } from "../settings/last-model";
-import {
-  attentionOf,
-  canAttachFiles,
-  connectionOf,
-  deviceTarget,
-  folderAt,
-  hasChat,
-  hasModel,
-  type NewAction,
-  onlyDomain,
-  projectOf,
-  type Snapshot,
-  type TaskAction,
-  targetOf,
-  writesCommands,
-} from "../shared";
+import { canAttachFiles, connectionOf, deviceTarget, folderAt, hasModel, type NewAction, onlyDomain, projectOf, type Snapshot, type TaskAction, targetOf, writesCommands } from "../shared";
 import { useStore } from "../store";
-import { DropMenu, MenuItem, MenuSeparator, SubMenu } from "../ui/ContextMenu";
+import { DropMenu, MenuItem, MenuSeparator } from "../ui/ContextMenu";
 import { Icon } from "../ui/Icon";
 import type { TaskLaunch } from "./launch";
 import { sessionTo } from "./outcome";
 
 /**
  * What it does: the new-session page's box, saved instead of sent. Over it, whether each run opens a session of its
- * own or writes to one that is there, then the device, the folder, and whether each run gets a worktree. `fresh`: what
- * a new session would start with, kept while an existing one is chosen.
+ * own or all go on in the same one, then the device, the folder, and whether the session gets a worktree. `written`:
+ * what it did when the dialog opened; one made on the command line can write to a session that was there before it.
  */
 export function LaunchFields({
   domain,
   action,
-  fresh,
+  same,
+  written,
   launch,
   draftKey,
   autoFocus,
   onChange,
+  onSame,
 }: {
   domain: string;
   action: TaskAction;
-  fresh: NewAction;
+  same: boolean;
+  written: TaskAction | undefined;
   launch: TaskLaunch;
   draftKey: string;
   autoFocus: boolean;
   onChange: (action: TaskAction) => void;
+  onSame: (same: boolean) => void;
 }) {
   const t = useT();
   const all = useStore((s) => s.snap);
@@ -69,8 +57,11 @@ export function LaunchFields({
         <SessionChoice
           snap={snap}
           action={action}
-          onNew={() => onChange({ ...fresh, prompt: text, attachments })}
-          onSession={(session) => onChange({ kind: "send", session, prompt: text, attachments })}
+          same={same && !command}
+          only={command}
+          written={written?.kind === "send" ? written : undefined}
+          onSame={onSame}
+          onWritten={(to) => onChange({ ...to, prompt: text, attachments })}
         />
         {mine && <Where snap={snap} action={mine} prompt={prompt} onChange={onChange} />}
       </div>
@@ -91,36 +82,55 @@ export function LaunchFields({
   );
 }
 
-/** A new session each time, or one of the domain's that is there. */
-function SessionChoice({ snap, action, onNew, onSession }: { snap: Snapshot; action: TaskAction; onNew: () => void; onSession: (id: string) => void }) {
+type SendAction = Extract<TaskAction, { kind: "send" }>;
+
+/** A new session each time, or the same one: the first run opens it. A command's terminal ends with it, so it has `only` the first. */
+function SessionChoice({
+  snap,
+  action,
+  same,
+  only,
+  written,
+  onSame,
+  onWritten,
+}: {
+  snap: Snapshot;
+  action: TaskAction;
+  same: boolean;
+  only: boolean;
+  written: SendAction | undefined;
+  onSame: (same: boolean) => void;
+  onWritten: (action: SendAction) => void;
+}) {
   const t = useT();
-  const target = sessionTo(snap, action);
-  const name = (title: string) => title || t("detail.untitled");
-  const said = action.kind === "new" ? t("tasks.everyNew") : target ? t("tasks.sendTo", { session: name(target.title) }) : t("tasks.sessionGone");
-  const sessions = snap.sessions.filter((s) => hasChat(s.agent));
+  const sends = action.kind === "send";
+  const sentTo = (to: SendAction) => {
+    const target = sessionTo(snap, to);
+    return target ? t("tasks.sendTo", { session: target.title || t("detail.untitled") }) : t("tasks.sessionGone");
+  };
   return (
     <DropMenu
-      label={t("tasks.what")}
+      label={t("tasks.session")}
       className="min-w-0 rounded-item"
-      trigger={<Chip icon={action.kind === "new" ? SquarePen : MessagesSquare} text={said} missing={action.kind === "send" && !target} />}
+      trigger={
+        <Chip icon={sends ? MessagesSquare : same ? MessageSquare : SquarePen} text={sends ? sentTo(action) : t(same ? "tasks.same" : "tasks.everyNew")} missing={sends && !sessionTo(snap, action)} />
+      }
       menu={
         <>
-          <MenuItem icon={SquarePen} checked={action.kind === "new"} onClick={onNew}>
+          <MenuItem icon={SquarePen} checked={!sends && !same} onClick={() => onSame(false)}>
             {t("tasks.everyNew")}
           </MenuItem>
-          {sessions.length > 0 && (
+          {!only && (
+            <MenuItem icon={MessageSquare} checked={!sends && same} onClick={() => onSame(true)}>
+              {t("tasks.same")}
+            </MenuItem>
+          )}
+          {written && (
             <>
               <MenuSeparator />
-              <SubMenu
-                icon={MessagesSquare}
-                label={t("tasks.toExisting")}
-                checked={action.kind === "send"}
-                menu={sessions.map((s) => (
-                  <MenuItem key={s.id} icon={<AgentMark agent={s.agent} attention={attentionOf(s)} />} checked={s.id === target?.id} onClick={() => onSession(s.id)}>
-                    {name(s.title)}
-                  </MenuItem>
-                ))}
-              />
+              <MenuItem icon={MessagesSquare} checked={sends} onClick={() => onWritten(written)}>
+                {sentTo(written)}
+              </MenuItem>
             </>
           )}
         </>

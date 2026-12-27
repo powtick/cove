@@ -8,3 +8,10 @@ alter table tasks add column close_session boolean not null default false;
 alter table task_runs add column closes boolean not null default false;
 
 create index task_runs_closes on task_runs (finished_at) where closes;
+
+-- A task that works in one session, and which one it is once a run opened it.
+alter table tasks add column same_session boolean not null default false;
+
+alter table tasks add column session_id text references sessions (id) on delete set null;
+
+create index tasks_session on tasks (session_id) where session_id is not null;

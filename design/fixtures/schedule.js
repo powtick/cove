@@ -61,6 +61,7 @@ import { checkoutTarget, freshTarget, inProject, isMain, mainTarget, projectOf, 
  * @property {number} parallel  how many of its runs may go on at once
  * @property {"queue" | "skip"} full  whether a time that comes while that many go on waits or is left out
  * @property {boolean} closes  whether a session it opened is closed once its run succeeded
+ * @property {boolean} same  whether all its runs go on in one session
  * @property {Run[]} runs  the latest, newest first
  * @property {number} queued  how many wait for an earlier one
  * @property {boolean} [failed]  its latest failure has not been looked at
@@ -405,6 +406,8 @@ export function runTask(snap, tasks, id, runId) {
     return ran({ state: "running", session: target.id }, setPhase(snap, target.id, "running"));
   }
   if (connectionOf(snap, action.machine) !== "online") return ran({ reason: "host_unreachable" });
+  const going = task.same ? task.runs.find((r) => snap.sessions.some((x) => x.id === r.session)) : undefined;
+  if (going?.session) return ran({ state: "running", session: going.session }, setPhase(snap, going.session, "running"));
   const started = startSession(snap, task, action);
   return started ? ran({ state: "running", session: started.session }, started.snap) : ran({ reason: "workspace_gone" });
 }

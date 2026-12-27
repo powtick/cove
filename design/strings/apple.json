@@ -870,7 +870,7 @@
   "Remove from Queue": { "from": "tasks.cancelRun" },
   "Manual": { "from": "tasks.manual" },
   "A new session each time": { "from": "tasks.everyNew" },
-  "Send to a session": { "from": "tasks.toExisting" },
+  "The same session": { "from": "tasks.same" },
   "To “%@”": { "from": "tasks.sendTo", "args": ["session"] },
   "Own worktree": { "from": "tasks.own" },
   "The session was closed. Pick another": { "from": "tasks.sessionGone" },
@@ -894,5 +894,5 @@
   "Weekly": { "from": "tasks.kinds.weekly" },
   "Interval": { "from": "tasks.kinds.every" },
   "Couldn’t start": { "from": "tasks.reason.launch_failed" },
-  "Session": "会话"
+  "Session": { "from": "tasks.session" }
 }

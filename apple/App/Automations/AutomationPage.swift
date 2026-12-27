@@ -29,7 +29,7 @@ struct AutomationPage: View {
                 }
                 .disabled(!domain.isReachable)
                 Section("Action") {
-                    part { AutomationAction(domain: domain, action: task.action, closes: task.closeSession == true) }
+                    part { AutomationAction(domain: domain, task: task) }
                 }
                 .disabled(!domain.isReachable)
                 runs(task, in: domain)
@@ -202,17 +202,18 @@ struct AutomationPage: View {
 /// starts with; the message and its files.
 private struct AutomationAction: View {
     let domain: DomainModel
-    let action: TaskAction
-    let closes: Bool
+    let task: CoveTask
 
     var body: some View {
         VStack(alignment: .leading, spacing: CoveTheme.Space.s1) {
-            switch action {
+            switch task.action {
             case .create(let action):
                 let place = domain.automationPlace(action)
                 who(agent: action.agent, text: place ?? String(localized: "The folder is gone"), gone: place == nil)
                 let settings =
-                    (action.newWorktree ? [String(localized: "Own worktree")] : []) + domain.automationSettings(action)
+                    (task.sameSession == true ? [String(localized: "The same session")] : [])
+                    + (action.newWorktree ? [String(localized: "Own worktree")] : [])
+                    + domain.automationSettings(action)
                 if !settings.isEmpty {
                     Text(verbatim: settings.joined(separator: " · "))
                         .font(CoveTheme.Typography.subheadline)
@@ -232,7 +233,7 @@ private struct AutomationAction: View {
             case .unknown:
                 EmptyView()
             }
-            if closes {
+            if task.closeSession == true {
                 Text("Closes the session after a success")
                     .font(CoveTheme.Typography.subheadline)
                     .foregroundStyle(CoveTheme.Colors.text2)

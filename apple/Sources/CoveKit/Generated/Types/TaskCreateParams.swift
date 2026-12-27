@@ -19,6 +19,10 @@ public struct TaskCreateParams: Codable, Hashable, Sendable {
     /// The hub closes the session a run opened once the run succeeded, its background work is over
     /// and nobody else wrote in it.
     public var closeSession: Bool?
+    /// Every run works in one session: the first opens it, later ones write to it, and resume it
+    /// when it is archived. One that cannot be resumed is replaced by a new one, as after a change
+    /// of what the session is started with. Needs `max_running` 1.
+    public var sameSession: Bool?
     public var paused: Bool?
 
     public init(
@@ -29,6 +33,7 @@ public struct TaskCreateParams: Codable, Hashable, Sendable {
         maxRunning: Int? = nil,
         whenFull: TaskCreateParams.WhenFull? = nil,
         closeSession: Bool? = nil,
+        sameSession: Bool? = nil,
         paused: Bool? = nil
     ) {
         self.requestID = requestID
@@ -38,6 +43,7 @@ public struct TaskCreateParams: Codable, Hashable, Sendable {
         self.maxRunning = maxRunning
         self.whenFull = whenFull
         self.closeSession = closeSession
+        self.sameSession = sameSession
         self.paused = paused
     }
 
@@ -49,6 +55,7 @@ public struct TaskCreateParams: Codable, Hashable, Sendable {
         case maxRunning = "max_running"
         case whenFull = "when_full"
         case closeSession = "close_session"
+        case sameSession = "same_session"
         case paused
     }
 
@@ -61,6 +68,7 @@ public struct TaskCreateParams: Codable, Hashable, Sendable {
         self.maxRunning = try c.decodeIfPresent(Int.self, forKey: .maxRunning)
         self.whenFull = try c.decodeIfPresent(TaskCreateParams.WhenFull.self, forKey: .whenFull)
         self.closeSession = try c.decodeIfPresent(Bool.self, forKey: .closeSession)
+        self.sameSession = try c.decodeIfPresent(Bool.self, forKey: .sameSession)
         self.paused = try c.decodeIfPresent(Bool.self, forKey: .paused)
         if self.requestID.utf16.count < 1 { throw schemaViolation("request_id must have at least 1 characters", at: c.codingPath + [CodingKeys.requestID]) }
         if self.name.utf16.count < 1 { throw schemaViolation("name must have at least 1 characters", at: c.codingPath + [CodingKeys.name]) }
@@ -79,6 +87,7 @@ public struct TaskCreateParams: Codable, Hashable, Sendable {
         try c.encodeIfPresent(self.maxRunning, forKey: .maxRunning)
         try c.encodeIfPresent(self.whenFull, forKey: .whenFull)
         try c.encodeIfPresent(self.closeSession, forKey: .closeSession)
+        try c.encodeIfPresent(self.sameSession, forKey: .sameSession)
         try c.encodeIfPresent(self.paused, forKey: .paused)
     }
 
