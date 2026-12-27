@@ -89,6 +89,7 @@ async function startHub(db: SqlDatabase, at: number) {
     await store.putSummary({ ...idle, id, state: quiet, ...over });
     schedules.summaryChanged(id);
   }
+  const reopen = (session: string) => reopenSession(db, session, { workspace: ids.workspace, worktree: null, service: null, name: null }, clock.now());
   const launch = (as: Launched["as"], params: Launched["params"]) => {
     launched.push({ as, params });
     return answer(params);
@@ -109,7 +110,7 @@ async function startHub(db: SqlDatabase, at: number) {
     prompt: launch,
     resume: async (as, params) => {
       const resumed = await launch(as, params);
-      if (resumed.ok) await reopenSession(db, params.session, { workspace: ids.workspace, worktree: null, service: null, name: null }, clock.now());
+      if (resumed.ok) await reopen(params.session);
       return resumed;
     },
     close: async (_as, params) => {
@@ -150,6 +151,7 @@ async function startHub(db: SqlDatabase, at: number) {
     launched,
     told,
     summary,
+    reopen: (session: string) => reopen(session),
     /** The session ended and is in the archive. */
     archive: async (session: string) => {
       await archiveSession(db, session, clock.now(), undefined);

@@ -20,7 +20,7 @@ A **task** is stored in the hub's Postgres, table `tasks`, with these fields:
   - Attachments are uploaded files. The hub keeps each one's own file name with the task, whatever name the client sent.
 - **`max_running`**: how many of its runs may go on at once, 1 to 10. With 1, the default, a run waits for the previous one. A task that sends to a session always has 1.
 - **`when_full`**: what becomes of a due time while that many go on: `queue`, the default, or `skip`.
-- **`close_session`**: whether the hub closes the session a run opened once the run succeeded. Off by default, and always for a task that sends to a session.
+- **`close_session`**: whether the hub closes the session a run opened once the run succeeded. Off by default. Only for a task that opens sessions with an agent: a terminal ends with its command.
 - **`same_session`**: whether all runs work in one session (§3). `session_id` is the one it goes on in. Needs `max_running` 1 and an agent: a terminal ends with its command.
 - **State**: running on its schedule, or paused and why: by the user, a one-time task that is over, or after a restore.
 - **Who created it, who changed it**: which client or which session's agent. Used only for display and bookkeeping: a domain has one user, and all tasks are visible and editable on every client.
@@ -34,7 +34,7 @@ A **terminal** task has the agent `shell`: its message is a command. The hub cre
 
 - **Time computation** lives in one pure module, `hub/schedules/rule.ts`. The next times clients show come from `task/preview` and `task/get`; no client computes its own. A clock time keeps its hour across daylight saving; one the clock skips runs an hour later that day, one that happens twice runs once. An interval goes on through both changes.
 - **Waking up**: each task that has a next time has one `task_due` row in the hub's to-do table (see [storage.md](storage.md#hub-to-do-table)). Changing, pausing or resuming a task replaces the row, so a job that is already being handled for the old time does nothing.
-- **At the due time**, one transaction holds the task's row, writes the run (`running` or `queued`) and moves the task on to its next time. Then the launch goes out, outside the transaction, as the scheduled task: `session/create`, `session/resume`, or `session/prompt` with `when_busy: queue`, through the gateway like everyone else's requests. The run's id is both the request id and the message id, so asking twice opens one session and sends one message.
+- **At the due time**, one transaction holds the task's row, writes the run (`running`, `queued` or `skipped`) and moves the task on to its next time. Then the launch goes out, outside the transaction, as the scheduled task: `session/create`, `session/resume`, or `session/prompt` with `when_busy: queue`, through the gateway like everyone else's requests. The run's id is both the request id and the message id, so asking twice opens one session and sends one message.
 - **Following a run**: the hub reads how it ends from the session, not from the launch.
   - A new session's run ends with its first turn; a message's run ends with the turn that message started, whatever else happens in that session. Background work the turn left behind does not hold the run open.
   - A command's run ends with the terminal: exit code 0 is success, anything else is a failure.
@@ -46,7 +46,7 @@ A **terminal** task has the agent `shell`: its message is a command. The hub cre
 
 States: `queued`, `running`, `ok`, `failed`, `stopped` (the user interrupted or closed it: no failure), `skipped` (it never started).
 
-- **The previous run has not finished**: with room under `max_running` the run starts next to it, otherwise it is queued. The queue has no limit and nothing is dropped; runs start in order as earlier ones end. A task with `when_full: skip` leaves the due time out instead, as `skipped` with `still_running`: one record, however many times pass before the next run starts. A run started by hand is queued in both cases. A queued run can be cancelled (`task/cancel_run`), and starts with the task as it is by then.
+- **The previous run has not finished**: with room under `max_running` the run starts next to it, otherwise it is queued. The queue has no limit and nothing is dropped; runs start in order as earlier ones end. A task with `when_full: skip` leaves the due time out instead, as `skipped` with `still_running`: one record, however many times pass before another run starts. A run started by hand is queued in both cases. A queued run can be cancelled (`task/cancel_run`), and starts with the task as it is by then.
 - **The hub was down at the due time**: never run, however short the gap. After the hub starts, a task gets one `skipped` record with `hub_offline`, however many times it missed. The hub's machine having slept counts the same: its clock jumped by more than a minute.
 - **The device is offline at the due time**: the run fails at once with `host_unreachable`; the hub does not queue it, wait for the device or run it later (see [boundary.md](boundary.md#where-the-gateway-sits-what-it-does)). Only in the 30 seconds after the hub itself started or woke does it ask again, because its devices are still connecting.
 - **Paused**: no runs and no records. Scheduled runs already in the queue wait until the task resumes, which starts from its next time.
@@ -59,7 +59,7 @@ Reasons (`TASK_RUN_REASONS`): `hub_offline`, `still_running`, `hub_restarted`, `
 
 **One session for every run** (`same_session`): the first run opens it, later ones send their message there with `when_busy: queue`.
 - One in the archive, whoever closed it, is resumed with the message. If it cannot be resumed (`REPLACED` in `launch.ts`: its worktree and branch are gone, its record is lost) the run opens a new one and the task goes on in that. What would stop a new session too, such as a device out of reach, fails the run.
-- A changed name, time, message or attachment keeps the session. A change of anything it is started with (device, folder, agent, service, model, permission mode) makes the next run open a new one; so does switching the option off and on. A copy of the task starts its own.
+- A changed name, time, message or attachment keeps the session. A change of anything it is started with (device, folder, agent, service, model, permission mode) makes the next run open a new one; so does switching the option off and on, also while a run is just opening one (`task_runs.opens`). A copy of the task starts its own.
 - A run that comes while the hub is closing the session waits for the archive, up to `TASK_SESSION_GRACE_MS`.
 
 **Closing the session** (`close_session`): a run that succeeded is marked, and every minute the hub looks at the marked ones (`closing.ts`). It closes the session as `cove close` does, so it goes to the archive, can be resumed and keeps its worktree.

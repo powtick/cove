@@ -18,6 +18,16 @@ export interface TaskLaunch {
   readonly config: Readonly<Record<string, string>>;
 }
 
+/**
+ * How the sessions it opens start, as it is saved: word for word as before while nothing of it was changed here, also
+ * where it leaves the model to the agent. Another start would end the session it goes on in.
+ */
+export function startOf(action: NewAction, launch: TaskLaunch, saved: TaskAction | undefined): Pick<NewAction, "service" | "config"> {
+  const untouched = saved?.kind === "new" && saved.machine === action.machine && saved.agent === action.agent && saved.config === action.config;
+  const { service, config } = untouched || !launch.ready ? action : { service: launch.choice.service, config: launch.config };
+  return { ...(service && { service }), config: { ...config } };
+}
+
 /** The model an automation names; none: the one last used with its agent. */
 export function modelOf({ service, config }: NewAction): ModelPick | undefined {
   const { model, effort = "" } = config;

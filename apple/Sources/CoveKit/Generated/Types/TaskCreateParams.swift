@@ -17,7 +17,8 @@ public struct TaskCreateParams: Codable, Hashable, Sendable {
     /// room, `skip` leaves it out. A run started by hand is always queued.
     public var whenFull: TaskCreateParams.WhenFull?
     /// The hub closes the session a run opened once the run succeeded, its background work is over
-    /// and nobody else wrote in it.
+    /// and the user did not write in it. Only for a task that opens sessions with an agent: a
+    /// terminal ends with its command.
     public var closeSession: Bool?
     /// Every run works in one session: the first opens it, later ones write to it, and resume it
     /// when it is archived. One that cannot be resumed is replaced by a new one, as after a change

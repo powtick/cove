@@ -262,6 +262,10 @@ async def sessions(browser, base):
         await still(p)
         await pick(p, "agent", "终端")
         assert await offered(session) == ["每次新会话"] and await close.count() == 0
+        await p.get_by_role("button", name="保存", exact=True).click()
+        await still(p)
+        saved = await p.evaluate(f"(({{ same, closes }}) => [same, closes])({TASKS}.tasks.at(-1))")
+        assert saved == [False, False], saved
 
 
 async def written(browser, base):

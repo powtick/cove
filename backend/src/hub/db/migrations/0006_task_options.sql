@@ -15,3 +15,6 @@ alter table tasks add column same_session boolean not null default false;
 alter table tasks add column session_id text references sessions (id) on delete set null;
 
 create index tasks_session on tasks (session_id) where session_id is not null;
+
+-- The session this run opens is the one its task goes on in, until the task is changed.
+alter table task_runs add column opens boolean not null default false;

@@ -24,8 +24,8 @@ export interface ClosePorts {
 /** Nothing is left to close, or somebody else goes on with the session. */
 const OVER: ReadonlySet<string> = new Set(["archived", "not_live", "not_found", "unknown_session"]);
 
-/** Whether a finished run's session is closed now, later, or not at all. Pure. */
-export function closable(session: SessionSummary | undefined, use: SessionUse): "now" | "later" | "never" {
+/** Whether a finished run's session is closed now, later, or not at all. */
+function closable(session: SessionSummary | undefined, use: SessionUse): "now" | "later" | "never" {
   if (session === undefined || session.state.presence === "exited" || use.archived || use.taken) return "never";
   const { activity, background } = session.state;
   const working = activity !== "idle" || (background?.count ?? background?.tasks?.length ?? 0) > 0;

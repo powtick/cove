@@ -99,6 +99,32 @@ struct AutomationEditorTests {
         #expect(action == was)
     }
 
+    /// Made with `cove task`, which can leave the model to the agent and skip next to several at once.
+    @Test func whatThePickersHaveNoWordForIsSavedAsItWas() async throws {
+        let setup = try await Self.connected { task in
+            guard case .create(var action) = task.action else { return }
+            action.service = nil
+            action.config = [:]
+            task.action = .create(action)
+            task.maxRunning = 2
+            task.whenFull = .skip
+        }
+        let original = try setup.task()
+        let model = AutomationEditorModel(
+            coordinator: setup.coordinator, domainID: setup.domain.id, original: original)
+        await model.box.loadModelMenu()
+        #expect(!model.hasChanges && model.whileRunning == .atOnce(2))
+        model.name = "Every night"
+        #expect(await model.save())
+        let sent = try await setup.sent(CoveOps.taskUpdate.name, as: TaskUpdateParams.self)
+        #expect(sent.changes.maxRunning == 2 && sent.changes.whenFull == .skip)
+        guard case .create(let action) = sent.changes.action else {
+            Issue.record("opens a session of its own")
+            return
+        }
+        #expect(action.config.isEmpty && action.service == nil)
+    }
+
     @Test func aTimeThatComesWhileOneRunsIsLeftOutWhenItSaysSo() async throws {
         let setup = try await Self.connected { $0.whenFull = .skip }
         let original = try setup.task()

@@ -5,7 +5,7 @@ import { makeT } from "../../design/strings/format.js";
 import { refreshedRuns } from "../src/renderer/src/data/task-ops";
 import { runOf } from "../src/renderer/src/data/tasks";
 import type { NewAction, Run } from "../src/renderer/src/shared";
-import { keptModel, type TaskLaunch } from "../src/renderer/src/tasks/launch";
+import { keptModel, startOf, type TaskLaunch } from "../src/renderer/src/tasks/launch";
 import { lastRun, nameFrom, outcomeText } from "../src/renderer/src/tasks/outcome";
 import { isRule, switchKind } from "../src/renderer/src/tasks/rule";
 
@@ -89,6 +89,22 @@ test("an automation keeps its model until another device, agent or model is pick
     expect(keptModel(launch, action, saved)).toBe(launch);
   // A new one, or one that wrote to a session, has nothing to keep.
   expect(keptModel(launch, saved, undefined)).toBe(launch);
+});
+
+test("how its sessions start is saved word for word until something of it is changed", () => {
+  const saved: NewAction = { kind: "new", agent: "claude", machine: "mini", project: "p", own: false, config: {}, prompt: "x", attachments: [] };
+  const menu = { service: "deepseek", model: "newest", effort: "low" };
+  const launch: TaskLaunch = { ready: true, left: [], groups: [], choice: menu, label: (_, name) => name, image: true, config: { mode: "plan", model: "newest", effort: "low" } };
+  expect(startOf({ ...saved, prompt: "y", own: true }, launch, saved)).toEqual({ config: {} });
+  for (const action of [
+    { ...saved, machine: "mbp" },
+    { ...saved, agent: "codex" as const },
+    { ...saved, config: { mode: "plan" } },
+  ])
+    expect(startOf(action, launch, saved)).toEqual({ service: "deepseek", config: launch.config });
+  expect(startOf(saved, launch, undefined)).toEqual({ service: "deepseek", config: launch.config });
+  // Until the menus are here, what is saved stays as it is.
+  expect(startOf({ ...saved, machine: "mbp" }, { ...launch, ready: false }, saved)).toEqual({ config: {} });
 });
 
 test("a newer first page keeps the older runs read before, unless they no longer meet", () => {

@@ -197,6 +197,19 @@ describe("runs that meet", () => {
     expect(states(await hub.runs(task.id)).at(-1)).toBe("queued");
   });
 
+  test("a run that waited and is now in the way gets a record of its own for what it keeps out", async () => {
+    const hub = await start();
+    const task = await hub.create(every(1), inWorkspace, { when_full: "skip" });
+    await hub.advance(1);
+    await hub.run(task.id);
+    await hub.advance(1);
+    const [first] = await hub.runs(task.id);
+    await hub.turn(first!.session_id!, first!.id);
+    expect(states(await hub.runs(task.id))).toEqual(["ok", "running", "skipped:still_running"]);
+    await hub.advance(2);
+    expect(states(await hub.runs(task.id))).toEqual(["ok", "running", "skipped:still_running", "skipped:still_running"]);
+  });
+
   test("a queued run can be taken out, one that started cannot", async () => {
     const hub = await start();
     const task = await hub.create({ kind: "daily", time: "09:00" });

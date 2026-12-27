@@ -77,8 +77,8 @@ async function goOn(ports: LaunchPorts, as: Principal, { session, closing }: Non
   return ports.prompt(as, jsonObject({ session, ...first, when_busy: "queue" }));
 }
 
-/** Answers of a session that is about to be archived: a moment later it can be resumed. */
-export const LEAVING: ReadonlySet<string> = new Set(["archived", "not_live"]);
+/** Answers of a session on its way into the archive or out of it: a moment later it can be resumed or written to. */
+export const MOVING: ReadonlySet<string> = new Set(["archived", "not_live", "already_live"]);
 
 /** Whether the task runs a command in a terminal instead of giving an agent a message. */
 export function isCommand(action: TaskAction): boolean {

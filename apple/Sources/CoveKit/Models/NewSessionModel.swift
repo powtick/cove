@@ -337,6 +337,11 @@ public final class NewSessionModel: AttachmentComposer {
         let picks: [String: String]
         let model: ModelSelection?
         let agent: String?
+
+        /// The same agent with the same settings on the same device, wherever it works and whatever it is told.
+        func starts(as other: Written) -> Bool {
+            (device, picks, model, agent) == (other.device, other.picks, other.model, other.agent)
+        }
     }
 
     var written: Written {

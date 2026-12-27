@@ -139,6 +139,21 @@ export async function closed(db: SqlRunner, id: string): Promise<void> {
   await db.query("update task_runs set closes = false where id = $1", [id]);
 }
 
+/** The session this run opens is the one its task goes on in. Its caller has locked the task. */
+export async function opensFor(tx: SqlRunner, id: string): Promise<void> {
+  await tx.query("update task_runs set opens = true where id = $1", [id]);
+}
+
+/** Whether a due time was already recorded as left out since the latest of the runs going on started. */
+export async function leftOutSince(tx: SqlRunner, task: string, reason: string): Promise<boolean> {
+  const { rows } = await tx.query(
+    `select 1 from task_runs where task_id = $1 and state = 'skipped' and reason = $2
+       and created_at > (select max(started_at) from task_runs where task_id = $1 and state = 'running') limit 1`,
+    [task, reason],
+  );
+  return rows.length > 0;
+}
+
 export function attachSession(db: SqlRunner, id: string, session: string, now: Date): Promise<RunRow | undefined> {
   return one(db, `update task_runs set session_id = $2, updated_at = $3 where id = $1 and state = 'running' returning ${COLUMNS}`, [id, session, now.toISOString()]);
 }

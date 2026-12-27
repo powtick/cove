@@ -415,6 +415,7 @@ Letters and agents' operation records are defined separately in M3 per agent-com
 | `exit_code` | `int` | Nullable (terminal commands) |
 | `started_at`, `finished_at` | `timestamptz` | Nullable |
 | `closes` | `boolean` | not null, default false. The run succeeded and its session is still to be closed |
+| `opens` | `boolean` | not null, default false. The session this run opens is the one its task goes on in; a change of the task takes it back |
 
 - partial unique `(task_id, planned_at) where trigger = 'schedule'` (one due time does not run twice); indexes `(task_id, created_at desc, id desc)`, `(task_id, created_at, id)` over queued and running ones, `(session_id)`, `(finished_at) where closes`.
 - Whoever adds, starts or ends a run holds the lock of its task, so the number running never passes `max_running`.

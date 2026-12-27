@@ -101,19 +101,52 @@ describe("a task that works in one session", () => {
     expect((await last(hub, task.id)).session_id).not.toBe(session);
   });
 
-  test("a session it opened with the settings from before a change is not the one it goes on in", async () => {
+  test("a session that was being opened when the task was changed is not the one it goes on in", async () => {
+    for (const changes of [[{ action: { ...inWorkspace, config: { mode: "plan" } } }], [{ same_session: false }, { same_session: true }]]) {
+      const hub = await start();
+      const task = await hub.create({ kind: "daily", time: "09:00" }, inWorkspace, { same_session: true });
+      hub.answer(async (params) => {
+        for (const change of changes) await hub.edit(task.id, change);
+        return hub.make(params);
+      });
+      await hub.run(task.id);
+      const [first] = await hub.runs(task.id);
+      await hub.turn(first!.session_id!, first!.id);
+      hub.answer(hub.make);
+      await hub.run(task.id);
+      expect(hub.launched[1]?.params).toHaveProperty("title");
+    }
+  });
+
+  test("goes on in the session whose opening got no answer", async () => {
     const hub = await start();
     const task = await hub.create({ kind: "daily", time: "09:00" }, inWorkspace, { same_session: true });
     hub.answer(async (params) => {
-      await hub.edit(task.id, { action: { ...inWorkspace, config: { mode: "plan" } } });
-      return hub.make(params);
+      await hub.make(params);
+      return { ok: false, error: "result_unknown" };
     });
-    await hub.run(task.id);
-    const [first] = await hub.runs(task.id);
-    await hub.turn(first!.session_id!, first!.id);
+    const first = await hub.run(task.id);
+    await hub.schedules.sweep();
+    const session = (await last(hub, task.id)).session_id!;
+    await hub.turn(session, first.id);
     hub.answer(hub.make);
     await hub.run(task.id);
-    expect(hub.launched[1]?.params).toMatchObject({ config: { mode: "plan" } });
+    expect(hub.launched[1]?.params).toMatchObject({ session, when_busy: "queue" });
+  });
+
+  test("writes to a session the user is just resuming", async () => {
+    const { hub, task, session } = await ran();
+    await hub.archive(session);
+    hub.answer(async (params) => {
+      if (!("first_input" in params)) return hub.make(params);
+      await hub.reopen(session);
+      return { ok: false, error: "already_live" };
+    });
+    await hub.run(task.id);
+    expect(states(await hub.runs(task.id))).toEqual(["ok", "running"]);
+    await hub.advance(0.1, 2_000);
+    expect(hub.launched.at(-1)?.params).toMatchObject({ session, when_busy: "queue" });
+    expect(await last(hub, task.id)).toMatchObject({ state: "running", session_id: session });
   });
 
   test("finds its message after a restart", async () => {
@@ -180,6 +213,18 @@ describe("a task that closes its sessions", () => {
     expect(failed.hub.closed).toEqual([]);
   });
 
+  test("waits for a card and for a message in the queue", async () => {
+    const { hub, session } = await succeeded();
+    for (const busy of [{ pending_interactions: 1 }, { pending_inputs: 1 }]) {
+      await hub.summary(session, busy);
+      await hub.minute();
+      expect(hub.closed).toEqual([]);
+    }
+    await hub.summary(session);
+    await hub.minute();
+    expect(hub.closed).toHaveLength(1);
+  });
+
   test("waits for background work, and for the sessions its agent opened", async () => {
     const { hub, session } = await succeeded();
     const state = { presence: "live", activity: "idle", since: "2030-01-07T08:10:00.000Z", fresh: true };
@@ -223,10 +268,12 @@ describe("a task that closes its sessions", () => {
     expect([again.closed.length, states(await again.runs(task.id))]).toEqual([1, ["ok"]]);
   });
 
-  test("never closes a session it only writes to", async () => {
+  test("has nothing to close where it only writes, or runs a command", async () => {
     const hub = await start();
-    expect(await hub.create(every(10), toSession, { close_session: true }).catch((error: Error) => error.message)).toBe("invalid_params");
-    const task = await hub.create(every(10), inWorkspace, { close_session: true });
-    expect(await hub.update(task.id, { action: toSession })).toMatchObject({ value: { result: { task: { close_session: false } } } });
+    for (const action of [toSession, command]) {
+      expect(await hub.create(every(10), action, { close_session: true }).catch((error: Error) => error.message)).toBe("invalid_params");
+      const task = await hub.create(every(10), inWorkspace, { close_session: true });
+      expect(await hub.update(task.id, { action })).toMatchObject({ value: { result: { task: { close_session: false } } } });
+    }
   });
 });

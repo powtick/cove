@@ -107,7 +107,7 @@ async function redefined(db: SqlRunner, before: TaskRow, changes: OpParams<"task
     action,
     max_running: max_running ?? (same || action.kind === "send" ? 1 : before.max_running),
     when_full: when_full ?? before.when_full,
-    close_session: close_session ?? (before.close_session && action.kind === "create"),
+    close_session: close_session ?? (before.close_session && opensConversation(action)),
     same_session: same,
   };
 }
@@ -233,10 +233,11 @@ async function checkAction(deps: TaskDeps, task: TaskDefinition, now: Date): Pro
   if (refs.some((ref) => !usable.has(ref))) throw new Refused("attachment_unavailable");
 }
 
-/** Whether the options are ones this action can have: one session takes one message at a time, and only one it opened is closed. */
+/** Whether the options are ones this action can have: one session takes one message at a time, a terminal ends with its command, and only a session it opened is closed. */
 function fits({ action, max_running, close_session, same_session }: TaskDefinition): boolean {
-  if (same_session && (max_running !== 1 || !opensConversation(action))) return false;
-  if (action.kind === "send") return max_running === 1 && !close_session;
+  if ((same_session || close_session) && !opensConversation(action)) return false;
+  if (max_running !== 1 && (same_session || action.kind === "send")) return false;
+  if (action.kind === "send") return true;
   return !action.new_worktree || action.worktree === undefined;
 }
 

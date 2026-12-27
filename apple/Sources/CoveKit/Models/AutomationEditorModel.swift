@@ -146,13 +146,16 @@ public final class AutomationEditorModel: Identifiable {
         if case .written(let id) = sessions {
             return .send(.init(session: id, prompt: box.draftText, attachments: box.taskFiles.map(\.sent)))
         }
-        guard case .create(let kept) = original?.action, isCommand else {
-            return box.launchAction(own: ownWorktree && canHaveWorktree).map(TaskAction.create)
+        let own = ownWorktree && canHaveWorktree
+        // How its sessions start is kept word for word until something of it is changed, also where it leaves the model
+        // to the agent: another start would end the session it goes on in.
+        guard case .create(let kept) = original?.action, isCommand || box.written.starts(as: opened.box) else {
+            return box.launchAction(own: own).map(TaskAction.create)
         }
-        guard var command = box.place(kept, own: ownWorktree && canHaveWorktree) else { return nil }
-        command.prompt = box.draftText
-        command.attachments = box.taskFiles.map(\.launched)
-        return .create(command)
+        guard var action = box.place(kept, own: own) else { return nil }
+        action.prompt = box.draftText
+        action.attachments = box.taskFiles.map(\.launched)
+        return .create(action)
     }
 
     /// Whether it was saved; what refused it is in `failure`.
@@ -167,12 +170,15 @@ public final class AutomationEditorModel: Identifiable {
         let triggers: TaskTriggers = [.schedule(.init(rule: rule, timezone: zone))]
         let closes = closesSession && canCloseSession
         let same = sessions == .same
+        // A choice left alone is saved as it was: the picker has no word for skipping next to several at once.
+        let full = whileRunning == opened.whileRunning ? original?.whenFull?.rawValue : nil
+        let whenFull = full ?? whileRunning.full
         do {
             guard let client = coordinator.client(for: domainID) else { throw CoveCallError.notConnected }
             if let original {
                 let changes = TaskUpdateParams.Changes(
                     name: name, triggers: triggers, action: action, maxRunning: whileRunning.count,
-                    whenFull: .init(rawValue: whileRunning.full), closeSession: closes, sameSession: same)
+                    whenFull: .init(rawValue: whenFull), closeSession: closes, sameSession: same)
                 _ = try await client.call(
                     CoveOps.taskUpdate, .init(task: original.id, changes: changes, version: original.version))
             } else {
@@ -180,7 +186,7 @@ public final class AutomationEditorModel: Identifiable {
                     CoveOps.taskCreate,
                     .init(
                         requestID: UUIDv7.generate(), name: name, triggers: triggers, action: action,
-                        maxRunning: whileRunning.count, whenFull: .init(rawValue: whileRunning.full),
+                        maxRunning: whileRunning.count, whenFull: .init(rawValue: whenFull),
                         closeSession: closes, sameSession: same))
             }
             return true

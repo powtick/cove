@@ -121,7 +121,11 @@ export type TaskRun = z.infer<typeof TaskRunSchema>;
 /** How many runs of a task may go on at once; the rest wait their turn. */
 export const MaxRunning = z.int().min(1).max(TASK_RUNNING_MAX).describe("Runs that may go on at the same time. With 1, a run waits for the previous one.");
 
-export const CloseSession = z.boolean().describe("The hub closes the session a run opened once the run succeeded, its background work is over and nobody else wrote in it.");
+export const CloseSession = z
+  .boolean()
+  .describe(
+    "The hub closes the session a run opened once the run succeeded, its background work is over and the user did not write in it. Only for a task that opens sessions with an agent: a terminal ends with its command.",
+  );
 
 export const SameSession = z
   .boolean()

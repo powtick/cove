@@ -14,7 +14,7 @@ import { sessionFacts } from "../db/repos/sessions.js";
 import { readSettings } from "../db/repos/settings.js";
 import { messageArrived, runTurn, turnOfItem } from "../db/repos/task-facts.js";
 import * as runs from "../db/repos/task-runs.js";
-import { getTask, goOnIn, lockTask, setSchedule, type TaskRow } from "../db/repos/tasks.js";
+import { goOnIn, lockTask, setSchedule, type TaskRow } from "../db/repos/tasks.js";
 import { JOB_KINDS } from "../jobs/kinds.js";
 import type { JobOutcome } from "../jobs/runner.js";
 import { type Outcome, ok, refuse } from "../outcome.js";
@@ -22,7 +22,7 @@ import { sessionSummary } from "../sessions/model.js";
 import { firstSentence, replyTurn } from "../sessions/reply.js";
 import { Awake, admitted, isHeld, startable, whenDue } from "./admission.js";
 import { type ClosePorts, Closer } from "./closing.js";
-import { failureReason, type LaunchPorts, LEAVING, launch, startsAlike } from "./launch.js";
+import { failureReason, type LaunchPorts, launch, MOVING } from "./launch.js";
 import { exitResult, inputResult, type Settled, turnResult } from "./outcome.js";
 import { nextRun } from "./rule.js";
 
@@ -180,8 +180,7 @@ export class Schedules {
     const state = whenDue(await runs.openRuns(tx, task.id), task);
     if (state !== "skipped") return this.#insert(tx, task, { ...run, state }, now);
     // However many times pass while one run goes on, they leave one record.
-    const [latest] = await runs.pageRuns(tx, task.id, undefined, 1);
-    return latest?.reason === STILL_RUNNING ? undefined : this.#insert(tx, task, { ...run, state, reason: STILL_RUNNING }, now);
+    return (await runs.leftOutSince(tx, task.id, STILL_RUNNING)) ? undefined : this.#insert(tx, task, { ...run, state, reason: STILL_RUNNING }, now);
   }
 
   #insert(
@@ -210,22 +209,23 @@ export class Schedules {
 
   async #carryOut(run: runs.RunRow): Promise<void> {
     const { db, clock, scheduler } = this.#deps;
-    const task = await getTask(db, run.task_id);
+    const task = await db.transaction(async (tx) => {
+      const locked = await lockTask(tx, run.task_id);
+      if (locked?.same_session) await runs.opensFor(tx, run.id);
+      return locked;
+    });
     if (!task) return;
     const known = task.same_session ? (task.session_id ?? undefined) : undefined;
     if (known !== undefined) this.#follow(known, run.id);
     const answer = await launch(this.#deps, { task, run: run.id, goesOnIn: known === undefined ? undefined : { session: known, closing: this.#closer.isClosing(known) } });
-    if (answer.ok) {
-      if (task.same_session && answer.session !== known) await this.#keepSession(task, answer.session);
-      return this.#attach(run, answer.session);
-    }
+    if (answer.ok) return this.#attach(run, answer.session);
     const now = clock.now();
     // Right after the hub started or woke, its devices are still connecting.
     if (answer.error === "host_unreachable" && now.getTime() < this.#awake.look(now) + TASK_DEVICE_GRACE_MS) {
       scheduler.scheduleOnce(() => this.#begin(run), TASK_DEVICE_RETRY_MS);
       return;
     }
-    if (known !== undefined && LEAVING.has(answer.error) && now.getTime() < Date.parse(run.started_at ?? run.created_at) + TASK_SESSION_GRACE_MS) {
+    if (known !== undefined && MOVING.has(answer.error) && now.getTime() < Date.parse(run.started_at ?? run.created_at) + TASK_SESSION_GRACE_MS) {
       scheduler.scheduleOnce(() => this.#begin(run), TASK_SESSION_RETRY_MS);
       return;
     }
@@ -234,16 +234,12 @@ export class Schedules {
     return this.#settle(run, { state: "failed", reason: await failureReason(db, task.action, answer.error) });
   }
 
-  /** The task goes on in the session this run opened, unless it was changed meanwhile and would start another one. */
-  async #keepSession(launched: TaskRow, session: string): Promise<void> {
-    await this.#deps.db.transaction(async (tx) => {
-      const task = await lockTask(tx, launched.id);
-      if (task?.same_session && startsAlike(task.action, launched.action)) await goOnIn(tx, task.id, session);
-    });
-  }
-
   async #attach(run: runs.RunRow, session: string): Promise<void> {
-    const attached = await runs.attachSession(this.#deps.db, run.id, session, this.#deps.clock.now());
+    const attached = await this.#deps.db.transaction(async (tx) => {
+      await lockTask(tx, run.task_id);
+      await goOnIn(tx, run.task_id, run.id, session);
+      return runs.attachSession(tx, run.id, session, this.#deps.clock.now());
+    });
     if (!attached) return;
     this.#follow(session, run.id);
     await this.#deps.publish([run.task_id], [run.id]);

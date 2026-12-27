@@ -126,11 +126,13 @@ export async function defineTask(tx: SqlRunner, id: string, task: TaskDefinition
       now.toISOString(),
     ],
   );
+  // A session that is just being opened is the one from before the change.
+  if (task.leaves) await tx.query("update task_runs set opens = false where task_id = $1 and opens", [id]);
 }
 
-/** The session the task goes on in from now on. Its caller has locked it. */
-export async function goOnIn(tx: SqlRunner, id: string, session: string): Promise<void> {
-  await tx.query("update tasks set session_id = $2 where id = $1", [id, session]);
+/** The task goes on in this session from now on, if the run was to open it. Its caller has locked the task. */
+export async function goOnIn(tx: SqlRunner, id: string, run: string, session: string): Promise<void> {
+  await tx.query("update tasks set session_id = $3 where id = $1 and exists (select 1 from task_runs where id = $2 and opens)", [id, run, session]);
 }
 
 /** When the task runs next, or why it does not. The schedule moving on is no edit: `version` stays. */
