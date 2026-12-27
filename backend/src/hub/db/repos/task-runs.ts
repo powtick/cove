@@ -30,6 +30,8 @@ export interface RunResult {
   readonly reason?: string | undefined;
   readonly summary?: string | undefined;
   readonly exit_code?: number | undefined;
+  /** Its session is still to be closed. */
+  readonly closes?: boolean | undefined;
 }
 
 const COLUMNS = "id, task_id, planned_at, trigger, state, reason, session_id, turn_id, summary, exit_code, started_at, finished_at, created_at";
@@ -55,7 +57,7 @@ function runRow(row: SqlRow): RunRow {
   };
 }
 
-async function one(db: SqlRunner, sql: string, params: readonly (string | number | null)[]): Promise<RunRow | undefined> {
+async function one(db: SqlRunner, sql: string, params: readonly (string | number | boolean | null)[]): Promise<RunRow | undefined> {
   const row = first((await db.query(sql, [...params])).rows);
   return row && runRow(row);
 }
@@ -116,7 +118,7 @@ export function startRun(tx: SqlRunner, id: string, session: string | undefined,
 
 /** Ends a run that is still in state `from`; `undefined` when something else ended it first. */
 export function endRun(tx: SqlRunner, id: string, from: "queued" | "running", result: RunResult, now: Date): Promise<RunRow | undefined> {
-  return one(tx, `update task_runs set state = $3, reason = $4, summary = $5, exit_code = $6, finished_at = $7, updated_at = $7 where id = $1 and state = $2 returning ${COLUMNS}`, [
+  return one(tx, `update task_runs set state = $3, reason = $4, summary = $5, exit_code = $6, finished_at = $7, updated_at = $7, closes = $8 where id = $1 and state = $2 returning ${COLUMNS}`, [
     id,
     from,
     result.state,
@@ -124,7 +126,17 @@ export function endRun(tx: SqlRunner, id: string, from: "queued" | "running", re
     result.summary ?? null,
     result.exit_code ?? null,
     now.toISOString(),
+    result.closes === true,
   ]);
+}
+
+/** Runs that ended by then and whose session is still to be closed. */
+export async function closingRuns(db: SqlRunner, by: Date): Promise<RunRow[]> {
+  return (await db.query(`select ${COLUMNS} from task_runs where closes and finished_at <= $1 order by finished_at, id`, [by.toISOString()])).rows.map(runRow);
+}
+
+export async function closed(db: SqlRunner, id: string): Promise<void> {
+  await db.query("update task_runs set closes = false where id = $1", [id]);
 }
 
 export function attachSession(db: SqlRunner, id: string, session: string, now: Date): Promise<RunRow | undefined> {

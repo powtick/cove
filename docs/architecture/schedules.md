@@ -20,6 +20,7 @@ A **task** is stored in the hub's Postgres, table `tasks`, with these fields:
   - Attachments are uploaded files. The hub keeps each one's own file name with the task, whatever name the client sent.
 - **`max_running`**: how many of its runs may go on at once, 1 to 10. With 1, the default, a run waits for the previous one. A task that sends to a session always has 1.
 - **`when_full`**: what becomes of a due time while that many go on: `queue`, the default, or `skip`.
+- **`close_session`**: whether the hub closes the session a run opened once the run succeeded. Off by default, and always for a task that sends to a session.
 - **State**: running on its schedule, or paused and why: by the user, a one-time task that is over, or after a restore.
 - **Who created it, who changed it**: which client or which session's agent. Used only for display and bookkeeping: a domain has one user, and all tasks are visible and editable on every client.
 - **`version`**: an optimistic lock for edits, see [database.md](database.md#3-writing-performance-transactions-deadlocks). The schedule moving on does not change it.
@@ -55,6 +56,11 @@ States: `queued`, `running`, `ok`, `failed`, `stopped` (the user interrupted or 
 
 Reasons (`TASK_RUN_REASONS`): `hub_offline`, `still_running`, `hub_restarted`, `cancelled`, `interrupted`, `host_unreachable`, `device_removed`, `node_outdated`, `workspace_gone`, `service_removed`, `agent_unavailable`, `launch_failed`, `session_closed`, `session_error`, `command_failed`. A launch can also fail with the name of another error from `ops/errors.ts`; clients show those as a failed launch.
 
+**Closing the session** (`close_session`): a run that succeeded is marked, and every minute the hub looks at the marked ones (`closing.ts`). It closes the session as `cove close` does, so it goes to the archive, can be resumed and keeps its worktree.
+- It waits while the agent is at work or has background tasks, cards or queued messages, while a session it sent out is still working, and while the device is away.
+- It leaves the session open for good once the user wrote in it after the run's own message, or a later run did. What other agents write does not count.
+- A run that failed or was stopped keeps its session. A command's terminal closes itself.
+
 **Notifications**: every success and every failure is told about, not merged, under each client's own switches for completed and error. A run that ends with a turn is told about by the session's ordinary notification. A command, and a run that failed without a turn, is told about by the task itself ([push.md](push.md#triggers-and-filtering)). Stopped and skipped runs are silent.
 
 **Unseen failure** (`unseen_failure`, the red dot): the last failed run ended after the task was last opened on any client, and no run that ended later succeeded.
@@ -63,4 +69,4 @@ Reasons (`TASK_RUN_REASONS`): `hub_offline`, `still_running`, `hub_restarted`, `
 
 - **Operations** (`_cove/task/*`): list, get, create, update, delete, duplicate, pause, resume, run, cancel_run, runs, preview, mark_seen, item by item in [api.md](api.md#37-scheduled-tasks-_covetask).
 - **Command line**: `cove task …`. Agents in sessions can also create and change tasks, with no extra restriction at the product layer, as with the other operations in [Between agents](agent-comms.md).
-- **Code location**, `hub/schedules/`: `rule.ts` (times), `admission.ts` (what may start, since when the hub is awake) and `outcome.ts` (how a run ended) are pure; `service.ts` starts and follows runs; `launch.ts` turns a task into the calls; `ops.ts` answers the operations.
+- **Code location**, `hub/schedules/`: `rule.ts` (times), `admission.ts` (what may start, since when the hub is awake) and `outcome.ts` (how a run ended) are pure; `service.ts` starts and follows runs; `launch.ts` turns a task into the calls; `closing.ts` closes sessions afterwards; `ops.ts` answers the operations.

@@ -48,19 +48,24 @@ public struct TaskUpdateParams: Codable, Hashable, Sendable {
         /// What becomes of a due time while `max_running` runs go on: `queue` starts it once there
         /// is room, `skip` leaves it out. A run started by hand is always queued.
         public var whenFull: TaskUpdateParams.Changes.WhenFull?
+        /// The hub closes the session a run opened once the run succeeded, its background work is
+        /// over and nobody else wrote in it.
+        public var closeSession: Bool?
 
         public init(
             name: String? = nil,
             triggers: TaskTriggers? = nil,
             action: TaskAction? = nil,
             maxRunning: Int? = nil,
-            whenFull: TaskUpdateParams.Changes.WhenFull? = nil
+            whenFull: TaskUpdateParams.Changes.WhenFull? = nil,
+            closeSession: Bool? = nil
         ) {
             self.name = name
             self.triggers = triggers
             self.action = action
             self.maxRunning = maxRunning
             self.whenFull = whenFull
+            self.closeSession = closeSession
         }
 
         private enum CodingKeys: String, CodingKey {
@@ -69,6 +74,7 @@ public struct TaskUpdateParams: Codable, Hashable, Sendable {
             case action
             case maxRunning = "max_running"
             case whenFull = "when_full"
+            case closeSession = "close_session"
         }
 
         public init(from decoder: any Decoder) throws {
@@ -78,6 +84,7 @@ public struct TaskUpdateParams: Codable, Hashable, Sendable {
             self.action = try c.decodeIfPresent(TaskAction.self, forKey: .action)
             self.maxRunning = try c.decodeIfPresent(Int.self, forKey: .maxRunning)
             self.whenFull = try c.decodeIfPresent(TaskUpdateParams.Changes.WhenFull.self, forKey: .whenFull)
+            self.closeSession = try c.decodeIfPresent(Bool.self, forKey: .closeSession)
             if let v = self.name {
                 if v.utf16.count < 1 { throw schemaViolation("name must have at least 1 characters", at: c.codingPath + [CodingKeys.name]) }
             }
@@ -94,6 +101,7 @@ public struct TaskUpdateParams: Codable, Hashable, Sendable {
             try c.encodeIfPresent(self.action, forKey: .action)
             try c.encodeIfPresent(self.maxRunning, forKey: .maxRunning)
             try c.encodeIfPresent(self.whenFull, forKey: .whenFull)
+            try c.encodeIfPresent(self.closeSession, forKey: .closeSession)
         }
 
         /// What becomes of a due time while `max_running` runs go on: `queue` starts it once there

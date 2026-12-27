@@ -13,6 +13,7 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 ### Added
 
 - Automations can skip a time that comes while the last run is still going, next to queueing it or running several at once. `cove task create` and `edit` take `--when-full skip`.
+- Automations can close the session they opened once the run succeeded. It waits for background work, and leaves the session open when you wrote in it. A failed run always keeps its session.
 
 ## [0.1.19] - 2026-12-28
 

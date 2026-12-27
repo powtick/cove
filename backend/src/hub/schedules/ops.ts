@@ -50,6 +50,7 @@ export function taskCreate(deps: TaskDeps, by: CoveActor, p: OpParams<"task/crea
       action: await withFileNames(deps.db, p.action),
       max_running: p.max_running ?? 1,
       when_full: p.when_full ?? "queue",
+      close_session: p.close_session ?? false,
     };
     const next = checkedNext(definition, now);
     await checkAction(deps, definition, now);
@@ -68,7 +69,7 @@ export function taskUpdate(deps: TaskDeps, by: CoveActor, p: OpParams<"task/upda
     // Clients send the triggers with every edit. The same ones leave the schedule alone, a time that has just come included.
     const retimed = !jsonEqual(jsonObject(definition).triggers, jsonObject(before).triggers);
     const next = retimed ? checkedNext(definition, now) : undefined;
-    if (p.changes.action || p.changes.max_running !== undefined) await checkAction(deps, definition, now);
+    if (p.changes.action || p.changes.max_running !== undefined || p.changes.close_session !== undefined) await checkAction(deps, definition, now);
     const stale = await commitTx(deps)(async (tx) => {
       const task = await lockTask(tx, p.task);
       if (task?.version !== p.version) return true;
@@ -89,13 +90,14 @@ export function taskUpdate(deps: TaskDeps, by: CoveActor, p: OpParams<"task/upda
   });
 }
 
-async function redefined(db: SqlRunner, before: TaskRow, { name, triggers, action, max_running, when_full }: OpParams<"task/update">["changes"]): Promise<TaskDefinition> {
+async function redefined(db: SqlRunner, before: TaskRow, { name, triggers, action, max_running, when_full, close_session }: OpParams<"task/update">["changes"]): Promise<TaskDefinition> {
   return {
     name: name === undefined ? before.name : named(name),
     triggers: triggers ?? before.triggers,
     action: action ? await withFileNames(db, action) : before.action,
     max_running: max_running ?? (action?.kind === "send" ? 1 : before.max_running),
     when_full: when_full ?? before.when_full,
+    close_session: close_session ?? (action?.kind === "send" ? false : before.close_session),
   };
 }
 
@@ -114,8 +116,8 @@ export async function taskDuplicate(deps: TaskDeps, by: CoveActor, p: OpParams<"
   const from = await getTask(deps.db, p.task);
   if (!from) return refuse("not_found");
   const id = deps.newId();
-  const { name, triggers, action, max_running, when_full } = from;
-  await store(deps, { definition: { name, triggers, action, max_running, when_full }, id, by, paused: true, next: undefined }, deps.clock.now());
+  const { name, triggers, action, max_running, when_full, close_session } = from;
+  await store(deps, { definition: { name, triggers, action, max_running, when_full, close_session }, id, by, paused: true, next: undefined }, deps.clock.now());
   return changed(deps, id);
 }
 
@@ -209,10 +211,10 @@ function comingRuns(task: Pick<TaskRow, "triggers">, now: Date): string[] {
   return schedule === undefined ? [] : times(schedule.rule, schedule.timezone, now, TASK_PREVIEW_DEFAULT);
 }
 
-async function checkAction(deps: TaskDeps, { action, max_running }: TaskDefinition, now: Date): Promise<void> {
+async function checkAction(deps: TaskDeps, { action, max_running, close_session }: TaskDefinition, now: Date): Promise<void> {
   const { db } = deps;
   if (action.kind === "send") {
-    if (max_running !== 1) throw new Refused("invalid_params");
+    if (max_running !== 1 || close_session) throw new Refused("invalid_params");
     const session = await sessionFacts(db, action.session);
     if (!session) throw new Refused("not_found");
     if (session.archived) throw new Refused("archived");

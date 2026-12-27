@@ -41,6 +41,7 @@ const TASK_VALUES = [
   "--service",
   "--max-running",
   "--when-full",
+  "--close-session",
   "--request-id",
   "--version",
 ] as const;
@@ -82,13 +83,19 @@ function actionOf(f: ParsedFlags, opts: ParseCliOptions): Parsed<object | undefi
   };
 }
 
+function onOff(flag: string, value: string | undefined): Parsed<boolean | undefined> {
+  if (value === undefined || value === "on" || value === "off") return { ok: true, value: value === undefined ? undefined : value === "on" };
+  return { ok: false, message: `flag ${flag} is on or off` };
+}
+
 function parseDefinition(args: readonly string[], opts: ParseCliOptions): Parsed<{ f: ParsedFlags; fields: object }> {
   const f = parseFlags(args, { valueFlags: TASK_VALUES, boolFlags: ["--terminal", "--new-worktree", "--paused"], textPositionals: true });
   if (!f.ok) return f;
   const triggers = triggersOf(f.values, opts);
   const action = actionOf(f, opts);
   const running = parsePositiveInt("--max-running", f.values["--max-running"]);
-  for (const part of [triggers, action, running]) if (!part.ok) return part;
+  const closes = onOff("--close-session", f.values["--close-session"]);
+  for (const part of [triggers, action, running, closes]) if (!part.ok) return part;
   const { "--name": name, "--when-full": whenFull } = f.values;
   const fields = {
     ...(name !== undefined && { name }),
@@ -96,6 +103,7 @@ function parseDefinition(args: readonly string[], opts: ParseCliOptions): Parsed
     ...(action.ok && action.value && { action: action.value }),
     ...(running.ok && running.value !== undefined && { max_running: running.value }),
     ...(whenFull !== undefined && { when_full: whenFull }),
+    ...(closes.ok && closes.value !== undefined && { close_session: closes.value }),
   };
   return { ok: true, value: { f, fields } };
 }

@@ -17,14 +17,28 @@ export interface SavedTask {
   readonly tz: string;
   readonly parallel: number;
   readonly full: Task["full"];
+  readonly closes: boolean;
   readonly action: TaskAction;
 }
 
 /** Makes a task or saves one over; its scoped id. */
-export async function saveTaskOp(runtime: HubDataRuntime, hubId: string, { was, name, rule, tz, parallel, full, action }: SavedTask, files: readonly TaskFile[], requestId: string): Promise<string> {
+export async function saveTaskOp(
+  runtime: HubDataRuntime,
+  hubId: string,
+  { was, name, rule, tz, parallel, full, closes, action }: SavedTask,
+  files: readonly TaskFile[],
+  requestId: string,
+): Promise<string> {
   const link = runtime.link(hubId);
   if (!link?.ready) throw new CoveError("not_connected");
-  const set = { name, triggers: [{ kind: "schedule" as const, rule, timezone: tz }], action: hubActionOf(action, files), max_running: action.kind === "send" ? 1 : parallel, when_full: full };
+  const set = {
+    name,
+    triggers: [{ kind: "schedule" as const, rule, timezone: tz }],
+    action: hubActionOf(action, files),
+    max_running: action.kind === "send" ? 1 : parallel,
+    when_full: full,
+    close_session: closes && action.kind === "new",
+  };
   const { task } = was
     ? await call(link, "task/update", { task: readyLinkFor(runtime, was.id).id, changes: set, version: was.version ?? 1 })
     : await call(link, "task/create", { request_id: requestId, ...set });

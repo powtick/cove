@@ -185,7 +185,7 @@ public enum CoveOps {
     public static let taskList = CoveMethod<TaskListParams, TaskListResult>(name: "_cove/task/list")
     /// One task and its next 3 run times (the hub computes them).
     public static let taskGet = CoveMethod<TaskGetParams, TaskGetResult>(name: "_cove/task/get")
-    /// Makes a task. The target device must be in the domain and the target session open. A task that writes to a session has `max_running` 1.
+    /// Makes a task. The target device must be in the domain and the target session open. A task that writes to a session has `max_running` 1 and does not close it.
     public static let taskCreate = CoveMethod<TaskCreateParams, TaskCreateResult>(name: "_cove/task/create")
     /// Changes a task. Queued runs start with the changed task. A new time for a one-time task that already ran arms it again.
     public static let taskUpdate = CoveMethod<TaskUpdateParams, TaskCreateResult>(name: "_cove/task/update")

@@ -8905,6 +8905,36 @@
         }
       }
     },
+    "After a success": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "成功后"
+          }
+        }
+      }
+    },
+    "Close the session": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭会话"
+          }
+        }
+      }
+    },
+    "Closes the session after a success": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "成功后关闭会话"
+          }
+        }
+      }
+    },
     "Untitled": {
       "localizations": {
         "zh-Hans": {

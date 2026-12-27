@@ -20,6 +20,8 @@ public final class AutomationEditorModel: Identifiable {
     }
     /// A worktree of its own for each run.
     public var ownWorktree: Bool
+    /// Closes a session it opened once the run succeeded.
+    public var closesSession: Bool
     public let box: NewSessionModel
     public private(set) var times: [Date] = []
     /// The rule means nothing, or its time is over.
@@ -38,6 +40,7 @@ public final class AutomationEditorModel: Identifiable {
         let whileRunning: WhileRunning
         let sessionID: String?
         let ownWorktree: Bool
+        let closesSession: Bool
         let box: NewSessionModel.Written
     }
 
@@ -58,7 +61,8 @@ public final class AutomationEditorModel: Identifiable {
             name: original?.name ?? "",
             rule: original?.schedule?.rule ?? .weekdays(time: "09:00"),
             zone: original?.schedule?.timezone ?? TimeZone.current.identifier, whileRunning: WhileRunning(original),
-            sessionID: session, ownWorktree: own, box: box.written)
+            sessionID: session, ownWorktree: own, closesSession: original?.closeSession == true,
+            box: box.written)
         self.coordinator = coordinator
         self.domainID = domainID
         self.original = original
@@ -70,13 +74,14 @@ public final class AutomationEditorModel: Identifiable {
         whileRunning = opened.whileRunning
         sessionID = opened.sessionID
         ownWorktree = opened.ownWorktree
+        closesSession = opened.closesSession
     }
 
     public var hasChanges: Bool {
         opened
             != Written(
                 name: name, rule: rule, zone: zone, whileRunning: whileRunning,
-                sessionID: sessionID, ownWorktree: ownWorktree, box: box.written)
+                sessionID: sessionID, ownWorktree: ownWorktree, closesSession: closesSession, box: box.written)
     }
 
     public var timeZone: TimeZone { TimeZone(identifier: zone) ?? .current }
@@ -86,6 +91,9 @@ public final class AutomationEditorModel: Identifiable {
         guard case .create(let action) = original?.action else { return false }
         return action.agent == AutomationText.terminalAgent
     }
+
+    /// A command's terminal closes itself, and a session it only writes to is not its own to close.
+    public var canCloseSession: Bool { sessionID == nil && !isCommand }
 
     private var domain: DomainModel? { coordinator?.appStore.domain(id: domainID) }
 
@@ -155,12 +163,13 @@ public final class AutomationEditorModel: Identifiable {
             [written, defaultName].first { !$0.isEmpty } ?? NSLocalizedString("Untitled", comment: "An automation")
         let triggers: TaskTriggers = [.schedule(.init(rule: rule, timezone: zone))]
         let running = sessionID == nil ? whileRunning.count : 1
+        let closes = closesSession && canCloseSession
         do {
             guard let client = coordinator.client(for: domainID) else { throw CoveCallError.notConnected }
             if let original {
                 let changes = TaskUpdateParams.Changes(
                     name: name, triggers: triggers, action: action, maxRunning: running,
-                    whenFull: .init(rawValue: whileRunning.full))
+                    whenFull: .init(rawValue: whileRunning.full), closeSession: closes)
                 _ = try await client.call(
                     CoveOps.taskUpdate, .init(task: original.id, changes: changes, version: original.version))
             } else {
@@ -168,7 +177,8 @@ public final class AutomationEditorModel: Identifiable {
                     CoveOps.taskCreate,
                     .init(
                         requestID: UUIDv7.generate(), name: name, triggers: triggers, action: action,
-                        maxRunning: running, whenFull: .init(rawValue: whileRunning.full)))
+                        maxRunning: running, whenFull: .init(rawValue: whileRunning.full),
+                        closeSession: closes))
             }
             return true
         } catch {

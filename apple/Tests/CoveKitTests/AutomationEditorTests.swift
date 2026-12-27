@@ -50,10 +50,12 @@ struct AutomationEditorTests {
         #expect(model.canSave && model.hasChanges && model.canHaveWorktree)
         model.ownWorktree = true
         model.whileRunning = .atOnce(3)
+        model.closesSession = true
         #expect(await model.save())
 
         let sent = try await setup.sent(CoveOps.taskCreate.name, as: TaskCreateParams.self)
         #expect(sent.name == "Run the tests" && sent.maxRunning == 3 && sent.whenFull == .queue)
+        #expect(sent.closeSession == true)
         #expect(sent.triggers == [.schedule(.init(rule: model.rule, timezone: TimeZone.current.identifier))])
         guard case .create(let action) = sent.action else {
             Issue.record("opens a session of its own")
@@ -201,6 +203,7 @@ struct AutomationEditorTests {
         let model = AutomationEditorModel(coordinator: setup.coordinator, domainID: setup.domain.id)
         model.box.draftText = "Anything new?"
         model.whileRunning = .atOnce(5)
+        model.closesSession = true
         #expect(setup.domain.sessions.values.contains { $0.archivedAt != nil })
         #expect(model.sessions.allSatisfy { $0.archivedAt == nil })
         let session = try #require(model.sessions.first)
@@ -210,6 +213,7 @@ struct AutomationEditorTests {
         let sent = try await setup.sent(CoveOps.taskCreate.name, as: TaskCreateParams.self)
         #expect(sent.action == .send(.init(session: session.summary.id, prompt: "Anything new?", attachments: [])))
         #expect(sent.maxRunning == 1 && model.whileRunning == .queue)
+        #expect(!model.canCloseSession && sent.closeSession == false)
 
         model.sessionID = setup.domain.sessions.values.first { $0.archivedAt != nil }?.summary.id
         #expect(model.sessionID != nil && model.session == nil && !model.canSave)

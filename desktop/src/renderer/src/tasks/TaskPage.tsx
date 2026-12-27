@@ -151,6 +151,7 @@ function What({ task, disabled }: { task: Task; disabled: boolean }) {
           ))}
         </span>
       )}
+      {task.closes && <span className="text-text2">{t("tasks.closes")}</span>}
     </Part>
   );
 }

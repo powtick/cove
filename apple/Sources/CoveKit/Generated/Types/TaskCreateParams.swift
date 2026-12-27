@@ -16,6 +16,9 @@ public struct TaskCreateParams: Codable, Hashable, Sendable {
     /// What becomes of a due time while `max_running` runs go on: `queue` starts it once there is
     /// room, `skip` leaves it out. A run started by hand is always queued.
     public var whenFull: TaskCreateParams.WhenFull?
+    /// The hub closes the session a run opened once the run succeeded, its background work is over
+    /// and nobody else wrote in it.
+    public var closeSession: Bool?
     public var paused: Bool?
 
     public init(
@@ -25,6 +28,7 @@ public struct TaskCreateParams: Codable, Hashable, Sendable {
         action: TaskAction,
         maxRunning: Int? = nil,
         whenFull: TaskCreateParams.WhenFull? = nil,
+        closeSession: Bool? = nil,
         paused: Bool? = nil
     ) {
         self.requestID = requestID
@@ -33,6 +37,7 @@ public struct TaskCreateParams: Codable, Hashable, Sendable {
         self.action = action
         self.maxRunning = maxRunning
         self.whenFull = whenFull
+        self.closeSession = closeSession
         self.paused = paused
     }
 
@@ -43,6 +48,7 @@ public struct TaskCreateParams: Codable, Hashable, Sendable {
         case action
         case maxRunning = "max_running"
         case whenFull = "when_full"
+        case closeSession = "close_session"
         case paused
     }
 
@@ -54,6 +60,7 @@ public struct TaskCreateParams: Codable, Hashable, Sendable {
         self.action = try c.decode(TaskAction.self, forKey: .action)
         self.maxRunning = try c.decodeIfPresent(Int.self, forKey: .maxRunning)
         self.whenFull = try c.decodeIfPresent(TaskCreateParams.WhenFull.self, forKey: .whenFull)
+        self.closeSession = try c.decodeIfPresent(Bool.self, forKey: .closeSession)
         self.paused = try c.decodeIfPresent(Bool.self, forKey: .paused)
         if self.requestID.utf16.count < 1 { throw schemaViolation("request_id must have at least 1 characters", at: c.codingPath + [CodingKeys.requestID]) }
         if self.name.utf16.count < 1 { throw schemaViolation("name must have at least 1 characters", at: c.codingPath + [CodingKeys.name]) }
@@ -71,6 +78,7 @@ public struct TaskCreateParams: Codable, Hashable, Sendable {
         try c.encode(self.action, forKey: .action)
         try c.encodeIfPresent(self.maxRunning, forKey: .maxRunning)
         try c.encodeIfPresent(self.whenFull, forKey: .whenFull)
+        try c.encodeIfPresent(self.closeSession, forKey: .closeSession)
         try c.encodeIfPresent(self.paused, forKey: .paused)
     }
 

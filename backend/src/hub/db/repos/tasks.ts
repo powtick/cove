@@ -16,6 +16,7 @@ export interface TaskDefinition {
   readonly action: TaskAction;
   readonly max_running: number;
   readonly when_full: TaskWhenFull;
+  readonly close_session: boolean;
 }
 
 export interface TaskRow extends TaskDefinition {
@@ -30,7 +31,7 @@ export interface TaskRow extends TaskDefinition {
   readonly updated_at: string;
 }
 
-const COLUMNS = "id, name, triggers, action, max_running, when_full, paused_reason, next_at, failure_seen_at, created_by, updated_by, version, created_at, updated_at";
+const COLUMNS = "id, name, triggers, action, max_running, when_full, close_session, paused_reason, next_at, failure_seen_at, created_by, updated_by, version, created_at, updated_at";
 const Triggers = z.array(TaskTriggerSchema);
 const PausedReasonSchema = z.enum(["user", "once_done", "restored"]);
 const WhenFullSchema = z.enum(TASK_WHEN_FULL);
@@ -44,6 +45,7 @@ function taskRow(row: SqlRow): TaskRow {
     action: TaskActionSchema.parse(json(row, "action")),
     max_running: int(row, "max_running"),
     when_full: WhenFullSchema.parse(text(row, "when_full")),
+    close_session: row.close_session === true,
     paused_reason: paused === null ? null : PausedReasonSchema.parse(paused),
     next_at: isoOrNull(row, "next_at"),
     failure_seen_at: isoOrNull(row, "failure_seen_at"),
@@ -80,8 +82,8 @@ export async function insertTask(
   now: Date,
 ): Promise<TaskRow> {
   const { rows } = await tx.query(
-    `insert into tasks (id, name, triggers, action, max_running, when_full, paused_reason, next_at, created_by, updated_by, version, created_at, updated_at)
-     values ($1, $2, $3::text::jsonb, $4::text::jsonb, $5, $6, $7, $8, $9::text::jsonb, $9::text::jsonb, 1, $10, $10) returning ${COLUMNS}`,
+    `insert into tasks (id, name, triggers, action, max_running, when_full, close_session, paused_reason, next_at, created_by, updated_by, version, created_at, updated_at)
+     values ($1, $2, $3::text::jsonb, $4::text::jsonb, $5, $6, $7, $8, $9, $10::text::jsonb, $10::text::jsonb, 1, $11, $11) returning ${COLUMNS}`,
     [
       task.id,
       task.name,
@@ -89,6 +91,7 @@ export async function insertTask(
       JSON.stringify(task.action),
       task.max_running,
       task.when_full,
+      task.close_session,
       task.paused ? "user" : null,
       task.next_at?.toISOString() ?? null,
       JSON.stringify(task.by),
@@ -101,8 +104,8 @@ export async function insertTask(
 /** Writes the definition of a task its caller has locked; clients edit against `version`. */
 export async function defineTask(tx: SqlRunner, id: string, task: TaskDefinition & { readonly by: CoveActor }, now: Date): Promise<void> {
   await tx.query(
-    `update tasks set name = $2, triggers = $3::text::jsonb, action = $4::text::jsonb, max_running = $5, when_full = $6, updated_by = $7::text::jsonb, version = version + 1, updated_at = $8 where id = $1`,
-    [id, task.name, JSON.stringify(task.triggers), JSON.stringify(task.action), task.max_running, task.when_full, JSON.stringify(task.by), now.toISOString()],
+    `update tasks set name = $2, triggers = $3::text::jsonb, action = $4::text::jsonb, max_running = $5, when_full = $6, close_session = $7, updated_by = $8::text::jsonb, version = version + 1, updated_at = $9 where id = $1`,
+    [id, task.name, JSON.stringify(task.triggers), JSON.stringify(task.action), task.max_running, task.when_full, task.close_session, JSON.stringify(task.by), now.toISOString()],
   );
 }
 

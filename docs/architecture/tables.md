@@ -391,6 +391,7 @@ Letters and agents' operation records are defined separately in M3 per agent-com
 | `action` | `jsonb` | not null (`TaskAction`; the model stores the real model id, not the level) |
 | `max_running` | `int` | not null; check 1 to 10 |
 | `when_full` | `text` | not null, default `queue`; check `in ('queue', 'skip')`. What becomes of a due time while `max_running` runs go on |
+| `close_session` | `boolean` | not null, default false |
 | `paused_reason` | `text` | Nullable; check `in ('user', 'once_done', 'restored')`. A task is paused when it has one |
 | `next_at` | `timestamptz` | Nullable. The `task_due` job with another time is not this task's any more |
 | `failure_seen_at` | `timestamptz` | Nullable ("unseen failure" = the last failure's `finished_at` later than it, with no success after that failure) |
@@ -412,8 +413,9 @@ Letters and agents' operation records are defined separately in M3 per agent-com
 | `summary` | `text` | Nullable |
 | `exit_code` | `int` | Nullable (terminal commands) |
 | `started_at`, `finished_at` | `timestamptz` | Nullable |
+| `closes` | `boolean` | not null, default false. The run succeeded and its session is still to be closed |
 
-- partial unique `(task_id, planned_at) where trigger = 'schedule'` (one due time does not run twice); indexes `(task_id, created_at desc, id desc)`, `(task_id, created_at, id)` over queued and running ones, `(session_id)`.
+- partial unique `(task_id, planned_at) where trigger = 'schedule'` (one due time does not run twice); indexes `(task_id, created_at desc, id desc)`, `(task_id, created_at, id)` over queued and running ones, `(session_id)`, `(finished_at) where closes`.
 - Whoever adds, starts or ends a run holds the lock of its task, so the number running never passes `max_running`.
 - The session of a run is found by `sessions.request_id`, also when the launch's answer was lost.
 - Each task keeps only the most recent `TASK_RUNS_KEPT` = 500 finished runs, cleaned by `cleanup_task_runs`.

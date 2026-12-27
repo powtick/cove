@@ -45,6 +45,7 @@ const handlers: Handlers = {
       action: p.action,
       max_running: p.max_running ?? 1,
       when_full: p.when_full ?? "queue",
+      close_session: p.close_session ?? false,
       paused: p.paused === true,
       ...(p.paused ? {} : { next_at: next }),
     });
@@ -67,8 +68,8 @@ const handlers: Handlers = {
     return {};
   },
   "task/duplicate": (on, p) => {
-    const { name, triggers, action, max_running, when_full } = taskOf(on.state, p.task);
-    return add(on, { name, triggers, action, max_running, when_full, paused: true });
+    const { name, triggers, action, max_running, when_full, close_session } = taskOf(on.state, p.task);
+    return add(on, { name, triggers, action, max_running, when_full, close_session, paused: true });
   },
   "task/pause": (on, p) => {
     const task = taskOf(on.state, p.task);
@@ -161,7 +162,7 @@ function schedule(state: MockState, task: CoveTask): void {
   if (!task.paused) delete task.paused_reason;
 }
 
-function add(on: TaskCall, task: Pick<CoveTask, "name" | "triggers" | "action" | "max_running" | "when_full" | "paused" | "next_at">): { readonly task: CoveTask } {
+function add(on: TaskCall, task: Pick<CoveTask, "name" | "triggers" | "action" | "max_running" | "when_full" | "close_session" | "paused" | "next_at">): { readonly task: CoveTask } {
   const { state, ctx } = on;
   const at = nowIso(state);
   const by = actorOf(ctx);

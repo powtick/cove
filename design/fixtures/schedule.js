@@ -60,6 +60,7 @@ import { checkoutTarget, freshTarget, inProject, isMain, mainTarget, projectOf, 
  * @property {TaskAction} action
  * @property {number} parallel  how many of its runs may go on at once
  * @property {"queue" | "skip"} full  whether a time that comes while that many go on waits or is left out
+ * @property {boolean} closes  whether a session it opened is closed once its run succeeded
  * @property {Run[]} runs  the latest, newest first
  * @property {number} queued  how many wait for an earlier one
  * @property {boolean} [failed]  its latest failure has not been looked at

@@ -29,7 +29,7 @@ struct AutomationPage: View {
                 }
                 .disabled(!domain.isReachable)
                 Section("Action") {
-                    part { AutomationAction(domain: domain, action: task.action) }
+                    part { AutomationAction(domain: domain, action: task.action, closes: task.closeSession == true) }
                 }
                 .disabled(!domain.isReachable)
                 runs(task, in: domain)
@@ -203,6 +203,7 @@ struct AutomationPage: View {
 private struct AutomationAction: View {
     let domain: DomainModel
     let action: TaskAction
+    let closes: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: CoveTheme.Space.s1) {
@@ -230,6 +231,11 @@ private struct AutomationAction: View {
                 message(action.prompt, files: action.attachments.map { $0.name ?? $0.ref }, command: false)
             case .unknown:
                 EmptyView()
+            }
+            if closes {
+                Text("Closes the session after a success")
+                    .font(CoveTheme.Typography.subheadline)
+                    .foregroundStyle(CoveTheme.Colors.text2)
             }
         }
         .padding(.vertical, CoveTheme.Space.tight)

@@ -6,9 +6,8 @@ import { type EventEnvelope, knownEvent, type PendingInput } from "@agent-bridge
 import { scheduleOf, type TaskAction, TERMINAL_AGENT } from "../../ops/index.js";
 import type { Scheduler } from "../../platform/clock.js";
 import type { SqlRunner } from "../../platform/db.js";
-import type { Clock } from "../../shared/clock.js";
 import { TASK_ANSWER_LATE_MS, TASK_DEVICE_GRACE_MS, TASK_DEVICE_RETRY_MS, TASK_LAUNCH_LOST_MS, TASK_RUNS_KEPT } from "../../shared/constants.js";
-import { errorCodeForLog, type Logger } from "../../shared/log.js";
+import { errorCodeForLog } from "../../shared/log.js";
 import { deleteJobByKey, insertJob, type JobRow } from "../db/repos/jobs.js";
 import { turnReplies } from "../db/repos/notifications.js";
 import { readSettings } from "../db/repos/settings.js";
@@ -21,6 +20,7 @@ import { type Outcome, ok, refuse } from "../outcome.js";
 import { sessionSummary } from "../sessions/model.js";
 import { firstSentence, replyTurn } from "../sessions/reply.js";
 import { Awake, admitted, isHeld, startable, whenDue } from "./admission.js";
+import { type ClosePorts, Closer } from "./closing.js";
 import { failureReason, type LaunchPorts, launch } from "./launch.js";
 import { exitResult, inputResult, type Settled, turnResult } from "./outcome.js";
 import { nextRun } from "./rule.js";
@@ -31,15 +31,13 @@ export interface RunNotice {
   readonly run: runs.RunRow;
 }
 
-export interface SchedulesDeps extends LaunchPorts {
-  readonly clock: Clock;
+export interface SchedulesDeps extends LaunchPorts, ClosePorts {
   readonly scheduler: Scheduler;
   readonly newId: () => string;
   readonly publish: (tasks: readonly string[], changed: readonly string[]) => Promise<void>;
   readonly notify: (notice: RunNotice) => Promise<void>;
   /** The table of due times changed. */
   readonly wake: () => void;
-  readonly log: Logger;
 }
 
 const DONE: JobOutcome = { kind: "done" };
@@ -49,6 +47,7 @@ export class Schedules {
   readonly #deps: SchedulesDeps;
   readonly #boot: number;
   readonly #awake: Awake;
+  readonly #closer: Closer;
   /** Runs whose launch this process is carrying out. */
   readonly #launching = new Set<string>();
   /** The runs going on in a session: its events are only looked at while there are any. */
@@ -64,6 +63,7 @@ export class Schedules {
     const now = deps.clock.now();
     this.#boot = now.getTime();
     this.#awake = new Awake(now);
+    this.#closer = new Closer(deps);
   }
 
   /** Every hub tick: a machine that slept is noticed by the clock having jumped. */
@@ -273,6 +273,7 @@ export class Schedules {
       if (await this.#isLost(run, session, now)) await this.#settle(run, { state: "failed", reason: this.#startedBefore(run) ? "hub_restarted" : "launch_failed" });
     }
     await this.drainAll();
+    this.#track("task_close", this.#closer.sweep());
   }
 
   /** Whether the launch left no trace: no session was made, or the message never reached the one it was for. */
@@ -336,8 +337,8 @@ export class Schedules {
   async #settle(run: runs.RunRow, result: Settled): Promise<void> {
     const { db, clock, publish, notify } = this.#deps;
     const ended = await db.transaction(async (tx) => {
-      await lockTask(tx, run.task_id);
-      return runs.endRun(tx, run.id, "running", result, clock.now());
+      const task = await lockTask(tx, run.task_id);
+      return runs.endRun(tx, run.id, "running", { ...result, closes: result.state === "ok" && task?.close_session }, clock.now());
     });
     for (const [session, following] of this.#following) if (following.delete(run.id) && following.size === 0) this.#following.delete(session);
     if (!ended) return;

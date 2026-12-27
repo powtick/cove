@@ -5,7 +5,7 @@ import { describeRule } from "../shared";
 import { useStore } from "../store";
 import { Select } from "../ui/Form";
 import { Icon } from "../ui/Icon";
-import { Field, RuleFields } from "./RuleFields";
+import { Card, Field, RuleFields } from "./RuleFields";
 import { isRule, KINDS, switchKind } from "./rule";
 import type { Draft } from "./TaskEditor";
 import { useNearTime } from "./TaskParts";
@@ -27,7 +27,7 @@ export function TriggerFields({ draft, times, onChange }: { draft: Draft; times:
   const { rule, tz, action } = draft;
   const valid = isRule(rule) && !times.invalid;
   return (
-    <div className="flex flex-col divide-y divide-hair2 overflow-hidden rounded-card bg-surface shadow-raised">
+    <Card>
       <div className="flex min-h-option items-center gap-1 px-2">
         <Icon icon={Clock} className="text-text2" />
         <span className={`min-w-0 flex-1 truncate text-base ${valid ? "text-text" : "text-err"}`}>{valid ? describeRule(rule, tz, t, local) : t("tasks.rule.invalid")}</span>
@@ -51,6 +51,6 @@ export function TriggerFields({ draft, times, onChange }: { draft: Draft; times:
           onChange={(to) => onChange(choose(to))}
         />
       </Field>
-    </div>
+    </Card>
   );
 }

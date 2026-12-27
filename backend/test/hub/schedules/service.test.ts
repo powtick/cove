@@ -15,6 +15,7 @@ import type { Answer } from "../../../src/hub/schedules/launch.js";
 import { type TaskDeps, taskCancelRun, taskCreate, taskGet, taskPause, taskResume, taskRun, taskUpdate } from "../../../src/hub/schedules/ops.js";
 import { type RunNotice, Schedules } from "../../../src/hub/schedules/service.js";
 import type { OpParams, Rule, TaskAction } from "../../../src/ops/index.js";
+import { COVE_EXT } from "../../../src/ops/types/session.js";
 import type { SqlDatabase } from "../../../src/platform/db.js";
 import { noopLogger } from "../../../src/shared/log.js";
 import { agent, ids } from "../../contract/fixtures.js";
@@ -57,6 +58,8 @@ async function start(options: { readonly at?: number; readonly db?: SqlDatabase 
   const newId = () => `0190a8f0-0000-7000-b000-${(next++).toString(16).padStart(12, "0")}`;
   const launched: Launched[] = [];
   const told: RunNotice[] = [];
+  const closed: JsonObject[] = [];
+  let closing: Answer = { ok: true, session: "" };
   let answer: (params: JsonObject | OpParams<"session/create">) => Promise<Answer> = async (params) => makeSession(String("request_id" in params ? params.request_id : params.input_id), params);
 
   /** What `session/create` leaves behind: a session row stamped with the request, and its summary. */
@@ -70,8 +73,9 @@ async function start(options: { readonly at?: number; readonly db?: SqlDatabase 
   const database = db;
   async function summary(id: string, over: object = {}) {
     const [seeded] = (await database.query<{ summary: string }>("select summary from abp_summaries where session = $1", [ids.secondSession])).rows;
-    const { background: _background, ...idle } = JSON.parse(seeded!.summary);
-    await store.putSummary({ ...idle, id, ...over });
+    const { state, ...idle } = JSON.parse(seeded!.summary);
+    const { background: _background, ...quiet } = state;
+    await store.putSummary({ ...idle, id, state: quiet, ...over });
     schedules.summaryChanged(id);
   }
   const launch = (as: Launched["as"], params: Launched["params"]) => {
@@ -92,6 +96,10 @@ async function start(options: { readonly at?: number; readonly db?: SqlDatabase 
     takesCommand: () => true,
     create: launch,
     prompt: launch,
+    close: async (_as, params) => {
+      closed.push(params);
+      return closing;
+    },
   });
   const jobs = new JobRunner({
     db,
@@ -125,10 +133,21 @@ async function start(options: { readonly at?: number; readonly db?: SqlDatabase 
     launched,
     told,
     summary,
+    closed,
+    closing: (reply: Answer) => {
+      closing = reply;
+    },
+    /** What the hub does every minute. */
+    minute: async () => {
+      now += MINUTE;
+      schedules.look();
+      await schedules.sweep();
+      await settle();
+    },
     answer: (reply: typeof answer) => {
       answer = reply;
     },
-    create: async (rule: Rule, action: TaskAction = inWorkspace, more: Partial<Pick<OpParams<"task/create">, "max_running" | "when_full">> = {}) => {
+    create: async (rule: Rule, action: TaskAction = inWorkspace, more: Partial<Pick<OpParams<"task/create">, "max_running" | "when_full" | "close_session">> = {}) => {
       const made = await taskCreate(deps, by, { request_id: newId(), name: "Fixture", triggers: [{ kind: "schedule", rule, timezone: "UTC" }], action, ...more });
       if (!made.ok) throw new Error(made.error);
       await settle();
@@ -534,6 +553,97 @@ describe("how a run ends", () => {
     hub.schedules.written(session, [{ session, epoch: 1, seq: 9, event: { type: "input_updated", input } } as never]);
     await hub.settle();
     expect((await hub.runs(task.id))[0]).toMatchObject({ state: "failed", reason: "session_error", summary: "Not delivered" });
+  });
+});
+
+describe("a task that closes its sessions", () => {
+  async function succeeded(over: { readonly status?: string } = {}) {
+    const hub = await start();
+    const task = await hub.create({ kind: "daily", time: "09:00" }, inWorkspace, { close_session: true });
+    const { id } = await hub.run(task.id);
+    const session = (await hub.runs(task.id))[0]!.session_id!;
+    const turn = await hub.turn(session, id, over);
+    return { hub, task, session, turn, id };
+  }
+  const wrote = async (hub: Awaited<ReturnType<typeof start>>, session: string, turn: string, id: string, pos: number, over: object) => {
+    const item = {
+      id,
+      turn,
+      pos,
+      rev: 1,
+      actor: { kind: "user" },
+      created_at: "2030-01-07T08:10:00.000Z",
+      final: true,
+      fallback: "hi",
+      body: { type: "user_message", text: "hi", origin: "client" },
+      source: { decoder: "fixture", decoder_version: "1", channel: "transcript" },
+      ...over,
+    };
+    await new PostgresAbpStore(hub.db).putItem(session, 1, item as never);
+  };
+  const from = (author: object) => ({ ext: { [COVE_EXT]: { from: author } } });
+
+  test("closes one once its run succeeded, and only then", async () => {
+    const { hub, session, turn, id } = await succeeded();
+    await wrote(hub, session, turn, "m1", 2_000, from({ kind: "task" }));
+    expect(hub.closed).toEqual([]);
+    await hub.minute();
+    expect(hub.closed).toEqual([{ session, mode: "terminate", idempotency_key: `${id}/close` }]);
+    await hub.minute();
+    expect(hub.closed).toHaveLength(1);
+    const failed = await succeeded({ status: "failed" });
+    await failed.hub.minute();
+    expect(failed.hub.closed).toEqual([]);
+  });
+
+  test("waits for background work, and for the sessions its agent opened", async () => {
+    const { hub, session } = await succeeded();
+    const state = { presence: "live", activity: "idle", since: "2030-01-07T08:10:00.000Z", fresh: true };
+    await hub.summary(session, { state: { ...state, background: { count: 1 } } });
+    await hub.minute();
+    await hub.summary(session, { state });
+    await insertSession(hub.db, { id: ids.missing, device: ids.personalDevice, created_by: { kind: "agent", session }, request_id: "sent-out" }, new Date(START));
+    await hub.summary(ids.missing, { state: { ...state, activity: "working" } });
+    await hub.minute();
+    expect(hub.closed).toEqual([]);
+    await hub.summary(ids.missing, { state });
+    await hub.minute();
+    expect(hub.closed).toHaveLength(1);
+  });
+
+  test("leaves one the user wrote in; what another agent writes is no reason", async () => {
+    for (const [author, count] of [
+      [{ kind: "device" }, 0],
+      [{ kind: "agent" }, 1],
+    ] as const) {
+      const { hub, session, turn } = await succeeded();
+      // The run's own message is not matched to it: it still is the one that started the turn.
+      await wrote(hub, session, turn, "m1", 2_000, { body: { type: "user_message", text: "Check the build" } });
+      await wrote(hub, session, turn, "m2", 2_001, from(author));
+      await hub.minute();
+      await hub.minute();
+      expect(hub.closed).toHaveLength(count);
+    }
+  });
+
+  test("asks again while the device is away, also after a restart", async () => {
+    const { hub, task } = await succeeded();
+    hub.closing({ ok: false, error: "host_unreachable" });
+    await hub.minute();
+    await hub.minute();
+    expect(hub.closed).toHaveLength(2);
+    const again = await hub.restart(1);
+    await again.settle();
+    expect(again.closed).toHaveLength(1);
+    await again.minute();
+    expect([again.closed.length, states(await again.runs(task.id))]).toEqual([1, ["ok"]]);
+  });
+
+  test("never closes a session it only writes to", async () => {
+    const hub = await start();
+    expect(await hub.create(every(10), toSession, { close_session: true }).catch((error: Error) => error.message)).toBe("invalid_params");
+    const task = await hub.create(every(10), inWorkspace, { close_session: true });
+    expect(await hub.update(task.id, { action: toSession })).toMatchObject({ value: { result: { task: { close_session: false } } } });
   });
 });
 

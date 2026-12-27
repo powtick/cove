@@ -43,7 +43,8 @@ export function wireSchedules(on: ScheduleWiring): Schedules {
       const session = isJsonObject(outcome.value) && isJsonObject(outcome.value.session) ? outcome.value.session.id : undefined;
       return typeof session === "string" ? { ok: true, session } : { ok: false, error: "internal" };
     },
-    prompt: (as, params) => prompt(gateway(), as, params),
+    prompt: (as, params) => abp(gateway(), as, "session/prompt", params, String(params.input_id)),
+    close: (as, params) => abp(gateway(), as, "session/close", params, String(params.idempotency_key)),
     takesCommand: (device) => {
       const lifecycle = LifecycleParamsSchema.safeParse(capabilities(device)?.["bridge.lifecycle@1"]);
       return lifecycle.success ? lifecycle.data.agents.some((agent) => agent.id === TERMINAL_AGENT && agent.command === true) : undefined;
@@ -53,8 +54,8 @@ export function wireSchedules(on: ScheduleWiring): Schedules {
   });
 }
 
-async function prompt(gateway: Gateway, as: Principal, params: JsonObject): Promise<Answer> {
-  const { reply, effects } = await gateway.callCli(as, "session/prompt", params, () => true, String(params.input_id));
+async function abp(gateway: Gateway, as: Principal, method: string, params: JsonObject, requestId: string): Promise<Answer> {
+  const { reply, effects } = await gateway.callCli(as, method, params, () => true, requestId);
   await gateway.applyEffects(effects);
   if (reply.ok) return { ok: true, session: String(params.session) };
   return { ok: false, error: typeof reply.error.name === "string" ? reply.error.name : "internal" };

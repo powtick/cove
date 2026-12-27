@@ -119,5 +119,8 @@ private struct AutomationActionFields: View {
             if model.sessionID == nil, let unavailable = box.unavailableReason { Text(verbatim: unavailable.sentence) }
         }
         .task(id: writes == .launch ? box.modelTarget : nil) { if writes == .launch { await box.loadModelMenu() } }
+        if model.canCloseSession {
+            Section("After a success") { Toggle("Close the session", isOn: $model.closesSession) }
+        }
     }
 }

@@ -1,3 +1,10 @@
--- What a scheduled task does when no more of its runs may go on (docs/architecture/tables.md §3.4). Add only.
+-- Options of a scheduled task (docs/architecture/tables.md §3.4). Add only.
 
 alter table tasks add column when_full text not null default 'queue' check (when_full in ('queue', 'skip'));
+
+alter table tasks add column close_session boolean not null default false;
+
+-- A run that succeeded and whose session is still to be closed.
+alter table task_runs add column closes boolean not null default false;
+
+create index task_runs_closes on task_runs (finished_at) where closes;

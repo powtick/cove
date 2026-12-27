@@ -20,6 +20,9 @@ public struct CoveTask: Codable, Hashable, Sendable {
     /// unknown values must be accepted and kept. Values starting with `_` are reserved for
     /// extensions.
     public var whenFull: CoveTask.WhenFull?
+    /// The hub closes the session a run opened once the run succeeded, its background work is over
+    /// and nobody else wrote in it.
+    public var closeSession: Bool?
     /// RFC 3339 UTC timestamp ending in `Z`, at most millisecond precision.
     public var createdAt: Timestamp
     /// RFC 3339 UTC timestamp ending in `Z`, at most millisecond precision.
@@ -47,6 +50,7 @@ public struct CoveTask: Codable, Hashable, Sendable {
         action: TaskAction,
         maxRunning: Int,
         whenFull: CoveTask.WhenFull? = nil,
+        closeSession: Bool? = nil,
         createdAt: Timestamp,
         updatedAt: Timestamp,
         createdBy: CoveActor,
@@ -66,6 +70,7 @@ public struct CoveTask: Codable, Hashable, Sendable {
         self.action = action
         self.maxRunning = maxRunning
         self.whenFull = whenFull
+        self.closeSession = closeSession
         self.createdAt = createdAt
         self.updatedAt = updatedAt
         self.createdBy = createdBy
@@ -87,6 +92,7 @@ public struct CoveTask: Codable, Hashable, Sendable {
         case action
         case maxRunning = "max_running"
         case whenFull = "when_full"
+        case closeSession = "close_session"
         case createdAt = "created_at"
         case updatedAt = "updated_at"
         case createdBy = "created_by"
@@ -109,6 +115,7 @@ public struct CoveTask: Codable, Hashable, Sendable {
         self.action = try c.decode(TaskAction.self, forKey: .action)
         self.maxRunning = try c.decode(Int.self, forKey: .maxRunning)
         self.whenFull = try c.decodeIfPresent(CoveTask.WhenFull.self, forKey: .whenFull)
+        self.closeSession = try c.decodeIfPresent(Bool.self, forKey: .closeSession)
         self.createdAt = try c.decode(Timestamp.self, forKey: .createdAt)
         self.updatedAt = try c.decode(Timestamp.self, forKey: .updatedAt)
         self.createdBy = try c.decode(CoveActor.self, forKey: .createdBy)
@@ -138,6 +145,7 @@ public struct CoveTask: Codable, Hashable, Sendable {
         try c.encode(self.action, forKey: .action)
         try c.encode(self.maxRunning, forKey: .maxRunning)
         try c.encodeIfPresent(self.whenFull, forKey: .whenFull)
+        try c.encodeIfPresent(self.closeSession, forKey: .closeSession)
         try c.encode(self.createdAt, forKey: .createdAt)
         try c.encode(self.updatedAt, forKey: .updatedAt)
         try c.encode(self.createdBy, forKey: .createdBy)

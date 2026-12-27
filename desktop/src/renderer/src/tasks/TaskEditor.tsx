@@ -1,4 +1,4 @@
-import { Clock, Play, X } from "lucide-react";
+import { Clock, Flag, Play, X } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { runDetached } from "../../../shared/detached";
 import { useOpsState } from "../data/ops-state";
@@ -8,10 +8,10 @@ import { attached, drafts, type Picked, setAttachments, watchAttachments } from 
 import { defaultAgent, startAgent } from "../detail/new-session";
 import { OpsBanner } from "../detail/OpsBanner";
 import { useT } from "../i18n";
-import { canAttachFiles, connectionOf, deviceTarget, folderAt, forModel, type NewAction, type Rule, type Snapshot, type Task, type TaskAction } from "../shared";
+import { canAttachFiles, connectionOf, deviceTarget, folderAt, forModel, type NewAction, type Rule, type Snapshot, type Task, type TaskAction, writesCommands } from "../shared";
 import { useStore } from "../store";
 import { useConfirm } from "../ui/Confirm";
-import { Button } from "../ui/Form";
+import { Button, Switch } from "../ui/Form";
 import { Icon } from "../ui/Icon";
 import { IconButton } from "../ui/IconButton";
 import { Modal } from "../ui/Modal";
@@ -19,6 +19,7 @@ import { type TaskDraft, taskActions } from "./actions";
 import { LaunchFields } from "./LaunchFields";
 import { keptModel, type TaskLaunch } from "./launch";
 import { nameFrom, sessionTo } from "./outcome";
+import { Card, Field } from "./RuleFields";
 import { isRule } from "./rule";
 import { closeEditor, type Editing, useTasks } from "./store";
 import { Stage } from "./TaskParts";
@@ -33,6 +34,7 @@ export interface Draft {
   readonly tz: string;
   readonly parallel: number;
   readonly full: Task["full"];
+  readonly closes: boolean;
   readonly action: TaskAction;
 }
 
@@ -48,7 +50,7 @@ function newAction(snap: Snapshot, domain: string): NewAction {
 function startWith({ domain, example }: Editing, task: Task | undefined, snap: Snapshot): Draft {
   if (task) return task;
   const { name = "", rule = { kind: "weekdays", time: "09:00" }, prompt = "" } = example ?? {};
-  return { name, rule, tz: snap.time_zone, parallel: 1, full: "queue", action: { ...newAction(snap, domain), prompt } };
+  return { name, rule, tz: snap.time_zone, parallel: 1, full: "queue", closes: false, action: { ...newAction(snap, domain), prompt } };
 }
 
 /** The dialog every way in opens (modules §2): “New”, an example, a part of an automation's page. */
@@ -89,6 +91,8 @@ function Body({ editing, onDirty, onCancel }: { editing: Editing; onDirty: (dirt
   const [saving, setSaving] = useState(false);
   const files = useSyncExternalStore(watchAttachments, () => attached.get(key));
   const { action } = draft;
+  // A command's terminal closes itself, and a session it only writes to is not its own to close.
+  const opens = action.kind === "new" && !writesCommands(action.agent);
   // Sending to a session keeps what a new one would start with, for going back.
   const [fresh, setFresh] = useState<NewAction>(() => (action.kind === "new" ? action : newAction(snap, domain)));
   const launch = keptModel(useTaskLaunch(fresh), fresh, was?.action);
@@ -126,9 +130,18 @@ function Body({ editing, onDirty, onCancel }: { editing: Editing; onDirty: (dirt
         <Stage icon={<Icon icon={Clock} />} title={t("tasks.trigger")}>
           <TriggerFields draft={draft} times={times} onChange={change} />
         </Stage>
-        <Stage icon={<Icon icon={Play} />} title={t("tasks.what")} last>
+        <Stage icon={<Icon icon={Play} />} title={t("tasks.what")} last={!opens}>
           <LaunchFields domain={domain} action={action} fresh={fresh} launch={launch} draftKey={key} autoFocus={editing.part === "action"} onChange={(next) => change({ action: next })} />
         </Stage>
+        {opens && (
+          <Stage icon={<Icon icon={Flag} />} title={t("tasks.after")} last>
+            <Card>
+              <Field label={t("tasks.close")}>
+                <Switch label={t("tasks.close")} checked={draft.closes} onChange={(closes) => change({ closes })} />
+              </Field>
+            </Card>
+          </Stage>
+        )}
       </div>
       <div className="flex shrink-0 flex-col gap-1 border-t border-hair bg-canvas px-2 py-1">
         <OpsBanner opKey={SAVE_KEY} />
@@ -166,11 +179,11 @@ function filesOf(action: TaskAction, hubId: string): Picked[] {
 }
 
 function toSave({ draft, was, domain, files, launch, unnamed }: { draft: Draft; was: Task | undefined; domain: string; files: readonly Picked[]; launch: TaskLaunch; unnamed: string }): TaskDraft {
-  const { action, rule, tz, parallel, full } = draft;
+  const { action, rule, tz, parallel, full, closes } = draft;
   const name = draft.name.trim() || nameFrom(action.prompt) || unnamed;
-  if (action.kind === "send") return { was, domain, name, rule, tz, parallel: 1, full, action, files };
+  if (action.kind === "send") return { was, domain, name, rule, tz, parallel: 1, full, closes: false, action, files };
   const { service: _service, ...rest } = action;
   const { service } = launch.ready ? launch.choice : action;
   const set: NewAction = { ...rest, ...(service ? { service } : {}), config: { ...(launch.ready ? launch.config : action.config) } };
-  return { was, domain, name, rule, tz, parallel, full, action: set, files: canAttachFiles(action.agent) ? forModel(files, launch.image) : [] };
+  return { was, domain, name, rule, tz, parallel, full, closes, action: set, files: canAttachFiles(action.agent) ? forModel(files, launch.image) : [] };
 }
