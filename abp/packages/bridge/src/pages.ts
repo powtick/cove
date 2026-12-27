@@ -259,7 +259,7 @@ export interface SnapshotParts {
   readonly fold?: boolean;
   /** With an empty page: the `pos` older turns start below (all of them, when the window held none). */
   readonly emptyBefore?: number;
-  /** Most bytes of JSON for the turns with their items and interactions. */
+  /** Most bytes of JSON for the turns, items and interactions, the open ones included. */
   readonly maxBytes: number;
 }
 
@@ -271,7 +271,8 @@ export interface SnapshotParts {
 export function snapshotFromPage(page: TurnPage, parts: SnapshotParts): SessionSnapshot {
   const { interactions, ...window } = fitShaped(shapePage(page, { ...(parts.filter ? { filter: parts.filter } : {}), fold: parts.fold === true }), {
     epoch: parts.cursor.epoch,
-    maxBytes: parts.maxBytes,
+    // Every open interaction is in the snapshot, also of a turn that is cut away: its room is kept first.
+    maxBytes: parts.maxBytes - jsonBytes(parts.open),
     older: page.has_more_before,
     ...(parts.emptyBefore === undefined ? {} : { emptyBefore: parts.emptyBefore }),
   });
@@ -285,7 +286,11 @@ export function snapshotFromPage(page: TurnPage, parts: SnapshotParts): SessionS
   };
 }
 
-/** A shaped page cut to `maxBytes` of JSON, its folds included, with the token for what comes before it; `older`: the store has older turns. */
+/**
+ * A shaped page cut to `maxBytes` of JSON, its folds included, with the token
+ * for what comes before it. `older`: the store has older turns, which start
+ * below `emptyBefore` when the page holds none.
+ */
 function fitShaped(shaped: ReturnType<typeof shapePage>, options: { readonly epoch: number; readonly maxBytes: number; readonly older: boolean; readonly emptyBefore?: number }): HistoryResult {
   const folds = shaped.folds ? jsonBytes(shaped.folds) : 0;
   const fitted = fitPage(shaped, Math.max(1, options.maxBytes - folds - 256));
