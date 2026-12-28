@@ -1,4 +1,4 @@
-// The two `cove plugin` commands that work on files here: writing a library, and installing from a folder.
+// The two `cove plugin` commands that work on files here: writing a library, and installing from a folder or a clone.
 import { mkdir, mkdtemp, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -6,6 +6,8 @@ import type { JsonObject, JsonValue } from "@agent-bridge/protocol";
 import * as z from "zod";
 
 import { OPS, PluginManifestSchema, type PluginOffer, type PluginSource } from "../ops/index.js";
+import type { CommandRunner } from "../platform/process.js";
+import { PLUGIN_CLONE_TIMEOUT_MS } from "../shared/constants.js";
 import { PLUGIN_FOLDER_TOO_LARGE, packPluginFolder } from "../shared/plugin-folder.js";
 import type { CliAction } from "./actions.js";
 import type { CliError } from "./output.js";
@@ -97,10 +99,40 @@ async function fromRepository(call: CliCaller, url: string, requestId: string): 
   return { ok: true, value: { offers, source: (path) => ({ from: "library", library: id, path }) } };
 }
 
+/** What this device can clone with its own git sign-in: the hub has none, so it only reads public repositories. */
+export interface GitHere {
+  readonly runner: CommandRunner;
+  readonly env: Readonly<Record<string, string>>;
+}
+
+async function fromClone(call: CliCaller, url: string, git: GitHere): Promise<Reply<Offered>> {
+  const temporary = await mkdtemp(join(tmpdir(), "cove-plugin-"));
+  try {
+    const folder = join(temporary, "repository");
+    // Nobody may be there to answer a question of git's.
+    const env = { ...git.env, GIT_TERMINAL_PROMPT: "0" };
+    const done = await git.runner.exec("git", ["clone", "--quiet", "--depth", "1", "--", url, folder], { env, timeoutMs: PLUGIN_CLONE_TIMEOUT_MS });
+    if (done.exitCode === 0) return await fromFolder(call, folder);
+    const reason = done.notFound ? "git is not installed on this device" : done.timedOut ? "git took too long" : (done.stderr.trim().split("\n").at(-1) ?? "git failed");
+    return { ok: false, error: { name: "library_unreachable", retryable: true, message: `git clone: ${reason}` } };
+  } finally {
+    await rm(temporary, { recursive: true, force: true });
+  }
+}
+
+/** The hub reads a public repository itself and later finds its updates; any other is cloned here. */
+async function fromAddress(call: CliCaller, url: string, requestId: string, git: GitHere): Promise<Reply<Offered>> {
+  if (!/^https:/i.test(url) && /^[^/]*[@:]/.test(url)) return fromClone(call, url, git);
+  const read = await fromRepository(call, url, requestId);
+  const reason = read.ok || read.error.name !== "library_unreachable" ? undefined : read.error.reason;
+  if (reason !== "not_found" && reason !== "unsupported") return read;
+  return fromClone(call, /^https:/i.test(url) ? url : `https://${url}`, git);
+}
+
 /** Installs, or upgrades what is installed already: the one called `--as`, else the only one of that kind. */
-export async function installPlugin(action: Extract<CliAction, { kind: "plugin_install" }>, call: CliCaller): Promise<Done> {
+export async function installPlugin(action: Extract<CliAction, { kind: "plugin_install" }>, call: CliCaller, git: GitHere): Promise<Done> {
   const { from, requestId, plugin } = action;
-  const offered = "url" in from ? await fromRepository(call, from.url, requestId) : await fromFolder(call, from.folder);
+  const offered = "url" in from ? await fromAddress(call, from.url, requestId, git) : await fromFolder(call, from.folder);
   if (!offered.ok) return offered;
   const { offers, source } = offered.value;
   const offer = plugin === undefined && offers.length === 1 ? offers[0] : offers.find((one) => one.manifest.id === plugin);

@@ -284,6 +284,8 @@ struct PluginTests {
 
         try await server.reply(CoveOps.pluginRemove.name, with: Empty())
         try await coordinator.removePlugin(added.id, in: domain)
+        try await coordinator.removePlugin(added.id, withData: true, in: domain)
+        #expect(await server.calls[CoveOps.pluginRemove.name]?.map { $0["delete_data"] } == [nil, true])
         #expect(domain.plugins.items[added.id] == nil && domain.plugins.offered.count == 1)
     }
 }

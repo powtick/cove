@@ -50,6 +50,11 @@
       "type": "string",
       "const": "hub"
     },
+    "skill": {
+      "description": "A `SKILL.md` in the plugin's folder: when and how agents use its tools.",
+      "type": "string",
+      "minLength": 1
+    },
     "hosts": {
       "default": [],
       "description": "The addresses it uses, for people to read; Cove does not enforce them.",

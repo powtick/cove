@@ -8,6 +8,7 @@
   "cove": "0.1.18",
   "server": ["bun", "src/server.ts"],
   "runs_on": "hub",
+  "skill": "skill/SKILL.md",
   "hosts": [],
   "login": true,
   "config": [{ "key": "ticks", "label": "One event a minute", "type": "switch" }, { "key": "books", "label": "Notebooks", "type": "list" }],

@@ -47,6 +47,8 @@
   "Sign Out": { "from": "plugins.signOut" },
   "Remove “%@”?": { "from": "plugins.removeAsk", "args": ["name"] },
   "Its sign-in, settings and received events are deleted too": { "from": "plugins.removeBody" },
+  "Its sign-in, settings and received events are deleted too. The data it saved stays.": { "from": "plugins.removeKeepsData" },
+  "Remove with Data": { "from": "plugins.removeWithData" },
   "Check for Updates": { "from": "plugins.checkUpdates" },
   "Open Repository": { "from": "plugins.openRepository" },
   "Remove Library": { "from": "plugins.removeLibrary" },

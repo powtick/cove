@@ -10,6 +10,8 @@ The feature is the hub module `plugins` ([extensions.md](extensions.md#1-built-i
 |---|---|
 | Events | Hands over what happened in the service. The hub keeps each event once, for 30 days |
 | Tools | Called by agents as MCP tools, or tried by hand in the app |
+| Skill | One `SKILL.md` that tells agents when and how to use the tools |
+| Data | A folder of its own on the hub |
 | Sign-in | Asks for what it needs in steps; Cove draws them and keeps the credentials |
 | Settings | Declares fields; Cove draws, checks and keeps them |
 
@@ -24,6 +26,7 @@ It has no UI of its own, cannot call Cove's operations, does not run on nodes, a
 - **Restarts**: after one second, doubling up to five minutes, for ever. Clients see `starting` until the third failure in a row, then `failed` with the reason. One minute up forgets the failures.
 - **State** (`Plugin.state`): `disabled`, `failed`, `needs_login`, `login_expired`, `needs_settings`, `starting`, `running`, in this order of precedence. Only enabled, credentials and expiry are stored; the rest is computed.
 - Changing settings, signing in and turning on or off restart the process.
+- **Data**: each plugin has the folder `plugins/data/<short name>/` in the hub's data directory (in Docker below the mounted `/data`, so it survives the container). The hub makes it before the plugin starts and names it in `initialize`; what goes in is up to the plugin. It stays through restarts, updates and upgrades, and every backup copies it in full ([storage.md](storage.md#automatic-backup-and-failure-recovery)).
 - **Log**: the last 500 lines, in memory. Values given as secrets are masked, those of at least six characters: shorter ones could be any word.
 
 ## 3. Libraries and installing
@@ -31,13 +34,14 @@ It has no UI of its own, cannot call Cove's operations, does not run on nodes, a
 A **plugin library** is a folder or public repository with `cove-library.json` (`{ "schema": 1, "name": "…" }`) and one folder per plugin under `plugins/`. A repository or folder with `cove-plugin.json` at its root is a **single plugin**.
 
 - **From a repository**: the hub asks `<address>.git/info/refs` for the default branch's commit and downloads that commit's archive. It needs no git. This works with GitHub, GitLab and Forgejo sites (Codeberg); Gitee serves no archive without signing in. Only `https`, only public repositories, at most 50 MB.
+- **From a private repository**: the hub holds no git credentials. When it cannot read an address, `cove plugin install` clones it with git and the sign-in of the device it runs on, then goes on as with a folder. Addresses git alone knows (`git@host:path`, `ssh://`) are cloned at once. The hub sees no newer version of such a plugin; the same command updates it.
 - **From a folder**: the desktop and `cove plugin install` pack it (without `.git`, `node_modules` and `.env`) and upload it like an attachment, at most 50 MB packed.
 - **Short name** (`Plugin.key`): by default the manifest's `id`. A second account of the same service gets another one, such as `lark-2`. It is part of the tools' names and never changes.
 - **Updates**: raising `version` on the default branch is all. The hub looks once a day, clients when they open the page. An update never installs itself.
 - **Upgrading** runs the new version in place of the old one; if it does not start within 30 seconds, the old one goes on. Credentials, settings and the cursor stay.
-- **Removing** deletes the credentials, settings, events and files. Removing a library keeps its plugins, without updates.
+- **Removing** deletes the credentials, settings, events and files. The data folder stays, for the next plugin installed under this short name, unless the person removes it too (`delete_data`); an empty one goes. Removing a library keeps its plugins, without updates.
 
-Files are under the data directory's `plugins/`: `installed/` (one folder per installed version), `libraries/` (archives) and `icons/`.
+Files are under the data directory's `plugins/`: `installed/` (one folder per installed version), `data/` (one folder per plugin), `libraries/` (archives) and `icons/`.
 
 ## 4. Tools for agents
 
@@ -52,10 +56,17 @@ Agents do not connect to the hub themselves: its certificate is self-signed and 
 - **Names**: `<key>__<tool>`, in Claude Code `mcp__cove__<key>__<tool>`: at most 63 characters. The description starts with the plugin's name and account, which tells two accounts apart.
 - **Approval** follows the agent's own mode. Cove adds no limit and allows nothing in the user's name.
 - **Results**: MCP content (text and images), at most 1 MB. A tool's own failure is a result with `isError`. Arguments are checked against `input_schema` first. After a timeout, a read may be repeated; for a write the agent is told to check first.
+- **Who calls**: the plugin is told the session, the name of its device and the repository it works in, as far as the hub knows them; for a call by hand, the device. Nothing of what the session says goes along.
 - **Which**: those of every plugin that is on, signed in and set up. A plugin that is starting again or keeps failing stays in the list; a call then says why it cannot answer.
 - **Changes**: `cove mcp` asks for the tools every 30 seconds and tells the agent when they changed.
 - **Waiting**: the hub gives a tool 60 seconds, `cove mcp` waits 75 and Codex is set to 90, so the agent always reads the hub's own account of a timeout.
 - **Audit**: the session, the plugin and the outcome; neither arguments nor results.
+
+### Skills
+
+A plugin that can work now and has a `skill` gives it to every session. `launch_params` carries the skills (`skills: { plugin, text }[]`), and before the agent starts the node writes each to `skills/cove-<short name>/SKILL.md` beside the agent's hooks, with its `name` set to the folder's and a marker line. The list is complete: a folder with that marker whose plugin is no longer in it is deleted. A folder without the marker is the person's and is left alone, and so are all of them when the hub sends no list. An agent started by hand finds the skills of the last start by Cove. The `description` also opens the instructions of `cove mcp`: with many skills Codex names them without it, and of a server it shows only the first line of its instructions. Uninstalling the node's agent files takes them along.
+
+Hooks are not part of a plugin: they would run its code on every device.
 
 ## 5. Operations, topics and errors
 
@@ -66,7 +77,7 @@ The columns are those of [api.md §3](api.md#3-operations), [§4.2](api.md#42-_c
 | Operation | Parameters → return | Errors | Who | Page | Screen |
 |---|---|---|---|---|---|
 | `plugin/list` | `{ after?, limit? }` → `{ items: Plugin[], next?, cursor }` | — | C·CLI | Paginated | Plugins |
-| `plugin/get` | `{ plugin }` → `{ plugin, manifest, settings }` | — | C·CLI | — | Plugins (detail) |
+| `plugin/get` | `{ plugin }` → `{ plugin, manifest, settings, has_data? }` | — | C·CLI | — | Plugins (detail) |
 | `plugin/icon` | `{ icon }` → `{ png }` | — | C | — | Plugins |
 | `plugin/library_list` | `{ after?, limit? }` → `{ items: PluginLibrary[], next? }` | — | C·CLI | Paginated | Plugins |
 | `plugin/library_add` | `{ request_id, url }` → `{ library }` | `library_unreachable { reason }`, `plugin_invalid { field, reason }` | C·CLI | — | Plugins (Add, Remote repository) |
@@ -79,7 +90,7 @@ The columns are those of [api.md §3](api.md#3-operations), [§4.2](api.md#42-_c
 | `plugin/config_options` | `{ plugin, key }` → `{ options: { value, label }[] }` | `plugin_not_running { reason }`, `plugin_timeout` | C | — | Plugins (settings) |
 | `plugin/restart` | `{ plugin }` → `{ plugin }` | — | C·CLI | — | Plugins |
 | `plugin/sign_out` | `{ plugin }` → `{ plugin }` | — | C | — | Plugins |
-| `plugin/remove` | `{ plugin }` → `{}` | — | C | — | Plugins |
+| `plugin/remove` | `{ plugin, delete_data? }` → `{}` | — | C | — | Plugins |
 | `plugin/login_start` | `{ plugin }` → `{ plugin }` | `plugin_not_running` | C | — | Plugins (sign in) |
 | `plugin/login_answer` | `{ plugin, login, turn, values: Record<string, string> }` → `{}` | `expired` | C | — | Plugins (sign in) |
 | `plugin/login_cancel` | `{ plugin, login }` → `{}` | — | C | — | Plugins (sign in) |

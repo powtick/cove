@@ -6,6 +6,8 @@ import { dirname, join, relative } from "node:path";
 import { BACKUP_LAYOUT, BACKUP_NAME, ManifestSchema, type StoredBackup } from "./layout.js";
 
 type LinkSource = "live" | { readonly previous: string };
+/** How a tree is copied: linked where that is possible, or in full because its files change under the same name. */
+type CopyMode = LinkSource | "changing";
 
 export interface BackupTarget {
   /** Where a backup of this name goes (`backups.path`), before anything is written. */
@@ -17,7 +19,7 @@ export interface BackupTarget {
   /** The local path a tool (`pg_dump`) writes a file of the backup to. */
   pathOf(backup: string, rel: string): string;
   /** Skips transient directories, reuses immutable files when possible and returns sorted relative paths. */
-  copyTree(backup: string, from: string, into: string, links?: LinkSource): Promise<string[]>;
+  copyTree(backup: string, from: string, into: string, mode?: CopyMode): Promise<string[]>;
   /** Remove backup directories that never published a manifest. */
   removeIncomplete(): Promise<void>;
   /** The complete backups; one whose manifest cannot be read is left out. */
@@ -59,15 +61,22 @@ export class LocalBackupTarget implements BackupTarget {
     return join(backup, rel);
   }
 
-  async copyTree(backup: string, from: string, into: string, links?: LinkSource): Promise<string[]> {
+  async copyTree(backup: string, from: string, into: string, mode?: CopyMode): Promise<string[]> {
     const copied: string[] = [];
-    for (const file of await filesUnder(from, "persistent")) {
+    const links = mode === "changing" ? undefined : mode;
+    for (const file of await filesUnder(from, mode === "changing" ? "visible" : "persistent")) {
       const rel = relative(from, file);
       const target = join(backup, into, rel);
       await mkdir(dirname(target), { recursive: true, mode: DIR_MODE });
       const earlier = links && links !== "live" ? join(links.previous, into, rel) : undefined;
       const source = links === "live" ? file : earlier && (await isFile(earlier)) ? earlier : undefined;
-      await linkOrCopy(source, file, target);
+      try {
+        await linkOrCopy(source, file, target);
+      } catch (error) {
+        // Removed or renamed since it was listed.
+        if (mode === "changing" && codeOf(error) === "ENOENT") continue;
+        throw error;
+      }
       copied.push(rel);
     }
     return copied.sort();
@@ -147,11 +156,15 @@ async function entriesUnder(dir: string) {
   }
 }
 
-/** Regular files under `dir`; copy excludes upload/retirement staging, but size counts all stored bytes. */
-async function filesUnder(dir: string, mode: "persistent" | "all" = "all"): Promise<string[]> {
+/**
+ * Regular files under `dir`. A copy leaves out upload and retirement staging (`persistent`), and of what plugins keep
+ * every name with a leading dot (`visible`); the size counts all stored bytes.
+ */
+async function filesUnder(dir: string, mode: "persistent" | "visible" | "all" = "all"): Promise<string[]> {
   const files: string[] = [];
   for (const entry of await entriesUnder(dir)) {
     const path = join(dir, entry.name);
+    if (mode === "visible" && entry.name.startsWith(".")) continue;
     if (entry.isDirectory() && (mode === "all" || !entry.name.startsWith("."))) files.push(...(await filesUnder(path, mode)));
     else if (entry.isFile()) files.push(path);
   }

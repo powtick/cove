@@ -407,7 +407,8 @@
       {
         "kind": "lark",
         "account": "工坊机器人",
-        "state": "running"
+        "state": "running",
+        "has_data": true
       },
       {
         "kind": "sentry",

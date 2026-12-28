@@ -3,6 +3,7 @@ import { dirname, isAbsolute, resolve, win32 } from "node:path";
 import type { HookTarget } from "@agent-bridge/adapter";
 import { utf8DecodeStrict } from "@agent-bridge/protocol";
 import { renderSkillDoc } from "../../ops/cli-reference.js";
+import type { PluginSkill } from "../../ops/index.js";
 import type { Clock } from "../../platform/clock.js";
 import { defaultCoveBinary } from "../../platform/process.js";
 import { AGENT_HOOKS } from "../../shared/agent-hooks.js";
@@ -15,6 +16,7 @@ import { directoryExists, replaceIfCurrent, snapshot } from "./files.js";
 import { reconcileHookSocket } from "./hook-socket.js";
 import { type HookFile, planHooks, type ReconcileMode, validHookBinary } from "./plan.js";
 import { renderPluginSkill } from "./plugin-skill.js";
+import { reconcilePluginSkills } from "./plugin-skills.js";
 import { reconcileSkills } from "./skill.js";
 import { reconcileToolFile } from "./tool-file.js";
 import { reconcileTrust } from "./trust.js";
@@ -89,24 +91,43 @@ async function reconcileHooks(file: LocatedHook, mode: ReconcileMode, options: A
   }
 }
 
+/** Where an agent of this device keeps its hooks and skills; `undefined` for one that has no such place. */
+function agentTarget(agent: string, options: Pick<AgentFilesOptions, "homeDir" | "codexHome" | "platform">): (HookTarget & { path: string }) | undefined {
+  const facts = { home: resolve(options.homeDir), ...(options.codexHome ? { codex_home: resolve(options.codexHome) } : {}) };
+  const target = AGENT_HOOKS.get(agent)
+    ?.targets({ facts })
+    .find((t) => t.scope === "user");
+  if (target?.path === undefined) return undefined;
+  // Adapters build paths with `/`; Windows trust keys and native files use the native separator.
+  const windows = (options.platform ?? process.platform) === "win32" && (/^[A-Za-z]:[\\/]/.test(target.path) || target.path.startsWith("\\\\"));
+  return { ...target, path: windows ? win32.normalize(target.path) : target.path };
+}
+
+/** Has one agent of this device know the skills of the domain's plugins, and no others of theirs. */
+export async function reconcilePluginSkillsOf(
+  agent: string,
+  skills: readonly PluginSkill[],
+  options: Pick<AgentFilesOptions, "homeDir" | "codexHome" | "platform">,
+): Promise<AgentFileStatus | undefined> {
+  const target = agentTarget(agent, options);
+  return target && reconcilePluginSkills(agent, dirname(target.path), skills);
+}
+
 export async function reconcileAgentFiles(options: AgentFilesOptions, mode: ReconcileMode): Promise<AgentFileStatus[]> {
   const platform = options.platform ?? process.platform;
   const home = resolve(options.homeDir);
   const requested = options.bin ?? defaultCoveBinary(home, platform);
   const nodeDir = resolve(options.nodeDir ?? defaultNodeDirectory(home, platform));
   const bin = mode !== "uninstall" && isAbsolute(requested) ? await realpath(requested).catch(() => requested) : requested;
-  const facts = { home, ...(options.codexHome ? { codex_home: resolve(options.codexHome) } : {}) };
   const self = [bin, ...(options.args ?? [])];
   const skills = { cove: renderSkillDoc(self.map((word) => commandWord(word, platform)).join(" ")), "cove-plugin-creator": renderPluginSkill() };
   const results: AgentFileStatus[] = [];
   for (const [agent, source] of AGENT_HOOKS) {
-    const target = source.targets({ facts }).find((t) => t.scope === "user");
-    const targetPath = target?.path;
-    if (target === undefined || targetPath === undefined) continue;
-    // Adapters build paths with `/`; Windows trust keys and native files use the native separator.
-    const path = platform === "win32" && (/^[A-Za-z]:[\\/]/.test(targetPath) || targetPath.startsWith("\\\\")) ? win32.normalize(targetPath) : targetPath;
-    results.push(await reconcileHooks({ agent, source, target: { ...target, path }, bin, args: options.args }, mode, options));
-    results.push(await reconcileSkills(agent, dirname(path), skills, mode));
+    const target = agentTarget(agent, options);
+    if (target === undefined) continue;
+    results.push(await reconcileHooks({ agent, source, target, bin, args: options.args }, mode, options));
+    results.push(await reconcileSkills(agent, dirname(target.path), skills, mode));
+    if (mode === "uninstall") await reconcilePluginSkills(agent, dirname(target.path), []);
     const tools = AGENT_CATALOG[agent]?.tools;
     if (tools === undefined || !("file" in tools)) continue;
     const file = await reconcileToolFile({ path: resolve(home, tools.file), server: toolServer(self, nodeDir), mode, clock: options.clock, platform }).catch(

@@ -689,6 +689,8 @@
     "remove": "移除",
     "removeAsk": "移除「{name}」？",
     "removeBody": "登录信息、设置和收到的事件会一起删除",
+    "removeKeepsData": "登录信息、设置和收到的事件会一起删除，它保存的数据会留下",
+    "removeWithData": "连同数据移除",
     "checkUpdates": "检查更新",
     "openRepository": "打开仓库",
     "removeLibrary": "移除插件库",

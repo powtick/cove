@@ -81,6 +81,11 @@ describe("launch_params and the first input's attachments", () => {
     expect(await launchParams({ db, launches, secretBox: testSecretBox }, "d1", { session: "s-new", launch_id: "launch-new" })).toEqual({ ok: true, value: { subdir: "packages/app", env: {} } });
     expect((await nodeDownload(access, "d1", { ref })).ok).toBe(true);
     // Another node with this node's launch id, or without one, gets nothing.
+    const plugins = { tools: true as const, skills: [{ plugin: "notes", text: "Notes" }] };
+    expect(await launchParams({ db, launches, secretBox: testSecretBox, pluginParams: async () => plugins }, "d1", { session: "s-new", launch_id: "launch-new" })).toEqual({
+      ok: true,
+      value: { subdir: "packages/app", env: {}, ...plugins },
+    });
     expect(await launchParams({ db, launches, secretBox: testSecretBox }, "d2", { session: "s-new", launch_id: "launch-new" })).toEqual({ ok: false, error: "forbidden" });
     expect(await launchParams({ db, launches, secretBox: testSecretBox }, "d1", { session: "s-new" })).toEqual({ ok: false, error: "forbidden" });
     expect(await nodeDownload(access, "d2", { ref })).toEqual({ ok: false, error: "forbidden" });

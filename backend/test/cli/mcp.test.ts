@@ -51,6 +51,13 @@ describe("cove mcp", () => {
     expect(newest?.instructions).toContain("mail__*: Mail");
   });
 
+  test("says when to use a plugin on the first line, the only one Codex shows", async () => {
+    const { ask } = setup([tool({ plugin_use: "Before any letter." }), tool({ name: "find", plugin_use: "Before any letter." }), tool({ plugin_key: "chat", plugin_name: "Chat" })]);
+    const lines = String((await ask("initialize")).result?.instructions).split("\n");
+    expect(lines[0]).toStartWith("mail__*: Before any letter. Tools of the services");
+    expect(lines.slice(1)).toEqual(["- mail__*: Mail", "- chat__*: Chat"]);
+  });
+
   test("lists each tool under its plugin's short name, with its account and whether it only reads", async () => {
     const { ask } = setup();
     expect((await ask("tools/list")).result?.tools).toEqual([

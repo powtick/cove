@@ -17,6 +17,7 @@ struct PluginDetailView: View {
     @State private var signingIn = false
     @State private var sheet: PluginSheetKind?
     @State private var removing = false
+    @State private var hasData = false
     /// Signing in and the required settings follow by themselves, until the person leaves one of them.
     @State private var settingUp: Bool
 
@@ -88,12 +89,17 @@ struct PluginDetailView: View {
         }
         .modifier(PluginSheets(coordinator: coordinator, domain: domain, sheet: $sheet, onOpen: opened))
         .alert("Remove “\(plugin?.name ?? "")”?", isPresented: $removing) {
-            Button("Remove", role: .destructive) {
-                run { domain throws(PluginFailure) in try await coordinator.removePlugin(id.pluginID, in: domain) }
+            Button("Remove", role: .destructive) { remove(withData: false) }
+            if hasData {
+                Button("Remove with Data", role: .destructive) { remove(withData: true) }
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Its sign-in, settings and received events are deleted too")
+            if hasData {
+                Text("Its sign-in, settings and received events are deleted too. The data it saved stays.")
+            } else {
+                Text("Its sign-in, settings and received events are deleted too")
+            }
         }
         .onChange(of: plugin == nil) { _, gone in
             // Removed, here or on another client.
@@ -199,12 +205,26 @@ struct PluginDetailView: View {
                     }
                 }
             }
-            Button("Remove", systemImage: "trash", role: .destructive) { removing = true }
+            Button("Remove", systemImage: "trash", role: .destructive, action: askToRemove)
         } label: {
             Image(systemName: "ellipsis")
         }
         .disabled(busy || domain.plugins.isUpgrading(plugin.id))
         .accessibilityLabel("More")
+    }
+
+    /// Asked with what the plugin has saved by now.
+    private func askToRemove() {
+        run { domain throws(PluginFailure) in
+            hasData = try await coordinator.pluginDetails(id.pluginID, in: domain).hasData == true
+            removing = true
+        }
+    }
+
+    private func remove(withData: Bool) {
+        run { domain throws(PluginFailure) in
+            try await coordinator.removePlugin(id.pluginID, withData: withData, in: domain)
+        }
     }
 
     private func restart() {

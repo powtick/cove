@@ -43,7 +43,7 @@ export const PLUGIN_OPS = {
   "plugin/get": defineOp({
     description: "One plugin, its manifest and its settings.",
     params: z.object({ plugin: Ref }),
-    result: PluginResult.extend({ manifest: PluginManifestSchema, settings: Settings }),
+    result: PluginResult.extend({ manifest: PluginManifestSchema, settings: Settings, has_data: z.boolean().optional().describe("It has something in its data folder.") }),
     ...read,
   }),
   "plugin/icon": defineOp({
@@ -118,7 +118,12 @@ export const PLUGIN_OPS = {
   }),
   "plugin/restart": defineOp({ description: "Stops a plugin and starts it again.", params: z.object({ plugin: Ref }), result: PluginResult, ...write }),
   "plugin/sign_out": defineOp({ description: "Forgets a plugin's credentials.", params: z.object({ plugin: Ref }), result: PluginResult, ...app }),
-  "plugin/remove": defineOp({ description: "Removes a plugin with its credentials, settings and events.", params: z.object({ plugin: Ref }), result: Empty, ...app }),
+  "plugin/remove": defineOp({
+    description: "Removes a plugin with its credentials, settings and events.",
+    params: z.object({ plugin: Ref, delete_data: z.boolean().optional().describe("Its data folder too. By default that stays for the next time a plugin has this short name.") }),
+    result: Empty,
+    ...app,
+  }),
   "plugin/login_start": defineOp({
     description: "Starts signing in; the steps come with the plugin (`Plugin.login`). A sign-in already under way starts over.",
     params: z.object({ plugin: Ref }),

@@ -146,4 +146,4 @@ The two clients are equally complete (the mobile app is not a remote control), a
 | A session's turns and items (session page, `cove read`) | ABP's projection of turns and items in the hub's managed storage; the visible terminal screen is in the node's headless xterm.js |
 | How far a session has been seen (a time, compared with the latest activity to show "unread") | Kept once on the hub and synced through `seen_at` in `_cove/session/list`: seen on any client counts as seen |
 | Drafts, reading positions, branch expansion state, UI preferences | In the app on this device; not synced |
-| Plugins: what is installed, credentials, settings, events | The hub: Postgres and the data directory's `plugins/` ([plugins.md](plugins.md)) |
+| Plugins: what is installed, credentials, settings, events, their own data | The hub: Postgres and the data directory's `plugins/` ([plugins.md](plugins.md)) |

@@ -42,6 +42,18 @@ export interface Context {
   account: Account | null;
   secrets: Record<string, string>;
   settings: Record<string, string | boolean | string[]>;
+  /** A folder of its own that stays through updates and is in the hub's backups. An older hub names none. */
+  data_dir?: string;
+}
+
+/** Who calls a tool, as far as Cove knows. */
+export interface Caller {
+  /** The session, when an agent in one calls. */
+  session?: string;
+  /** The name of the device it runs on, or of the one a person calls from. */
+  device?: string;
+  /** The repository the session works in; the id is the same on every device where it has a remote address. */
+  repo?: { id: string; name: string };
 }
 
 export interface Plugin {
@@ -52,7 +64,7 @@ export interface Plugin {
   recent?(): CoveEvent[] | Promise<CoveEvent[]>;
   login?: { start(): Step | Promise<Step>; next(values: Record<string, string>): Step | Promise<Step>; cancel?(): void };
   options?(setting: string): { value: string; label: string }[] | Promise<{ value: string; label: string }[]>;
-  tools?: Record<string, (args: Record<string, unknown>) => ToolResult | string | Promise<ToolResult | string>>;
+  tools?: Record<string, (args: Record<string, unknown>, caller: Caller) => ToolResult | string | Promise<ToolResult | string>>;
 }
 
 type Json = Record<string, unknown>;
@@ -114,7 +126,7 @@ async function handle(plugin: Plugin, method: string, params: Json): Promise<unk
     case "tools/call": {
       const tool = plugin.tools?.[params.name as string];
       if (!tool) throw missing();
-      const result = await tool((params.arguments ?? {}) as Record<string, unknown>);
+      const result = await tool((params.arguments ?? {}) as Record<string, unknown>, (params.caller ?? {}) as Caller);
       return typeof result === "string" ? { content: [{ type: "text", text: result }] } : result;
     }
     default:
