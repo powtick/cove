@@ -12,7 +12,7 @@ export type Reader = { kind: "plan"; id: string; anchor?: string } | { kind: "ag
 
 /**
  * Where “New Session” was started from (components §11 “Defaults”): a branch row, a project's title, a session's “New Session Here”;
- * null: the sidebar's “New Session” or ⌘N. `agent`: the agent it starts with (Terminal, when “Open Terminal Here” could not start one).
+ * null: the sidebar's “New Session” or ⌘N, which start in the repository the session list is about, if one is picked. `agent`: the agent it starts with (Terminal, when “Open Terminal Here” could not start one).
  */
 export type NewFrom =
   | { kind: "branch"; key: string; agent?: Agent | undefined }
@@ -241,6 +241,8 @@ export interface State {
   domain: string | null;
   /** The domain filter's choice (modules §1 “Domain filter”), null for all; `scopeOf` says whether it counts now. */
   scope: string | null;
+  /** The one repository the session list is narrowed to, by its group key (components §3); null for all. Not kept over a restart. */
+  repo: string | null;
   settingsGroup: SettingsGroup;
   /** The device module's drawer; closed when the window goes over to another domain. */
   drawer: Drawer | null;
@@ -334,6 +336,7 @@ export interface Actions {
   setDomain(domain: string): void;
   /** The domain filter: the pages list only this domain, or all of them (null). Kept on this computer; every window follows. */
   setScope(scope: string | null): void;
+  setRepo(repo: string | null): void;
   setFirst(first: boolean): void;
   setConnection(which: ConnectionScenario): void;
   /**

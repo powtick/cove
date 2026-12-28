@@ -111,9 +111,8 @@ export function applyCloseReconcile(closed: CloseReconcile): Partial<Pick<State,
 /** A revoked hub can be paired again. None of its old view, panels, or jump targets should reappear. */
 export function withoutDomain(state: Pick<State, "readers" | "receipts" | "expanded" | "trail" | "retraced" | "backTo" | "closing" | "topicViews">, hubId: string) {
   const prefix = scoped(hubId, "");
-  const folds = [`d:${hubId}`];
   const keep = <T>(items: Record<string, T>) =>
-    Object.fromEntries(Object.entries(items).filter(([key]) => !key.startsWith(prefix) && !["g:", "n:", "b:"].some((p) => key.startsWith(p + prefix)) && !folds.includes(key)));
+    Object.fromEntries(Object.entries(items).filter(([key]) => !key.startsWith(prefix) && !["n:", "g:", "b:", "s:", "t:"].some((p) => key.startsWith(p + prefix))));
   const keptJump = ({ from, to }: State["trail"][number]) => !from.startsWith(prefix) && !to.startsWith(prefix);
   return {
     readers: keep(state.readers),

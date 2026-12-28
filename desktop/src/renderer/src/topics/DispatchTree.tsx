@@ -1,12 +1,14 @@
 import { Archive } from "lucide-react";
-import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useId, useMemo, useRef, useState } from "react";
 import { type Found, SessionMenu } from "../detail/Detail";
 import { edgeFades } from "../detail/scroll";
 import { useT } from "../i18n";
 import { AgentMark, StatusMark } from "../marks/AgentMark";
 import { topicPanes } from "../panes";
-import { dispatchTree, type Session, sessionTitle, type Topic, type TopicNode } from "../shared";
+import { callOf, dispatchTree, type Session, type SessionNode, sessionTitle, type Topic, type TopicNode } from "../shared";
 import { RenameField } from "../sidebar/Rows";
+import { SentOut } from "../sidebar/SentOut";
+import type { Store } from "../state";
 import { useStore } from "../store";
 import { MiddleText } from "../ui/MiddleText";
 import { Fold, RowActions, RowEnd } from "./TopicRows";
@@ -14,7 +16,8 @@ import { Fold, RowActions, RowEnd } from "./TopicRows";
 /**
  * Who sent out whom in a topic (topics §2), in the order they were opened. Pressing the main session leaves it alone in
  * the middle, any other opens next to it. A session says where it works, for they are often on other devices and
- * branches. Closed ones with nothing open under them are put away under “Closed”.
+ * branches. What a session sent out folds under it; opening one of those, from anywhere, unfolds its way there. Closed
+ * ones with nothing open under them are put away under “Closed”.
  */
 export function DispatchTree({ topic }: { topic: Topic }) {
   const t = useT();
@@ -23,6 +26,12 @@ export function DispatchTree({ topic }: { topic: Topic }) {
   const { tree, closed } = useMemo(() => dispatchTree(snap, topic), [snap, topic]);
   const scroll = useRef<HTMLDivElement>(null);
   useEffect(() => edgeFades(scroll.current), []);
+  const shown = useStore(shownIn);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only when another session is shown; folding stays the user's
+  useEffect(() => {
+    const { expanded, setExpanded } = useStore.getState();
+    for (const id of (shown && wayTo(tree, shown)) || []) if (expanded[foldKey(id)] === false) setExpanded(foldKey(id), true);
+  }, [shown]);
   // Until the closed ones are read the hub's number stands for them, less the ones the tree shows.
   const kept = countClosed(tree);
   const count = closed.length || Math.max(0, topic.closed - kept);
@@ -45,12 +54,34 @@ export function DispatchTree({ topic }: { topic: Topic }) {
 
 const countClosed = (nodes: readonly TopicNode[]): number => nodes.reduce((n, node) => n + (node.open ? 0 : 1) + countClosed(node.kids), 0);
 
+/** The session a topic's page is about now: the one in the drawer, else the main one. */
+const shownIn = (s: Store) => {
+  const { main, beside } = topicPanes(s);
+  return (beside ?? main)?.id;
+};
+
+const foldKey = (session: string) => `t:${session}`;
+
+/** The sessions a session is under, outermost first; null when it is not in the tree. */
+function wayTo(nodes: readonly TopicNode[], id: string): string[] | null {
+  for (const { node, kids } of nodes) {
+    const under = node.session.id === id ? [] : wayTo(kids, id);
+    if (under) return node.session.id === id ? under : [node.session.id, ...under];
+  }
+  return null;
+}
+
+const everyNode = (nodes: readonly TopicNode[]): SessionNode[] => nodes.flatMap((node) => [node.node, ...everyNode(node.kids)]);
+
 /** A session with everything under it: the lines down the side are each branch's own (app.css `.topic-branch`). */
 function Branch({ node, depth }: { node: TopicNode; depth: number }) {
+  const unfolded = useStore((s) => s.expanded[foldKey(node.node.session.id)] ?? true);
+  // The main session's are the topic: they do not fold.
+  const open = node.main || unfolded;
   return (
     <div className="topic-branch" data-under={depth > 0 ? "" : undefined} style={{ "--depth": depth } as CSSProperties}>
-      <Row node={node} depth={depth} />
-      {node.kids.length > 0 && (
+      <Row node={node} depth={depth} unfolded={open} />
+      {open && node.kids.length > 0 && (
         <div>
           {node.kids.map((kid) => (
             <Branch key={kid.node.session.id} node={kid} depth={depth + 1} />
@@ -61,18 +92,17 @@ function Branch({ node, depth }: { node: TopicNode; depth: number }) {
   );
 }
 
-function Row({ node: { node, open, main }, depth }: { node: TopicNode; depth: number }) {
+function Row({ node: { node, open, main, kids }, depth, unfolded = true }: { node: TopicNode; depth: number; unfolded?: boolean }) {
   const t = useT();
+  const id = useId();
   const { session, attention, offline } = node;
-  const selected = useStore((s) => {
-    const { main: middle, beside } = topicPanes(s);
-    return (beside ?? middle)?.id === session.id;
-  });
+  const selected = useStore((s) => shownIn(s) === session.id);
   const renaming = useStore((s) => s.renaming === session.id);
-  const { openBeside, closeBeside } = useStore.getState();
+  const { openBeside, closeBeside, setExpanded } = useStore.getState();
+  const under = main ? [] : everyNode(kids);
   const mark = <AgentMark agent={session.agent} attention={open ? attention : "idle"} />;
   const inset = { paddingLeft: `calc(var(--spacing) + ${depth} * var(--topic-step))` };
-  const line = "topic-session flex min-w-0 flex-1 items-start gap-1 rounded-row pr-1 text-left text-base outline-none focus-visible:inset-ring focus-visible:inset-ring-ring";
+  const line = "topic-session flex min-w-0 flex-1 items-start gap-1 pr-1 text-base";
   return (
     // biome-ignore lint/a11y/useSemanticElements: a row with a button and its own menu.
     <div role="listitem" data-session={session.id} data-open={open ? "" : undefined} className={`group/row relative mx-1 flex rounded-row ${selected ? "bg-sel" : "hover:bg-fill"}`}>
@@ -82,16 +112,38 @@ function Row({ node: { node, open, main }, depth }: { node: TopicNode; depth: nu
           <RenameField id={session.id} title={session.title} />
         </span>
       ) : (
-        <button type="button" data-row="" aria-current={selected ? "true" : undefined} onClick={() => (main ? closeBeside() : openBeside(session.id))} className={line} style={inset}>
-          {mark}
-          <span className="flex min-w-0 flex-1 flex-col">
-            <span className="flex items-center gap-1">
-              <span className={`min-w-0 flex-1 truncate ${!selected && attention === "idle" ? "text-text2" : "text-text"}`}>{sessionTitle(session, t)}</span>
-              <RowEnd>{open && <StatusMark attention={attention} offline={offline} />}</RowEnd>
+        <>
+          {/* The whole row is the button, under its words: what folds the sessions under it is a button of its own. */}
+          <button
+            type="button"
+            data-row=""
+            aria-labelledby={`${id}-name ${id}-state ${id}-place`}
+            aria-current={selected ? "true" : undefined}
+            onClick={() => (main ? closeBeside() : openBeside(session.id))}
+            className="absolute inset-0 rounded-row outline-none focus-visible:inset-ring focus-visible:inset-ring-ring"
+          />
+          <span className={`${line} pointer-events-none relative`} style={inset}>
+            {mark}
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="flex items-center gap-1">
+                <span id={`${id}-name`} className={`min-w-0 flex-1 truncate ${!selected && attention === "idle" ? "text-text2" : "text-text"}`}>
+                  {sessionTitle(session, t)}
+                </span>
+                {under.length > 0 && (
+                  <span className={`pointer-events-auto ${unfolded ? "hidden group-hover/row:flex" : "flex"}`}>
+                    <SentOut count={under.length} open={unfolded} lead={unfolded ? null : callOf(under)} onToggle={() => setExpanded(foldKey(session.id), !unfolded)} />
+                  </span>
+                )}
+                <span id={`${id}-state`} className="flex">
+                  <RowEnd>{open && <StatusMark attention={attention} offline={offline} />}</RowEnd>
+                </span>
+              </span>
+              <span id={`${id}-place`} className="flex min-w-0">
+                {open && <Place session={session} />}
+              </span>
             </span>
-            {open && <Place session={session} />}
           </span>
-        </button>
+        </>
       )}
       {!renaming && (
         <span className="topic-acts">

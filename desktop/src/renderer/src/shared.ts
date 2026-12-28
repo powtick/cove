@@ -79,8 +79,10 @@ export {
 } from "@design/fixtures/files.js";
 export { answerOf, canSubmit, type FormField, type FormValue, fieldError, initialValues, maskSecrets } from "@design/fixtures/form.js";
 export { insertMention, isCurrentMention, type Mention, type MentionRequest, mentionAt } from "@design/fixtures/mentions.js";
+export { callOf, type NavRow, navRows, repoChoices, rowsAbove, type SessionRow, sortableOf } from "@design/fixtures/nav-rows.js";
 export {
   conversationsOf,
+  type DeviceNode,
   emptyLayout,
   type Hardware,
   hardwareOf,
@@ -89,15 +91,12 @@ export {
   listedSnapshot,
   moveItem,
   type Navigation,
-  type NavRow,
   navigation,
   navigationOf,
-  navRows,
   orderKey,
   parseLayout,
   type RepoNode,
   sessionTitle,
-  sortableOf,
   togglePin,
 } from "@design/fixtures/navigation.js";
 export {

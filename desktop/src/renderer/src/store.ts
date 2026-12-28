@@ -6,7 +6,7 @@ import { live } from "./data/live";
 import { keep } from "./data/peers";
 import { applyCloseReconcile, isCloseConfirmed, reconcileClosings } from "./data/retain";
 import { unscoped } from "./data/view";
-import { domainFrom, entryBranch } from "./new-from";
+import { domainFrom, entryBranch, fromRepo } from "./new-from";
 import { activeJump, afterOpen, opening, openingTopic, unfolded } from "./opening";
 import { currentPane, isShown, panesOf, withoutPanes, withPane } from "./panes";
 import { recorder } from "./record";
@@ -82,6 +82,7 @@ const chrome: Part<
     | "openTask"
     | "setDomain"
     | "setScope"
+    | "setRepo"
     | "setFirst"
     | "setConnection"
   >
@@ -138,6 +139,7 @@ const chrome: Part<
     saveScope(localStorage, scope);
     set((s) => narrowed(s, scope));
   },
+  setRepo: (repo) => set({ repo }),
   setFirst: (first) => set({ first }),
   setConnection: (connection) => set((s) => ({ connection, snap: connected(s.snap, s.dataset, s.lang, connection) })),
 });
@@ -253,9 +255,10 @@ const sessions: Part<Pick<Actions, "openSession" | "jump" | "arrived" | "send" |
 const starting: Part<Pick<Actions, "newSession" | "create" | "importProject">> = (set, get) => {
   const record = recorder(set);
   return {
-    newSession: (from) => {
+    newSession: (row) => {
+      const from = row ?? fromRepo(get().snap, get().repo);
       const branch = entryBranch(get().snap, from);
-      // From a row the page starts in that row's domain; from “New Session”, in the filtered one, else the one the window works in.
+      // From a row the page starts in that row's domain, as from the picked repository; else in the filtered one, or the one the window works in.
       const domain = from ? domainFrom(get().snap, from) : scopeOf(get().snap.domains, get().scope);
       newSeq += 1;
       set((s) => ({ ...afterOpen(s), module: "sessions", detail: { kind: "new", from, seq: newSeq }, ...(domain && domain !== s.domain ? { domain, drawer: null } : {}) }));
@@ -274,13 +277,12 @@ const starting: Part<Pick<Actions, "newSession" | "create" | "importProject">> =
       const snap = createSession(fresh ? withWorktree(s.snap, { ...place, fresh }) : s.snap, { id, ...place, title });
       // The window works in the domain it made the session in.
       const domain = domainOfSession(snap, id);
-      const made = snap.sessions.find((x) => x.id === id);
       set({
         snap,
         detail: { kind: "session", id, face },
         cursor: `s:${id}`,
         // The rows above it unfold, as opening any session does (components §1 “Folds”).
-        expanded: made ? unfolded(s.expanded, made, domain) : s.expanded,
+        expanded: unfolded(s, snap, id),
         ...(domain && domain !== s.domain ? { domain, drawer: null } : {}),
       });
       record({
@@ -439,6 +441,7 @@ export const useStore = create<Store>()((set, get, api) => {
     settingsPage: q.has("group") ? "group" : "nav",
     log: [],
     scope: readScope(localStorage),
+    repo: null,
     ...chrome(set, get, api),
     ...prefs(set, get, api),
     ...sessions(set, get, api),

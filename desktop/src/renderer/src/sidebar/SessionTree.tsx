@@ -12,17 +12,19 @@ import type { NewFrom } from "../state";
 import { useStore } from "../store";
 import { ContextMenu } from "../ui/ContextMenu";
 import { useLayout } from "./layout";
+import { PLACE_HEIGHT, PlaceNow } from "./PlaceNow";
 import { ProjectFailure } from "./ProjectFailure";
 import { rowMenu, useRowMenu } from "./RowMenu";
-import { ArchivedRow, ArchiveRow, BranchRow, DeviceRow, DomainRow, GroupRow, PinsRow, type RowState, SessionRow } from "./Rows";
+import { ArchiveRow, BranchRow, DeviceRow, GroupRow, MoreRow, PinsRow, type RowState, TopicsRow } from "./Rows";
+import { ArchivedRow, SessionRow } from "./SessionRow";
 import { type DragView, liftOf, rowTops, useListDrag, useSettle } from "./tree-drag";
 import { foldable, nameOf, type TreeKeys, treeKeys } from "./tree-keys";
 
 export const TREE_ID = "session-tree";
 
 /**
- * The session list (components §1): Pinned, then each domain's devices, repositories, worktrees and sessions, then the
- * archive. Virtualized; one context menu for the whole list. Keyboard: ↑↓ move, Enter opens or folds, ← → fold, unfold
+ * The session list (components §1): Pinned, then each device's repositories, worktrees and sessions, the sessions in
+ * topics, then the archive. Virtualized; one context menu for the whole list. Keyboard: ↑↓ move, Enter opens or folds, ← → fold, unfold
  * and climb, ⌥↑ ⌥↓ move the row among its siblings. A row dragged with the mouse moves with everything under it, only
  * among its siblings; the order and pins are this window's own (layout.ts).
  */
@@ -40,7 +42,7 @@ export function SessionTree() {
   const archiveState = useListsState((s) => s.archive);
   const moreArchive = live !== null && archiveOpen && !searching && hasMoreArchive(archiveState, scope);
   const archiveLoading = Object.values(archiveState).some((e) => e.loading);
-  const { setCursor, setExpanded, setArchiveOpen, openSession, newSession } = useStore.getState();
+  const { setCursor, setExpanded, setArchiveOpen, setRepo, openSession, newSession } = useStore.getState();
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const settleFrom = useSettle(scrollRef);
@@ -50,13 +52,7 @@ export function SessionTree() {
   const { virtualizer, heightOf } = useTreeScroll(rows, narrow, openId, scrollRef, drag);
   useEffect(() => edgeFades(scrollRef.current), []);
 
-  // Another domain filter is another list: it starts at its top.
-  const listed = useRef(scope);
-  useLayoutEffect(() => {
-    if (listed.current === scope) return;
-    listed.current = scope;
-    scrollRef.current?.scrollTo({ top: 0 });
-  }, [scope]);
+  useTopOnFilter(scope, scrollRef);
 
   // Where the cursor is; if its row went away (closed, filtered out), the row now at the same place.
   const lastIndex = useRef(0);
@@ -75,12 +71,13 @@ export function SessionTree() {
   const activate = (row: NavRow) => {
     if (row.kind === "session" || row.kind === "archived") openSession(row.node.session.id, row.kind === "session" && !hasChat(row.node.session.agent) ? "terminal" : "chat");
     else if (row.kind === "archive") setArchiveOpen(!row.open);
+    else if (row.kind === "more") setRepo(row.repo.key);
     else if (foldable(row) && !searching) setExpanded(row.key, !row.expanded);
   };
 
   /** Moves a row's item one step among its siblings (⌥↑ ⌥↓, the screen reader's actions) and says where it went. */
   const step = (row: NavRow, by: number) => {
-    const place = sortableOf(nav, layout, row);
+    const place = sortableOf(nav, layout, row, rows);
     if (!place || searching) return;
     const from = place.visible.indexOf(place.id);
     // Only a step that moves records where the rows were: a stale record would replay on a later render.
@@ -109,19 +106,21 @@ export function SessionTree() {
     selected: (row.kind === "session" || row.kind === "archived") && row.node.session.id === openId,
     menu: menu.open && row.key === menu.key,
     narrow,
+    searching,
     hintDisabled,
   });
 
   return (
     <>
       <ContextMenu
-        className="flex min-h-0 flex-1 flex-col"
+        className="relative flex min-h-0 flex-1 flex-col"
         canOpen={menu.canOpen}
         actions={menu.actions}
         onOpenChange={menu.setOpen}
         onClosed={menu.closed}
         menu={rowMenu({ row: menu.row, t, copied: menu.copied, setCopied: menu.setCopied, afterClose: menu.afterClose, removing: menu.removing, closing: menu.closing, pin })}
       >
+        <PlaceNow rows={rows} virtualizer={virtualizer} scrollRef={scrollRef} label={(narrow ? TOUCH : SIZE).row} />
         <div
           ref={scrollRef}
           id={TREE_ID}
@@ -164,7 +163,7 @@ export function SessionTree() {
                   height={heightOf}
                   state={state}
                   onNew={newSession}
-                  moves={(row) => (searching ? null : sortableOf(nav, layout, row))}
+                  moves={(row) => (searching ? null : sortableOf(nav, layout, row, rows))}
                   step={step}
                 />
               </div>
@@ -195,6 +194,18 @@ export function SessionTree() {
       </span>
     </>
   );
+}
+
+/** Another domain or repository filter is another list: it starts at its top. */
+function useTopOnFilter(scope: string | null, scrollRef: RefObject<HTMLDivElement | null>) {
+  const repo = useStore((s) => s.repo);
+  const filter = `${scope} ${repo}`;
+  const listed = useRef(filter);
+  useLayoutEffect(() => {
+    if (listed.current === filter) return;
+    listed.current = filter;
+    scrollRef.current?.scrollTo({ top: 0 });
+  }, [filter, scrollRef]);
 }
 
 /** Whether the primary pointer button is held down anywhere in the tree (suppresses place hints until release). */
@@ -231,10 +242,9 @@ function useTreeScroll(rows: NavRow[], narrow: boolean, openId: string | null, s
   const heightOf = (row: NavRow | undefined) => {
     switch (row?.kind) {
       case "pins":
-      case "domain":
-        return size.heading;
       case "device":
         return size.device;
+      case "topics":
       case "archive":
         return size.group;
       default:
@@ -250,6 +260,8 @@ function useTreeScroll(rows: NavRow[], narrow: boolean, openId: string | null, s
     getItemKey: (i) => rows[i]?.key ?? i,
     overscan: 8,
     paddingEnd: 16,
+    // A row brought into view stays clear of the line that says where the list is (PlaceNow).
+    scrollPaddingStart: PLACE_HEIGHT,
     initialOffset: () => useStore.getState().listOffset,
     rangeExtractor: (range: Range) => {
       const shown = defaultRangeExtractor(range);
@@ -352,8 +364,6 @@ function RowBody({ row, st, onNew }: { row: NavRow; st: RowState; onNew: (from: 
   switch (row.kind) {
     case "pins":
       return <PinsRow row={row} st={st} />;
-    case "domain":
-      return <DomainRow row={row} st={st} />;
     case "device":
       return <DeviceRow row={row} st={st} />;
     case "group":
@@ -367,6 +377,10 @@ function RowBody({ row, st, onNew }: { row: NavRow; st: RowState; onNew: (from: 
       return <BranchRow row={row} st={st} onNew={() => onNew({ kind: "branch", key: row.branch.key })} />;
     case "session":
       return <SessionRow row={row} st={st} />;
+    case "more":
+      return <MoreRow row={row} st={st} />;
+    case "topics":
+      return <TopicsRow row={row} st={st} />;
     case "archive":
       return <ArchiveRow row={row} st={st} />;
     case "archived":

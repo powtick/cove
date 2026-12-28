@@ -13,6 +13,7 @@ import { TopicsSidebar } from "../topics/TopicsSidebar";
 import { Icon } from "../ui/Icon";
 import { IconButton } from "../ui/IconButton";
 import { ResizeHandle } from "../ui/ResizeHandle";
+import { RepoFilter } from "./RepoFilter";
 import { SEARCH_ID, SearchRow } from "./SearchRow";
 import { SessionTree, TREE_ID } from "./SessionTree";
 import { SidebarHead, type SidebarVariant } from "./SidebarHead";
@@ -50,8 +51,8 @@ export function Sidebar({ variant }: { variant: SidebarVariant }) {
 }
 
 /**
- * Sessions: “Sessions” and the search icon at the right, which opens the search field under it; New Session; a
- * hairline; every joined domain's list (components §1); “Archive N” alone at the bottom.
+ * Sessions: “Sessions” and the search icon at the right, which opens the search field under it; New Session; which
+ * repository the list is about; the list (components §1); “Archive N” alone at the bottom.
  */
 function SessionsSidebar({ variant }: { variant: SidebarVariant }) {
   const t = useT();
@@ -76,8 +77,7 @@ function SessionsSidebar({ variant }: { variant: SidebarVariant }) {
         {searching && <SearchRow />}
         <NavRow icon={SquarePen} label={t("sidebar.new")} selected={newOpen} onClick={() => newSession(null)} />
       </div>
-      {/* The actions above stay put; the tree scrolls under this line, so New Session does not read as one of its rows. */}
-      <hr data-tree-rule className="mx-2 mb-1 h-px shrink-0 border-0 bg-hair" />
+      <RepoFilter />
       <SessionTree />
       <ArchiveRow />
     </>

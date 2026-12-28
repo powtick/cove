@@ -30,7 +30,11 @@
       "clearSearch": "Clear search",
       "resize": "Resize sidebar",
       "loadMore": "Load more",
-      "loading": "Loading"
+      "loading": "Loading",
+      "allRepos": "All Repositories",
+      "repo": "Repository",
+      "others": "{n} more",
+      "inTopics": "Sessions in Topics"
     },
     "menu": {
       "pin": "Pin Repository",
@@ -1434,7 +1438,11 @@
       "clearSearch": "清空搜索",
       "resize": "调整侧栏宽度",
       "loadMore": "加载更多",
-      "loading": "正在加载"
+      "loading": "正在加载",
+      "allRepos": "所有仓库",
+      "repo": "仓库",
+      "others": "另外 {n} 个",
+      "inTopics": "话题里的会话"
     },
     "menu": {
       "pin": "置顶仓库",

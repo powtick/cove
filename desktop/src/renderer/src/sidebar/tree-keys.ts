@@ -2,65 +2,56 @@ import type { KeyboardEvent } from "react";
 import { type NavRow, sessionTitle, type Translate } from "../shared";
 
 /*
- * The session list's levels and keys (components §1 “Operations”): how deep each row is, the rows an item spans, and
- * what ↑↓ Home End ← → Return and ⌥↑ ⌥↓ do while the list has the keyboard.
+ * The session list's keys (components §1 “Operations”): the rows an item spans, which rows fold, and what ↑↓ Home End ← → Return and ⌥↑ ⌥↓ do while the list has the keyboard.
  */
-
-/** Depth in the tree: what ← climbs to, where a moved block ends. */
-function levelOf(row: NavRow): number {
-  switch (row.kind) {
-    case "pins":
-    case "domain":
-    case "archive":
-      return 1;
-    case "device":
-    case "archived":
-      return 2;
-    case "group":
-      return row.underPins ? 2 : 3;
-    case "branch":
-      return row.repo.pinned ? 3 : 4;
-    case "session":
-      return (row.repo.pinned ? 3 : 4) + (row.headed ? 1 : 0);
-  }
-}
 
 /** The rows an item spans: its own row and every row under it (a branch: its header, if shown, and its sessions). */
 export function spanOf(rows: readonly NavRow[], key: string, id: string): [number, number] | null {
-  if (key.startsWith("branches/")) {
-    let first = -1;
-    let last = -1;
-    rows.forEach((r, i) => {
-      if ((r.kind === "branch" || r.kind === "session") && r.branch.key === id) {
-        if (first < 0) first = i;
-        last = i;
-      }
-    });
-    return first < 0 ? null : [first, last];
-  }
-  const head = key === "domains" ? `d:${id}` : key.startsWith("devices/") ? `n:${id}` : key.startsWith("sessions/") ? `s:${id}` : `g:${id}`;
+  if (key.startsWith("branches/")) return branchSpan(rows, id);
+  const head = key === "devices" ? `n:${id}` : key.startsWith("sessions/") ? `s:${id}` : `g:${id}`;
   const first = rows.findIndex((r) => r.key === head);
   const row = rows[first];
   if (!row) return null;
-  const level = levelOf(row);
   let last = first;
-  while (last + 1 < rows.length && levelOf(rows[last + 1] as NavRow) > level) last++;
+  while ((rows[last + 1]?.level ?? 0) > row.level) last++;
   return [first, last];
 }
 
-/** The rows a fold reaches: Pinned, a domain, a device, a repository or a worktree with something under it. */
-export function foldable(row: NavRow): row is Extract<NavRow, { kind: "pins" | "domain" | "device" | "group" | "branch" }> {
-  if (row.kind === "pins" || row.kind === "domain") return true;
-  if (row.kind === "device") return row.node.repos.length > 0;
-  if (row.kind === "group") return row.repo.branches.length > 0;
-  return row.kind === "branch" && row.branch.sessions.length > 0;
+/** A session listed where it works, in branch `id`: not under another, not among the ones in topics. */
+const ownIn = (row: NavRow, id: string) => row.kind === "session" && row.depth === 0 && !row.topic && row.branch.key === id;
+
+function branchSpan(rows: readonly NavRow[], id: string): [number, number] | null {
+  const first = rows.findIndex((r) => (r.kind === "branch" && r.branch.key === id) || ownIn(r, id));
+  if (first < 0) return null;
+  let last = first;
+  for (let next = rows[last + 1]; next && (ownIn(next, id) || (next.kind === "session" && next.depth > 0)); next = rows[last + 1]) last++;
+  return [first, last];
+}
+
+type Foldable = Extract<NavRow, { expanded: boolean }>;
+
+/** The rows a fold reaches: whatever has rows under it to show or hide. */
+export function foldable(row: NavRow): row is Foldable {
+  switch (row.kind) {
+    case "pins":
+    case "topics":
+      return true;
+    case "device":
+      return row.node.repos.length > 0;
+    case "group":
+      return row.repo.branches.length > 0;
+    case "branch":
+      return row.branch.sessions.length > 0;
+    case "session":
+      return row.kids > 0;
+    default:
+      return false;
+  }
 }
 
 /** What a row is called when the screen reader says where it moved. */
 export function nameOf(row: NavRow, t: Translate): string {
   switch (row.kind) {
-    case "domain":
-      return row.node.domain.name;
     case "device":
       return row.node.machine.name;
     case "group":
@@ -143,7 +134,7 @@ function openRow(row: NavRow | undefined, k: TreeKeys) {
     else if (rows[found + 1]?.kind === "archived") k.moveTo(found + 1);
   } else if (foldable(row) && !row.expanded && !k.searching) k.setExpanded(row.key, true);
   // An open row: into its first row.
-  else if (rows[found + 1] && levelOf(rows[found + 1] as NavRow) > levelOf(row)) k.moveTo(found + 1);
+  else if ((rows[found + 1]?.level ?? 0) > row.level) k.moveTo(found + 1);
 }
 
 /** ← folds an open row, and from a row inside one climbs to the row it is under. */
@@ -154,9 +145,7 @@ function closeRow(row: NavRow | undefined, k: TreeKeys) {
     if (row.open && !searching) k.setArchiveOpen(false);
   } else if (foldable(row) && row.expanded && !searching) k.setExpanded(row.key, false);
   else {
-    const level = levelOf(row);
-    for (let i = found - 1; i >= 0; i--) {
-      if (levelOf(rows[i] as NavRow) < level) return k.moveTo(i);
-    }
+    const above = rows.slice(0, found).findLastIndex((r) => r.level < row.level);
+    if (above >= 0) k.moveTo(above);
   }
 }

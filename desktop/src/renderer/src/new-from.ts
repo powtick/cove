@@ -1,4 +1,4 @@
-import { type Agent, branchKey, checkoutsOf, mainTarget, projectOf, projectsOn, type Snapshot, startTarget, type Target } from "./shared";
+import { type Agent, branchKey, checkoutsOf, groupKey, mainTarget, projectOf, projectsOn, type Snapshot, startTarget, type Target } from "./shared";
 import type { NewFrom } from "./state";
 
 const sessionOf = (snap: Snapshot, id: string) => snap.sessions.find((s) => s.id === id) ?? snap.archived.find((s) => s.id === id);
@@ -53,11 +53,18 @@ export function settled(snap: Snapshot, from: NewFrom | null, last: string | nul
   return placed(snap, target);
 }
 
-/** The domain a new session from a place starts in (the window then works in it); null from the sidebar's “New Session”. */
+/** The domain a new session from a place starts in (the window then works in it); null from “New Session” with no repository picked. */
 export function domainFrom(snap: Snapshot, from: NewFrom | null): string | null {
   if (!from) return null;
   const { target } = startFrom(snap, from, null);
   return snap.machines.find((m) => m.id === target.machine)?.domain ?? null;
+}
+
+/** “New Session” while the session list is about one repository (`groupKey`) starts there; null with none picked. */
+export function fromRepo(snap: Snapshot, key: string | null): NewFrom | null {
+  if (key === null) return null;
+  const project = snap.projects?.find((p) => groupKey(p) === key);
+  return project ? { kind: "project", machine: project.machine, repo: project.name, project: project.id } : null;
 }
 
 /** The session last looked at, from the store's cursor (`s:<id>`). */

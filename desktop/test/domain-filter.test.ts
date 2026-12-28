@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { buildTree, type Snapshot } from "../../design/fixtures/attention.js";
 import { onlyDomain, scopeOf, shownDomains } from "../../design/fixtures/domains.js";
-import { emptyLayout, type Layout, moveItem, type NavRow, navigation, navigationOf, navRows, orderKey, sortableOf } from "../../design/fixtures/navigation.js";
+import { type NavRow, navRows, sortableOf } from "../../design/fixtures/nav-rows.js";
+import { emptyLayout, moveItem, navigation, navigationOf, orderKey } from "../../design/fixtures/navigation.js";
 import sampleJson from "../../design/fixtures/sample.json";
 import { hitsElsewhere, searchSnapshot } from "../src/renderer/src/search";
 import { readScope, SCOPE_KEY, saveScope } from "../src/renderer/src/settings/preferences";
@@ -12,7 +13,7 @@ const domains = [
   { id: "lab", name: "Lab" },
 ];
 const state = { expanded: {}, archiveOpen: false, searching: false };
-const rows = (snap: Snapshot, single: boolean, expanded: Record<string, boolean> = {}, layout: Layout = emptyLayout()) => navRows(navigation(snap, layout), { ...state, expanded, single });
+const rows = (snap: Snapshot) => navRows(navigation(snap, emptyLayout()), state);
 const keys = (list: NavRow[]) => list.map((r) => r.key);
 
 describe("which domains show", () => {
@@ -52,21 +53,14 @@ describe("which domains show", () => {
 describe("the list under the filter", () => {
   const lab = onlyDomain(sample, "lab");
 
-  test("only the domain's own rows, without its caption; the others come back as they were", () => {
-    const all = rows(sample, false);
-    const shown = rows(lab, true);
-    expect(shown.some((r) => r.kind === "domain")).toBe(false);
-    const start = keys(all).indexOf("d:lab");
-    const end = all.findIndex((r, i) => i > start && (r.kind === "domain" || r.kind === "archive"));
-    expect(keys(shown).filter((k) => k !== "archive")).toEqual(keys(all.slice(start + 1, end < 0 ? undefined : end)));
-    expect(keys(rows(sample, false))).toEqual(keys(all));
-  });
-
-  test("a folded domain still lists its rows when it is the only one shown", () => {
-    const folded = { "d:lab": false };
-    expect(keys(rows(lab, true, folded))).toEqual(keys(rows(lab, true)));
-    expect(rows(lab, true).length).toBeGreaterThan(1);
-    expect(rows(sample, false, folded).find((r) => r.key === "d:lab")).toMatchObject({ expanded: false });
+  test("only the domain's own devices; the others come back as they were", () => {
+    const all = rows(sample);
+    const shown = rows(lab);
+    const mine = new Set(sample.machines.filter((m) => m.domain === "lab").map((m) => `n:${m.id}`));
+    expect(keys(shown).filter((k) => k.startsWith("n:"))).toEqual(keys(all).filter((k) => mine.has(k)));
+    expect(shown.length).toBeGreaterThan(mine.size);
+    expect(keys(all)).toEqual(expect.arrayContaining(keys(shown).filter((k) => k !== "archive" && k !== "topics")));
+    expect(keys(rows(sample))).toEqual(keys(all));
   });
 
   test("reordering the shown pins leaves the hidden domain's pin where it was", () => {
@@ -78,8 +72,9 @@ describe("the list under the filter", () => {
     const layout = { ...emptyLayout(), pins: [a, hidden, b] };
     const nav = navigation(onlyDomain(sample, "studio"), layout);
     expect(nav.pinned.map((r) => r.key)).toEqual([a, b]);
-    const row = navRows(nav, { ...state, single: true }).find((r) => r.kind === "group" && r.underPins && r.repo.key === b);
-    const place = row && sortableOf(nav, layout, row);
+    const list = navRows(nav, state);
+    const row = list.find((r) => r.kind === "group" && r.underPins && r.repo.key === b);
+    const place = row && sortableOf(nav, layout, row, list);
     if (!place) throw new Error("a pinned repository can move");
     const moved = moveItem(layout, place.key, place.all, place.visible, 1, 0);
     expect(moved?.pins).toHaveLength(3);
@@ -87,9 +82,18 @@ describe("the list under the filter", () => {
     expect(moved?.pins.filter((k) => k !== hidden)).toEqual([b, a]);
   });
 
-  test("the hidden domain keeps its place in the order", () => {
-    const layout = { ...emptyLayout(), orders: { [orderKey.domains()]: ["lab", "studio"] } };
-    expect(navigation(lab, layout).order).toEqual(["lab", "studio"]);
+  test("reordering the shown devices leaves a hidden domain's where they were", () => {
+    const own = (domain: string) => sample.machines.filter((m) => m.domain === domain).map((m) => m.id);
+    const [first, second, ...rest] = own("lab");
+    if (!first || !second) throw new Error("the sample needs two devices in the lab");
+    const nav = navigation(lab, emptyLayout(), { whole: sample });
+    const list = navRows(nav, state);
+    const row = list.find((r) => r.kind === "device" && r.node.key === second);
+    const place = row && sortableOf(nav, emptyLayout(), row, list);
+    if (!place) throw new Error("a device can move");
+    const moved = moveItem(emptyLayout(), place.key, place.all, place.visible, 1, 0);
+    expect(moved?.orders[orderKey.devices()]).toEqual([...own("studio"), second, first, ...rest]);
+    expect(navigation(sample, moved ?? emptyLayout()).order).toEqual([...own("studio"), second, first, ...rest]);
   });
 
   test("an archived session of a removed device stays with its domain", () => {
@@ -114,7 +118,7 @@ describe("search under the filter", () => {
     expect(lab.sessions.length).toBeGreaterThan(0);
     expect(hitsElsewhere(found, "lab").some((d) => d.id === "lab")).toBe(false);
     const shown = onlyDomain(found, "studio");
-    expect(navigationOf(shown, buildTree(shown), emptyLayout(), true).domains.every((d) => d.key === "studio")).toBe(true);
+    expect(navigationOf(shown, buildTree(shown), emptyLayout(), { searching: true }).devices.every((d) => d.domain.id === "studio")).toBe(true);
   });
 
   test("says nothing when only the shown domain matches", () => {

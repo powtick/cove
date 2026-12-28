@@ -28,7 +28,11 @@
     "clearSearch": "Clear search",
     "resize": "Resize sidebar",
     "loadMore": "Load more",
-    "loading": "Loading"
+    "loading": "Loading",
+    "allRepos": "All Repositories",
+    "repo": "Repository",
+    "others": "{n} more",
+    "inTopics": "Sessions in Topics"
   },
   "menu": {
     "pin": "Pin Repository",

@@ -103,9 +103,15 @@ export function TopicsSidebar({ variant }: { variant: SidebarVariant }) {
   );
 }
 
-/** ↑ and ↓ go to the row above and below. */
+/** ↑ and ↓ go to the row above and below; ← folds the sessions a session sent out, → opens them again. */
 function walk(e: KeyboardEvent, area: HTMLElement | null) {
-  if ((e.key !== "ArrowUp" && e.key !== "ArrowDown") || !(e.target instanceof HTMLElement) || !e.target.matches("[data-row]")) return;
+  if (!(e.target instanceof HTMLElement) || !e.target.matches("[data-row]")) return;
+  if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+    const fold = e.target.closest("[data-session]")?.querySelector<HTMLElement>(`[data-sent-out][aria-expanded=${e.key === "ArrowLeft"}]`);
+    if (fold) e.preventDefault();
+    return fold?.click();
+  }
+  if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
   const rows = [...(area?.querySelectorAll<HTMLElement>("[data-row]") ?? [])];
   const next = rows[rows.indexOf(e.target) + (e.key === "ArrowDown" ? 1 : -1)];
   if (!next) return;

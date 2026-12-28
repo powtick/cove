@@ -7,7 +7,7 @@ import { live } from "./data/live";
 import { unscoped } from "./data/view";
 import { topicPanes, viewKey } from "./panes";
 import { canDock, uncalled } from "./room";
-import { attentionOf, branchKey, domainOfSession, groupKey, groupRowKey, markSeen, type Session, topicOf } from "./shared";
+import { attentionOf, domainOfSession, markSeen, navigation, rowsAbove, type Session, type Snapshot, topicOf } from "./shared";
 import { useLayout } from "./sidebar/layout";
 import type { Face, Jump, State } from "./state";
 import { transcriptOf } from "./transcript";
@@ -27,11 +27,10 @@ const domainOf = (s: Pick<State, "snap">, id: string) => (live ? unscoped(id)?.h
 /** Another domain: the window works there now, and a device drawer of the one it leaves closes. */
 const workingIn = (s: Pick<State, "domain">, domain: string | null | undefined): Partial<State> => (domain && domain !== s.domain ? { domain, drawer: null } : {});
 
-/** Everything a session's row is under, unfolded: its worktree, repository, and device and domain (or Pinned when pinned). */
-export function unfolded(expanded: State["expanded"], session: Session, domain: string | null | undefined): State["expanded"] {
-  const under = useLayout.getState().layout.pins.includes(groupKey(session)) ? ["pins"] : [`n:${session.machine}`, ...(domain ? [`d:${domain}`] : [])];
-  const keys = [...(session.branch ? [`b:${branchKey(session)}`] : []), groupRowKey(session), ...under];
-  return Object.fromEntries([...Object.entries(expanded), ...keys.map((key) => [key, true])]);
+/** Everything a session's row is under, unfolded: its worktree, repository and device (or Pinned), the session that sent it out, or the ones in topics. */
+export function unfolded({ expanded }: Pick<State, "expanded">, snap: Snapshot, id: string): State["expanded"] {
+  const above = rowsAbove(navigation(snap, useLayout.getState().layout), id);
+  return { ...expanded, ...Object.fromEntries(above.map((key) => [key, true])) };
 }
 
 /** The jump Back retraces now: the latest one, while the session it opened is the one on screen. */
@@ -60,7 +59,7 @@ export function opening(s: State, id: string, face: Face): Partial<State> | unde
     detail: { kind: "session", id, face },
     cursor: `${active ? "s" : "a"}:${id}`,
     snap: active ? markSeen(s.snap, id) : s.snap,
-    ...(active ? { expanded: unfolded(s.expanded, session, domain) } : { archiveOpen: true }),
+    ...(active ? { expanded: unfolded(s, s.snap, id) } : { archiveOpen: true }),
   };
 }
 

@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { Snapshot } from "../../design/fixtures/attention.js";
 import sampleJson from "../../design/fixtures/sample.json";
 import settingsJson from "../../design/fixtures/settings.json";
-import { entryBranch, installedOn, lastLooked, settled, startFrom } from "../src/renderer/src/new-from";
+import { entryBranch, fromRepo, installedOn, lastLooked, settled, startFrom } from "../src/renderer/src/new-from";
 
 const sample = sampleJson as Snapshot;
 
@@ -66,5 +66,17 @@ describe("the agents a device has installed", () => {
   test("the sample lists only those installed; a device it says nothing of, nothing known", () => {
     expect(installedOn(settingsJson.demo.machines, "build-02")).toEqual(["claude"]);
     expect(installedOn(settingsJson.demo.machines, "nowhere")).toBeNull();
+  });
+});
+
+describe("New Session while the list is about one repository", () => {
+  test("starts in that repository on its device", () => {
+    expect(fromRepo(sample, "mini/harbor")).toMatchObject({ kind: "project", machine: "mini", repo: "harbor" });
+    expect(startFrom(sample, fromRepo(sample, "mbp/notes"), "s06").target).toEqual({ machine: "mbp", repo: "notes", branch: "" });
+  });
+
+  test("with none picked, or one that is gone, it starts as it always does", () => {
+    expect(fromRepo(sample, null)).toBeNull();
+    expect(fromRepo(sample, "mini/removed")).toBeNull();
   });
 });

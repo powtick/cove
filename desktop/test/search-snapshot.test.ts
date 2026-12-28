@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { Snapshot } from "../../design/fixtures/attention.js";
-import { emptyLayout, navigation, navRows } from "../../design/fixtures/navigation.js";
+import { navRows } from "../../design/fixtures/nav-rows.js";
+import { emptyLayout, navigation } from "../../design/fixtures/navigation.js";
 import sampleJson from "../../design/fixtures/sample.json";
 import { searchSnapshot } from "../src/renderer/src/search";
 

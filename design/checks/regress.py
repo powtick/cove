@@ -46,6 +46,7 @@ import desktop_rows
 import desktop_terminal
 import project_import
 import session_list
+import session_rows
 import models
 import quality
 import row_contrast
@@ -232,8 +233,8 @@ CARD_LOOK = """(() => {
 })()"""
 
 
-# The domains the session list shows, in order (components §1).
-DOMAIN_ROWS = "[...document.querySelectorAll('#session-tree [data-row-key^=\"d:\"]')].map((e) => e.dataset.rowKey)"
+# The devices the session list shows, in order (components §1).
+DEVICE_ROWS = "[...document.querySelectorAll('#session-tree [data-device]')].map((e) => e.dataset.device)"
 
 
 async def notice_domain(browser, base):
@@ -249,7 +250,7 @@ async def notice_domain(browser, base):
         assert await pg.locator("#session-tree [data-row-key='s:s14'][aria-selected=true]").count() == 1
         await pg.evaluate("document.getElementById('session-tree').scrollTop = 0")
         await still(pg)
-        assert (await pg.evaluate(DOMAIN_ROWS))[:1] == ["d:studio"], "the list still starts with 工坊"
+        assert (await pg.evaluate(DEVICE_ROWS))[:1] == ["mini"], "the list still starts with 工坊's devices"
         assert (await pg.evaluate("window.coveDebug.log()"))[sent:] == [{"action": "open", "session": "s14", "machine": "build-01", "face": "chat"}]
 
 
@@ -2151,33 +2152,27 @@ async def desktop(browser, base: str) -> None:
         (folded_state, edges),
     )
 
-    # D48 Feedback 9: the actions at the top of the sessions sidebar (search, New Session) stay put above a hairline; the tree scrolls under it.
-    tree_rule = """(() => {
+    # D48 Feedback 9: what is at the top of the sessions sidebar (search, New Session, the repository filter) stays put; the tree scrolls under it.
+    tree_top = """(() => {
       const tree = document.getElementById('session-tree'), side = tree.closest('nav');
-      const probe = document.createElement('i'); probe.style.color = 'var(--color-hair)'; document.body.append(probe);
-      const hair = getComputedStyle(probe).color; probe.remove();
       const add = [...side.querySelectorAll('button')].find((b) => b.textContent.trim() === '新会话').getBoundingClientRect();
-      const t = tree.getBoundingClientRect(), w = side.getBoundingClientRect().width;
-      const rules = [...side.querySelectorAll('hr')].map((h) => { const b = h.getBoundingClientRect(); return { top: b.top, bottom: b.bottom }; })
-        .filter((b) => b.top >= add.bottom && b.bottom <= t.top);
-      const hr = [...side.querySelectorAll('hr')].find((h) => { const b = h.getBoundingClientRect(); return b.top >= add.bottom && b.bottom <= t.top; });
-      const look = hr ? { h: hr.getBoundingClientRect().height, wide: hr.getBoundingClientRect().width >= 0.8 * w, hair: getComputedStyle(hr).backgroundColor === hair } : null;
-      return { n: rules.length, look, above: rules.length ? Math.round(rules[0].top - add.bottom) : null, below: rules.length ? Math.round(t.top - rules[0].bottom) : null,
-        addTop: Math.round(add.top), ruleTop: rules.length ? Math.round(rules[0].top) : null, scroll: tree.scrollTop, scrolls: tree.scrollHeight > tree.clientHeight };
+      const filter = side.querySelector('[data-repo-filter]').getBoundingClientRect(), t = tree.getBoundingClientRect(), w = side.getBoundingClientRect().width;
+      return { rules: side.querySelectorAll('hr').length, wide: filter.width >= 0.9 * w, height: filter.height, order: add.bottom <= filter.top && filter.bottom <= t.top,
+        addTop: Math.round(add.top), filterTop: Math.round(filter.top), scroll: tree.scrollTop, scrolls: tree.scrollHeight > tree.clientHeight };
     })()"""
     await fresh("")
     await pg.set_viewport_size({"width": 1280, "height": 520})
     await settled(pg)
     await pg.evaluate("document.getElementById('session-tree').scrollTop = 0")
     await settled(pg)
-    top_state = await pg.evaluate(tree_rule)
+    top_state = await pg.evaluate(tree_top)
     await pg.evaluate("document.getElementById('session-tree').scrollTop = 400")
     await settled(pg)
-    scrolled = await pg.evaluate(tree_rule)
+    scrolled = await pg.evaluate(tree_top)
     ok(
-        "D48 one hair horizontal line (full width, 1px) below “New Session” in the sessions sidebar, separating it from the tree; the tree scrolls under the line, “New Session” and the line stay put",
-        top_state["n"] == 1 and top_state["look"] == {"h": 1, "wide": True, "hair": True} and top_state["above"] >= 4 and top_state["below"] >= 4
-        and scrolled["scrolls"] and scrolled["scroll"] > 0 and scrolled["addTop"] == top_state["addTop"] and scrolled["ruleTop"] == top_state["ruleTop"],
+        "D48 the repository filter is one row below “New Session” in the sessions sidebar, above the tree, in place of a line; the tree scrolls under it, “New Session” and the filter stay put",
+        top_state["rules"] == 0 and top_state["wide"] and top_state["height"] == 30 and top_state["order"]
+        and scrolled["scrolls"] and scrolled["scroll"] > 0 and scrolled["addTop"] == top_state["addTop"] and scrolled["filterTop"] == top_state["filterTop"],
         (top_state, scrolled),
     )
 
@@ -3155,6 +3150,7 @@ def collect_cases(*groups):
 CASES = collect_cases(
     LOCAL_CASES,
     session_list.CASES,
+    session_rows.CASES,
     pairing.CASES,
     plugins.CASES,
     app_update.CASES,

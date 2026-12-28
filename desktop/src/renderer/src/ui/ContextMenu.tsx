@@ -182,10 +182,14 @@ export function MenuSeparator() {
 }
 
 /** Items under a small heading in `text3` (a branch list's “Remote”). */
-export function MenuGroup({ label, children }: { label: string; children: ReactNode }) {
+/** Items under a caption; `mark`: a picture before it (a domain's logo). */
+export function MenuGroup({ label, mark, children }: { label: string; mark?: ReactNode; children: ReactNode }) {
   return (
     <Menu.Group>
-      <Menu.GroupLabel className="flex h-menu-item items-center px-1 text-caption text-text3 select-none">{label}</Menu.GroupLabel>
+      <Menu.GroupLabel className="flex h-menu-item items-center gap-1 px-1 text-caption text-text3 select-none">
+        {mark}
+        <span className="min-w-0 truncate">{label}</span>
+      </Menu.GroupLabel>
       {children}
     </Menu.Group>
   );

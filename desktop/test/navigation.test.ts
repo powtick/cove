@@ -1,28 +1,16 @@
 import { describe, expect, test } from "bun:test";
 import { buildTree, closeSession, hasChat, markSeen, mostUrgent, restoreSession, type Snapshot, setPhase } from "../../design/fixtures/attention.js";
-import {
-  conversationsOf,
-  emptyLayout,
-  hardwareOf,
-  type Layout,
-  moveItem,
-  type NavRow,
-  navigation,
-  navigationOf,
-  navRows,
-  orderKey,
-  parseLayout,
-  sortableOf,
-  togglePin,
-} from "../../design/fixtures/navigation.js";
+import { type NavRow, navRows, repoChoices, rowsAbove, sortableOf } from "../../design/fixtures/nav-rows.js";
+import { conversationsOf, emptyLayout, hardwareOf, type Layout, moveItem, navigation, navigationOf, orderKey, parseLayout, togglePin } from "../../design/fixtures/navigation.js";
 import sampleJson from "../../design/fixtures/sample.json";
 import zh from "../../design/strings/zh.json";
+import cases from "../../design/usecases/session-rows.json";
 import { searchSnapshot } from "../src/renderer/src/search";
 
 const sample = sampleJson as Snapshot;
 function searchList(snap: Snapshot, query: string, layout = emptyLayout()) {
   const results = searchSnapshot(snap, query, { searched: new Set(), ids: new Set() }, zh.agent.shell);
-  return navigationOf(results, buildTree(results), layout, true);
+  return navigationOf(results, buildTree(results), layout, { searching: true });
 }
 const rowsOf = (snap: Snapshot, layout: Layout = emptyLayout(), expanded: Record<string, boolean> = {}, query = "") => {
   const searching = query.trim() !== "";
@@ -34,12 +22,11 @@ const outline = (rows: NavRow[]) =>
   rows
     .filter((r) => r.kind !== "archive" && r.kind !== "archived")
     .map((r) => {
-      if (r.kind === "domain") return `# ${r.node.domain.name}`;
       if (r.kind === "device") return `- ${r.node.machine.name}`;
       if (r.kind === "group") return `  ${r.repo.group.repo}${r.repo.mainBranch ? ` · ${r.repo.mainBranch}` : ""}`;
       if (r.kind === "branch") return `    ⑂ ${r.branch.worktree.branch}`;
       if (r.kind === "session") return `      ${r.node.session.id}`;
-      return "pinned";
+      return r.kind;
     });
 
 /** Two hubs whose own ids collide: the same device, project, branch and session ids on each, scoped as the App scopes them. */
@@ -78,9 +65,8 @@ function twoHubs(): Snapshot {
 }
 
 describe("navigation", () => {
-  test("domain → device → repository (with its primary checkout's branch) → worktrees → sessions, every domain in one list", () => {
+  test("device → repository (with its primary checkout's branch) → worktrees → sessions, every domain's devices in one list", () => {
     expect(outline(rowsOf(sample))).toEqual([
-      "# 工坊",
       "- Mac mini",
       "  harbor · main",
       "      s02",
@@ -98,7 +84,6 @@ describe("navigation", () => {
       "  harbor · main",
       "      s05",
       "  notes",
-      "# 实验室",
       "- Mac Studio",
       "  tidepool · main",
       "      s11",
@@ -150,28 +135,29 @@ describe("navigation", () => {
     expect(folded.find((r) => r.key === mixed)).toMatchObject({ lead: { session: { id: "s08" } } });
   });
 
-  test("the same ids on two hubs stay two domains, two devices, two repositories and two sessions", () => {
+  test("the same ids on two hubs stay two devices, two repositories and two sessions", () => {
     const rows = rowsOf(twoHubs());
-    expect(keys(rows)).toEqual(["d:hub-a", "n:hub-a/dev-1", "g:hub-a/dev-1/ws-1", "s:hub-a/s-1", "d:hub-b", "n:hub-b/dev-1", "g:hub-b/dev-1/ws-1", "s:hub-b/s-1"]);
+    expect(keys(rows)).toEqual(["n:hub-a/dev-1", "g:hub-a/dev-1/ws-1", "s:hub-a/s-1", "n:hub-b/dev-1", "g:hub-b/dev-1/ws-1", "s:hub-b/s-1"]);
     // Pinning, folding and ordering one never touches the other.
     const pinned = togglePin(emptyLayout(), "hub-b/dev-1/ws-1");
-    // Its only repository pinned, the Work domain has nothing left to show under it.
-    expect(outline(rowsOf(twoHubs(), pinned, { "d:hub-a": false }))).toEqual(["pinned", "  harbor · main", "      hub-b/s-1", "# Home"]);
-    const moved = moveItem(emptyLayout(), orderKey.domains(), ["hub-a", "hub-b"], ["hub-a", "hub-b"], 0, 1);
-    expect(keys(rowsOf(twoHubs(), moved ?? emptyLayout())).filter((k) => k.startsWith("d:"))).toEqual(["d:hub-b", "d:hub-a"]);
+    // Its only repository pinned, the Work device has nothing left to show under it.
+    expect(keys(rowsOf(twoHubs(), pinned, { "n:hub-a/dev-1": false }))).toEqual(["pins", "g:hub-b/dev-1/ws-1", "s:hub-b/s-1", "n:hub-a/dev-1"]);
+    const devices = ["hub-a/dev-1", "hub-b/dev-1"];
+    const moved = moveItem(emptyLayout(), orderKey.devices(), devices, devices, 0, 1);
+    expect(keys(rowsOf(twoHubs(), moved ?? emptyLayout())).filter((k) => k.startsWith("n:"))).toEqual(["n:hub-b/dev-1", "n:hub-a/dev-1"]);
   });
 
   test("a pinned repository moves under Pinned with its device label and whole subtree; unpinning puts it back in its slot", () => {
     const pinned = togglePin(emptyLayout(), "mbp/lantern");
     const rows = rowsOf(sample, pinned);
-    expect(outline(rows).slice(0, 5)).toEqual(["pinned", "  lantern · main", "      s06", "    ⑂ feat/plugin-api", "      s07"]);
+    expect(outline(rows).slice(0, 5)).toEqual(["pins", "  lantern · main", "      s06", "    ⑂ feat/plugin-api", "      s07"]);
     const pinnedRow = rows[1];
     expect(pinnedRow?.kind === "group" && pinnedRow.underPins && pinnedRow.group.machine.name).toBe("MacBook Pro");
     expect(rows.filter((r) => r.key === "g:mbp/lantern")).toHaveLength(1);
     // Moving the other repositories on that device keeps the pinned one's slot.
     const nav = navigation(sample, pinned);
     const harbor = rows.find((r) => r.key === "g:mbp/harbor")!;
-    const place = sortableOf(nav, pinned, harbor)!;
+    const place = sortableOf(nav, pinned, harbor, rows)!;
     expect(place).toEqual({ key: "repos/mbp", id: "mbp/harbor", all: ["mbp/lantern", "mbp/harbor", "mbp/notes"], visible: ["mbp/harbor", "mbp/notes"] });
     const moved = moveItem(pinned, place.key, place.all, place.visible, 0, 1)!;
     expect(moved.orders["repos/mbp"]).toEqual(["mbp/lantern", "mbp/notes", "mbp/harbor"]);
@@ -180,57 +166,55 @@ describe("navigation", () => {
     expect(mbp).toEqual(["g:mbp/lantern", "g:mbp/notes", "g:mbp/harbor"]);
   });
 
-  test("a device whose every repository is pinned leaves the list; a domain with no device left does too", () => {
+  test("a device whose every repository is pinned leaves the list", () => {
     const layout = togglePin(togglePin(emptyLayout(), "studio/tidepool"), "build-01/fieldnotes");
-    const domainKeys = keys(rowsOf(sample, layout)).filter((k) => k.startsWith("d:") || k.startsWith("n:"));
-    expect(domainKeys).toEqual(["d:studio", "n:mini", "n:mbp", "d:lab", "n:build-02", "n:win-pc"]);
+    expect(keys(rowsOf(sample, layout)).filter((k) => k.startsWith("n:"))).toEqual(["n:mini", "n:mbp", "n:build-02", "n:win-pc"]);
     expect(layout.pins).toEqual(["build-01/fieldnotes", "studio/tidepool"]);
   });
 
-  test("a device or domain hidden by its pins, or not seen now, keeps its slot while its siblings move", () => {
+  test("a device hidden by its pins, or not seen now, keeps its slot while the others move, past other domains' too", () => {
     const pinned = togglePin(emptyLayout(), "studio/tidepool");
     const nav = navigation(sample, pinned);
-    const buildTwo = navRows(nav, { expanded: {}, archiveOpen: false, searching: false }).find((r) => r.key === "n:build-02")!;
-    const place = sortableOf(nav, pinned, buildTwo)!;
-    expect(place).toEqual({ key: "devices/lab", id: "build-02", all: ["studio", "build-01", "build-02", "win-pc"], visible: ["build-01", "build-02", "win-pc"] });
-    const moved = moveItem(pinned, place.key, place.all, place.visible, 1, 0)!;
-    expect(moved.orders["devices/lab"]).toEqual(["studio", "build-02", "build-01", "win-pc"]);
-    expect(navigation(sample, togglePin(moved, "studio/tidepool")).domains[1]?.devices.map((d) => d.key)).toEqual(["studio", "build-02", "build-01", "win-pc"]);
-    // A domain whose every repository is pinned is still counted among the domains.
-    const studio = navigation(sample, emptyLayout()).domains[0]!.devices.flatMap((d) => d.order);
-    const hidden = studio.reduce((layout, group) => togglePin(layout, group), emptyLayout());
-    const without = navigation(sample, hidden);
-    expect([without.domains.map((d) => d.key), without.order]).toEqual([["lab"], ["studio", "lab"]]);
+    const rows = navRows(nav, { expanded: {}, archiveOpen: false, searching: false });
+    const place = sortableOf(nav, pinned, rows.find((r) => r.key === "n:build-02")!, rows)!;
+    expect(place).toEqual({ key: "devices", id: "build-02", all: ["mini", "mbp", "studio", "build-01", "build-02", "win-pc"], visible: ["mini", "mbp", "build-01", "build-02", "win-pc"] });
+    const moved = moveItem(pinned, place.key, place.all, place.visible, 3, 0)!;
+    expect(moved.orders["devices"]).toEqual(["build-02", "mini", "studio", "mbp", "build-01", "win-pc"]);
     // A saved id the client doesn't see now (a hub still connecting) keeps its slot.
-    const saved = { ...emptyLayout(), orders: { domains: ["gone", "studio", "lab"] } };
-    expect(moveItem(saved, "domains", ["studio", "lab"], ["studio", "lab"], 1, 0)?.orders["domains"]).toEqual(["gone", "lab", "studio"]);
+    const saved = { ...emptyLayout(), orders: { devices: ["gone", "mini", "mbp"] } };
+    expect(moveItem(saved, "devices", ["mini", "mbp"], ["mini", "mbp"], 1, 0)?.orders["devices"]).toEqual(["gone", "mbp", "mini"]);
+  });
+
+  test("an order made while devices stayed within their domain is where the devices start from", () => {
+    const before = { ...emptyLayout(), orders: { domains: ["lab", "studio"], "devices/lab": ["win-pc", "studio"] } };
+    expect(keys(rowsOf(sample, before)).filter((k) => k.startsWith("n:"))).toEqual(["n:win-pc", "n:studio", "n:build-01", "n:build-02", "n:mini", "n:mbp"]);
   });
 
   test("the primary checkout can move below a worktree and then has its own row; every level moves only among its siblings", () => {
     const nav = navigation(sample, emptyLayout());
     const rows = navRows(nav, { expanded: {}, archiveOpen: false, searching: false });
     const fix = rows.find((r) => r.key === "b:mini/harbor/fix/retry-backoff")!;
-    const place = sortableOf(nav, emptyLayout(), fix)!;
+    const place = sortableOf(nav, emptyLayout(), fix, rows)!;
     expect(place.visible).toEqual(["mini/harbor/main", "mini/harbor/feat/export-csv", "mini/harbor/fix/retry-backoff"]);
     const layout = moveItem(emptyLayout(), place.key, place.all, place.visible, 2, 0)!;
     const after = outline(rowsOf(sample, layout));
-    expect(after.slice(2, 11)).toEqual(["  harbor · main", "    ⑂ fix/retry-backoff", "      s01", "    ⑂ main", "      s02", "      s03", "      s15", "    ⑂ feat/export-csv", "      s04"]);
-    // Sessions move within their branch, devices within their domain.
+    expect(after.slice(1, 10)).toEqual(["  harbor · main", "    ⑂ fix/retry-backoff", "      s01", "    ⑂ main", "      s02", "      s03", "      s15", "    ⑂ feat/export-csv", "      s04"]);
+    // Sessions move within their branch, devices among all of them.
     const s03 = rows.find((r) => r.key === "s:s03")!;
-    expect(sortableOf(nav, emptyLayout(), s03)?.visible).toEqual(["s02", "s03", "s15"]);
+    expect(sortableOf(nav, emptyLayout(), s03, rows)?.visible).toEqual(["s02", "s03", "s15"]);
     const mini = rows.find((r) => r.key === "n:mini")!;
-    expect(sortableOf(nav, emptyLayout(), mini)?.visible).toEqual(["mini", "mbp"]);
+    expect(sortableOf(nav, emptyLayout(), mini, rows)?.visible).toEqual(["mini", "mbp", "studio", "build-01", "build-02", "win-pc"]);
     // A lone sibling and Pinned do not move.
-    expect(sortableOf(nav, emptyLayout(), rows.find((r) => r.key === "s:s01")!)).toBeNull();
+    expect(sortableOf(nav, emptyLayout(), rows.find((r) => r.key === "s:s01")!, rows)).toBeNull();
   });
 
-  test("folded domains, devices, repositories and worktrees hide their children and show the most urgent session inside", () => {
-    const rows = rowsOf(sample, emptyLayout(), { "d:lab": false, "n:mini": false, "g:mbp/lantern": false });
+  test("folded devices, repositories and worktrees hide their children and show the most urgent session inside", () => {
+    const rows = rowsOf(sample, emptyLayout(), { "n:studio": false, "n:build-01": false, "n:win-pc": false, "n:mini": false, "g:mbp/lantern": false });
     const lead = (key: string, list: NavRow[] = rows) => {
       const row = list.find((r) => r.key === key);
       return row && "lead" in row ? (row.lead?.session.id ?? null) : undefined;
     };
-    expect(lead("d:lab")).toBe("s10");
+    expect(lead("n:studio")).toBe("s10");
     expect(lead("n:mini")).toBe("s15");
     expect(lead("g:mbp/lantern")).toBe("s07");
     expect(keys(rows).filter((k) => k.startsWith("s:"))).toEqual(["s:s05"]);
@@ -273,18 +257,18 @@ describe("navigation", () => {
 
   test("sample search keeps a matching branch and finds an unnamed terminal by its localized title", () => {
     const rows = rowsOf(sample, emptyLayout(), {}, "plugin");
-    expect(keys(rows)).toEqual(["d:studio", "n:mbp", "g:mbp/lantern", "b:mbp/lantern/feat/plugin-api", "s:s07"]);
+    expect(keys(rows)).toEqual(["n:mbp", "g:mbp/lantern", "b:mbp/lantern/feat/plugin-api", "s:s07"]);
     expect(keys(rowsOf(sample, emptyLayout(), {}, "no such thing"))).toEqual([]);
     const sessions = sample.sessions.map((s) => (s.id === "s02" ? { ...s, title: "" } : s));
     expect(keys(rowsOf({ ...sample, sessions }, emptyLayout(), {}, zh.agent.shell))).toContain("s:s02");
   });
 
   test("searching filters every domain and expands everything; nothing can move while searching", () => {
-    const rows = rowsOf(sample, emptyLayout(), { "d:studio": false }, "a11y");
-    expect(outline(rows)).toEqual(["# 实验室", "- Mac Studio", "  tidepool · main", "    ⑂ fix/a11y-labels", "      s10"]);
+    const rows = rowsOf(sample, emptyLayout(), { "n:studio": false }, "a11y");
+    expect(outline(rows)).toEqual(["- Mac Studio", "  tidepool · main", "    ⑂ fix/a11y-labels", "      s10"]);
     // A domain's name finds its repositories whole, including their terminals and archive.
     const domain = searchList(sample, "实验室");
-    expect(domain.domains.map((d) => d.key)).toEqual(["lab"]);
+    expect(domain.devices.map((d) => d.domain.id)).toEqual(["lab", "lab", "lab"]);
     expect(navRows(domain, { expanded: {}, archiveOpen: true, searching: true }).filter((r) => r.kind === "session").length).toBe(8);
     expect(domain.archived.length).toBeGreaterThan(0);
     expect(searchList(sample, "工坊").archived.map((n) => n.session.id)).toContain("a03");
@@ -306,4 +290,95 @@ describe("navigation", () => {
     expect(hardwareOf({ name: "build-01", platform: "linux" })).toBe("server");
     expect(hardwareOf({ name: "office", platform: "macos" })).toBe("desktop");
   });
+});
+
+type Case = (typeof cases.cases)[number];
+
+/** The snapshot a case describes. */
+function snapshotOf({
+  sessions,
+  topics = [],
+}: {
+  sessions: readonly { id: string; device: string; repo: string; branch: string; opened_at: string; attention: string; by?: string; topic?: string }[];
+  topics?: string[];
+}): Snapshot {
+  const phase = { needs_you: "asking", error: "failed", working: "running", done: "stopped", idle: "stopped" } as const;
+  const checkouts = new Map(
+    sessions.flatMap((s) =>
+      ["main", s.branch].map((branch) => [`${s.device}/${s.repo}/${branch}`, { machine: s.device, repo: s.repo, branch, path: "", ...(branch === "main" ? { main: true } : {}) }] as const),
+    ),
+  );
+  return {
+    now: "2026-12-07T12:00:00Z",
+    time_zone: "UTC",
+    domains: [{ id: "home", name: "Home" }],
+    machines: ["mac", "box"].filter((id) => sessions.some((s) => s.device === id)).map((id) => ({ id, domain: "home", name: id })),
+    worktrees: [...checkouts.values()],
+    sessions: sessions.map(({ device, attention, ...s }) => ({
+      ...s,
+      machine: device,
+      agent: "claude",
+      title: s.id,
+      phase: phase[attention as keyof typeof phase],
+      since: s.opened_at,
+      ...(attention === "done" ? {} : { seen_at: s.opened_at }),
+    })),
+    archived: [],
+    topics: topics.map((id) => ({ id, domain: "home", name: id, main: "", open: 1, closed: 0, version: 1 })),
+  };
+}
+
+/** A row as session-rows.json writes it. */
+function written(row: NavRow): string {
+  const count = row.kind === "session" ? row.kids : row.kind === "more" || row.kind === "topics" ? row.count : 0;
+  const folds = row.kind === "topics" || (row.kind === "session" && row.kids > 0);
+  return [
+    `${"  ".repeat(row.kind === "session" ? row.depth : 0)}${row.key}`,
+    ...(count > 0 ? [`(${count})`] : []),
+    ...(folds && row.expanded ? ["⌄"] : []),
+    ...("lead" in row && row.lead ? [`!${row.lead.session.id}`] : []),
+  ].join(" ");
+}
+
+test.each(cases.cases.map((c): [string, Case] => [c.id, c]))("the rows: %s", (_, { input, expected }) => {
+  const nav = navigation(snapshotOf(input), emptyLayout(), "only" in input ? { only: input.only } : {});
+  expect(navRows(nav, { expanded: ("expanded" in input ? input.expanded : undefined) ?? {}, archiveOpen: false, searching: false, open: input.open }).map(written)).toEqual(expected);
+});
+
+test("opening a session unfolds what it is under: the ones that sent it out, its branch, repository and device, or the ones in topics", () => {
+  const [sent, topics] = ["sent-out-unfolded", "in-topics-unfolded"].map((id) => navigation(snapshotOf(cases.cases.find((c) => c.id === id)!.input), emptyLayout()));
+  expect(rowsAbove(sent!, "grandkid")).toEqual(["s:kid", "s:lead", "b:mac/harbor/main", "g:mac/harbor", "n:mac"]);
+  expect(rowsAbove(topics!, "t2")).toEqual(["topics"]);
+  expect(rowsAbove(navigation(sample, togglePin(emptyLayout(), "mbp/lantern")), "s07")).toEqual(["b:mbp/lantern/feat/plugin-api", "g:mbp/lantern", "pins"]);
+});
+
+test("the repositories to choose from: by device, the ones with sessions first, each with what waits in it, in a topic or not", () => {
+  const snap = snapshotOf(cases.cases.find((c) => c.id === "in-topics-at-the-end")!.input);
+  const choices = repoChoices(navigation(snap, togglePin(emptyLayout(), "mac/lantern")), buildTree(snap));
+  expect(choices.map((c) => [c.device.key, c.repos.map((r) => [r.key, r.call?.session.id ?? null])])).toEqual([
+    [
+      "mac",
+      [
+        ["mac/harbor", "u1"],
+        ["mac/lantern", null],
+      ],
+    ],
+  ]);
+  const empty = repoChoices(navigation(sample, emptyLayout()), buildTree(sample)).find((c) => c.device.key === "mbp");
+  expect(empty?.repos.map((r) => [r.name, r.busy])).toEqual([
+    ["lantern", true],
+    ["harbor", true],
+    ["notes", false],
+  ]);
+});
+
+test("a session under another, one in a topic and one left out do not move; the ones shown move past those", () => {
+  const { input } = cases.cases.find((c) => c.id === "recent-and-going-on")!;
+  const nav = navigation(snapshotOf(input), emptyLayout());
+  const rows = navRows(nav, { expanded: {}, archiveOpen: false, searching: false, open: input.open });
+  const place = sortableOf(nav, emptyLayout(), rows.find((r) => r.key === "s:s4")!, rows)!;
+  expect([place.all.length, place.visible]).toEqual([8, ["s1", "s4", "s5", "s6", "s7", "s8"]]);
+  const unfolded = navigation(snapshotOf(cases.cases.find((c) => c.id === "sent-out-unfolded")!.input), emptyLayout());
+  const shown = navRows(unfolded, { expanded: { "s:lead": true }, archiveOpen: false, searching: false });
+  expect(sortableOf(unfolded, emptyLayout(), shown.find((r) => r.key === "s:kid")!, shown)).toBeNull();
 });

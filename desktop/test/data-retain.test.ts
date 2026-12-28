@@ -92,7 +92,7 @@ test("only a live device list can close the drawer for a role that is gone", asy
 });
 
 describe("two hubs in one list", () => {
-  test("same device and session ids on two hubs stay two domains in one list, and leaving one hub forgets only its rows", async () => {
+  test("same device and session ids on two hubs stay apart in one list, and leaving one hub forgets only its rows", async () => {
     const wire = new MockWire();
     const runtime = startHubData({ bridge: new MockBridge(wire), clock: new StepClock(), version: "0.1.0", cache: () => memoryBackend() });
     try {
@@ -104,7 +104,8 @@ describe("two hubs in one list", () => {
       const snap = snapped({ ...hub, order: ["work", "lab"], domains: { work: entry, lab: entry } });
       const rows = navRows(navigation(snap, emptyLayout()), { expanded: {}, archiveOpen: false, searching: false });
       const keys = rows.map((r) => r.key);
-      expect(keys.filter((k) => k.startsWith("d:"))).toEqual(["d:work", "d:lab"]);
+      const devices = keys.filter((k) => k.startsWith("n:")).map((k) => k.slice(2).split("/")[0]);
+      expect([...new Set(devices)]).toEqual(["work", "lab"]);
       const sessions = keys.filter((k) => k.startsWith("s:"));
       expect(sessions.length).toBeGreaterThan(1);
       expect(new Set(sessions).size).toBe(sessions.length);
@@ -119,14 +120,23 @@ describe("two hubs in one list", () => {
           trail: [{ from: id, to: id, anchor: null }],
           retraced: null,
           backTo: null,
-          expanded: { "d:lab": false, "n:lab/m": false, "g:lab/m/project": true, "b:lab/m/project/feat": false, "g:work/m/project": false, "b:work/m/project/feat": false, "d:work": false },
+          expanded: {
+            "n:lab/m": false,
+            "g:lab/m/project": true,
+            "b:lab/m/project/feat": false,
+            "s:lab/s1": true,
+            "g:work/m/project": false,
+            "b:work/m/project/feat": false,
+            "s:work/s1": true,
+            topics: true,
+          },
           closing: { "lab/s1": true, "work/s1": true },
           topicViews: { "work/t": { face: "chat", beside: { id, face: "chat" } } },
         },
         "lab",
       );
       expect(removed).toMatchObject({ readers: {}, receipts: {}, trail: [], closing: { "work/s1": true } });
-      expect(removed.expanded).toEqual({ "g:work/m/project": false, "b:work/m/project/feat": false, "d:work": false });
+      expect(removed.expanded).toEqual({ "g:work/m/project": false, "b:work/m/project/feat": false, "s:work/s1": true, topics: true });
     } finally {
       runtime.stop();
     }
