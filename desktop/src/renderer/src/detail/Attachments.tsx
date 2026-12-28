@@ -1,5 +1,5 @@
 import { FileText, ImageIcon } from "lucide-react";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { createContext, type ReactNode, useContext, useEffect, useMemo, useState } from "react";
 import { runDetached } from "../../../shared/detached";
 import { loadAttachmentPreview } from "../data/attachments-web";
 import { handOff, useFileApps } from "../files/handoff";
@@ -13,6 +13,9 @@ import { fileSize } from "../ui/file-size";
 import { Icon } from "../ui/Icon";
 import { ImagePreview } from "../ui/ImagePreview";
 import { MiddleText } from "../ui/MiddleText";
+
+/** The session whose page this is: a file in one of its messages opens beside its conversation. */
+export const PageSession = createContext<string | null>(null);
 
 /** A message's pictures, as thumbnails (its other files come after its body, `AttachmentRows`). Nothing without one. */
 export function Attachments({ items, incoming = false }: { items: Attachment[]; incoming?: boolean }) {
@@ -61,7 +64,7 @@ export function AttachmentRows({ items, incoming = false }: { items: Attachment[
 function AttachmentRow({ item }: { item: Attachment }) {
   const t = useT();
   const apps = useFileApps(item.name);
-  const session = useStore((s) => (s.detail.kind === "session" ? s.detail.id : null));
+  const session = useContext(PageSession);
   const openReader = useStore((s) => s.openReader);
   const [failed, setFailed] = useState(false);
   const target = useMemo(

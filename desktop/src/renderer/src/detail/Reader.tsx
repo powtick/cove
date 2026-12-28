@@ -31,7 +31,7 @@ export function Reader({
   room?: number;
   footer?: ReactNode;
 }) {
-  const close = useStore((s) => s.closeReader);
+  const closeReader = useStore((s) => s.closeReader);
   const width = usePanelWidth(room);
   const scrollRef = useRef<HTMLDivElement>(null);
   const plan = latestPlan(transcript);
@@ -47,7 +47,7 @@ export function Reader({
   return (
     <section aria-label={title} style={docked ? { width } : undefined} className={`relative flex min-h-0 min-w-0 flex-col ${docked ? "shrink-0 border-l border-hair bg-win" : "flex-1"}`}>
       {docked && <PanelEdge room={room} />}
-      <ReaderBar title={title} docked={docked} toc={toc} onJump={jump} onClose={close} />
+      <ReaderBar title={title} docked={docked} toc={toc} onJump={jump} onClose={() => closeReader(reader.id)} />
       <div ref={scrollRef} className="conversation-scroll min-h-0 flex-1 overflow-y-auto">
         {plan && (
           <article className="mx-auto max-w-content px-3 pt-1 pb-6">

@@ -315,7 +315,7 @@ async function setup() {
     return out.value;
   };
   stop = () => {
-    panels.show(null);
+    panels.show([]);
     runtime.stop();
   };
   return { wire, runtime, ids, download, panels, run };
@@ -343,7 +343,7 @@ describe("Windows node sessions on the desktop client", () => {
   test("sessionFiles lists, builds changedTree, sends backslash search queries as typed, and stages basenames", async () => {
     const h = await setup();
     const ops = sessionFiles(h.runtime, WIN_KEY, h.ids, h.download);
-    h.panels.show(WIN_KEY);
+    h.panels.show([WIN_KEY]);
     useFiles.setState({ panels: { [WIN_KEY]: newPanel(ops.root, true, ops.platform) } });
     await h.wire.settle();
 
@@ -380,7 +380,7 @@ describe("Windows node sessions on the desktop client", () => {
     expect(await h.run(h.panels.resolveLink(WIN_KEY, "~/Documents/todo.md"))).toEqual({ path: HOME_TODO, line: 0 });
 
     const ops = sessionFiles(h.runtime, WIN_KEY, h.ids, h.download);
-    h.panels.show(WIN_KEY);
+    h.panels.show([WIN_KEY]);
     useFiles.setState({ panels: { [WIN_KEY]: newPanel(ops.root, true, ops.platform) } });
     await h.wire.settle();
     const active = h.panels.panel(WIN_KEY);

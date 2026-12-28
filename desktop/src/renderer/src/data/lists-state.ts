@@ -6,7 +6,7 @@ import { create } from "zustand";
 import { recordWriteFailure } from "./actions";
 import { CoveError } from "./link";
 import { ARCHIVE_PAGE_LIMIT, listArchivedPage, previewResumeSession, type ResumeOptions, type ResumePreviewResult, resumeArchivedSession, searchDomainSessions } from "./lists-ops";
-import { feed, live } from "./live";
+import { feeds, live } from "./live";
 import { useOpsState } from "./ops-state";
 import { scoped, unscoped } from "./view";
 
@@ -198,8 +198,7 @@ export async function resumeSessionOnHub(sessionKey: string, options: ResumeOpti
   try {
     const { scopedId } = await resumeArchivedSession(live, sessionKey, { ...options, requestId });
     // The archived conversation can still be subscribed to its old run.
-    const open = feed?.store.getState().open;
-    if (open?.hubId === parsed.hub && open.id === parsed.id) feed?.resubscribe();
+    feeds?.refresh(parsed.hub, parsed.id);
     useListsState.getState().removeArchived(parsed.hub, parsed.id);
     useListsState.getState().clearResumePreview(sessionKey);
     useOpsState.getState().expectOpen(scopedId);

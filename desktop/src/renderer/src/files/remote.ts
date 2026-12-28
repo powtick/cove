@@ -62,8 +62,9 @@ export class RemotePanels {
   readonly #ids: IdGenerator;
   readonly #download: HubBridge["downloadFile"] | undefined;
   readonly #choices = new Choices();
-  #active: ActivePanel | undefined;
-  #visible: string | null = null;
+  /** The open panels of the sessions on screen, each read and watched over its session's link. */
+  readonly #active = new Map<string, ActivePanel>();
+  #visible: readonly string[] = [];
   /** The folder being shown right now, listed a moment ago. */
   #listed: Entry[] | undefined;
 
@@ -75,49 +76,55 @@ export class RemotePanels {
       useFiles.setState(({ panels }) => ({ panels: Object.fromEntries(Object.entries(panels).filter(([id]) => unscoped(id)?.hub !== hub)) }));
     });
     runtime.onFilesChanged((hub, watch) => {
-      if (this.#active?.ops.hub === hub) this.#active.changed(watch);
+      for (const active of this.#active.values()) if (active.ops.hub === hub) active.changed(watch);
     });
     runtime.store.subscribe((next, prev) => {
-      const id = this.#visible;
-      if (!id || !panelOf(id)?.open) return;
-      const hub = this.#active?.ops.hub ?? unscoped(id)?.hub;
-      if (!hub || next.domains[hub] === prev.domains[hub]) return;
-      if (locationOf(runtime, id)?.connection !== this.#active?.ops.connection) this.#refresh();
+      for (const id of this.#visible) {
+        if (!panelOf(id)?.open) continue;
+        const active = this.#active.get(id);
+        const hub = active?.ops.hub ?? unscoped(id)?.hub;
+        if (!hub || next.domains[hub] === prev.domains[hub]) continue;
+        if (locationOf(runtime, id)?.connection !== active?.ops.connection) this.#refresh(id);
+      }
     });
     useFiles.subscribe((s, prev) => {
-      const id = this.#visible;
-      if (!id) return;
-      const p = s.panels[id];
-      const old = prev.panels[id];
-      const sameOpt = (a: string | undefined, b: string | undefined) => (a === undefined || b === undefined ? a === b : samePathFor(p?.platform ?? old?.platform, a, b));
-      if (p?.open !== old?.open || !sameOpt(p?.root, old?.root) || p?.folder !== old?.folder || p?.expanded !== old?.expanded || !sameOpt(p?.file?.path, old?.file?.path)) this.#refresh();
+      for (const id of this.#visible) {
+        const p = s.panels[id];
+        const old = prev.panels[id];
+        const sameOpt = (a: string | undefined, b: string | undefined) => (a === undefined || b === undefined ? a === b : samePathFor(p?.platform ?? old?.platform, a, b));
+        if (p?.open !== old?.open || !sameOpt(p?.root, old?.root) || p?.folder !== old?.folder || p?.expanded !== old?.expanded || !sameOpt(p?.file?.path, old?.file?.path)) this.#refresh(id);
+      }
     });
   }
 
-  show(id: string | null) {
-    if (this.#visible === id) return;
-    this.#visible = id;
-    this.#refresh();
+  /** The sessions on screen whose device can be reached. */
+  show(ids: readonly string[]) {
+    const was = this.#visible;
+    if (was.length === ids.length && was.every((id, i) => id === ids[i])) return;
+    this.#visible = ids;
+    for (const id of new Set([...was, ...ids])) if (was.includes(id) !== ids.includes(id)) this.#refresh(id);
   }
 
-  #refresh() {
-    const id = this.#visible;
-    const panel = id ? panelOf(id) : undefined;
-    const on = id && panel?.open && locationOf(this.#runtime, id)?.connection !== undefined;
-    if (this.#active && (!on || this.#active.id !== id || !this.#active.ops.current())) {
-      this.#active.close();
-      this.#active = undefined;
+  #refresh(id: string) {
+    const panel = panelOf(id);
+    const on = this.#visible.includes(id) && panel?.open && locationOf(this.#runtime, id)?.connection !== undefined;
+    let active = this.#active.get(id);
+    if (active && (!on || !active.ops.current())) {
+      active.close();
+      this.#active.delete(id);
+      active = undefined;
     }
-    if (!on || !id || !panel) return;
-    if (!this.#active) {
-      this.#active = new ActivePanel(id, sessionFiles(this.#runtime, id, this.#ids, this.#download), this.#choices);
-      this.#active.start(panel);
+    if (!on || !panel) return;
+    if (!active) {
+      active = new ActivePanel(id, sessionFiles(this.#runtime, id, this.#ids, this.#download), this.#choices);
+      this.#active.set(id, active);
+      active.start(panel);
     }
-    this.#active.sync(panel, this.#listed);
+    active.sync(panel, this.#listed);
   }
 
   panel(id: string) {
-    return this.#active?.id === id ? this.#active : undefined;
+    return this.#active.get(id);
   }
 
   /**
@@ -152,7 +159,7 @@ export class RemotePanels {
   async find(id: string, { path, folder, ...otherwise }: LinkTarget): Promise<LinkedFile | LinkedFolder | FileOpenProblem | null> {
     const nameOf = (error: unknown) => (error instanceof CoveError ? error.name : undefined);
     const { current } = this.#choices.make(id, locationOf(this.#runtime, id)?.platform);
-    const here = () => this.#visible === id && current();
+    const here = () => this.#visible.includes(id) && current();
     try {
       const ops = sessionFiles(this.#runtime, id, this.#ids, this.#download);
       const outcome = folder ? await linkedFolder(ops, path) : await readLinked(ops, path, otherwise, here, here);

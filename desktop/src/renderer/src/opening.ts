@@ -41,10 +41,6 @@ export function opening(s: State, id: string, face: "chat" | "terminal"): Partia
   const active = s.snap.sessions.includes(session);
   // A plan waiting for approval opens next to the conversation on a wide window.
   const plan = active && canDock(s) && attentionOf(session) === "needs_you" && transcriptOf(session, s.lang).pending?.kind === "plan";
-  const readers = { ...s.readers };
-  if (s.reader) readers[s.reader.id] = s.reader;
-  const returning = readers[id];
-  delete readers[id];
   const domain = live ? unscoped(id)?.hub : domainOfSession(s.snap, id);
   // Another domain: the window works there now, and a device drawer of the one it leaves closes.
   const away = domain && domain !== s.domain ? { domain, drawer: null } : {};
@@ -53,8 +49,7 @@ export function opening(s: State, id: string, face: "chat" | "terminal"): Partia
     ...away,
     ...afterOpen(s),
     module: "sessions",
-    readers,
-    reader: returning ?? (plan ? { kind: "plan", id } : null),
+    readers: plan && !s.readers[id] ? { ...s.readers, [id]: { kind: "plan", id } } : s.readers,
     detail: { kind: "session", id, face },
     cursor: `${active ? "s" : "a"}:${id}`,
     snap: active ? markSeen(s.snap, id) : s.snap,

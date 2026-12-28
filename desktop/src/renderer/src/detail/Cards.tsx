@@ -10,6 +10,7 @@ import type { Timeline } from "../data/timeline";
 import { unscoped } from "../data/view";
 import { useT } from "../i18n";
 import { clockTime, type Session } from "../shared";
+import { readerOf } from "../state";
 import { useStore } from "../store";
 import type { Card } from "../transcript";
 import { PermissionCard, PlanCard, QuestionCard } from "./AskCards";
@@ -43,7 +44,7 @@ export function PendingCard({ session, card, interaction }: { session: Session; 
     runDetached(
       "interaction.respond",
       respondInteractionOnHub(session.id, interaction, reply, (code) => setFailure({ key, code })).then((ok) => {
-        if (ok && useStore.getState().reader?.kind === "plan" && useStore.getState().reader?.id === session.id) closeReader();
+        if (ok && readerOf(useStore.getState(), session.id)?.kind === "plan") closeReader(session.id);
       }),
     );
   };
@@ -52,7 +53,7 @@ export function PendingCard({ session, card, interaction }: { session: Session; 
     if (live && interaction && reply && unscoped(session.id)) return submit(reply);
     answer(session.id, choice, t("detail.receipt", { choice: what, device: t("detail.thisDevice"), time: clockTime(now, zone) }), next, values);
   };
-  if (card.kind === "terminal") return <TerminalCard card={card} />;
+  if (card.kind === "terminal") return <TerminalCard session={session.id} card={card} />;
   const body =
     card.kind === "dialog" ? (
       <DialogCard key={key} card={card} done={done} error={failure?.key === key ? failure.code : undefined} />

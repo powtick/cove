@@ -23,7 +23,7 @@ import { SHARED_CONSTANTS } from "@cove/backend/ops";
 import type * as z from "zod";
 import type { Step } from "../conversation";
 import { call } from "./cove";
-import type { SessionFeed } from "./feed";
+import type { SessionFeeds } from "./feeds";
 import type { HubDataRuntime } from "./hub";
 import { CoveError, type DomainLink } from "./link";
 import { scoped, unscoped } from "./view";
@@ -265,13 +265,13 @@ export async function confirmRewind(
   sessionKey: string,
   preview: Pick<RewindPreview, "token" | "turns">,
   files: "restore" | "keep",
-  options: { ids?: IdGenerator; idempotencyKey?: string; feed?: SessionFeed | null } = {},
+  options: { ids?: IdGenerator; idempotencyKey?: string; feeds?: Pick<SessionFeeds, "confirmedRewind" | "expectFork"> | null } = {},
 ): Promise<void> {
   const { hubId, id, link } = readyLinkFor(runtime, sessionKey);
   const epoch = link.engine?.session(id)?.cursor.epoch;
   const key = options.idempotencyKey ?? (options.ids ?? DEFAULT_IDS).next();
   await link.command({ method: "session/rewind", params: { session: id, token: preview.token, files, idempotency_key: key } });
-  if (epoch !== undefined) options.feed?.confirmedRewind(hubId, id, epoch, preview.turns);
+  if (epoch !== undefined) options.feeds?.confirmedRewind(hubId, id, epoch, preview.turns);
 }
 
 /** Step 1 of `session/fork`: previews forking from `atTurnId`. */
@@ -286,13 +286,13 @@ export async function confirmFork(
   runtime: HubDataRuntime,
   sessionKey: string,
   preview: ForkPreview,
-  options: { ids?: IdGenerator; idempotencyKey?: string; feed?: SessionFeed | null } = {},
+  options: { ids?: IdGenerator; idempotencyKey?: string; feeds?: Pick<SessionFeeds, "confirmedRewind" | "expectFork"> | null } = {},
 ): Promise<{ scopedId: string; result: SessionResult }> {
   const { hubId, id, link } = readyLinkFor(runtime, sessionKey);
   const key = options.idempotencyKey ?? (options.ids ?? DEFAULT_IDS).next();
   const raw = await link.command({ method: "session/fork", params: { session: id, token: preview.token, idempotency_key: key } });
   const result = expectSchema(SessionResultSchema, raw, "session/fork");
-  options.feed?.expectFork(hubId, result.session.id, preview.turns);
+  options.feeds?.expectFork(hubId, result.session.id, preview.turns);
   return { scopedId: scoped(hubId, result.session.id), result };
 }
 

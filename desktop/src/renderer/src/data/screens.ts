@@ -9,6 +9,7 @@ import { useDevices } from "../devices/store";
 import { readDomain, saveDomain } from "../settings/preferences";
 import { setThisDevices, useSettings } from "../settings/store";
 import { conversationsOf, currentDomain, mostUrgent, onlyDomain, type Snapshot, scopeOf } from "../shared";
+import { withoutReader } from "../state";
 import { type Drawer, useStore } from "../store";
 import { useTasks } from "../tasks/store";
 import { applyHostChanged, refreshDomainHosts } from "./hosts";
@@ -98,7 +99,7 @@ function show(hub: HubData, timeZone: string, seen: Set<string>): void {
       ...applyCloseReconcile(closed),
       ...initial,
       drawer: nextDrawer(s.drawer, hub),
-      ...(fallbackDetail === undefined ? {} : { detail: fallbackDetail, reader: null }),
+      ...(fallbackDetail === undefined ? {} : { detail: fallbackDetail, readers: s.detail.kind === "session" ? withoutReader(s.readers, s.detail.id) : s.readers }),
     };
   });
   for (const key of settledUnknowns) useOpsState.getState().clearUnknown(key);

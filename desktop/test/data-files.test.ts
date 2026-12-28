@@ -15,6 +15,8 @@ import type { HubBridge } from "../src/shared/bridge";
 import { HUB_ID, MockBridge, MockWire, StepClock, TOKEN } from "./data-wire";
 
 const KEY = scoped(HUB_ID, "0190a8f0-0000-7000-8000-000000000203");
+/** Another session, on the same device. */
+const OTHER = "0190a8f0-0000-7000-8000-000000000204";
 const ROOT = "/home/dev/code/harbor";
 const SRC = `${ROOT}/src`;
 const FILE = `${SRC}/retry.ts`;
@@ -41,7 +43,7 @@ async function setup() {
   };
   const ops = sessionFiles(runtime, KEY, ids, download);
   const panels = new RemotePanels(runtime, ids, download);
-  panels.show(KEY);
+  panels.show([KEY]);
   useFiles.setState({ panels: { [KEY]: newPanel(ops.root, true) } });
   await wire.settle();
   const active = () => {
@@ -66,7 +68,7 @@ async function setup() {
       .sort();
   const count = (op: string) => wire.methods.filter((m) => m === `_cove/fs/${op}`).length;
   const stop = () => {
-    panels.show(null);
+    panels.show([]);
     runtime.stop();
   };
   clean = stop;
@@ -151,6 +153,27 @@ describe("file panel over the session domain", () => {
     expect(h.count("unwatch")).toBe(3);
   });
 
+  test("two sessions on screen are watched side by side, and choosing a file in one leaves the other's alone", async () => {
+    const h = await setup();
+    const other = scoped(HUB_ID, OTHER);
+    useFiles.setState(({ panels }) => ({ panels: { ...panels, [other]: newPanel(ROOT, true) } }));
+    h.panels.show([KEY, other]);
+    await h.wire.settle();
+    const [mine, theirs] = [h.active(), h.panels.panel(other)];
+    if (!theirs) throw new Error("expected both panels");
+    expect(h.paths()).toEqual([ROOT, ROOT]);
+    const reading = Promise.all([mine.open(FILE), theirs.open(NOTE)]);
+    await h.wire.settle();
+    await reading;
+    expect(file().path).toBe(FILE);
+    expect(panelOf(other)?.file?.path).toBe(NOTE);
+    h.panels.show([KEY]);
+    await h.wire.settle();
+    expect(h.panels.panel(other)).toBeUndefined();
+    expect(h.active()).toBe(mine);
+    expect(h.paths()).toEqual([ROOT, FILE]);
+  });
+
   test("an unchanged selection and a session update on the same link do not resync watches", async () => {
     const h = await setup();
     const p = h.active();
@@ -160,7 +183,7 @@ describe("file panel over the session domain", () => {
       syncs++;
       sync(panel);
     };
-    h.panels.show(KEY);
+    h.panels.show([KEY]);
     h.runtime.store.setState(({ domains }) => ({ domains: { ...domains, [HUB_ID]: { ...domains[HUB_ID]!, synced: {} } } }));
     expect(syncs).toBe(0);
     setPanel(KEY, { expanded: [SRC] });
@@ -311,10 +334,10 @@ describe("file panel over the session domain", () => {
     expect(file().text).toEqual(["b"]);
     expect(isDirty(file())).toBe(true);
     setPanel(KEY, { expanded: [SRC] });
-    h.panels.show(null);
+    h.panels.show([]);
     await h.wire.settle();
     expect(h.paths()).toEqual([]);
-    h.panels.show(KEY);
+    h.panels.show([KEY]);
     await h.wire.settle();
     expect(file().text).toEqual(["b"]);
     expect(h.paths()).toEqual([ROOT, NOTE, SRC]);

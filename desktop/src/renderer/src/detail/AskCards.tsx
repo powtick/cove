@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { hasAnswer, type QuestionDraft, questionReply, skipOf } from "../data/question-reply";
 import { useT } from "../i18n";
 import type { Session } from "../shared";
+import { readerOf } from "../state";
 import { useStore } from "../store";
 import type { Card, Scope } from "../transcript";
 import { Icon } from "../ui/Icon";
@@ -227,7 +228,7 @@ export function PlanCard({ session, card, done }: { session: Session; card: Extr
   const t = useT();
   const openReader = useStore((s) => s.openReader);
   // Already open in the reader (the panel beside, or the reader page this card sits under): no “Read in full”.
-  const reading = useStore((s) => s.reader?.id === session.id && s.reader.kind === "plan");
+  const reading = useStore((s) => readerOf(s, session.id)?.kind === "plan");
   const [note, setNote] = useState("");
   const listRef = useFocusOnAppear<HTMLDivElement>(session.id, "[data-choice]");
   const send = () => note.trim() && done("request_changes", t("detail.changesRequested"), "running", { message: note.trim() }, { kind: "plan", reason: note.trim() });

@@ -12,7 +12,7 @@ import { live, presence } from "./data/live";
 import { openNotice } from "./data/notice-open";
 import { useOpsState } from "./data/ops-state";
 import { clearDomainOutgoing } from "./data/outbox";
-import { followDetail } from "./data/page";
+import { followPanes } from "./data/page";
 import { clearDomainPeers } from "./data/peers";
 import { focusedSession, usePresence } from "./data/presence";
 import { showLive } from "./data/screens";
@@ -85,7 +85,7 @@ if (live) {
     clearDomainPeers(hubId);
   });
   showLive(live);
-  followDetail();
+  followPanes();
   // A system notification clicked (components §13): its session opens, in its domain. Listened for before the
   // first render, because the click that opened the window is handed over as soon as the page has loaded.
   currentPlatform().onOpenNotice((target) => (target.task === undefined ? openNotice(target) : openTask(scoped(target.hub_id, target.task))));

@@ -41,7 +41,7 @@ function buildSink(): OutboxNoticeSink | null {
       if (!target) return;
       // Viewing this session in the foreground: show inline under the bubble only, never a system alert.
       const store = useStore.getState();
-      if (lookingAt(store, usePresence.getState(), runtime.store.getState()) === key) return;
+      if (lookingAt(store, usePresence.getState(), key, runtime.store.getState())) return;
       const prefs = useNotifyPrefsState.getState().byHub[target.hub] ?? DEFAULT_ERROR_PREFS;
       if (!prefs.error) return;
       const meta = sessionMeta(key);

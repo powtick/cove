@@ -2,6 +2,7 @@ import { ChevronDown, ChevronRight } from "lucide-react";
 import { useContext } from "react";
 import type { Turn } from "../conversation";
 import { useT } from "../i18n";
+import { readerOf } from "../state";
 import { useStore } from "../store";
 import { Icon } from "../ui/Icon";
 import { cardLabel, Glyph, mono, symbols, Value } from "./Item";
@@ -35,7 +36,10 @@ export function BackgroundEntry({ work }: { work: Work }) {
 
 function AgentCard({ work, item }: { work: Work; item: Entry }) {
   const t = useT();
-  const open = useStore((s) => s.reader?.kind === "agent" && s.reader.agent === item.id && s.reader.id === work.session);
+  const open = useStore((s) => {
+    const reader = readerOf(s, work.session);
+    return reader?.kind === "agent" && reader.agent === item.id;
+  });
   return (
     <button
       type="button"
@@ -43,7 +47,7 @@ function AgentCard({ work, item }: { work: Work; item: Entry }) {
       aria-expanded={open}
       aria-label={cardLabel(t, item)}
       className="agent-card flex min-w-0 items-center gap-1 rounded-card border border-hair px-2 py-1 text-base outline-none hover:bg-fill focus-visible:inset-ring focus-visible:inset-ring-ring aria-expanded:bg-sel"
-      onClick={() => (open ? useStore.getState().closeReader() : showAgent(work.session, item.id))}
+      onClick={() => (open ? useStore.getState().closeReader(work.session) : showAgent(work.session, item.id))}
     >
       <Glyph group="agent" dot={item.dot} />
       <span className="work-name truncate font-semibold text-text" title={item.displayName}>

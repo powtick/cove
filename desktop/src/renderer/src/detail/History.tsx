@@ -48,7 +48,7 @@ export function useHistory(session: Session, turns: readonly Turn[], keep: (delt
     if (!more || !root || older) return;
     let previous = root.scrollTop;
     const load = () => {
-      if (live) readOlder();
+      if (live) readOlder(session.id);
       else setStart(Math.max(0, from - TAIL_TURNS));
     };
     const scroll = () => {
@@ -66,7 +66,7 @@ export function useHistory(session: Session, turns: readonly Turn[], keep: (delt
       root.removeEventListener("scroll", scroll);
       root.removeEventListener("wheel", wheel);
     };
-  }, [column, more, older, from]);
+  }, [session.id, column, more, older, from]);
   return {
     column,
     from,
@@ -74,7 +74,7 @@ export function useHistory(session: Session, turns: readonly Turn[], keep: (delt
       marker === "failed" ? (
         <div role="status" className="flex items-center gap-1 text-base text-text2">
           {t("detail.historyFailed")}
-          <Button onClick={readOlder}>{t("conn.retry")}</Button>
+          <Button onClick={() => readOlder(session.id)}>{t("conn.retry")}</Button>
         </div>
       ) : marker === "loading" ? (
         <div role="status" aria-label={t("detail.readingSession")} className="flex flex-col gap-1" data-history-loading="">

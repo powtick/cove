@@ -195,6 +195,16 @@ export const sessionRoom = (s: Layout) => roomOf(s, s.sidebarWidth);
  */
 export const canDock = (s: Layout) => roomOf(s, Math.min(s.sidebarWidth, SIZE.sidebar)) >= SIZE.reader + SIZE["content-min"];
 
+/** What is open beside the conversation of session `id`. */
+export const readerOf = (s: Pick<State, "readers">, id: string | undefined): Reader | null => (id !== undefined && s.readers[id]) || null;
+
+/** The panels without session `id`'s. */
+export function withoutReader(readers: State["readers"], id: string): State["readers"] {
+  if (!(id in readers)) return readers;
+  const { [id]: _closed, ...rest } = readers;
+  return rest;
+}
+
 export function tierOf(width: number): Tier {
   if (width < BREAKPOINT.medium) return "narrow";
   return width < BREAKPOINT.wide ? "medium" : "wide";
@@ -262,9 +272,8 @@ export interface State {
   removals: Record<string, RemovalFailure | "pending">;
   /** Live sessions whose `session/close` is waiting on the hub or session list to confirm archiving. */
   closing: Record<string, true>;
-  reader: Reader | null;
-  /** Panels to restore on returning to another session (files §1). */
-  readers: Record<string, Reader | undefined>;
+  /** What is open beside each session's conversation, by its id: it stays with the session, so returning to it shows it again (files §1). */
+  readers: Readonly<Record<string, Reader>>;
   /** Receipt lines left under a conversation after its cards were answered (this run only). */
   receipts: Record<string, string[]>;
   /** Sessions opened from a letter or a creation row, the latest last: Back retraces them (flows §10). */
@@ -334,11 +343,13 @@ export interface Actions {
   importProject(machine: string, path: string, git: boolean): Target;
   /** Send in a session's composer (the prototype only records it). */
   send(id: string): void;
-  setFace(face: "chat" | "terminal"): void;
+  /** Turns session `id`, on screen, to its conversation or its terminal. */
+  setFace(id: string, face: "chat" | "terminal"): void;
   /** A card answered: leaves a receipt, the session goes back to work (or waits, for a plan sent back). */
   answer(id: string, choice: string, receipt: string, next: Phase, values?: Record<string, unknown>): void;
   openReader(reader: Reader): void;
-  closeReader(): void;
+  /** Closes what is open beside session `id`'s conversation. */
+  closeReader(id: string): void;
   queue(id: string): void;
   /** A queued message sent into the running turn (“Steer Now”). */
   steer(id: string): void;
@@ -373,7 +384,6 @@ export type Fresh = Pick<
   | "renaming"
   | "removals"
   | "closing"
-  | "reader"
   | "readers"
   | "receipts"
   | "trail"

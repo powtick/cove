@@ -117,7 +117,7 @@ async function setup(secondDomain = false) {
     return out.value;
   };
   const openViaLink = async (key: string, link: string, base?: string, prose = true) => {
-    panels.show(key);
+    panels.show([key]);
     const resolved = await run(panels.resolveLink(key, link, base, prose));
     if (typeof resolved === "string") return { problem: resolved, panel: panelOf(key) };
     const { path, line, anchor, suffix } = resolved;
@@ -138,7 +138,7 @@ async function setup(secondDomain = false) {
     return { problem: null, resolved, panel: panelOf(key) };
   };
   cleanup = () => {
-    panels.show(null);
+    panels.show([]);
     runtime.stop();
   };
   return { first, second: domains[1], runtime, panels, run, settleAll, openViaLink };
@@ -497,7 +497,7 @@ describe("live file links and read errors over MockHub", () => {
     await h.run(h.panels.panel(key)!.open(`${HARBOR}/src/retry.ts`));
     expect(await h.run(opening)).toBeNull();
     const hidden = h.panels.find(key, { path: `${HARBOR}/src`, line: 0, folder: true });
-    h.panels.show(null);
+    h.panels.show([]);
     expect(await h.run(hidden)).toBeNull();
     expect(panelOf(key)).toMatchObject({ folder: null, file: { path: `${HARBOR}/src/retry.ts` } });
   });

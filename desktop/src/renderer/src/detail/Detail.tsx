@@ -7,7 +7,7 @@ import { LightsSpacer } from "../nav/lights";
 import { currentPlatform } from "../platform";
 import { attentionOf, connectionOf, hasChat, type Session, type Snapshot, sessionTitle } from "../shared";
 import { shortcutLabel } from "../shortcuts";
-import { canDock } from "../state";
+import { canDock, readerOf } from "../state";
 import { useStore } from "../store";
 import { openTask, useTasks } from "../tasks/store";
 import { DropMenu, MenuItem, MenuSeparator } from "../ui/ContextMenu";
@@ -46,7 +46,7 @@ export function Detail() {
   const snap = useStore((s) => s.snap);
   const found = detail.kind === "session" ? findSession(snap, detail.id) : null;
   // Below the wide width the reader and the file panel take the whole page, their own bar included: one ‹ at the top left.
-  const readerOver = useStore((s) => !canDock(s) && found !== null && s.reader?.id === found.session.id && (detail.kind !== "session" || detail.face === "chat"));
+  const readerOver = useStore((s) => !canDock(s) && readerOf(s, found?.session.id) !== null && (detail.kind !== "session" || detail.face === "chat"));
   const wide = useStore(canDock);
   const filesOpen = useFiles((s) => found?.live && s.panels[found.session.id]?.open === true);
   const filesOver = filesOpen && !wide;
@@ -54,7 +54,7 @@ export function Detail() {
   // An enlarged panel covers this bar as well; it stays where it is, so nothing under it moves.
   const enlarged = useEnlarged(found, face);
   return (
-    <main className="flex h-full min-w-0 flex-1 flex-col bg-win">
+    <main data-pane="" className="flex h-full min-w-0 flex-1 flex-col bg-win">
       {!readerOver && !filesOver && <TitleBar found={found} covered={enlarged} />}
       {found && detail.kind === "session" ? (
         closedTerminal(found) ? (
@@ -82,7 +82,7 @@ function TitleBar({ found, covered }: { found: Found | null; covered: boolean })
       <LightsSpacer />
       {tier === "narrow" && <IconButton icon={ChevronLeft} label={t("detail.back")} onClick={back} />}
       {found ? <SessionTitle found={found} /> : <span className="flex-1" />}
-      {faces && <FaceSwitch />}
+      {faces && <FaceSwitch session={found.session.id} />}
       {found?.live && <FilesButton session={found.session} />}
       {found && !closedTerminal(found) && <MoreMenu found={found} />}
     </header>
@@ -219,10 +219,11 @@ function SessionMenu({ found, later }: { found: Found; later: (fn: () => void) =
  * Chat / terminal: two icons in one pill; the tooltips carry the names and shortcuts. One column: one
  * button showing the other face, to leave the title its room.
  */
-function FaceSwitch() {
+function FaceSwitch({ session }: { session: string }) {
   const t = useT();
   const face = useStore((s) => (s.detail.kind === "session" ? s.detail.face : "chat"));
-  const setFace = useStore((s) => s.setFace);
+  const turn = useStore((s) => s.setFace);
+  const setFace = (to: "chat" | "terminal") => turn(session, to);
   const narrow = useStore((s) => s.tier === "narrow");
   if (narrow)
     return face === "chat" ? (

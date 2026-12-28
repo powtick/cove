@@ -7,6 +7,7 @@ import { outgoingTranscript, useOutgoing } from "../data/outbox";
 import { useSessionLaunch, useSummaryError, type useTimeline } from "../data/page";
 import type { ForkPreview, RewindPreview } from "../data/session-actions";
 import { unscoped } from "../data/view";
+import { isShown } from "../panes";
 import {
   asSent,
   attentionOf,
@@ -22,7 +23,7 @@ import {
   setPhase,
   stoppedTurn,
 } from "../shared";
-import { showing, useStore } from "../store";
+import { useStore } from "../store";
 import { commandsOf, type Transcript, type Turn, transcriptOf } from "../transcript";
 import { type Problem, problemOf, waitLeft } from "./connection";
 import { type Picked, putBack } from "./drafts";
@@ -273,7 +274,7 @@ function settleSampleInterrupt(id: string, result: Exclude<InterruptResult, "hol
   // The turn ends here: “This turn was interrupted”, or “Couldn't confirm the interrupt” when the agent could not say (E5 2b); the session is idle.
   const at = transcriptView(session, main.lang).turns.at(-1)?.from.at;
   const snap = setPhase(main.snap, id, "stopped");
-  useStore.setState({ snap: showing(main, id) ? markSeen(snap, id) : snap });
+  useStore.setState({ snap: isShown(main, id) ? markSeen(snap, id) : snap });
   const how = result === "interrupted" ? "interrupted" : "unconfirmed";
   useExtras.setState((s) => ({ interrupting, ...(at ? { stops: { ...s.stops, [id]: { ...s.stops[id], [at]: how } } } : {}) }));
 }

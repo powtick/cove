@@ -379,7 +379,7 @@ async def desktop(browser, base: str) -> None:
     await still(pg)
     await pg.evaluate(f"{st}.openSession('s07')")
     await settled(pg)
-    reader = await pg.evaluate(f"{st}.reader")
+    reader = await pg.evaluate(f"{st}.readers.s07")
     ok("D10 a plan awaiting approval opens in the right panel automatically", reader and reader["kind"] == "plan", reader)
 
     await pg.set_viewport_size({"width": 1280, "height": 800})
@@ -1689,7 +1689,7 @@ async def desktop(browser, base: str) -> None:
     end_card = await pg.locator("main").get_by_text("查看改动").count() + await pg.locator("main").get_by_text("修改了").count()
     ok(
         "D32 an edit only expands in place: no “Open in right panel” or “View full text”, no changes card at the turn's end; the right panel isn't open",
-        "src/retry.ts" in edit_text and "在右侧打开" not in edit_text and "查看全文" not in edit_text and end_card == 0 and await pg.evaluate(f"{st}.reader") is None,
+        "src/retry.ts" in edit_text and "在右侧打开" not in edit_text and "查看全文" not in edit_text and end_card == 0 and await pg.evaluate(f"{st}.readers.s01") is None,
         (edit_text[:80], end_card),
     )
 

@@ -192,7 +192,7 @@ describe("D2b session write actions", () => {
     if (!at) throw new Error("missing turn");
     const preview = await h.run(previewFork(h.runtime, key, at));
     expect(preview.turns).toBe(25);
-    const fork = await h.run(confirmFork(h.runtime, key, preview, { ids: h.ids, feed: h.feed }));
+    const fork = await h.run(confirmFork(h.runtime, key, preview, { ids: h.ids, feeds: h.feed }));
     h.wire.requests.length = 0;
     const child = await h.open(fork.result.session.id);
     expect(h.wire.requests.filter((r) => r.method === "session/subscribe" || r.method === "session/history")).toEqual([
@@ -227,7 +227,7 @@ describe("D2b session write actions", () => {
     const rwPrev = await h.run(previewRewind(h.runtime, key, betaTurnId));
     expect(rwPrev.files).toContain("restore");
     expect(rwPrev.returns_text).toBe("turn beta");
-    await h.run(confirmRewind(h.runtime, key, rwPrev, "restore", { ids: h.ids, feed: h.feed }));
+    await h.run(confirmRewind(h.runtime, key, rwPrev, "restore", { ids: h.ids, feeds: h.feed }));
     expect(h.view()?.transcript.turns).toHaveLength(count - 1);
     expect(h.view()?.transcript.turns.at(-1)?.text).toBe("turn alpha");
   });

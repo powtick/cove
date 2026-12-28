@@ -3,7 +3,7 @@
 // that is "not back", not "gone" — so the page stays as it was. Only a live list without the session closes it.
 
 import { groupRowKey, type Snapshot } from "../shared";
-import type { Detail, State } from "../state";
+import { type Detail, type State, withoutReader } from "../state";
 import type { HubData } from "./hub";
 import { scoped, unscoped } from "./view";
 
@@ -48,7 +48,7 @@ export interface CloseReconcile {
   readonly settledUnknowns: readonly string[];
   readonly detail?: Detail;
   readonly page?: State["page"];
-  readonly reader?: State["reader"];
+  readonly readers?: State["readers"];
   readonly cursor?: State["cursor"];
 }
 
@@ -57,7 +57,7 @@ export interface CloseReconcile {
  * hub session list so the detail view and selection leave in the exact same update as the row.
  * Archived sessions opened from history are not tracked here and stay open.
  */
-export function reconcileClosings(state: Pick<State, "closing" | "detail" | "page" | "reader" | "cursor">, hub: HubData, snap: Snapshot, unknownCloses: readonly string[] = []): CloseReconcile {
+export function reconcileClosings(state: Pick<State, "closing" | "detail" | "page" | "readers" | "cursor">, hub: HubData, snap: Snapshot, unknownCloses: readonly string[] = []): CloseReconcile {
   const pendingIds = Object.keys(state.closing);
   const candidates = unknownCloses.length ? [...new Set([...pendingIds, ...unknownCloses])] : pendingIds;
   if (!candidates.length) return { closing: state.closing, settledUnknowns: [] };
@@ -69,19 +69,22 @@ export function reconcileClosings(state: Pick<State, "closing" | "detail" | "pag
   const settledUnknowns = unknownCloses.filter((id) => confirmed.has(id));
 
   const closedCurrent = state.detail.kind === "session" && confirmed.has(state.detail.id);
+  const readers = [...confirmed].reduce(withoutReader, state.readers);
   const closedCursor = Boolean(state.cursor?.startsWith("s:") && confirmed.has(state.cursor.slice(2)));
   return {
     closing,
     settledUnknowns,
-    ...(closedCurrent ? { detail: { kind: "empty" as const }, page: "list" as const, reader: null } : {}),
+    ...(closedCurrent ? { detail: { kind: "empty" as const }, page: "list" as const } : {}),
+    ...(readers === state.readers ? {} : { readers }),
     ...(closedCursor ? { cursor: null } : {}),
   };
 }
 
-export function applyCloseReconcile(closed: CloseReconcile): Partial<Pick<State, "closing" | "detail" | "page" | "reader" | "cursor">> {
+export function applyCloseReconcile(closed: CloseReconcile): Partial<Pick<State, "closing" | "detail" | "page" | "readers" | "cursor">> {
   return {
     closing: closed.closing,
-    ...(closed.detail === undefined ? {} : { detail: closed.detail, ...(closed.page === undefined ? {} : { page: closed.page }), reader: null }),
+    ...(closed.detail === undefined ? {} : { detail: closed.detail, ...(closed.page === undefined ? {} : { page: closed.page }) }),
+    ...(closed.readers === undefined ? {} : { readers: closed.readers }),
     ...(closed.cursor === undefined ? {} : { cursor: closed.cursor }),
   };
 }

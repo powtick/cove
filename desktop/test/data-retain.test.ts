@@ -172,11 +172,11 @@ describe("closing sessions waits for list confirmation", () => {
         closing: { [firstId]: true as const },
         detail: { kind: "session" as const, id: firstId, face: "chat" as const },
         page: "detail" as const,
-        reader: { kind: "plan" as const, id: firstId },
+        readers: { [firstId]: { kind: "plan" as const, id: firstId } },
         cursor: `s:${firstId}`,
       };
 
-      // Still active in the list: even after the close command is accepted, keep detail, cursor, and reader intact.
+      // Still active in the list: even after the close command is accepted, keep detail, cursor, and its panel intact.
       expect(isCloseConfirmed(liveHub, snapped(liveHub), firstId)).toBe(false);
       expect(reconcileClosings(baseState, liveHub, snapped(liveHub))).toEqual({
         closing: baseState.closing,
@@ -198,7 +198,7 @@ describe("closing sessions waits for list confirmation", () => {
       expect(seen.some((hub) => Object.keys(hub.domains[HUB_ID]?.data.sessions ?? {}).length === 0)).toBe(true);
       for (const hub of seen) expect(isCloseConfirmed(hub, snapped(hub), firstId)).toBe(false);
 
-      // Once the sessions topic marks `archived_at`, the list confirms closure and clears detail, cursor and reader.
+      // Once the sessions topic marks `archived_at`, the list confirms closure and clears detail, cursor and its panel.
       const afterReconnect = runtime.store.getState();
       const entry = afterReconnect.domains[HUB_ID];
       const session = entry?.data.sessions[firstRaw];
@@ -228,7 +228,7 @@ describe("closing sessions waits for list confirmation", () => {
         settledUnknowns: [],
         detail: { kind: "empty" },
         page: "list",
-        reader: null,
+        readers: {},
         cursor: null,
       });
 
@@ -280,7 +280,7 @@ describe("closing sessions waits for list confirmation", () => {
         closing: {},
         detail: { kind: "empty" },
         page: "list",
-        reader: null,
+        readers: {},
         cursor: null,
       });
     } finally {

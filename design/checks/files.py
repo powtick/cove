@@ -104,7 +104,7 @@ async def desktop_tree(browser, base):
 
 async def desktop_plan(browser, base):
     async with session(browser, base, sid="s07", width=1640) as p:
-        assert await p.evaluate(ST + ".reader.kind") == "plan"
+        assert await p.evaluate(ST + ".readers.s07.kind") == "plan"
         await open_tree(p)
         edge = p.locator(f"{PANEL} [role=separator]")
         before = (await p.locator(PANEL).bounding_box())["width"]
@@ -119,10 +119,10 @@ async def desktop_plan(browser, base):
         assert width == before + 50 and box["width"] == 16, (width, before, box)
         await p.get_by_role("button", name="阅读全文").first.click()
         await still(p)
-        assert not await p.locator(PANEL).count() and await p.evaluate(ST + ".reader.kind") == "plan"
+        assert not await p.locator(PANEL).count() and await p.evaluate(ST + ".readers.s07.kind") == "plan"
         assert (await p.locator("section:has(article)").last.bounding_box())["width"] == width
         await open_tree(p)
-        assert await p.evaluate(ST + ".reader") is None and not await p.locator("section article").count()
+        assert await p.evaluate(ST + ".readers.s07") is None and not await p.locator("section article").count()
         # The dragged width holds at ordinary Mac widths (the conversation keeps `content-drag-min`); below docking it is the page.
         for frame, expected in [(1470, width), (1440, width), (1439, 1123), (1640, width)]:
             await p.set_viewport_size({"width": frame, "height": 800})
@@ -133,7 +133,7 @@ async def desktop_plan(browser, base):
 
 async def desktop_narrow(browser, base):
     async with session(browser, base, sid="s07", width=1439) as p:
-        assert await p.evaluate(ST + ".reader") is None
+        assert await p.evaluate(ST + ".readers.s07") is None
         await p.get_by_role("button", name="阅读全文").first.click()
         await still(p)
         assert not await p.locator("[data-scroll=conversation],main .title-bar").count()
@@ -278,7 +278,7 @@ async def desktop_sidebar_widen(browser, base):
         # A plan waiting for approval also docks beside the 588px conversation at 1440/360.
         await p.evaluate(ST + ".openSession('s07')")
         await still(p)
-        assert await p.evaluate(ST + ".reader.kind") == "plan"
+        assert await p.evaluate(ST + ".readers.s07.kind") == "plan"
         assert (await p.locator("section:has(article)").last.bounding_box())["width"] == 440
         assert (await conv.bounding_box())["width"] == 588
         assert await p.locator("main .title-bar").count() == 1

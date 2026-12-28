@@ -108,16 +108,17 @@ describe("what the person is looking at", () => {
   const here = { focused: true, idle_ms: 0 };
 
   test("the session on screen in the focused window, while the person is at the computer", () => {
-    expect(lookingAt(on, here)).toBe("h·s1");
-    expect(lookingAt({ ...on, detail: { ...on.detail, face: "terminal" } }, here)).toBe("h·s1");
+    expect(lookingAt(on, here, "h·s1")).toBe(true);
+    expect(lookingAt({ ...on, detail: { ...on.detail, face: "terminal" } }, here, "h·s1")).toBe(true);
+    expect(lookingAt(on, here, "h·s2")).toBe(false);
   });
 
   test("nothing when the window is not focused, the person is away, or the session is not on screen", () => {
-    expect(lookingAt(on, { focused: false, idle_ms: 0 })).toBeNull();
-    expect(lookingAt(on, { focused: true, idle_ms: Infinity })).toBeNull();
-    expect(lookingAt({ ...on, module: "settings" }, here)).toBeNull();
-    expect(lookingAt({ ...on, tier: "narrow" }, here)).toBeNull();
-    expect(lookingAt({ ...on, tier: "narrow", page: "detail" }, here)).toBe("h·s1");
-    expect(lookingAt({ ...on, detail: { kind: "new", from: null, seq: 0 } }, here)).toBeNull();
+    expect(lookingAt(on, { focused: false, idle_ms: 0 }, "h·s1")).toBe(false);
+    expect(lookingAt(on, { focused: true, idle_ms: Infinity }, "h·s1")).toBe(false);
+    expect(lookingAt({ ...on, module: "settings" }, here, "h·s1")).toBe(false);
+    expect(lookingAt({ ...on, tier: "narrow" }, here, "h·s1")).toBe(false);
+    expect(lookingAt({ ...on, tier: "narrow", page: "detail" }, here, "h·s1")).toBe(true);
+    expect(lookingAt({ ...on, detail: { kind: "new", from: null, seq: 0 } }, here, "h·s1")).toBe(false);
   });
 });

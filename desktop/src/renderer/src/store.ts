@@ -8,6 +8,7 @@ import { applyCloseReconcile, isCloseConfirmed, reconcileClosings } from "./data
 import { unscoped } from "./data/view";
 import { domainFrom, entryBranch } from "./new-from";
 import { activeJump, afterOpen, opening, unfolded } from "./opening";
+import { isShown } from "./panes";
 import { registerForRestore, reimport } from "./sample-projects";
 import { connected, freshState, initial, liveState, machineOf } from "./scenarios";
 import { readPreferences, readScope, resolveLanguage, resolveTheme, SCOPE_KEY, SYSTEM_DARK, saveScope } from "./settings/preferences";
@@ -29,7 +30,7 @@ import {
   setPhase,
   withWorktree,
 } from "./shared";
-import { type ActionRecord, type Actions, SETTINGS_GROUPS, type SettingsGroup, type State, type Store, tierOf } from "./state";
+import { type ActionRecord, type Actions, SETTINGS_GROUPS, type SettingsGroup, type State, type Store, tierOf, withoutReader } from "./state";
 
 /*
  * The window's one store. Its shape is in state.ts and the sample it starts from in scenarios.ts;
@@ -51,9 +52,6 @@ function withoutClosing(closing: State["closing"], id: string): State["closing"]
   const { [id]: _done, ...rest } = closing;
   return rest;
 }
-
-/** The detail is on screen (in the narrow tier only while the session page shows). */
-export const showing = (s: State, id: string) => s.detail.kind === "session" && s.detail.id === id && (s.tier !== "narrow" || s.page === "detail");
 
 /** The domain filter's choice, and the device drawer of a domain it hides closed. */
 function narrowed(s: State, scope: string | null): Partial<State> {
@@ -170,7 +168,6 @@ const prefs: Part<Pick<Actions, "setTheme" | "setLang" | "setMarks" | "setPopup"
       archiveOpen: s.archiveOpen,
       page: s.page,
       listOffset: s.listOffset,
-      reader: s.reader,
       readers: s.readers,
       domain: s.domain,
       drawer: s.drawer,
@@ -224,14 +221,14 @@ const sessions: Part<Pick<Actions, "openSession" | "jump" | "arrived" | "send" |
       const s = get();
       const snap = setPhase(s.snap, id, next);
       set({
-        snap: next === "stopped" && showing(s, id) ? markSeen(snap, id) : snap,
+        snap: next === "stopped" && isShown(s, id) ? markSeen(snap, id) : snap,
         receipts: { ...s.receipts, [id]: [...(s.receipts[id] ?? []), receipt] },
-        reader: s.reader?.kind === "plan" && s.reader.id === id ? null : s.reader,
+        readers: s.readers[id]?.kind === "plan" ? withoutReader(s.readers, id) : s.readers,
       });
       record({ action: "answer", session: id, machine: machineOf(s.snap, id), choice, ...(values ? { values } : {}) });
     },
-    openReader: (reader) => set({ reader }),
-    closeReader: () => set({ reader: null }),
+    openReader: (reader) => set((s) => ({ readers: { ...s.readers, [reader.id]: reader } })),
+    closeReader: (id) => set((s) => ({ readers: withoutReader(s.readers, id) })),
     queue: (id) => record({ action: "queue", session: id, machine: machineOf(get().snap, id) }),
     steer: (id) => record({ action: "steer", session: id, machine: machineOf(get().snap, id) }),
     // The sample's own interrupt (“Interrupting”, then the hub's answer) is detail/extras.ts's; here it is sent.
@@ -239,11 +236,11 @@ const sessions: Part<Pick<Actions, "openSession" | "jump" | "arrived" | "send" |
       if (live && unscoped(id)) runDetached("session.interrupt", interruptOnHub(id));
       record({ action: "interrupt", session: id, machine: machineOf(get().snap, id) });
     },
-    setFace: (face) => {
+    setFace: (id, face) => {
       const { detail, snap } = get();
-      if (detail.kind !== "session" || detail.face === face) return;
+      if (detail.kind !== "session" || detail.id !== id || detail.face === face) return;
       set({ detail: { ...detail, face } });
-      record({ action: "open", session: detail.id, machine: machineOf(snap, detail.id), face });
+      record({ action: "open", session: id, machine: machineOf(snap, id), face });
     },
   };
 };
@@ -374,7 +371,7 @@ const lifecycle: Part<Pick<Actions, "startRename" | "commitRename" | "cancelRena
         snap: closeSession(s.snap, id),
         detail: open ? { kind: "empty" } : s.detail,
         page: open ? "list" : s.page,
-        reader: open ? null : s.reader,
+        readers: withoutReader(s.readers, id),
         cursor: s.cursor === `s:${id}` ? null : s.cursor,
       });
       record({ action: "close", session: id, machine });
@@ -405,7 +402,7 @@ const lifecycle: Part<Pick<Actions, "startRename" | "commitRename" | "cancelRena
     simulate: (id, phase) =>
       set((s) => {
         const snap = setPhase(s.snap, id, phase);
-        return { snap: phase === "stopped" && showing(s, id) ? markSeen(snap, id) : snap };
+        return { snap: phase === "stopped" && isShown(s, id) ? markSeen(snap, id) : snap };
       }),
   };
 };

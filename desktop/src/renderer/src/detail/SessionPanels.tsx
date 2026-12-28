@@ -3,7 +3,7 @@ import { enlargedOf } from "../files/enlarge";
 import { FilePanel } from "../files/FilePanel";
 import { useFiles } from "../files/store";
 import type { Session } from "../shared";
-import { canDock, sessionRoom } from "../state";
+import { canDock, readerOf, sessionRoom } from "../state";
 import { useStore } from "../store";
 import type { Transcript } from "../transcript";
 import { PendingCard } from "./Cards";
@@ -43,7 +43,7 @@ export function fullPage({
 
 export function usePanels({ session, live }: Found) {
   const wide = useStore(canDock);
-  const reader = useStore((s) => (s.reader?.id === session.id ? s.reader : null));
+  const reader = useStore((s) => readerOf(s, session.id));
   const files = useFiles((s) => (live && s.panels[session.id]?.open ? s.panels[session.id] : undefined));
   return { wide, reader, files, room: useStore(sessionRoom) };
 }
@@ -51,7 +51,7 @@ export function usePanels({ session, live }: Found) {
 /** Whether the session's file panel, or the attachment on its chat face, is enlarged over the whole window (files.md §1). */
 export function useEnlarged(found: Found | null, face: "chat" | "terminal") {
   const wide = useStore(canDock);
-  const reader = useStore((s) => (face === "chat" && found && s.reader?.id === found.session.id ? s.reader : null));
+  const reader = useStore((s) => (face === "chat" ? readerOf(s, found?.session.id) : null));
   const files = useFiles((s) => (found?.live && s.panels[found.session.id]?.open ? s.panels[found.session.id] : undefined));
   return enlargedOf(wide, files, reader);
 }

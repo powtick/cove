@@ -3,6 +3,7 @@ import { utf8Decode, utf8Encode } from "@agent-bridge/protocol";
 import { MOCK_DEFAULTS } from "@cove/mock-hub";
 import { memoryBackend } from "../src/renderer/src/data/cache";
 import { SessionFeed, TAIL_TURNS } from "../src/renderer/src/data/feed";
+import { SessionFeeds } from "../src/renderer/src/data/feeds";
 import { startHubData } from "../src/renderer/src/data/hub";
 import { confirmRewind, previewRewind } from "../src/renderer/src/data/session-actions";
 import { timelineOf } from "../src/renderer/src/data/timeline";
@@ -154,7 +155,7 @@ describe("the session on screen", () => {
     const phases: string[] = [];
     h.feed.store.subscribe((state) => phases.push(state.phase));
     h.wire.requests.length = 0;
-    const confirming = confirmRewind(h.runtime, key, preview, "keep", { idempotencyKey: "0190a8f0-0000-7000-8000-000000000101", feed: h.feed });
+    const confirming = confirmRewind(h.runtime, key, preview, "keep", { idempotencyKey: "0190a8f0-0000-7000-8000-000000000101", feeds: h.feed });
     await h.wire.settle();
     await confirming;
     expect(h.wire.requests.map((r) => r.method)).toEqual(["session/rewind"]);
@@ -455,5 +456,124 @@ describe("the terminal of the session on screen", () => {
     h.feed.resize(cols, rows, light);
     await h.wire.settle();
     expect(h.count("terminal/take_control")).toBe(2);
+  });
+});
+
+describe("several sessions on screen", () => {
+  /** The same domain with a feed for each session shown. */
+  async function several() {
+    const wire = new MockWire();
+    const bridge = new MockBridge(wire, domainInfo());
+    const runtime = startHubData({ bridge, clock: new StepClock(), version: "0.1.0", cache: () => memoryBackend() });
+    const feeds = new SessionFeeds(runtime);
+    runtime.onEngine((hubId, output) => feeds.onEngine(hubId, output));
+    await runtime.refresh();
+    await wire.settle();
+    const show = async (...shown: readonly (readonly [string, boolean?])[]) => {
+      feeds.show(shown.map(([id, terminal = false]) => ({ hubId: HUB_ID, id, terminal })));
+      await wire.settle();
+    };
+    const state = (id: string) => feeds.of(scoped(HUB_ID, id))?.store.getState();
+    const prompt = async (session: string, text: string, n: number) => {
+      const sent = runtime
+        .link(HUB_ID)
+        ?.command({ method: "session/prompt", params: { session, input_id: `0190a8f0-0000-7000-8000-${String(n).padStart(12, "0")}`, parts: [{ type: "text", text }] } });
+      await wire.settle();
+      await sent;
+    };
+    const sent = (method: string) => wire.requests.filter((r) => r.method === method).map((r) => (r.params as { session?: string }).session);
+    return { wire, bridge, runtime, feeds, show, state, prompt, sent };
+  }
+
+  test("each has its own conversation, and what happens in one leaves the other alone", async () => {
+    const h = await several();
+    await h.show([S.idle], [S.working]);
+    expect(h.sent("session/subscribe")).toEqual([S.idle, S.working]);
+    expect(h.state(S.idle)?.phase).toBe("live");
+    expect(h.state(S.working)?.phase).toBe("live");
+    const other = h.state(S.working);
+    await h.prompt(S.idle, "only here", 1);
+    expect(JSON.stringify(h.state(S.idle)?.snapshot?.items)).toContain("only here");
+    expect(h.state(S.working)).toBe(other);
+  });
+
+  test("closing one keeps the other subscribed; the same session shown twice is subscribed once", async () => {
+    const h = await several();
+    await h.show([S.idle], [S.working], [S.idle]);
+    expect(h.sent("session/subscribe")).toEqual([S.idle, S.working]);
+    await h.show([S.idle]);
+    expect(h.sent("session/unsubscribe")).toEqual([S.working]);
+    expect(h.state(S.working)).toBeUndefined();
+    await h.show([S.idle], [S.working]);
+    expect(h.sent("session/subscribe")).toEqual([S.idle, S.working, S.working]);
+    await h.show();
+    expect(h.sent("session/unsubscribe")).toEqual([S.working, S.idle, S.working]);
+  });
+
+  test("two terminals: keys and screens stay with their own session", async () => {
+    const h = await several();
+    await h.show([S.shell, true], [S.idle, true]);
+    const [shell, idle] = [h.feeds.of(scoped(HUB_ID, S.shell)), h.feeds.of(scoped(HUB_ID, S.idle))];
+    const screens = { shell: "", idle: "" };
+    shell?.onScreen((bytes) => (screens.shell += utf8Decode(bytes)));
+    idle?.onScreen((bytes) => (screens.idle += utf8Decode(bytes)));
+    expect(shell?.store.getState().terminal?.channel).not.toBe(idle?.store.getState().terminal?.channel);
+    shell?.type(utf8Encode("echo shell only\r"));
+    await h.wire.settle();
+    expect(screens.shell).toContain("echo shell only");
+    expect(screens.idle).not.toContain("echo shell only");
+    // Turning one back to its conversation keeps the other's terminal as it is.
+    await h.show([S.shell, true], [S.idle]);
+    expect(h.wire.methods.filter((m) => m === "terminal/attach")).toHaveLength(0);
+    expect(shell?.store.getState().terminal).toBeDefined();
+  });
+
+  test("a link that comes back subscribes every session again, each with its terminal", async () => {
+    const h = await several();
+    await h.show([S.shell, true], [S.idle]);
+    h.wire.drop();
+    expect(h.state(S.shell)?.phase).toBe("away");
+    expect(h.state(S.idle)?.phase).toBe("away");
+    h.wire.requests.length = 0;
+    h.bridge.open();
+    await h.wire.settle();
+    expect(h.wire.requests.filter((r) => r.method === "session/subscribe").map((r) => r.params)).toMatchObject([{ session: S.shell, terminal: true }, { session: S.idle }]);
+    expect(h.state(S.shell)?.phase).toBe("live");
+    expect(h.state(S.idle)?.phase).toBe("live");
+    // The feed of a session no longer shown takes no part in it.
+    await h.show([S.idle]);
+    h.wire.drop();
+    h.wire.requests.length = 0;
+    h.bridge.open();
+    await h.wire.settle();
+    expect(h.sent("session/subscribe")).toEqual([S.idle]);
+  });
+
+  test("a rewind confirmed late reaches its own session, on screen or closed since", async () => {
+    const h = await several();
+    await h.prompt(S.idle, "one more", 1);
+    await h.show([S.idle], [S.working]);
+    const before = h.state(S.idle)?.snapshot;
+    const last = before?.turns.at(-1)?.id;
+    if (!before || !last) throw new Error("missing turns");
+    const working = h.state(S.working)?.snapshot;
+    h.feeds.confirmedRewind(HUB_ID, S.idle, before.cursor.epoch, [last]);
+    expect(h.state(S.idle)?.snapshot?.turns).toHaveLength(before.turns.length - 1);
+    expect(h.state(S.working)?.snapshot).toBe(working);
+    const other = working?.turns.at(-1)?.id;
+    if (!working || !other) throw new Error("missing turns");
+    await h.show([S.idle]);
+    h.feeds.confirmedRewind(HUB_ID, S.working, working.cursor.epoch, [other]);
+    h.feeds.show([S.idle, S.working].map((id) => ({ hubId: HUB_ID, id, terminal: false })));
+    expect(h.state(S.working)?.snapshot?.turns).toHaveLength(working.turns.length - 1);
+    await h.wire.settle();
+  });
+
+  test("leaving a domain closes its sessions and forgets them", async () => {
+    const h = await several();
+    await h.show([S.idle], [S.working]);
+    await h.runtime.forget(HUB_ID);
+    expect(h.state(S.idle)?.open).toBeNull();
+    expect(h.state(S.working)?.snapshot).toBeUndefined();
   });
 });

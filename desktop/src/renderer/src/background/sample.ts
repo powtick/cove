@@ -54,7 +54,7 @@ export function openBanner() {
   if (!entry) return;
   if (entry.group === "agent") showAgent(work.session, entry.id);
   else {
-    useStore.getState().closeReader();
+    useStore.getState().closeReader(work.session);
     useSource.setState({ detail: entry.id });
   }
 }
@@ -65,8 +65,7 @@ function receive(event: Event) {
   const { work } = source;
   const accepted = event.type === "answer" && work.isSubmitting && event.key === work.response?.params.idempotency_key && !event.error;
   const notices = work.receive(event).filter(allowed);
-  const reader = useStore.getState().reader;
-  if (accepted && reader?.kind === "plan" && reader.id === work.session) useStore.getState().closeReader();
+  if (accepted && useStore.getState().readers[work.session]?.kind === "plan") useStore.getState().closeReader(work.session);
   publish({ ...source, revision: source.revision + 1, notices: [...source.notices, ...notices], banner: notices.at(-1) ?? source.banner });
 }
 

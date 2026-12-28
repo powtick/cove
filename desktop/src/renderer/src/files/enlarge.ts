@@ -1,4 +1,5 @@
-import { canDock } from "../state";
+import { panesOf } from "../panes";
+import { canDock, readerOf } from "../state";
 import { type Reader, useStore } from "../store";
 import { type Panel, panelOf, setPanel } from "./panels";
 
@@ -12,9 +13,10 @@ export function setEnlarged(id: string, enlarged: boolean) {
   setPanel(id, { enlarged });
 }
 
-/** “Enlarge Preview” and “Restore Right Panel” of the attachment on screen: kept in its reader. */
-export function setAttachmentEnlarged(enlarged: boolean) {
-  const { reader, openReader } = useStore.getState();
+/** “Enlarge Preview” and “Restore Right Panel” of the attachment open in session `id`: kept in its reader. */
+export function setAttachmentEnlarged(id: string, enlarged: boolean) {
+  const { readers, openReader } = useStore.getState();
+  const reader = readers[id];
   if (reader?.kind === "attachment") openReader({ ...reader, enlarged });
 }
 
@@ -24,15 +26,15 @@ export function setAttachmentEnlarged(enlarged: boolean) {
  */
 export const enlargedOf = (wide: boolean, files: Panel | undefined, reader: Reader | null) => wide && (files ? files.enlarged : reader?.kind === "attachment" && reader.enlarged === true);
 
-/** What is enlarged over the window now: the file panel or the attachment of the session on screen, or nothing. */
+/** What is enlarged over the window now: the file panel or the attachment of a session on screen, or nothing. */
 function enlargedNow(): { id: string; files: Panel | undefined } | null {
   const s = useStore.getState();
-  const d = s.detail;
-  if (s.module !== "sessions" || d.kind !== "session") return null;
-  const panel = panelOf(d.id);
-  const files = panel?.open && s.snap.sessions.some((x) => x.id === d.id) ? panel : undefined;
-  const reader = d.face === "chat" && s.reader?.id === d.id ? s.reader : null;
-  return enlargedOf(canDock(s), files, reader) ? { id: d.id, files } : null;
+  for (const { id, face } of panesOf(s)) {
+    const panel = panelOf(id);
+    const files = panel?.open && s.snap.sessions.some((x) => x.id === id) ? panel : undefined;
+    if (enlargedOf(canDock(s), files, face === "chat" ? readerOf(s, id) : null)) return { id, files };
+  }
+  return null;
 }
 
 /** The window's shortcuts leave alone what an enlarged panel covers (flows “Key handling”). */
@@ -43,6 +45,6 @@ export function restoreEnlarged(): boolean {
   const now = enlargedNow();
   if (!now) return false;
   if (now.files) setEnlarged(now.id, false);
-  else setAttachmentEnlarged(false);
+  else setAttachmentEnlarged(now.id, false);
   return true;
 }

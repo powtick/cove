@@ -3,7 +3,7 @@ import { PUSH_ESCALATE_MS } from "@cove/backend/ops";
 import { create } from "zustand";
 import { runDetached } from "../../../shared/detached";
 import { Activity, type IdleSample, PushTimingSchema } from "../../../shared/presence";
-import type { State } from "../state";
+import { currentPane, isShown, type panesOf } from "../panes";
 import { call } from "./cove";
 import type { HubData, HubDataRuntime } from "./hub";
 import { unscoped } from "./view";
@@ -15,17 +15,19 @@ interface PresenceState {
 
 export const usePresence = create<PresenceState>()(() => ({ focused: false, idle_ms: 0 }));
 
-type View = Pick<State, "module" | "tier" | "page" | "detail">;
+type View = Parameters<typeof panesOf>[0];
+
+/** The session the window reports to its hub: the one the keyboard works on, while the window has the focus. */
 export function focusedSession(s: View, p: PresenceState): string | null {
-  if (!p.focused || s.module !== "sessions" || s.detail.kind !== "session") return null;
-  return s.tier !== "narrow" || s.page === "detail" ? s.detail.id : null;
+  return (p.focused && currentPane(s)?.id) || null;
 }
 
-export function lookingAt(s: View, p: PresenceState, hub?: HubData): string | null {
-  const session = focusedSession(s, p);
-  const key = session && unscoped(session);
+/** Whether the person is looking at session `id`: it is on screen, the window has the focus and they are not away. */
+export function lookingAt(s: View, p: PresenceState, id: string, hub?: HubData): boolean {
+  if (!p.focused || !isShown(s, id)) return false;
+  const key = unscoped(id);
   const threshold = key && hub?.domains[key.hub]?.hello?.constants.push_escalate_ms;
-  return p.idle_ms < (threshold || PUSH_ESCALATE_MS) ? session : null;
+  return p.idle_ms < (threshold || PUSH_ESCALATE_MS);
 }
 
 export interface PresenceReporterOptions {
