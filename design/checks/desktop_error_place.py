@@ -70,7 +70,7 @@ async def connected_feed_errors(browser, base):
         await still(pg)
         await pg.evaluate(
             f"""async () => {{
-              const {{ live, feed }} = await import('/src/data/live.ts');
+              const {{ live, feeds }} = await import('/src/data/live.ts');
               const {{ useStore }} = await import('/src/store.ts');
               const ts = '2026-12-05T10:25:00Z';
               const domain = live.store.getState().domains['h-err'];
@@ -120,6 +120,7 @@ async def connected_feed_errors(browser, base):
                 }},
               }});
               useStore.getState().openSession('h-err/s-err');
+              const feed = feeds.of('h-err/s-err');
               feed.store.setState({{ open: {{ hubId: 'h-err', id: 's-err' }}, snapshot: undefined, phase: 'loading', error: undefined }});
             }}"""
         )
@@ -136,7 +137,7 @@ async def connected_feed_errors(browser, base):
         async def push_live_turn(case_id: str, prompt: str, follow_up: bool = False):
             await pg.evaluate(
                 """async ([caseId, prompt, quota, followUp]) => {
-                  const { live, feed } = await import('/src/data/live.ts');
+                  const { live, feeds } = await import('/src/data/live.ts');
                   const ts = '2026-12-05T10:25:00Z';
                   const ts2 = '2026-12-05T10:26:00Z';
                   const src = { decoder: 'claude-code', decoder_version: '1.3.9', channel: 'transcript' };
@@ -169,7 +170,7 @@ async def connected_feed_errors(browser, base):
                     turns.push({ id: `t-${caseId}-next`, pos: 2, initiator: { kind: 'user' }, status: 'running', started_at: ts2 });
                     items.push({ id: `u-${caseId}-next`, turn: `t-${caseId}-next`, pos: 3, rev: 1, actor: { kind: 'user' }, created_at: ts2, final: true, fallback: 'follow up', body: { type: 'user_message', text: 'follow up', origin: 'client' }, source: src });
                   }
-                  feed.store.setState({
+                  feeds.of('h-err/s-err').store.setState({
                     phase: 'live',
                     snapshot: {
                       cursor: { epoch: 1, seq: followUp ? 3 : 2 },

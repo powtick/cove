@@ -3,7 +3,7 @@ import { runDetached } from "../../../shared/detached";
 import { live as hubLive } from "../data/live";
 import { locationOf, sessionFiles } from "../data/session-file";
 import { problemOf } from "../detail/connection";
-import { panesOf } from "../panes";
+import { panesOf, samePlace } from "../panes";
 import { bridge } from "../platform/electron";
 import {
   copyPath,
@@ -183,7 +183,7 @@ export function closePanel(id: string) {
 useStore.subscribe((s, prev) => {
   if (s.readers !== prev.readers) for (const [id, reader] of Object.entries(s.readers)) if (reader !== prev.readers[id]) closePanel(id);
   const availabilityChanged = s.snap.machines !== prev.snap.machines || s.snap.domains !== prev.snap.domains;
-  if (remote && (availabilityChanged || s.snap.sessions !== prev.snap.sessions || s.module !== prev.module || s.detail !== prev.detail || s.tier !== prev.tier || s.page !== prev.page)) {
+  if (remote && (availabilityChanged || s.snap.sessions !== prev.snap.sessions || !samePlace(s, prev))) {
     const shown = panesOf(s).map((pane) => pane.id);
     remote.show(shown.filter(reachable));
   }

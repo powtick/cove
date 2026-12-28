@@ -41,7 +41,7 @@ export function SystemNotice() {
   const work = useSample();
   const id = banner && work ? work.session : secondary;
   const show = useNotice((s) => s.show);
-  const open = useStore((s) => s.openSession);
+  const open = useStore((s) => s.openCalled);
   const platform = usePlatform();
   const lang = useStore((s) => s.lang);
   const session = useStore((s) => id && s.snap.sessions.find((x) => x.id === id));

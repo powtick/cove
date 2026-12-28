@@ -121,6 +121,7 @@ describe("two hubs in one list", () => {
           backTo: null,
           expanded: { "d:lab": false, "n:lab/m": false, "g:lab/m/project": true, "b:lab/m/project/feat": false, "g:work/m/project": false, "b:work/m/project/feat": false, "d:work": false },
           closing: { "lab/s1": true, "work/s1": true },
+          topicViews: { "work/t": { face: "chat", beside: { id, face: "chat" } } },
         },
         "lab",
       );

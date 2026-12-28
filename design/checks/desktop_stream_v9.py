@@ -19,7 +19,7 @@ async def stream_v9(browser, base):
         # Seed a live session with active Session.todos, a plain async update, and a multi-question async message.
         await pg.evaluate(
             """async () => {
-              const { live, feed } = await import('/src/data/live.ts');
+              const { live, feeds } = await import('/src/data/live.ts');
               const { useStore } = await import('/src/store.ts');
               if (!live.store.getState().domains['h-err']) await live.refresh();
               const ts = '2026-12-17T10:00:00Z';
@@ -94,6 +94,7 @@ async def stream_v9(browser, base):
                 },
               });
               useStore.getState().openSession('h-err/s-v9');
+              const feed = feeds.of('h-err/s-v9');
               feed.store.setState({
                 open: { hubId: 'h-err', id: 's-v9' },
                 phase: 'live',
@@ -209,7 +210,7 @@ async def stream_v9(browser, base):
         # 6. Blocking interaction card takes priority over async dock; async reply draft survives underneath.
         await pg.evaluate(
             """async () => {
-              const { feed } = await import('/src/data/live.ts');
+              const feed = (await import('/src/data/live.ts')).feeds.of('h-err/s-v9');
               const snap = feed.store.getState().snapshot;
               feed.store.setState({
                 snapshot: {
@@ -236,7 +237,7 @@ async def stream_v9(browser, base):
         # Clear blocking card -> async reply card returns with preserved draft; clear todos -> step checklist disappears.
         await pg.evaluate(
             """async () => {
-              const { feed } = await import('/src/data/live.ts');
+              const feed = (await import('/src/data/live.ts')).feeds.of('h-err/s-v9');
               const snap = feed.store.getState().snapshot;
               feed.store.setState({
                 snapshot: {
@@ -255,7 +256,7 @@ async def stream_v9(browser, base):
         # 7. Async M1/M2 UI: unknown receipt shows "送达未确认" preserving draft; late `input_closed` failure updates footer and restores Reply with preserved draft.
         await pg.evaluate(
             """async () => {
-              const { feed } = await import('/src/data/live.ts');
+              const feed = (await import('/src/data/live.ts')).feeds.of('h-err/s-v9');
               const { useAsyncState, asyncReplyExt } = await import('/src/data/async-replies.ts');
               const snap = feed.store.getState().snapshot;
               // Reopen async-ask and reflect an unknown pending input from snapshot -> footer says 送达未确认, question card hides, draft preserved.
@@ -284,7 +285,7 @@ async def stream_v9(browser, base):
         # Simulate late non-retryable steer failure on async-plain via feed.onEngine('input_closed'): footer shows 回答未能发出 and Reply button remains usable with draft intact.
         await pg.evaluate(
             """async () => {
-              const { feed } = await import('/src/data/live.ts');
+              const feed = (await import('/src/data/live.ts')).feeds.of('h-err/s-v9');
               const { useAsyncState, asyncReplyExt } = await import('/src/data/async-replies.ts');
               useAsyncState.getState().receiveReceipt('h-err/s-v9', 'async-plain', {
                 input_id: 'async-reply:async-plain',

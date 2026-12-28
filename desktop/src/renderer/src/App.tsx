@@ -12,6 +12,7 @@ import { Rail } from "./nav/Rail";
 import { FirstLaunch } from "./onboard/FirstLaunch";
 import { inElectron, usePlatform } from "./platform";
 import { PluginsMain } from "./plugins/PluginsPage";
+import { sidebarOf } from "./room";
 import { resolveTheme, SYSTEM_DARK } from "./settings/preferences";
 import { SettingsMain } from "./settings/SettingsPage";
 import { useSettings } from "./settings/store";
@@ -20,6 +21,8 @@ import { Sidebar } from "./sidebar/Sidebar";
 import { WindowControls } from "./sidebar/WindowControls";
 import { hasSidebar, useStore } from "./store";
 import { TasksPage } from "./tasks/TasksPage";
+import { TopicForm } from "./topics/TopicForm";
+import { TopicsPage } from "./topics/TopicsPage";
 import { ConfirmHost } from "./ui/Confirm";
 import { IconButton } from "./ui/IconButton";
 import { Presence } from "./ui/Presence";
@@ -31,11 +34,13 @@ const showPanel = !inElectron && new URLSearchParams(location.search).get("panel
  * The window (feedback 6, modules §1): the icon rail | the sidebar, whose content follows the module |
  * the main area. Wide: the sidebar docked, or folded away so only the rail is left; medium: the rail,
  * the sidebar called over the main area; narrow (only in a browser): one page at a time, the rail
- * called over it from the button at the top left. The automations, the devices and the plugins have no
+ * called over it from the button at the top left. Two topics' sessions side by side need room: a sidebar that
+ * leaves too little gives way while they are (room.ts). The automations, the devices and the plugins have no
  * sidebar: their page starts right of the rail.
  */
 function MainPage() {
   const module = useStore((s) => s.module);
+  if (module === "topics") return <TopicsPage />;
   if (module === "settings") return <SettingsMain />;
   if (module === "tasks") return <TasksPage />;
   if (module === "plugins") return <PluginsMain />;
@@ -44,7 +49,7 @@ function MainPage() {
 
 function Window() {
   const tier = useStore((s) => s.tier);
-  const sidebar = useStore((s) => s.sidebar);
+  const sidebar = useStore(sidebarOf);
   const page = useStore((s) => s.page);
   const module = useStore((s) => s.module);
   const settingsPage = useStore((s) => s.settingsPage);
@@ -56,7 +61,7 @@ function Window() {
   const sidebarShown = hasSidebar(module);
   const overlay = sidebarShown && sidebar === "overlay";
   if (tier === "narrow") {
-    const listPage = module === "sessions" ? page === "list" : module === "settings" && settingsPage === "nav";
+    const listPage = module === "sessions" || module === "topics" ? page === "list" : module === "settings" && settingsPage === "nav";
     return (
       <>
         {listPage ? <Sidebar variant="page" /> : main}
@@ -85,7 +90,7 @@ function Window() {
  */
 function ControlsRow() {
   const t = useT();
-  const shown = useStore((s) => s.sidebar !== "rail");
+  const shown = useStore((s) => sidebarOf(s) !== "rail");
   const foldable = useStore((s) => hasSidebar(s.module));
   const toggleSidebar = useStore((s) => s.toggleSidebar);
   return (
@@ -184,6 +189,7 @@ export function App() {
         <Window />
       </div>
       <ConfirmHost />
+      <TopicForm />
       {showPanel && <DevPanel />}
       <SystemNotice />
     </div>

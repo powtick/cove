@@ -2,7 +2,7 @@ import { ChevronDown, Folder, FolderPlus, type LucideIcon, Monitor, Plus } from 
 import { type ReactNode, useRef } from "react";
 import { useT } from "../i18n";
 import { checkoutsOf, checkoutTarget, connectionOf, inProject, isMain, mainTarget, type Project, projectOf, projectsOn, type Snapshot, type Target } from "../shared";
-import { DropMenu, type MenuActions, MenuItem, MenuSeparator, SubMenu } from "../ui/ContextMenu";
+import { DropMenu, type MenuActions, MenuGroup, MenuItem, MenuSeparator, SubMenu } from "../ui/ContextMenu";
 import { ResultDot } from "../ui/Form";
 import { Icon } from "../ui/Icon";
 import { MiddleText } from "../ui/MiddleText";
@@ -12,7 +12,8 @@ import { ProjectFilter } from "./ProjectFilter";
 /**
  * Where the session goes, over the box (components §11): “Devices ⌄” and “Projects ⌄”, menus that drop from their chip.
  * Each pick takes effect at once and the focus goes back to the prompt. The device's menu: the domain's devices, a
- * green dot after the name of those online, a hollow one greyed for those off. The project's: the device's projects,
+ * green dot after the name of those online, a hollow one greyed for those off, under each domain's name when there are
+ * several to pick from (a topic's form). The project's: the device's projects,
  * a git one opening its checkouts beside it (the pointer resting on it or →; a click takes its main checkout), then
  * “Import Project…”. With the device out of reach only the device can be changed.
  */
@@ -44,6 +45,7 @@ export function TargetChips({
   const projectMenu = useRef<MenuActions | null>(null);
   const machine = snap.machines.find((m) => m.id === target.machine);
   const projects = projectsOn(snap, target.machine);
+  const domains = snap.domains.map((d) => ({ ...d, machines: snap.machines.filter((m) => m.domain === d.id) })).filter((d) => d.machines.length > 0);
   // Two projects may share a name: the target names its own by id (a hub's), and so do the rows' keys.
   const current = projectOf(snap, target);
   // After a pick the prompt takes the focus; a window that opens (New Worktree, Import Project) keeps the one it took; after Esc
@@ -65,6 +67,28 @@ export function TargetChips({
     ? t("detail.folder")
     : [target.repo, target.fresh ? t("newSession.fresh", { name: target.fresh.name }) : isMain(snap, target) ? null : target.branch].filter(Boolean).join(" · ");
 
+  const device = (m: Snapshot["machines"][number]) => {
+    const online = connectionOf(snap, m.id) === "online";
+    return (
+      <MenuItem
+        key={m.id}
+        checked={m.id === target.machine}
+        disabled={!online}
+        icon={Monitor}
+        onClick={() => {
+          after.current = "prompt";
+          onDevice(m.id);
+        }}
+      >
+        <span className="flex min-w-0 items-center gap-tight">
+          <span className="truncate">{m.name}</span>
+          <ResultDot result={online ? "ok" : "offline"} />
+          {!online && <span className="sr-only">{t("nav.labelWith", { name: "", state: t("settings.offline") })}</span>}
+        </span>
+      </MenuItem>
+    );
+  };
+
   return (
     <div className="flex min-w-0 items-center gap-tight px-1" data-target-row="">
       <DropMenu
@@ -73,27 +97,15 @@ export function TargetChips({
         finalFocus={finalFocus}
         onOpen={onOpen}
         trigger={<Chip icon={Monitor} text={machine?.name ?? t("detail.machine")} />}
-        menu={snap.machines.map((m) => {
-          const online = connectionOf(snap, m.id) === "online";
-          return (
-            <MenuItem
-              key={m.id}
-              checked={m.id === target.machine}
-              disabled={!online}
-              icon={Monitor}
-              onClick={() => {
-                after.current = "prompt";
-                onDevice(m.id);
-              }}
-            >
-              <span className="flex min-w-0 items-center gap-tight">
-                <span className="truncate">{m.name}</span>
-                <ResultDot result={online ? "ok" : "offline"} />
-                {!online && <span className="sr-only">{t("nav.labelWith", { name: "", state: t("settings.offline") })}</span>}
-              </span>
-            </MenuItem>
-          );
-        })}
+        menu={
+          domains.length > 1
+            ? domains.map((d) => (
+                <MenuGroup key={d.id} label={d.name}>
+                  {d.machines.map(device)}
+                </MenuGroup>
+              ))
+            : snap.machines.map(device)
+        }
       />
       <DropMenu
         label={t("newSession.projects")}

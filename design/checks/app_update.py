@@ -130,7 +130,7 @@ async def outdated_actions(browser, base):
         assert await pg.evaluate("window.coveDebug.state().module === 'settings' && window.coveDebug.state().settingsGroup === 'about'")
 
         # Return to w904 on terminal face -> ProblemLine shows "更新 App".
-        await pg.evaluate("(() => { const s = window.coveDebug.state(); s.openSession('w904'); s.setFace('terminal'); })()")
+        await pg.evaluate("(() => { const s = window.coveDebug.state(); s.openSession('w904'); s.setFace('w904', 'terminal'); })()")
         await still(pg)
         term_btn = pg.locator("[data-problem-line]").get_by_role("button", name="更新 App")
         assert await term_btn.count() == 1

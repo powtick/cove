@@ -7,14 +7,17 @@ import { keep } from "./data/peers";
 import { applyCloseReconcile, isCloseConfirmed, reconcileClosings } from "./data/retain";
 import { unscoped } from "./data/view";
 import { domainFrom, entryBranch } from "./new-from";
-import { activeJump, afterOpen, opening, unfolded } from "./opening";
-import { isShown } from "./panes";
+import { activeJump, afterOpen, opening, openingTopic, unfolded } from "./opening";
+import { currentPane, isShown, panesOf, withoutPanes, withPane } from "./panes";
+import { recorder } from "./record";
+import { hasBeside, sidebarOf, toggledSidebar, uncalled } from "./room";
 import { registerForRestore, reimport } from "./sample-projects";
 import { connected, freshState, initial, liveState, machineOf } from "./scenarios";
 import { readPreferences, readScope, resolveLanguage, resolveTheme, SCOPE_KEY, SYSTEM_DARK, saveScope } from "./settings/preferences";
 import {
   branchKey,
   closeSession,
+  countedTopics,
   createSession,
   domainOfSession,
   hasChat,
@@ -28,9 +31,11 @@ import {
   STRINGS,
   scopeOf,
   setPhase,
+  topicOfSession,
   withWorktree,
 } from "./shared";
 import { type ActionRecord, type Actions, SETTINGS_GROUPS, type SettingsGroup, type State, type Store, tierOf, withoutReader } from "./state";
+import { topicActions } from "./topics/actions";
 
 /*
  * The window's one store. Its shape is in state.ts and the sample it starts from in scenarios.ts;
@@ -42,10 +47,6 @@ export type { ActionRecord, Anchor, ConnectionScenario, Detail, Drawer, DrawerPa
 export { ACCENTS, hasSidebar, SETTINGS_GROUPS, WIDTHS } from "./state";
 
 type Part<T> = StateCreator<Store, [], [], T>;
-type Setter = Parameters<Part<unknown>>[0];
-
-/** Every request the app would send to the hub goes into the log (the dev panel and the checks read it). */
-const recorder = (set: Setter) => (r: ActionRecord) => set((s) => ({ log: [...s.log, r] }));
 
 function withoutClosing(closing: State["closing"], id: string): State["closing"] {
   if (!(id in closing)) return closing;
@@ -94,42 +95,37 @@ const chrome: Part<
       const tier = tierOf(frameWidth);
       return s.tier === tier ? { frameWidth } : { frameWidth, tier, sidebar: tier === "medium" ? "rail" : "docked", railOpen: false };
     }),
-  setSidebar: (sidebar) => set({ sidebar }),
+  setSidebar: (sidebar) => set((s) => (sidebarOf(s) === s.sidebar ? { sidebar } : { sidebarCalled: sidebar !== "rail" })),
   setSidebarWidth: (width) => set({ sidebarWidth: Math.round(Math.min(SIZE["sidebar-max"], Math.max(SIZE["sidebar-min"], width))) }),
-  toggleSidebar: () =>
-    set((s) => {
-      if (s.tier === "wide") return { sidebar: s.sidebar === "docked" ? "rail" : "docked" };
-      if (s.tier === "medium") return { sidebar: s.sidebar === "overlay" ? "rail" : "overlay" };
-      return { railOpen: !s.railOpen };
-    }),
-  expandSidebar: () => set((s) => ({ sidebar: s.tier === "medium" ? "overlay" : "docked" })),
+  toggleSidebar: () => set((s) => (s.tier === "narrow" ? { railOpen: !s.railOpen } : toggledSidebar(s))),
+  expandSidebar: () => set((s) => (sidebarOf(s) === s.sidebar ? { sidebar: s.tier === "medium" ? "overlay" : "docked" } : { sidebarCalled: true })),
   setRailOpen: (railOpen) => set({ railOpen }),
   setSearchOpen: (searchOpen) => set((s) => ({ searchOpen, query: searchOpen ? s.query : "" })),
   back: () => {
     const s = get();
     const jump = activeJump(s);
-    const back = jump && opening(s, jump.from, "chat");
+    const back = jump && ((jump.topic !== undefined && openingTopic(s, jump.topic, jump.from)) || opening(s, jump.from, "chat"));
     if (jump && back) {
       set({ ...back, trail: s.trail.slice(0, -1), retraced: jump, backTo: jump.anchor ? { id: jump.from, anchor: jump.anchor } : null });
       recorder(set)({ action: "open", session: jump.from, machine: machineOf(s.snap, jump.from), face: "chat" });
       return;
     }
+    if (s.module === "topics" && hasBeside(s)) return s.closeBeside();
     set(s.module === "settings" ? { settingsPage: "nav" } : s.module === "tasks" ? { task: null } : { page: "list" });
   },
   showList: () => set({ page: "list" }),
 
-  setModule: (module) => set((s) => ({ module, sidebar: s.sidebar === "overlay" ? "rail" : s.sidebar, railOpen: false })),
+  setModule: (module) => set((s) => ({ module, ...uncalled(s), railOpen: false })),
   openSettings: (group) =>
     set((s) => ({
       module: "settings",
       settingsGroup: group ?? s.settingsGroup,
       settingsPage: group ? "group" : "nav",
-      sidebar: s.sidebar === "overlay" ? "rail" : s.sidebar,
+      ...uncalled(s),
       railOpen: false,
     })),
   setSettingsGroup: (settingsGroup) => set({ settingsGroup, settingsPage: "group" }),
-  openDrawer: (drawer, domain) =>
-    set((s) => ({ module: "devices", drawer, sidebar: s.sidebar === "overlay" ? "rail" : s.sidebar, railOpen: false, ...(domain && s.snap.domains.some((d) => d.id === domain) ? { domain } : {}) })),
+  openDrawer: (drawer, domain) => set((s) => ({ module: "devices", drawer, ...uncalled(s), railOpen: false, ...(domain && s.snap.domains.some((d) => d.id === domain) ? { domain } : {}) })),
   openTask: (task, domain) =>
     set((s) => ({ module: "tasks", task, railOpen: false, ...(domain && domain !== s.domain && s.snap.domains.some((d) => d.id === domain) ? { domain, drawer: null } : {}) })),
   setDomain: (domain) => {
@@ -163,6 +159,8 @@ const prefs: Part<Pick<Actions, "setTheme" | "setLang" | "setMarks" | "setPopup"
       ...next,
       snap: id ? markSeen(fresh, id) : fresh,
       detail: s.detail,
+      topicPage: s.topicPage,
+      topicViews: s.topicViews,
       cursor: s.cursor,
       expanded: s.expanded,
       archiveOpen: s.archiveOpen,
@@ -202,8 +200,11 @@ const sessions: Part<Pick<Actions, "openSession" | "jump" | "arrived" | "send" |
     },
     jump: (to, anchor) => {
       const s = get();
-      const from = s.detail.kind === "session" ? s.detail.id : null;
+      const from = currentPane(s)?.id;
       if (!from || from === to) return;
+      // A session of the topic on screen opens next to its main one; so does any session named beside the graph.
+      const topic = s.module === "topics" && s.topicPage.kind === "topic" ? s.topicPage.id : undefined;
+      if (s.module === "topics" && (topic === undefined || topicOfSession(s.snap, to)?.id === topic)) return s.openBeside(to);
       const top = activeJump(s);
       // The session just come from (a created session's first letter names its creator): that is going back.
       if (top?.from === to) return get().back();
@@ -212,7 +213,7 @@ const sessions: Part<Pick<Actions, "openSession" | "jump" | "arrived" | "send" |
       const now = get();
       const next = opening(now, to, "chat");
       if (!next) return;
-      set({ ...next, trail: [...(top ? now.trail : []), { from, to, anchor }], retraced: null, backTo: null });
+      set({ ...next, trail: [...(top ? now.trail : []), { from, to, anchor, topic }], retraced: null, backTo: null });
       record({ action: "open", session: to, machine: machineOf(now.snap, to), face: "chat" });
     },
     arrived: () => set({ backTo: null }),
@@ -237,9 +238,12 @@ const sessions: Part<Pick<Actions, "openSession" | "jump" | "arrived" | "send" |
       record({ action: "interrupt", session: id, machine: machineOf(get().snap, id) });
     },
     setFace: (id, face) => {
-      const { detail, snap } = get();
-      if (detail.kind !== "session" || detail.id !== id || detail.face === face) return;
-      set({ detail: { ...detail, face } });
+      const s = get();
+      const { detail, snap } = s;
+      if (panesOf(s).find((pane) => pane.id === id)?.face === face) return;
+      if (s.module === "topics") set({ topicViews: withPane(s, id, (pane) => ({ ...pane, face })) });
+      else if (detail.kind === "session" && detail.id === id) set({ detail: { ...detail, face } });
+      else return;
       record({ action: "open", session: id, machine: machineOf(snap, id), face });
     },
   };
@@ -369,6 +373,7 @@ const lifecycle: Part<Pick<Actions, "startRename" | "commitRename" | "cancelRena
       }
       set({
         snap: closeSession(s.snap, id),
+        topicViews: withoutPanes(s.topicViews, (gone) => gone === id),
         detail: open ? { kind: "empty" } : s.detail,
         page: open ? "list" : s.page,
         readers: withoutReader(s.readers, id),
@@ -383,13 +388,13 @@ const lifecycle: Part<Pick<Actions, "startRename" | "commitRename" | "cancelRena
         runDetached(
           "session.resume",
           resumeSessionOnHub(id, location ? { location } : {}).then((res) => {
-            if (!res.ok && res.locationRequired !== undefined) get().openSession(id);
+            if (!res.ok && res.locationRequired !== undefined) get().openFrom(id);
           }),
         );
         record({ action: "restore", session: id, machine: machineOf(s.snap, id), ...(branch ? { branch } : {}) });
         return;
       }
-      set({ snap: restoreSession(registerForRestore(s.snap, id), id, branch ? { branch } : {}), cursor: `s:${id}` });
+      set({ snap: countedTopics(restoreSession(registerForRestore(s.snap, id), id, branch ? { branch } : {})), cursor: `s:${id}` });
       record({ action: "restore", session: id, machine: machineOf(s.snap, id), ...(branch ? { branch } : {}) });
     },
     history: (kind, id, turn, files) => record({ action: kind, session: id, machine: machineOf(get().snap, id), turn, ...(files ? { files } : {}) }),
@@ -419,8 +424,12 @@ export const useStore = create<Store>()((set, get, api) => {
   const width = typeof start.width === "number" ? Math.min(start.width, window.innerWidth) : window.innerWidth;
   return {
     ...start,
-    ...(live ? { ...liveState(start.lang), first: false } : freshState(start.dataset, start.lang, start.connection)),
+    ...(live ? { ...liveState(start.lang), first: false, module: q.has("module") ? start.module : ("topics" as const) } : freshState(start.dataset, start.lang, start.connection)),
     sidebarWidth: SIZE.sidebar,
+    sidebarCalled: false,
+    besideWidth: null,
+    besideFocus: false,
+    renamingTopic: null,
     frameWidth: width,
     tier: tierOf(width),
     sidebar: tierOf(width) === "medium" ? "rail" : "docked",
@@ -433,6 +442,7 @@ export const useStore = create<Store>()((set, get, api) => {
     ...chrome(set, get, api),
     ...prefs(set, get, api),
     ...sessions(set, get, api),
+    ...topicActions(set, get),
     ...starting(set, get, api),
     ...lifecycle(set, get, api),
   };

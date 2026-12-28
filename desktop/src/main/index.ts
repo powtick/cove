@@ -214,11 +214,12 @@ function setMenu(): void {
       {
         label: s.appMenu.view,
         submenu: [
-          // The modules the rail switches (⌘1 to ⌘4); settings stay in the app menu (⌘,).
+          // The modules the rail switches (⌘1 to ⌘6); settings stay in the app menu (⌘,).
+          command(s.nav.topics, "topicsModule"),
           command(s.nav.sessions, "sessionsModule"),
           command(s.nav.tasks, "tasksModule"),
-          command(s.nav.devices, "devicesModule"),
           command(s.nav.plugins, "pluginsModule"),
+          command(s.nav.devices, "devicesModule"),
           { type: "separator" },
           command(s.appMenu.toggleSidebar, "toggleSidebar"),
           { ...command(s.detail.back, "back"), id: "back", enabled: false },

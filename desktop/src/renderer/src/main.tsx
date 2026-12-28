@@ -17,6 +17,7 @@ import { clearDomainPeers } from "./data/peers";
 import { focusedSession, usePresence } from "./data/presence";
 import { showLive } from "./data/screens";
 import { useNotifyPrefsState } from "./data/settings-web";
+import { clearDomainTopics } from "./data/topic-members";
 import { scoped } from "./data/view";
 import { dropDrafts } from "./detail/drafts";
 import { useExtras } from "./detail/extras";
@@ -83,6 +84,7 @@ if (live) {
     clearDomainOutgoing(hubId);
     clearDomainInterrupts(hubId);
     clearDomainPeers(hubId);
+    clearDomainTopics(hubId);
   });
   showLive(live);
   followPanes();

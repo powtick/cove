@@ -5,6 +5,7 @@ import { connectionOf, DELAY, hasChat, type NavRow, restoreNeeds, type Session, 
 import { shortcutLabel } from "../shortcuts";
 import type { NewFrom } from "../state";
 import { useStore } from "../store";
+import { TopicItems } from "../topics/TopicItems";
 import { type MenuActions, MenuItem, MenuSeparator } from "../ui/ContextMenu";
 import { askRemoveProject, canRemoveProject } from "./remove-project";
 import { openTerminalAt } from "./terminal-here";
@@ -108,12 +109,13 @@ function hasMenu(row: NavRow): boolean {
 
 const reachable = (snap: Snapshot, machine: string) => connectionOf(snap, machine) === "online";
 
-/** A session's menu: a new session there, a conversation’s terminal, rename, copy its id, close it (components §5). */
+/** A session's menu: a new session there, a conversation’s terminal, rename, its topic, copy its id, close it (components §5). */
 function sessionMenu(
-  { id, agent, machine }: Session,
+  session: Session,
   { t, copied, setCopied, afterClose, closing }: { t: Translate; copied: boolean; setCopied: (copied: boolean) => void; afterClose: RefObject<(() => void) | null>; closing: boolean },
 ): ReactNode {
   const s = useStore.getState();
+  const { id, agent, machine } = session;
   return (
     <>
       {reachable(s.snap, machine) && (
@@ -129,6 +131,7 @@ function sessionMenu(
       <MenuItem icon={PencilLine} onClick={() => (afterClose.current = () => s.startRename(id))}>
         {t("menu.rename")}
       </MenuItem>
+      <TopicItems session={session} later={(run) => (afterClose.current = run)} />
       <MenuItem
         icon={copied ? Check : Copy}
         closeOnClick={false}

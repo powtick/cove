@@ -1,6 +1,6 @@
 import type { Attachment } from "./conversation";
 import type { Agent, Dataset, Lang, MarkStyle, Fresh as NewWorktree, Phase, Snapshot, Target, Theme } from "./shared";
-import { BREAKPOINT, SIZE } from "./shared";
+import { BREAKPOINT } from "./shared";
 
 /*
  * The window's whole state and everything that may change it: the shape only, so that the store
@@ -19,8 +19,35 @@ export type NewFrom =
   | { kind: "project"; machine: string; repo: string; project?: string | undefined; agent?: Agent | undefined }
   | { kind: "session"; id: string };
 
+export type Face = "chat" | "terminal";
+
+/** A session on a page, and which of its faces is up. */
+export interface Pane {
+  readonly id: string;
+  readonly face: Face;
+}
+
 /** `seq`: one more each time the page is opened, so opening it again starts it over. */
-export type Detail = { kind: "empty" } | { kind: "session"; id: string; face: "chat" | "terminal" } | { kind: "new"; from: NewFrom | null; seq: number };
+export type Detail = { kind: "empty" } | { kind: "session"; id: string; face: Face } | { kind: "new"; from: NewFrom | null; seq: number };
+
+/**
+ * What the topics page shows (topics §3): a topic, its main session in the middle; the relation graph; the page a
+ * topic's next main session is started on; or nothing, with no topic to show.
+ */
+export type TopicPage =
+  | { readonly kind: "topic"; readonly id: string }
+  | { readonly kind: "graph" }
+  | { readonly kind: "replace"; readonly id: string; readonly seq: number }
+  | { readonly kind: "none" };
+
+/** What a topic (or the graph, under `GRAPH`) keeps while another page is up: its main session's face, and the session in its drawer. */
+export interface TopicView {
+  readonly face: Face;
+  readonly beside: Pane | null;
+}
+
+/** The relation graph's key among the topics' views. */
+export const GRAPH = "graph";
 
 /** A place in a conversation to come back to: the row clicked (its `data-anchor`) and how far below the top of the view it was. */
 export interface Anchor {
@@ -28,10 +55,11 @@ export interface Anchor {
   top: number;
 }
 
-/** A session opened from a letter or a creation row (flows §10): Back goes back to `from`, where `anchor` was. */
+/** A session opened from a letter or a creation row (flows §10): Back goes back to `from`, where `anchor` was. `topic`: `from` was read on that topic's page. */
 export interface Jump {
   from: string;
   to: string;
+  topic?: string | undefined;
   anchor: Anchor | null;
 }
 
@@ -56,6 +84,8 @@ export interface ActionRecord {
     | "resend"
     | "delete_unsent"
     | "import_project"
+    // The topics page's, named after their hub operation.
+    | `topic/${string}`
     | "move_project"
     | "remove_project"
     // The device module's (modules §4), named after their hub operation.
@@ -126,6 +156,9 @@ export interface ActionRecord {
   provider?: string;
   /** The plugin pages': which plugin. */
   plugin?: string;
+  topic?: string;
+  /** topic/dissolve: whether its sessions close too. */
+  close_sessions?: boolean;
   model?: string;
   effort?: string;
   service?: string;
@@ -146,13 +179,13 @@ export type SidebarMode = "docked" | "rail" | "overlay";
 
 /**
  * The window shows one module at a time; the icon rail at the far left switches them (feedback 6):
- * sessions, automations and devices at the top, settings at the bottom. The sidebar's content
- * follows; automations and devices have none (modules §1).
+ * topics, sessions, automations, plugins and devices at the top, settings at the bottom. The sidebar's content
+ * follows; automations, plugins and devices have none (modules §1).
  */
-export type Module = "sessions" | "tasks" | "plugins" | "devices" | "settings";
+export type Module = "topics" | "sessions" | "tasks" | "plugins" | "devices" | "settings";
 
 /** The automations, the plugins and the devices take the whole area right of the rail. */
-export const hasSidebar = (module: Module): boolean => module === "sessions" || module === "settings";
+export const hasSidebar = (module: Module): boolean => module === "topics" || module === "sessions" || module === "settings";
 
 /** Settings: three groups, all about this app (modules §3). */
 export const SETTINGS_GROUPS = ["general", "notifications", "about"] as const;
@@ -176,24 +209,6 @@ export type ConnectionScenario = "sample" | "machine" | "hub" | "restart";
 /** Dev panel width presets; "auto" fills the window. */
 export const WIDTHS = ["auto", 1280, 900, 680, 400] as const;
 export type Width = (typeof WIDTHS)[number];
-
-export type Layout = Pick<State, "frameWidth" | "tier" | "sidebar" | "sidebarWidth">;
-
-function roomOf(s: Layout, sidebarWidth: number) {
-  if (s.tier === "narrow") return s.frameWidth;
-  return s.frameWidth - SIZE.rail - (s.sidebar === "docked" ? sidebarWidth : 0);
-}
-
-/** Detail-area width left beside the rail and docked sidebar (used to clamp the right panel's dragged width). */
-export const sessionRoom = (s: Layout) => roomOf(s, s.sidebarWidth);
-
-/**
- * Whether the right panel can dock beside the conversation: the window fits the rail, a docked
- * sidebar up to its default width (a wider dragged sidebar shrinks the conversation instead of
- * switching the panel to full page), `reader`, and `content-min`. A narrower or folded sidebar
- * still counts at its actual width.
- */
-export const canDock = (s: Layout) => roomOf(s, Math.min(s.sidebarWidth, SIZE.sidebar)) >= SIZE.reader + SIZE["content-min"];
 
 /** What is open beside the conversation of session `id`. */
 export const readerOf = (s: Pick<State, "readers">, id: string | undefined): Reader | null => (id !== undefined && s.readers[id]) || null;
@@ -242,11 +257,13 @@ export interface State {
   frameWidth: number;
   tier: Tier;
   sidebar: SidebarMode;
+  /** A docked sidebar that gave way to two sessions side by side (room.ts) is called over the main area. */
+  sidebarCalled: boolean;
   /** Narrow tier: the rail is called over the page from the button at the top left. */
   railOpen: boolean;
   /** The sessions sidebar's search field is out (its icon was pressed, or ⌘F). */
   searchOpen: boolean;
-  /** Narrow tier: which of the two pages is showing (sessions module). */
+  /** Narrow tier: which of the two pages is showing (topics and sessions modules). */
   page: "list" | "detail";
   /** Narrow tier: where the list was scrolled when it gave way to the session page. */
   listOffset: number;
@@ -268,6 +285,15 @@ export interface State {
   /** Keyboard cursor: a row key from `navRows`. */
   cursor: string | null;
   detail: Detail;
+  topicPage: TopicPage;
+  /** By topic id, and `GRAPH`: a topic opened again is as it was left. */
+  topicViews: Readonly<Record<string, TopicView>>;
+  /** The drawer's width the user dragged to; null: half of the room. */
+  besideWidth: number | null;
+  /** Which of two sessions side by side the keyboard works on. */
+  besideFocus: boolean;
+  /** The topic renamed in place, by its id. */
+  renamingTopic: string | null;
   renaming: string | null;
   removals: Record<string, RemovalFailure | "pending">;
   /** Live sessions whose `session/close` is waiting on the hub or session list to confirm archiving. */
@@ -327,7 +353,26 @@ export interface Actions {
   setCursor(key: string | null): void;
   setExpanded(key: string, open: boolean): void;
   setArchiveOpen(open: boolean): void;
-  openSession(id: string, face?: "chat" | "terminal"): void;
+  openSession(id: string, face?: Face): void;
+  /** The topics page on that topic, `beside` in its drawer (its main session: the middle alone), else as it was left. */
+  openTopic(id: string, beside?: string, face?: Face): void;
+  /** The topics page on the relation graph. */
+  openGraph(): void;
+  /** Opens a session next to what the topics page shows. */
+  openBeside(id: string, face?: Face): void;
+  closeBeside(): void;
+  /** Where a notification leads: a topic's session on its topic, any other on the sessions page. */
+  openCalled(id: string, face?: Face): void;
+  /**
+   * Opens a session from the page on screen: one named in a conversation, resumed or forked there. On the topics page it
+   * stays there where it can: next to the main session of its own topic, or next to the graph.
+   */
+  openFrom(id: string, face?: Face): void;
+  /** The page a topic's next main session is started on. */
+  replaceMain(id: string): void;
+  focusPane(beside: boolean): void;
+  setBesideWidth(width: number | null): void;
+  renameTopic(id: string | null): void;
   /** Opens the session a letter or a creation row names (flows §10); Back comes back to this one, to `anchor`. */
   jump(to: string, anchor: Anchor | null): void;
   /** The conversation is back where it was read (or that place is no longer there). */
@@ -344,7 +389,7 @@ export interface Actions {
   /** Send in a session's composer (the prototype only records it). */
   send(id: string): void;
   /** Turns session `id`, on screen, to its conversation or its terminal. */
-  setFace(id: string, face: "chat" | "terminal"): void;
+  setFace(id: string, face: Face): void;
   /** A card answered: leaves a receipt, the session goes back to work (or waits, for a plan sent back). */
   answer(id: string, choice: string, receipt: string, next: Phase, values?: Record<string, unknown>): void;
   openReader(reader: Reader): void;
@@ -379,6 +424,8 @@ export type Fresh = Pick<
   | "query"
   | "cursor"
   | "detail"
+  | "topicPage"
+  | "topicViews"
   | "page"
   | "listOffset"
   | "renaming"

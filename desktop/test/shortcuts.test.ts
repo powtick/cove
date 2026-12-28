@@ -15,9 +15,11 @@ describe("shortcut table", () => {
     expect(accelerator("back")).toBe("CmdOrCtrl+[");
     expect(accelerator("forward")).toBe("CmdOrCtrl+]");
     expect(shortcutLabel("forward", { host: "browser", os: "mac" })).toBe("⌥→");
-    expect(accelerator("sessionsModule")).toBe("CmdOrCtrl+1");
-    expect(accelerator("tasksModule")).toBe("CmdOrCtrl+2");
-    expect(accelerator("devicesModule")).toBe("CmdOrCtrl+3");
+    expect(accelerator("topicsModule")).toBe("CmdOrCtrl+1");
+    expect(accelerator("sessionsModule")).toBe("CmdOrCtrl+2");
+    expect(accelerator("tasksModule")).toBe("CmdOrCtrl+4");
+    expect(accelerator("pluginsModule")).toBe("CmdOrCtrl+5");
+    expect(accelerator("devicesModule")).toBe("CmdOrCtrl+6");
     expect(accelerator("terminalFace")).toBe("CmdOrCtrl+Alt+2");
     expect(accelerator("interrupt")).toBe("CmdOrCtrl+.");
     expect(accelerator("files")).toBe("CmdOrCtrl+Alt+B");

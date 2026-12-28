@@ -1,3 +1,4 @@
+import { firstTopic } from "./panes";
 import { attentionOf, conversationsOf, currentDomain, type Dataset, type Lang, loadSnapshot, markSeen, mostUrgent, onlyDomain, type Snapshot, withConnection } from "./shared";
 import { ACCENTS, type ConnectionScenario, type Fresh, type State, WIDTHS, type Width } from "./state";
 
@@ -21,10 +22,10 @@ export function initial(): Pick<State, "host" | "width" | "theme" | "lang" | "ma
     marks: pick("marks", ["brand", "mono"], "brand"),
     popup: pick("popup", ["solid", "blur"], "blur"),
     accent: pick("accent", ACCENTS, "system"),
-    dataset: pick("data", ["demo", "worst", "empty"], "demo"),
+    dataset: pick("data", ["demo", "topics", "worst", "empty"], "demo"),
     first: q.get("first") === "1",
     connection: pick("conn", ["sample", "machine", "hub", "restart"], "sample"),
-    module: pick("module", ["sessions", "tasks", "plugins", "devices", "settings"], "sessions"),
+    module: pick("module", ["sessions", "topics", "tasks", "plugins", "devices", "settings"], "sessions"),
   };
 }
 
@@ -43,6 +44,8 @@ export function liveState(lang: Lang): Fresh {
     query: "",
     cursor: null,
     detail: { kind: "empty" },
+    topicPage: { kind: "none" },
+    topicViews: {},
     page: "list",
     listOffset: 0,
     renaming: null,
@@ -81,6 +84,7 @@ function limitDomains(snap: Snapshot, count: number | null): Snapshot {
     worktrees: snap.worktrees.filter((w) => keepMachines.has(w.machine)),
     sessions: snap.sessions.filter((s) => keepMachines.has(s.machine)),
     archived: snap.archived.filter((s) => keepMachines.has(s.machine)),
+    ...(snap.topics ? { topics: snap.topics.filter((topic) => keepDomains.has(topic.domain)) } : {}),
   };
 }
 
@@ -129,6 +133,8 @@ export function freshState(dataset: Dataset, lang: Lang, connection: ConnectionS
     query: "",
     cursor: top ? `s:${top.id}` : null,
     detail: top ? { kind: "session", id: top.id, face: "chat" } : { kind: "empty" },
+    topicPage: firstTopic(snap, null, null),
+    topicViews: {},
     page: "list",
     listOffset: 0,
     renaming: null,

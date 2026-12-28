@@ -175,7 +175,7 @@ function PreviewMark({ kind }: { kind: "rewind" | "fork" }) {
 function ForkedFrom({ id }: { id: string }) {
   const t = useT();
   const from = useStore((s) => s.snap.sessions.find((x) => x.id === id) ?? s.snap.archived.find((x) => x.id === id));
-  const open = useStore((s) => s.openSession);
+  const open = useStore((s) => s.openFrom);
   if (!from) return null;
   const [before, after] = t("history.forked", { title: "\u0000" }).split("\u0000");
   return (
@@ -336,7 +336,7 @@ function OpLine({ op }: { op: { session: string; at: string; what: string } }) {
   const t = useT();
   const zone = useStore((s) => s.snap.time_zone);
   const from = useStore((s) => s.snap.sessions.find((x) => x.id === op.session) ?? s.snap.archived.find((x) => x.id === op.session));
-  const open = useStore((s) => s.openSession);
+  const open = useStore((s) => s.openFrom);
   const [before, after] = t("ops.by", { session: "\u0000", what: op.what }).split("\u0000");
   return (
     <div data-op="" className="flex items-start gap-tight text-caption text-text3">

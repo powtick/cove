@@ -104,13 +104,22 @@ describe("presence (push.md “By presence”, api.md §3.8)", () => {
 });
 
 describe("what the person is looking at", () => {
-  const on = { module: "sessions", tier: "wide", page: "list", detail: { kind: "session", id: "h·s1", face: "chat" } } as const;
+  const topic = { id: "h·t", domain: "h", name: "Topic", main: "h·s1", open: 2, closed: 0, version: 1 };
+  const snap = { now: "", time_zone: "UTC", domains: [], machines: [], worktrees: [], sessions: [], archived: [], topics: [topic] };
+  const on = { module: "sessions", tier: "wide", page: "list", detail: { kind: "session", id: "h·s1", face: "chat" }, snap, topicPage: { kind: "none" }, topicViews: {}, besideFocus: false } as const;
   const here = { focused: true, idle_ms: 0 };
 
   test("the session on screen in the focused window, while the person is at the computer", () => {
     expect(lookingAt(on, here, "h·s1")).toBe(true);
     expect(lookingAt({ ...on, detail: { ...on.detail, face: "terminal" } }, here, "h·s1")).toBe(true);
     expect(lookingAt(on, here, "h·s2")).toBe(false);
+  });
+
+  test("both sessions of the topics page: the main one and the one next to it", () => {
+    const topics = { ...on, module: "topics", topicPage: { kind: "topic", id: topic.id }, topicViews: { [topic.id]: { face: "chat", beside: { id: "h·s2", face: "chat" } } } } as const;
+    expect(lookingAt(topics, here, "h·s1")).toBe(true);
+    expect(lookingAt(topics, here, "h·s2")).toBe(true);
+    expect(lookingAt({ ...topics, topicViews: {} }, here, "h·s2")).toBe(false);
   });
 
   test("nothing when the window is not focused, the person is away, or the session is not on screen", () => {

@@ -339,9 +339,9 @@ async def desktop(browser, base: str, ok) -> None:
     async def answer(name):
         await button(name, "[data-confirm]")
 
-    # D83 “Devices” on the icon rail sits below scheduled tasks: ⌘3 switches there; no sidebar and no collapse-sidebar button, ⌘\ does nothing; it carries a red dot when a device in any joined domain errors
+    # D83 “Devices” on the icon rail sits last: ⌘6 switches there; no sidebar and no collapse-sidebar button, ⌘\ does nothing; it carries a red dot when a device in any joined domain errors
     await fresh()
-    await pg.keyboard.press("Meta+Digit3")
+    await pg.keyboard.press("Meta+Digit6")
     await settled(pg)
     both = await pg.evaluate(RAIL)
     await pg.keyboard.press("Meta+Backslash")
@@ -350,7 +350,7 @@ async def desktop(browser, base: str, ok) -> None:
     await fresh("module=devices&domains=1")
     studio = await pg.evaluate(RAIL)
     ok(
-        "D83 “Devices” on the icon rail: ⌘3 enters the devices module, no sidebar and no collapse-sidebar button, ⌘\\ does nothing; with 实验室 joined (backup failed, disk full) it has a red dot read “Devices error”, with only 工坊 no dot",
+        "D83 “Devices” on the icon rail: ⌘6 enters the devices module, no sidebar and no collapse-sidebar button, ⌘\\ does nothing; with 实验室 joined (backup failed, disk full) it has a red dot read “Devices error”, with only 工坊 no dot",
         both["module"] == "devices" and both["current"] == "page" and both["navs"] == [] and not both["fold"]
         and both["dot"] == "error" and "设备出错" in (both["label"] or "")
         and folded[0] == "docked" and folded[1]["navs"] == []

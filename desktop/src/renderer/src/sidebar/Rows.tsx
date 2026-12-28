@@ -187,7 +187,7 @@ function openRowMenu(e: MouseEvent<HTMLButtonElement>) {
 }
 
 /** A row's hover buttons (components §1): “…”, the same menu as a right click, and “New Session” there (§11). */
-function HoverActions({ onNew }: { onNew?: (() => void) | undefined }) {
+export function HoverActions({ onNew }: { onNew?: (() => void) | undefined }) {
   const t = useT();
   const button = "flex size-hit shrink-0 items-center justify-center rounded-item text-text3 outline-none hover:text-text";
   return (
@@ -424,7 +424,7 @@ export function ArchivedRow({ row, st }: { row: RowOf<"archived">; st: RowState 
 }
 
 /** In-place rename: Enter keeps, Esc drops, leaving the field keeps. */
-function RenameField({ id, title }: { id: string; title: string }) {
+export function RenameField({ id, title }: { id: string; title: string }) {
   const t = useT();
   const ref = useRef<HTMLInputElement>(null);
   const commit = useStore((s) => s.commitRename);
@@ -433,7 +433,8 @@ function RenameField({ id, title }: { id: string; title: string }) {
     ref.current?.focus();
     ref.current?.select();
   }, []);
-  const backToList = () => document.getElementById("session-tree")?.focus();
+  // Back to where it was renamed: the session list, or the row in a topic's tree.
+  const backToList = () => (document.getElementById("session-tree") ?? document.querySelector<HTMLElement>(`[data-session="${CSS.escape(id)}"] [data-row]`))?.focus();
   return (
     <input
       ref={ref}

@@ -10,7 +10,7 @@ from desktop_error_place import LIVE_INIT
 from harness import still
 
 SEED = """async (items) => {
-  const { live, feed } = await import('/src/data/live.ts');
+  const { live, feeds } = await import('/src/data/live.ts');
   const { useStore } = await import('/src/store.ts');
   if (!live.store.getState().domains['h-err']) await live.refresh();
   const ts = '2026-12-18T10:00:00Z';
@@ -41,6 +41,7 @@ SEED = """async (items) => {
     },
   });
   useStore.getState().openSession('h-err/s-pg');
+  const feed = feeds.of('h-err/s-pg');
   const src = { decoder: 'codex', decoder_version: '0.177.4', channel: 'transcript' };
   const item = (id, pos, body, actor = 'agent') => ({ id, turn: 't-1', pos, rev: 1, actor: { kind: actor }, created_at: ts, final: true, fallback: '', body, source: src });
   const tool = (id, pos, title, kind, status, extra = {}) => item(id, pos, { type: 'tool_call', call_id: id, name: kind, title, kind, status, input: {}, ...extra }, 'tool');

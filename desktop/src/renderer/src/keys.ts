@@ -14,6 +14,7 @@ import { activeJump } from "./opening";
 import { currentPane } from "./panes";
 import { currentPlatform } from "./platform";
 import { usePluginPages } from "./plugins/store";
+import { hasBeside, sidebarOf } from "./room";
 import { attentionOf, hasChat, type Session } from "./shared";
 import { type Command, commandOf } from "./shortcuts";
 import { SEARCH_ID } from "./sidebar/SearchRow";
@@ -54,7 +55,7 @@ function search(s: Store): boolean {
   if (s.module !== "sessions") s.setModule("sessions");
   // Over to the list, not Back: the session on screen stays, so does the way back from it.
   if (s.tier === "narrow" && s.page === "detail") s.showList();
-  if (s.tier !== "narrow" && s.sidebar === "rail") s.expandSidebar();
+  if (s.tier !== "narrow" && sidebarOf(s) === "rail") s.expandSidebar();
   s.setSearchOpen(true);
   focusSoon(SEARCH_ID);
   return true;
@@ -157,6 +158,11 @@ const COMMANDS: Record<Command, (s: Store) => boolean> = {
     s.toggleSidebar();
     return true;
   },
+  topicsModule: (s) => {
+    if (!moduleOn("topics")) return false;
+    s.setModule("topics");
+    return true;
+  },
   sessionsModule: (s) => {
     s.setModule("sessions");
     return true;
@@ -194,7 +200,7 @@ function run(command: Command): boolean {
 /** Esc outside a text box: the overlay sidebar goes away first, then the rail, then it is a Back (the device drawer's layers among them). */
 function onEscape(): boolean {
   const s = useStore.getState();
-  if (s.tier === "medium" && s.sidebar === "overlay") {
+  if (sidebarOf(s) === "overlay") {
     s.setSidebar("rail");
     return true;
   }
@@ -202,7 +208,7 @@ function onEscape(): boolean {
     s.setRailOpen(false);
     return true;
   }
-  if (s.module === "settings" || !hasSidebar(s.module) || (s.tier === "narrow" && s.page === "detail")) return run("back");
+  if (s.module === "settings" || !hasSidebar(s.module) || hasBeside(s) || (s.tier === "narrow" && s.page === "detail")) return run("back");
   return false;
 }
 

@@ -4,7 +4,7 @@
 // transaction: a cache is never ahead of or behind its own cursor. Writes are gathered for a moment.
 
 import { type Cursor, CursorSchema } from "@agent-bridge/protocol";
-import { CoveSessionSchema, CoveTaskSchema, CoveWorkspaceSchema, DeviceSchema, DomainSchema, HelloResultSchema } from "@cove/backend/ops";
+import { CoveSessionSchema, CoveTaskSchema, CoveWorkspaceSchema, DeviceSchema, DomainSchema, HelloResultSchema, SessionTopicSchema } from "@cove/backend/ops";
 import * as z from "zod";
 import { runDetached } from "../../../shared/detached";
 import type { Hello } from "./link";
@@ -36,7 +36,10 @@ export interface CacheBackend {
 }
 
 /** The key and value of each item of a topic as the backend stores them. */
-export const TOPIC_FIELD = { sessions: "sessions", devices: "devices", worktrees: "workspaces", tasks: "tasks", domain: "domain" } as const satisfies Record<CachedTopic, keyof DomainData>;
+export const TOPIC_FIELD = { sessions: "sessions", devices: "devices", worktrees: "workspaces", tasks: "tasks", session_topics: "topics", domain: "domain" } as const satisfies Record<
+  CachedTopic,
+  keyof DomainData
+>;
 
 /** The items of `topic` in `data`, by key (the domain is one item under its own name). */
 export function itemsOf(data: DomainData, topic: CachedTopic): Readonly<Record<string, unknown>> {
@@ -57,6 +60,7 @@ const StoredSchema = z.object({
     devices: z.record(z.string(), DeviceSchema).default({}),
     worktrees: z.record(z.string(), CoveWorkspaceSchema).default({}),
     tasks: z.record(z.string(), CoveTaskSchema).default({}),
+    session_topics: z.record(z.string(), SessionTopicSchema).default({}),
     domain: z.object({ domain: DomainSchema.optional() }).default({}),
   }),
   cursors: z.partialRecord(z.enum(CACHED), CursorSchema),
@@ -79,6 +83,7 @@ export function cachedOf(stored: Stored): Cached | null {
       devices: items.devices,
       workspaces: items.worktrees,
       tasks: items.tasks,
+      topics: items.session_topics,
       domain: items.domain.domain,
       cursors: kept,
     },

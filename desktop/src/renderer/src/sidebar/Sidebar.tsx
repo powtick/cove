@@ -9,6 +9,7 @@ import { useRows } from "../rows";
 import { SettingsNav } from "../settings/SettingsPage";
 import { SIZE, scopeOf } from "../shared";
 import { useStore } from "../store";
+import { TopicsSidebar } from "../topics/TopicsSidebar";
 import { Icon } from "../ui/Icon";
 import { IconButton } from "../ui/IconButton";
 import { ResizeHandle } from "../ui/ResizeHandle";
@@ -17,7 +18,8 @@ import { SessionTree, TREE_ID } from "./SessionTree";
 import { SidebarHead, type SidebarVariant } from "./SidebarHead";
 
 /**
- * The sidebar, beside the icon rail (feedback 6); its content follows the module: the sessions (search, New
+ * The sidebar, beside the icon rail (feedback 6); its content follows the module: the topics with who sent out whom
+ * in the one on screen (topics §2), the sessions (search, New
  * Session, the list, “Archive N”) or the settings groups.
  * docked: beside the main area (240 by default, draggable 200–320); overlay: called over the main area
  * at medium width; page: the whole window in the one-column layout. Docked and overlay start under the
@@ -30,7 +32,7 @@ export function Sidebar({ variant }: { variant: SidebarVariant }) {
   const sidebarWidth = useStore((s) => s.sidebarWidth);
   const width = variant === "page" ? "w-full" : tier === "medium" ? "w-sidebar-narrow" : "";
   const resizable = variant === "docked" && tier === "wide";
-  const label = module === "sessions" ? t("sidebar.sessions") : t("settings.title");
+  const label = module === "sessions" ? t("sidebar.sessions") : t(module === "topics" ? "nav.topics" : "settings.title");
 
   useEffect(() => {
     if (variant === "overlay" && module === "sessions") document.getElementById(TREE_ID)?.focus({ preventScroll: true });
@@ -39,6 +41,7 @@ export function Sidebar({ variant }: { variant: SidebarVariant }) {
   return (
     <nav aria-label={label} style={resizable ? { width: sidebarWidth } : undefined} className={`side-panel sidebar-panel relative flex h-full min-h-0 shrink-0 flex-col ${width}`}>
       {variant !== "page" && <div className="drag h-bar shrink-0" />}
+      {module === "topics" && <TopicsSidebar variant={variant} />}
       {module === "sessions" && <SessionsSidebar variant={variant} />}
       {module === "settings" && <SettingsNav variant={variant} />}
       {resizable && <SidebarEdge />}

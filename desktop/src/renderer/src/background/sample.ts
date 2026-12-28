@@ -49,7 +49,7 @@ export function openBanner() {
   if (!state?.banner) return;
   const { work, banner } = state;
   useSource.setState({ banner: null });
-  useStore.getState().openSession(work.session);
+  useStore.getState().openCalled(work.session);
   const entry = banner.item && work.byId.get(banner.item);
   if (!entry) return;
   if (entry.group === "agent") showAgent(work.session, entry.id);

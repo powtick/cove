@@ -11,6 +11,7 @@ import { isShown } from "../panes";
 import {
   asSent,
   attentionOf,
+  countedTopics,
   createSession,
   INTERRUPT_RESULTS,
   type InterruptResult,
@@ -244,16 +245,23 @@ export const useExtras = create<ExtrasState>()((set, get) => ({
       return;
     }
     // A fork: a new session at the same place with the turns up to here; this one stays as it is.
-    const taken = new Set([...main.snap.sessions, ...main.snap.archived].map((x) => x.id));
-    let n = taken.size + 1;
-    while (taken.has(`n${n}`)) n += 1;
-    const id = `n${n}`;
-    const created = createSession(main.snap, { id, machine: session.machine, repo: session.repo, branch: session.branch, agent: session.agent, title: session.title });
-    useStore.setState({ snap: markSeen(setPhase(created, id, "stopped"), id) });
+    const { id, snap } = forked(main.snap, session);
+    useStore.setState({ snap });
     set((s) => ({ preview: null, forks: { ...s.forks, [id]: { from: p.id, turn: p.turn } } }));
-    useStore.getState().openSession(id);
+    useStore.getState().openFrom(id);
   },
 }));
+
+/** The sample with a new session at the same place as `session`, seen and idle, in its topic when it is in one. */
+function forked(from: Snapshot, session: Session): { id: string; snap: Snapshot } {
+  const taken = new Set([...from.sessions, ...from.archived].map((x) => x.id));
+  let n = taken.size + 1;
+  while (taken.has(`n${n}`)) n += 1;
+  const id = `n${n}`;
+  const { machine, repo, branch, agent, title, topic } = session;
+  const created = createSession(from, { id, machine, repo, branch, agent, title, ...(topic ? { topic } : {}) });
+  return { id, snap: countedTopics(markSeen(setPhase(created, id, "stopped"), id)) };
+}
 
 /** Interrupts the sample's running turn once; the sample's hub answers after a moment, or never (`hold`). */
 function interruptSample(id: string): void {

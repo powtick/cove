@@ -11,7 +11,7 @@ import { type ModelPick, menuItem, modelConfig, stampedModel } from "../data/mod
 import { useSessionFeed } from "../data/page";
 import { unscoped } from "../data/view";
 import { useT } from "../i18n";
-import { relativeTime, restoreNeeds, type Session } from "../shared";
+import { relativeTime, restoreNeeds, type Session, topicOfSession } from "../shared";
 import { useStore } from "../store";
 import { Button, Select } from "../ui/Form";
 import { Icon } from "../ui/Icon";
@@ -53,6 +53,11 @@ export function ClosedSessionBar({ session }: { session: Session }) {
   const { canResume, selection, picker } = useReplacement(session, serviceRemoved, deviceOffline || restoring);
 
   const previewOptions = [...(main ? [main] : []), session.branch];
+  // The main session of a topic can be replaced instead: the topic goes on with another.
+  const led = useStore((s) => {
+    const topic = topicOfSession(s.snap, session.id);
+    return topic?.main === session.id ? topic.id : undefined;
+  });
   const [previewPlace, setPreviewPlace] = useState(previewOptions[0] ?? session.branch);
   const [hubLocation, setHubLocation] = useState<"main" | "new_branch">("main");
 
@@ -101,6 +106,7 @@ export function ClosedSessionBar({ session }: { session: Session }) {
         </>
       )}
       <span className="flex-1" />
+      {led && <Button onClick={() => useStore.getState().replaceMain(led)}>{t("topics.replace")}</Button>}
       <Button disabled={deviceOffline || restoring || !canResume || !!previewState?.loading || previewState?.error === "already_live"} onClick={onRestore}>
         {t("detail.resumeSession")}
       </Button>

@@ -1,5 +1,6 @@
 import { panesOf } from "../panes";
-import { canDock, readerOf } from "../state";
+import { docksIn } from "../room";
+import { readerOf } from "../state";
 import { type Reader, useStore } from "../store";
 import { type Panel, panelOf, setPanel } from "./panels";
 
@@ -32,7 +33,7 @@ function enlargedNow(): { id: string; files: Panel | undefined } | null {
   for (const { id, face } of panesOf(s)) {
     const panel = panelOf(id);
     const files = panel?.open && s.snap.sessions.some((x) => x.id === id) ? panel : undefined;
-    if (enlargedOf(canDock(s), files, face === "chat" ? readerOf(s, id) : null)) return { id, files };
+    if (enlargedOf(docksIn(s), files, face === "chat" ? readerOf(s, id) : null)) return { id, files };
   }
   return null;
 }

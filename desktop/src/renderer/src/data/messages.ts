@@ -43,6 +43,8 @@ const ERROR_KEYS: Readonly<Record<string, string>> = {
   branch_exists: "errors.branchExists",
   busy: "errors.busy",
   conflict: "errors.conflict",
+  topic_replaced: "topics.replaced",
+  topic_replaced_kept: "topics.replacedKept",
   connection_lost: "errors.connection",
   delivery_unconfirmed: "sendFailure.unconfirmed",
   delivery_unknown: "sendFailure.unconfirmed",

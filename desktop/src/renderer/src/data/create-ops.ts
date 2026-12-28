@@ -4,11 +4,11 @@
 // (`worktree_created_session_failed`), and `result_unknown` reconciliation.
 
 import type { InputPart } from "@agent-bridge/protocol";
-import { type CoveWorkspace, type OpParams, type OpResult, type Worktree, WorktreeSchema } from "@cove/backend/ops";
+import { type CoveWorkspace, type OpParams, type OpResult, type SessionTopic, type Worktree, WorktreeSchema } from "@cove/backend/ops";
 import { isWindowsPlatform, joinPathFor, parentPathFor, samePathFor, type Target } from "../shared";
 import { call, PAGE_LIMIT } from "./cove";
 import type { HubDataRuntime } from "./hub";
-import { CoveError } from "./link";
+import { CoveError, type DomainLink } from "./link";
 import type { IdGenerator } from "./session-actions";
 import { branchName, projectName, scoped, targetOfWorkspace } from "./view";
 
@@ -184,36 +184,47 @@ export interface CreateSessionInput {
   readonly firstParts?: readonly InputPart[];
   readonly requestId?: string;
   readonly ids?: IdGenerator;
+  /** Opened for a topic: a new one by that name, or as the main session of one in place of `replaces` (the hub's own ids). */
+  readonly topic?: { readonly name: string } | { readonly id: string; readonly replaces: string };
 }
 
 export type CreateSessionOutcome =
-  | { readonly ok: true; readonly scopedId: string; readonly face: "chat" | "terminal"; readonly result: CreateSessionResult; readonly requestId: string }
+  | { readonly ok: true; readonly scopedId: string; readonly face: "chat" | "terminal"; readonly result: CreateSessionResult; readonly requestId: string; readonly topic?: string }
   | { readonly ok: false; readonly kind: "worktree_created"; readonly worktree: Worktree }
   | { readonly ok: false; readonly kind: "failed"; readonly error: unknown; readonly requestId: string };
 
-/** Calls `_cove/session/create` directly on `runtime`; testable in process against MockHub. */
+/** `session/create`, or what opens a session for a topic: the same with what the topic becomes. */
+async function open(link: DomainLink, params: OpParams<"session/create">, topic: CreateSessionInput["topic"]): Promise<CreateSessionResult & { topic?: SessionTopic }> {
+  if (topic === undefined) return call(link, "session/create", params);
+  if ("name" in topic) return call(link, "topic/start", { ...params, topic_name: topic.name });
+  return call(link, "topic/replace", { ...params, topic: topic.id, replaces: topic.replaces });
+}
+
+function createParams(input: CreateSessionInput, requestId: string, ids: IdGenerator): OpParams<"session/create"> {
+  const config = Object.entries(input.config ?? {}).filter(([, v]) => v !== "");
+  return {
+    request_id: requestId,
+    device: input.device,
+    agent: input.agent,
+    ...(input.form ? { form: input.form } : {}),
+    place: input.place,
+    ...(input.service ? { service: input.service } : {}),
+    ...(config.length > 0 ? { config: Object.fromEntries(config) } : {}),
+    ...(input.firstParts && input.firstParts.length > 0 ? { first_input: { input_id: input.firstInputId ?? ids.next(), parts: [...input.firstParts] } } : {}),
+  };
+}
+
+/** Opens a session directly on `runtime`; testable in process against MockHub. */
 export async function createSessionOp(runtime: HubDataRuntime, input: CreateSessionInput): Promise<CreateSessionOutcome> {
   const link = runtime.link(input.hubId);
   if (!link?.ready) return { ok: false, kind: "failed", error: new CoveError("not_connected"), requestId: input.requestId ?? "" };
   const ids = input.ids ?? DEFAULT_IDS;
   const requestId = input.requestId ?? ids.next();
-  const firstInput = input.firstParts && input.firstParts.length > 0 ? { input_id: input.firstInputId ?? ids.next(), parts: [...input.firstParts] } : undefined;
-  const configEntries = input.config ? Object.entries(input.config).filter(([, v]) => v !== "") : [];
   try {
-    const result = await link.launches.run(requestId, undefined, () =>
-      call(link, "session/create", {
-        request_id: requestId,
-        device: input.device,
-        agent: input.agent,
-        ...(input.form ? { form: input.form } : {}),
-        place: input.place,
-        ...(input.service ? { service: input.service } : {}),
-        ...(configEntries.length > 0 ? { config: Object.fromEntries(configEntries) } : {}),
-        ...(firstInput ? { first_input: firstInput } : {}),
-      }),
-    );
+    const params = createParams(input, requestId, ids);
+    const { topic, ...result } = await link.launches.run(requestId, undefined, () => open(link, params, input.topic));
     const face = input.form === "terminal" ? "terminal" : "chat";
-    return { ok: true, scopedId: scoped(input.hubId, result.session.id), face, result, requestId };
+    return { ok: true, scopedId: scoped(input.hubId, result.session.id), face, result, requestId, ...(topic ? { topic: scoped(input.hubId, topic.id) } : {}) };
   } catch (error) {
     if (error instanceof CoveError && error.name === "worktree_created_session_failed") {
       const parsed = WorktreeSchema.safeParse(error.data.worktree);

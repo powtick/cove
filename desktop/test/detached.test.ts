@@ -13,12 +13,12 @@ describe("detached tasks", () => {
   });
 
   test("with no sink of its own the failure is kept, and a missing promise is no failure", async () => {
-    const before = detachedFailures().length;
     const failed = Promise.reject(new TypeError("no clipboard"));
-    runDetached("copy", failed);
-    runDetached("copy", undefined);
+    runDetached("detached-probe", failed);
+    runDetached("detached-probe", undefined);
     await failed.catch(() => undefined);
     await Promise.resolve();
-    expect(detachedFailures().slice(before)).toEqual([{ task: "copy", error: "TypeError: no clipboard" }]);
+    // The list is capped and shared with what other tests in this process left.
+    expect(detachedFailures().filter(({ task }) => task === "detached-probe")).toEqual([{ task: "detached-probe", error: "TypeError: no clipboard" }]);
   });
 });

@@ -6,15 +6,16 @@ import { runDetached } from "../../../shared/detached";
 import { recordWriteFailure } from "../data/actions";
 import { uploadAttachmentsOnHub } from "../data/attachments-web";
 import { type LaunchPicks, pick, picksAt } from "../data/config-pills";
-import { branchesOp, type CreatePlace, firstInputOf, hubFolders, placeFor, workspaceFor } from "../data/create-ops";
+import { branchesOp, type CreatePlace, type CreateSessionInput, firstInputOf, hubFolders, placeFor, workspaceFor } from "../data/create-ops";
 import { createSessionOnHub } from "../data/create-web";
 import type { HubDataRuntime } from "../data/hub";
 import { NO_LAUNCH } from "../data/launch";
 import { useOpsState } from "../data/ops-state";
 import { type Outgoing, outgoingTurn, rememberFirst } from "../data/outbox";
 import { branchName, unscoped } from "../data/view";
-import { type Agent, hasChat, hasModel, type Project } from "../shared";
+import { type Agent, hasChat, hasModel, type Project, type Topic } from "../shared";
 import type { NewFrom } from "../state";
+import { useHandover } from "../topics/handover";
 import { ModelPicker } from "./Choices";
 import { type Picked, putBack } from "./drafts";
 import { NewSessionBody, useNewSession } from "./NewSessionBody";
@@ -31,8 +32,8 @@ import { useLaunch } from "./use-launch";
 
 const NO_WORKSPACES: Readonly<Record<string, CoveWorkspace>> = {};
 
-export function HubNewSession({ runtime, from, domain }: { runtime: HubDataRuntime; from: NewFrom | null; domain: string | null }) {
-  const page = useNewSession(from, domain);
+export function HubNewSession({ runtime, from, domain, replacing }: { runtime: HubDataRuntime; from: NewFrom | null; domain: string | null; replacing: Topic | undefined }) {
+  const page = useNewSession(from, domain, useHandover(replacing));
   const { target, agent, draftKey } = page;
   const at = unscoped(target.machine);
   const hubId = at?.hub ?? domain ?? "";
@@ -89,6 +90,7 @@ export function HubNewSession({ runtime, from, domain }: { runtime: HubDataRunti
         config: launch.values,
         text,
         files,
+        topic: replacing && { id: unscoped(replacing.id)?.id ?? "", replaces: unscoped(replacing.main)?.id ?? "" },
         onMade: () => madeWith(sent.agent),
         initial,
         // The worktree was made and is kept (something was done in it): the target is that worktree now.
@@ -120,13 +122,14 @@ export function HubNewSession({ runtime, from, domain }: { runtime: HubDataRunti
       submitted={first && (busy || opening) ? outgoingTurn(first) : undefined}
       busy={busy || opening || place === null || waiting}
       boxKey={boxKey}
+      chatOnly={replacing !== undefined}
       onSend={send}
     />
   );
 }
 
 /** The page's launch settings: permission picks belong to one device and agent, the model picked is this agent's from then on. */
-function usePageLaunch(runtime: HubDataRuntime, machine: string, agent: Agent) {
+export function usePageLaunch(runtime: HubDataRuntime, machine: string, agent: Agent) {
   const key = `${machine}\n${agentIdOf(agent)}`;
   const [picked, setPicked] = useState<LaunchPicks>({ key, values: {} });
   const at = picksAt(picked, key);
@@ -168,6 +171,7 @@ async function makeSession(params: {
   service: string | null;
   text: string;
   files: Picked[];
+  topic: CreateSessionInput["topic"];
   onMade: () => void;
   initial: Outgoing | undefined;
   requestId: string;
@@ -189,6 +193,7 @@ async function makeSession(params: {
         ...(chat ? { service: params.service, config: params.config } : { form: "terminal" as const }),
         place: params.place,
         ...first,
+        ...(params.topic ? { topic: params.topic } : {}),
       },
       (created) => {
         if (params.initial && first) rememberFirst(created.scopedId, { ...params.initial, parts: first.firstParts }, created.result.first_input, Date.now);

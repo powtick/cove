@@ -9,6 +9,8 @@ import settingsEn from "@design/fixtures/settings.en.json";
 import settingsZh from "@design/fixtures/settings.json";
 import tasksEn from "@design/fixtures/tasks.en.json";
 import tasksZh from "@design/fixtures/tasks.json";
+import topicsEn from "@design/fixtures/topics.en.json";
+import topics from "@design/fixtures/topics.json";
 import worstEn from "@design/fixtures/worst.en.json";
 import worst from "@design/fixtures/worst.json";
 import tokens from "@design/tokens/tokens.json";
@@ -160,11 +162,14 @@ export {
 } from "@design/fixtures/schedule.js";
 export * from "@design/fixtures/targets.js";
 export { completePart, isLong, type Part, partLines, preview, sampleStep, toolDetail } from "@design/fixtures/tools.js";
+export { countedTopics, dispatchTree, isOver, outsideTopics, type Topic, type TopicNode, takenAlong, topicCandidates, topicOf, topicOfSession, topicState } from "@design/fixtures/topics.js";
 export { aroundSlot, clockTime, duration, errorSentence, fill, type Lang, makeT, relativeTime, runTimer, type Translate, toolTime, workingText } from "@design/strings/format.js";
 export { AGENT_LOGOS, type Agent, HARDWARE_MARKS, LOGO, LOGO_STROKE, PLATFORM_LOGOS, type Platform } from "@design/tokens/marks.js";
 export { modelCheck, readConfig } from "../../shared/model-forms";
 
-export type Dataset = "demo" | "worst" | "empty";
+export type Dataset = "demo" | "topics" | "worst" | "empty";
+/** The settings, tasks and plugins of a sample: the topics are laid over the demo's. */
+const baseOf = (dataset: Dataset) => (dataset === "topics" ? "demo" : dataset);
 export type Theme = "dark" | "light";
 export type MarkStyle = "mono" | "brand";
 
@@ -172,20 +177,24 @@ import type { Snapshot } from "@design/fixtures/attention.js";
 import type { DeviceData } from "@design/fixtures/devices.js";
 import type { FilesData } from "@design/fixtures/files.js";
 import type { Task } from "@design/fixtures/schedule.js";
+import { type SampleTopics, withSampleTopics } from "@design/fixtures/topics.js";
 import type { Lang } from "@design/strings/format.js";
 
-const DATA: Record<Dataset, Record<Lang, unknown>> = {
+const TOPICS = { zh: topics, en: topicsEn } as Record<Lang, SampleTopics>;
+
+const DATA: Record<ReturnType<typeof baseOf>, Record<Lang, unknown>> = {
   demo: { zh: sample, en: sampleEn },
   worst: { zh: worst, en: worstEn },
   empty: { zh: empty, en: emptyEn },
 };
 
 export function loadSnapshot(dataset: Dataset, lang: Lang): Snapshot {
-  return structuredClone(DATA[dataset][lang]) as Snapshot;
+  const snap = structuredClone(DATA[baseOf(dataset)][lang]) as Snapshot;
+  return dataset === "topics" ? withSampleTopics(snap, structuredClone(TOPICS[lang])) : snap;
 }
 
 export function loadTasks(dataset: Dataset, lang: Lang): Task[] {
-  return structuredClone((lang === "zh" ? tasksZh : tasksEn)[dataset]) as Task[];
+  return structuredClone((lang === "zh" ? tasksZh : tasksEn)[baseOf(dataset)]) as Task[];
 }
 
 /** The file panel's sample disk (design/fixtures/files.json), the same in both languages: it is code. */
@@ -210,7 +219,7 @@ export function deviceData(data: unknown): DeviceData {
 }
 
 export function loadSettings(dataset: Dataset, lang: Lang): SettingsData {
-  return structuredClone((lang === "zh" ? settingsZh : settingsEn)[dataset]) as SettingsData;
+  return structuredClone((lang === "zh" ? settingsZh : settingsEn)[baseOf(dataset)]) as SettingsData;
 }
 
 export const STRINGS = { zh: strings.zh, en: strings.en };

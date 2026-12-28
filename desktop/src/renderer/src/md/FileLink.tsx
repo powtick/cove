@@ -1,6 +1,7 @@
 import { createContext, type ReactNode, useContext, useState } from "react";
 import { runDetached } from "../../../shared/detached";
 import { problemOf } from "../detail/connection";
+import { PageSession } from "../detail/page-session";
 import { followLink } from "../files/links";
 import type { FileOpenProblem } from "../files/panels";
 import { useT } from "../i18n";
@@ -24,28 +25,24 @@ export interface FileLinks {
 
 export const LinksContext = createContext<FileLinks | null>(null);
 
-/** The active session's device platform, or undefined when no session is open. */
+/** The platform of the device the page's session runs on, or undefined outside a session's page. */
 export function useSessionPlatform(): string | undefined {
+  const id = useContext(PageSession);
   return useStore((s) => {
-    const detail = s.detail;
-    if (detail.kind !== "session") return undefined;
-    const session = s.snap.sessions.find((x) => x.id === detail.id) ?? s.snap.archived.find((x) => x.id === detail.id);
+    const session = id === null ? undefined : (s.snap.sessions.find((x) => x.id === id) ?? s.snap.archived.find((x) => x.id === id));
     return session ? s.snap.machines.find((m) => m.id === session.machine)?.platform : undefined;
   });
 }
 
 function useConversationLinks(prose: boolean): FileLinks {
+  const id = useContext(PageSession);
   const available = useStore((s) => {
-    const detail = s.detail;
-    const session = detail.kind === "session" && s.snap.sessions.find((x) => x.id === detail.id);
+    const session = id !== null && s.snap.sessions.find((x) => x.id === id);
     return !!session && problemOf(s.snap, session.machine) === null;
   });
   return {
     available,
-    open: async (link) => {
-      const { detail } = useStore.getState();
-      return detail.kind === "session" ? await followLink(detail.id, link, undefined, prose) : "detail.fileUnavailable";
-    },
+    open: async (link) => (id === null ? "detail.fileUnavailable" : await followLink(id, link, undefined, prose)),
   };
 }
 

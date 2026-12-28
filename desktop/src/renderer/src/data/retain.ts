@@ -2,8 +2,9 @@
 // reconnecting, or whose session list has not been read (or caught up) on the current link, cannot say yet —
 // that is "not back", not "gone" — so the page stays as it was. Only a live list without the session closes it.
 
-import { groupRowKey, type Snapshot } from "../shared";
-import { type Detail, type State, withoutReader } from "../state";
+import { withoutPanes } from "../panes";
+import { groupRowKey, type Snapshot, topicOf } from "../shared";
+import { type Detail, type State, type TopicPage, withoutReader } from "../state";
 import type { HubData } from "./hub";
 import { scoped, unscoped } from "./view";
 
@@ -31,6 +32,24 @@ export function nextDetail(detail: Detail, hub: HubData, snap: Snapshot): Detail
   if (detail.kind !== "session" || stillThere(hub, snap, detail.id)) return undefined;
   return { kind: "empty" };
 }
+
+/** Whether a topic is still known: its hub, once its list is read on this link, has it. */
+function topicThere(hub: HubData, snap: Snapshot, id: string): boolean {
+  if (topicOf(snap, id)) return true;
+  const entry = hub.domains[unscoped(id)?.hub ?? ""];
+  return entry !== undefined && entry.state.kind !== "signed_out" && entry.synced.session_topics !== "live";
+}
+
+/** The topics page after this snapshot: another topic when its own is gone, and nothing in a drawer that was closed or is gone. */
+export function nextTopics(state: Pick<State, "topicPage" | "topicViews">, hub: HubData, snap: Snapshot, closed: ReadonlySet<string>, first: () => TopicPage): Pick<State, "topicPage" | "topicViews"> {
+  const { topicPage: page } = state;
+  const lost = page.kind === "none" || ((page.kind === "topic" || page.kind === "replace") && !topicThere(hub, snap, page.id));
+  const next = lost ? first() : page;
+  return { topicPage: next.kind === page.kind && next.kind === "none" ? page : next, topicViews: withoutPanes(state.topicViews, (id) => closed.has(id) || !stillThere(hub, snap, id)) };
+}
+
+/** No joined domain has topics (their hubs are older, or have the module off): the App opens on the sessions. */
+export const noTopics = (hub: HubData): boolean => hub.order.length > 0 && hub.order.every((id) => hub.domains[id]?.hello !== undefined && !hub.domains[id]?.hello?.modules.includes("topics"));
 
 /** Whether the session list has confirmed `id` is closed or gone (not merely absent during a reconnect or reset). */
 export function isCloseConfirmed(hub: HubData, snap: Snapshot, id: string): boolean {
@@ -90,7 +109,7 @@ export function applyCloseReconcile(closed: CloseReconcile): Partial<Pick<State,
 }
 
 /** A revoked hub can be paired again. None of its old view, panels, or jump targets should reappear. */
-export function withoutDomain(state: Pick<State, "readers" | "receipts" | "expanded" | "trail" | "retraced" | "backTo" | "closing">, hubId: string) {
+export function withoutDomain(state: Pick<State, "readers" | "receipts" | "expanded" | "trail" | "retraced" | "backTo" | "closing" | "topicViews">, hubId: string) {
   const prefix = scoped(hubId, "");
   const folds = [`d:${hubId}`];
   const keep = <T>(items: Record<string, T>) =>
@@ -101,6 +120,7 @@ export function withoutDomain(state: Pick<State, "readers" | "receipts" | "expan
     receipts: keep(state.receipts),
     expanded: keep(state.expanded),
     closing: keep(state.closing),
+    topicViews: keep(state.topicViews),
     trail: state.trail.filter(keptJump),
     retraced: state.retraced && keptJump(state.retraced) ? state.retraced : null,
     backTo: state.backTo?.id.startsWith(prefix) ? null : state.backTo,
