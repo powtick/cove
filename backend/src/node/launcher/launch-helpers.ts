@@ -1,10 +1,13 @@
-// Small helpers of the node launcher: the `_cove` launch extension, the service rule for external credentials, safe resolution of a workspace subdirectory, and the file of a service's model catalog.
+// Small helpers of the node launcher: the `_cove` launch extension, the service rule for external credentials, safe resolution of a workspace subdirectory, the shell of a plain terminal, and the file of a service's model catalog.
+import { existsSync } from "node:fs";
 import { isAbsolute, relative, resolve } from "node:path";
+import type { LaunchRequest, LaunchSpec } from "@agent-bridge/adapter";
 import type { Ext, JsonObject } from "@agent-bridge/protocol";
 import * as z from "zod";
 import { TOML_PROFILE } from "../../ops/model-profile.js";
 import { COVE_EXT } from "../../ops/types/session.js";
 import { removeIfExists, SECURE_FILE_MODE, writeJsonAtomic } from "../../shared/json-file.js";
+import type { AgentDescriptor } from "../agents/catalog.js";
 
 /** Where a session's next launch should start (kept across `session/close` → `session/resume`). */
 export interface SessionLaunchContext {
@@ -36,6 +39,23 @@ export async function modelCatalogArgs(path: string, catalog: JsonObject | undef
 
 export function externalCredentialsRequired(p11: boolean | undefined, service: string | undefined): boolean {
   return p11 === true || service !== undefined;
+}
+
+/**
+ * The program to start: a plain terminal opens the shell of the account (`own`, from `SHELL`), as the user's own terminal
+ * app does. A shell asked for by name stays, and one that runs a single command keeps the default: a task must not depend
+ * on personal settings.
+ */
+export function ownShell(
+  { request, spec }: { readonly request: LaunchRequest; readonly spec: LaunchSpec },
+  own: string | undefined,
+  describe: (program: string) => AgentDescriptor | undefined,
+  platform: NodeJS.Platform,
+): string {
+  const plain = describe(spec.program);
+  if (own === undefined || platform === "win32" || plain?.hostsForegroundAgent !== true || spec.program !== plain.binary) return spec.program;
+  if (request.config?.shell !== undefined || request.config?.command !== undefined) return spec.program;
+  return describe(own) === plain && existsSync(own) ? own : spec.program;
 }
 
 /** Removes a recorded workspace-relative subdir from a full cwd, matching case only on Windows. */

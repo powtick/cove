@@ -107,6 +107,41 @@ describe("node/launcher", () => {
     expect(starts[0]).toMatchObject({ program: join(bin, "codex.cmd"), args: ["resume"] });
   });
 
+  test("a plain terminal opens the account's shell; a named shell, a command and an unusable SHELL do not", async () => {
+    const paths = createNodePaths(makeTempDir());
+    const { starts, terminals } = await openTerminals(paths);
+    const http: NodeHttpClient = { download: async () => ({ ok: true, status: 200, bytes: utf8Encode("") }) };
+    let count = 0;
+    const programFor = async (Shell: string | undefined, launch: { readonly config?: Record<string, string>; readonly program?: string; readonly platform?: NodeJS.Platform } = {}) => {
+      const launcher = new NodeLauncher({
+        paths,
+        terminals,
+        repos: new RepoRegistry({ path: paths.reposFile, clock: new FakeClock(), generateId: () => "ws-1" }),
+        attachments: new AttachmentStager({ paths, http, getSource: () => undefined }),
+        isHubConnected: () => true,
+        defaultCwd: makeTempDir(),
+        platform: launch.platform ?? "linux",
+        baseEnv: () => (Shell === undefined ? {} : { SHELL: Shell }),
+        fetchLaunchParams: async () => ({ env: {} }),
+      });
+      const session = `s-${++count}`;
+      const request = { abp_session: session, mode: "new" as const, ...(launch.config === undefined ? {} : { config: launch.config }) };
+      expect(await launcher.launch(session, request, { program: launch.program ?? "/bin/sh", args: ["-l"], env: {} }, {})).toMatchObject({ ok: true });
+      return starts.at(-1)?.program;
+    };
+    expect(await programFor("/bin/bash")).toBe("/bin/bash");
+    expect(await programFor("/bin/bash", { config: { shell: "/bin/sh" } })).toBe("/bin/sh");
+    expect(await programFor("/bin/bash", { config: { command: "date" } })).toBe("/bin/sh");
+    expect(await programFor("/bin/bash", { program: "claude" })).toBe("claude");
+    expect(await programFor("/bin/bash", { platform: "win32" })).toBe("cmd.exe");
+    // Not there, not a shell to type into, not set.
+    expect(await programFor("/missing/zsh")).toBe("/bin/sh");
+    expect(await programFor("/bin/ls")).toBe("/bin/sh");
+    expect(await programFor(undefined)).toBe("/bin/sh");
+    terminals.detachAll();
+    terminals.close();
+  });
+
   test("removes temporary settings when preparation fails after writing settings but before starting the terminal", async () => {
     const clock = new FakeClock();
     const paths = createNodePaths(makeTempDir());
