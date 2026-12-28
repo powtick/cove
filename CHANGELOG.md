@@ -15,6 +15,9 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 - Automations can skip a time that comes while the last run is still going, next to queueing it or running several at once. `cove task create` and `edit` take `--when-full skip`.
 - Automations can close the session they opened once the run succeeded. It waits for background work, and leaves the session open when you wrote in it. A failed run always keeps its session.
 - Automations can go on in the same session: the first run opens it and later ones continue there, also after it was closed, so the whole history is in one place. This replaces picking one of the existing sessions; automations that already write to one keep doing so, and `cove task create --session` still makes them.
+- Plugins can keep data of their own on the hub. It survives restarts and updates and is in every backup. Removing a plugin keeps it, unless you choose to delete it too.
+- A plugin can bring a skill that tells agents when and how to use its tools. Sessions get it when Cove starts their agent.
+- `cove plugin install` also installs from a private repository, with the git sign-in of the computer you run it on. Run it again to update.
 
 ## [0.1.20] - 2026-12-28
 
