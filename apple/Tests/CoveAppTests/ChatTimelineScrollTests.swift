@@ -152,6 +152,7 @@ final class ChatTimelineScrollTests: ChatTimelineTestCase {
         model.readingPosition = SessionReadingPosition(
             rowID: "turn-turn2", offset: 12, followsBottom: false, turnPosition: 2
         )
+        model.shownAnswer = "turn29"
         model.isSubscribing = true
 
         let window = try hostTimeline(model: model)

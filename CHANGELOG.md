@@ -13,6 +13,7 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 ### Changed
 
 - A new terminal on a Mac or Linux computer opens your own shell with your settings, as iTerm or Terminal does, instead of `/bin/sh`. Automations that run a command keep `/bin/sh`.
+- A session whose turn finished while you were elsewhere opens at the start of the final answer instead of its end. Once you have been there, it opens where you left it.
 
 ### Fixed
 

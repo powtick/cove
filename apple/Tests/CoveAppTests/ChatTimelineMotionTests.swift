@@ -41,6 +41,14 @@ final class ChatTimelineMotionTests: ChatTimelineTestCase {
         XCTAssertEqual(shown.top, shown.maxTop, accuracy: 1)
     }
 
+    /// A long answer that finished out of sight shows its start, also from the first frame.
+    func testOpeningALongAnswerShowsItsStartInEveryFrame() throws {
+        let model = try makeDetailModel()
+        model.turns = (0..<10).map { makeTurn($0, replyParagraphs: $0 == 9 ? 24 : 2, replyPrefix: "Reply \($0)") }
+        let shown = try checkPush(model)
+        XCTAssertLessThan(shown.top, shown.maxTop - 100)
+    }
+
     /// A conversation shorter than the screen stays where it starts, below the title.
     func testOpeningAShortConversationHoldsStill() throws {
         let model = try makeDetailModel()

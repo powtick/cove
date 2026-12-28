@@ -69,6 +69,15 @@ export function segmentsOf(entries: readonly TurnEntry[]): { segments: TurnSegme
   return { segments, firstFoldKey, lastReplyIndex };
 }
 
+/** The segment a final answer starts with: the first of the last replies that follow each other. */
+export function answerStart(segments: readonly TurnSegment[]): number {
+  const isAnswer = (seg: TurnSegment | undefined) => seg?.kind === "reply" && ("md" in seg.block || "plan" in seg.block);
+  let start = segments.findLastIndex((seg) => seg.kind === "reply");
+  if (!isAnswer(segments[start])) return -1;
+  while (isAnswer(segments[start - 1])) start--;
+  return start;
+}
+
 export function segmentKey(seg: TurnSegment, id: string, index: number, turn: Turn): string {
   switch (seg.kind) {
     case "fold":
@@ -164,6 +173,7 @@ export function SegmentView({
   firstFoldKey,
   tookRef,
   lastReplyIndex,
+  answer,
   hasTail,
   canReplyAsync,
   onRetry,
@@ -183,6 +193,8 @@ export function SegmentView({
   firstFoldKey: string | undefined;
   tookRef: RefObject<HTMLButtonElement | null>;
   lastReplyIndex: number;
+  /** The finished turn's final answer starts here: the conversation opens at it (`ConversationScroll`). */
+  answer: boolean;
   hasTail: boolean;
   canReplyAsync: boolean;
   onRetry?: (() => void) | undefined;
@@ -218,7 +230,7 @@ export function SegmentView({
     );
   }
   return (
-    <div className="flex flex-col gap-tight" data-async-message={seg.async ? seg.async.itemId : undefined}>
+    <div className="flex flex-col gap-tight" data-async-message={seg.async ? seg.async.itemId : undefined} data-answer={answer ? "" : undefined}>
       <BlockView session={session} block={seg.block} live={seg.live} onRetry={!hasTail && seg.index === lastReplyIndex ? onRetry : undefined} />
       {seg.async && <AsyncMessageFooter session={session} info={seg.async} interactive={canReplyAsync} />}
     </div>

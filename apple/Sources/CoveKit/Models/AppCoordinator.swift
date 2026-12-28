@@ -63,6 +63,7 @@ public final class AppCoordinator {
 
     internal var runtimes: [String: DomainRuntime] = [:]
     @ObservationIgnored private var readingPositions: [ScopedSessionID: SessionReadingPosition] = [:]
+    @ObservationIgnored private var shownAnswers: [ScopedSessionID: String] = [:]
     @ObservationIgnored internal var openSessions: [ScopedSessionID: SessionDetailModel] = [:]
     /// The topics read and subscribed to in each domain.
     private var bootstrappedTopics: [String: Set<CoveTopic>] = [:]
@@ -273,6 +274,7 @@ public final class AppCoordinator {
         }
         model.draftText = preferences.drafts[scopedID.storageKey] ?? ""
         model.readingPosition = readingPositions.removeValue(forKey: scopedID)
+        model.shownAnswer = shownAnswers.removeValue(forKey: scopedID)
         openSessions[scopedID] = model
         return model
     }
@@ -282,6 +284,7 @@ public final class AppCoordinator {
         retainedEndedSessions.remove(scopedID)
         if let model = openSessions.removeValue(forKey: scopedID) {
             readingPositions[scopedID] = model.readingPosition
+            shownAnswers[scopedID] = model.shownAnswer
             async let unsubscribe: Void = model.unsubscribe()
             await persistDraft(model.draftText, key: scopedID.storageKey)
             await unsubscribe
@@ -430,6 +433,7 @@ public final class AppCoordinator {
         #endif
 
         readingPositions = readingPositions.filter { $0.key.domainID != domainID }
+        shownAnswers = shownAnswers.filter { $0.key.domainID != domainID }
         let affectedSessions = openSessions.keys.filter { $0.domainID == domainID }
         for scopedID in affectedSessions {
             openSessions.removeValue(forKey: scopedID)

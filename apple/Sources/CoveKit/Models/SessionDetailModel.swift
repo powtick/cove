@@ -71,6 +71,8 @@ public final class SessionDetailModel: AttachmentComposer {
     }
     public var attachments: [DraftAttachmentItem] = []
     @ObservationIgnored public var readingPosition: SessionReadingPosition?
+    /// The last finished turn whose answer was on this device's screen.
+    @ObservationIgnored public var shownAnswer: String?
     public var expandedSteps: Set<String> = []
     public var expandedTurns: Set<String> = []
     /// Non-blocking async reply & question state, strictly separate from `draftText`.

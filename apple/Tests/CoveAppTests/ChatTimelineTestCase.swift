@@ -30,8 +30,10 @@ class ChatTimelineTestCase: XCTestCase {
 
     func hostTimeline(
         model: SessionDetailModel, bottomExtra: BottomExtra = BottomExtra(),
-        scroll: TimelineListScroll = TimelineListScroll(), reveal: StepReveal = StepReveal()
+        scroll: TimelineListScroll = TimelineListScroll(), reveal: StepReveal = StepReveal(), answered: Bool = true
     ) throws -> UIWindow {
+        // A finished answer this device has shown before opens where it was left, or at its end.
+        if answered, let last = model.turns.last { model.shownAnswer = last.id }
         let background = BackgroundModel(session: model)
         let root = NavigationStack(path: .constant([true])) {
             Color.clear
