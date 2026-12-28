@@ -82,7 +82,9 @@ class ChatTimelineTestCase: XCTestCase {
         return SessionDetailModel(scopedID: scopedID, client: client, domainModel: domain)
     }
 
-    func makeTurn(_ index: Int, replyParagraphs: Int, replyPrefix: String) -> TimelineTurn {
+    func makeTurn(_ index: Int, replyParagraphs: Int, replyPrefix: String, after extra: [TimelineItem] = [])
+        -> TimelineTurn
+    {
         var items: [TimelineItem] = [
             .userMessage(
                 id: "u\(index)",
@@ -120,7 +122,7 @@ class ChatTimelineTestCase: XCTestCase {
             startedAtISO: "2026-12-18T00:00:00.000Z",
             endedAtISO: "2026-12-18T00:00:10.000Z",
             durationSeconds: 10,
-            items: items,
+            items: items + extra,
             hasUserMessage: true
         )
     }

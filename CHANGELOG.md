@@ -14,6 +14,10 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 - A new terminal on a Mac or Linux computer opens your own shell with your settings, as iTerm or Terminal does, instead of `/bin/sh`. Automations that run a command keep `/bin/sh`.
 
+### Fixed
+
+- On iPhone and iPad, opening "Details" on an error no longer moves the conversation.
+
 ## [0.1.21] - 2026-12-28
 
 ### Added
