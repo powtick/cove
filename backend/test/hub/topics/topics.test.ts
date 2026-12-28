@@ -127,7 +127,16 @@ async function sendOut(parent: string): Promise<string> {
   return String(result.id);
 }
 
-const members = async (topic: string) => (await call("topic/get", { topic })).sessions.map(({ id, parent }) => (parent === undefined ? [id] : [id, parent]));
+/** One topic once all its sessions are listed: like the session list it has one as soon as its first summary is there, a moment after the launch answered. */
+async function whole(topic: string): Promise<OpResult<"topic/get">> {
+  let seen = await call("topic/get", { topic });
+  await until(async () => {
+    seen = await call("topic/get", { topic });
+    return seen.sessions.length === seen.topic.open + seen.topic.closed;
+  });
+  return seen;
+}
+const members = async (topic: string) => (await whole(topic)).sessions.map(({ id, parent }) => (parent === undefined ? [id] : [id, parent]));
 const listed = async (session: string) => (await call("session/list", { session, include_archived: true })).items[0];
 const closed = async (session: string) => (await listed(session))?.archived_at !== undefined;
 const topicsSeen = (peer: ContractPeer) => peer.drain().flatMap((frame) => (isJsonObject(frame) && isJsonObject(frame.params) && frame.params.topic === "session_topics" ? [frame.params] : []));
@@ -250,6 +259,7 @@ describe("another main session", () => {
   test("of two devices the one that knew an old main session opens nothing", async () => {
     const { topic, session } = await start();
     const { session: next } = await call("topic/replace", launch({ topic: topic.id, replaces: session.id }));
+    await whole(topic.id);
     const before = (await call("session/list", {})).items.length;
     expectError(await rpc(phone)(opMethod("topic/replace"), launch({ topic: topic.id, replaces: session.id })), "conflict", { current: { id: topic.id, main_session: next.id } });
     expect((await call("session/list", {})).items.length).toBeLessThanOrEqual(before);
@@ -307,6 +317,7 @@ describe("what agents can do with topics", () => {
   test("look them up by name or id, and nothing else", async () => {
     const { topic, session } = await start("Inbox redesign");
     const child = await sendOut(session.id);
+    await whole(topic.id);
     // One outside the topic can look too.
     for (const ref of ["Inbox redesign", topic.id])
       expect(await asAgent(ids.session, "topic/get", { topic: ref })).toMatchObject({

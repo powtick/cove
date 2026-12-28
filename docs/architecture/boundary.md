@@ -69,6 +69,7 @@ Cache is read-only; controls are natively disabled, not shown red.
 | Screen | What is cached | Hub unreachable | Hub up, session's node offline |
 |---|---|---|---|
 | Session list | All active sessions; only the pages of archived sessions that were browsed | Shown as usual, state dots hollow; cannot create or operate | Shown as usual, not shown as running: state dots hollow, screen readers read "device offline" ([components §1](../../design/components.md#1-session-list-device--repository--worktree--session)); cannot create on this device |
+| Topics | All of them; their sessions are the session list's | Can view; a change is refused and its error shown on the page | Can view; no main session can be created on this device |
 | Session page | In memory per domain, open chats and eight most recently dismissed chats with the snapshot, cursor and browsed pages of each, plus attachment thumbnails | Can view and scroll; input area, cards, terminal disabled; terminal shows the last frame | Can view (hosted storage answers); cards and the in-progress line are not shown, the title bar says "Mac mini offline"; input area unavailable, see [components §7](../../design/components.md#7-bottom-area); terminal and files pane unavailable |
 | Files pane | Not cached | "Cannot connect" | "Device offline" |
 | Devices module | Device list (name, platform, agent status, version) | Cards keep only names, lines drawn dashed, no resources; hub-dependent controls disabled | Offline nodes are dimmed entirely, no resources or agent icons drawn |
@@ -78,7 +79,7 @@ Cache is read-only; controls are natively disabled, not shown red.
 | | Desktop | iOS |
 |---|---|---|
 | Credentials and domain list | Main process, `domains.json` encrypted with `safeStorage` (hub id, name, addresses, fingerprint, client id, credential) | Keychain, one entry per domain (this device only); the push private key is stored separately in a shared keychain group |
-| Cache (one copy per hub id) | Renderer IndexedDB: session list, devices, domains, services, directories, automations, list subscription cursors | SQLite under Application Support (built in), same tables; excluded from iCloud backup |
+| Cache (one copy per hub id) | Renderer IndexedDB: session list, topics, devices, domains, services, directories, automations, list subscription cursors | SQLite under Application Support (built in), same tables; excluded from iCloud backup |
 | Local preferences | `localStorage`: drafts, reading position, expanded state, window size, selected domain, theme language, new-session defaults | `UserDefaults`: same |
 
 - The cache table schema is not a contract; clients change it themselves, and on a version mismatch wipe the whole database and refetch.

@@ -10,13 +10,20 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ## [Unreleased]
 
+### Added
+
+- Topics: a session together with every session it sent out, and those they sent out, on one page. The main session stays in the middle; on the computer any other session of the topic opens next to it with its own terminal and files, and a graph shows all topics at once. On iPhone topics are the first tab, on iPad the first half of the sidebar. Start a topic with a new session or make one of a session you already have. You can put another main session in place of the first, which then takes over what is running, or dissolve the topic. This needs the hub of this version; a hub whose configuration lists its `modules` also needs `topics` there.
+- `cove topic ls` and `cove topic get` list topics and the sessions in them. Agents can read topics but not make or change them.
+
 ### Changed
 
+- The session list stays short with many domains, devices and repositories. A repository lists the sessions you opened last and what is going on, with the rest behind "N more"; the list can be narrowed to one repository; sessions another one sent out are folded under it. A device's name stays in view while its rows scroll.
 - A new terminal on a Mac or Linux computer opens your own shell with your settings, as iTerm or Terminal does, instead of `/bin/sh`. Automations that run a command keep `/bin/sh`.
 - A session whose turn finished while you were elsewhere opens at the start of the final answer instead of its end. Once you have been there, it opens where you left it.
 
 ### Fixed
 
+- On iPhone and iPad, a domain added by opening a pairing link connects right away instead of after the next start of the app.
 - On iPhone and iPad, opening "Details" on an error no longer moves the conversation.
 
 ## [0.1.21] - 2026-12-28
