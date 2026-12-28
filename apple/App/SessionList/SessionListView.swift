@@ -18,11 +18,16 @@ struct SessionListView: View {
 
     @State private var search = SessionListSearch()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private let columns = ListColumns()
     @State private var reorder = ListReorder()
     @State private var actions = ProjectActions()
     @State private var place: PlaceDetails?
     @State private var visibleRows = Set<String>()
     @State private var scrolling: Task<Void, Never>?
+    /// The one repository the list is narrowed to (components §3), until the app closes.
+    @State private var repo: String?
+    /// The session opened last counts as on screen once its page is closed too: its row stays where it was.
+    @State private var lastOpen: ScopedSessionID?
     /// The list went to its last place once; coming back from a page or another tab leaves it where it is.
     @State private var placed = false
 
@@ -33,7 +38,7 @@ struct SessionListView: View {
                     CoveTheme.Colors.win.ignoresSafeArea()
                     VStack(spacing: 0) {
                         HomeBanners(coordinator: coordinator, onOpenSession: onOpenSession)
-                        sessionList.modifier(WideHomeBars(search: $search, onNewSession: { onOpenNewSession(.home) }))
+                        sessionList.modifier(WideHomeBars(search: $search, onNewSession: openNewSession))
                     }
                 }
                 .navigationBarTitleDisplayMode(.inline)
@@ -41,7 +46,7 @@ struct SessionListView: View {
                     // A restored list can start below its lazy header without ever creating that row.
                     if !visibleRows.isEmpty, !visibleRows.contains(HomeListRow.header.id) {
                         if coordinator.appStore.hasDomainFilter {
-                            ToolbarItem(placement: .topBarTrailing) { filterButton }
+                            ToolbarItem(placement: .topBarTrailing) { WideFilterButton(coordinator: coordinator) }
                                 .sharedBackgroundVisibility(.hidden)
                         }
                         ToolbarItem(placement: .topBarTrailing) {
@@ -56,8 +61,7 @@ struct SessionListView: View {
                             .background(CoveTheme.Colors.win)
                     }
                     .modifier(
-                        NarrowHomeBars(
-                            coordinator: coordinator, search: $search, onNewSession: { onOpenNewSession(.home) }))
+                        NarrowHomeBars(coordinator: coordinator, search: $search, onNewSession: openNewSession))
             }
         }
         .sheet(item: $place) { details in
@@ -67,16 +71,13 @@ struct SessionListView: View {
                     domainID: details.repo.group.domainID, deviceID: details.repo.group.deviceID),
                 pinned: layout.pins.contains(details.repo.id),
                 removing: actions.removing.contains(details.repo.id),
-                newSession: { onOpenNewSession(newSessionEntry(details)) },
+                newSession: {
+                    onOpenNewSession(newSessionEntry(details.repo.group, worktree: details.branch?.group.worktreeID))
+                },
                 togglePin: { togglePin(details.repo) },
                 remove: { actions.confirming = details.repo.group }
             )
         }
-    }
-
-    private var filterButton: some View {
-        DomainFilterMenu(coordinator: coordinator)
-            .frame(width: CoveTheme.Size.domainGroup, height: CoveTheme.Size.domainGroup)
     }
 
     private var layout: NavigationLayout { coordinator.navigationLayout }
@@ -87,7 +88,7 @@ struct SessionListView: View {
 
     private func saveFolds(_ values: [String: Bool]) {
         guard values != folds, let data = try? JSONEncoder().encode(values) else { return }
-        // motion: Domain, device, repository, branch expanding / collapsing (iPhone)
+        // motion: Device, repository, branch expanding / collapsing (iPhone)
         withAnimation(reduceMotion ? nil : .default) { foldData = data }  // design-lint: allow H6 system List
     }
 
@@ -106,16 +107,11 @@ struct SessionListView: View {
     private func togglePin(_ repo: NavRepo) {
         let pinning = !layout.pins.contains(repo.id)
         save(layout.togglingPin(repo.id))
-        if pinning {
-            var next = folds
-            next["pins"] = true
-            saveFolds(next)
-        }
-        let message =
-            pinning
-            ? String(localized: "\(repo.group.repoName), pinned")
-            : String(localized: "\(repo.group.repoName), unpinned")
-        AccessibilityNotification.Announcement(message).post()
+        if pinning { saveFolds(folds.merging(["pins": true], uniquingKeysWith: { $1 })) }
+        let name = repo.group.repoName
+        AccessibilityNotification.Announcement(
+            pinning ? String(localized: "\(name), pinned") : String(localized: "\(name), unpinned")
+        ).post()
     }
 
     private func open(_ entry: SessionListEntry) {
@@ -127,28 +123,35 @@ struct SessionListView: View {
         onOpenSession(entry.scopedID)
     }
 
-    private func newSessionEntry(_ details: PlaceDetails) -> NewSessionEntry {
-        let group = details.repo.group
-        return .branch(
-            domainID: group.domainID, deviceID: group.deviceID, workspaceID: group.workspaceID,
-            worktreeID: details.branch?.group.worktreeID)
+    private func newSessionEntry(_ group: RepositoryGroup, worktree: String? = nil) -> NewSessionEntry {
+        .branch(
+            domainID: group.domainID, deviceID: group.deviceID, workspaceID: group.workspaceID, worktreeID: worktree)
+    }
+
+    /// The general New Session starts in the repository the list is about, if one is picked.
+    private func openNewSession() {
+        let picked = repo.flatMap { id in
+            coordinator.appStore.mergedSessionTree().repositories.first { $0.id == id }
+        }
+        onOpenNewSession(picked.map { newSessionEntry($0) } ?? .home)
     }
 
     private var sessionList: some View {
         let store = coordinator.appStore
-        let tree = store.mergedSessionTree(retainedInPlace: coordinator.retainedEndedSessions)
         let layout = self.layout
-        let full = SessionNavigation.build(sources: store.navigationSources, tree: tree, layout: layout)
+        let retained = coordinator.retainedEndedSessions
+        let full = store.navigation(layout: layout, retainedInPlace: retained)
         let nav =
-            search.needle.isEmpty
-            ? full
-            : SessionNavigation.build(
-                sources: store.navigationSources, tree: tree, layout: layout, query: search.needle)
+            search.needle.isEmpty && repo == nil
+            ? full : store.navigation(layout: layout, query: search.needle, only: repo, retainedInPlace: retained)
         let revealed = full.revealing(search.result ?? revealSession, in: folds)
         let searching = !search.needle.isEmpty
         let rows = HomeListRow.build(
-            nav, expanded: revealed.values, archiveOpen: store.archiveExpanded, searching: searching,
-            single: store.shownDomains.count == 1, titled: wide,
+            nav,
+            folds: NavigationFolds(
+                expanded: revealed.values, archiveOpen: store.archiveExpanded, searching: searching,
+                open: selectedSession ?? lastOpen),
+            titled: wide,
             elsewhere: store.hitsElsewhere(search.needle).map {
                 .init(id: $0.domain.id, name: $0.domain.record.name, count: $0.count)
             })
@@ -194,6 +197,10 @@ struct SessionListView: View {
                 if let row = rows.first(where: { $0.sessionID == result }) { proxy.scrollTo(row.id) }
                 search.finish()
             }
+            .onChange(of: repo) { _, _ in
+                // Another repository's list starts at its top.
+                if let first = rows.first { proxy.scrollTo(first.id, anchor: .top) }
+            }
             .onChange(of: reorder.finger) { _, finger in
                 edgeScroll(finger: finger, rows: rows, proxy: proxy)
             }
@@ -203,6 +210,13 @@ struct SessionListView: View {
                 saveFolds(values)
                 revealSession = nil
             }
+        }
+        .onChange(of: selectedSession, initial: true) { _, session in
+            if let session { lastOpen = session }
+        }
+        .onChange(of: repo != nil && nav.only == nil && !searching) { _, gone in
+            // Its repository left, or the domain filter hides it.
+            if gone { repo = nil }
         }
         .onChange(of: search.query) { _, _ in
             _ = reorder.end(commit: false, layout: layout, reduced: reduceMotion)
@@ -237,14 +251,12 @@ struct SessionListView: View {
             insets.bottom = CoveTheme.Space.s4
         case .elsewhere:
             insets.top = CoveTheme.Space.s2
-        case .row(.repo), .row(.branch), .row(.session):
-            insets.leading += CoveTheme.Space.indent
-        case .row(.device):
+        case .row(.device), .row(.pins):
             // The device slot keeps its gap above the row, outside the row's touch area.
             insets.top = CoveTheme.Size.device - CoveTheme.Size.hit
-        case .row(.archive):
+        case .row(.archive), .row(.topics):
             insets.top = CoveTheme.Space.s2
-        case .row:
+        case .filter, .row:
             break
         }
         return insets
@@ -255,19 +267,11 @@ struct SessionListView: View {
     {
         switch row {
         case .header:
-            HStack(alignment: .firstTextBaseline) {
-                Text("Sessions")
-                    .font(CoveTheme.Typography.largeTitle)
-                    .foregroundStyle(CoveTheme.Colors.text)
-                Spacer()
-                // The filter follows More's middle, not the baseline of the characters inside its circles.
-                let filtering = coordinator.appStore.hasDomainFilter
-                HomeMoreMenu(coordinator: coordinator, onOpenModule: onOpenModule)
-                    .padding(.leading, filtering ? CoveTheme.Size.domainGroup + CoveTheme.Space.s1 : 0)
-                    .overlay(alignment: .leading) { if filtering { filterButton } }
-            }
+            WideSideHead(title: "Sessions", coordinator: coordinator, onOpenModule: onOpenModule)
         case .empty:
-            SessionListEmptyView(searchQuery: search.needle) { onOpenNewSession(.home) }
+            SessionListEmptyView(searchQuery: search.needle, onNewSession: openNewSession)
+        case .filter:
+            RepoFilterRow(choices: nav.choices, several: coordinator.appStore.shownDomains.count > 1, repo: $repo)
         case .elsewhere(let hits):
             Text("\(hits.count) more in \(hits.name)")
                 .font(CoveTheme.Typography.footnote)
@@ -290,11 +294,11 @@ struct SessionListView: View {
                             if reorder.lift != nil { reorder.move(to: y, reduced: reduceMotion) }
                         },
                         onEnded: {
-                            guard let moved = reorder.end(commit: true, layout: layout, reduced: reduceMotion) else {
+                            guard let move = reorder.end(commit: true, layout: layout, reduced: reduceMotion) else {
                                 return
                             }
-                            save(moved)
-                            announce(item, in: moved)
+                            save(move.layout)
+                            announce(item, move)
                         },
                         onCancelled: {
                             _ = reorder.end(commit: false, layout: layout, reduced: reduceMotion)
@@ -303,10 +307,14 @@ struct SessionListView: View {
                 )
                 .accessibilityActions {
                     // Search lists only matches: nothing moves until it ends.
-                    if search.needle.isEmpty, let up = ListReorder.step(item, by: -1, nav: nav, layout: layout) {
+                    if search.needle.isEmpty,
+                        let up = ListReorder.step(item, by: -1, in: navRows, nav: nav, layout: layout)
+                    {
                         Button("Move Up") { step(item, to: up) }
                     }
-                    if search.needle.isEmpty, let down = ListReorder.step(item, by: 1, nav: nav, layout: layout) {
+                    if search.needle.isEmpty,
+                        let down = ListReorder.step(item, by: 1, in: navRows, nav: nav, layout: layout)
+                    {
                         Button("Move Down") { step(item, to: down) }
                     }
                 }
@@ -316,29 +324,28 @@ struct SessionListView: View {
     @ViewBuilder private func navRow(_ row: NavigationRow) -> some View {
         switch row {
         case .pins(let expanded, let lead):
-            SectionCaptionRow(
-                title: String(localized: "Pinned"), pin: true, expanded: expanded, lead: lead,
-                toggle: { toggle("pins", open: expanded) })
-        case .domain(let domain, let expanded, let lead):
-            SectionCaptionRow(title: domain.name, expanded: expanded, lead: lead) { toggle(row.id, open: expanded) }
+            PinsRow(expanded: expanded, lead: lead?.dotState) { toggle(row.id, open: expanded) }
         case .device(let device, let expanded, let lead):
-            DeviceRow(device: device, expanded: expanded, lead: lead) {
-                if !device.repos.isEmpty { toggle(row.id, open: expanded) }
+            DeviceRow(coordinator: coordinator, device: device, expanded: expanded, lead: lead?.dotState) {
+                toggle(row.id, open: expanded)
             }
-        case .repo(let repo, let expanded, let underPins):
+        case .repo(let repo, let expanded, let lead, let underPins):
             RepoRow(
-                repo: repo, expanded: expanded, underPins: underPins, failure: actions.failures[repo.group.id],
+                repo: repo, expanded: expanded, lead: lead?.dotState, underPins: underPins,
+                failure: actions.failures[repo.group.id],
                 toggle: { toggle(row.id, open: expanded) },
                 details: { place = PlaceDetails(repo: repo, branch: nil) })
-        case .branch(let branch, let repo, let expanded):
+        case .branch(let branch, let repo, let expanded, let lead, _):
             WorktreeRow(
-                branch: branch, repo: repo, expanded: expanded,
+                branch: branch, repo: repo, expanded: expanded, lead: lead?.dotState,
                 toggle: { toggle(row.id, open: expanded) },
                 details: { place = PlaceDetails(repo: repo, branch: branch) })
-        case .session(let entry, _, _, _):
-            SessionListRow(
-                entry: entry, isSelected: selectedSession == entry.scopedID, onOpen: { open(entry) },
-                onClose: { Task { await coordinator.closeSession(entry.scopedID) } })
+        case .session(let item):
+            sessionRow(item)
+        case .more(let repo, let count, let lead, _):
+            MoreSessionsRow(count: count, lead: lead?.dotState) { self.repo = repo.id }
+        case .topics(let count, let expanded, let lead):
+            InTopicsRow(count: count, expanded: expanded, lead: lead?.dotState) { toggle(row.id, open: expanded) }
         case .archive(let count, let open):
             Button {
                 coordinator.appStore.archiveExpanded.toggle()
@@ -370,33 +377,45 @@ struct SessionListView: View {
         }
     }
 
-    // MARK: Reordering
-
-    private func step(_ row: NavigationRow, to next: NavigationLayout) {
-        // motion: Reordering the session list (iPhone, iPad)
-        withAnimation(reduceMotion ? nil : .easeOut(duration: CoveTheme.Motion.fast)) { save(next) }
-        announce(row, in: next)
+    private func sessionRow(_ item: SessionRowItem) -> some View {
+        SessionListRow(
+            entry: item.entry, isSelected: selectedSession == item.entry.scopedID,
+            leading: item.topic == nil ? columns.session(depth: item.depth) : columns.chevron,
+            note: item.note.isEmpty ? foundIn(item.entry) : item.note,
+            sent: item.kids == 0
+                ? nil
+                : .init(
+                    count: item.kids, open: item.expanded, call: item.lead?.dotState,
+                    toggle: { toggle(item.key, open: item.expanded) }),
+            onOpen: { open(item.entry) },
+            onClose: { Task { await coordinator.closeSession(item.entry.scopedID) } })
     }
 
-    /// Says where a moved row is now in the layout it moved to: “harbor, 2 of 3”.
-    private func announce(_ row: NavigationRow, in layout: NavigationLayout) {
-        let nav = SessionNavigation.build(
-            sources: coordinator.appStore.navigationSources,
-            tree: coordinator.appStore.mergedSessionTree(retainedInPlace: coordinator.retainedEndedSessions),
-            layout: layout)
-        guard let place = row.place(in: nav, layout: layout), let index = place.visible.firstIndex(of: place.id) else {
-            return
-        }
+    /// The topic of a session a search found where it works.
+    private func foundIn(_ entry: SessionListEntry) -> String {
+        guard !search.needle.isEmpty, let topic = entry.topic else { return "" }
+        return coordinator.appStore.domain(id: topic.domainID)?.topics[topic.topicID]?.name ?? ""
+    }
+
+    // MARK: Reordering
+
+    private func step(_ row: NavigationRow, to move: ListReorder.Move) {
+        // motion: Reordering the session list (iPhone, iPad)
+        withAnimation(reduceMotion ? nil : .easeOut(duration: CoveTheme.Motion.fast)) { save(move.layout) }
+        announce(row, move)
+    }
+
+    /// Says where a moved row is now among its siblings: “harbor, 2 of 3”.
+    private func announce(_ row: NavigationRow, _ move: ListReorder.Move) {
         let name: String =
             switch row {
-            case .domain(let domain, _, _): domain.name
             case .device(let device, _, _): device.name
-            case .repo(let repo, _, _): repo.group.repoName
-            case .branch(let branch, _, _): branch.group.branch
-            case .session(let entry, _, _, _): entry.displayTitle
+            case .repo(let repo, _, _, _): repo.group.repoName
+            case .branch(let branch, _, _, _, _): branch.group.branch
+            case .session(let item): item.entry.displayTitle
             default: ""
             }
-        AccessibilityNotification.Announcement(String(localized: "\(name), \(index + 1) of \(place.visible.count)"))
+        AccessibilityNotification.Announcement(String(localized: "\(name), \(move.slot + 1) of \(move.count)"))
             .post()
     }
 

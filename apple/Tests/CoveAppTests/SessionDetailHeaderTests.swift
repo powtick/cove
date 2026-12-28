@@ -39,7 +39,11 @@ final class SessionDetailHeaderTests: XCTestCase {
                         isSelected: true,
                         onOpenSession: { _ in },
                         onNewSessionHere: {},
-                        onOpenTask: { _ in }
+                        onOpenTask: { _ in },
+                        topics: TopicRoutes(
+                            open: { _ in }, openSession: { _, _ in }, openTree: { _ in }, replaceMain: { _ in },
+                            make: { _ in }),
+                        wide: false
                     )
                 }
         }

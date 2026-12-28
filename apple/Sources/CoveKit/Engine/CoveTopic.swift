@@ -13,6 +13,8 @@ public enum CoveTopic: String, CaseIterable, Hashable, Sendable, Codable, Custom
     case taskRuns = "task_runs"
     case plugins
     case pluginEvents = "plugin_events"
+    /// The domain's topics (「话题」); every other name here is one to subscribe to.
+    case sessionTopics = "session_topics"
 
     public var description: String { rawValue }
 
@@ -31,6 +33,7 @@ public enum CoveTopic: String, CaseIterable, Hashable, Sendable, Codable, Custom
         switch self {
         case .tasks, .taskRuns: return .automations
         case .plugins, .pluginEvents: return .plugins
+        case .sessionTopics: return .topics
         case .sessions, .devices, .deviceResources, .domain, .worktrees, .services: return nil
         }
     }
@@ -52,6 +55,7 @@ public enum CoveTopic: String, CaseIterable, Hashable, Sendable, Codable, Custom
         case .taskRuns: return .taskRuns
         case .plugins: return .plugins
         case .pluginEvents: return .pluginEvents
+        case .sessionTopics: return .sessionTopics
         }
     }
 
@@ -67,6 +71,7 @@ public enum CoveTopic: String, CaseIterable, Hashable, Sendable, Codable, Custom
         case .taskRuns: return .taskRuns
         case .plugins: return .plugins
         case .pluginEvents: return .pluginEvents
+        case .sessionTopics: return .sessionTopics
         }
     }
 
@@ -82,6 +87,7 @@ public enum CoveTopic: String, CaseIterable, Hashable, Sendable, Codable, Custom
         case .taskRuns: self = .taskRuns
         case .plugins: self = .plugins
         case .pluginEvents: self = .pluginEvents
+        case .sessionTopics: self = .sessionTopics
         }
     }
 
@@ -97,6 +103,7 @@ public enum CoveTopic: String, CaseIterable, Hashable, Sendable, Codable, Custom
         case .taskRuns: self = .taskRuns
         case .plugins: self = .plugins
         case .pluginEvents: self = .pluginEvents
+        case .sessionTopics: self = .sessionTopics
         }
     }
 }
@@ -139,6 +146,7 @@ extension ChangedParams {
         case .taskRuns(let payload): return TopicKey(topic: .taskRuns, key: payload.key)
         case .plugins: return TopicKey(topic: .plugins)
         case .pluginEvents(let payload): return TopicKey(topic: .pluginEvents, key: payload.key)
+        case .sessionTopics: return TopicKey(topic: .sessionTopics)
         case .unknown: return nil
         }
     }
@@ -156,6 +164,7 @@ extension ChangedParams {
         case .taskRuns(let p): return p.cursor
         case .plugins(let p): return p.cursor
         case .pluginEvents(let p): return p.cursor
+        case .sessionTopics(let p): return p.cursor
         case .unknown: return nil
         }
     }

@@ -39,6 +39,7 @@ public final class AppStore {
     }
     /// The session looked at last in the domain New Session goes to, kept after its page closes: where it starts.
     public var lastViewedSessionID: ScopedSessionID? { newSessionDomainID.flatMap { lastViewed[$0] } }
+    func lastViewed(in domain: String) -> ScopedSessionID? { lastViewed[domain] }
 
     public init(domains: [DomainModel] = []) {
         self.domains = domains
@@ -89,6 +90,34 @@ public final class AppStore {
         domains.contains { $0.hasModule(module) }
     }
 
+    /// Whether there are topics to show: some joined domain's hub has them, or had them when it was last read.
+    public var hasTopics: Bool {
+        domains.contains { $0.hello == nil ? !$0.topics.isEmpty : $0.hasModule(.topics) }
+    }
+
+    /// The shown domains' topics, by domain, the oldest first.
+    public var topics: [TopicEntry] { shownDomains.flatMap(\.topicEntries) }
+
+    public func topic(_ id: ScopedTopicID) -> TopicEntry? {
+        domain(id: id.domainID)?.topics[id.topicID].map { TopicEntry(domainID: id.domainID, topic: $0) }
+    }
+
+    /// The topic a session is in, open or closed.
+    public func topic(of session: ScopedSessionID) -> TopicEntry? {
+        domain(id: session.domainID)?.sessions[session.sessionID]?.topic.flatMap {
+            topic(ScopedTopicID(domainID: session.domainID, topicID: $0))
+        }
+    }
+
+    /// How many sessions wait for the user or failed, in every domain: in topics, and in none.
+    public var calls: (topics: Int, sessions: Int) {
+        let calling = domains.flatMap(\.sessionListEntries).filter {
+            $0.archivedAt == nil && $0.hasChat && ($0.dotState == .waiting || $0.dotState == .error)
+        }
+        let inside = calling.count { $0.topic.flatMap(topic) != nil }
+        return (inside, calling.count - inside)
+    }
+
     /// Settings span all domains. Until the first hello, a cached domain has no module list yet.
     public var notificationDomains: [DomainModel] {
         domains.filter { $0.hello?.modules.contains(.push) != false }
@@ -108,7 +137,7 @@ public final class AppStore {
             let found = SessionNavigation.build(
                 sources: [domain.navigationSource], tree: Self.tree(of: [domain]), layout: NavigationLayout(),
                 query: query)
-            let listed = found.domains.flatMap(\.devices).flatMap(\.repos).flatMap(\.sessions)
+            let listed = found.devices.flatMap(\.repos).flatMap(\.sessions)
             let count = listed.count + found.archived.count
             return count > 0 ? (domain, count) : nil
         }
@@ -127,4 +156,13 @@ public final class AppStore {
 
     /// What the session list reads from each shown domain, in join order.
     public var navigationSources: [NavigationSource] { shownDomains.map(\.navigationSource) }
+
+    /// The session list as this client orders it (components §1). `only`: the repository it is narrowed to.
+    public func navigation(
+        layout: NavigationLayout, query: String = "", only: String? = nil, retainedInPlace: Set<ScopedSessionID> = []
+    ) -> SessionNavigation {
+        SessionNavigation.build(
+            sources: navigationSources, tree: mergedSessionTree(retainedInPlace: retainedInPlace), layout: layout,
+            query: query, only: only, every: scopeID == nil ? nil : domains.map(\.navigationSource))
+    }
 }

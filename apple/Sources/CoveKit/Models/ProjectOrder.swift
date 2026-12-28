@@ -39,7 +39,7 @@ extension DomainModel {
                 worktreePaths: Dictionary(
                     workspace.worktrees.map { ($0.id, $0.path) }, uniquingKeysWith: { first, _ in first }))
         }
-        return NavigationSource(id: id, name: record.name, devices: infos, projects: projects)
+        return NavigationSource(id: id, name: record.name, devices: infos, projects: projects, topics: topicEntries)
     }
 
     /// The workspaces subscription includes ordinary directories without a checkout.

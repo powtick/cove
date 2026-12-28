@@ -64,7 +64,8 @@ extension AppCoordinator {
         promptText: String,
         attachments: [DraftAttachmentItem] = [],
         modelSelection: ModelSelection? = nil,
-        config: [String: String]? = nil
+        config: [String: String]? = nil,
+        purpose: SessionPurpose = .itself
     ) async throws -> ScopedSessionID? {
         guard let client = client(for: domainID) else {
             throw CoveCallError.notConnected
@@ -72,7 +73,7 @@ extension AppCoordinator {
         unknownRequest = nil
         let requestID = UUIDv7.generate()
         do {
-            let sessionID = try await SessionWorkspaceService.createSession(
+            let created = try await SessionWorkspaceService.createSession(
                 client: client,
                 deviceID: deviceID,
                 agentID: agentID,
@@ -81,10 +82,12 @@ extension AppCoordinator {
                 attachments: attachments,
                 modelSelection: modelSelection,
                 config: config,
-                requestID: requestID
+                requestID: requestID,
+                purpose: purpose
             )
-            await persistDraft("", key: LocalPreferences.newSessionDraftKey)
-            return ScopedSessionID(domainID: domainID, sessionID: sessionID)
+            if purpose == .itself { await persistDraft("", key: LocalPreferences.newSessionDraftKey) }
+            if let topic = created.topic { appStore.domain(id: domainID)?.accept(topic) }
+            return ScopedSessionID(domainID: domainID, sessionID: created.session)
         } catch CoveCallError.rpc(let rpcError) where rpcError.matches(.resultUnknown) {
             unknownRequest = UnknownRequestNotice(
                 domainID: domainID,

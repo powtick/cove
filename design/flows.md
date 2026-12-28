@@ -293,7 +293,7 @@ Desktop: watching a session in Workshop, a Laboratory session starts needing you
 
 Automations list the shown domains' own, each under its domain when there are several, with its own “New” there; opening one makes the window work in its domain. The devices module draws every shown domain's topology one under another; tapping a card or a column's “Add” / “Pair” opens the drawer in that card's domain.
 
-iPhone: the home list holds every shown domain's devices; tapping a row pushes it; Manage → Devices lists the shown domains' devices, Manage → Automations their automations, Manage → Plugins their plugins. Tapping a notification: to the Sessions tab's root, then push that session (a run no turn told of: Manage, the list, its automation).
+iPhone: the session list holds every shown domain's devices; tapping a row pushes it; Manage → Devices lists the shown domains' devices, Manage → Automations their automations, Manage → Plugins their plugins. Tapping a notification: to the root of the Sessions tab, or of Topics for a session in a topic, then push that session (a run no turn told of: Manage, the list, its automation).
 
 Ids from different hubs never mix: two hubs may both have a session `s01`; they are two rows, each opening, closing and sending on its own hub. Leaving a domain (§13) removes its rows and cache; after the last domain is left, back to the pairing page.
 
@@ -305,12 +305,13 @@ Mac: drag a log file into the conversation → a file block “build.log · 2.3 
 
 Tapping a thumbnail in a message views it large; tapping a file block uses the system preview. Failed uploads are marked red, tapped to retry; × removes. With the device offline there is no + (components §7 “Attachments”).
 
-## 17. On iPhone: automations, devices, settings, search
+## 17. On iPhone: topics, automations, devices, settings, search
 
-The home screen is the session list (modules §1).
+The app opens on Topics, or on Sessions while no hub has topics (modules §1).
 
-- **Tabs**: “Sessions” and “Manage”, each keeping its own pages; “Manage” has a red “!” when a domain has a device error or an automation's unseen failure, or an update is required. Opening a session or the new session page, from either tab, takes the tab bar away, going back brings it again. A notification, wherever it finds the app, opens its session in the Sessions tab, or, for a run that no turn told of, its automation in Manage over the list; a pairing link opens Join Domain and “Update App” opens About, both in Manage.
-- **The domain filter**: tap the logo at the top left of “Sessions” or “Manage” → a system menu: “All Domains”, then each domain with its logo, a check on the current one → every page of both tabs lists that choice (modules §1), 0 requests.
+- **Tabs**: “Topics”, “Sessions” and “Manage”, each keeping its own pages; “Topics” and “Sessions” carry the number of sessions that need you or failed; “Manage” has a red “!” when a domain has a device error or an automation's unseen failure, or an update is required. Opening a session or the new session page, from either tab, takes the tab bar away, going back brings it again. A notification, wherever it finds the app, opens its session in the Sessions tab, or in Topics over its topic's main session, or, for a run that no turn told of, its automation in Manage over the list; a pairing link opens Join Domain and “Update App” opens About, both in Manage.
+- **The domain filter**: tap the logo at the top left of any tab → a system menu: “All Domains”, then each domain with its logo, a check on the current one → every page of every tab lists that choice (modules §1), 0 requests.
+- **A topic**: tap its card → its main session, pushed → the tree button at the top right, with a dot while another session waits → push the tree → tap “Preview environment” → that session, over the main one → ‹ → the main session → ‹ → the cards. 1 `mark_seen` for each session opened, nothing else. A notification of “Preview environment” leads to the same place, with the same two steps back.
 - **Automations**: Manage → “Automations” → push the list (round ‹ at the top-left, the title centered, ⋯ and + at the top-right with one domain shown, else in each domain's header) → tap a row to push its page → “Trigger” or “Action” brings up the dialog as a sheet, a run pushes its session, without the tab bar → the round ‹ goes back one level at a time to Manage. Opening a page whose latest run failed counts as seen: 1 `task/mark_seen`.
 - **Devices**: Manage → “Devices” → push the devices page: every shown domain's topology one under another, with “Join Domain” as the last row → tap the hub card, a node row, or a client row to push that page → tap a category row to push one more level → the round ‹ goes back level by level to Manage.
 - **Settings**: Manage → “Settings” → push the settings page → tapping a row pushes one more level → the round ‹ goes back level by level to Manage.

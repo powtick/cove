@@ -84,6 +84,8 @@ public final class DomainModel: Identifiable {
         didSet { cachedTaskNames = nil }
     }
     public let plugins = DomainPlugins()
+    /// Its topics by id, empty while the hub has the module off (docs/architecture/topics.md).
+    public internal(set) var topics: [String: SessionTopic] = [:]
     @ObservationIgnored private var cachedTaskNames: [String: String]?
     var taskNames: [String: String] {
         if let cachedTaskNames { return cachedTaskNames }
@@ -104,34 +106,6 @@ public final class DomainModel: Identifiable {
 
     public var isReachable: Bool {
         connectionState == .connected
-    }
-
-    /// Whether this domain is unavailable due to a version gate, revoked pairing or an unreadable credential (suppresses error dots).
-    public var isUnavailable: Bool {
-        if credentialUnreadable { return true }
-        switch connectionState {
-        case .clientOutdated, .hubOutdated, .credentialRevoked:
-            return true
-        case .disconnected, .connecting, .handshaking, .connected, .reconnecting:
-            return false
-        }
-    }
-
-    /// Actionable connection or version status notice for banners and settings rows.
-    ///
-    /// A revoked pairing is not a notice: the domain is removed from this device.
-    public var domainNotice: DomainNoticeKind? {
-        if credentialUnreadable { return .credentialUnreadable }
-        switch connectionState {
-        case .connected, .connecting, .handshaking, .credentialRevoked:
-            return nil
-        case .disconnected, .reconnecting:
-            return .unreachable
-        case .clientOutdated(let minVersion):
-            return .clientOutdated(minVersion: minVersion)
-        case .hubOutdated:
-            return .hubOutdated
-        }
     }
 
     /// Whether the hub has a module on, as its last hello said.
@@ -198,6 +172,7 @@ public final class DomainModel: Identifiable {
         modelsByProvider = Dictionary(grouping: models.filter { services[$0.provider] != nil }, by: \.provider)
         tasks = decodeItems(partition.topicItems[TopicKey(topic: .tasks)] ?? [])
         plugins.items = decodeItems(partition.topicItems[TopicKey(topic: .plugins)] ?? [])
+        topics = decodeItems(partition.topicItems[TopicKey(topic: .sessionTopics)] ?? [])
     }
 
     /// Replaces the session list from a fresh `_cove/session/list` response.
@@ -314,6 +289,7 @@ public final class DomainModel: Identifiable {
             modelsByProvider.removeAll()
         case .tasks: tasks.removeAll()
         case .plugins: plugins.clear()
+        case .sessionTopics: topics.removeAll()
         case .deviceResources, .taskRuns, .pluginEvents:
             break
         }
@@ -333,6 +309,7 @@ public final class DomainModel: Identifiable {
         tasks.removeAll()
         plugins.clear()
         plugins.libraries = nil
+        topics.removeAll()
         cursors.removeAll()
     }
 
@@ -445,6 +422,9 @@ public final class DomainModel: Identifiable {
             }
 
         case .plugins(let payload): plugins.apply(upserts: payload.upserts, removes: payload.removes)
+        case .sessionTopics(let payload):
+            for item in payload.upserts ?? [] { topics[item.id] = item }
+            for removedID in payload.removes ?? [] { topics.removeValue(forKey: removedID) }
         case .taskRuns, .pluginEvents, .unknown:
             break
         }

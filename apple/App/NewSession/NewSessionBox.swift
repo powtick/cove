@@ -64,9 +64,10 @@ struct NewSessionTargetBar: View {
 
 /// Keep the agent, model, effort and send button together when the controls wrap.
 struct NewSessionBox: View {
-    /// An automation's box also writes to a session that is there, and a terminal's command (modules.md §2).
+    /// An automation's box also writes to a session that is there, and a terminal's command (modules.md §2); a topic's
+    /// main session starts without a message (topics.md §4).
     enum Writes {
-        case launch, message, command
+        case launch, message, command, nothing
     }
 
     @Bindable var model: NewSessionModel
@@ -87,38 +88,41 @@ struct NewSessionBox: View {
 
     private var content: some View {
         VStack(alignment: .leading, spacing: CoveTheme.Space.tight) {
-            AttachmentChipStripView(items: model.modelAttachments, composer: model)
-                .padding(.horizontal, CoveTheme.Space.s1Half)
-
-            // design-lint: allow H13 states.md §4: one of the few placeholders allowed, it says what to write.
-            TextField(
-                writes == .command ? String(localized: "Run a command") : String(localized: "Describe the task"),
-                text: $model.draftText, axis: .vertical
-            )
-            .font(writes == .command ? CoveTheme.Typography.code : CoveTheme.Typography.body)
-            .foregroundStyle(CoveTheme.Colors.text)
-            .lineLimit(1...ComposerLines.max)
-            .padding(.horizontal, CoveTheme.Space.s2)
-            .focused(promptFocused)
-            .frame(maxWidth: .infinity, minHeight: CoveTheme.Size.hit, alignment: .leading)
-            .contentShape(Rectangle())
-            .onTapGesture { promptFocused.wrappedValue = true }
-            .accessibilityIdentifier("new-prompt")
-
+            if writes != .nothing { message }
             controls
                 .padding(.bottom, CoveTheme.Space.tight)
         }
     }
 
+    @ViewBuilder private var message: some View {
+        AttachmentChipStripView(items: model.modelAttachments, composer: model)
+            .padding(.horizontal, CoveTheme.Space.s1Half)
+
+        // design-lint: allow H13 states.md §4: one of the few placeholders allowed, it says what to write.
+        TextField(
+            writes == .command ? String(localized: "Run a command") : String(localized: "Describe the task"),
+            text: $model.draftText, axis: .vertical
+        )
+        .font(writes == .command ? CoveTheme.Typography.code : CoveTheme.Typography.body)
+        .foregroundStyle(CoveTheme.Colors.text)
+        .lineLimit(1...ComposerLines.max)
+        .padding(.horizontal, CoveTheme.Space.s2)
+        .focused(promptFocused)
+        .frame(maxWidth: .infinity, minHeight: CoveTheme.Size.hit, alignment: .leading)
+        .contentShape(Rectangle())
+        .onTapGesture { promptFocused.wrappedValue = true }
+        .accessibilityIdentifier("new-prompt")
+    }
+
     @ViewBuilder private var controls: some View {
         switch writes {
-        case .launch:
+        case .launch, .nothing:
             ComposerConfigPills(
                 config: model.config, menu: model.modelMenu, selection: model.selectedModel,
                 launch: true, waitsForTurn: false,
                 onSelect: { model.pick(option: $0, value: $1) }, onSelectModel: model.modelMenu.select
             ) {
-                attach
+                if writes != .nothing { attach }
                 if onSend == nil { NewSessionAgentPill(model: model) }
             } trailing: {
                 if let onSend { sendButton(onSend) }

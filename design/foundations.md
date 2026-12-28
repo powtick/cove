@@ -126,17 +126,17 @@ On desktop, English and digits use Geist, Chinese uses the system PingFang SC, c
 
 | Style | Size/line height | Where used |
 |---|---|---|
-| largeTitle | 34/41, 700 | The large titles “Sessions” and “Manage” (only a tab's first page has one) |
-| title2 | 22/28, 500 | The new-session question (“What should we do in harbor?”) and the iPad's empty detail (“Sessions”) |
+| largeTitle | 34/41, 700 | The large titles “Topics”, “Sessions” and “Manage” (only a tab's first page has one) |
+| title2 | 22/28, 500 | The new-session question (“What should we do in harbor?”) and the iPad's empty detail (“Topics” or “Sessions”) |
 | headline | 17/22, 600 | Titles of pushed pages and sheet top bars (centered) |
-| body | 17/22 | The home screen's devices and repositories (500) and sessions (400), the composer, tool rows, settings rows and group names above cards (`text2`), the rule in an automation's row (500) |
+| body | 17/22 | The session list's repositories (500) and sessions (400), a topic's sessions, the composer, tool rows, settings rows and group names above cards (`text2`), the rule in an automation's row (500) |
 | Conversation body `chat` | 17/25 | Agent replies, bubbles, mail, error cards, reader body (Markdown, see “Conversation body” below) |
-| subheadline | 15/20 | The home screen's worktrees, card questions (600) and options, secondary lists, buttons |
-| footnote | 13/18 | Times, counts, small labels, a card's first row, description rows |
+| subheadline | 15/20 | The session list's worktrees and repository filter, card questions (600) and options, secondary lists, buttons |
+| footnote | 13/18 | The session list's devices, times, counts, small labels, a card's first row, description rows |
 | Monospaced `code` | 13/20 | Code, diffs, commands, tool output |
 
 - System controls such as menus, sheets, switches, and system lists follow system defaults, with unchanged sizes. Inline code is monospaced on both ends, the same size as the surrounding text.
-- Home screen list rows follow the iOS list's default height, at least 44, growing with the text.
+- Session list rows follow the iOS list's default height, at least 44, growing with the text.
 - In SwiftUI, fonts are defined by role in `Theme.swift`, the roles being the styles above; views write only role names, not sizes.
 
 **Conversation body** (Markdown, laid out after t3code's conversation typesetting; the same rules on both ends, each using its own steps):
@@ -190,7 +190,7 @@ Spacing is a multiple of `space.unit` (8) in `tokens.json`, plus a half step `ti
 | Scene | Rule |
 |---|---|
 | Sidebar (Mac) | Width `sidebar` (draggable, `sidebar-min`–`sidebar-max`), flush; rows are `row` high, 0 between rows, a device in a `device` slot; device, repository and worktree from the same edge, a worktree's branch glyph in the folder's column, every session one step in with its mark under the worktree's and the repository's names; no guide lines (components §1) |
-| Sidebar (iPhone list) | Row height `row` (≥ 44), growing with text, two and a half cells left and right, indented level by level `indent`; no separators, no guide lines |
+| Session list (iPhone) | Row height `row` (≥ 44), growing with text, a device in a `device` slot, `s2` left and right; the same edges and steps as on Mac, at most four steps for senders; no separators, no guide lines |
 | Sidebar (iPad) | Width `list`; rows ≥ 44 |
 | Icon rail (desktop) | Width `rail`, each item `rail-item` square, icon `rail-icon`; the domain filter's logo `domain`, all of them together `domain-group`, in its menu `domain-item` |
 | Plugins (desktop) | The home page `gallery` wide, a plugin's page `content` |

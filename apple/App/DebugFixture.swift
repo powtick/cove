@@ -9,6 +9,11 @@
         static let launchFlag = "-cove-ui-fixture"
         /// Each time the app comes to the front, as if a notification of Lab's automation had been tapped.
         static let notifiedFlag = "-cove-ui-notified"
+        /// The same of a session of Workshop's topic that another one sent out.
+        static let notifiedSessionFlag = "-cove-ui-notified-session"
+        /// With topics: without it the domains' hubs are older ones that have none.
+        static let topicsFlag = "-cove-ui-topics"
+        static var hasTopics: Bool { ProcessInfo.processInfo.arguments.contains(topicsFlag) }
 
         private struct Fixture: Decodable {
             let sessions: [CoveSession]
@@ -22,6 +27,39 @@
             private enum CodingKeys: String, CodingKey {
                 case sessions, devices, workspaces, hello, tasks, plugins
                 case pluginLibraries = "plugin_libraries"
+            }
+        }
+
+        /// Workshop's topics: one that goes on, with a session sent out by one that was sent out, and one that ended.
+        private static var topics: [SessionTopic] {
+            [
+                SessionTopic(
+                    id: "export", name: "Billing export", mainSession: id("204"), open: 4, waiting: 2, closed: 1,
+                    version: 1, createdAt: "2026-12-07T01:00:00.000Z", updatedAt: "2026-12-07T01:00:00.000Z"),
+                SessionTopic(
+                    id: "theme", name: "Dark theme", mainSession: id("292"), open: 0, waiting: 0, closed: 1, version: 1,
+                    createdAt: "2026-12-05T01:00:00.000Z", updatedAt: "2026-12-05T01:00:00.000Z"),
+            ]
+        }
+
+        static let sentOutTwice = id("201")
+
+        private static func id(_ last: String) -> String { "0190a8f0-0000-7000-8000-000000000\(last)" }
+
+        private static func inTopics(_ sessions: [CoveSession]) -> [CoveSession] {
+            let inside: [String: (topic: String, by: String?)] = [
+                id("204"): ("export", nil), id("205"): ("export", id("204")), id("201"): ("export", id("205")),
+                id("208"): ("export", id("204")), id("291"): ("export", id("204")), id("292"): ("theme", nil),
+            ]
+            return sessions.map { session in
+                var session = session
+                if let place = inside[session.summary.id] {
+                    session.topic = place.topic
+                    if let by = place.by { session.createdBy = .agent(session: by) }
+                }
+                // One in no topic sent out another too.
+                if session.summary.id == id("206") { session.createdBy = .agent(session: id("203")) }
+                return session
             }
         }
 
@@ -42,7 +80,7 @@
                 var hello = fixture.hello
                 hello.hub.name = name
                 // Push would ask for permission.
-                hello.modules = [.automations, .plugins]
+                hello.modules = [.automations, .plugins] + (hasTopics ? [.topics] : [])
                 domain.apply(.connected(hello))
                 domain.apply(.stateChanged(.connected))
                 domain.replaceDevices(fixture.devices, cursor: nil)
@@ -52,7 +90,8 @@
                     index == 0
                     ? fixture.sessions
                     : fixture.sessions.filter { $0.device == primaryDevice && $0.archivedAt == nil }
-                domain.replaceSessions(sessions, cursor: nil)
+                domain.replaceSessions(index == 0 && hasTopics ? inTopics(sessions) : sessions, cursor: nil)
+                domain.replaceTopics(index == 0 && hasTopics ? topics : [], cursor: nil)
                 let tasks = fixture.tasks.map { task in
                     var task = task
                     // Lab's failed and nobody has looked.
@@ -66,12 +105,21 @@
                 return domain
             }
             guard !domains.isEmpty else { return nil }
-            return AppCoordinator(
+            let coordinator = AppCoordinator(
                 appStore: AppStore(domains: domains),
                 credentialStore: InMemoryCredentialStore(),
                 configStore: .inMemory(),
                 wsTransport: URLSessionWebSocketTransport()
             )
+            if hasTopics {
+                // Session pages with their bars, empty: there is no hub to read a conversation from.
+                Task {
+                    for domain in domains {
+                        await coordinator.attachDomain(domain.record, credential: nil, connect: false)
+                    }
+                }
+            }
+            return coordinator
         }
     }
 
@@ -83,10 +131,15 @@
 
         func body(content: Content) -> some View {
             content.task(id: scenePhase) {
-                guard scenePhase == .active, ProcessInfo.processInfo.arguments.contains(DebugFixture.notifiedFlag),
-                    let lab = coordinator.appStore.domains.last, let task = lab.automations.first
+                let arguments = ProcessInfo.processInfo.arguments
+                guard scenePhase == .active, let workshop = coordinator.appStore.domains.first,
+                    let lab = coordinator.appStore.domains.last
                 else { return }
-                open(.automation(ScopedTaskID(domainID: lab.id, taskID: task.id)))
+                if arguments.contains(DebugFixture.notifiedSessionFlag) {
+                    open(.session(ScopedSessionID(domainID: workshop.id, sessionID: DebugFixture.sentOutTwice)))
+                } else if arguments.contains(DebugFixture.notifiedFlag), let task = lab.automations.first {
+                    open(.automation(ScopedTaskID(domainID: lab.id, taskID: task.id)))
+                }
             }
         }
     }

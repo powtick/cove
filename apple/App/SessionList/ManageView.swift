@@ -48,3 +48,21 @@ struct ManageView: View {
         .accessibilityValue(problem.map { Text($0) } ?? Text(verbatim: ""))
     }
 }
+
+/// A module's own page, from Manage or a wide window's More.
+struct ModulePage: View {
+    let coordinator: AppCoordinator
+    let module: HomeModuleDestination
+    let onJoinDomain: (() -> Void)?
+    let onOpen: (AppRoute) -> Void
+    let onOpenPlugin: (AppRoute) -> Void
+
+    var body: some View {
+        switch module {
+        case .devices: DevicesView(coordinator: coordinator, onJoinDomain: onJoinDomain)
+        case .settings: SettingsView(coordinator: coordinator)
+        case .tasks: AutomationsView(coordinator: coordinator) { onOpen(.automation($0)) }
+        case .plugins: PluginsView(coordinator: coordinator, onOpen: onOpenPlugin)
+        }
+    }
+}

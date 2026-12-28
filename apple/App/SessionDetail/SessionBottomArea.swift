@@ -11,6 +11,8 @@ struct SessionBottomArea: View {
     var onUpdateApp: (() -> Void)? = nil
     let onReadPlan: () -> Void
     let onOpenSession: (String) -> Void
+    /// A topic's closed main session can be replaced as well as resumed.
+    var onReplaceMain: (() -> Void)? = nil
     let onForked: (ScopedSessionID) -> Void
 
     @State private var selectedResumeLocation: ResumeLocationChoice = .main
@@ -135,6 +137,14 @@ struct SessionBottomArea: View {
                 }
             }
             .frame(minHeight: CoveTheme.Size.send)
+
+            if let onReplaceMain {
+                Button("Replace Main Session", action: onReplaceMain)
+                    .font(CoveTheme.Typography.subheadlineMedium)
+                    .foregroundStyle(CoveTheme.Colors.text)
+                    .frame(minHeight: CoveTheme.Size.hit)
+                    .buttonStyle(.covePill)
+            }
 
             if model.offersRestore, let preview = model.resumePreview {
                 if preview.serviceRemoved {

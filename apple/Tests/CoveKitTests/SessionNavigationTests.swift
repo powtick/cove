@@ -78,49 +78,47 @@ private struct TwoHubs {
 struct SessionNavigationTests {
     private let hubs = TwoHubs()
 
+    /// The mark at a row's end once it is folded.
+    private func lead(of key: String, in nav: SessionNavigation) -> SessionDotState? {
+        switch NavigationRow.rows(nav, .init(expanded: [key: false])).first(where: { $0.id == key }) {
+        case .device(_, _, let lead), .repo(_, _, let lead, _), .branch(_, _, _, let lead, _): lead?.dotState
+        default: nil
+        }
+    }
+
     private func outline(_ nav: SessionNavigation, expanded: [String: Bool] = [:], searching: Bool = false) -> [String]
     {
-        NavigationRow.rows(nav, expanded: expanded, archiveOpen: false, searching: searching).map(\.id)
+        NavigationRow.rows(nav, .init(expanded: expanded, searching: searching)).map(\.id)
     }
 
-    @Test func aSingleShownDomainHasNoCaptionAndIgnoresItsFold() {
-        let lab = hubs.sources.filter { $0.id == "lab" }
-        let nav = SessionNavigation.build(sources: lab, tree: hubs.tree, layout: .init())
-        let shown = ["n:lab::node", "g:lab::node::harbor", "s:lab::s1"]
-        for folds in [[:], ["d:lab": false]] {
-            let rows = NavigationRow.rows(nav, expanded: folds, archiveOpen: false, searching: false, single: true)
-            #expect(rows.map(\.id) == shown)
-            #expect(!rows.contains { if case .domain = $0 { true } else { false } })
-        }
-        #expect(outline(nav, expanded: ["d:lab": false]) == ["d:lab"])
-    }
-
-    @Test func domainsThenDevicesThenRepositoriesWithThePrimaryCheckoutMerged() {
+    @Test func devicesOfEveryDomainThenRepositoriesWithThePrimaryCheckoutMerged() {
         let nav = hubs.nav()
         #expect(
             outline(nav) == [
-                "d:work", "n:work::node", "g:work::node::harbor", "s:work::s2", "b:work::node::harbor::harbor-feat",
+                "n:work::node", "g:work::node::harbor", "s:work::s2", "b:work::node::harbor::harbor-feat",
                 "s:work::s1", "g:work::node::notes", "n:work::laptop", "g:work::laptop::lantern", "s:work::s3",
-                "d:lab", "n:lab::node", "g:lab::node::harbor", "s:lab::s1",
+                "n:lab::node", "g:lab::node::harbor", "s:lab::s1",
             ])
-        let harbor = nav.domains[0].devices[0].repos[0]
+        let harbor = nav.devices[0].repos[0]
         #expect(harbor.primaryBranch == "main" && harbor.branches.map(\.primary) == [true, false])
         #expect(harbor.branches[1].path == "~/.cove/worktrees/harbor/feat")
-        #expect(nav.domains[0].devices[0].repos[1].primaryBranch == nil)
-        #expect(nav.domains.flatMap(\.devices).map(\.hardware) == [.mini, .laptop, .server])
-        let levels = NavigationRow.rows(nav, expanded: [:], archiveOpen: false, searching: false).prefix(6).map(\.level)
-        #expect(levels == [1, 2, 3, 4, 4, 5])
+        #expect(nav.devices[0].repos[1].primaryBranch == nil)
+        #expect(nav.devices.map(\.hardware) == [.mini, .laptop, .server])
+        let levels = NavigationRow.rows(nav).prefix(6).map(\.level)
+        #expect(levels == [1, 2, 3, 3, 4, 2])
+        #expect(nav.devices.map(\.domainName) == ["Workshop", "Workshop", "Lab"])
     }
 
     @Test func theSameIDsOnTwoHubsStayTwoItems() {
         let nav = hubs.nav()
-        let ids = NavigationRow.rows(nav, expanded: [:], archiveOpen: false, searching: false).compactMap(\.sessionID)
+        let ids = NavigationRow.rows(nav).compactMap(\.sessionID)
         #expect(ids.filter { $0.sessionID == "s1" }.map(\.domainID) == ["work", "lab"])
-        #expect(Set(nav.domains.flatMap(\.devices).map(\.id)).count == 3)
+        #expect(Set(nav.devices.map(\.id)).count == 3)
         let pinned = hubs.nav(NavigationLayout().togglingPin("lab::node::harbor"))
         #expect(pinned.pinned.map(\.id) == ["lab::node::harbor"])
-        #expect(pinned.domains.map(\.id) == ["work"], "a domain whose only repository is pinned leaves the list")
-        #expect(pinned.domains[0].devices[0].repos.map(\.id).contains("work::node::harbor"))
+        #expect(
+            pinned.devices.map(\.id) == ["work::node", "work::laptop"], "one whose only repository is pinned leaves")
+        #expect(pinned.devices[0].repos.map(\.id).contains("work::node::harbor"))
     }
 
     @Test func sessionsOfAnUnlistedProjectKeepTheirRepositoryAndDevice() {
@@ -130,11 +128,11 @@ struct SessionNavigationTests {
                 homeSessionEntry("s8", "attic", "main", domain: "lab", device: "old"),
             ], worktrees: [])
         let nav = SessionNavigation.build(sources: hubs.sources, tree: tree, layout: .init())
-        let lab = nav.domains.first { $0.id == "lab" }
-        #expect(lab?.devices.map(\.id) == ["lab::node", "lab::old"])
-        #expect(lab?.devices[0].repos.map(\.id) == ["lab::node::harbor", "lab::node::scratch"])
-        #expect(lab?.devices[1].online == false && lab?.devices[1].repos.first?.path == "")
-        let rows = NavigationRow.rows(nav, expanded: [:], archiveOpen: false, searching: false).compactMap(\.sessionID)
+        let lab = nav.devices.filter { $0.domainID == "lab" }
+        #expect(lab.map(\.id) == ["lab::node", "lab::old"])
+        #expect(lab[0].repos.map(\.id) == ["lab::node::harbor", "lab::node::scratch"])
+        #expect(!lab[1].online && lab[1].repos.first?.path == "")
+        let rows = NavigationRow.rows(nav).compactMap(\.sessionID)
         #expect(rows.map(\.sessionID) == ["s9", "s8"])
     }
 
@@ -146,7 +144,7 @@ struct SessionNavigationTests {
                 homeSessionEntry("w1", "harbor", "main", domain: "work", worktree: "harbor-main"),
             ], worktrees: [])
         let nav = SessionNavigation.build(sources: hubs.sources, tree: tree, layout: .init(), query: "lab")
-        #expect(nav.domains.map(\.id) == ["lab"])
+        #expect(nav.devices.map(\.id) == ["lab::node"])
         #expect(nav.archived.map(\.scopedID.sessionID) == ["old"])
         #expect(
             SessionNavigation.build(sources: hubs.sources, tree: tree, layout: .init(), query: "  ").archived.count == 1
@@ -180,14 +178,12 @@ struct SessionNavigationTests {
             SessionNavigation.build(sources: hubs.sources, tree: tree, layout: .init(), query: query)
         }
         let all = nav()
-        let rows = NavigationRow.rows(all, expanded: [:], archiveOpen: true, searching: false)
+        let rows = NavigationRow.rows(all, .init(archiveOpen: true))
         #expect(rows.compactMap(\.sessionID).map(\.sessionID) == ["c1", "t1", "t2", "t3"])
-        let harbor = try #require(all.domains.first { $0.id == "lab" }?.devices.first?.repos.first)
-        #expect(harbor.lead == .running)
-        let branch = try #require(harbor.branches.first { $0.group.branch == "feat" })
-        #expect(branch.lead == .none)
-        #expect(rows.contains { $0.id == "b:\(branch.id)" })
-        #expect(nav("t2").domains.first?.devices.first?.repos.first?.sessions.map(\.scopedID.sessionID) == ["t2"])
+        let feat = "b:lab::node::harbor::harbor-feat"
+        #expect(lead(of: "g:lab::node::harbor", in: all) == .running)
+        #expect(rows.contains { $0.id == feat } && lead(of: feat, in: all) == nil)
+        #expect(nav("t2").devices.first?.repos.first?.sessions.map(\.scopedID.sessionID) == ["t2"])
         #expect(all.archived.map(\.scopedID.sessionID) == ["t3"])
         #expect(nav("t3").archived.map(\.scopedID.sessionID) == ["t3"])
     }
@@ -206,7 +202,7 @@ struct SessionNavigationTests {
         func listed(_ query: String = "", retained: Set<ScopedSessionID> = []) -> [ScopedSessionID] {
             let tree = SessionTreeBuilder.build(sessions: [work, lab, entry(agent, "work")], retainedInPlace: retained)
             let nav = SessionNavigation.build(sources: hubs.sources, tree: tree, layout: .init(), query: query)
-            return NavigationRow.rows(nav, expanded: [:], archiveOpen: false, searching: !query.isEmpty).compactMap(
+            return NavigationRow.rows(nav, .init(searching: !query.isEmpty)).compactMap(
                 \.sessionID)
         }
         let shared = entry(agent, "work")
@@ -275,19 +271,20 @@ struct SessionNavigationTests {
         #expect(layout.pins == ["work::laptop::lantern", "work::node::harbor"])
         let nav = hubs.nav(layout)
         #expect(nav.pinned.first?.domainName == "Workshop" && nav.pinned.first?.deviceName == "MacBook Pro")
-        #expect(nav.domains[0].devices.map(\.id) == ["work::node"], "a device with every repository pinned leaves")
+        #expect(
+            nav.devices.map(\.id) == ["work::node", "lab::node"], "a device with every repository pinned leaves")
         #expect(
             outline(nav).prefix(5) == [
                 "pins", "g:work::laptop::lantern", "s:work::s3", "g:work::node::harbor", "s:work::s2",
             ])
         // Hidden while pinned, it keeps its slot: moving notes now leaves harbor where it was.
-        let device = try #require(nav.domains[0].devices.first)
+        let device = try #require(nav.devices.first)
         #expect(device.order == ["work::node::notes", "work::node::harbor"])
         let back = hubs.nav(layout.togglingPin("work::node::harbor"))
-        #expect(back.domains[0].devices[0].repos.map(\.id) == ["work::node::notes", "work::node::harbor"])
+        #expect(back.devices[0].repos.map(\.id) == ["work::node::notes", "work::node::harbor"])
     }
 
-    @Test func aDeviceOrDomainHiddenByItsPinsKeepsItsSlotWhileSiblingsMove() throws {
+    @Test func devicesMoveAcrossDomainsAndHiddenOnesKeepTheirSlots() throws {
         func source(_ domain: String, devices: [String]) -> NavigationSource {
             NavigationSource(
                 id: domain, name: domain,
@@ -300,32 +297,34 @@ struct SessionNavigationTests {
                         primaryWorktreeID: nil, primaryBranch: nil, path: "", worktreePaths: [:])
                 })
         }
-        let sources = [
-            source("a", devices: ["m1", "m2", "m3"]), source("b", devices: ["m1"]), source("c", devices: ["m1"]),
-        ]
+        let sources = [source("a", devices: ["m1", "m2"]), source("b", devices: ["m1"]), source("c", devices: ["m1"])]
         let tree = SessionTreeBuilder.build(sessions: [], worktrees: [])
-        func nav(_ layout: NavigationLayout) -> SessionNavigation {
-            SessionNavigation.build(sources: sources, tree: tree, layout: layout)
+        func nav(_ layout: NavigationLayout, only domain: String? = nil) -> SessionNavigation {
+            SessionNavigation.build(
+                sources: domain.map { id in sources.filter { $0.id == id } } ?? sources, tree: tree, layout: layout,
+                every: sources)
         }
-        func move(_ row: String, to target: Int, in layout: NavigationLayout) throws -> NavigationLayout {
-            let built = nav(layout)
-            let rows = NavigationRow.rows(built, expanded: [:], archiveOpen: false, searching: false)
-            let place = try #require(rows.first { $0.id == row }?.place(in: built, layout: layout))
+        func move(_ row: String, to target: Int, in layout: NavigationLayout, only domain: String? = nil) throws
+            -> NavigationLayout
+        {
+            let built = nav(layout, only: domain)
+            let rows = NavigationRow.rows(built)
+            let place = try #require(
+                rows.first { $0.id == row }?.place(in: built, layout: layout, rows: rows))
             return try #require(layout.moving(place, to: target))
         }
-        // m3 first, then every repository of m1 pinned: m2 moves ahead of m3, and m1 comes back between them.
-        var layout = try move("n:a::m3", to: 0, in: NavigationLayout())
+        // c's device first, then every repository of a's m1 pinned: m2 moves ahead, and m1 comes back in its slot.
+        var layout = try move("n:c::m1", to: 0, in: NavigationLayout())
         layout = layout.togglingPin("a::m1::p")
-        #expect(nav(layout).domains[0].devices.map(\.id) == ["a::m3", "a::m2"])
-        layout = try move("n:a::m2", to: 0, in: layout)
-        layout = layout.togglingPin("a::m1::p")
-        #expect(nav(layout).domains[0].devices.map(\.id) == ["a::m2", "a::m1", "a::m3"])
-        // A domain with nothing to list keeps its slot too, and so does a saved domain not joined now.
-        layout = NavigationLayout(pins: ["b::m1::p"], orders: ["domains": ["gone", "a", "b", "c"]])
-        #expect(nav(layout).order == ["a", "b", "c"] && nav(layout).domains.map(\.id) == ["a", "c"])
-        layout = try move("d:c", to: 0, in: layout).togglingPin("b::m1::p")
-        #expect(layout.orders["domains"] == ["gone", "c", "b", "a"])
-        #expect(nav(layout).domains.map(\.id) == ["c", "b", "a"])
+        #expect(nav(layout).devices.map(\.id) == ["c::m1", "a::m2", "b::m1"])
+        layout = try move("n:a::m2", to: 0, in: layout).togglingPin("a::m1::p")
+        #expect(nav(layout).devices.map(\.id) == ["a::m2", "a::m1", "c::m1", "b::m1"])
+        // Moved while the domain filter shows one domain, the hidden ones keep their slots.
+        layout = try move("n:a::m1", to: 0, in: layout, only: "a")
+        #expect(nav(layout).devices.map(\.id) == ["a::m1", "a::m2", "c::m1", "b::m1"])
+        // The order from before devices moved across domains is where theirs starts, one not joined now included.
+        layout = NavigationLayout(orders: ["domains": ["gone", "b", "a"], "devices/a": ["a::m2", "a::m1"]])
+        #expect(nav(layout).devices.map(\.id) == ["b::m1", "a::m2", "a::m1", "c::m1"])
     }
 
     @Test func aMoveKeepsHiddenItemsInTheirSlots() throws {
@@ -353,7 +352,6 @@ struct SessionNavigationTests {
             NavigationLayout.parse(Data(#"{"pins":"x","orders":{"domains":["a",1,"b"],"devices/a":7}}"#.utf8))
                 == NavigationLayout(pins: [], orders: ["domains": ["a", "b"]]))
         #expect(NavigationLayout.parse(Data(#"{"orders":{"domains":["a"]}}"#.utf8)).orders == ["domains": ["a"]])
-        #expect(hubs.nav(NavigationLayout(orders: ["domains": ["lab", "work"]])).domains.map(\.id) == ["lab", "work"])
     }
 
     @MainActor @Test func theCoordinatorTakesALayoutAtOnceAndWritesItInOrder() async {
@@ -371,22 +369,18 @@ struct SessionNavigationTests {
 
     @Test func foldsAreIndependentAndShowTheLeadWhileSearchUnfoldsAndKeepsOrder() {
         let nav = hubs.nav()
-        let folded = NavigationRow.rows(
-            nav, expanded: ["n:work::node": false, "d:lab": false], archiveOpen: false, searching: false)
         #expect(
-            folded.map(\.id) == [
-                "d:work", "n:work::node", "n:work::laptop", "g:work::laptop::lantern", "s:work::s3", "d:lab",
+            outline(nav, expanded: ["n:work::node": false, "n:lab::node": false]) == [
+                "n:work::node", "n:work::laptop", "g:work::laptop::lantern", "s:work::s3", "n:lab::node",
             ])
-        if case .device(_, _, let lead) = folded[1] { #expect(lead == .waiting) } else { Issue.record("device row") }
-        if case .domain(_, _, let lead) = folded[5] { #expect(lead == .running) } else { Issue.record("domain row") }
-        let found = hubs.nav(query: "feat")
+        #expect(lead(of: "n:work::node", in: nav) == .waiting && lead(of: "n:lab::node", in: nav) == .running)
         #expect(
-            outline(found, expanded: ["d:work": false], searching: true) == [
-                "d:work", "n:work::node", "g:work::node::harbor", "b:work::node::harbor::harbor-feat", "s:work::s1",
+            outline(hubs.nav(query: "feat"), expanded: ["n:work::node": false], searching: true) == [
+                "n:work::node", "g:work::node::harbor", "b:work::node::harbor::harbor-feat", "s:work::s1",
             ])
         #expect(
             outline(hubs.nav(query: "build"), searching: true) == [
-                "d:lab", "n:lab::node", "g:lab::node::harbor", "s:lab::s1",
+                "n:lab::node", "g:lab::node::harbor", "s:lab::s1",
             ])
     }
 
@@ -403,29 +397,24 @@ struct SessionNavigationTests {
                     worktreePaths: [:])
             ])
         let nav = SessionNavigation.build(sources: [source], tree: tree, layout: .init())
-        #expect(nav.domains[0].devices[0].repos[0].lead == .offline)
-        let rows = NavigationRow.rows(nav, expanded: ["n:here::node": false], archiveOpen: false, searching: false)
-        if case .device(_, false, let lead) = rows.last {
-            #expect(lead == .offline)
-        } else {
-            Issue.record("folded device")
-        }
+        #expect(lead(of: "g:here::node::p", in: nav) == .offline)
+        #expect(lead(of: "n:here::node", in: nav) == .offline)
     }
 
     @Test func placesSpanTheVisibleBlockAndSlotsFollowTheFinger() throws {
         let nav = hubs.nav()
-        let rows = NavigationRow.rows(nav, expanded: [:], archiveOpen: false, searching: false)
+        let rows = NavigationRow.rows(nav)
         let harbor = try #require(rows.first { $0.id == "g:work::node::harbor" })
-        let place = try #require(harbor.place(in: nav, layout: .init()))
+        let place = try #require(harbor.place(in: nav, layout: .init(), rows: rows))
         #expect(place.key == .repos("work::node") && place.visible == ["work::node::harbor", "work::node::notes"])
-        #expect(NavigationRow.span(of: place, id: "work::node::harbor", in: rows) == 2...5)
+        #expect(NavigationRow.span(of: place, id: "work::node::harbor", in: rows) == 1...4)
         let branchRow = try #require(rows.first { $0.id == "b:work::node::harbor::harbor-feat" })
-        let branches = try #require(branchRow.place(in: nav, layout: .init()))
-        #expect(NavigationRow.span(of: branches, id: "work::node::harbor::harbor-main", in: rows) == 3...3)
-        let domain = try #require(rows.first { $0.id == "d:lab" }?.place(in: nav, layout: .init()))
-        #expect(NavigationRow.span(of: domain, id: "lab", in: rows) == 10...13)
+        let branches = try #require(branchRow.place(in: nav, layout: .init(), rows: rows))
+        #expect(NavigationRow.span(of: branches, id: "work::node::harbor::harbor-main", in: rows) == 2...2)
+        let device = try #require(rows.first { $0.id == "n:lab::node" }?.place(in: nav, layout: .init(), rows: rows))
+        #expect(device.key == .devices && NavigationRow.span(of: device, id: "lab::node", in: rows) == 9...11)
         #expect(
-            rows.first { $0.id == "s:work::s3" }?.place(in: nav, layout: .init()) == nil,
+            rows.first { $0.id == "s:work::s3" }?.place(in: nav, layout: .init(), rows: rows) == nil,
             "a lone session has nowhere to go")
 
         let blocks = [ListSlots.Block(top: 0, size: 30), .init(top: 30, size: 60), .init(top: 90, size: 30)]
@@ -437,34 +426,19 @@ struct SessionNavigationTests {
 
     @Test func openingASessionUnfoldsTheRowsAboveIt() throws {
         let nav = hubs.nav()
-        let branchKey = "b:work::node::harbor::harbor-feat"
-        let folded = [
-            "d:work": false, "n:work::node": false, "g:work::node::harbor": false, branchKey: false, "d:lab": false,
-        ]
+        let branch = "b:work::node::harbor::harbor-feat"
+        let folded = ["n:work::node": false, "g:work::node::harbor": false, branch: false, "n:lab::node": false]
         let opened = nav.revealing(ScopedSessionID(domainID: "work", sessionID: "s1"), in: folded)
         #expect(opened.revealed)
         #expect(
             opened.values == [
-                "d:work": true, "n:work::node": true, "g:work::node::harbor": true, branchKey: true, "d:lab": false,
+                "n:work::node": true, "g:work::node::harbor": true, branch: true, "n:lab::node": false,
             ])
         #expect(!nav.revealing(ScopedSessionID(domainID: "gone", sessionID: "s1"), in: folded).revealed)
         let pinned = hubs.nav(NavigationLayout().togglingPin("work::node::harbor"))
         #expect(
-            pinned.revealing(ScopedSessionID(domainID: "work", sessionID: "s2"), in: [:]).values == [
-                "pins": true, "g:work::node::harbor": true,
-            ])
-        #expect(
-            pinned.revealing(ScopedSessionID(domainID: "work", sessionID: "s1"), in: [branchKey: false]).values == [
-                "pins": true, "g:work::node::harbor": true, branchKey: true,
-            ])
-        // When the primary checkout moves below an extra worktree it gets its own row and unfolds too.
-        let rows = NavigationRow.rows(nav, expanded: [:], archiveOpen: false, searching: false)
-        let feat = try #require(rows.first { $0.id == branchKey }?.place(in: nav, layout: .init()))
-        let reordered = hubs.nav(try #require(NavigationLayout().moving(feat, to: 0)))
-        let mainKey = "b:work::node::harbor::harbor-main"
-        #expect(
-            reordered.revealing(ScopedSessionID(domainID: "work", sessionID: "s2"), in: [mainKey: false]).values == [
-                "d:work": true, "n:work::node": true, "g:work::node::harbor": true, mainKey: true,
+            pinned.rowsAbove(ScopedSessionID(domainID: "work", sessionID: "s1")) == [
+                branch, "g:work::node::harbor", "pins",
             ])
     }
 
@@ -481,26 +455,21 @@ struct SessionNavigationTests {
         let tree = SessionTreeBuilder.build(sessions: sessions, worktrees: [])
         let nav = SessionNavigation.build(sources: hubs.sources, tree: tree, layout: .init())
         let key = "b:work::node::harbor::harbor-feat"
-        let folded = NavigationRow.rows(nav, expanded: [key: false], archiveOpen: false, searching: false)
+        let folded = NavigationRow.rows(nav, .init(expanded: [key: false]))
         #expect(
             folded.prefix(6).map(\.id) == [
-                "d:work", "n:work::node", "g:work::node::harbor", "s:work::s1", key, "g:work::node::notes",
+                "n:work::node", "g:work::node::harbor", "s:work::s1", key, "g:work::node::notes", "n:work::laptop",
             ])
         let branchRow = try #require(folded.first { $0.id == key })
-        if case .branch(let branch, _, let expanded) = branchRow {
-            #expect(!expanded)
-            #expect(branch.lead == .error)
-        } else {
-            Issue.record("expected folded worktree row")
-        }
+        #expect(lead(of: key, in: nav) == .error)
         // Dragging a folded worktree spans just its single row.
-        let place = try #require(branchRow.place(in: nav, layout: .init()))
-        #expect(NavigationRow.span(of: place, id: "work::node::harbor::harbor-feat", in: folded) == 4...4)
+        let place = try #require(branchRow.place(in: nav, layout: .init(), rows: folded))
+        #expect(NavigationRow.span(of: place, id: "work::node::harbor::harbor-feat", in: folded) == 3...3)
         // Search unfolds a folded worktree.
         let found = SessionNavigation.build(sources: hubs.sources, tree: tree, layout: .init(), query: "s2")
         #expect(
             outline(found, expanded: [key: false], searching: true) == [
-                "d:work", "n:work::node", "g:work::node::harbor", key, "s:work::s2",
+                "n:work::node", "g:work::node::harbor", key, "s:work::s2",
             ])
         // A folded worktree stays folded when its repository folds and reopens.
         #expect(

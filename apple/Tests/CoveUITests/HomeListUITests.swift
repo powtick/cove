@@ -37,7 +37,7 @@ final class HomeListUITests: XCTestCase {
     /// Regression for the iOS 26+ SwiftUI LongPressGesture bug: a swipe starting on a row must scroll the list.
     func testSwipeStartingOnRowScrollsList() {
         let app = launchHome()
-        let anchor = app.buttons["Workshop"].firstMatch
+        let anchor = app.buttons["Workshop · Mac mini"].firstMatch
         let startRow = app.buttons[exportWorktreeLabel].firstMatch
         XCTAssertTrue(anchor.waitForExistence(timeout: 5))
         XCTAssertTrue(startRow.waitForExistence(timeout: 5))
@@ -61,7 +61,7 @@ final class HomeListUITests: XCTestCase {
     /// Hold-and-drag swaps two sibling worktrees while keeping the list itself from scrolling.
     func testHoldAndDragSwapsSiblingsWithoutScrolling() {
         let app = launchHome()
-        let anchor = app.buttons["Workshop"].firstMatch
+        let anchor = app.buttons["Workshop · Mac mini"].firstMatch
         let first = app.buttons[retryWorktreeLabel].firstMatch
         let second = app.buttons[exportWorktreeLabel].firstMatch
         XCTAssertTrue(first.waitForExistence(timeout: 5))
@@ -238,10 +238,12 @@ final class HomeListUITests: XCTestCase {
     /// A repository with no sessions has no fold action on tap, but still opens its sheet via left swipe "More".
     func testEmptyRepositoryIgnoresTapAndSwipesForMore() {
         let app = launchHome()
-        // Fold Workshop so Lab's empty repository rows sit right in view.
-        let workshop = app.buttons["Workshop"].firstMatch
-        XCTAssertTrue(workshop.waitForExistence(timeout: 5))
-        workshop.tap()
+        // Fold Workshop's devices so Lab's empty repository rows sit right in view.
+        for name in ["Mac mini", "MacBook Pro", "build-01"] {
+            let device = app.buttons["Workshop · \(name)"].firstMatch
+            XCTAssertTrue(device.waitForExistence(timeout: 5))
+            device.tap()
+        }
         let emptyRepoLabel = "lantern · main, Lab · MacBook Pro"
         let emptyRepo = app.descendants(matching: .any)[emptyRepoLabel].firstMatch
         XCTAssertTrue(emptyRepo.waitForExistence(timeout: 5))
@@ -263,5 +265,34 @@ final class HomeListUITests: XCTestCase {
         XCTAssertTrue(app.buttons["New Session Here"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Pin Repository"].exists)
         XCTAssertTrue(app.buttons["Remove Project"].exists)
+    }
+
+    /// The list narrows to one repository from its first row, and goes back to all of them.
+    func testRepositoryFilter() {
+        let app = launchHome()
+        let filter = app.buttons["repo-filter"].firstMatch
+        XCTAssertTrue(filter.waitForExistence(timeout: 5))
+        XCTAssertEqual(filter.value as? String, "All Repositories")
+        filter.tap()
+        let lantern = app.buttons["lantern"].firstMatch
+        XCTAssertTrue(lantern.waitForExistence(timeout: 5))
+        keep(app, "1-menu")
+        lantern.tap()
+        XCTAssertTrue(waitFor { !app.buttons[self.harborRepoLabel].firstMatch.exists })
+        XCTAssertTrue((filter.value as? String)?.hasPrefix("lantern, ") == true, "Another repository needs the user")
+        // One repository: its device, then every branch with a row of its own.
+        XCTAssertTrue(app.buttons["lantern · main"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["lantern · feat/plugin-api"].firstMatch.exists)
+        keep(app, "2-lantern")
+        app.buttons["All Repositories"].firstMatch.tap()
+        XCTAssertTrue(app.buttons[harborRepoLabel].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertEqual(filter.value as? String, "All Repositories")
+    }
+
+    private func keep(_ app: XCUIApplication, _ name: String) {
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
     }
 }
