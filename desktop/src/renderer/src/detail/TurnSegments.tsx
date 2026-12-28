@@ -21,7 +21,7 @@ export type TurnSegment =
   | { kind: "pinned"; at: number; item: ProcessItem }
   | { kind: "receipt"; receipt: Receipt }
   | { kind: "user"; message: NonNullable<Extract<TurnEntry, { kind: "user" }>["message"]> }
-  | { kind: "reply"; index: number; id?: string | undefined; block: NonNullable<Turn["reply"]>[number]; live?: boolean | undefined; async?: AsyncMessageInfo | undefined };
+  | { kind: "reply"; index: number; id?: string | undefined; block: NonNullable<Turn["reply"]>[number]; live?: boolean | undefined; async?: AsyncMessageInfo | undefined; notice?: true | undefined };
 
 export function entriesOf(turn: Turn): TurnEntry[] {
   if (turn.entries) return turn.entries;
@@ -64,18 +64,9 @@ export function segmentsOf(entries: readonly TurnEntry[]): { segments: TurnSegme
       continue;
     }
     lastReplyIndex = replyIndex;
-    segments.push({ kind: "reply", index: replyIndex++, id: entry.id, block: entry.block, live: entry.live, async: entry.async });
+    segments.push({ kind: "reply", index: replyIndex++, id: entry.id, block: entry.block, live: entry.live, async: entry.async, notice: entry.notice });
   }
   return { segments, firstFoldKey, lastReplyIndex };
-}
-
-/** The segment a final answer starts with: the first of the last replies that follow each other. */
-export function answerStart(segments: readonly TurnSegment[]): number {
-  const isAnswer = (seg: TurnSegment | undefined) => seg?.kind === "reply" && ("md" in seg.block || "plan" in seg.block);
-  let start = segments.findLastIndex((seg) => seg.kind === "reply");
-  if (!isAnswer(segments[start])) return -1;
-  while (isAnswer(segments[start - 1])) start--;
-  return start;
 }
 
 export function segmentKey(seg: TurnSegment, id: string, index: number, turn: Turn): string {

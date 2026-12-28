@@ -29,15 +29,16 @@ final class TimelineListScroll {
     private(set) var extraHeight: CGFloat = 0
     @ObservationIgnored private weak var list: UIScrollView?
     private let lines = NSHashTable<TimelineListLine.Line>.weakObjects()
-    @ObservationIgnored private var follows = true
+    @ObservationIgnored private(set) var follows = true
     @ObservationIgnored private var opened = false
     @ObservationIgnored private var interacting = false
     @ObservationIgnored private var paging = false
     @ObservationIgnored private var foldTop: CGFloat = 0
     @ObservationIgnored private var scheduled = false
-    /// Set while a turn that finished out of sight can still arrive: on opening and on coming back to the app.
-    @ObservationIgnored private var catchingUp = false
-    @ObservationIgnored private var caughtUpAt = Date.distantPast
+    /// When the reader came to this page, or back to the app, until they scroll or send. A turn that had ended by
+    /// then ended out of sight, even if it only arrives now.
+    @ObservationIgnored private var arrivedAt: String?
+    @ObservationIgnored private var leftAtEnd = false
     @ObservationIgnored private var placed: ((UIScrollView) -> Void)?
 
     func detach() {
@@ -57,8 +58,7 @@ final class TimelineListScroll {
     func open(_ model: SessionDetailModel, rows: TimelineRows, proxy: ScrollViewProxy) {
         self.proxy = proxy
         guard !opened, !rows.isEmpty, model.notificationReceipt == nil else { return }
-        catchingUp = true
-        caughtUp()
+        arrivedAt = model.nowISO
         if goToAnswer(model, rows: rows) { return }
         if let saved = model.readingPosition, !saved.followsBottom {
             if rows.contains(where: { $0.id == saved.rowID }) {
@@ -82,7 +82,6 @@ final class TimelineListScroll {
         guard let turn = model.turns.last, turn.id != model.shownAnswer, let answer = turn.finalAnswerID,
             rows.lastRowID == turn.scrollID
         else { return false }
-        catchingUp = catchingUp && model.isBehind
         hasNewOutput = false
         model.shownAnswer = turn.id
         model.readingPosition = nil
@@ -94,28 +93,28 @@ final class TimelineListScroll {
         return true
     }
 
-    /// The last turn changed, the conversation is current again, or the app came back.
+    /// The last turn changed, or the app came back.
     func showAnswer(of model: SessionDetailModel, rows: TimelineRows, active: Bool) {
-        guard opened, active, let turn = model.turns.last else { return }
-        if catchingUp, !model.isBehind, Date.now.timeIntervalSince(caughtUpAt) > Self.catchUpLimit {
-            catchingUp = false
-        }
-        if catchingUp, goToAnswer(model, rows: rows) { return }
-        if turn.finalAnswerID != nil { model.shownAnswer = turn.id }
+        guard opened, active, let turn = model.turns.last, turn.id != model.shownAnswer, turn.finalAnswerID != nil
+        else { return }
+        if let arrivedAt, turn.hasEnded(by: arrivedAt), goToAnswer(model, rows: rows) { return }
+        model.shownAnswer = turn.id
     }
 
     /// The app goes to the background. Someone reading further up keeps that place.
     func leave() {
-        catchingUp = opened && follows
+        leftAtEnd = opened && follows
+        arrivedAt = nil
     }
 
+    func comeBack(to model: SessionDetailModel) {
+        if leftAtEnd { arrivedAt = model.nowISO }
+        leftAtEnd = false
+    }
+
+    /// The reader has taken over, or was brought to something else.
     func watchFromNowOn() {
-        catchingUp = false
-    }
-
-    /// What finished meanwhile arrives within a moment of this.
-    func caughtUp() {
-        caughtUpAt = .now
+        arrivedAt = nil
     }
 
     private func land() {
@@ -468,8 +467,6 @@ final class TimelineListScroll {
 
     /// Enough for a screen of rows measured against their estimates, a few at a time.
     private static let settlePasses = 8
-    /// Seconds in which a turn that finished out of sight still counts as such.
-    private static let catchUpLimit = 3.0
     /// Seconds a pushed page may keep its conversation out of sight while the first placement settles.
     private static let landingLimit = 0.5
 }

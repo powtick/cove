@@ -79,19 +79,15 @@ async def opening(browser, base):
             await visit("s06")
             again = await visit("s04")
             assert abs(again["top"] - left) <= 1, (left, again)
-        # Waiting for an answer it opens at its end; finished meanwhile, at the start of what it said.
+        # Left while it waited for an answer, and finished meanwhile: at the start of what it said.
         await page.evaluate("window.coveDebug.simulate('s04', 'asking')")
-        await visit("s06")
-        await viewport.evaluate("v => v.scrollTop = v.scrollHeight")
-        await visit("s04")
-        await viewport.evaluate("v => v.scrollTop = v.scrollHeight")
         await still(page)
         await visit("s06")
         await page.evaluate("window.coveDebug.simulate('s04', 'stopped')")
         finished = await visit("s04")
         assert abs(finished["answer"] - FADE) <= 1 and finished["gap"] > 420, finished
-        # Running, failed and short ones show their end.
-        for session in ["s08", "s05", "s16"]:
+        # Running, waiting, failed and short ones show their end on the first visit.
+        for session in ["s08", "s07", "s05", "s16"]:
             end = await visit(session)
             assert abs(end["gap"]) <= 1 and not end["jump"], (session, end)
         assert not page.errors, page.errors

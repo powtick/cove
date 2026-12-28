@@ -227,6 +227,8 @@ async def desktop_screens(browser, base: str, ok) -> None:
     pg = await open_desktop(browser, base, "theme=light", height=560)
     await pg.evaluate(f"{st}.openSession('s04')")
     await still(pg)
+    await pg.evaluate(DESK_SCROLL, "end")
+    await still(pg)
     end = await pg.evaluate(DESK_EDGES)
     await pg.evaluate(DESK_SCROLL, "top")
     await still(pg)

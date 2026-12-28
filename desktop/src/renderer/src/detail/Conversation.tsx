@@ -18,13 +18,14 @@ import { IconButton } from "../ui/IconButton";
 import { useCopied } from "../ui/useCopied";
 import { ErrorCard } from "./ErrorCard";
 import { useExtras } from "./extras";
+import { answerStart } from "./final-answer";
 import { useHistory } from "./History";
 import { useOpened } from "./opened";
 import { Letter } from "./Peers";
 import type { GroupGap } from "./ProcessBlocks";
 import { turnKey } from "./reading";
 import { foldKeyOf } from "./ToolSteps";
-import { answerStart, entriesOf, SegmentView, segmentKey, segmentsOf } from "./TurnSegments";
+import { entriesOf, SegmentView, segmentKey, segmentsOf } from "./TurnSegments";
 import { WorkingLine } from "./WorkingLine";
 import { YourMessage } from "./YourMessage";
 
@@ -232,7 +233,7 @@ function TurnView({
   const canFold = !live && turn.took !== undefined && firstFoldKey !== undefined;
   const reply = turn.reply ?? [];
   const hasCopyableReply = reply.some((b) => "md" in b || "plan" in b);
-  const finished = !live && !pending && (turn.terminal ?? turn.took !== undefined) && !turn.stopped && !turn.turnFailed;
+  const finished = !live && !pending && (turn.completed ?? (turn.took !== undefined && !turn.stopped && !turn.turnFailed));
   const answer = finished ? answerStart(segments) : -1;
   const hasTail = Boolean((turn.stream && live) || turn.ops?.length || turn.stopped || turn.turnFailed);
 

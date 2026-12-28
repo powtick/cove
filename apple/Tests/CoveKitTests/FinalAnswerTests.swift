@@ -21,11 +21,26 @@ import Testing
         #expect(answer([step, reply("a"), reply("empty", "")]) == "a")
     }
 
+    /// The same cases as `desktop/test/final-answer.test.ts`.
+    @Test func noticesAndEmptyRepliesDoNotPartIt() {
+        let notice = TimelineItem.slashBanner(id: "n", kind: "informational", text: "Hook ran", timestampISO: "")
+        #expect(answer([notice, reply("a"), notice, reply("empty", ""), reply("b"), notice]) == "a")
+        #expect(answer([notice]) == nil)
+    }
+
+    @Test func hasEndedComparesInstants() {
+        let turn = TimelineTurn(
+            id: "t", status: .completed, startedAtISO: "", endedAtISO: "2026-12-18T00:00:10.000Z", items: [])
+        #expect(turn.hasEnded(by: "2026-12-18T00:00:10Z"))
+        #expect(!turn.hasEnded(by: "2026-12-18T00:00:09.999Z"))
+        #expect(!TimelineTurn(id: "t", status: .running, startedAtISO: "", items: []).hasEnded(by: "2027"))
+    }
+
     @Test func thereIsNoneWithoutAFinishedAnswer() {
         #expect(answer([]) == nil)
         #expect(answer([.commentary(id: "c", text: "Looking", isStreaming: false)]) == nil)
         #expect(answer([reply("a"), .error(id: "e", name: "api_error", message: "")]) == nil)
-        for status in [TimelineTurn.Status.running, .interrupted, .failed] {
+        for status in [TimelineTurn.Status.running, .interrupted, .failed, .unknown] {
             #expect(answer([reply("a")], status: status) == nil)
         }
     }

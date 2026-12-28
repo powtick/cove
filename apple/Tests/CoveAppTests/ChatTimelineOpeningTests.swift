@@ -37,25 +37,54 @@ final class ChatTimelineOpeningTests: ChatTimelineTestCase {
         }
     }
 
-    /// The app was in the background when the turn finished; watched to its end it stays there.
-    func testComingBackToAFinishedAnswerShowsItsStart() throws {
-        for away in [true, false] {
-            let model = try makeDetailModel()
+    /// The turns of these tests end on 2026-12-18 at 00:00:10. One that had ended when the reader came back opens at
+    /// its answer; one that ends in front of them, however soon, moves nothing.
+    func testATurnThatEndedOutOfSightShowsItsStartAndOneBeingWatchedDoesNot() throws {
+        for (now, comesBack) in [("00:00:11", true), ("00:00:09", true), ("00:00:09", false)] {
+            let label = "\(now), back from the background: \(comesBack)"
+            let model = try makeDetailModel(now: date("2026-12-18T\(now)Z"))
             model.turns = turns(lastParagraphs: 24, running: true)
             let shown = try open(model) { scroll in
+                if comesBack {
+                    scroll.leave()
+                    scroll.comeBack(to: model)
+                }
                 scroll.showAnswer(of: model, rows: self.rows(model), active: true)
-                if away { scroll.leave() } else { scroll.watchFromNowOn() }
                 model.turns = self.turns(lastParagraphs: 24)
-                if away { scroll.caughtUp() }
                 scroll.showAnswer(of: model, rows: self.rows(model), active: true)
             }
-            if away {
-                XCTAssertEqual(shown.answer, CoveTheme.Space.s2, accuracy: 1)
+            if now == "00:00:11" {
+                XCTAssertEqual(shown.answer, CoveTheme.Space.s2, accuracy: 1, label)
             } else {
-                XCTAssertEqual(shown.below, 0, accuracy: 1)
+                XCTAssertEqual(shown.below, 0, accuracy: 1, label)
             }
-            XCTAssertEqual(model.shownAnswer, "turn9")
+            XCTAssertEqual(model.shownAnswer, "turn9", label)
         }
+    }
+
+    /// Tapping a notification brings the app back at what it is about, also when the turn has ended since.
+    func testANotificationWinsOverTheAnswer() throws {
+        let model = try makeDetailModel(now: date("2026-12-18T01:00:00Z"))
+        model.turns = turns(lastParagraphs: 24, running: true)
+        let receipt = TimelineReceipt(
+            id: "receipt", interactionID: "ask", decision: .denied(reason: nil), source: .named("Mac"),
+            timestampISO: "2026-12-18T00:00:05.000Z")
+        let shown = try open(model) { scroll in
+            scroll.leave()
+            scroll.comeBack(to: model)
+            var turns = self.turns(lastParagraphs: 24)
+            turns[4] = self.makeTurn(4, replyParagraphs: 20, replyPrefix: "Reply 4", after: [.receipt(receipt)])
+            model.turns = turns
+            model.locateNotificationReceipt(receipt.id)
+            self.waitUntil("placed at the receipt") { scroll.target?.lineID != nil || !scroll.follows }
+            scroll.showAnswer(of: model, rows: self.rows(model), active: true)
+        }
+        XCTAssertEqual(shown.receipt, CoveTheme.Space.s2, accuracy: 1)
+        XCTAssertEqual(model.shownAnswer, "turn9")
+    }
+
+    private func date(_ text: String) -> Date {
+        ISO8601DateFormatter().date(from: text) ?? .distantPast
     }
 
     private func rows(_ model: SessionDetailModel) -> TimelineRows {
@@ -73,11 +102,11 @@ final class ChatTimelineOpeningTests: ChatTimelineTestCase {
         }
     }
 
-    /// Opens a page, lets it settle, runs `then` and lets it settle again. Returns how far the last answer's start
-    /// is below the title and how much of the conversation is left under the screen.
+    /// Opens a page, lets it settle, runs `then` and lets it settle again. Returns how far the starts
+    /// of the last answer and of the receipt are below the title, and how much is left under the screen.
     private func open(
         _ model: SessionDetailModel, then: ((TimelineListScroll) -> Void)? = nil
-    ) throws -> (answer: CGFloat, below: CGFloat) {
+    ) throws -> (answer: CGFloat, receipt: CGFloat, below: CGFloat) {
         let scroll = TimelineListScroll()
         let window = try hostTimeline(model: model, scroll: scroll, answered: false)
         defer { window.isHidden = true }
@@ -92,11 +121,11 @@ final class ChatTimelineOpeningTests: ChatTimelineTestCase {
             settle()
         }
         let range = visibleRange(of: list)
-        let line = lines(in: list).first { $0.id == "a9" }
-        return (
-            line.map { $0.convert($0.bounds, to: list).minY - range.top } ?? -.infinity,
-            list.contentSize.height - range.bottom
-        )
+        func top(of id: String) -> CGFloat {
+            let line = lines(in: list).first { $0.id == id }
+            return line.map { $0.convert($0.bounds, to: list).minY - range.top } ?? -.infinity
+        }
+        return (top(of: "a9"), top(of: "receipt"), list.contentSize.height - range.bottom)
     }
 
     private func lines(in view: UIView) -> [TimelineListLine.Line] {

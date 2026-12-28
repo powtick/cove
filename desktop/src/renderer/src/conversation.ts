@@ -49,7 +49,8 @@ export interface AsyncMessageInfo {
 /** One item inside a turn, preserved in real chronological order (`pos`). */
 export type TurnEntry =
   | { kind: "process"; item: ProcessItem }
-  | { kind: "reply"; id?: string; block: Block; live?: boolean; async?: AsyncMessageInfo }
+  /** `notice`: a line of the agent's program, not something the agent says. */
+  | { kind: "reply"; id?: string; block: Block; live?: boolean; async?: AsyncMessageInfo; notice?: true }
   | { kind: "receipt"; receipt: Receipt }
   | { kind: "user"; message: SteeredMessage };
 /** A plan the agent wrote (Markdown); `revised` when a later version replaced it after you asked for changes. */
@@ -96,6 +97,8 @@ export interface Turn {
   entries?: TurnEntry[];
   /** True only when the turn reached a real terminal state with no open interactions. */
   terminal?: boolean;
+  /** It came to its own end: not stopped, failed or unconfirmed. */
+  completed?: boolean;
   /** Seconds the turn took; set only when the turn is terminal. */
   took?: number;
   reply?: Block[];
