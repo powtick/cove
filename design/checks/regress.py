@@ -3115,6 +3115,7 @@ LOCAL_CASES = {
     "D158": ("clones of the same name and branch in scheduled tasks select only one, and saving, editing and running still use the second", task_form.clones),
     "D156": ("the agent picker, session rows and creation receipts in both languages write Antigravity, the command identifier unchanged", agent_name.desktop),
     "D103": ("a sent message joins below the preceding text and follows to the bottom, doesn't move after scrolling up, and the round button returns to the bottom", send.desktop),
+    "D260": ("a session that finished opens at the start of its final answer once, then where it was left; running, waiting, failed and short ones at their end", send.opening),
     "D155": ("the terminal's cell width and height, padding, frame and in-place recolor at 1× and 2×", desktop_terminal.grid),
     "D179": ("a failed model switch shows only the reason, history read back has no time row, the card height unchanged", desktop_commands.switch_failure),
     "D152": ("an interactive command opens a menu or points to the terminal, a refusal doesn't hold the queue head, the next message sends as usual after a model switch", desktop_commands.interactive),

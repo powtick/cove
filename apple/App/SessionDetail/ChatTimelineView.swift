@@ -24,6 +24,7 @@ struct ChatTimelineView: View {
     let onOpenTask: (String) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
     @State private var expandedPlanTOCs: Set<String> = []
     @State var scroll = TimelineListScroll()
     @State var stepReveal = StepReveal()
@@ -47,7 +48,7 @@ struct ChatTimelineView: View {
             onOpenSession: onOpenSession,
             onOpenTask: onOpenTask,
             switches: model.switchedMessages,
-            receiptScroll: scroll,
+            listScroll: scroll,
             asyncReplyState: { model.asyncReplyState(for: $0) },
             isAsyncDismissed: { model.dismissedAsyncQuestions.contains($0) },
             onReplyAsync: !blocked && model.header.canComposePrompt ? { model.openAsyncReply($0) } : nil,
@@ -208,13 +209,23 @@ struct ChatTimelineView: View {
                         rows.contains(where: { $0.id == receipt.rowID })
                     else { return }
                     scroll.go(
-                        to: .init(rowID: receipt.rowID, receiptID: receipt.receiptID, gap: CoveTheme.Space.s2))
+                        to: .init(rowID: receipt.rowID, lineID: receipt.receiptID, gap: CoveTheme.Space.s2))
                 }
                 .onChange(of: model.latestSentInputID) { _, id in
                     if id != nil { scroll.followEnd(model) }
                 }
-                .onChange(of: model.turns.last) { previous, _ in
-                    if previous != nil { scroll.outputChanged() }
+                .onChange(of: model.turns.last, initial: true) { previous, last in
+                    if previous != nil, previous != last { scroll.outputChanged() }
+                    scroll.showAnswer(of: model, rows: rows, active: scenePhase == .active)
+                }
+                .onChange(of: model.isBehind) { _, behind in
+                    if !behind { scroll.caughtUp() }
+                    scroll.showAnswer(of: model, rows: rows, active: scenePhase == .active)
+                }
+                .onChange(of: scenePhase) { _, phase in
+                    if phase == .background { scroll.leave() }
+                    if phase == .active { scroll.caughtUp() }
+                    scroll.showAnswer(of: model, rows: rows, active: phase == .active)
                 }
         }
         .overlay(alignment: .bottom) {
