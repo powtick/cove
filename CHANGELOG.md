@@ -10,6 +10,17 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ## [Unreleased]
 
+### Changed
+
+- A new terminal on a Mac or Linux computer opens your own shell with your settings, as iTerm or Terminal does, instead of `/bin/sh`. Automations that run a command keep `/bin/sh`.
+- A session whose turn finished while you were elsewhere opens at the start of the final answer instead of its end. Once you have been there, it opens where you left it.
+
+### Fixed
+
+- On iPhone and iPad, opening "Details" on an error no longer moves the conversation.
+
+## [0.1.21] - 2026-12-28
+
 ### Added
 
 - Automations can skip a time that comes while the last run is still going, next to queueing it or running several at once. `cove task create` and `edit` take `--when-full skip`.
@@ -419,7 +430,8 @@ This first public release has no Mac app. [Build it from source](README.md#build
   password are encrypted with a recovery key; the database dump and attachments are not. Restoring is not
   available yet.
 
-[Unreleased]: https://github.com/powtick/cove/compare/v0.1.20...HEAD
+[Unreleased]: https://github.com/powtick/cove/compare/v0.1.21...HEAD
+[0.1.21]: https://github.com/powtick/cove/compare/v0.1.20...v0.1.21
 [0.1.20]: https://github.com/powtick/cove/compare/v0.1.19...v0.1.20
 [0.1.19]: https://github.com/powtick/cove/compare/v0.1.18...v0.1.19
 [0.1.18]: https://github.com/powtick/cove/compare/v0.1.17...v0.1.18

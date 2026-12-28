@@ -5,6 +5,8 @@ import SwiftUI
 struct ChatTurnView: View {
     let turn: TimelineTurn
     let isLive: Bool
+    /// The conversation can open at the final answer of its last turn.
+    var isLast = false
     /// Set while this running turn sits between two steps of its last process group: its line says so instead of the
     /// Working row (`ProcessGroupRow.betweenSteps`).
     var betweenSteps: String?
@@ -19,7 +21,7 @@ struct ChatTurnView: View {
     let onOpenSession: (String) -> Void
     let onOpenTask: (String) -> Void
     var switches: [String: ModelSwitchLine] = [:]
-    var receiptScroll: TimelineListScroll?
+    var listScroll: TimelineListScroll?
     var asyncReplyState: (TimelineAsyncMessage) -> TimelineAsyncReplyState? = { $0.replyState }
     var isAsyncDismissed: (String) -> Bool = { _ in false }
     var onReplyAsync: ((TimelineAsyncMessage) -> Void)?
@@ -48,6 +50,7 @@ struct ChatTurnView: View {
             let steps = stepCache.groups(for: turn)
             let firstStepID = steps.firstID
             let live = isLive || !turn.isTerminal
+            let answerID = isLast ? turn.finalAnswerID : nil
 
             ForEach(turn.items) { item in
                 switch item {
@@ -80,6 +83,7 @@ struct ChatTurnView: View {
                 case .agentMessage(_, let text, let isStreaming):
                     if !text.isEmpty {
                         ChatMarkdownView(markdown: text, streaming: isStreaming)
+                            .background { answerLine(item.id == answerID ? answerID : nil) }
                     }
 
                 case .asyncMessage(let message, let isStreaming):
@@ -89,9 +93,11 @@ struct ChatTurnView: View {
                         }
                         asyncFooterView(message)
                     }
+                    .background { answerLine(item.id == answerID ? answerID : nil) }
 
                 case .planDocument(let id, let title, let markdown, let revised):
                     planBlockView(id: id, title: title, markdown: markdown, revised: revised)
+                        .background { answerLine(item.id == answerID ? answerID : nil) }
 
                 case .slashBanner(_, let kind, let text, let timestampISO):
                     SlashBannerView(kind: kind, text: text, timestampISO: timestampISO)
@@ -118,9 +124,7 @@ struct ChatTurnView: View {
                         .foregroundStyle(CoveTheme.Colors.text3)
                     }
                     .background {
-                        if let receiptScroll {
-                            TimelineListLine(scroll: receiptScroll, id: receipt.id, isReceipt: true)
-                        }
+                        if let listScroll { TimelineListLine(scroll: listScroll, id: receipt.id, inRow: true) }
                     }
 
                 case .error(_, let name, let message):
@@ -316,6 +320,11 @@ struct ChatTurnView: View {
         case .terminal: String(localized: "Terminal")
         case .task, .agent, .system: nil
         }
+    }
+
+    /// The line the conversation opens at, behind the first block of the final answer.
+    @ViewBuilder private func answerLine(_ id: String?) -> some View {
+        if let id, let listScroll { TimelineListLine(scroll: listScroll, id: id, inRow: true) }
     }
 
     @ViewBuilder

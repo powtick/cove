@@ -70,6 +70,16 @@ function withTurn(snap: SessionSnapshot, bodies: Item["body"][], running = false
 
 const lastTurn = (snap: SessionSnapshot) => timelineOf(snap, ctx).transcript.turns.at(-1);
 
+test("only a turn that came to its own end is completed: an unconfirmed stop from another device is not", async () => {
+  const snap = await base();
+  const statusOf = (status: "completed" | "interrupted" | "failed" | "unknown" | "running") => {
+    const turns = snap.turns.map((turn, i) => (i === snap.turns.length - 1 ? { ...turn, status, ended_at: "2026-12-07T10:00:00.000Z" } : turn));
+    return lastTurn({ ...snap, turns })?.completed;
+  };
+  expect(statusOf("completed")).toBe(true);
+  for (const status of ["interrupted", "failed", "unknown", "running"] as const) expect(statusOf(status)).toBe(false);
+});
+
 test("rewind removes all items in the preview and preserves the retained message keys", async () => {
   const kept = await base();
   const full = withTurn(kept, [{ type: "agent_message", text: "withdrawn reply" }]);

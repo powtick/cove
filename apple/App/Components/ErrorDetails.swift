@@ -1,12 +1,18 @@
 import SwiftUI
 
+/// “Details ›” (states.md §1). In the conversation it opens like a step: the tapped line stays where it is and the
+/// details take their height at once, below it (motion.md “Tool row, thinking expanding / collapsing”).
 struct ErrorDetailsButton: View {
     @Binding var expanded: Bool
     var horizontalInset: CGFloat = 0
+    @Environment(\.prepareStepToggle) private var prepareToggle
 
     var body: some View {
         Button {
-            expanded.toggle()
+            prepareToggle.perform(expanded)
+            var still = Transaction()
+            still.disablesAnimations = true
+            withTransaction(still) { expanded.toggle() }
         } label: {
             HStack(spacing: CoveTheme.Space.tight) {
                 Text("Details")

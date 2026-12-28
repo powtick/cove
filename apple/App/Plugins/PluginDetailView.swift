@@ -213,10 +213,10 @@ struct PluginDetailView: View {
         .accessibilityLabel("More")
     }
 
-    /// Asked with what the plugin has saved by now.
+    /// Asked with what the plugin has saved by now. Without an answer it asks all the same: that data stays anyway.
     private func askToRemove() {
-        run { domain throws(PluginFailure) in
-            hasData = try await coordinator.pluginDetails(id.pluginID, in: domain).hasData == true
+        run { domain in
+            hasData = (try? await coordinator.pluginDetails(id.pluginID, in: domain))?.hasData == true
             removing = true
         }
     }

@@ -30,8 +30,10 @@ class ChatTimelineTestCase: XCTestCase {
 
     func hostTimeline(
         model: SessionDetailModel, bottomExtra: BottomExtra = BottomExtra(),
-        scroll: TimelineListScroll = TimelineListScroll(), reveal: StepReveal = StepReveal()
+        scroll: TimelineListScroll = TimelineListScroll(), reveal: StepReveal = StepReveal(), answered: Bool = true
     ) throws -> UIWindow {
+        // A finished answer this device has shown before opens where it was left, or at its end.
+        if answered, let last = model.turns.last { model.shownAnswer = last.id }
         let background = BackgroundModel(session: model)
         let root = NavigationStack(path: .constant([true])) {
             Color.clear
@@ -64,14 +66,14 @@ class ChatTimelineTestCase: XCTestCase {
         return window
     }
 
-    func makeDetailModel() throws -> SessionDetailModel {
+    func makeDetailModel(now: Date = Date(timeIntervalSince1970: 0)) throws -> SessionDetailModel {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "default", withExtension: "json"))
         let raw = try Data(contentsOf: url)
         let fixture = try JSONDecoder().decode(Fixture.self, from: raw)
         let session = try XCTUnwrap(fixture.sessions.first)
         let fingerprint = try XCTUnwrap(Fingerprint(digest: Data(0..<32)))
         let record = DomainRecord(id: "test", name: "Test", addresses: [], fingerprint: fingerprint)
-        let domain = DomainModel(record: record, now: { Date(timeIntervalSince1970: 0) })
+        let domain = DomainModel(record: record, now: { now })
         domain.apply(.stateChanged(.connected))
         domain.replaceDevices(fixture.devices, cursor: nil)
         domain.replaceSessions([session], cursor: nil)
@@ -82,7 +84,9 @@ class ChatTimelineTestCase: XCTestCase {
         return SessionDetailModel(scopedID: scopedID, client: client, domainModel: domain)
     }
 
-    func makeTurn(_ index: Int, replyParagraphs: Int, replyPrefix: String) -> TimelineTurn {
+    func makeTurn(_ index: Int, replyParagraphs: Int, replyPrefix: String, after extra: [TimelineItem] = [])
+        -> TimelineTurn
+    {
         var items: [TimelineItem] = [
             .userMessage(
                 id: "u\(index)",
@@ -120,7 +124,7 @@ class ChatTimelineTestCase: XCTestCase {
             startedAtISO: "2026-12-18T00:00:00.000Z",
             endedAtISO: "2026-12-18T00:00:10.000Z",
             durationSeconds: 10,
-            items: items,
+            items: items + extra,
             hasUserMessage: true
         )
     }

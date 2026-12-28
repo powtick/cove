@@ -2,70 +2,11 @@ import CoveKit
 import SwiftUI
 import UIKit
 
-/// A List reports its full bounds as containerSize, including the space under the title and bottom area.
-extension TimelineViewport {
-    init(_ geometry: ScrollGeometry) {
-        self.init(
-            top: geometry.contentOffset.y + geometry.contentInsets.top,
-            leading: geometry.contentOffset.x + geometry.contentInsets.leading,
-            height: geometry.containerSize.height - geometry.contentInsets.top - geometry.contentInsets.bottom,
-            contentHeight: geometry.contentSize.height)
-    }
-
-    @MainActor init(_ list: UIScrollView) {
-        let insets = list.adjustedContentInset
-        self.init(
-            top: list.contentOffset.y + insets.top, leading: list.contentOffset.x + insets.left,
-            height: list.bounds.height - insets.top - insets.bottom, contentHeight: list.contentSize.height)
-    }
-}
-
-/// List supports reading scroll geometry and phases, but ignores ScrollPosition writes. ScrollViewReader
-/// brings a turn on screen by ID. A transparent background gives us the actual line in the list's coordinates
-/// and access to its scroll view for the signed offset within a turn. Leave the list's delegate to SwiftUI.
-struct TimelineListLine: UIViewRepresentable {
-    let scroll: TimelineListScroll
-    let id: String
-    var isReceipt = false
-
-    final class Line: UIView {
-        weak var scroll: TimelineListScroll?
-        var id = ""
-        var isReceipt = false
-
-        override func didMoveToWindow() {
-            super.didMoveToWindow()
-            guard window != nil else { return }
-            var ancestor = superview
-            while let view = ancestor {
-                if let list = view as? UIScrollView {
-                    scroll?.attach(list, line: self)
-                    return
-                }
-                ancestor = view.superview
-            }
-        }
-    }
-
-    func makeUIView(context: Context) -> Line {
-        let view = Line()
-        updateUIView(view, context: context)
-        view.isUserInteractionEnabled = false
-        return view
-    }
-
-    func updateUIView(_ view: Line, context: Context) {
-        view.scroll = scroll
-        view.id = id
-        view.isReceipt = isReceipt
-    }
-}
-
 @Observable @MainActor
 final class TimelineListScroll {
     struct Target: Equatable {
         let rowID: String
-        var receiptID: String?
+        var lineID: String?
         let gap: CGFloat
 
         static let end = Target(rowID: TimelineListScroll.endID, gap: 0)
@@ -88,12 +29,17 @@ final class TimelineListScroll {
     private(set) var extraHeight: CGFloat = 0
     @ObservationIgnored private weak var list: UIScrollView?
     private let lines = NSHashTable<TimelineListLine.Line>.weakObjects()
-    @ObservationIgnored private var follows = true
+    @ObservationIgnored private(set) var follows = true
     @ObservationIgnored private var opened = false
     @ObservationIgnored private var interacting = false
     @ObservationIgnored private var paging = false
     @ObservationIgnored private var foldTop: CGFloat = 0
     @ObservationIgnored private var scheduled = false
+    /// When the reader came to this page, or back to the app, until they scroll or send. A turn that had ended by
+    /// then ended out of sight, even if it only arrives now.
+    @ObservationIgnored private var arrivedAt: String?
+    @ObservationIgnored private var leftAtEnd = false
+    @ObservationIgnored private var placed: ((UIScrollView) -> Void)?
 
     func detach() {
         proxy = nil
@@ -112,6 +58,8 @@ final class TimelineListScroll {
     func open(_ model: SessionDetailModel, rows: TimelineRows, proxy: ScrollViewProxy) {
         self.proxy = proxy
         guard !opened, !rows.isEmpty, model.notificationReceipt == nil else { return }
+        arrivedAt = model.nowISO
+        if goToAnswer(model, rows: rows) { return }
         if let saved = model.readingPosition, !saved.followsBottom {
             if rows.contains(where: { $0.id == saved.rowID }) {
                 go(to: Target(rowID: saved.rowID, gap: saved.offset))
@@ -127,6 +75,46 @@ final class TimelineListScroll {
         // and finish it frames later, after the push has shown it.
         targetEnd(model)
         schedule()
+    }
+
+    /// A final answer that was not on this screen yet is read from its start, not from its end.
+    private func goToAnswer(_ model: SessionDetailModel, rows: TimelineRows) -> Bool {
+        guard let turn = model.turns.last, turn.id != model.shownAnswer, let answer = turn.finalAnswerID,
+            rows.lastRowID == turn.scrollID
+        else { return false }
+        hasNewOutput = false
+        model.shownAnswer = turn.id
+        model.readingPosition = nil
+        go(to: Target(rowID: turn.scrollID, lineID: answer, gap: CoveTheme.Space.s2))
+        // A short one ends up at the end and follows it; otherwise this is the place to come back to.
+        placed = { [weak self] list in
+            self?.remember(in: list, viewport: TimelineViewport(list), model: model, rows: rows)
+        }
+        return true
+    }
+
+    /// The last turn changed, or the app came back.
+    func showAnswer(of model: SessionDetailModel, rows: TimelineRows, active: Bool) {
+        guard opened, active, let turn = model.turns.last, turn.id != model.shownAnswer, turn.finalAnswerID != nil
+        else { return }
+        if let arrivedAt, turn.hasEnded(by: arrivedAt), goToAnswer(model, rows: rows) { return }
+        model.shownAnswer = turn.id
+    }
+
+    /// The app goes to the background. Someone reading further up keeps that place.
+    func leave() {
+        leftAtEnd = opened && follows
+        arrivedAt = nil
+    }
+
+    func comeBack(to model: SessionDetailModel) {
+        if leftAtEnd { arrivedAt = model.nowISO }
+        leftAtEnd = false
+    }
+
+    /// The reader has taken over, or was brought to something else.
+    func watchFromNowOn() {
+        arrivedAt = nil
     }
 
     private func land() {
@@ -145,6 +133,7 @@ final class TimelineListScroll {
         if !opened { land() }
         opened = true
         follows = false
+        placed = nil
         foldTop = 0
         extraHeight = 0
         self.target = target
@@ -194,6 +183,7 @@ final class TimelineListScroll {
     }
 
     private func targetEnd(_ model: SessionDetailModel) {
+        placed = nil
         opened = true
         resetToEnd()
         model.readingPosition = nil
@@ -201,6 +191,7 @@ final class TimelineListScroll {
     }
 
     func followEnd(_ model: SessionDetailModel) {
+        watchFromNowOn()
         targetEnd(model)
         proxy?.scrollTo(Self.endID, anchor: .bottom)
         schedule()
@@ -296,6 +287,8 @@ final class TimelineListScroll {
         if phase == .interacting {
             landing = false
             opened = true
+            watchFromNowOn()
+            placed = nil
             interacting = true
             paging = false
             follows = false
@@ -333,16 +326,16 @@ final class TimelineListScroll {
         return Target(rowID: id, gap: frame.minY - top)
     }
 
-    private func frames(in list: UIScrollView, receiptID: String? = nil) -> [(String, CGRect)] {
+    private func frames(in list: UIScrollView, lineID: String? = nil) -> [(String, CGRect)] {
         let cells = (list as? UICollectionView)?.visibleCells
         return lines.allObjects.compactMap { line in
-            guard !line.isReceipt || line.id == receiptID, line.window != nil else { return nil }
+            guard !line.inRow || line.id == lineID, line.window != nil else { return nil }
             let cell = cells?.first(where: { line.isDescendant(of: $0) })
             guard cell != nil || (cells == nil && line.isDescendant(of: list)) else { return nil }
             var frame = line.convert(line.bounds, to: list)
             // A row's line is its cell's top. While a row resizes under an animation, its content is
             // drawn off by part of the change; the cell is where the row really is.
-            if !line.isReceipt, let cell { frame.origin.y = cell.frame.minY }
+            if !line.inRow, let cell { frame.origin.y = cell.frame.minY }
             return (line.id, frame)
         }
     }
@@ -408,15 +401,15 @@ final class TimelineListScroll {
         guard viewport.height > 0, viewport.contentHeight > 0 else { return }
         let top: CGFloat
         if let reading, !follows {
-            let frames = frames(in: list, receiptID: reading.receiptID)
+            let frames = frames(in: list, lineID: reading.lineID)
             guard let (_, row) = frames.first(where: { $0.0 == reading.rowID }) else {
                 proxy?.scrollTo(reading.rowID, anchor: .topLeading)
                 return
             }
             // A refreshed snapshot can remove a receipt before its turn reaches the screen.
-            // Once the row has laid out, its own top is the fallback for a missing receipt.
-            if let receiptID = reading.receiptID {
-                let line = frames.first(where: { $0.0 == receiptID })?.1 ?? row
+            // Once the row has laid out, its own top is the fallback for a missing line.
+            if let lineID = reading.lineID {
+                let line = frames.first(where: { $0.0 == lineID })?.1 ?? row
                 top = viewport.clamp(line.minY - reading.gap)
                 self.reading = Target(rowID: reading.rowID, gap: row.minY - top)
             } else {
@@ -465,6 +458,11 @@ final class TimelineListScroll {
         target = nil
         waitingForHistory = false
         landing = false
+        if let placed {
+            self.placed = nil
+            list.layoutIfNeeded()
+            placed(list)
+        }
     }
 
     /// Enough for a screen of rows measured against their estimates, a few at a time.

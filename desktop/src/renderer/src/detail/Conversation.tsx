@@ -18,6 +18,7 @@ import { IconButton } from "../ui/IconButton";
 import { useCopied } from "../ui/useCopied";
 import { ErrorCard } from "./ErrorCard";
 import { useExtras } from "./extras";
+import { answerStart } from "./final-answer";
 import { useHistory } from "./History";
 import { useOpened } from "./opened";
 import { Letter } from "./Peers";
@@ -112,6 +113,7 @@ export function Conversation({
                 index={i}
                 turn={turn}
                 live={liveTurn}
+                pending={i === last && (attention === "error" ? transcript.error !== undefined : attention === "needs_you" && !turn.terminal)}
                 gap={i === last && workInGroup ? { interrupting } : undefined}
                 canReplyAsync={live && online && !preview}
                 actions={turn.unsent ? live && !preview : live && online && !liveTurn && !preview && !turn.sending}
@@ -197,6 +199,7 @@ function TurnView({
   index,
   turn,
   live,
+  pending,
   gap,
   canReplyAsync,
   actions,
@@ -209,6 +212,8 @@ function TurnView({
   index: number;
   turn: Turn;
   live: boolean;
+  /** It still waits for an answer, or the session's error card stands below it. */
+  pending: boolean;
   gap: GroupGap | undefined;
   canReplyAsync: boolean;
   actions: boolean;
@@ -228,6 +233,8 @@ function TurnView({
   const canFold = !live && turn.took !== undefined && firstFoldKey !== undefined;
   const reply = turn.reply ?? [];
   const hasCopyableReply = reply.some((b) => "md" in b || "plan" in b);
+  const finished = !live && !pending && (turn.completed ?? (turn.took !== undefined && !turn.stopped && !turn.turnFailed));
+  const answer = finished ? answerStart(segments) : -1;
   const hasTail = Boolean((turn.stream && live) || turn.ops?.length || turn.stopped || turn.turnFailed);
 
   useEffect(() => {
@@ -276,6 +283,7 @@ function TurnView({
           firstFoldKey={firstFoldKey}
           tookRef={tookRef}
           lastReplyIndex={lastReplyIndex}
+          answer={i === answer}
           hasTail={hasTail}
           canReplyAsync={canReplyAsync}
           onRetry={onRetry}

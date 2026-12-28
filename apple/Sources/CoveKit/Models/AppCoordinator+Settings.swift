@@ -1,6 +1,16 @@
 import Foundation
 
 extension AppCoordinator {
+    /// Remembers the agent a new session started with: the new-session page's next default.
+    public func rememberLastAgent(_ agent: String) async {
+        applySavedPreferences(await configStore.update { $0.lastAgent = agent })
+    }
+
+    /// Updates and persists the local appearance preference (`system`, `light`, or `dark`).
+    public func setAppearance(_ appearance: AppearancePreference) async {
+        applySavedPreferences(await configStore.update { $0.appearance = appearance })
+    }
+
     /// Loads the caller's notification switches on a domain (`_cove/client/notify_prefs`).
     @discardableResult
     public func loadNotifyPrefs(domainID: String) async throws -> NotifyPrefs {

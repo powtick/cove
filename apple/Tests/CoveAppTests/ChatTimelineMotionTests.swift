@@ -23,6 +23,15 @@ final class ChatTimelineMotionTests: ChatTimelineTestCase {
         try checkToggle(tallLast: false, rowTop: 360, turn: "turn7", closing: true)
     }
 
+    /// “Details” of an error opens like a step, also where the list follows the end of the conversation.
+    func testOpeningErrorDetailsAtTheEndKeepsEverythingAboveStill() throws {
+        try checkErrorDetails(turn: 9, rowTop: nil)
+    }
+
+    func testOpeningErrorDetailsMidConversationKeepsEverythingAboveStill() throws {
+        try checkErrorDetails(turn: 7, rowTop: 200)
+    }
+
     /// Pushing a conversation shows its end in every frame of the push: no frame at the top or in the
     /// middle while the rows are measured.
     func testOpeningAConversationShowsItsEndInEveryFrame() throws {
@@ -30,6 +39,14 @@ final class ChatTimelineMotionTests: ChatTimelineTestCase {
         model.turns = (0..<10).map { makeTurn($0, replyParagraphs: 2, replyPrefix: "Reply \($0)") }
         let shown = try checkPush(model)
         XCTAssertEqual(shown.top, shown.maxTop, accuracy: 1)
+    }
+
+    /// A long answer that finished out of sight shows its start, also from the first frame.
+    func testOpeningALongAnswerShowsItsStartInEveryFrame() throws {
+        let model = try makeDetailModel()
+        model.turns = (0..<10).map { makeTurn($0, replyParagraphs: $0 == 9 ? 24 : 2, replyPrefix: "Reply \($0)") }
+        let shown = try checkPush(model)
+        XCTAssertLessThan(shown.top, shown.maxTop - 100)
     }
 
     /// A conversation shorter than the screen stays where it starts, below the title.
@@ -153,6 +170,72 @@ final class ChatTimelineMotionTests: ChatTimelineTestCase {
         }
         XCTAssertEqual(model.expandedTurns.contains(turn), !closing)
         XCTAssertEqual(moved, [], "rows at and above the toggled steps moved from \(before)")
+    }
+
+    /// Presses “Details” on the error card of `turn`, at the end of the conversation or with that turn's top
+    /// `rowTop` below the list's visible top, and watches that turn and the one above it frame by frame.
+    private func checkErrorDetails(turn: Int, rowTop: CGFloat?) throws {
+        try setAccessibilityAutomation(true)
+        defer { try? setAccessibilityAutomation(false) }
+        let model = try makeDetailModel()
+        let scroll = TimelineListScroll()
+        let message = String(repeating: "The provider refused the request and said why. ", count: 8)
+        let error = TimelineItem.error(id: "error", name: "api_error", message: message)
+        model.turns = (0..<10).map {
+            makeTurn($0, replyParagraphs: 2, replyPrefix: "Reply \($0)", after: $0 == turn ? [error] : [])
+        }
+        let window = try hostTimeline(model: model, scroll: scroll)
+        defer { window.isHidden = true }
+        let list = try XCTUnwrap(timelineScrollView(in: window) as? UICollectionView)
+        waitUntil("settled at the end") {
+            !scroll.landing && scroll.target == nil && list.contentSize.height > list.bounds.height
+                && abs(self.visibleRange(of: list).bottom - list.contentSize.height) < 1
+        }
+        let failed = IndexPath(item: turn + 1, section: 0)
+        if let rowTop {
+            scroll.go(to: TimelineListScroll.Target(rowID: "turn-turn\(turn)", gap: rowTop))
+            waitUntil("placed") { scroll.target == nil && list.cellForItem(at: failed) != nil }
+        }
+        flushMainQueue(in: window)
+        let watched = [IndexPath(item: turn, section: 0), failed]
+        func tops() -> [Int] {
+            watched.map { path in list.cellForItem(at: path).map { drawnTop(of: $0, in: window) } ?? -9999 }
+        }
+        let before = tops()
+        let cell = try XCTUnwrap(list.cellForItem(at: failed))
+        let height = cell.frame.height
+        let name = String(localized: "Details", bundle: .main)
+        let details = try XCTUnwrap(accessibilityElement(named: name, in: cell), "no Details button")
+        XCTAssertTrue(details.accessibilityActivate())
+
+        var moved: [String] = []
+        sampleFrames(Self.toggleFrames) { frame in
+            let now = tops()
+            if zip(before, now).contains(where: { abs($0 - $1) > 1 }) { moved.append("frame \(frame): \(now)") }
+        }
+        XCTAssertGreaterThan(list.cellForItem(at: failed)?.frame.height ?? 0, height + 20, "the details are open")
+        XCTAssertEqual(moved, [], "rows at and above the error moved from \(before)")
+    }
+
+    /// SwiftUI builds the tree its buttons are pressed through only while something reads it, as a UI test does.
+    private func setAccessibilityAutomation(_ enabled: Bool) throws {
+        let library = try XCTUnwrap(dlopen("/usr/lib/libAccessibility.dylib", RTLD_NOW))
+        let symbol = try XCTUnwrap(dlsym(library, "_AXSSetAutomationEnabled"))
+        unsafeBitCast(symbol, to: (@convention(c) (Int32) -> Void).self)(enabled ? 1 : 0)
+    }
+
+    private func accessibilityElement(named name: String, in root: NSObject) -> NSObject? {
+        if root.accessibilityLabel?.hasPrefix(name) == true { return root }
+        var children: [NSObject] = (root as? UIView)?.subviews ?? []
+        children += (root.accessibilityElements ?? []).compactMap { $0 as? NSObject }
+        let count = root.accessibilityElementCount()
+        if children.isEmpty, count != NSNotFound {
+            children = (0..<count).compactMap { root.accessibilityElement(at: $0) as? NSObject }
+        }
+        for child in children {
+            if let found = accessibilityElement(named: name, in: child) { return found }
+        }
+        return nil
     }
 
     /// Frames to watch: a push and its settling, and a toggle's fade, with room to spare at 60 Hz.

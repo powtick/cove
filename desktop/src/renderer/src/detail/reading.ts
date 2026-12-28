@@ -8,6 +8,8 @@ export interface ReadingPlace {
   first: string;
   top: number;
   last: string;
+  /** The last turn's final answer was there on leaving. */
+  answered: boolean;
   follow: boolean;
   fresh: boolean;
 }
@@ -22,6 +24,9 @@ export function dropReadingPlaces(hubId: string) {
 /** Live messages have a stable item or input id. Sample indices refer to the full fixture, before paging. */
 export const turnKey = (turn: Turn, index: number) => turn.key ?? String(index);
 
+/** Where a finished turn's final answer starts on the page (`final-answer.ts`). */
+export const answerOf = (turn: Element) => turn.querySelector("[data-answer]");
+
 export function readingPlace(view: HTMLElement, follow: boolean, fresh: boolean): ReadingPlace | undefined {
   const turns = view.querySelectorAll<HTMLElement>("[data-turn-key]");
   const last = turns[turns.length - 1];
@@ -32,6 +37,7 @@ export function readingPlace(view: HTMLElement, follow: boolean, fresh: boolean)
     first: row.dataset.turnKey ?? "",
     top: row.getBoundingClientRect().top - edge,
     last: last.dataset.turnKey ?? "",
+    answered: answerOf(last) !== null,
     follow,
     fresh,
   };

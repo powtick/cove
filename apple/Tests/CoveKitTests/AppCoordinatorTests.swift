@@ -179,6 +179,7 @@ struct AppCoordinatorTests {
         let detail = try #require(coordinator.detailModel(for: scoped))
         let position = SessionReadingPosition(rowID: "turn-3", offset: -83.5, followsBottom: false)
         detail.readingPosition = position
+        detail.shownAnswer = "turn-9"
         detail.draftText = "keep this draft"
         await coordinator.releaseDetailModel(for: scoped)
 
@@ -186,6 +187,7 @@ struct AppCoordinatorTests {
         #expect(reloaded.draftText == "keep this draft")
         #expect(reloaded !== detail)
         #expect(reloaded.readingPosition == position)
+        #expect(reloaded.shownAnswer == "turn-9")
         let other = ScopedSessionID(domainID: record.id, sessionID: "another")
         let unrelated = try #require(coordinator.detailModel(for: other))
         #expect(unrelated.readingPosition == nil)

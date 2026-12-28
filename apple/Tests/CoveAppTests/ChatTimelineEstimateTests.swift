@@ -36,6 +36,7 @@ final class ChatTimelineEstimateTests: ChatTimelineTestCase {
             model.isSubscribing = true
             model.readingPosition = SessionReadingPosition(
                 rowID: "turn-turn5", offset: -90, followsBottom: false, turnPosition: 5)
+            model.shownAnswer = "turn39"
             let window = try hostTimeline(model: model, scroll: scroll)
             defer { window.isHidden = true }
             let turns = (0..<40).map { makeTurn($0, replyParagraphs: 3, replyPrefix: "Reply") }
@@ -108,6 +109,7 @@ final class ChatTimelineEstimateTests: ChatTimelineTestCase {
             let label = "\(blocks) blocks after \(count - 1) turns"
             let model = try makeDetailModel()
             let bottom = BottomExtra()
+            model.shownAnswer = "turn\(count - 1)"
             model.isSubscribing = true
             let window = try hostTimeline(model: model, bottomExtra: bottom)
             defer { window.isHidden = true }
@@ -167,6 +169,7 @@ final class ChatTimelineEstimateTests: ChatTimelineTestCase {
         model.readingPosition = SessionReadingPosition(
             rowID: "turn-turn\(savedRow)", offset: offset, followsBottom: false, turnPosition: savedRow
         )
+        model.shownAnswer = "turn\(count - 1)"
         model.isSubscribing = true
         let window = try hostTimeline(model: model)
         model.turns = (0..<count).map { index in

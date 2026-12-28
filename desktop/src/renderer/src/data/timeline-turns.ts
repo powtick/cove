@@ -35,7 +35,7 @@ function agentCommandOf(body: KnownItemBody): "compact" | "clear" | undefined {
 
 type DraftEntry =
   | { kind: "process"; item: ProcessItem }
-  | { kind: "reply"; id?: string; block: Block; live?: boolean; unphased?: boolean; async?: AsyncMessageInfo }
+  | { kind: "reply"; id?: string; block: Block; live?: boolean; unphased?: boolean; notice?: true; async?: AsyncMessageInfo }
   | { kind: "receipt"; receipt: Receipt }
   | { kind: "user"; message: SteeredMessage };
 
@@ -136,6 +136,7 @@ function settle(d: Draft, opts: { abp: AbpTurn | undefined; openTurns: ReadonlyS
   return {
     ...d.turn,
     terminal,
+    completed: terminal && abp?.status === "completed",
     ...(entries.length > 0 ? { entries } : {}),
     ...(steps.length > 0 ? { steps } : {}),
     ...(reply.length > 0 ? { reply } : {}),
@@ -233,7 +234,7 @@ function addItem(d: Draft, body: KnownItemBody, item: Item, deps: AddItemDeps, s
       });
       return;
     case "notice":
-      d.entries.push({ kind: "reply", id: item.id, block: { md: body.text } });
+      d.entries.push({ kind: "reply", id: item.id, block: { md: body.text }, notice: true });
       return;
     case "error":
       d.entries.push({ kind: "reply", id: item.id, block: { error: sessionErrorOf(body) } });

@@ -320,10 +320,10 @@ async def tree_folds(browser, base):
 
 
 CASES = {
-    "D260": ("the list narrows to one repository, found by name or device, with a dot while another needs the user; New Session starts there; with a single repository a line takes its place", one_repo),
-    "D261": ("a repository lists its last opened and whatever is going on; “N more” opens the list on it alone, with everything", left_out),
-    "D262": ("a session another sent out sits under it, folded behind a number with the dot of one that waits; opening it unfolds its way", sent_out),
-    "D263": ("sessions in topics are one last row with their topic's name; opened from there they are alone; a search finds them where they work", in_topics),
-    "D264": ("a scrolled list keeps its device's name over the rows, pushed out by the next, and clear of the keyboard's row", place_now),
-    "D265": ("in a topic's tree the sessions one sent out fold behind their number and dot, by pointer and ← →, and unfold when one is opened", tree_folds),
+    "D261": ("the list narrows to one repository, found by name or device, with a dot while another needs the user; New Session starts there; with a single repository a line takes its place", one_repo),
+    "D262": ("a repository lists its last opened and whatever is going on; “N more” opens the list on it alone, with everything", left_out),
+    "D263": ("a session another sent out sits under it, folded behind a number with the dot of one that waits; opening it unfolds its way", sent_out),
+    "D264": ("sessions in topics are one last row with their topic's name; opened from there they are alone; a search finds them where they work", in_topics),
+    "D265": ("a scrolled list keeps its device's name over the rows, pushed out by the next, and clear of the keyboard's row", place_now),
+    "D266": ("in a topic's tree the sessions one sent out fold behind their number and dot, by pointer and ← →, and unfold when one is opened", tree_folds),
 }

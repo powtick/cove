@@ -6,12 +6,13 @@ import { useT } from "../i18n";
 import { SIZE } from "../shared";
 import { Icon } from "../ui/Icon";
 import { Presence } from "../ui/Presence";
-import { readingPlace, readingPlaces, readingTarget } from "./reading";
+import { answerOf, readingPlace, readingPlaces, readingTarget } from "./reading";
 import { edgeFades } from "./scroll";
 
 /*
- * How the conversation scrolls (components §6 Rules): it opens at its end and stays there while it grows
- * or the bottom area under it changes height; scrolled up to read, it stays where it is, and a round
+ * How the conversation scrolls (components §6 Rules): it opens at the start of a final answer not shown here
+ * yet, else where it was left, else at its end. At the end it stays there while it grows or the bottom area
+ * under it changes height; scrolled up to read, it stays where it is, and a round
  * button over the bottom area takes it back down (a dot on it once something new has arrived). It also
  * tells the title bar whether it has left its top (the bar's two states) and marks its edges for the fades.
  */
@@ -59,6 +60,10 @@ export function useConversationScroll(id: string, feed: FeedState): Conversation
 function bindConversation(id: string, node: HTMLElement, content: HTMLElement, setAway: (away: boolean) => void, setFresh: (fresh: boolean) => void) {
   const pane = node.closest("[data-pane]");
   let saved = readingPlaces.get(id);
+  // Where it opens is settled once, with the first turns there.
+  let opening = true;
+  // The finished answer already on screen: laying it out, or opening its turn's steps, is not news.
+  let finished: string | null = null;
   let hasNew = false;
   let atEnd = true;
   let height = node.scrollHeight;
@@ -71,6 +76,13 @@ function bindConversation(id: string, node: HTMLElement, content: HTMLElement, s
     node.style.setProperty("--disclosure-floor", top > 0 ? `${top + node.clientHeight - SIZE.bar}px` : "");
   };
   const release = () => node.style.removeProperty("--disclosure-floor");
+  const isNews = () => {
+    const last = latest();
+    const key = last && answerOf(last) ? last.getAttribute("data-turn-key") : null;
+    const known = key !== null && key === finished;
+    finished = key;
+    return !known;
+  };
   const nearEnd = () => node.scrollHeight - node.scrollTop - node.clientHeight < 8;
   const update = (news = hasNew) => {
     const away = !nearEnd();
@@ -86,6 +98,8 @@ function bindConversation(id: string, node: HTMLElement, content: HTMLElement, s
     update(news);
   };
   const finishRestore = () => {
+    if (opening) isNews();
+    opening = false;
     saved = undefined;
     content.style.visibility = "";
   };
@@ -98,23 +112,35 @@ function bindConversation(id: string, node: HTMLElement, content: HTMLElement, s
     move(node.scrollTop + row.getBoundingClientRect().top - node.getBoundingClientRect().top - top);
     atEnd = nearEnd();
   };
-  const toEnd = () => {
-    finishRestore();
+  const followEnd = () => {
     release();
     atEnd = true;
     move(node.scrollHeight);
   };
+  const toEnd = () => {
+    finishRestore();
+    followEnd();
+  };
   const restore = (feed: FeedState) => {
-    if (!saved) return;
+    if (!opening) return;
     const last = latest();
     if (!last) return;
+    const key = last.getAttribute("data-turn-key");
+    const answer = answerOf(last);
+    if (answer && !(saved?.answered && saved.last === key)) {
+      move(offset(answer) - SIZE.fade, false);
+      atEnd = nearEnd();
+      finishRestore();
+      return;
+    }
+    if (!saved) return toEnd();
     const target = readingTarget(content, saved, feed);
     if (target === "older") {
       content.style.visibility = "hidden";
       if (!feed.older && feed.phase === "live") readOlder(id);
       return;
     }
-    const sameLast = last.getAttribute("data-turn-key") === saved.last;
+    const sameLast = key === saved.last;
     atEnd = !target;
     if (target) move(offset(target) - saved.top, saved.fresh || !sameLast);
     else toEnd();
@@ -135,12 +161,12 @@ function bindConversation(id: string, node: HTMLElement, content: HTMLElement, s
     if (e.target.closest("[aria-expanded], [data-detail]")) atEnd = false;
     if (e.target.closest(":is([data-step],[data-took])[aria-expanded=true]")) floor(node.scrollTop);
   };
-  if (!saved) toEnd();
+  if (!saved) followEnd();
   const watch = new ResizeObserver(() => {
     if (saved) return;
-    const grew = node.scrollHeight > height;
+    const grew = isNews() && node.scrollHeight > height;
     height = node.scrollHeight;
-    if (atEnd) toEnd();
+    if (atEnd) followEnd();
     else update(grew || hasNew);
   });
   watch.observe(node);
@@ -149,7 +175,7 @@ function bindConversation(id: string, node: HTMLElement, content: HTMLElement, s
   node.addEventListener("scroll", onScroll, { passive: true });
   node.addEventListener("click", onToggle, { capture: true });
   const detach = () => {
-    if (!saved) {
+    if (!opening) {
       const place = readingPlace(node, atEnd, hasNew);
       if (place) readingPlaces.set(id, place);
     }

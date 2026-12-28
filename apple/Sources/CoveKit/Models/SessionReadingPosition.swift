@@ -1,3 +1,5 @@
+import AgentBridgeKit
+
 /// The first visible row and its signed distance from the top of the reading area, in points.
 /// A negative offset means that the beginning of the row is above the title bar.
 public struct SessionReadingPosition: Equatable, Sendable {
@@ -15,6 +17,8 @@ public struct SessionReadingPosition: Equatable, Sendable {
 }
 
 extension SessionDetailModel {
+    public var nowISO: String { Timestamp(domainModel.now()).rawValue }
+
     /// A new snapshot may only include the tail. Stop at the original position even if a rewind removed the row.
     func restoreReadingHistory() async {
         guard let target = readingPosition, !target.followsBottom, let position = target.turnPosition else { return }

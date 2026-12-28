@@ -21,7 +21,7 @@ export type TurnSegment =
   | { kind: "pinned"; at: number; item: ProcessItem }
   | { kind: "receipt"; receipt: Receipt }
   | { kind: "user"; message: NonNullable<Extract<TurnEntry, { kind: "user" }>["message"]> }
-  | { kind: "reply"; index: number; id?: string | undefined; block: NonNullable<Turn["reply"]>[number]; live?: boolean | undefined; async?: AsyncMessageInfo | undefined };
+  | { kind: "reply"; index: number; id?: string | undefined; block: NonNullable<Turn["reply"]>[number]; live?: boolean | undefined; async?: AsyncMessageInfo | undefined; notice?: true | undefined };
 
 export function entriesOf(turn: Turn): TurnEntry[] {
   if (turn.entries) return turn.entries;
@@ -64,7 +64,7 @@ export function segmentsOf(entries: readonly TurnEntry[]): { segments: TurnSegme
       continue;
     }
     lastReplyIndex = replyIndex;
-    segments.push({ kind: "reply", index: replyIndex++, id: entry.id, block: entry.block, live: entry.live, async: entry.async });
+    segments.push({ kind: "reply", index: replyIndex++, id: entry.id, block: entry.block, live: entry.live, async: entry.async, notice: entry.notice });
   }
   return { segments, firstFoldKey, lastReplyIndex };
 }
@@ -164,6 +164,7 @@ export function SegmentView({
   firstFoldKey,
   tookRef,
   lastReplyIndex,
+  answer,
   hasTail,
   canReplyAsync,
   onRetry,
@@ -183,6 +184,8 @@ export function SegmentView({
   firstFoldKey: string | undefined;
   tookRef: RefObject<HTMLButtonElement | null>;
   lastReplyIndex: number;
+  /** The finished turn's final answer starts here: the conversation opens at it (`ConversationScroll`). */
+  answer: boolean;
   hasTail: boolean;
   canReplyAsync: boolean;
   onRetry?: (() => void) | undefined;
@@ -218,7 +221,7 @@ export function SegmentView({
     );
   }
   return (
-    <div className="flex flex-col gap-tight" data-async-message={seg.async ? seg.async.itemId : undefined}>
+    <div className="flex flex-col gap-tight" data-async-message={seg.async ? seg.async.itemId : undefined} data-answer={answer ? "" : undefined}>
       <BlockView session={session} block={seg.block} live={seg.live} onRetry={!hasTail && seg.index === lastReplyIndex ? onRetry : undefined} />
       {seg.async && <AsyncMessageFooter session={session} info={seg.async} interactive={canReplyAsync} />}
     </div>
