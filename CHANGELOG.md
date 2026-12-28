@@ -10,6 +10,10 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ## [Unreleased]
 
+### Fixed
+
+- On iPhone and iPad, opening "Details" on an error no longer moves the conversation.
+
 ## [0.1.21] - 2026-12-28
 
 ### Added
