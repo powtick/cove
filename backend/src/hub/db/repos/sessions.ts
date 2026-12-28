@@ -13,11 +13,12 @@ export interface SessionFactsRow {
   readonly archived: boolean;
   readonly id: string;
   readonly device: string;
+  readonly replaced_by: string | null;
 }
 
 export async function sessionFacts(db: SqlRunner, session: string): Promise<SessionFactsRow | undefined> {
-  const row = first((await db.query("select id, node_device_id, archived_at from sessions where id = $1", [session])).rows);
-  return row === undefined ? undefined : { id: text(row, "id"), device: text(row, "node_device_id"), archived: row.archived_at !== null };
+  const row = first((await db.query("select id, node_device_id, archived_at, replaced_by from sessions where id = $1", [session])).rows);
+  return row === undefined ? undefined : { id: text(row, "id"), device: text(row, "node_device_id"), archived: row.archived_at !== null, replaced_by: textOrNull(row, "replaced_by") };
 }
 
 /** The archive row is authoritative even if the terminal is still publishing a live ABP summary. */
@@ -38,6 +39,8 @@ export interface SessionListRow {
   readonly summary: SessionSummary;
   readonly service_id: string | null;
   readonly pending_switch: ServiceSelection | undefined;
+  readonly topic_id: string | null;
+  readonly replaced_by: string | null;
 }
 
 export interface ListQuery {
@@ -47,12 +50,15 @@ export interface ListQuery {
   readonly session?: string | undefined;
   readonly query?: string | undefined;
   readonly device?: string | undefined;
+  readonly topic?: string | undefined;
   /** The `(time, id)` the previous page ended at. */
   readonly after?: { readonly at: string; readonly id: string } | undefined;
-  readonly limit: number;
+  /** Absent: all of them. */
+  readonly limit?: number | undefined;
 }
 
-const LIST_COLUMNS = "s.id, s.node_device_id, s.created_by, s.worktree_id, s.service_id, s.pending_switch, s.opened_at, s.archived_at, s.seen_at, s.archive_close, su.summary";
+const LIST_COLUMNS =
+  "s.id, s.node_device_id, s.created_by, s.worktree_id, s.service_id, s.pending_switch, s.opened_at, s.archived_at, s.seen_at, s.archive_close, s.topic_id, s.replaced_by, su.summary";
 
 /** A page of sessions: active ones by `(opened_at, id)`, archived ones by `(archived_at, id)` newest first. */
 export async function listSessions(db: SqlRunner, q: ListQuery): Promise<SessionListRow[]> {
@@ -71,6 +77,10 @@ export async function listSessions(db: SqlRunner, q: ListQuery): Promise<Session
     params.push(q.device);
     where.push(`s.node_device_id = $${params.length}`);
   }
+  if (q.topic !== undefined) {
+    params.push(q.topic);
+    where.push(`s.topic_id = $${params.length}`);
+  }
   if (q.query !== undefined && q.query.trim() !== "") {
     params.push(`%${escapeLike(q.query.trim())}%`);
     const p = `$${params.length}`;
@@ -84,7 +94,7 @@ export async function listSessions(db: SqlRunner, q: ListQuery): Promise<Session
     const [at, id] = [`$${params.length - 1}::timestamptz`, `$${params.length}`];
     where.push(q.archived ? `(${column}, s.id) < (${at}, ${id})` : `(${column}, s.id) > (${at}, ${id})`);
   }
-  params.push(q.limit);
+  if (q.limit !== undefined) params.push(q.limit);
   const order = q.archived ? `${column} desc, s.id desc` : `${column}, s.id`;
   const rows = await db.query(
     `select ${LIST_COLUMNS}
@@ -92,8 +102,7 @@ export async function listSessions(db: SqlRunner, q: ListQuery): Promise<Session
      join devices d on d.id = s.node_device_id
      join abp_summaries su on su.session = s.id
      where ${where.join(" and ")}
-     order by ${order}
-     limit $${params.length}`,
+     order by ${order}${q.limit === undefined ? "" : ` limit $${params.length}`}`,
     params,
   );
   return rows.rows.flatMap((row) => {
@@ -144,6 +153,8 @@ function listRow(row: SqlRow): SessionListRow | undefined {
     summary: row.archive_close && !summary.data.close ? { ...summary.data, close: OperationRequestSchema.parse(json(row, "archive_close")) } : summary.data,
     service_id: textOrNull(row, "service_id"),
     pending_switch: decodePendingSwitch(row),
+    topic_id: textOrNull(row, "topic_id"),
+    replaced_by: textOrNull(row, "replaced_by"),
   };
 }
 

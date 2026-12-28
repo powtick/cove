@@ -3,7 +3,7 @@
 import type { JsonValue } from "@agent-bridge/protocol";
 import type * as z from "zod";
 import { cardRef } from "../ops/cli-answer.js";
-import { ERROR_GUIDE, type GuideError, REQUEST_ID_PLACEHOLDER } from "../ops/cli-errors.js";
+import { ERROR_GUIDE, type GuideError, REQUEST_ID_PLACEHOLDER, SESSION_PLACEHOLDER } from "../ops/cli-errors.js";
 import { exitCodeOf } from "../ops/index.js";
 import { sessionName } from "../ops/session.js";
 import type { NodeErrorSchema } from "../shared/schemas/node.js";
@@ -109,11 +109,37 @@ function formatRead(result: Record<string, JsonValue>, wholeTurns: boolean): str
   return lines.length === 0 ? "(empty)\n" : `${lines.join("\n")}\n`;
 }
 
+function formatTopicRow(item: Record<string, JsonValue>): readonly string[] {
+  return ["id", "name", "main_session", "open", "waiting", "closed"].map((key) => stringifyCell(item[key]));
+}
+
+/** `topic/get`: the topic's name, then its sessions, each under the one that sent it out. */
+function formatTopic(result: Record<string, JsonValue>): string {
+  const topic = isRecord(result.topic) ? result.topic : {};
+  const sessions = Array.isArray(result.sessions) ? result.sessions.filter(isRecord) : [];
+  const depth = new Map<string, number>();
+  const rows = sessions.map((session) => {
+    const level = typeof session.parent === "string" ? (depth.get(session.parent) ?? 0) + 1 : 0;
+    depth.set(stringifyCell(session.id), level);
+    const place = [session.device, session.repo, session.branch].map((part) => stringifyCell(part ?? ""));
+    return [
+      stringifyCell(session.id),
+      `${"  ".repeat(level)}${stringifyCell(session.title ?? session.name)}`,
+      session.main === true ? "main" : "",
+      stringifyCell(session.status),
+      stringifyCell(session.agent),
+      ...place,
+    ];
+  });
+  return `${stringifyCell(topic.name)}\n${renderTable(["SESSION", "TITLE", "ROLE", "STATUS", "AGENT", "DEVICE", "REPO", "BRANCH"], rows)}`;
+}
+
 function formatOpTable(op: string, result: Record<string, JsonValue>): string | undefined {
   if (op === "doctor/run" && Array.isArray(result.checks)) {
     const rows = result.checks.filter(isRecord).map(formatDoctorRow);
     return renderTable(["SCOPE", "CHECK", "STATE", "REASON"], rows);
   }
+  if (op === "topic/get") return formatTopic(result);
   if (op === "session/task_output" || op === "session/monitor_events") return undefined;
   if (!Array.isArray(result.items)) return undefined;
   const records = result.items.filter(isRecord);
@@ -121,6 +147,7 @@ function formatOpTable(op: string, result: Record<string, JsonValue>): string | 
   if (op === "device/list") return renderTable(["DEVICE", "NAME", "PLATFORM", "STATE", "ROLE"], records.map(formatDeviceRow));
   if (op === "worktree/list") return renderTable(["WORKSPACE", "PROJECT", "WORKTREE", "BRANCH", "PATH"], records.flatMap(formatWorktreeRows));
   if (op === "task/list") return renderTable(["TASK", "NAME", "STATE", "NEXT", "LAST", "QUEUED"], records.map(formatTaskRow));
+  if (op === "topic/list") return renderTable(["TOPIC", "NAME", "MAIN", "OPEN", "WAITING", "CLOSED"], records.map(formatTopicRow));
   if (op === "task/runs") return renderTable(["RUN", "PLANNED", "STATE", "SESSION", "DETAIL"], records.map(formatRunRow));
   if (op === "repo/branches") return renderTable(["BRANCH", "REMOTE", "WORKTREE"], records.map(formatBranchRow));
   if (records.length === 0) return "(empty)\n";
@@ -220,8 +247,11 @@ function hasGuidance(name: string): name is GuideError {
 function errorHint(error: CliError): string | undefined {
   if (!hasGuidance(error.name)) return;
   const action = ERROR_GUIDE[error.name][1];
-  const request = error.request_id ?? (isRecord(error.data) ? error.data.request_id : undefined);
-  return typeof request === "string" ? action.replace(REQUEST_ID_PLACEHOLDER, () => request) : action;
+  const data = isRecord(error.data) ? error.data : error;
+  const request = error.request_id ?? data.request_id;
+  const { session } = data;
+  const named = typeof session === "string" ? action.replace(SESSION_PLACEHOLDER, () => session) : action;
+  return typeof request === "string" ? named.replace(REQUEST_ID_PLACEHOLDER, () => request) : named;
 }
 
 function errorText(error: CliError): string {

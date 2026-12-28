@@ -439,6 +439,24 @@ describe("mock-hub complete OPS coverage", () => {
     const dup = callOk<{ task: { id: string } }>("task/duplicate", { request_id: "0190a8ff-0000-7000-8000-000000000115", task: newTask.task.id });
     callOk("task/delete", { task: dup.task.id });
 
+    // Topics (list, start, get, create, replace, rename, dissolve)
+    const launch = { device: MOCK_DEFAULTS.deviceMiniId, agent: "claude-code", place: { workspace: wsList.items[0]!.id } };
+    const begun = callOk<{ session: { id: string }; topic: { id: string } }>("topic/start", { ...launch, request_id: "0190a8ff-0000-7000-8000-0000000001a7", topic_name: "Payments" });
+    expect(callOk<{ items: unknown[] }>("topic/list", {}).items).toHaveLength(1);
+    callErr("topic/create", { session: begun.session.id, name: "Again" }, "conflict");
+    const replacing = { ...launch, request_id: "0190a8ff-0000-7000-8000-0000000001a8", topic: begun.topic.id, replaces: begun.session.id };
+    const taken = callOk<{ session: { id: string }; topic: { version: number } }>("topic/replace", replacing);
+    callErr("topic/replace", { ...replacing, request_id: "0190a8ff-0000-7000-8000-0000000001a9" }, "conflict");
+    callOk("topic/rename", { topic: begun.topic.id, name: "Billing", version: taken.topic.version });
+    const { sessions } = callOk<{ sessions: { id: string; main: boolean; status: string }[] }>("topic/get", { topic: begun.topic.id });
+    expect(sessions.map(({ id, main, status }) => [id, main, status])).toEqual([
+      [taken.session.id, true, "idle"],
+      [begun.session.id, false, "closed"],
+    ]);
+    callOk("topic/dissolve", { topic: begun.topic.id, close_sessions: true });
+    expect(hub.state.sessions.get(taken.session.id)?.archived_at).toBeDefined();
+    callOk("topic/create", { session: taken.session.id, name: "Once more" });
+
     // Push, notifications & presence (push/register is iOS-only)
     callErr("push/register", { token: "cafebeef", environment: "sandbox", key_id: "key-1", public_key: "CQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=" }, "forbidden");
     callOk("push/register", { token: "cafebeef", environment: "sandbox", key_id: "key-1", public_key: "CQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=" }, MOCK_DEFAULTS.defaultToken, {

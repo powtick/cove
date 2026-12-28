@@ -9,6 +9,7 @@ import { parsePlugin } from "./parse-plugins.js";
 import { parseRegistration } from "./parse-registration.js";
 import { parseAgent, parseAnswer, parseBackground, parseClose, parseCreate, parseInterrupt, parseRead, parseRename, parseResume, parseSend, parseWait } from "./parse-sessions.js";
 import { parseTask } from "./parse-tasks.js";
+import { parseTopic } from "./parse-topics.js";
 import { parseRepo, parseWorktree } from "./parse-worktrees.js";
 import { parsePagedList, validatedAbpCall, validatedCall, validatedOpCall } from "./validate.js";
 
@@ -163,6 +164,8 @@ function parseCommand(command: string, rest: readonly string[], meta: CliGlobalM
       return parseRepo(rest, meta, opts);
     case "task":
       return parseTask(rest, meta, opts);
+    case "topic":
+      return parseTopic(rest, meta);
     case "device":
       return parseDevice(rest, meta);
     case "provider":

@@ -143,6 +143,19 @@ function seedSessions(state: MockState, seed: Seed): void {
   }
 }
 
+/** One topic: the second session, on its own. */
+function seedTopics(state: MockState, seed: Seed): void {
+  state.topics.clear();
+  const topics = [{ id: ids.topic, name: "Existing fixture topic", main_session: ids.secondSession }];
+  if (seed.kind === "pagination" && seed.op === "topic/list") topics.push({ id: ids.secondTopic, name: "Second fixture topic", main_session: ids.session });
+  for (const topic of topics) {
+    const main = state.sessions.get(topic.main_session);
+    if (!main) continue;
+    state.topics.set(topic.id, { ...topic, version, created_at: now, updated_at: now });
+    main.topic = topic.id;
+  }
+}
+
 function seedServicesAndTasks(state: MockState, seed: Seed): void {
   const service: Provider = {
     id: ids.service,
@@ -230,6 +243,7 @@ export function seedMock(state: MockState, seed: Seed): void {
   const clients = seedClients(state);
   seedDevices(state, seed, clients);
   seedSessions(state, seed);
+  seedTopics(state, seed);
   seedServicesAndTasks(state, seed);
   seedFiles(state, seed);
 

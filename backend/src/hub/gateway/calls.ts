@@ -43,8 +43,11 @@ const KEYED: ReadonlySet<string> = new Set(
     .map(([name]) => name),
 );
 
+/** Operations that answer with the session they opened. */
+const OPENS: ReadonlySet<OpName> = new Set<OpName>(["session/create", "topic/start", "topic/replace"]);
+
 /** Fields that name what an operation acted on, for the audit log's `target`. */
-const TARGET_FIELDS = ["device", "client", "task", "run", "workspace", "worktree", "provider", "model", "service", "plugin", "library"] as const;
+const TARGET_FIELDS = ["device", "client", "task", "run", "workspace", "worktree", "provider", "model", "service", "plugin", "library", "topic"] as const;
 
 export class OpCalls {
   readonly #deps: OpDeps;
@@ -91,7 +94,7 @@ export class OpCalls {
     const decision = decideOp({ op, stage, principal });
     const audit = (outcome: Outcome<JsonValue>, requestId?: string) => {
       const result = outcome.ok && isJsonObject(outcome.value) ? outcome.value : undefined;
-      const created = op === "session/create" && isJsonObject(result?.session) ? stringOf(result.session, "id") : undefined;
+      const created = OPENS.has(op) && isJsonObject(result?.session) ? stringOf(result.session, "id") : undefined;
       return this.#audit({ principal, op, params: object, session: created ?? looked.session?.id, device: looked.device, outcome, request_id: requestId });
     };
     if (decision.kind === "refuse") {

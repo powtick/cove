@@ -101,6 +101,7 @@ export const SESSION_OPS = {
       by: Id.optional().describe("Only sessions created by this session id. On the CLI, me means the authenticated session."),
       query: z.string().optional(),
       device: Id.optional(),
+      topic: Id.optional().describe("Only the sessions of this topic."),
       ...pageParams,
     }),
     result: page(CoveSessionSchema).extend({ cursor: CursorSchema.optional() }),

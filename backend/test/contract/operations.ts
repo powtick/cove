@@ -45,6 +45,7 @@ const archived = { session: ids.archivedSession };
 const owned = { device: ids.personalDevice };
 const linuxNode = { device: ids.linuxDevice };
 const currentTask = { task: ids.task };
+const currentTopic = { topic: ids.topic };
 const file = { ...live, path: path.file };
 const request = { request_id: ids.request };
 const plugin = { plugin: ids.plugin };
@@ -155,6 +156,23 @@ export const operationFixtures: FixtureTable = {
   "model/update": { block: "B6", params: { model: ids.model, version, image_input: true }, returns: { model: { id: ids.model, version: version + 1, image_input: true } } },
   "model/remove": { block: "B6", params: { model: ids.model } },
   "model/menu": { block: "B6", params: { ...owned, agent: modelAgent, provider: ids.service }, returns: { provider: ids.service } },
+  "topic/list": { block: "B4", params: {}, returns: { items: [{ id: ids.topic, main_session: ids.secondSession, open: 1, closed: 0 }] } },
+  "topic/get": { block: "B4", params: currentTopic, returns: { topic: { id: ids.topic }, sessions: [{ id: ids.secondSession, main: true, agent }] } },
+  "topic/start": {
+    block: "B4",
+    params: { ...request, ...owned, agent, place: { worktree: ids.mainWorktree }, topic_name: "Fixture topic" },
+    returns: { session: { agent: { id: agent } }, topic: { name: "Fixture topic", open: 1 } },
+    different: { topic_name: "Another topic" },
+  },
+  "topic/create": { block: "B4", params: { ...live, name: "Fixture topic" }, returns: { topic: { name: "Fixture topic", main_session: ids.session } } },
+  "topic/replace": {
+    block: "B4",
+    params: { ...request, ...owned, agent, place: { worktree: ids.mainWorktree }, ...currentTopic, replaces: ids.secondSession },
+    returns: { session: { agent: { id: agent } }, topic: { id: ids.topic } },
+    different: { subdir: "docs" },
+  },
+  "topic/rename": { block: "B4", params: { ...currentTopic, name: "Renamed topic", version }, returns: { topic: { id: ids.topic, name: "Renamed topic", version: version + 1 } } },
+  "topic/dissolve": { block: "B4", params: { ...currentTopic, close_sessions: false } },
   "task/list": { block: "B8", params: {} },
   "task/get": { block: "B8", params: currentTask, returns: { task: { id: ids.task } } },
   "task/create": {

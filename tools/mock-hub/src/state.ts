@@ -15,6 +15,7 @@ import type {
   ProviderModel,
   RequestStateSchema,
   ServiceSwitchReceipt,
+  SessionTopic,
   TaskRun,
   Topic,
 } from "@cove/backend/ops";
@@ -49,6 +50,7 @@ export const SCENARIO_NAMES = [
   "empty",
   "replay-reset",
   "comms",
+  "topics",
 ] as const;
 export type ScenarioName = (typeof SCENARIO_NAMES)[number];
 
@@ -111,6 +113,9 @@ export interface MockSessionRecord {
   pending_switch?: { service: string | null; model?: string; effort?: string };
   switches?: ServiceSwitchReceipt[];
   purpose?: "agent_setup";
+  topic?: string;
+  /** The session that took over from it as the main one of its topic. */
+  replaced_by?: string;
   /** How far any client has seen the session (single user). */
   seen_at?: string;
   /** Full ABP session object. */
@@ -136,6 +141,11 @@ export interface MockSessionRecord {
   };
   /** Preview tokens for rewind / fork. */
   previews: Map<string, { kind: "rewind" | "fork"; seq: number; at?: string; to?: string; returnsText?: string }>;
+}
+
+export interface MockTopic extends Omit<SessionTopic, "open" | "waiting" | "closed"> {
+  /** Its counts as last pushed. */
+  pushed?: string;
 }
 
 export interface MockRequestRecord {
@@ -190,6 +200,7 @@ export interface MockState {
   providers: Map<string, Provider>;
   removedServices: Set<string>;
   models: Map<string, ProviderModel>;
+  topics: Map<string, MockTopic>;
   tasks: Map<string, CoveTask>;
   taskRuns: Map<string, TaskRun[]>;
   plugins: MockPlugins;
@@ -260,6 +271,30 @@ export function broadcastSession(state: MockState, listeners: HubListeners, rec:
   }
   const change = state.topicLog.append({ upserts: [coveSessionView(rec)] }, "sessions");
   listeners.onTopicChange("sessions", undefined, change);
+  const topic = rec.topic === undefined ? undefined : state.topics.get(rec.topic);
+  if (topic && topic.pushed !== countsOf(state, topic)) broadcastTopic(state, listeners, topic);
+}
+
+export function topicView(state: MockState, { pushed: _, ...topic }: MockTopic): SessionTopic {
+  const inside = [...state.sessions.values()].filter((rec) => rec.topic === topic.id);
+  const open = inside.filter((rec) => !rec.archived_at);
+  return { ...topic, open: open.length, waiting: open.filter((rec) => rec.session.state.activity === "waiting").length, closed: inside.length - open.length };
+}
+
+function countsOf(state: MockState, topic: MockTopic): string {
+  const { open, waiting, closed } = topicView(state, topic);
+  return `${open} ${waiting} ${closed}`;
+}
+
+export function broadcastTopic(state: MockState, listeners: HubListeners, topic: MockTopic): void {
+  topic.pushed = countsOf(state, topic);
+  listeners.onTopicChange("session_topics", undefined, state.topicLog.append({ upserts: [topicView(state, topic)] }, "session_topics"));
+}
+
+/** The topic a session `by` opens joins: its creator's. */
+export function topicOf(state: MockState, by: CoveActor): { readonly topic?: string } {
+  const topic = by.kind === "agent" ? state.sessions.get(by.session)?.topic : undefined;
+  return topic === undefined ? {} : { topic };
 }
 
 /** The actor a connection's call is made as. */
@@ -353,6 +388,8 @@ export function coveSessionView(rec: MockSessionRecord): CoveSession {
     ...(rec.archived_at === undefined ? {} : { archived_at: rec.archived_at }),
     ...(rec.seen_at === undefined ? {} : { seen_at: rec.seen_at }),
     ...(rec.pending_switch === undefined ? {} : { pending_switch: rec.pending_switch }),
+    ...(rec.topic === undefined ? {} : { topic: rec.topic }),
+    ...(rec.replaced_by === undefined ? {} : { replaced_by: rec.replaced_by }),
   };
 }
 

@@ -117,6 +117,10 @@ export const NODE_PROTOCOL_MAX = NODE_PROTOCOL_MIN;
 export const PAGE_DEFAULT_LIMIT = 50;
 export const PAGE_MAX_LIMIT = 200;
 /** Retained task output and individual monitor texts, in UTF-16 code units. */
+/** A session a topic let go of whose device was out of reach is asked to close again after this long. */
+export const TOPIC_CLOSE_RETRY_MS = MINUTE_MS;
+/** A topic's name, as long as a session title is cut to. */
+export const TOPIC_NAME_MAX_CHARS = 80;
 export const TASK_OUTPUT_MAX_CHARS = 64 * 1024;
 export const MONITOR_EVENT_MAX_CHARS = 4096;
 /** Maximum UTF-8 bytes a client reads back for one tool field (diff or output). */

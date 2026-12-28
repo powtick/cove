@@ -15,6 +15,8 @@ public struct SessionListParams: Codable, Hashable, Sendable {
     public var by: String?
     public var query: String?
     public var device: String?
+    /// Only the sessions of this topic.
+    public var topic: String?
     /// `next` of the previous page.
     public var after: String?
     /// Default 50, at most 200.
@@ -27,6 +29,7 @@ public struct SessionListParams: Codable, Hashable, Sendable {
         by: String? = nil,
         query: String? = nil,
         device: String? = nil,
+        topic: String? = nil,
         after: String? = nil,
         limit: Int? = nil
     ) {
@@ -36,6 +39,7 @@ public struct SessionListParams: Codable, Hashable, Sendable {
         self.by = by
         self.query = query
         self.device = device
+        self.topic = topic
         self.after = after
         self.limit = limit
     }
@@ -47,6 +51,7 @@ public struct SessionListParams: Codable, Hashable, Sendable {
         case by
         case query
         case device
+        case topic
         case after
         case limit
     }
@@ -59,6 +64,7 @@ public struct SessionListParams: Codable, Hashable, Sendable {
         self.by = try c.decodeIfPresent(String.self, forKey: .by)
         self.query = try c.decodeIfPresent(String.self, forKey: .query)
         self.device = try c.decodeIfPresent(String.self, forKey: .device)
+        self.topic = try c.decodeIfPresent(String.self, forKey: .topic)
         self.after = try c.decodeIfPresent(String.self, forKey: .after)
         self.limit = try c.decodeIfPresent(Int.self, forKey: .limit)
         if let v = self.session {
@@ -69,6 +75,9 @@ public struct SessionListParams: Codable, Hashable, Sendable {
         }
         if let v = self.device {
             if v.utf16.count < 1 { throw schemaViolation("device must have at least 1 characters", at: c.codingPath + [CodingKeys.device]) }
+        }
+        if let v = self.topic {
+            if v.utf16.count < 1 { throw schemaViolation("topic must have at least 1 characters", at: c.codingPath + [CodingKeys.topic]) }
         }
         if let v = self.limit {
             if v < 1 { throw schemaViolation("limit must be at least 1", at: c.codingPath + [CodingKeys.limit]) }
@@ -84,6 +93,7 @@ public struct SessionListParams: Codable, Hashable, Sendable {
         try c.encodeIfPresent(self.by, forKey: .by)
         try c.encodeIfPresent(self.query, forKey: .query)
         try c.encodeIfPresent(self.device, forKey: .device)
+        try c.encodeIfPresent(self.topic, forKey: .topic)
         try c.encodeIfPresent(self.after, forKey: .after)
         try c.encodeIfPresent(self.limit, forKey: .limit)
     }

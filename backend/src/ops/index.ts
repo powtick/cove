@@ -12,6 +12,7 @@ import { PUSH_OPS } from "./push.js";
 import { REQUEST_OPS } from "./request.js";
 import { SESSION_OPS } from "./session.js";
 import { TASK_OPS } from "./task.js";
+import { TOPIC_OPS } from "./topic.js";
 import { WORKTREE_OPS } from "./worktree.js";
 
 export { backgroundSummary, backgroundTask, isTaskGroupKind, monitorText, taskLines } from "./background.js";
@@ -25,6 +26,7 @@ export const OPS = {
   ...DOMAIN_OPS,
   ...PROVIDER_OPS,
   ...TASK_OPS,
+  ...TOPIC_OPS,
   ...PLUGIN_OPS,
   ...PUSH_OPS,
 } as const;

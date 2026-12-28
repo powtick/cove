@@ -20,6 +20,7 @@ import { finishSwitch } from "../../src/hub/db/repos/session-services.js";
 import { insertSettings } from "../../src/hub/db/repos/settings.js";
 import { endRun, insertRun } from "../../src/hub/db/repos/task-runs.js";
 import { insertTask } from "../../src/hub/db/repos/tasks.js";
+import { gatherTopic, insertTopic } from "../../src/hub/db/repos/topics.js";
 import { replaceWorkspaces } from "../../src/hub/db/repos/workspaces.js";
 import { initialSettings } from "../../src/hub/domain/settings.js";
 import { paramsHash } from "../../src/hub/gateway/requests.js";
@@ -188,6 +189,14 @@ async function seedSessions(db: SqlDatabase, at: Date): Promise<void> {
   }
 }
 
+/** A topic of one session. */
+async function seedTopic(db: SqlDatabase, topic: { id: string; name: string; main_session: string }, at: Date): Promise<void> {
+  await db.transaction(async (tx) => {
+    await insertTopic(tx, topic, at);
+    await gatherTopic(tx, topic.id, topic.main_session, at);
+  });
+}
+
 /** A finished `worktree/create` of the owner client's, for `request/get`. */
 async function seedRequests(db: SqlDatabase, at: Date): Promise<void> {
   const scope = `c:${ids.ownerClient}`;
@@ -214,6 +223,7 @@ async function seedTasks(db: SqlDatabase, at: Date): Promise<void> {
 export async function seedVariant(db: SqlDatabase, seed: Seed, at = new Date(now)): Promise<void> {
   if (seed.kind === "pagination" && seed.op === "task/runs")
     await insertRun(db, { id: ids.secondTaskRun, task: ids.task, planned_at: now, trigger: "manual", state: "skipped", reason: "cancelled" }, at);
+  if (seed.kind === "pagination" && seed.op === "topic/list") await seedTopic(db, { id: ids.secondTopic, name: "Second fixture topic", main_session: ids.session }, at);
   if (seed.kind !== "variant") return;
   if (seed.variant === "branch_gone") await db.query("update sessions set worktree_id = $1 where id = $2", [ids.missing, ids.archivedSession]);
   if (seed.variant === "stale_device_version") await db.query("update devices set version = version + 1 where id = $1", [ids.personalDevice]);
@@ -232,6 +242,7 @@ export async function seedHub(db: SqlDatabase, seed: Seed): Promise<void> {
   await seedDevices(db, at);
   if (seed.kind !== "variant" || seed.variant !== "empty") {
     await seedSessions(db, at);
+    await seedTopic(db, { id: ids.topic, name: "Existing fixture topic", main_session: ids.secondSession }, at);
     await seedTasks(db, at);
   }
   await seedRequests(db, at);

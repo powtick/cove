@@ -4,6 +4,8 @@ import type { ErrorName } from "./errors.js";
 type Guidance = readonly [meaning: string, action: string];
 
 export const REQUEST_ID_PLACEHOLDER = "<request-id>";
+/** Stands for the session an error names. */
+export const SESSION_PLACEHOLDER = "<session>";
 
 export const ERROR_GUIDE = {
   invalid_params: ["An argument, flag or JSON field is invalid.", "Check the command syntax, required fields and value types in cove --help."],
@@ -68,6 +70,7 @@ export const ERROR_GUIDE = {
   ],
   location_required: ["The old session location needs a replacement.", "Resume with --location main or --location new_branch."],
   archived: ["The operation needs a live session.", "Run cove resume <session> before sending more input."],
+  session_replaced: ["Another session took over from this one.", `This session was replaced by ${SESSION_PLACEHOLDER}. Send it there instead.`],
   branch_exists: ["The requested branch already exists.", "Use --branch to check out the existing branch, or choose an unused --new-branch name."],
   branch_checked_out: ["The branch is already checked out in another worktree.", "Use cove worktree ls to locate that checkout or choose another branch."],
   is_main_worktree: ["The main checkout cannot be removed as a worktree.", "Select a linked worktree from cove worktree ls."],

@@ -4,6 +4,7 @@ import type { Response } from "@agent-bridge/wire";
 
 import type { ServiceSwitchReceipt, Stamp } from "../../ops/index.js";
 import { switchForPrompt } from "../db/repos/session-services.js";
+import type { SessionFactsRow } from "../db/repos/sessions.js";
 import type { Effects } from "../handlers/context.js";
 import { jsonObject } from "../handlers/context.js";
 import { executePendingServiceSwitch } from "../handlers/switch-service.js";
@@ -70,9 +71,10 @@ export class AbpCalls {
     if (decision.kind !== "pass") return refuse("internal");
     // The CLI's ABP allowlist operates on registered sessions. App connections also have non-session methods.
     if (callerOf(principal) === "cli" && session === undefined) return refuse("not_found");
-    if (looked.session?.archived && isSessionWrite(method)) {
-      await auditAbp(this.#deps, { principal, method, session, category, error: "archived", requestId });
-      return refuse("archived");
+    const closed = isSessionWrite(method) ? unwritable(principal, looked.session) : undefined;
+    if (closed) {
+      await auditAbp(this.#deps, { principal, method, session, category, error: closed.error, requestId });
+      return closed;
     }
     const terminate = method === "session/close" && stringOf(params, "mode") === "terminate";
     const answer = answeredCard(method, params);
@@ -178,6 +180,15 @@ export class AbpCalls {
     await this.#applyEffects(archived.effects);
     return true;
   }
+}
+
+/**
+ * Why nothing can be written to a session. An agent that still writes to a topic's former main session is told who took
+ * over from it; the user, who sees which session it is, writes to it as to any other.
+ */
+function unwritable(principal: Principal, session: SessionFactsRow | undefined): ReturnType<typeof refuse> | undefined {
+  if (session?.replaced_by && callerOf(principal) === "cli") return refuse("session_replaced", { session: session.replaced_by });
+  return session?.archived ? refuse("archived") : undefined;
 }
 
 /** Add only to the final, hub-stamped input, including messages transformed for agents or attachments. */

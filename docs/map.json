@@ -145,6 +145,10 @@
       "docs": ["docs/architecture/schedules.md"]
     },
     {
+      "code": ["backend/src/hub/topics/**"],
+      "docs": ["docs/architecture/topics.md"]
+    },
+    {
       "code": ["backend/src/hub/backup/**"],
       "docs": ["docs/architecture/storage.md", "docs/architecture/deployment.md"]
     },

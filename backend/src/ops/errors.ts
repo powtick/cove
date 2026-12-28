@@ -105,6 +105,7 @@ export const ERRORS = {
   worktree_created_session_failed: cove(C.Unavailable, true, "worktree"),
   location_required: cove(C.PreconditionFailed, false, "branch"),
   archived: cove(C.PreconditionFailed, false),
+  session_replaced: cove(C.PreconditionFailed, false, "session"),
   // Worktrees and files.
   branch_exists: cove(C.PreconditionFailed, false, "branch"),
   branch_checked_out: cove(C.PreconditionFailed, false, "worktree"),

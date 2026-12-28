@@ -72,6 +72,7 @@ Everything on the hub that is "to be done later" or "to be retried after failure
 - **What goes in**:
   - push: sending APNs, withdrawal, and notifications postponed to the phone based on presence (see [push.md](push.md#by-presence-which-client-it-goes-to));
   - scheduled tasks' next due time (see [schedules.md](schedules.md#2-scheduling));
+  - closing the sessions a topic lets go of (see [topics.md](topics.md#3-closing-in-the-background));
   - the daily automatic backup; cleaning up expired attachments, pairing codes and run records beyond the retention count; batched backfill after migrations (see [database.md](database.md#4-migrations-on-upgrade)).
 - **Each row records**: kind (a fixed name), dedupe key, parameters (`jsonb`), when to do it, deadline, number of attempts, last error name, state. Kind plus dedupe key is unique, so writing the same thing twice still counts as one.
 - **What the background program does**:

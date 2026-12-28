@@ -90,6 +90,10 @@ export interface Effects {
   readonly close_clients?: readonly string[];
   /** Sessions whose list entry changed. */
   readonly sessions?: readonly string[];
+  /** Topics that changed or are gone. */
+  readonly topics?: readonly string[];
+  /** Background work was written: the worker looks now. */
+  readonly jobs?: boolean;
   /** Scheduled tasks that changed or are gone, and runs that changed. */
   readonly tasks?: readonly string[];
   readonly task_runs?: readonly string[];

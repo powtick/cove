@@ -1,0 +1,347 @@
+// Topics on a running hub with a real bridge behind it (docs/architecture/topics.md): what joins one, another main
+// session, and what is told and closed because of it.
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import type { World } from "@agent-bridge/conformance";
+import { isJsonObject, type JsonObject } from "@agent-bridge/protocol";
+import type * as z from "zod";
+
+import type { HubApp } from "../../../src/hub/app.js";
+import { getRequest } from "../../../src/hub/db/repos/requests.js";
+import { insertSession } from "../../../src/hub/db/repos/session-writes.js";
+import { jsonObject } from "../../../src/hub/handlers/context.js";
+import { JobRunner } from "../../../src/hub/jobs/runner.js";
+import { topicJobHandlers } from "../../../src/hub/topics/closing.js";
+import { type CoveActor, OPS, type OpName, type OpResult, opMethod } from "../../../src/ops/index.js";
+import { TOPIC_CLOSE_RETRY_MS } from "../../../src/shared/constants.js";
+import { type ContractPeer, expectError, readResult, rpc } from "../../contract/case.js";
+import { agent, ids, now } from "../../contract/fixtures.js";
+import { hello, initialize as initializeParams } from "../../contract/gateway.js";
+import { hubDatabaseTemplate } from "../../contract/hub-database.js";
+import { clientPeer, FakeNode } from "../../contract/hub-peers.js";
+import { type TestDatabase, useDatabaseTemplate } from "../../db/database.js";
+import { runTestApp } from "../support/app.js";
+import { FakeScheduler } from "../support/fakes.js";
+import { serveLinks } from "../support/world-node.js";
+
+const openSeeded = useDatabaseTemplate(hubDatabaseTemplate);
+
+let harness: TestDatabase;
+let app: HubApp;
+let node: FakeNode;
+let world: World;
+let jobs: JobRunner;
+let newJobs: () => JobRunner;
+let owner: ContractPeer;
+let phone: ContractPeer;
+let at: number;
+let made: number;
+/** Whether programs fail to start. */
+let failing: boolean;
+
+/** Lets the hub, its aggregator, its jobs and the bridge catch up until `done` holds. */
+async function until(done: () => boolean | Promise<boolean>): Promise<void> {
+  for (let round = 0; round < 80; round++) {
+    if (await done()) return;
+    await app.idle();
+    await jobs.idle();
+    await world.settle();
+    await stopAsked();
+  }
+  throw new Error("the hub did not get there");
+}
+
+/** The programs the bridge was asked to end do end; one that takes no notice of its exit command is stopped after a while. */
+async function stopAsked(): Promise<void> {
+  await world.advance(1_000);
+  for (const session of world.stops.splice(0)) await world.bridge.closeSession(session, "exited");
+}
+
+const connected = () => app.aggregator.engine.hosts().some((h) => h.host.id === ids.personalHost && h.status === "connected");
+
+async function open(client: string, kind: "desktop" | "ios"): Promise<ContractPeer> {
+  const peer = await clientPeer(app, { kind: "client", client, device: ids.personalDevice }, kind);
+  await rpc(peer)("initialize", initializeParams);
+  await rpc(peer)("_cove/hello", hello);
+  return peer;
+}
+
+beforeEach(async () => {
+  at = Date.parse(now);
+  made = 0;
+  failing = false;
+  harness = await openSeeded();
+  const clock = { now: () => new Date(at) };
+  const scheduler = new FakeScheduler(() => at);
+  app = await runTestApp(harness.db, { clock, scheduler, wakeJobs: () => jobs.wake() });
+  newJobs = () =>
+    new JobRunner({
+      db: harness.db,
+      clock,
+      scheduler,
+      handlers: topicJobHandlers({ sessions: app.sessions, clock, applyEffects: (effects) => app.gateway.applyEffects(effects) }),
+      onError: (_task, error) => {
+        throw error;
+      },
+    });
+  jobs = newJobs();
+  node = new FakeNode(() => app, ids.personalDevice, ids.personalHost);
+  world = serveLinks(() => app, node, ids.personalHost, { now: () => at, launch: () => (failing ? { ok: false, reason: "no_such_program" } : undefined) });
+  await node.setConnected(true);
+  await until(connected);
+  owner = await open(ids.ownerClient, "desktop");
+  phone = await open(ids.phoneClient, "ios");
+});
+
+afterEach(async () => {
+  await owner.close();
+  await phone.close();
+  await app.close();
+  await jobs.stop();
+  await harness.close();
+});
+
+async function call<Op extends OpName>(op: Op, params: JsonObject, peer = owner): Promise<OpResult<Op>> {
+  const schema: z.ZodType = OPS[op].result;
+  return readResult(await rpc(peer)(opMethod(op), params), schema) as OpResult<Op>;
+}
+
+/** Each launch a second after the one before, as sessions are listed by when they were opened. */
+function launch(more: JsonObject = {}): JsonObject {
+  at += 1_000;
+  return { request_id: `topic-request-${++made}`, device: ids.personalDevice, agent, place: { workspace: ids.workspace }, ...more };
+}
+const start = (name = "Payments") => call("topic/start", launch({ topic_name: name }));
+
+/** `cove …` typed by the agent in `session`. */
+async function asAgent(session: string, method: string, params: JsonObject) {
+  const answer = await node.cli({ kind: "session", session }, method, params);
+  if (answer.type !== "cli_call_result") throw new Error(`answered with ${answer.type}`);
+  return answer;
+}
+
+/** A session `parent`'s agent sends out. */
+async function sendOut(parent: string): Promise<string> {
+  const answer = await asAgent(parent, "session/create", launch());
+  const result = answer.ok && isJsonObject(answer.result) ? answer.result.session : undefined;
+  if (!isJsonObject(result)) throw new Error(`not sent out: ${JSON.stringify(answer)}`);
+  return String(result.id);
+}
+
+const members = async (topic: string) => (await call("topic/get", { topic })).sessions.map(({ id, parent }) => (parent === undefined ? [id] : [id, parent]));
+const listed = async (session: string) => (await call("session/list", { session, include_archived: true })).items[0];
+const closed = async (session: string) => (await listed(session))?.archived_at !== undefined;
+const topicsSeen = (peer: ContractPeer) => peer.drain().flatMap((frame) => (isJsonObject(frame) && isJsonObject(frame.params) && frame.params.topic === "session_topics" ? [frame.params] : []));
+
+/** A session row as an earlier launch left it, without anything running. */
+async function rowOf(id: string, by: CoveActor): Promise<void> {
+  await insertSession(harness.db, { id, device: ids.personalDevice, created_by: by }, new Date(at));
+}
+const topicOf = async (session: string) => (await harness.db.query("select topic_id from sessions where id = $1", [session])).rows[0]?.topic_id ?? null;
+
+describe("what is in a topic", () => {
+  test("a new one starts with its main session; what it sends out joins, and what that sends out", async () => {
+    const { topic, session } = await start();
+    expect(topic).toMatchObject({ name: "Payments", main_session: session.id, open: 1, closed: 0, version: 1 });
+    const first = await sendOut(session.id);
+    const under = await sendOut(first);
+    const second = await sendOut(session.id);
+    expect(await members(topic.id)).toEqual([[session.id], [first, session.id], [under, first], [second, session.id]]);
+    expect((await listed(under))?.topic).toBe(topic.id);
+    expect((await call("session/list", { topic: topic.id })).items.map((item) => item.summary.id).sort()).toEqual([session.id, first, under, second].sort());
+    // The user's own sessions, also beside it, are in none.
+    const { session: own } = await call("session/create", launch());
+    expect((await listed(own.id))?.topic).toBeUndefined();
+  });
+
+  test("a session made a topic brings everything it sent out before, but nothing out of another topic", async () => {
+    const by = (session: string): CoveActor => ({ kind: "agent", session });
+    await rowOf("child", by(ids.session));
+    await rowOf("grandchild", by("child"));
+    await rowOf("elsewhere", by("child"));
+    await rowOf("below-elsewhere", by("elsewhere"));
+    await rowOf("scheduled", { kind: "task", task: "t", run: "r" });
+    const other = await call("topic/create", { session: "elsewhere", name: "Other" });
+    const { topic } = await call("topic/create", { session: ids.session, name: "Whole" });
+    expect(await Promise.all([ids.session, "child", "grandchild"].map(topicOf))).toEqual([topic.id, topic.id, topic.id]);
+    expect(await Promise.all(["elsewhere", "below-elsewhere", "scheduled"].map(topicOf))).toEqual([other.topic.id, other.topic.id, null]);
+    // One that is in a topic, or is not there, makes none.
+    for (const session of [ids.session, "child"]) expectError(await rpc(owner)(opMethod("topic/create"), { session, name: "Again" }), "conflict", { current: { id: topic.id } });
+    expectError(await rpc(owner)(opMethod("topic/create"), { session: "nowhere", name: "Again" }), "not_found");
+    expect((await call("topic/list", {})).items).toHaveLength(3);
+  });
+
+  test("dissolved and made again it has the same sessions", async () => {
+    const { topic, session } = await start();
+    const first = await sendOut(session.id);
+    const under = await sendOut(first);
+    await call("topic/dissolve", { topic: topic.id, close_sessions: false });
+    expect(await Promise.all([session.id, first, under].map(topicOf))).toEqual([null, null, null]);
+    expect(await closed(session.id)).toBe(false);
+    const again = await call("topic/create", { session: session.id, name: "Payments" });
+    expect(await members(again.topic.id)).toEqual([[session.id], [first, session.id], [under, first]]);
+  });
+
+  test("the launch fails: there is no topic", async () => {
+    failing = true;
+    expectError(await rpc(owner)(opMethod("topic/start"), launch({ topic_name: "Never" })), "launch_failed");
+    expect((await call("topic/list", {})).items.map((topic) => topic.name)).not.toContain("Never");
+  });
+
+  test("a launch whose reply is lost still makes its topic, and the same request answers with it", async () => {
+    const params = launch({ topic_name: "Lost" });
+    const abp = app.self.call.bind(app.self);
+    let dropped = false;
+    app.self.call = async (...args: Parameters<typeof abp>) => {
+      const answer = await abp(...args);
+      if (args[0] !== "session/create" || dropped) return answer;
+      dropped = true;
+      return { kind: "lost" };
+    };
+    expectError(await rpc(owner)(opMethod("topic/start"), params), "result_unknown");
+    await until(async () => (await getRequest(harness.db, `c:${ids.ownerClient}`, String(params.request_id)))?.state === "done");
+    const again = await call("topic/start", params);
+    expect(again.topic).toMatchObject({ name: "Lost", main_session: again.session.id });
+  });
+
+  test("the numbers a client sees move with its sessions", async () => {
+    const { topic, session } = await start();
+    const { cursor } = await call("topic/list", {});
+    await rpc(owner)("_cove/watch", { subscriptions: [{ topic: "session_topics", after: jsonObject(cursor) }] });
+    topicsSeen(owner);
+    const first = await sendOut(session.id);
+    const seen: JsonObject[] = [];
+    const counts = () => {
+      seen.push(...topicsSeen(owner));
+      const last = seen.at(-1)?.upserts;
+      const one = Array.isArray(last) ? last[0] : undefined;
+      return isJsonObject(one) ? `${one.open}/${one.closed}` : "";
+    };
+    await until(() => counts() === "2/0");
+    await rpc(owner)("session/close", { session: first, mode: "terminate" });
+    await until(() => counts() === "1/1");
+    await call("topic/dissolve", { topic: topic.id, close_sessions: false });
+    await until(() => counts() === "" && seen.at(-1)?.removes !== undefined);
+    expect(seen.at(-1)?.removes).toEqual([topic.id]);
+  });
+});
+
+describe("another main session", () => {
+  test("takes the old one's place, which is closed and stays; agents that still write to it are told where to", async () => {
+    const { topic, session: old } = await start();
+    const child = await sendOut(old.id);
+    const replaced = await call("topic/replace", launch({ topic: topic.id, replaces: old.id }));
+    const main = replaced.session.id;
+    expect(replaced.topic).toMatchObject({ id: topic.id, main_session: main, version: 2 });
+    await until(() => closed(old.id));
+    expect(await members(topic.id)).toEqual([[main], [old.id], [child, old.id]]);
+    expect((await listed(old.id))?.replaced_by).toBe(main);
+    const text = (input: string): JsonObject => ({ input_id: input, parts: [{ type: "text", text: "Done" }] });
+    expect(await asAgent(child, "session/prompt", { session: old.id, ...text("letter-1") })).toMatchObject({ ok: false, error: { name: "session_replaced", session: main } });
+    expect(await asAgent(child, "session/prompt", { session: main, ...text("letter-2") })).toMatchObject({ ok: true });
+    // Replaced once more, both former ones name the last.
+    const last = await call("topic/replace", launch({ topic: topic.id, replaces: main }));
+    await until(() => closed(main));
+    for (const former of [old.id, main])
+      expect(await asAgent(child, "session/prompt", { session: former, ...text(`letter-${former}`) })).toMatchObject({ error: { name: "session_replaced", session: last.session.id } });
+    // What the new one sends out joins too.
+    expect(await topicOf(await sendOut(last.session.id))).toBe(topic.id);
+  });
+
+  test("of two devices the one that knew an old main session opens nothing", async () => {
+    const { topic, session } = await start();
+    const { session: next } = await call("topic/replace", launch({ topic: topic.id, replaces: session.id }));
+    const before = (await call("session/list", {})).items.length;
+    expectError(await rpc(phone)(opMethod("topic/replace"), launch({ topic: topic.id, replaces: session.id })), "conflict", { current: { id: topic.id, main_session: next.id } });
+    expect((await call("session/list", {})).items.length).toBeLessThanOrEqual(before);
+  });
+
+  test("two that open at the same moment: the first recorded wins, the other is told and stays in the topic", async () => {
+    const { topic, session } = await start();
+    const replies = await Promise.all([owner, phone].map((peer) => rpc(peer)(opMethod("topic/replace"), launch({ topic: topic.id, replaces: session.id }))));
+    const won = replies.filter((reply) => "result" in reply);
+    const lost = replies.filter((reply) => "error" in reply);
+    expect([won.length, lost.length]).toEqual([1, 1]);
+    const { main_session: main } = (await call("topic/get", { topic: topic.id })).topic;
+    expect(readResult(won[0]!, OPS["topic/replace"].result).session.id).toBe(main);
+    expectError(lost[0]!, "conflict", { current: { main_session: main } });
+    const all = await members(topic.id);
+    expect(all).toHaveLength(3);
+    expect(all[0]).toEqual([main]);
+  });
+
+  test("the launch fails: the topic is as it was", async () => {
+    const { topic, session } = await start();
+    failing = true;
+    expectError(await rpc(owner)(opMethod("topic/replace"), launch({ topic: topic.id, replaces: session.id })), "launch_failed");
+    expect((await call("topic/get", { topic: topic.id })).topic).toMatchObject({ main_session: session.id, version: 1 });
+    expect(await closed(session.id)).toBe(false);
+  });
+});
+
+describe("taking a topic away", () => {
+  test("with its sessions: the hub closes them all, the main one first; one out of reach once it is back", async () => {
+    const { topic, session } = await start();
+    const child = await sendOut(session.id);
+    await node.setConnected(false);
+    await until(() => !connected());
+    await call("topic/dissolve", { topic: topic.id, close_sessions: true });
+    await jobs.idle();
+    expect(await closed(session.id)).toBe(false);
+    expect((await harness.db.query("select dedupe_key from jobs where kind = 'topic_close' order by id")).rows.map((row) => row.dedupe_key)).toEqual([session.id, child]);
+    await node.setConnected(true);
+    await until(connected);
+    at += TOPIC_CLOSE_RETRY_MS;
+    jobs.wake();
+    await until(async () => (await closed(session.id)) && (await closed(child)));
+    expect((await harness.db.query("select id from jobs where kind = 'topic_close'")).rows).toEqual([]);
+  });
+
+  test("a rename from an old copy is refused with the topic as it is", async () => {
+    const { topic } = await start();
+    expect((await call("topic/rename", { topic: topic.id, name: "Billing", version: topic.version })).topic).toMatchObject({ name: "Billing", version: 2 });
+    expectError(await rpc(phone)(opMethod("topic/rename"), { topic: topic.id, name: "Late", version: topic.version }), "conflict", { current: { name: "Billing", version: 2 } });
+  });
+});
+
+describe("what agents can do with topics", () => {
+  test("look them up by name or id, and nothing else", async () => {
+    const { topic, session } = await start("Inbox redesign");
+    const child = await sendOut(session.id);
+    // One outside the topic can look too.
+    for (const ref of ["Inbox redesign", topic.id])
+      expect(await asAgent(ids.session, "topic/get", { topic: ref })).toMatchObject({
+        ok: true,
+        result: {
+          topic: { id: topic.id },
+          sessions: [
+            { id: session.id, main: true },
+            { id: child, parent: session.id },
+          ],
+        },
+      });
+    await start("Inbox redesign");
+    expect(await asAgent(ids.session, "topic/get", { topic: "Inbox redesign" })).toMatchObject({ ok: false, error: { name: "conflict" } });
+    for (const [op, params] of [
+      ["topic/create", { session: ids.session, name: "Mine" }],
+      ["topic/rename", { topic: topic.id, name: "Mine", version: 1 }],
+      ["topic/dissolve", { topic: topic.id, close_sessions: true }],
+      ["topic/start", launch({ topic_name: "Mine" })],
+      ["topic/replace", launch({ topic: topic.id, replaces: session.id })],
+    ] as const)
+      expect(await asAgent(child, op, params)).toMatchObject({ ok: false, error: { name: "forbidden" } });
+  });
+});
+
+test("the user writes to a former main session as to any other: while it runs, not once it is closed", async () => {
+  const { topic, session: old } = await start();
+  const input = (id: string): JsonObject => ({ session: old.id, input_id: id, parts: [{ type: "text", text: "Hi" }] });
+  // Its closing waits for the jobs, which start later here.
+  await jobs.stop();
+  const { session: main } = await call("topic/replace", launch({ topic: topic.id, replaces: old.id }));
+  expect(await asAgent(main.id, "session/prompt", input("an-agent"))).toMatchObject({ error: { name: "session_replaced", session: main.id } });
+  expect(await rpc(owner)("session/prompt", input("the-user"))).toHaveProperty("result");
+  jobs = newJobs();
+  jobs.wake();
+  await until(() => closed(old.id));
+  expectError(await rpc(owner)("session/prompt", input("too-late")), "archived");
+});

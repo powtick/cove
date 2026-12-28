@@ -3,18 +3,20 @@
 // (`personalize`); everything else is one change for all.
 import { isJsonObject, type JsonObject, type JsonValue } from "@agent-bridge/protocol";
 
-import { opMethod, type Plugin, type PluginEvent } from "../../ops/index.js";
+import { type CoveSession, opMethod, type Plugin, type PluginEvent } from "../../ops/index.js";
 import type { SqlDatabase } from "../../platform/db.js";
 import type { Resources } from "../../shared/schemas/device.js";
 import type { CoveWorkspace } from "../../shared/schemas/workspace.js";
 import { sessionLookup } from "../db/repos/sessions.js";
 import { runsById } from "../db/repos/task-runs.js";
 import { tasksById } from "../db/repos/tasks.js";
+import { topicsById } from "../db/repos/topics.js";
 import { type Effects, type HandlerDeps, jsonObject } from "../handlers/context.js";
 import { sessionViews } from "../handlers/sessions.js";
 import { devicesChange, domainChange, resourcesChange } from "../handlers/topics.js";
 import { runView, taskViews } from "../schedules/view.js";
 import { providersById } from "../services/repo.js";
+import { topicViews } from "../topics/view.js";
 import type { Change, Numbered } from "../watch/log.js";
 import type { PeerEvents } from "../watch/peer-events.js";
 import type { Watchers } from "../watch/watchers.js";
@@ -33,6 +35,8 @@ export function publishCodeUsed(connections: Iterable<Connection>, { client, par
 export class Publisher {
   readonly #deps: HandlerDeps;
   readonly #watchers: Watchers;
+  /** What each session in a topic counted as when it was last pushed: a topic is pushed when its counts change. */
+  readonly #counted = new Map<string, string>();
 
   constructor(
     deps: HandlerDeps,
@@ -56,6 +60,7 @@ export class Publisher {
     if (effects.services !== undefined) await this.services(effects.services);
     if (effects.domain === true) await this.domain();
     if (effects.sessions !== undefined) await this.sessions(effects.sessions);
+    if (effects.topics !== undefined) await this.topics(effects.topics);
     if (effects.tasks !== undefined) await this.tasks(effects.tasks);
     if (effects.task_runs !== undefined) await this.taskRuns(effects.task_runs);
     if (effects.plugins !== undefined) await this.plugins(effects.plugins);
@@ -84,6 +89,25 @@ export class Publisher {
     const kept = new Set(views.map((task) => task.id));
     const removes = [...new Set(ids)].filter((id) => !kept.has(id));
     this.#watchers.publish({ topic: "tasks", ...(views.length > 0 ? { upserts: views.map(jsonObject) } : {}), ...(removes.length > 0 ? { removes } : {}) });
+  }
+
+  /** Topics, one that is gone being a remove. */
+  async topics(ids: readonly string[]): Promise<void> {
+    if (ids.length === 0) return;
+    const views = await topicViews(this.#db, await topicsById(this.#db, ids));
+    const kept = new Set(views.map((topic) => topic.id));
+    const removes = [...new Set(ids)].filter((id) => !kept.has(id));
+    this.#watchers.publish({ topic: "session_topics", ...(views.length > 0 ? { upserts: views.map(jsonObject) } : {}), ...(removes.length > 0 ? { removes } : {}) });
+  }
+
+  /** The topic whose counts this session's change moved, if it did. */
+  #moved(session: string, view: CoveSession | undefined): string | undefined {
+    const { activity, startup_blocked: blocked } = view?.summary.state ?? {};
+    const now = view?.topic && `${view.topic} ${view.archived_at !== undefined} ${blocked || activity === "waiting"}`;
+    if (this.#counted.get(session) === now) return undefined;
+    if (now) this.#counted.set(session, now);
+    else this.#counted.delete(session);
+    return view?.topic;
   }
 
   /** Runs, to whoever looks at their task. */
@@ -120,6 +144,8 @@ export class Publisher {
       const pushed = view === undefined ? undefined : jsonObject(view);
       this.peerEvents.summary(session, pushed);
       this.#watchers.publish(pushed === undefined ? { topic: "sessions", removes: [session] } : { topic: "sessions", upserts: [pushed] });
+      const moved = this.#moved(session, view);
+      if (moved !== undefined) await this.topics([moved]);
     }
   }
 

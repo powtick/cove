@@ -63,6 +63,7 @@
     "worktree_created_session_failed": 5,
     "location_required": 3,
     "archived": 3,
+    "session_replaced": 3,
     "branch_exists": 3,
     "branch_checked_out": 3,
     "is_main_worktree": 3,

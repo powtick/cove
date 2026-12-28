@@ -5,6 +5,7 @@ import type { Ext, JsonValue } from "@agent-bridge/protocol";
 import type { CoveActor, Stamp } from "../ops/index.js";
 import type { Checkout } from "../ops/types/checkout.js";
 import { COVE_EXT } from "../ops/types/session.js";
+import type { TopicIntent } from "./topics/started.js";
 
 /** The namespace ABP keys Cove's extension data under. */
 export { COVE_EXT };
@@ -39,6 +40,8 @@ export interface SessionStamp {
   readonly worktree?: string | undefined;
   readonly checkout?: Checkout | undefined;
   readonly purpose?: "agent_setup";
+  /** What a topic becomes with it (topics/started.ts). */
+  readonly topic?: TopicIntent | undefined;
 }
 
 /** The values this call has for the stamps its method takes. */
@@ -89,6 +92,7 @@ function sessionFields(session: SessionStamp): Record<string, JsonValue> {
     fields.checkout = { workspace, path, ...(project_path !== undefined && { project_path }), ...(branch !== undefined && { branch }) };
   }
   if (session.purpose !== undefined) fields.purpose = session.purpose;
+  if (session.topic !== undefined) fields.topic = { ...session.topic };
   return fields;
 }
 

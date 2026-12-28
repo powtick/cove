@@ -106,15 +106,18 @@ export async function markDispatched(db: SqlRunner, scope: string, requestId: st
   ]);
 }
 
+/** The operations that open a new session. */
+const CREATES = (["session/create", "topic/start", "topic/replace"] as const).map(opMethod);
+
 /** Authenticate a hosted create against the requesting actor, operation and reporting host. */
 export async function dispatchedCreateDevice(db: SqlRunner, scope: string, requestId: string, host: string, session: string): Promise<string | undefined> {
   const row = first(
     (
       await db.query(
         `select n.device_id from requests r join nodes n on n.device_id = r.node_device_id
-     where r.scope = $1 and r.request_id = $2 and r.op = $3 and r.state in ('dispatched', 'unknown')
+     where r.scope = $1 and r.request_id = $2 and r.op in (select jsonb_array_elements_text($3::text::jsonb)) and r.state in ('dispatched', 'unknown')
        and n.host_id = $4 and n.removed_at is null and not exists (select from sessions where id = $5)`,
-        [scope, requestId, opMethod("session/create"), host, session],
+        [scope, requestId, JSON.stringify(CREATES), host, session],
       )
     ).rows,
   );

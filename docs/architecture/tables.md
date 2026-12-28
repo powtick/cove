@@ -182,6 +182,7 @@ Domains have no user profile any more, and no operation reads or writes this tab
 | `archive_close` | `jsonb` | Nullable. When the hub confirms closing an orphaned session, saves `{ at, ext }` together with the archive time, cleared on resume; the list returns it in the same `summary.close` shape. |
 | `notify_epoch`, `notify_seq` | `bigint` | The consumed ABP timeline position, initially 0 |
 | `seen_at` | `timestamptz` | Nullable (where seen; moves forward when any client has seen it: `update … where seen_at is null or seen_at < $new`) |
+| `topic_id`, `replaced_by` | `text` | Nullable. The topic it is in, and the session that took over from it as the main one ([topics.md](topics.md#5-table)) |
 | `search_text` | `text` | not null default '' (title, repository, branch and device name joined, lowercased; updated by the hub when the summary changes) |
 
 - Indexes:
@@ -341,7 +342,7 @@ Domains have no user profile any more, and no operation reads or writes this tab
 - Kinds (names written in `hub/jobs/kinds.ts`):
   - M1: `backup_daily`, `cleanup_uploads`, `cleanup_requests`, `cleanup_tokens`, `cleanup_audit`, `cleanup_terminal_log`, `cleanup_migration_backups`, `backfill_<n>`;
   - M2: `push_send`, `push_withdraw`, `push_escalate`, `cleanup_notifications`;
-  - scheduled tasks: `task_due` (one row per task that has a next time, `dedupe_key` = the task id, replaced with a new row whenever that time changes), `cleanup_task_runs`;
+  - scheduled tasks: `task_due` (one row per task that has a next time, `dedupe_key` = the task id, replaced with a new row whenever that time changes), `cleanup_task_runs`; topics: `topic_close` (`dedupe_key` = the session to close);
   - M7: `update_round`.
 - M1's kinds are resident: one row each (`dedupe_key` an empty string), not deleted when done but `run_at` changed to schedule the next. The cleanups are written at the hub's first startup and run once immediately; `backup_daily` is written only after the domain is created, first running at the next local 3 a.m. A cleanup batch that deletes a full `CLEANUP_BATCH` rows runs again immediately, otherwise after `CLEANUP_INTERVAL_MS` (1 hour); `cleanup_uploads` and `cleanup_terminal_log` skip this round when a backup is running.
 - After a failure it backs off per the rule the kind declares (`JOB_RETRY_FIRST_MS` = starts at 1 minute and doubles, up to `JOB_RETRY_MAX_MS` = 1 hour); resident kinds never give up, and `last_error` stays until the next success; ones with an attempt limit or past `deadline_at` are recorded as `failed` and deleted after `FAILED_JOB_KEEP_MS` (7 days). The hub takes only kinds it recognizes; other kinds written by a newer hub are left alone.
@@ -548,7 +549,7 @@ When one transaction locks several tables, **follow the order below**, and withi
 
 ```
 domain_settings → devices → nodes → clients → credentials → one_time_tokens
-→ providers → provider_models → sessions → session_switches → tasks → task_runs → files → domain_profiles → uploads → file_uses
+→ providers → provider_models → session_topics → sessions → session_switches → tasks → task_runs → files → domain_profiles → uploads → file_uses
 → plugin_libraries → plugins → plugin_events
 → updates → update_targets → backups → push_registrations → notifications → notification_deliveries → notification_receipts
 → device_agents → device_workspaces → requests → jobs → audit_log
@@ -592,7 +593,8 @@ Baseline migrations are in `hub/db/migrations/`, executed by sequence number.
 | `0003_updates.sql` | `updates`, `update_targets`. On hub restart, confirm the first step by target version; on node reconnect, continue the round by the reported version and the persisted target. |
 | `0004_push.sql` | `push_registrations`, `notifications`, `notification_deliveries`, `notification_receipts` |
 | `0005_automations_plugins.sql` | `tasks`, `task_runs` and the changes in §3.4; `plugin_libraries`, `plugins` and `plugin_events` (§3.10) |
-| `0006_task_options.sql` | The options of a task added after its first release (§3.4). Not released yet: columns that ship with it are added to this file |
+| `0006_task_options.sql` | The options of a task added after its first release (§3.4). |
+| `0007_topics.sql` | `session_topics`, and `topic_id` and `replaced_by` of `sessions` ([topics.md](topics.md#5-table)) |
 
 - Change tables in a new migration; shipped files are append-only, see [database.md §4](database.md#4-migrations-on-upgrade).
 - `schema_migrations` is maintained by the migration program, with `version integer` as the positive integer primary key, and required `checksum text` and `applied_at timestamptz`.
