@@ -62,7 +62,7 @@ function bindConversation(id: string, node: HTMLElement, content: HTMLElement, s
   let saved = readingPlaces.get(id);
   // Where it opens is settled once, with the first turns there.
   let opening = true;
-  // The finished turn already on screen: laying it out, or opening its steps, is not news.
+  // The finished answer already on screen: laying it out, or opening its turn's steps, is not news.
   let finished: string | null = null;
   let hasNew = false;
   let atEnd = true;
@@ -76,7 +76,7 @@ function bindConversation(id: string, node: HTMLElement, content: HTMLElement, s
     node.style.setProperty("--disclosure-floor", top > 0 ? `${top + node.clientHeight - SIZE.bar}px` : "");
   };
   const release = () => node.style.removeProperty("--disclosure-floor");
-  const brings = () => {
+  const isNews = () => {
     const last = latest();
     const key = last && answerOf(last) ? last.getAttribute("data-turn-key") : null;
     const known = key !== null && key === finished;
@@ -98,7 +98,7 @@ function bindConversation(id: string, node: HTMLElement, content: HTMLElement, s
     update(news);
   };
   const finishRestore = () => {
-    if (opening) brings();
+    if (opening) isNews();
     opening = false;
     saved = undefined;
     content.style.visibility = "";
@@ -164,7 +164,7 @@ function bindConversation(id: string, node: HTMLElement, content: HTMLElement, s
   if (!saved) followEnd();
   const watch = new ResizeObserver(() => {
     if (saved) return;
-    const grew = brings() && node.scrollHeight > height;
+    const grew = isNews() && node.scrollHeight > height;
     height = node.scrollHeight;
     if (atEnd) followEnd();
     else update(grew || hasNew);

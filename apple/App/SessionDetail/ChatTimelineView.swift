@@ -37,6 +37,7 @@ struct ChatTimelineView: View {
         ChatTurnView(
             turn: turn,
             isLive: !turn.isTerminal,
+            isLast: turn.id == model.turns.last?.id,
             betweenSteps: betweenSteps(in: turn),
             onRewind: rewindAction(turn.id),
             onFork: forkAction(turn.id),
@@ -208,6 +209,7 @@ struct ChatTimelineView: View {
                     guard let receipt = model.takeNotificationReceipt(),
                         rows.contains(where: { $0.id == receipt.rowID })
                     else { return }
+                    scroll.watchFromNowOn()
                     scroll.go(
                         to: .init(rowID: receipt.rowID, lineID: receipt.receiptID, gap: CoveTheme.Space.s2))
                 }
@@ -218,13 +220,9 @@ struct ChatTimelineView: View {
                     if previous != nil, previous != last { scroll.outputChanged() }
                     scroll.showAnswer(of: model, rows: rows, active: scenePhase == .active)
                 }
-                .onChange(of: model.isBehind) { _, behind in
-                    if !behind { scroll.caughtUp() }
-                    scroll.showAnswer(of: model, rows: rows, active: scenePhase == .active)
-                }
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .background { scroll.leave() }
-                    if phase == .active { scroll.caughtUp() }
+                    if phase == .active { scroll.comeBack(to: model) }
                     scroll.showAnswer(of: model, rows: rows, active: phase == .active)
                 }
         }

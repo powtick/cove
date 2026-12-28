@@ -24,7 +24,7 @@ export function dropReadingPlaces(hubId: string) {
 /** Live messages have a stable item or input id. Sample indices refer to the full fixture, before paging. */
 export const turnKey = (turn: Turn, index: number) => turn.key ?? String(index);
 
-/** Where a finished turn's final answer starts (`Conversation.tsx`); none while it runs or when it failed or was stopped. */
+/** Where a finished turn's final answer starts on the page (`final-answer.ts`). */
 export const answerOf = (turn: Element) => turn.querySelector("[data-answer]");
 
 export function readingPlace(view: HTMLElement, follow: boolean, fresh: boolean): ReadingPlace | undefined {

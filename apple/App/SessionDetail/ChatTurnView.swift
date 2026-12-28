@@ -5,6 +5,8 @@ import SwiftUI
 struct ChatTurnView: View {
     let turn: TimelineTurn
     let isLive: Bool
+    /// The conversation can open at the final answer of its last turn.
+    var isLast = false
     /// Set while this running turn sits between two steps of its last process group: its line says so instead of the
     /// Working row (`ProcessGroupRow.betweenSteps`).
     var betweenSteps: String?
@@ -48,7 +50,7 @@ struct ChatTurnView: View {
             let steps = stepCache.groups(for: turn)
             let firstStepID = steps.firstID
             let live = isLive || !turn.isTerminal
-            let answerID = turn.finalAnswerID
+            let answerID = isLast ? turn.finalAnswerID : nil
 
             ForEach(turn.items) { item in
                 switch item {

@@ -66,14 +66,14 @@ class ChatTimelineTestCase: XCTestCase {
         return window
     }
 
-    func makeDetailModel() throws -> SessionDetailModel {
+    func makeDetailModel(now: Date = Date(timeIntervalSince1970: 0)) throws -> SessionDetailModel {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "default", withExtension: "json"))
         let raw = try Data(contentsOf: url)
         let fixture = try JSONDecoder().decode(Fixture.self, from: raw)
         let session = try XCTUnwrap(fixture.sessions.first)
         let fingerprint = try XCTUnwrap(Fingerprint(digest: Data(0..<32)))
         let record = DomainRecord(id: "test", name: "Test", addresses: [], fingerprint: fingerprint)
-        let domain = DomainModel(record: record, now: { Date(timeIntervalSince1970: 0) })
+        let domain = DomainModel(record: record, now: { now })
         domain.apply(.stateChanged(.connected))
         domain.replaceDevices(fixture.devices, cursor: nil)
         domain.replaceSessions([session], cursor: nil)
