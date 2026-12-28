@@ -10,6 +10,10 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ## [Unreleased]
 
+### Changed
+
+- A new terminal on a Mac or Linux computer opens your own shell with your settings, as iTerm or Terminal does, instead of `/bin/sh`. Automations that run a command keep `/bin/sh`.
+
 ## [0.1.21] - 2026-12-28
 
 ### Added

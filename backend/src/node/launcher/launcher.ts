@@ -24,7 +24,7 @@ import type { SessionTerminals, TerminalSessionCallbacks } from "../terminal/ses
 import type { RepoRegistry } from "../worktrees/repos.js";
 import { assembleLaunchArgs, assembleTerminalCommand, extractLoggableLaunchKeyNames, type SettingsMerger, type TerminalCommandAssembly } from "./assemble.js";
 import type { AttachmentStager } from "./attachments.js";
-import { deriveBaseCwd, externalCredentialsRequired, launchStamp, modelCatalogArgs, resolveSafeSubdir, type SessionLaunchContext } from "./launch-helpers.js";
+import { deriveBaseCwd, externalCredentialsRequired, launchStamp, modelCatalogArgs, ownShell, resolveSafeSubdir, type SessionLaunchContext } from "./launch-helpers.js";
 export type LaunchParamsRequest = z.input<typeof NODE_REQUESTS.launch_params.params>;
 export type LaunchParamsResult = z.output<typeof NODE_REQUESTS.launch_params.result>;
 type LaunchOutcome = { ok: boolean; run?: string; terminal?: { writable: boolean; cols: number; rows: number; screen?: boolean }; reason?: string };
@@ -327,7 +327,8 @@ export class NodeLauncher implements Launcher {
     readonly envPath: string;
   }): Promise<TerminalCommandAssembly> {
     const baseEnv = this.#baseEnv() ?? {};
-    const resolved = resolveLaunchProgram(input.spec.program, input.args, { ...baseEnv, ...input.spec.env }, this.#platform);
+    const program = ownShell(input, baseEnv.SHELL, (name) => this.#findDescriptor(name), this.#platform);
+    const resolved = resolveLaunchProgram(program, input.args, { ...baseEnv, ...input.spec.env }, this.#platform);
     const command = assembleTerminalCommand({
       program: resolved.program,
       args: resolved.args,
