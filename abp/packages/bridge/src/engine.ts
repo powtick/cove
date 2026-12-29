@@ -101,6 +101,7 @@ import {
   type PendingInput,
   PROTOCOL_VERSION,
   parseJson,
+  QUEUE_PAUSE_REASONS,
   type QueueParams,
   type RawChannel,
   type RawData,
@@ -1242,7 +1243,7 @@ export class BridgeEngine {
     const { withheld: _withheld, ...opened } = s.opened;
     const session = { ...opened, created_at: created, last_activity_at: created };
     if (saved.origin) session.origin = saved.origin;
-    if (!saved.incomplete && saved.queue_paused && ["send_failed", "delivery_unknown", "exited"].includes(saved.queue_paused.reason)) session.queue_paused = saved.queue_paused;
+    if (!saved.incomplete && saved.queue_paused && QUEUE_PAUSE_REASONS.some((reason) => reason === saved.queue_paused?.reason)) session.queue_paused = saved.queue_paused;
     const run = this.#restoreRun(s, saved);
     if (run) {
       if (session.run) session.run = { ...session.run, started_at: run.started_at };
@@ -1400,8 +1401,8 @@ export class BridgeEngine {
         if (input.state === "sending") this.#awaitDelivery(s, input.id, "taken");
         continue;
       }
-      if (input.native) this.#releaseNative(s, input);
-      else if (input.state === "sending") this.#inputError(s, input.id, "unknown", { name: "restarted", message: "the bridge restarted while it was sent" });
+      if (input.native && input.state === "queued") this.#releaseNative(s, input);
+      else if (input.state === "sending") this.#lostWrite(s, input, { name: "restarted", message: "the bridge restarted while it was sent" });
     }
     // What each queued input types was in memory: it comes back from the input itself, and from the `queued` record of a command or action.
     for (const input of s.tl.openInputs()) if ((input.state === "queued" || input.native) && !s.inputPlans.has(input.id)) s.inputPlans.set(input.id, this.#storedPlan(s, input));
@@ -1688,7 +1689,7 @@ export class BridgeEngine {
     this.#endStartupWait(s);
     delete s.visibleQueue;
     delete s.visibleSteering;
-    for (const input of s.tl.openInputs()) if (input.native) this.#releaseNative(s, input);
+    for (const input of s.tl.openInputs()) if (input.native && input.state === "queued") this.#releaseNative(s, input);
     if (s.queue.length) this.#pauseQueue(s, "exited");
     for (const run of [...s.runs]) this.#finishRun(s, run, { type: "abort", abort: { reason: "unexpected", message: "the agent exited" } });
     for (const held of s.held.values()) if (held.state === "open" || held.state === "answering") this.#replyHook(s, held, { kind: "none" });
@@ -1696,7 +1697,7 @@ export class BridgeEngine {
     for (const input of s.tl.openInputs()) {
       if (input.state !== "sending") continue;
       // Still waiting for its attachments: nothing was typed.
-      this.#inputError(s, input.id, s.inputPlans.get(input.id)?.staging ? "failed" : "unknown", { name: "agent_unreachable", message: "the agent exited" });
+      this.#lostWrite(s, input, { name: "agent_unreachable", message: "the agent exited" });
     }
     if (s.queue.length > 0) this.#pauseQueue(s, "exited");
     this.#mux.exited(s.id);
@@ -2908,6 +2909,12 @@ export class BridgeEngine {
     const paused = s.tl.session.queue_paused;
     if (paused?.input_id !== undefined || (paused?.reason === reason && inputId === undefined)) return;
     this.#patch(s, { queue_paused: { reason, ...(inputId === undefined ? {} : { input_id: inputId }) } });
+  }
+
+  #lostWrite(s: S, input: PendingInput, error: { name: string; message: string }): void {
+    // A promotion may already have reached the agent. Only unsent rows can be resumed.
+    if (input.native) this.#setInput(s, input.id, { state: "unknown", error });
+    else this.#inputError(s, input.id, s.inputPlans.get(input.id)?.staging ? "failed" : "unknown", error);
   }
 
   #inputError(s: S, id: string, state: "unknown" | "failed", error: { name: string; message: string }): void {

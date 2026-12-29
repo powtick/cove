@@ -183,7 +183,7 @@ The bridge journals uncertainty and cancellation for replay. A delivery record c
 **Restart and exit**:
 
 - A surviving process keeps its native queue across bridge restart. Rebuild positions from stored inputs and reconcile with the screen. Writes with no evidence of acceptance become uncertain.
-- When the agent process exits, a send still staging files fails before typing. An outstanding write becomes `unknown`. An exit with only queued inputs pauses them with `exited`. The pause survives `session/resume`, which deduplicates `first_input` by its id and parts.
+- When the agent process exits, a send still staging files fails before typing. Outstanding writes become `unknown`, including native rows already promoted to `sending`. Only unsent native rows (`queued`) return to the bridge. A remaining queue pauses with `exited`. The pause survives `session/resume`, which deduplicates `first_input` by its id and parts.
 
 Every accepted `input_id` ends as exactly one `user_message`, or stays `failed`, `cancelled` or `unknown` (invariant 1 in [overview.md](../overview.md#invariants)).
 

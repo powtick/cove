@@ -216,3 +216,14 @@ test("a terminal promotion during a restart keeps the queued IDs on the first re
   ]);
   expect(next.typed(session)).toBe("");
 });
+
+test("a disappearing terminal never puts already promoted writes back in the queue", async () => {
+  const { world, session, phone, screen } = await nativeSession();
+  await screen("queued: A\nsteering: B\n>");
+  await world.bridge.closeSession(session, "exit");
+  await world.settle();
+  const snapshot = phone.snapshot(session);
+  expect(snapshot.inputs.find((i) => i.id === "B")).toMatchObject({ state: "unknown", error: { name: "agent_unreachable" } });
+  expect(snapshot.inputs.find((i) => i.id === "A")?.state).toBe("queued");
+  expect(snapshot.session.queue_paused?.reason).toBe("exited");
+});
