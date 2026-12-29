@@ -1,6 +1,7 @@
 import type { EventEnvelope } from "@agent-bridge/protocol";
 import type { SqlDatabase } from "../../../platform/db.js";
 import { PAGE_MAX_LIMIT } from "../../../shared/constants.js";
+import { retire } from "../../db/repos/notifications.js";
 import { int, text } from "../../db/repos/row.js";
 import { pageNotices } from "./background.js";
 import type { PushCoordinator } from "./coordinator.js";
@@ -94,12 +95,7 @@ export class PushTimeline {
       .map((n) => n.key);
     await this.db.transaction(async (tx) => {
       await tx.query("update sessions set notify_epoch=$2,notify_seq=$3 where id=$1", [session, epoch, seq]);
-      if (keys.length)
-        await tx.query(
-          `insert into notification_receipts(key,session_id) select value,$1 from jsonb_array_elements_text($2::text::jsonb)
-         order by value on conflict do nothing`,
-          [session, JSON.stringify(keys)],
-        );
+      await retire(tx, session, keys);
     });
   }
 }

@@ -53,6 +53,7 @@ export function taskCreate(deps: TaskDeps, by: CoveActor, p: OpParams<"task/crea
       when_full: p.when_full ?? "queue",
       close_session: p.close_session ?? false,
       same_session: p.same_session ?? false,
+      report: p.report ?? true,
     };
     const next = checkedNext(definition, now);
     await checkAction(deps, definition, now);
@@ -97,7 +98,7 @@ export function taskUpdate(deps: TaskDeps, by: CoveActor, p: OpParams<"task/upda
 const SHAPES = ["max_running", "close_session", "same_session"] as const;
 
 async function redefined(db: SqlRunner, before: TaskRow, changes: OpParams<"task/update">["changes"]): Promise<TaskDefinition> {
-  const { name, triggers, max_running, when_full, close_session, same_session } = changes;
+  const { name, triggers, max_running, when_full, close_session, same_session, report } = changes;
   const action = changes.action ? await withFileNames(db, changes.action) : before.action;
   // What the new action has no use for goes with the old one.
   const same = same_session ?? (before.same_session && opensConversation(action));
@@ -109,6 +110,7 @@ async function redefined(db: SqlRunner, before: TaskRow, changes: OpParams<"task
     when_full: when_full ?? before.when_full,
     close_session: close_session ?? (before.close_session && opensConversation(action)),
     same_session: same,
+    report: report ?? before.report,
   };
 }
 
@@ -127,8 +129,8 @@ export async function taskDuplicate(deps: TaskDeps, by: CoveActor, p: OpParams<"
   const from = await getTask(deps.db, p.task);
   if (!from) return refuse("not_found");
   const id = deps.newId();
-  const { name, triggers, action, max_running, when_full, close_session, same_session } = from;
-  await store(deps, { definition: { name, triggers, action, max_running, when_full, close_session, same_session }, id, by, paused: true, next: undefined }, deps.clock.now());
+  const { name, triggers, action, max_running, when_full, close_session, same_session, report } = from;
+  await store(deps, { definition: { name, triggers, action, max_running, when_full, close_session, same_session, report }, id, by, paused: true, next: undefined }, deps.clock.now());
   return changed(deps, id);
 }
 

@@ -157,7 +157,7 @@ ModelFields = MenuModel + { context_window: int, other?: string }
 ProviderModel = ModelFields + { id, provider, version }
 
 Task    = { id, name, triggers: TaskTrigger[], paused: boolean, paused_reason?: "user" | "once_done" | "restored",
-            action: TaskAction, max_running: 1..10, when_full?: "queue" | "skip", close_session?: boolean, same_session?: boolean, created_at, updated_at, created_by: Actor, updated_by: Actor, next_at?,
+            action: TaskAction, max_running: 1..10, when_full?: "queue" | "skip", close_session?: boolean, same_session?: boolean, report?: boolean, created_at, updated_at, created_by: Actor, updated_by: Actor, next_at?,
             last_run?: TaskRun, recent_runs: TaskRun[], queued: int, unseen_failure: boolean, version: int }   // last_run: the latest that started. recent_runs: up to 12, newest first, without the queued ones
 TaskTrigger = { kind: "schedule", rule: Rule, timezone }   // a task has one; kinds a client does not know are kept
 Rule    = { kind: "daily" | "weekdays", time }         // time = "HH:MM"
@@ -376,8 +376,8 @@ When the `automations` module is off, all task operations return `module_disable
 |---|---|---|---|---|---|
 | `task/list` | `{ after?, limit? }` → `{ items: Task[], next?, cursor }` | — | C·CLI | Paginated | Scheduled tasks (list, sidebar rows, red dot) |
 | `task/get` | `{ task }` → `{ task, next_runs: timestamp[] }` (the next 3 computed by the hub) | — | C·CLI | — | Scheduled tasks (task page) |
-| `task/create` | `{ request_id, name, triggers, action, max_running?, when_full?, close_session?, same_session?, paused?: boolean }` → `{ task }` (`max_running` defaults to 1, and stays 1 for a task that writes to a session; `when_full` to `queue`; `close_session` and `same_session` to false: only a task that opens sessions with an agent can set them, and one session needs `max_running` 1) | `invalid_rule { reason }`, `device_not_usable`, `archived`, `attachment_unavailable` | C·CLI | — | Scheduled tasks (create) |
-| `task/update` | `{ task, changes: Partial<{ name, triggers, action, max_running, when_full, close_session, same_session }>, version }` → `{ task }` | `invalid_rule`, `device_not_usable`, `archived`, `attachment_unavailable` | C·CLI | — | Scheduled tasks (edit) |
+| `task/create` | `{ request_id, name, triggers, action, max_running?, when_full?, close_session?, same_session?, report?, paused?: boolean }` → `{ task }` (`max_running` defaults to 1, and stays 1 for a task that writes to a session; `when_full` to `queue`; `close_session` and `same_session` to false: only a task that opens sessions with an agent can set them, and one session needs `max_running` 1) | `invalid_rule { reason }`, `device_not_usable`, `archived`, `attachment_unavailable` | C·CLI | — | Scheduled tasks (create) |
+| `task/update` | `{ task, changes: Partial<{ name, triggers, action, max_running, when_full, close_session, same_session, report }>, version }` → `{ task }` | `invalid_rule`, `device_not_usable`, `archived`, `attachment_unavailable` | C·CLI | — | Scheduled tasks (edit) |
 | `task/delete` | `{ task }` → `{}` (deletes run records too) | — | C·CLI | — | Scheduled tasks |
 | `task/duplicate` | `{ request_id, task }` → `{ task }` (a paused copy) | — | C | — | Scheduled tasks |
 | `task/pause` | `{ task }` → `{ task }` (stops immediately) | — | C·CLI | — | Scheduled tasks |

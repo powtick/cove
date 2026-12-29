@@ -43,6 +43,7 @@ const TASK_VALUES = [
   "--when-full",
   "--close-session",
   "--same-session",
+  "--report",
   "--request-id",
   "--version",
 ] as const;
@@ -97,7 +98,8 @@ function parseDefinition(args: readonly string[], opts: ParseCliOptions): Parsed
   const running = parsePositiveInt("--max-running", f.values["--max-running"]);
   const closes = onOff("--close-session", f.values["--close-session"]);
   const same = onOff("--same-session", f.values["--same-session"]);
-  for (const part of [triggers, action, running, closes, same]) if (!part.ok) return part;
+  const report = onOff("--report", f.values["--report"]);
+  for (const part of [triggers, action, running, closes, same, report]) if (!part.ok) return part;
   const { "--name": name, "--when-full": whenFull } = f.values;
   const fields = {
     ...(name !== undefined && { name }),
@@ -107,6 +109,7 @@ function parseDefinition(args: readonly string[], opts: ParseCliOptions): Parsed
     ...(whenFull !== undefined && { when_full: whenFull }),
     ...(closes.ok && closes.value !== undefined && { close_session: closes.value }),
     ...(same.ok && same.value !== undefined && { same_session: same.value }),
+    ...(report.ok && report.value !== undefined && { report: report.value }),
   };
   return { ok: true, value: { f, fields } };
 }

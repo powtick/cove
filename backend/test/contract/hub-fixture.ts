@@ -209,7 +209,7 @@ async function seedRequests(db: SqlDatabase, at: Date): Promise<void> {
 /** One task on its schedule with a finished run, and one the user paused with a run in its queue. */
 async function seedTasks(db: SqlDatabase, at: Date): Promise<void> {
   const by = { kind: "device" as const, device: ids.personalDevice, client: ids.ownerClient };
-  const definition = { triggers: [trigger], action: { ...taskAction, attachments: [] }, max_running: 1, when_full: "queue" as const, close_session: false, same_session: false, by };
+  const definition = { triggers: [trigger], action: { ...taskAction, attachments: [] }, max_running: 1, when_full: "queue" as const, close_session: false, same_session: false, report: true, by };
   const due = new Date(later);
   await insertTask(db, { ...definition, id: ids.task, name: "Existing fixture task", paused: false, next_at: due }, at);
   await insertTask(db, { ...definition, id: ids.pausedTask, name: "Paused fixture task", paused: true, next_at: undefined }, at);

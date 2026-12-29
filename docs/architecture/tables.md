@@ -392,7 +392,7 @@ Letters and agents' operation records are defined separately in M3 per agent-com
 | `action` | `jsonb` | not null (`TaskAction`; the model stores the real model id, not the level) |
 | `max_running` | `int` | not null; check 1 to 10 |
 | `when_full` | `text` | not null, default `queue`; check `in ('queue', 'skip')`. What becomes of a due time while `max_running` runs go on |
-| `close_session`, `same_session` | `boolean` | not null, default false |
+| `close_session`, `same_session`, `report` | `boolean` | not null; the first two default false, `report` true |
 | `session_id` | `text` | FK → `sessions(id)` on delete set null, indexed. The session a task with `same_session` goes on in |
 | `paused_reason` | `text` | Nullable; check `in ('user', 'once_done', 'restored')`. A task is paused when it has one |
 | `next_at` | `timestamptz` | Nullable. The `task_due` job with another time is not this task's any more |
@@ -593,8 +593,8 @@ Baseline migrations are in `hub/db/migrations/`, executed by sequence number.
 | `0003_updates.sql` | `updates`, `update_targets`. On hub restart, confirm the first step by target version; on node reconnect, continue the round by the reported version and the persisted target. |
 | `0004_push.sql` | `push_registrations`, `notifications`, `notification_deliveries`, `notification_receipts` |
 | `0005_automations_plugins.sql` | `tasks`, `task_runs` and the changes in §3.4; `plugin_libraries`, `plugins` and `plugin_events` (§3.10) |
-| `0006_task_options.sql` | The options of a task added after its first release (§3.4). |
+| `0006_task_options.sql` | The options of a task added after its first release (§3.4) |
 | `0007_topics.sql` | `session_topics`, and `topic_id` and `replaced_by` of `sessions` ([topics.md](topics.md#5-table)) |
+| `0008_inbox.sql` | `report` of `tasks` (§3.4) |
 
-- Change tables in a new migration; shipped files are append-only, see [database.md §4](database.md#4-migrations-on-upgrade).
-- `schema_migrations` is maintained by the migration program, with `version integer` as the positive integer primary key, and required `checksum text` and `applied_at timestamptz`.
+- Change tables in a new migration; shipped files are append-only, see [database.md §4](database.md#4-migrations-on-upgrade). `schema_migrations` is maintained by the migration program, with `version integer` as the positive integer primary key, and required `checksum text` and `applied_at timestamptz`.

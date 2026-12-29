@@ -35,9 +35,11 @@ function cardPreview(card: Interaction): string | undefined {
   return preview(card.kind === "plan_approval" ? card.title || card.prompt : card.prompt || card.title);
 }
 
+/** A regular end is only a candidate: who set the turn off decides whether it is told (sessions/starter.ts). */
 function turnKind(turn: Turn): PushKind | undefined {
-  if (turn.wake || turn.initiator.kind === "subagent") return undefined;
+  if (turn.initiator.kind === "subagent") return undefined;
   if (turn.status === "completed") return "done";
+  if (turn.wake) return undefined;
   if (turn.stop_reason === "cancelled") return undefined;
   if (turn.status === "failed" || (turn.status === "interrupted" && (turn.error || turn.stop_reason === "error"))) return "error";
   return undefined;

@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 
 import { insertSession } from "../../../src/hub/db/repos/session-writes.js";
 import type { TaskAction } from "../../../src/ops/index.js";
+import { COVE_EXT } from "../../../src/ops/types/session.js";
 import { agent, ids } from "../../contract/fixtures.js";
 import { command, every, inWorkspace, START, states, toSession, useTaskHubs } from "./task-hub.js";
 
@@ -45,8 +46,11 @@ describe("a due task", () => {
     // The message is recorded after the end of the turn.
     await hub.say(run!.session_id!, turn, "The build is green. Nothing to do.");
     expect((await hub.view(task.id)).task).toMatchObject({ last_run: { state: "ok", summary: "The build is green." }, unseen_failure: false });
-    // The session's own notification says so.
-    expect(hub.told).toEqual([]);
+    // The run tells it, and tells it again with the answer.
+    expect(hub.told.map((notice) => [notice.run.id, notice.run.summary])).toEqual([
+      [run!.id, null],
+      [run!.id, "The build is green."],
+    ]);
   });
 
   test("a one-time task is over once it ran, and a new time arms it again", async () => {
@@ -178,7 +182,8 @@ describe("runs that meet", () => {
     expect(states(await hub.runs(task.id))).toEqual(["ok", "skipped:still_running"]);
     await hub.advance(3);
     expect(states(await hub.runs(task.id))).toEqual(["ok", "skipped:still_running", "running", "skipped:still_running"]);
-    expect([hub.launched.length, hub.told]).toEqual([2, []]);
+    // Only the one that ended is told, not what was left out.
+    expect([hub.launched.length, hub.told.map((notice) => notice.run.id)]).toEqual([2, [first!.id]]);
   });
 
   test("a task that skips still queues what is started by hand, and skips only over its limit", async () => {
@@ -281,6 +286,23 @@ describe("how a run ends", () => {
       // No turn tells about it, so the run does.
       expect(hub.told).toMatchObject([{ run: expected }]);
     }
+  });
+
+  test("a run that went well is told unless its task says not to, and by the session once the user joined in", async () => {
+    const { hub, task, session, run } = await running(inWorkspace);
+    await hub.turn(session, run.id);
+    expect(hub.told).toMatchObject([{ task: task.id, run: { id: run.id, state: "ok" } }]);
+
+    const quiet = await running(inWorkspace);
+    await quiet.hub.edit(quiet.task.id, { report: false });
+    await quiet.hub.turn(quiet.session, quiet.run.id);
+    expect(states(await quiet.hub.runs(quiet.task.id))).toEqual(["ok"]);
+    expect(quiet.hub.told).toEqual([]);
+
+    const joined = await running(inWorkspace);
+    await joined.hub.turn(joined.session, joined.run.id, { ext: { [COVE_EXT]: { from: { kind: "device", device: "laptop" } } } });
+    expect(states(await joined.hub.runs(joined.task.id))).toEqual(["ok"]);
+    expect(joined.hub.told).toEqual([]);
   });
 
   test("a failed turn fails it, an interrupted one stops it", async () => {
