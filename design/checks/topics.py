@@ -10,6 +10,9 @@ TOPICS = "data=topics&module=topics"
 ROWS = "[...document.querySelectorAll('[data-topic]')].map((e) => e.innerText.trim().split('\\n').slice(1))"
 TREE = "[...document.querySelectorAll('.topic-tree [data-session]')].map((e) => [e.dataset.session, Number(getComputedStyle(e.closest('.topic-branch')).getPropertyValue('--depth')), !!e.querySelector('[aria-current]')])"
 PANES = "[...document.querySelectorAll('[data-pane]')].map((e) => { const r = e.getBoundingClientRect(); return [e.dataset.pane, Math.round(r.left), Math.round(r.width)]; })"
+# How far the number of waiting sessions is from the middle of its disc, across and down.
+CENTER = """[...document.querySelectorAll('.topic-waits')].map((e) => { const b = e.getBoundingClientRect(), r = document.createRange(); r.selectNodeContents(e); const t = r.getBoundingClientRect();
+    return [t.left + t.width / 2 - b.left - b.width / 2, t.top + t.height / 2 - b.top - b.height / 2]; })"""
 SHOTS = os.environ.get("SHOTS")
 
 
@@ -50,6 +53,8 @@ async def side_by_side(browser, base):
         # A topic says how many of its sessions wait; one with nothing open is folded away.
         rows = await pg.evaluate(ROWS)
         assert rows == [["账单导出", "1"], ["插件系统", "1"], ["长列表性能", "1"]], rows
+        off = await pg.evaluate(CENTER)
+        assert len(off) == 3 and all(abs(d) <= 0.5 for at in off for d in at), f"a number off its disc's middle: {off}"
         await pg.get_by_role("button", name="已结束 1").click()
         assert await pg.locator("[data-topic=t-deps]").count() == 1
 

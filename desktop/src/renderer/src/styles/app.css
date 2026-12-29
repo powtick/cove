@@ -1414,6 +1414,7 @@ input {
   background: var(--color-wait);
   color: var(--color-win);
   font-size: var(--text-caption);
+  line-height: var(--text-caption--line-height);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }

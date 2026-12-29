@@ -14,6 +14,10 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 - On the computer, a run of an automation opens its session next to the automations instead of leaving the page, with its own terminal and files. A button in its bar opens it on the sessions page.
 
+### Fixed
+
+- On the computer, the number of sessions that wait for you stands in the middle of its disc on Topics.
+
 ## [0.1.22] - 2026-12-29
 
 ### Added
