@@ -149,16 +149,21 @@ final class HomeListUITests: XCTestCase {
         let app = launchHome()
         let repo = app.buttons[harborRepoLabel].firstMatch
         let worktree = app.buttons[retryWorktreeLabel].firstMatch
-        XCTAssertTrue(worktree.waitForExistence(timeout: 5))
+        let nextDevice = app.buttons["Workshop · MacBook Pro"].firstMatch
+        // The other domain has the same branch, and a tall screen shows it once this one is folded.
+        let underRepo = {
+            worktree.exists && (!nextDevice.exists || worktree.frame.minY < nextDevice.frame.minY)
+        }
+        XCTAssertTrue(waitFor { underRepo() })
         XCTAssertEqual(repo.value as? String, "Expanded")
 
         // Tap the right side of the row to verify the whole row is the fold target.
         repo.coordinate(withNormalizedOffset: CGVector(dx: 0.65, dy: 0.5)).tap()
-        XCTAssertTrue(waitFor(timeout: 5) { !worktree.exists })
+        XCTAssertTrue(waitFor { !underRepo() })
         XCTAssertEqual(repo.value as? String, "Collapsed")
 
         repo.coordinate(withNormalizedOffset: CGVector(dx: 0.65, dy: 0.5)).tap()
-        XCTAssertTrue(worktree.waitForExistence(timeout: 5))
+        XCTAssertTrue(waitFor { underRepo() })
         XCTAssertEqual(repo.value as? String, "Expanded")
     }
 
