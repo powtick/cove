@@ -1302,6 +1302,13 @@ input {
   right: var(--spacing-tight);
 }
 
+/* How many wait for the user, over the inbox's icon. */
+.rail-item > .rail-count {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+
 /* The session list's own pieces (components §1, §3): the repository filter, the device over a scrolled list, how many a
    session sent out, and what a row says before its state. */
 .repo-filter {

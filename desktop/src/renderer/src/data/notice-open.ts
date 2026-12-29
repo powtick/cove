@@ -13,9 +13,13 @@ export const useNoticeCard = create<{ readonly panel: { session: string; root: s
   () => ({ panel: null, card: null }),
 );
 
+/** Where in session `session` its page goes as it opens: to the background agent `root`, to the receipt of a card settled since. */
+export const pointAt = (session: string, root: string | undefined, interaction: string | undefined) =>
+  useNoticeCard.setState({ panel: { session, root }, card: interaction === undefined ? null : { session, interaction } });
+
 export function openNotice(target: NoticeTarget): void {
   const session = scoped(target.hub_id, target.session);
-  useNoticeCard.setState({ panel: { session, root: target.root_agent }, card: target.interaction === undefined ? null : { session, interaction: target.interaction } });
+  pointAt(session, target.root_agent, target.interaction);
   useOpsState.getState().expectCalled(session);
 }
 

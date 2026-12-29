@@ -41,7 +41,7 @@ export function TaskPage({ task }: { task: Task }) {
     if (failed) taskActions.see(id);
   }, [id, failed]);
   return (
-    <main aria-label={task.name} className="task-page flex h-full min-w-0 flex-1 flex-col bg-canvas" data-record="">
+    <main aria-label={task.name} className="page flex h-full min-w-0 flex-1 flex-col bg-canvas" data-width="record">
       <PageBar back={showTaskList}>
         <span className="flex-1" />
         <Button icon={Play} disabled={out} onClick={() => taskActions.run(id)}>
@@ -72,8 +72,8 @@ export function TaskPage({ task }: { task: Task }) {
           }
         />
       </PageBar>
-      <div className="task-scroll min-h-0 flex-1 overflow-y-auto">
-        <div className="task-column flex flex-col gap-2">
+      <div className="page-scroll min-h-0 flex-1 overflow-y-auto">
+        <div className="page-column flex flex-col gap-2">
           <h1 className={`m-0 flex items-baseline gap-1 px-1 text-h1 wrap-anywhere ${task.paused ? "text-text2" : "text-text"}`}>
             {task.name}
             {task.paused && <span className="shrink-0 text-small font-normal text-text3">{t("tasks.paused")}</span>}
@@ -152,6 +152,7 @@ function What({ task, disabled }: { task: Task; disabled: boolean }) {
         </span>
       )}
       {task.closes && <span className="text-text2">{t("tasks.closes")}</span>}
+      {task.quiet && <span className="text-text2">{t("tasks.quiet")}</span>}
     </Part>
   );
 }

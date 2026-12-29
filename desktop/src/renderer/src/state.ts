@@ -109,6 +109,8 @@ export interface ActionRecord {
     | "model/create"
     | "model/update"
     | "model/remove"
+    // The inbox's marks (design/inbox.md), named after their hub operation.
+    | `inbox/${string}`
     // The plugin pages' (modules §6), named after their hub operation.
     | `plugin/${string}`
     // The file panel's (design/files.md, flows §20), named after their node operation.
@@ -157,6 +159,8 @@ export interface ActionRecord {
   /** The plugin pages': which plugin. */
   plugin?: string;
   topic?: string;
+  /** The inbox's: which entry. */
+  entry?: string;
   /** topic/dissolve: whether its sessions close too. */
   close_sessions?: boolean;
   model?: string;
@@ -179,12 +183,12 @@ export type SidebarMode = "docked" | "rail" | "overlay";
 
 /**
  * The window shows one module at a time; the icon rail at the far left switches them (feedback 6):
- * topics, sessions, automations, plugins and devices at the top, settings at the bottom. The sidebar's content
- * follows; automations, plugins and devices have none (modules §1).
+ * topics, sessions, the inbox, automations, plugins and devices at the top, settings at the bottom. The sidebar's content
+ * follows; the inbox, automations, plugins and devices have none (modules §1).
  */
-export type Module = "topics" | "sessions" | "tasks" | "plugins" | "devices" | "settings";
+export type Module = "topics" | "sessions" | "inbox" | "tasks" | "plugins" | "devices" | "settings";
 
-/** The automations, the plugins and the devices take the whole area right of the rail. */
+/** The inbox, the automations, the plugins and the devices take the whole area right of the rail. */
 export const hasSidebar = (module: Module): boolean => module === "topics" || module === "sessions" || module === "settings";
 
 /** Settings: three groups, all about this app (modules §3). */
@@ -290,6 +294,8 @@ export interface State {
   topicPage: TopicPage;
   /** By topic id, and `GRAPH`: a topic opened again is as it was left. */
   topicViews: Readonly<Record<string, TopicView>>;
+  /** The session in the drawer of the inbox page (inbox §4). */
+  inboxPane: Pane | null;
   /** The drawer's width the user dragged to; null: half of the room. */
   besideWidth: number | null;
   /** Which of two sessions side by side the keyboard works on. */
@@ -361,7 +367,7 @@ export interface Actions {
   openTopic(id: string, beside?: string, face?: Face): void;
   /** The topics page on the relation graph. */
   openGraph(): void;
-  /** Opens a session next to what the topics page shows. */
+  /** Opens a session next to what the topics page or the inbox shows. */
   openBeside(id: string, face?: Face): void;
   closeBeside(): void;
   /** Where a notification leads: a topic's session on its topic, any other on the sessions page. */
@@ -429,6 +435,7 @@ export type Fresh = Pick<
   | "detail"
   | "topicPage"
   | "topicViews"
+  | "inboxPane"
   | "page"
   | "listOffset"
   | "renaming"

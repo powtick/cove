@@ -8,6 +8,7 @@ import { attached, drafts, type Picked, setAttachments, watchAttachments } from 
 import { defaultAgent, startAgent } from "../detail/new-session";
 import { OpsBanner } from "../detail/OpsBanner";
 import { useT } from "../i18n";
+import { useModuleDomains } from "../nav/modules";
 import { canAttachFiles, connectionOf, deviceTarget, folderAt, forModel, type NewAction, type Rule, type Snapshot, type Task, type TaskAction, writesCommands } from "../shared";
 import { useStore } from "../store";
 import { useConfirm } from "../ui/Confirm";
@@ -36,6 +37,7 @@ export interface Draft {
   readonly full: Task["full"];
   readonly closes: boolean;
   readonly same: boolean;
+  readonly quiet: boolean;
   readonly action: TaskAction;
 }
 
@@ -49,9 +51,9 @@ function newAction(snap: Snapshot, domain: string): NewAction {
 }
 
 function startWith({ domain, example }: Editing, task: Task | undefined, snap: Snapshot): Draft {
-  if (task) return task;
+  if (task) return { ...task, quiet: task.quiet === true };
   const { name = "", rule = { kind: "weekdays", time: "09:00" }, prompt = "" } = example ?? {};
-  return { name, rule, tz: snap.time_zone, parallel: 1, full: "queue", closes: false, same: false, action: { ...newAction(snap, domain), prompt } };
+  return { name, rule, tz: snap.time_zone, parallel: 1, full: "queue", closes: false, same: false, quiet: false, action: { ...newAction(snap, domain), prompt } };
 }
 
 /** The dialog every way in opens (modules §2): “New”, an example, a part of an automation's page. */
@@ -94,6 +96,7 @@ function Body({ editing, onDirty, onCancel }: { editing: Editing; onDirty: (dirt
   const { action } = draft;
   // A command's terminal closes itself, and a session it only writes to is not its own to close.
   const opens = action.kind === "new" && !writesCommands(action.agent);
+  const tells = useTold(domain);
   // Sending to a session keeps what a new one would start with, for going back.
   const [fresh, setFresh] = useState<NewAction>(() => (action.kind === "new" ? action : newAction(snap, domain)));
   const launch = keptModel(useTaskLaunch(fresh), fresh, was?.action);
@@ -131,7 +134,7 @@ function Body({ editing, onDirty, onCancel }: { editing: Editing; onDirty: (dirt
         <Stage icon={<Icon icon={Clock} />} title={t("tasks.trigger")}>
           <TriggerFields draft={draft} times={times} onChange={change} />
         </Stage>
-        <Stage icon={<Icon icon={Play} />} title={t("tasks.what")} last={!opens}>
+        <Stage icon={<Icon icon={Play} />} title={t("tasks.what")} last={!opens && !tells}>
           <LaunchFields
             domain={domain}
             action={action}
@@ -144,13 +147,9 @@ function Body({ editing, onDirty, onCancel }: { editing: Editing; onDirty: (dirt
             onSame={(same) => change({ same, action: action.kind === "new" ? action : { ...fresh, prompt: action.prompt, attachments: action.attachments } })}
           />
         </Stage>
-        {opens && (
+        {(opens || tells) && (
           <Stage icon={<Icon icon={Flag} />} title={t("tasks.after")} last>
-            <Card>
-              <Field label={t("tasks.close")}>
-                <Switch label={t("tasks.close")} checked={draft.closes} onChange={(closes) => change({ closes })} />
-              </Field>
-            </Card>
+            <After draft={draft} tells={tells} opens={opens} onChange={change} />
           </Stage>
         )}
       </div>
@@ -167,6 +166,31 @@ function Body({ editing, onDirty, onCancel }: { editing: Editing; onDirty: (dirt
       </div>
     </>
   );
+}
+
+/** What happens after a success: whether it tells of it, and whether the session it opened closes. */
+function After({ draft, tells, opens, onChange }: { draft: Draft; tells: boolean; opens: boolean; onChange: (to: Partial<Draft>) => void }) {
+  const t = useT();
+  return (
+    <Card>
+      {tells && (
+        <Field label={t("tasks.report")}>
+          <Switch label={t("tasks.report")} checked={!draft.quiet} onChange={(on) => onChange({ quiet: !on })} />
+        </Field>
+      )}
+      {opens && (
+        <Field label={t("tasks.close")}>
+          <Switch label={t("tasks.close")} checked={draft.closes} onChange={(closes) => onChange({ closes })} />
+        </Field>
+      )}
+    </Card>
+  );
+}
+
+/** Whether the domain has an inbox for a result to go to. */
+function useTold(domain: string): boolean {
+  const domains = useModuleDomains("inbox");
+  return domains === null || domains.includes(domain);
 }
 
 /** What it says, and where it goes, is there. */
@@ -190,11 +214,24 @@ function filesOf(action: TaskAction, hubId: string): Picked[] {
 }
 
 function toSave({ draft, was, domain, files, launch, unnamed }: { draft: Draft; was: Task | undefined; domain: string; files: readonly Picked[]; launch: TaskLaunch; unnamed: string }): TaskDraft {
-  const { action, rule, tz, parallel, full, closes, same } = draft;
+  const { action, rule, tz, parallel, full, closes, same, quiet } = draft;
   const name = draft.name.trim() || nameFrom(action.prompt) || unnamed;
-  if (action.kind === "send") return { was, domain, name, rule, tz, parallel: 1, full, closes: false, same: false, action, files };
+  if (action.kind === "send") return { was, domain, name, rule, tz, parallel: 1, full, closes: false, same: false, quiet, action, files };
   const { service: _service, ...rest } = action;
   const set: NewAction = { ...rest, ...startOf(action, launch, was?.action) };
   const command = writesCommands(action.agent);
-  return { was, domain, name, rule, tz, parallel, full, closes: closes && !command, same: same && !command, action: set, files: canAttachFiles(action.agent) ? forModel(files, launch.image) : [] };
+  return {
+    was,
+    domain,
+    name,
+    rule,
+    tz,
+    parallel,
+    full,
+    closes: closes && !command,
+    same: same && !command,
+    quiet,
+    action: set,
+    files: canAttachFiles(action.agent) ? forModel(files, launch.image) : [],
+  };
 }

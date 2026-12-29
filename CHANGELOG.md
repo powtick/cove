@@ -13,10 +13,14 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 ### Added
 
 - Topics: a session together with every session it sent out, and those they sent out, on one page. The main session stays in the middle; on the computer any other session of the topic opens next to it with its own terminal and files, and a graph shows all topics at once. On iPhone topics are the first tab, on iPad the first half of the sidebar. Start a topic with a new session or make one of a session you already have. You can put another main session in place of the first, which then takes over what is running, or dissolve the topic. This needs the hub of this version; a hub whose configuration lists its `modules` also needs `topics` there.
+- An inbox: what waits for you from every session, topic and automation in one place. Requests and errors are under Needs Action, finished work under Unread, and you can put anything off for later. On the computer a row opens its session next to the list; on iPhone it is a tab of its own. Its icon has the number of what needs action, and ticking something off shows on all your devices.
+- An automation can keep its successful results to itself: "Put the result in the inbox" in its dialog, `cove task create --report off`. A failure always comes through.
+- An agent in a Cove session is told as it starts that the `cove` skill is there for delegating work, messaging other sessions and scheduling automations.
 - `cove topic ls` and `cove topic get` list topics and the sessions in them. Agents can read topics but not make or change them.
 
 ### Changed
 
+- A notification that work ended now comes for what you started, for a topic's main session and for automations. Sessions another session sent out end silently. Requests and errors always come.
 - The session list stays short with many domains, devices and repositories. A repository lists the sessions you opened last and what is going on, with the rest behind "N more"; the list can be narrowed to one repository; sessions another one sent out are folded under it. A device's name stays in view while its rows scroll.
 - A new terminal on a Mac or Linux computer opens your own shell with your settings, as iTerm or Terminal does, instead of `/bin/sh`. Automations that run a command keep `/bin/sh`.
 - A session whose turn finished while you were elsewhere opens at the start of the final answer instead of its end. Once you have been there, it opens where you left it.

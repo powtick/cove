@@ -1,0 +1,282 @@
+{
+  "$description": "The inbox's entries that the sample sessions don't already say themselves (what waits or failed is read from them): ends, a run without a session, a question that was asked in passing. Fields as design/fixtures/inbox.js has them.",
+  "demo": [
+    {
+      "id": "i1",
+      "kind": "pending",
+      "session": "s03",
+      "request": "i1",
+      "card": "question",
+      "waits": false,
+      "preview": "旧的签名要不要再兼容一个月？",
+      "title": "",
+      "at": "2026-12-05T10:12:00Z",
+      "seen": false
+    },
+    {
+      "id": "i2",
+      "kind": "error",
+      "task": "t1",
+      "request": "t1-r11",
+      "waits": false,
+      "reason": "host_unreachable",
+      "title": "依赖巡检",
+      "agent": "claude",
+      "at": "2026-12-05T09:00:00Z",
+      "seen": false
+    },
+    {
+      "id": "i3",
+      "kind": "done",
+      "session": "s04",
+      "request": "i3",
+      "waits": false,
+      "preview": "分页改成游标了，导出一万行不再超时。",
+      "title": "",
+      "at": "2026-12-05T10:21:00Z",
+      "seen": false
+    },
+    {
+      "id": "i4",
+      "kind": "done",
+      "session": "s11",
+      "request": "i4",
+      "waits": false,
+      "preview": "工具链升好了，构建快了 18 秒。",
+      "title": "",
+      "at": "2026-12-05T09:50:00Z",
+      "seen": true
+    },
+    {
+      "id": "i5",
+      "kind": "done",
+      "session": "s16",
+      "request": "i5",
+      "waits": false,
+      "title": "",
+      "at": "2026-12-05T08:40:00Z",
+      "seen": true
+    },
+    {
+      "id": "i6",
+      "kind": "done",
+      "task": "t1",
+      "session": "a01",
+      "request": "t1-r12",
+      "waits": false,
+      "preview": "升了 9 个小版本，测试全部通过",
+      "title": "依赖巡检",
+      "agent": "claude",
+      "at": "2026-12-04T09:07:00Z",
+      "seen": false
+    },
+    {
+      "id": "i7",
+      "kind": "done",
+      "state": "later",
+      "session": "s12",
+      "request": "i7",
+      "waits": false,
+      "preview": "第二章写好了，三张截图还要你来定。",
+      "title": "",
+      "at": "2026-12-02T15:30:00Z",
+      "seen": true
+    }
+  ],
+  "topics": [
+    {
+      "id": "i1",
+      "kind": "pending",
+      "session": "s03",
+      "request": "i1",
+      "card": "question",
+      "waits": false,
+      "preview": "旧的签名要不要再兼容一个月？",
+      "title": "",
+      "at": "2026-12-05T10:12:00Z",
+      "seen": false
+    },
+    {
+      "id": "i2",
+      "kind": "error",
+      "task": "t1",
+      "request": "t1-r11",
+      "waits": false,
+      "reason": "host_unreachable",
+      "title": "依赖巡检",
+      "agent": "claude",
+      "at": "2026-12-05T09:00:00Z",
+      "seen": false
+    },
+    {
+      "id": "i3",
+      "kind": "done",
+      "session": "s04",
+      "request": "i3",
+      "waits": false,
+      "preview": "分页改成游标了，导出一万行不再超时。",
+      "title": "",
+      "at": "2026-12-05T10:21:00Z",
+      "seen": false
+    },
+    {
+      "id": "i4",
+      "kind": "done",
+      "session": "s11",
+      "request": "i4",
+      "waits": false,
+      "preview": "工具链升好了，构建快了 18 秒。",
+      "title": "",
+      "at": "2026-12-05T09:50:00Z",
+      "seen": true
+    },
+    {
+      "id": "i5",
+      "kind": "done",
+      "session": "s16",
+      "request": "i5",
+      "waits": false,
+      "title": "",
+      "at": "2026-12-05T08:40:00Z",
+      "seen": true
+    },
+    {
+      "id": "i6",
+      "kind": "done",
+      "task": "t1",
+      "session": "a01",
+      "request": "t1-r12",
+      "waits": false,
+      "preview": "升了 9 个小版本，测试全部通过",
+      "title": "依赖巡检",
+      "agent": "claude",
+      "at": "2026-12-04T09:07:00Z",
+      "seen": false
+    },
+    {
+      "id": "i7",
+      "kind": "done",
+      "state": "later",
+      "session": "s12",
+      "request": "i7",
+      "waits": false,
+      "preview": "第二章写好了，三张截图还要你来定。",
+      "title": "",
+      "at": "2026-12-02T15:30:00Z",
+      "seen": true
+    },
+    {
+      "id": "i8",
+      "kind": "done",
+      "session": "m02",
+      "request": "i8",
+      "waits": false,
+      "preview": "接口定了，两边都在写。",
+      "title": "",
+      "at": "2026-12-05T10:14:00Z",
+      "seen": false
+    }
+  ],
+  "worst": [
+    {
+      "id": "w1",
+      "kind": "done",
+      "session": "w001",
+      "request": "w1",
+      "waits": false,
+      "preview": "修好了。",
+      "title": "",
+      "at": "2026-12-05T01:11:00Z",
+      "seen": false
+    },
+    {
+      "id": "w7",
+      "kind": "done",
+      "session": "w007",
+      "request": "w7",
+      "waits": false,
+      "preview": "修好了。",
+      "title": "",
+      "at": "2026-12-05T07:11:00Z",
+      "seen": false
+    },
+    {
+      "id": "w12",
+      "kind": "done",
+      "session": "w012",
+      "request": "w12",
+      "waits": false,
+      "preview": "把告警路由规则从旧的 YAML 迁到新格式以后，有三条规则的匹配顺序和以前不一样，需要你看一下是按旧顺序保留，还是接受新的顺序并改掉下游两个看板里写死的规则编号",
+      "title": "",
+      "at": "2026-12-05T02:10:00Z",
+      "seen": true
+    },
+    {
+      "id": "w23",
+      "kind": "done",
+      "session": "w023",
+      "request": "w23",
+      "waits": false,
+      "preview": "修好了。",
+      "title": "",
+      "at": "2026-12-05T03:15:00Z",
+      "seen": false
+    },
+    {
+      "id": "w30",
+      "kind": "done",
+      "session": "w030",
+      "request": "w30",
+      "waits": false,
+      "preview": "把告警路由规则从旧的 YAML 迁到新格式以后，有三条规则的匹配顺序和以前不一样，需要你看一下是按旧顺序保留，还是接受新的顺序并改掉下游两个看板里写死的规则编号",
+      "title": "",
+      "at": "2026-12-05T00:10:00Z",
+      "seen": false
+    },
+    {
+      "id": "w36",
+      "kind": "done",
+      "session": "w036",
+      "request": "w36",
+      "waits": false,
+      "preview": "把告警路由规则从旧的 YAML 迁到新格式以后，有三条规则的匹配顺序和以前不一样，需要你看一下是按旧顺序保留，还是接受新的顺序并改掉下游两个看板里写死的规则编号",
+      "title": "",
+      "at": "2026-12-05T06:10:00Z",
+      "seen": true
+    },
+    {
+      "id": "w44",
+      "kind": "done",
+      "session": "w044",
+      "request": "w44",
+      "waits": false,
+      "preview": "修好了。",
+      "title": "",
+      "at": "2026-12-05T04:12:00Z",
+      "seen": true
+    },
+    {
+      "id": "w46",
+      "kind": "done",
+      "session": "w046",
+      "request": "w46",
+      "waits": false,
+      "preview": "修好了。",
+      "title": "",
+      "at": "2026-12-05T06:14:00Z",
+      "seen": false
+    },
+    {
+      "id": "w52",
+      "kind": "done",
+      "session": "w052",
+      "request": "w52",
+      "waits": false,
+      "preview": "修好了。",
+      "title": "",
+      "at": "2026-12-05T02:14:00Z",
+      "seen": true
+    }
+  ],
+  "empty": []
+}

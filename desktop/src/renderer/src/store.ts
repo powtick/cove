@@ -8,7 +8,7 @@ import { applyCloseReconcile, isCloseConfirmed, reconcileClosings } from "./data
 import { unscoped } from "./data/view";
 import { domainFrom, entryBranch, fromRepo } from "./new-from";
 import { activeJump, afterOpen, opening, openingTopic, unfolded } from "./opening";
-import { currentPane, isShown, panesOf, withoutPanes, withPane } from "./panes";
+import { currentPane, isShown, panesOf, withoutSession, withPane } from "./panes";
 import { recorder } from "./record";
 import { hasBeside, sidebarOf, toggledSidebar, uncalled } from "./room";
 import { registerForRestore, reimport } from "./sample-projects";
@@ -111,7 +111,7 @@ const chrome: Part<
       recorder(set)({ action: "open", session: jump.from, machine: machineOf(s.snap, jump.from), face: "chat" });
       return;
     }
-    if (s.module === "topics" && hasBeside(s)) return s.closeBeside();
+    if (hasBeside(s)) return s.closeBeside();
     set(s.module === "settings" ? { settingsPage: "nav" } : s.module === "tasks" ? { task: null } : { page: "list" });
   },
   showList: () => set({ page: "list" }),
@@ -163,6 +163,7 @@ const prefs: Part<Pick<Actions, "setTheme" | "setLang" | "setMarks" | "setPopup"
       detail: s.detail,
       topicPage: s.topicPage,
       topicViews: s.topicViews,
+      inboxPane: s.inboxPane,
       cursor: s.cursor,
       expanded: s.expanded,
       archiveOpen: s.archiveOpen,
@@ -187,6 +188,11 @@ const prefs: Part<Pick<Actions, "setTheme" | "setLang" | "setMarks" | "setPopup"
 });
 
 /** A session: opening it, starting one, sending to it, answering what it waits on. */
+/** An archived session past the archive's pages goes into the archive list, so it can open. */
+function fetched({ snap }: Pick<State, "snap">, id: string): void {
+  if (live && !snap.archived.some((x) => x.id === id) && !snap.sessions.some((x) => x.id === id)) keep(id);
+}
+
 /** How many times the new-session page has been opened: each opening starts it over. */
 let newSeq = 0;
 
@@ -204,14 +210,18 @@ const sessions: Part<Pick<Actions, "openSession" | "jump" | "arrived" | "send" |
       const s = get();
       const from = currentPane(s)?.id;
       if (!from || from === to) return;
-      // A session of the topic on screen opens next to its main one; so does any session named beside the graph.
+      // A session of the topic on screen opens next to its main one; so does any session named beside the graph or the inbox.
       const topic = s.module === "topics" && s.topicPage.kind === "topic" ? s.topicPage.id : undefined;
       if (s.module === "topics" && (topic === undefined || topicOfSession(s.snap, to)?.id === topic)) return s.openBeside(to);
+      if (s.module === "inbox") {
+        fetched(s, to);
+        return s.openBeside(to);
+      }
       const top = activeJump(s);
       // The session just come from (a created session's first letter names its creator): that is going back.
       if (top?.from === to) return get().back();
       // An archived session past the archive's pages: into the archive list first, so it can open there.
-      if (live && !s.snap.archived.some((x) => x.id === to) && !s.snap.sessions.some((x) => x.id === to)) keep(to);
+      fetched(s, to);
       const now = get();
       const next = opening(now, to, "chat");
       if (!next) return;
@@ -243,7 +253,7 @@ const sessions: Part<Pick<Actions, "openSession" | "jump" | "arrived" | "send" |
       const s = get();
       const { detail, snap } = s;
       if (panesOf(s).find((pane) => pane.id === id)?.face === face) return;
-      if (s.module === "topics") set({ topicViews: withPane(s, id, (pane) => ({ ...pane, face })) });
+      if (s.module === "topics" || s.module === "inbox") set(withPane(s, id, (pane) => ({ ...pane, face })));
       else if (detail.kind === "session" && detail.id === id) set({ detail: { ...detail, face } });
       else return;
       record({ action: "open", session: id, machine: machineOf(snap, id), face });
@@ -375,7 +385,7 @@ const lifecycle: Part<Pick<Actions, "startRename" | "commitRename" | "cancelRena
       }
       set({
         snap: closeSession(s.snap, id),
-        topicViews: withoutPanes(s.topicViews, (gone) => gone === id),
+        ...withoutSession(s, id),
         detail: open ? { kind: "empty" } : s.detail,
         page: open ? "list" : s.page,
         readers: withoutReader(s.readers, id),

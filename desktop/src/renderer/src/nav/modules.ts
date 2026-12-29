@@ -6,13 +6,17 @@ import { live } from "../data/live";
 import { domainsWith } from "../data/settings-ops";
 import { useShownDomains } from "./scope";
 
-/** Whether some joined domain's hub has `module` on (modules.md): with none its entry is not there. The samples have every module. */
+/** `?without=inbox,topics`: the samples as on hubs that have these modules off. Else they have every module. */
+const WITHOUT = new URLSearchParams(location.search).get("without")?.split(",") ?? [];
+
+/** Whether some joined domain's hub has `module` on (modules.md): with none its entry is not there. */
 export function moduleOn(module: HubModule): boolean {
-  return !live || domainsWith(live.store.getState(), module).length > 0;
+  return live ? domainsWith(live.store.getState(), module).length > 0 : !WITHOUT.includes(module);
 }
 
-/** The domains whose hub has `module` on; null in the samples, where every domain has every module. */
-export const useModuleDomains: (module: HubModule) => readonly string[] | null = live ? moduleDomains(live) : () => null;
+/** The domains whose hub has `module` on; null for all of them (the samples). */
+export const useModuleDomains: (module: HubModule) => readonly string[] | null = live ? moduleDomains(live) : (module) => (WITHOUT.includes(module) ? NONE : null);
+const NONE: readonly string[] = [];
 
 export function useModuleOn(module: HubModule): boolean {
   const domains = useModuleDomains(module);

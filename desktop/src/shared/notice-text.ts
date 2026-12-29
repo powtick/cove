@@ -19,6 +19,15 @@ export function runText(strings: NoticeStrings, kind: string, reason: string | u
   return new Map(Object.entries(words)).get(reason ?? "") ?? words.launch_failed;
 }
 
+/** What went wrong with a turn, or with a message that never arrived (`request` names which). */
+export function failedText(strings: NoticeStrings, request: string | undefined, preview: string | undefined): string {
+  const line = preview?.split("\n", 1)[0]?.trim();
+  // An agent exit can reject a message before it reaches any turn.
+  if (/^input:[0-9a-f]{64}$/.test(request ?? "") && (!line || line === "the agent exited")) return strings.errors.sendFailed;
+  if (line === "the agent exited") return strings.notify.agentExited;
+  return line || strings.errors.turnFailed;
+}
+
 export function pendingText(strings: NoticeStrings, kind: string | undefined, summary?: string, prompt?: string): string {
   const preview = summary?.trim();
   switch (kind) {

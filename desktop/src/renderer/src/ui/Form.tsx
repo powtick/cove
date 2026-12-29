@@ -211,8 +211,22 @@ export function Switch({ checked, onChange, label, disabled }: { checked: boolea
   );
 }
 
-/** Two to four choices side by side in one pill. */
-export function Segmented<T extends string>({ value, options, name, onChange, label }: { value: T; options: readonly T[]; name: (v: T) => string; onChange: (v: T) => void; label: string }) {
+/** Two to four choices side by side in one pill; `count`: how many there are of each, after its name. */
+export function Segmented<T extends string>({
+  value,
+  options,
+  name,
+  count,
+  onChange,
+  label,
+}: {
+  value: T;
+  options: readonly T[];
+  name: (v: T) => string;
+  count?: (v: T) => number;
+  onChange: (v: T) => void;
+  label: string;
+}) {
   return (
     <div role="radiogroup" aria-label={label} className="segmented flex shrink-0 items-center rounded-field bg-fill">
       {options.map((o) => (
@@ -226,6 +240,7 @@ export function Segmented<T extends string>({ value, options, name, onChange, la
           className={`flex h-hit items-center rounded-item px-1 text-small whitespace-nowrap outline-none focus-visible:inset-ring focus-visible:inset-ring-ring ${value === o ? "bg-surface text-text shadow-xs" : "text-text2 hover:text-text"}`}
         >
           {name(o)}
+          {count && count(o) > 0 && <span className="pl-tight text-text3 tabular-nums">{count(o)}</span>}
         </button>
       ))}
     </div>

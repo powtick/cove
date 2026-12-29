@@ -78,6 +78,7 @@ export {
   write,
 } from "@design/fixtures/files.js";
 export { answerOf, canSubmit, type FormField, type FormValue, fieldError, initialValues, maskSecrets } from "@design/fixtures/form.js";
+export { holds, inboxMark, inboxView, type Matter, type MatterRow, type MatterType, type Moved, type Moves, matterSession, TABS, type Tab, UNDO_MS } from "@design/fixtures/inbox.js";
 export { insertMention, isCurrentMention, type Mention, type MentionRequest, mentionAt } from "@design/fixtures/mentions.js";
 export { callOf, type NavRow, navRows, repoChoices, rowsAbove, type SessionRow, sortableOf } from "@design/fixtures/nav-rows.js";
 export {
@@ -152,6 +153,7 @@ export {
   nearTime,
   nextRuns,
   parseCron,
+  pastTime,
   placeText,
   runTask,
   runTime,

@@ -65,6 +65,7 @@ describe("keeping a domain's lists", () => {
     expect(lists(wire.methods).sort()).toEqual([
       "_cove/device/list",
       "_cove/domain/get",
+      "_cove/inbox/list",
       "_cove/plugin/list",
       "_cove/provider/list",
       "_cove/session/list",

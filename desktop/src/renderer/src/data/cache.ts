@@ -4,7 +4,7 @@
 // transaction: a cache is never ahead of or behind its own cursor. Writes are gathered for a moment.
 
 import { type Cursor, CursorSchema } from "@agent-bridge/protocol";
-import { CoveSessionSchema, CoveTaskSchema, CoveWorkspaceSchema, DeviceSchema, DomainSchema, HelloResultSchema, SessionTopicSchema } from "@cove/backend/ops";
+import { CoveSessionSchema, CoveTaskSchema, CoveWorkspaceSchema, DeviceSchema, DomainSchema, HelloResultSchema, InboxEntrySchema, SessionTopicSchema } from "@cove/backend/ops";
 import * as z from "zod";
 import { runDetached } from "../../../shared/detached";
 import type { Hello } from "./link";
@@ -36,7 +36,7 @@ export interface CacheBackend {
 }
 
 /** The key and value of each item of a topic as the backend stores them. */
-export const TOPIC_FIELD = { sessions: "sessions", devices: "devices", worktrees: "workspaces", tasks: "tasks", session_topics: "topics", domain: "domain" } as const satisfies Record<
+export const TOPIC_FIELD = { sessions: "sessions", devices: "devices", worktrees: "workspaces", tasks: "tasks", session_topics: "topics", inbox: "inbox", domain: "domain" } as const satisfies Record<
   CachedTopic,
   keyof DomainData
 >;
@@ -61,6 +61,7 @@ const StoredSchema = z.object({
     worktrees: z.record(z.string(), CoveWorkspaceSchema).default({}),
     tasks: z.record(z.string(), CoveTaskSchema).default({}),
     session_topics: z.record(z.string(), SessionTopicSchema).default({}),
+    inbox: z.record(z.string(), InboxEntrySchema).default({}),
     domain: z.object({ domain: DomainSchema.optional() }).default({}),
   }),
   cursors: z.partialRecord(z.enum(CACHED), CursorSchema),
@@ -84,6 +85,7 @@ export function cachedOf(stored: Stored): Cached | null {
       workspaces: items.worktrees,
       tasks: items.tasks,
       topics: items.session_topics,
+      inbox: items.inbox,
       domain: items.domain.domain,
       cursors: kept,
     },

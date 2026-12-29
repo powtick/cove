@@ -14,7 +14,7 @@ import { useOpsState } from "./data/ops-state";
 import { clearDomainOutgoing } from "./data/outbox";
 import { followPanes } from "./data/page";
 import { clearDomainPeers } from "./data/peers";
-import { focusedSession, usePresence } from "./data/presence";
+import { usePresence, watchedSessions } from "./data/presence";
 import { showLive } from "./data/screens";
 import { useNotifyPrefsState } from "./data/settings-web";
 import { clearDomainTopics } from "./data/topic-members";
@@ -36,6 +36,8 @@ import "@fontsource-variable/geist";
 import "./styles/mono.css";
 import "@fontsource-variable/jetbrains-mono";
 import "./styles/app.css";
+import "./styles/page.css";
+import "./styles/inbox.css";
 import "./styles/tasks.css";
 
 // Hooks for design/checks (browser only): read the state, fire simulated hub events.
@@ -95,11 +97,11 @@ if (live) {
   window.addEventListener("focus", () => usePresence.setState({ focused: true }));
   window.addEventListener("blur", () => usePresence.setState({ focused: false }));
   usePresence.setState({ focused: document.hasFocus() });
-  let looked: string | null | undefined;
+  let looked: string | undefined;
   const look = () => {
-    const now = focusedSession(useStore.getState(), usePresence.getState());
-    if (now === looked) return;
-    looked = now;
+    const now = watchedSessions(useStore.getState(), usePresence.getState());
+    if (now.join() === looked) return;
+    looked = now.join();
     presence?.view(now);
   };
   useStore.subscribe(look);

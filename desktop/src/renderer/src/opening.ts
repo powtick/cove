@@ -93,8 +93,11 @@ export function openingTopic(s: State, id: string, beside?: string, face: Face =
   };
 }
 
-/** A session next to what the topics page shows; the one in the middle stays there alone. */
+/** A session next to what the page shows; the one in the middle of a topic stays there alone. */
 export function openingBeside(s: State, id: string, face: Face): Partial<State> | undefined {
+  if (s.module === "inbox") {
+    return sessionIn(s, id) && { ...workingIn(s, domainOf(s, id)), ...afterOpen(s), inboxPane: { id, face }, besideFocus: true, snap: looked(s, id) };
+  }
   const key = viewKey(s.topicPage);
   if (key === undefined || !sessionIn(s, id)) return undefined;
   const { main } = topicPanes(s);

@@ -46,7 +46,7 @@ async def opened(browser, base, width=1440, height=900):
 async def side_by_side(browser, base):
     pg = await opened(browser, base)
     try:
-        assert await pg.evaluate("[...document.querySelectorAll('.rail-item')].slice(0, 5).map((e) => e.title)") == ["话题", "会话", "自动化", "插件", "设备"]
+        assert await pg.evaluate("[...document.querySelectorAll('.rail-item')].slice(0, 6).map((e) => e.title)") == ["话题", "会话", "收件箱", "自动化", "插件", "设备"]
         # A topic says how many of its sessions wait; one with nothing open is folded away.
         rows = await pg.evaluate(ROWS)
         assert rows == [["账单导出", "1"], ["插件系统", "1"], ["长列表性能", "1"]], rows

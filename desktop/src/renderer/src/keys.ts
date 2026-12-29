@@ -167,6 +167,11 @@ const COMMANDS: Record<Command, (s: Store) => boolean> = {
     s.setModule("sessions");
     return true;
   },
+  inboxModule: (s) => {
+    if (!moduleOn("inbox")) return false;
+    s.setModule("inbox");
+    return true;
+  },
   tasksModule: (s) => {
     if (!moduleOn("automations")) return false;
     s.setModule("tasks");

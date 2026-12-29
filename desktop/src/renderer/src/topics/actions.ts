@@ -42,6 +42,7 @@ export function topicActions(set: (change: Partial<Store> | ((s: Store) => Parti
     },
     closeBeside: () =>
       set((s) => {
+        if (s.module === "inbox") return { inboxPane: null, besideFocus: false, page: "list" };
         const key = viewKey(s.topicPage);
         return key === undefined ? {} : { topicViews: { ...s.topicViews, [key]: { face: topicPanes(s).main?.face ?? "chat", beside: null } }, besideFocus: false, sidebarCalled: false };
       }),

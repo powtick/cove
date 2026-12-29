@@ -132,10 +132,11 @@ describe("two hubs in one list", () => {
           },
           closing: { "lab/s1": true, "work/s1": true },
           topicViews: { "work/t": { face: "chat", beside: { id, face: "chat" } } },
+          inboxPane: { id: "lab/s1", face: "chat" },
         },
         "lab",
       );
-      expect(removed).toMatchObject({ readers: {}, receipts: {}, trail: [], closing: { "work/s1": true } });
+      expect(removed).toMatchObject({ readers: {}, receipts: {}, trail: [], closing: { "work/s1": true }, inboxPane: null });
       expect(removed.expanded).toEqual({ "g:work/m/project": false, "b:work/m/project/feat": false, "s:work/s1": true, topics: true });
     } finally {
       runtime.stop();

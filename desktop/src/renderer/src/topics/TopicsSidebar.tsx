@@ -10,6 +10,7 @@ import { SidebarHead, type SidebarVariant } from "../sidebar/SidebarHead";
 import { useStore } from "../store";
 import { ContextMenu } from "../ui/ContextMenu";
 import { Icon } from "../ui/Icon";
+import { walkRows } from "../ui/rows";
 import { DispatchTree, treeMenu } from "./DispatchTree";
 import { askNewTopic, renameTopic } from "./edit";
 import { TopicMark } from "./TopicMark";
@@ -111,12 +112,7 @@ function walk(e: KeyboardEvent, area: HTMLElement | null) {
     if (fold) e.preventDefault();
     return fold?.click();
   }
-  if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
-  const rows = [...(area?.querySelectorAll<HTMLElement>("[data-row]") ?? [])];
-  const next = rows[rows.indexOf(e.target) + (e.key === "ArrowDown" ? 1 : -1)];
-  if (!next) return;
-  e.preventDefault();
-  next.focus();
+  walkRows(e, area);
 }
 
 /** A topic: its domain's logo while several domains are shown, its name, and what in it needs the user. */

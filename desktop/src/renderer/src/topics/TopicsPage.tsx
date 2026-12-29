@@ -1,20 +1,17 @@
-import { ListTree, X } from "lucide-react";
-import type { ReactNode } from "react";
+import { X } from "lucide-react";
 import { TOPICS_OPS } from "../data/ops-state";
-import { type Found, SessionPane, TitleBar, useFound } from "../detail/Detail";
+import { Beside } from "../detail/Beside";
+import { SessionPane, TitleBar, useFound } from "../detail/Detail";
 import { Loading } from "../detail/Loading";
 import { NewSessionPage } from "../detail/NewSessionPage";
 import { OpsBanner } from "../detail/OpsBanner";
 import { useT } from "../i18n";
 import { AgentMark } from "../marks/AgentMark";
 import { topicPanes } from "../panes";
-import { besideRoom } from "../room";
-import { SIZE, sessionTitle, type Topic, topicCandidates, topicOf, topicOfSession } from "../shared";
-import type { Pane } from "../state";
+import { sessionTitle, type Topic, topicCandidates, topicOf } from "../shared";
 import { useStore } from "../store";
 import { Button } from "../ui/Form";
 import { IconButton } from "../ui/IconButton";
-import { ResizeHandle } from "../ui/ResizeHandle";
 import { askMakeTopic, askNewTopic, canMakeTopic } from "./edit";
 import { Graph } from "./Graph";
 import { useTopics } from "./use-topics";
@@ -29,12 +26,10 @@ const OFFERS = 5;
 export function TopicsPage() {
   const page = useStore((s) => s.topicPage);
   const topic = useStore((s) => (page.kind === "topic" || page.kind === "replace" ? topicOf(s.snap, page.id) : undefined));
-  const beside = useStore((s) => topicPanes(s).beside?.id);
-  const besideFace = useStore((s) => topicPanes(s).beside?.face);
   return (
     <div className="relative flex h-full min-w-0 flex-1 bg-win">
       {page.kind === "graph" ? <Graph /> : topic && page.kind === "topic" ? <Middle topic={topic} /> : topic && page.kind === "replace" ? <Replace key={page.seq} topic={topic} /> : <NoTopic />}
-      {beside !== undefined && besideFace !== undefined && <Beside key={beside} pane={{ id: beside, face: besideFace }} />}
+      <Beside />
       <div className="topic-error">
         <OpsBanner opKey={TOPICS_OPS} />
       </div>
@@ -103,54 +98,5 @@ function NoTopic() {
         )}
       </div>
     </main>
-  );
-}
-
-/** The drawer: another session next to the main one or the graph; where there is no room for both it covers it. Its left edge drags. */
-function Beside({ pane }: { pane: Pane }) {
-  const t = useT();
-  const found = useFound(pane.id);
-  const width = useStore((s) => besideRoom(s).width);
-  const max = useStore((s) => besideRoom(s).max);
-  const over = useStore((s) => besideRoom(s).over);
-  const { closeBeside, setBesideWidth } = useStore.getState();
-  return (
-    <aside data-beside={pane.id} data-over={over ? "" : undefined} aria-label={found ? sessionTitle(found.session, t) : undefined} className="topic-beside" style={{ width }}>
-      {found ? (
-        <SessionPane found={found} pane={pane} aside end={<BesideActions found={found} />} />
-      ) : (
-        <section data-pane={pane.id} className="flex h-full min-w-0 flex-1 flex-col">
-          <TitleBar aside end={<IconButton icon={X} label={t("topics.closeBeside")} onClick={closeBeside} />} />
-          <div className="conversation-column">
-            <Loading label={t("detail.readingSession")} />
-          </div>
-        </section>
-      )}
-      {!over && (
-        <ResizeHandle
-          label={t("topics.resizeBeside")}
-          side="left"
-          width={width}
-          min={SIZE["content-drag-min"]}
-          max={max}
-          reset={width}
-          onWidth={(next) => setBesideWidth(Math.min(max, Math.max(SIZE["content-drag-min"], next)))}
-          onReset={() => setBesideWidth(null)}
-        />
-      )}
-    </aside>
-  );
-}
-
-/** At the end of the drawer's bar: beside the graph, to the session's topic; and closing it. */
-function BesideActions({ found }: { found: Found }): ReactNode {
-  const t = useT();
-  const topic = useStore((s) => (s.topicPage.kind === "graph" ? topicOfSession(s.snap, found.session.id) : undefined));
-  const { openTopic, closeBeside } = useStore.getState();
-  return (
-    <>
-      {topic && <IconButton icon={ListTree} label={t("topics.open", { name: topic.name })} onClick={() => openTopic(topic.id, found.session.id)} />}
-      <IconButton icon={X} label={t("topics.closeBeside")} onClick={closeBeside} />
-    </>
   );
 }

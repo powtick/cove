@@ -1,0 +1,282 @@
+{
+  "$description": "The inbox's entries that the sample sessions don't already say themselves (what waits or failed is read from them): ends, a run without a session, a question that was asked in passing. Fields as design/fixtures/inbox.js has them.",
+  "demo": [
+    {
+      "id": "i1",
+      "kind": "pending",
+      "session": "s03",
+      "request": "i1",
+      "card": "question",
+      "waits": false,
+      "preview": "Keep accepting the old signature for another month?",
+      "title": "",
+      "at": "2026-12-05T10:12:00Z",
+      "seen": false
+    },
+    {
+      "id": "i2",
+      "kind": "error",
+      "task": "t1",
+      "request": "t1-r11",
+      "waits": false,
+      "reason": "host_unreachable",
+      "title": "Dependency check",
+      "agent": "claude",
+      "at": "2026-12-05T09:00:00Z",
+      "seen": false
+    },
+    {
+      "id": "i3",
+      "kind": "done",
+      "session": "s04",
+      "request": "i3",
+      "waits": false,
+      "preview": "Paging now uses a cursor, and exporting ten thousand rows no longer times out.",
+      "title": "",
+      "at": "2026-12-05T10:21:00Z",
+      "seen": false
+    },
+    {
+      "id": "i4",
+      "kind": "done",
+      "session": "s11",
+      "request": "i4",
+      "waits": false,
+      "preview": "The toolchain is upgraded, and a build takes 18 seconds less.",
+      "title": "",
+      "at": "2026-12-05T09:50:00Z",
+      "seen": true
+    },
+    {
+      "id": "i5",
+      "kind": "done",
+      "session": "s16",
+      "request": "i5",
+      "waits": false,
+      "title": "",
+      "at": "2026-12-05T08:40:00Z",
+      "seen": true
+    },
+    {
+      "id": "i6",
+      "kind": "done",
+      "task": "t1",
+      "session": "a01",
+      "request": "t1-r12",
+      "waits": false,
+      "preview": "9 minor versions up, every test passes",
+      "title": "Dependency check",
+      "agent": "claude",
+      "at": "2026-12-04T09:07:00Z",
+      "seen": false
+    },
+    {
+      "id": "i7",
+      "kind": "done",
+      "state": "later",
+      "session": "s12",
+      "request": "i7",
+      "waits": false,
+      "preview": "Chapter two is written. The three screenshots are yours to choose.",
+      "title": "",
+      "at": "2026-12-02T15:30:00Z",
+      "seen": true
+    }
+  ],
+  "topics": [
+    {
+      "id": "i1",
+      "kind": "pending",
+      "session": "s03",
+      "request": "i1",
+      "card": "question",
+      "waits": false,
+      "preview": "Keep accepting the old signature for another month?",
+      "title": "",
+      "at": "2026-12-05T10:12:00Z",
+      "seen": false
+    },
+    {
+      "id": "i2",
+      "kind": "error",
+      "task": "t1",
+      "request": "t1-r11",
+      "waits": false,
+      "reason": "host_unreachable",
+      "title": "Dependency check",
+      "agent": "claude",
+      "at": "2026-12-05T09:00:00Z",
+      "seen": false
+    },
+    {
+      "id": "i3",
+      "kind": "done",
+      "session": "s04",
+      "request": "i3",
+      "waits": false,
+      "preview": "Paging now uses a cursor, and exporting ten thousand rows no longer times out.",
+      "title": "",
+      "at": "2026-12-05T10:21:00Z",
+      "seen": false
+    },
+    {
+      "id": "i4",
+      "kind": "done",
+      "session": "s11",
+      "request": "i4",
+      "waits": false,
+      "preview": "The toolchain is upgraded, and a build takes 18 seconds less.",
+      "title": "",
+      "at": "2026-12-05T09:50:00Z",
+      "seen": true
+    },
+    {
+      "id": "i5",
+      "kind": "done",
+      "session": "s16",
+      "request": "i5",
+      "waits": false,
+      "title": "",
+      "at": "2026-12-05T08:40:00Z",
+      "seen": true
+    },
+    {
+      "id": "i6",
+      "kind": "done",
+      "task": "t1",
+      "session": "a01",
+      "request": "t1-r12",
+      "waits": false,
+      "preview": "9 minor versions up, every test passes",
+      "title": "Dependency check",
+      "agent": "claude",
+      "at": "2026-12-04T09:07:00Z",
+      "seen": false
+    },
+    {
+      "id": "i7",
+      "kind": "done",
+      "state": "later",
+      "session": "s12",
+      "request": "i7",
+      "waits": false,
+      "preview": "Chapter two is written. The three screenshots are yours to choose.",
+      "title": "",
+      "at": "2026-12-02T15:30:00Z",
+      "seen": true
+    },
+    {
+      "id": "i8",
+      "kind": "done",
+      "session": "m02",
+      "request": "i8",
+      "waits": false,
+      "preview": "The interface is settled, and both sides are being written.",
+      "title": "",
+      "at": "2026-12-05T10:14:00Z",
+      "seen": false
+    }
+  ],
+  "worst": [
+    {
+      "id": "w1",
+      "kind": "done",
+      "session": "w001",
+      "request": "w1",
+      "waits": false,
+      "preview": "Fixed.",
+      "title": "",
+      "at": "2026-12-05T01:11:00Z",
+      "seen": false
+    },
+    {
+      "id": "w7",
+      "kind": "done",
+      "session": "w007",
+      "request": "w7",
+      "waits": false,
+      "preview": "Fixed.",
+      "title": "",
+      "at": "2026-12-05T07:11:00Z",
+      "seen": false
+    },
+    {
+      "id": "w12",
+      "kind": "done",
+      "session": "w012",
+      "request": "w12",
+      "waits": false,
+      "preview": "After moving the alert routing rules from the old YAML to the new format, three rules match in another order than before. Please look whether to keep the old order, or to take the new one and change the rule numbers written into two dashboards downstream",
+      "title": "",
+      "at": "2026-12-05T02:10:00Z",
+      "seen": true
+    },
+    {
+      "id": "w23",
+      "kind": "done",
+      "session": "w023",
+      "request": "w23",
+      "waits": false,
+      "preview": "Fixed.",
+      "title": "",
+      "at": "2026-12-05T03:15:00Z",
+      "seen": false
+    },
+    {
+      "id": "w30",
+      "kind": "done",
+      "session": "w030",
+      "request": "w30",
+      "waits": false,
+      "preview": "After moving the alert routing rules from the old YAML to the new format, three rules match in another order than before. Please look whether to keep the old order, or to take the new one and change the rule numbers written into two dashboards downstream",
+      "title": "",
+      "at": "2026-12-05T00:10:00Z",
+      "seen": false
+    },
+    {
+      "id": "w36",
+      "kind": "done",
+      "session": "w036",
+      "request": "w36",
+      "waits": false,
+      "preview": "After moving the alert routing rules from the old YAML to the new format, three rules match in another order than before. Please look whether to keep the old order, or to take the new one and change the rule numbers written into two dashboards downstream",
+      "title": "",
+      "at": "2026-12-05T06:10:00Z",
+      "seen": true
+    },
+    {
+      "id": "w44",
+      "kind": "done",
+      "session": "w044",
+      "request": "w44",
+      "waits": false,
+      "preview": "Fixed.",
+      "title": "",
+      "at": "2026-12-05T04:12:00Z",
+      "seen": true
+    },
+    {
+      "id": "w46",
+      "kind": "done",
+      "session": "w046",
+      "request": "w46",
+      "waits": false,
+      "preview": "Fixed.",
+      "title": "",
+      "at": "2026-12-05T06:14:00Z",
+      "seen": false
+    },
+    {
+      "id": "w52",
+      "kind": "done",
+      "session": "w052",
+      "request": "w52",
+      "waits": false,
+      "preview": "Fixed.",
+      "title": "",
+      "at": "2026-12-05T02:14:00Z",
+      "seen": true
+    }
+  ],
+  "empty": []
+}

@@ -1,37 +1,5 @@
 /* Automations (tasks/, modules §2): the list, one automation's page, a run's bars. */
 
-.task-page {
-  --column: var(--spacing-page-list);
-
-  container: task-page / inline-size;
-}
-
-.task-page[data-record] {
-  --column: var(--spacing-page-record);
-}
-
-.task-column {
-  width: 100%;
-  max-width: var(--column);
-}
-
-/* The page's name and everything under it start on one line: the column's, in a narrow page still clear of the window
-   controls, which reach over the rail's edge. */
-.task-head,
-.task-scroll {
-  padding-inline: max(calc(var(--spacing) * 4), calc((100cqw - var(--column)) / 2)) calc(var(--spacing) * 2);
-}
-
-[data-tier="narrow"] .task-head,
-[data-tier="narrow"] .task-scroll {
-  padding-inline: calc(var(--spacing) * 2);
-}
-
-.task-scroll {
-  scrollbar-gutter: stable;
-  padding-block: var(--spacing) calc(var(--spacing) * 6);
-}
-
 /* One grid for every row of every domain, so the columns stand in line down the page. */
 .task-list {
   display: grid;
@@ -155,7 +123,7 @@
 }
 
 /* Too narrow for five columns: when and what on the first line, how it went and its runs under them. */
-@container task-page (max-width: 960px) {
+@container page (max-width: 960px) {
   .task-row {
     row-gap: calc(var(--spacing-tight) / 2);
     padding-block: var(--spacing);
@@ -177,7 +145,7 @@
   }
 }
 
-@container task-page (max-width: 560px) {
+@container page (max-width: 560px) {
   .task-when,
   .task-what {
     grid-column: 1 / -1;
@@ -235,7 +203,7 @@
   pointer-events: auto;
 }
 
-@container task-page (max-width: 560px) {
+@container page (max-width: 560px) {
   .run-row {
     grid-template-columns: max-content minmax(0, 1fr) var(--spacing-act);
   }

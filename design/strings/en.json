@@ -448,6 +448,7 @@
   },
   "nav": {
     "topics": "Topics",
+    "inbox": "Inbox",
     "tasks": "Automations",
     "plugins": "Plugins",
     "settings": "Settings",
@@ -500,6 +501,27 @@
     "fit": "Show all",
     "lead": "Main session of the topic “{name}”"
   },
+  "inbox": {
+    "todo": "Needs Action",
+    "unread": "Unread",
+    "later": "Later",
+    "type": "Type",
+    "allTypes": "All Types",
+    "back": "Move Back",
+    "done": "Done",
+    "undo": "Undo",
+    "approve": "Approval requested: {what}",
+    "approveAny": "Approval requested",
+    "elsewhere": "{n} more in other domains",
+    "none": {
+      "todo": "Nothing needs action",
+      "unread": "Nothing unread",
+      "later": "Nothing put off"
+    },
+    "noneOf": "{none} in {type}",
+    "count": "{n} need action",
+    "toRead": "Something to read"
+  },
   "tasks": {
     "title": "Automations",
     "new": "New Automation",
@@ -542,8 +564,10 @@
     "atOnce": "Up to {n} at once",
     "skips": "Skips while one is running",
     "after": "After a success",
+    "report": "Put the result in the inbox",
     "close": "Close the session",
     "closes": "Closes the session after a success",
+    "quiet": "Keeps the result out of the inbox",
     "name": "Name",
     "untitled": "Untitled",
     "repeat": "Repeat",

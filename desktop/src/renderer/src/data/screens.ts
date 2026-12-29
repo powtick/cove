@@ -6,6 +6,7 @@ import type { CoveSession } from "@cove/backend/ops";
 import { runDetached } from "../../../shared/detached";
 import { APP_VERSION } from "../../../shared/version";
 import { useDevices } from "../devices/store";
+import { showInbox } from "../inbox/store";
 import { firstTopic } from "../panes";
 import { readDomain, readTopic, saveDomain, saveTopic } from "../settings/preferences";
 import { setThisDevices, useSettings } from "../settings/store";
@@ -20,7 +21,7 @@ import { clock } from "./live";
 import { useNoticeCard } from "./notice-open";
 import { useOpsState } from "./ops-state";
 import { usePeers } from "./peers";
-import { applyCloseReconcile, nextDetail, nextDrawer, nextRemovals, nextTopics, noTopics, reconcileClosings, withoutDomain } from "./retain";
+import { applyCloseReconcile, nextDetail, nextDrawer, nextInboxPane, nextRemovals, nextTopics, noTopics, reconcileClosings, withoutDomain } from "./retain";
 import { loadNotifyPrefsOnHub } from "./settings-web";
 import { heldDomains, tasksOf } from "./tasks";
 import { closedMembers, followTopicMembers, useTopicMembers, wantTopicMembers } from "./topic-members";
@@ -107,6 +108,7 @@ function show(hub: HubData, timeZone: string, seen: Set<string>): void {
       ...applyCloseReconcile(closed),
       ...initial,
       ...nextTopics(s, hub, snap, closing, () => firstTopic(snap, readTopic(localStorage), scopeOf(snap.domains, s.scope))),
+      inboxPane: nextInboxPane(s.inboxPane, hub, snap, closing),
       ...(s.module === "topics" && noTopics(hub) ? { module: "sessions" as const } : {}),
       drawer: nextDrawer(s.drawer, hub),
       ...(fallbackDetail === undefined ? {} : { detail: fallbackDetail, readers: s.detail.kind === "session" ? withoutReader(s.readers, s.detail.id) : s.readers }),
@@ -117,6 +119,7 @@ function show(hub: HubData, timeZone: string, seen: Set<string>): void {
   setThisDevices(localDevices(hub));
   useSettings.setState((s) => ({ data: settingsOf(hub, s.data, APP_VERSION) }));
   showTasks(hub);
+  showInbox(hub);
 }
 
 const same = <T>(a: readonly T[], b: readonly T[]) => a.length === b.length && a.every((x, i) => x === b[i]);

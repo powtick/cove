@@ -1,29 +1,47 @@
-import { Blocks, CalendarClock, ListTree, type LucideIcon, MessagesSquare, MonitorSmartphone, Settings } from "lucide-react";
-import type { ReactNode } from "react";
+import { Blocks, CalendarClock, Inbox, ListTree, type LucideIcon, MessagesSquare, MonitorSmartphone, Settings } from "lucide-react";
+import { type ReactNode, useMemo } from "react";
 import { useDevicesInError } from "../devices/model";
 import { useDevices } from "../devices/store";
 import { useT } from "../i18n";
+import { useInbox } from "../inbox/store";
 import { AgentMark } from "../marks/AgentMark";
 import { isShown } from "../panes";
 import { usePluginsNeedAttention } from "../plugins/api";
 import { sidebarOf } from "../room";
 import { needsUpdateEntryDot, useAppUpdate } from "../settings/update";
-import { type Attention, attentionOf, buildTree, conversationsOf, isUsable, RANK, type Session, type SessionNode, type Snapshot, sessionTitle, topicOfSession } from "../shared";
+import {
+  type Attention,
+  attentionOf,
+  buildTree,
+  conversationsOf,
+  domainOfSession,
+  inboxMark,
+  isUsable,
+  RANK,
+  type Session,
+  type SessionNode,
+  type Snapshot,
+  sessionTitle,
+  topicOfSession,
+} from "../shared";
 import { type Module, useStore } from "../store";
 import { useTasks } from "../tasks/store";
 import { Icon } from "../ui/Icon";
 import { useRailGround } from "./lights";
-import { useModuleOn } from "./modules";
+import { useModuleDomains, useModuleOn } from "./modules";
 import { ScopeButton } from "./ScopeButton";
 
 /** How many sessions the folded rail shows as marks before it says “+N”. */
 const MARKS = 4;
+/** The most the inbox's number says. */
+const MANY = 99;
 
 /**
- * The icon rail at the far left (feedback 6, after the ChatGPT app; modules §1): it switches modules: topics, sessions,
- * automations, plugins and devices; the gear at the bottom opens settings, the domain filter sits above it. The current
- * module sits on a rounded `sel` ground. Every dot covers every joined domain, whatever the filter shows: Topics
- * and Sessions carry the most urgent session in a topic and in none (amber waiting on you before red error, the same rule as a folded row); Automations a
+ * The icon rail at the far left (feedback 6, after the ChatGPT app; modules §1): it switches modules: topics, sessions, the
+ * inbox, automations, plugins and devices; the gear at the bottom opens settings, the domain filter sits above it. The current
+ * module sits on a rounded `sel` ground. Every number and dot covers every joined domain, whatever the filter shows: the
+ * inbox how many wait for the user, or that there is something to read. Topics and Sessions carry a dot only for domains
+ * whose hub has no inbox: the most urgent session in a topic and in none (amber waiting on you before red error, the same rule as a folded row); Automations a
  * red dot while one's latest failure has not been looked at; Plugins a red dot while one is signed out or stopped
  * working; Devices a red dot while a domain's devices are in error (modules §4“status”). A domain that cannot be used
  * lights none (its states are not known). With the sidebar folded away and
@@ -41,6 +59,7 @@ export function Rail({ onPick }: { onPick?: () => void }) {
   const { setModule, openSettings } = useStore.getState();
   const tasks = useTasks((s) => s.tasks);
   const topics = useModuleOn("topics");
+  const inbox = useModuleOn("inbox");
   const automations = useModuleOn("automations");
   const plugins = useModuleOn("plugins");
   const pluginStopped = usePluginsNeedAttention();
@@ -52,7 +71,12 @@ export function Rail({ onPick }: { onPick?: () => void }) {
   const settingsDot = needsUpdateEntryDot(useAppUpdate());
   const ground = useRailGround();
   const folded: readonly SessionNode[] = tier === "narrow" || sidebar === "docked" ? [] : module === "topics" ? inTopics : module === "sessions" ? alone : [];
-  const needing = (nodes: readonly SessionNode[]) => ({ state: nodes.length > 0 ? t("nav.needsYou", { n: nodes.length }) : null, dot: nodes[0]?.attention ?? null });
+  // Where a domain has the inbox, that is the one place that says what waits (inbox §2).
+  const told = useModuleDomains("inbox");
+  const needing = (all: readonly SessionNode[]) => {
+    const nodes = told === null ? [] : all.filter(({ session }) => !told.includes(domainOfSession(snap, session.id) ?? ""));
+    return { state: nodes.length > 0 ? t("nav.needsYou", { n: nodes.length }) : null, dot: nodes[0]?.attention ?? null };
+  };
   const go = (to: Module) => {
     if (to === "settings") openSettings();
     else setModule(to);
@@ -66,6 +90,7 @@ export function Rail({ onPick }: { onPick?: () => void }) {
       <div className="flex flex-col items-center gap-tight">
         {topics && <RailButton icon={ListTree} name={t("nav.topics")} {...needing(inTopics)} selected={module === "topics"} onClick={() => go("topics")} />}
         <RailButton icon={MessagesSquare} name={t("nav.sessions")} {...needing(alone)} selected={module === "sessions"} onClick={() => go("sessions")} />
+        {inbox && <InboxButton selected={module === "inbox"} onClick={() => go("inbox")} />}
         {automations && (
           <RailButton icon={CalendarClock} name={t("nav.tasks")} state={failed ? t("nav.taskFailed") : null} dot={failed ? "error" : null} selected={module === "tasks"} onClick={() => go("tasks")} />
         )}
@@ -101,6 +126,16 @@ export function Rail({ onPick }: { onPick?: () => void }) {
       />
     </nav>
   );
+}
+
+/** The inbox, with how many wait for the user in all domains; with none, a green dot while there is something to read. */
+function InboxButton({ selected, onClick }: { selected: boolean; onClick: () => void }) {
+  const t = useT();
+  const entries = useInbox((s) => s.entries);
+  const moves = useInbox((s) => s.moves);
+  const { todo, unread } = useMemo(() => inboxMark(entries, moves), [entries, moves]);
+  const state = todo > 0 ? t("inbox.count", { n: todo }) : unread ? t("inbox.toRead") : null;
+  return <RailButton icon={Inbox} name={t("nav.inbox")} state={state} count={todo} dot={todo === 0 && unread ? "done" : null} selected={selected} onClick={onClick} />;
 }
 
 /** The sessions waiting on you or in error, the most urgent first: the ones in topics, and the others. */
@@ -152,6 +187,7 @@ function RailButton({
   name,
   state = null,
   dot = null,
+  count = 0,
   selected = false,
   onClick,
   children,
@@ -160,6 +196,7 @@ function RailButton({
   name: string;
   state?: string | null;
   dot?: Attention | null;
+  count?: number;
   selected?: boolean;
   onClick: () => void;
   children?: ReactNode;
@@ -175,6 +212,11 @@ function RailButton({
       className={`rail-item no-drag pressable relative flex size-rail-item items-center justify-center rounded-row outline-none focus-visible:inset-ring focus-visible:inset-ring-ring ${selected ? "bg-sel text-text" : "text-text2 hover:bg-fill hover:text-text"}`}
     >
       {icon ? <Icon icon={icon} className="size-rail-icon" /> : children}
+      {count > 0 && (
+        <span className="topic-waits rail-count" aria-hidden="true">
+          {count > MANY ? `${MANY}+` : count}
+        </span>
+      )}
       {dot && <span className="dot rail-dot" data-attention={dot} aria-hidden="true" />}
     </button>
   );

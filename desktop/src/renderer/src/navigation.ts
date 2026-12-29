@@ -1,5 +1,5 @@
 import { activeJump } from "./opening";
-import { type Pane, topicPanes } from "./panes";
+import { besidePane, type Pane } from "./panes";
 import { currentPlatform } from "./platform";
 import { usePluginPages } from "./plugins/store";
 import { hasBeside } from "./room";
@@ -21,6 +21,7 @@ export function canGoBack(s: Store): boolean {
   if (s.module === "tasks") return s.task !== null;
   if (s.module === "plugins") return usePluginPages.getState().page !== null;
   if (s.module === "settings") return s.tier === "narrow" && s.settingsPage === "group";
+  if (s.module === "inbox") return hasBeside(s);
   if (s.tier === "narrow") return s.page === "detail";
   if (hasBeside(s)) return true;
   const jump = activeJump(s);
@@ -66,9 +67,9 @@ function returned(prev: Store, next: Store): Step | undefined {
   }
   if (prev.module === "tasks" && prev.task !== null && next.task === null) return { task: prev.task };
   if (prev.module === "settings" && prev.tier === "narrow" && prev.settingsPage === "group" && next.settingsPage === "nav") return "settings";
-  if (prev.module === "topics" && prev.topicPage === next.topicPage) {
-    const { beside } = topicPanes(prev);
-    if (beside && !topicPanes(next).beside) return { beside };
+  if (prev.topicPage === next.topicPage) {
+    const beside = besidePane(prev);
+    if (beside && !besidePane(next)) return { beside };
   }
   if (prev.tier === "narrow" && prev.page === "detail" && next.page === "list" && prev.detail === next.detail) return "detail";
   const jump = activeJump(prev);
@@ -80,6 +81,7 @@ function changed(prev: Store, next: Store) {
   if (prev.module === "tasks") return prev.task !== next.task;
   if (prev.module === "settings") return prev.settingsPage !== next.settingsPage || prev.settingsGroup !== next.settingsGroup;
   if (prev.module === "topics" && (prev.topicPage !== next.topicPage || prev.topicViews !== next.topicViews)) return true;
+  if (prev.module === "inbox") return prev.inboxPane !== next.inboxPane;
   return prev.page !== next.page || prev.detail !== next.detail || prev.trail !== next.trail;
 }
 

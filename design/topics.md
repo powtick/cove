@@ -72,6 +72,7 @@ Every topic that goes on, as dots and lines: each session with a line to the one
 | A notification of a main session | Its topic |
 | A notification of another session in a topic | Its topic, the drawer on that session |
 | A notification of a session in no topic | The sessions page |
+| The inbox | The inbox: the session opens in its drawer ([inbox.md §4](inbox.md#4-desktop)) |
 | The session list, search, a mail's sender, an automation's run | The sessions page, that session alone |
 
 On iPhone and iPad see §8.
@@ -86,4 +87,4 @@ The same topics and the same actions, laid out for one session at a time: no dra
 - **One step back is the main session.** Any other session of a topic lies over the main one, whichever way it was opened: from the tree, or from a notification. From the session list, a search, a mail or an automation's run it is alone, and back leads where it was opened.
 - **Making one** (§4) is a sheet, half the screen or all of it, the focus in the name, “Create” at the top right. “New” has the domain (while several have topics), “Choose Environment” and the new session page's box without its text; “Existing” is the list with its search field. A refusal is said right under the name. From a conversation it is “Make a Topic” in the title's menu.
 - **Replace Main Session** (§5) is the new session page, pushed, its message written already; also at the bottom of a closed main session, beside “Resume Session”. Rename and Dissolve are system alerts, and so is an error of any of these.
-- **iPad with its sidebar**: a segmented control at the sidebar's top, “Topics” and “Sessions” (not there while no hub has topics), instead of the first two tabs; a notification turns it to the side its session is on. The card of the topic on screen is filled `sel`, “New Topic” floats at the bottom right as “New Session” does. A session opens in the main area, in place of the one before, and the tree comes down from its button as a popover, at least `topic-tree` wide.
+- **iPad with its sidebar**: a segmented control at the sidebar's top, “Topics”, “Sessions” and “Inbox” (each only while some hub has it; none while there is only one), instead of the first three tabs; a notification turns it to the side its session is on. The card of the topic on screen is filled `sel`, “New Topic” floats at the bottom right as “New Session” does. A session opens in the main area, in place of the one before, and the tree comes down from its button as a popover, at least `topic-tree` wide.

@@ -48,6 +48,10 @@ export function nextTopics(state: Pick<State, "topicPage" | "topicViews">, hub: 
   return { topicPage: next.kind === page.kind && next.kind === "none" ? page : next, topicViews: withoutPanes(state.topicViews, (id) => closed.has(id) || !stillThere(hub, snap, id)) };
 }
 
+/** The inbox's drawer after this snapshot: empty once its session was closed or is gone. */
+export const nextInboxPane = (pane: State["inboxPane"], hub: HubData, snap: Snapshot, closed: ReadonlySet<string>): State["inboxPane"] =>
+  pane && (closed.has(pane.id) || !stillThere(hub, snap, pane.id)) ? null : pane;
+
 /** No joined domain has topics (their hubs are older, or have the module off): the App opens on the sessions. */
 export const noTopics = (hub: HubData): boolean => hub.order.length > 0 && hub.order.every((id) => hub.domains[id]?.hello !== undefined && !hub.domains[id]?.hello?.modules.includes("topics"));
 
@@ -109,7 +113,7 @@ export function applyCloseReconcile(closed: CloseReconcile): Partial<Pick<State,
 }
 
 /** A revoked hub can be paired again. None of its old view, panels, or jump targets should reappear. */
-export function withoutDomain(state: Pick<State, "readers" | "receipts" | "expanded" | "trail" | "retraced" | "backTo" | "closing" | "topicViews">, hubId: string) {
+export function withoutDomain(state: Pick<State, "readers" | "receipts" | "expanded" | "trail" | "retraced" | "backTo" | "closing" | "topicViews" | "inboxPane">, hubId: string) {
   const prefix = scoped(hubId, "");
   const keep = <T>(items: Record<string, T>) =>
     Object.fromEntries(Object.entries(items).filter(([key]) => !key.startsWith(prefix) && !["n:", "g:", "b:", "s:", "t:"].some((p) => key.startsWith(p + prefix))));
@@ -120,6 +124,7 @@ export function withoutDomain(state: Pick<State, "readers" | "receipts" | "expan
     expanded: keep(state.expanded),
     closing: keep(state.closing),
     topicViews: keep(state.topicViews),
+    inboxPane: state.inboxPane?.id.startsWith(prefix) ? null : state.inboxPane,
     trail: state.trail.filter(keptJump),
     retraced: state.retraced && keptJump(state.retraced) ? state.retraced : null,
     backTo: state.backTo?.id.startsWith(prefix) ? null : state.backTo,

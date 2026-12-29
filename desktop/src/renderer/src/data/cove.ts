@@ -12,6 +12,7 @@ import {
   callTimeoutMs,
   type Device,
   type Domain,
+  type InboxEntry,
   OPS,
   type OpName,
   type OpParams,
@@ -70,10 +71,11 @@ export type ChangedParams =
   | { readonly topic: "plugins"; readonly cursor: Cursor; readonly upserts?: readonly Plugin[]; readonly removes?: readonly string[] }
   | { readonly topic: "tasks"; readonly cursor: Cursor; readonly upserts?: readonly CoveTask[]; readonly removes?: readonly string[] }
   | { readonly topic: "session_topics"; readonly cursor: Cursor; readonly upserts?: readonly SessionTopic[]; readonly removes?: readonly string[] }
+  | { readonly topic: "inbox"; readonly cursor: Cursor; readonly upserts?: readonly InboxEntry[]; readonly removes?: readonly string[] }
   | { readonly topic: "domain"; readonly cursor: Cursor; readonly value: Domain }
   | { readonly topic: "device_resources"; readonly cursor: Cursor; readonly value: Readonly<Record<string, Resources>> }
   | {
-      readonly topic: Exclude<Topic, "sessions" | "devices" | "worktrees" | "services" | "tasks" | "plugins" | "session_topics" | "domain" | "device_resources">;
+      readonly topic: Exclude<Topic, "sessions" | "devices" | "worktrees" | "services" | "tasks" | "plugins" | "session_topics" | "inbox" | "domain" | "device_resources">;
       readonly cursor: Cursor;
       readonly key?: string;
     };

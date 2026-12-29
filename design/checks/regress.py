@@ -28,6 +28,7 @@ import navigation
 import agent_name
 import task_form
 import task_page
+import inbox
 import topics
 import windows_paths
 import desktop_commands
@@ -214,7 +215,7 @@ FAKE_ELECTRON = """window.cove = {
 };"""
 
 
-# Feedback 4's card: its box against the input box's, every amber thing on the page that is not a status dot, and the card's type.
+# Feedback 4's card: its box against the input box's, every amber thing on the page that is not a status dot or the number on the inbox, and the card's type.
 CARD_LOOK = """(() => {
   const area = document.querySelector('.bottom-area');
   const card = area.querySelector('.ask-card');
@@ -222,7 +223,7 @@ CARD_LOOK = """(() => {
   const a = card.getBoundingClientRect(), b = box.getBoundingClientRect();
   const probe = document.createElement('i'); probe.style.color = 'var(--color-wait)'; document.body.append(probe);
   const wait = getComputedStyle(probe).color; probe.remove();
-  const amber = [...document.querySelectorAll('body *')].filter((el) => !el.closest('.dot')).filter((el) => {
+  const amber = [...document.querySelectorAll('body *')].filter((el) => !el.closest('.dot, .rail-count')).filter((el) => {
     const cs = getComputedStyle(el);
     const parts = [cs, getComputedStyle(el, '::before'), getComputedStyle(el, '::after')];
     return parts.some((p) => p.backgroundColor === wait || (parseFloat(p.borderLeftWidth) > 0 && p.borderLeftColor === wait) || p.boxShadow.includes(wait));
@@ -1751,28 +1752,28 @@ async def desktop(browser, base: str) -> None:
     after = await pg.evaluate(f"{st}.detail")
     names = [x["title"] for x in home["items"]]
     ok(
-        "D38 the icon rail is 52 wide at the far left: topics, sessions, automations, plugins, devices, and at the bottom the domain filter (the one menu) and settings (a gear); 36 square, icons 18, tooltips only names; the current module filled sel; the sidebar follows with sessions / settings' three groups, settings having no “Back”, and the automations take the whole area with every domain's six; the selected session unchanged after switching back",
+        "D38 the icon rail is 52 wide at the far left: topics, sessions, the inbox, automations, plugins, devices, and at the bottom the domain filter (the one menu) and settings (a gear); 36 square, icons 18, tooltips only names; the current module filled sel; the sidebar follows with sessions / settings' three groups, settings having no “Back”, and the automations take the whole area with every domain's six; the selected session unchanged after switching back",
         home["rail"] == {"left": 0, "width": 52}
         and home["menus"] == 1
-        and names == ["话题", "会话", "自动化", "插件", "设备", "设置"]
+        and names == ["话题", "会话", "收件箱", "自动化", "插件", "设备", "设置"]
         and all(x["w"] == x["h"] == 36 for x in home["items"])
-        and [x["icon"] for x in home["items"]] == [18] * 6
-        and [x["current"] for x in home["items"]] == [None, "page", None, None, None, None]
+        and [x["icon"] for x in home["items"]] == [18] * 7
+        and [x["current"] for x in home["items"]] == [None, "page", None, None, None, None, None]
         and home["items"][1]["bg"] == sel and home["items"][0]["bg"] == "rgba(0, 0, 0, 0)"
         and home["sidebar"] == ["会话"] and session_side["tree"]
         and "搜索" in session_side["buttons"] and "新会话" in session_side["buttons"]
         and not any(b in session_side["buttons"] for b in ("自动化", "设置"))
-        and tasks_rail["sidebar"] == [] and [x["current"] for x in tasks_rail["items"]] == [None, None, "page", None, None, None] and task_rows == 6 and task_main == "自动化"
-        and settings_rail["sidebar"] == ["设置"] and [x["current"] for x in settings_rail["items"]] == [None, None, None, None, None, "page"] and [g.split("\n")[-1] for g in groups] == ["通用", "通知", "关于"] and backs == 0
+        and tasks_rail["sidebar"] == [] and [x["current"] for x in tasks_rail["items"]] == [None, None, None, "page", None, None, None] and task_rows == 6 and task_main == "自动化"
+        and settings_rail["sidebar"] == ["设置"] and [x["current"] for x in settings_rail["items"]] == [None, None, None, None, None, None, "page"] and [g.split("\n")[-1] for g in groups] == ["通用", "通知", "关于"] and backs == 0
         and after == before,
         (home, session_side, tasks_rail["sidebar"], task_rows, task_main, settings_rail["sidebar"], groups, backs, before, after),
     )
 
     # D40 collapsing the sidebar (button or ⌘\): only the icon rail remains, and under the hairline in the sessions module are the marks of sessions needing action or errored, at most 4, more writing “+N”; clicking a mark opens that session
     await fresh()
-    urgent = int(re.search(r"(\d+) 个会话", (await pg.evaluate(RAIL))["items"][1]["label"]).group(1))
     await pg.get_by_role("button", name="收起侧栏").click()
     await settled(pg)
+    urgent = int(re.search(r"(\d+) 个会话", await pg.locator("nav[aria-label=模块] section").get_attribute("aria-label")).group(1))
     folded = await pg.evaluate(RAIL)
     title_left = await pg.evaluate("Math.round(document.querySelector('main header button, main header [role=button], main header h1, main header span:not([aria-hidden])').getBoundingClientRect().left)")
     toggle_right = await pg.evaluate("Math.round(document.querySelector('[aria-label=\"展开侧栏\"]').getBoundingClientRect().right)")
@@ -1878,7 +1879,7 @@ async def desktop(browser, base: str) -> None:
     await settled(pg)
     look = await pg.evaluate(CARD_LOOK)
     ok(
-        "D35 the card is one box of its own above the composer: same width, 8 apart, corner radius 16, a thin border; nothing outside status dots is amber; text in the card is no larger than 13, the first row 12",
+        "D35 the card is one box of its own above the composer: same width, 8 apart, corner radius 16, a thin border; nothing outside status dots and the inbox's number is amber; text in the card is no larger than 13, the first row 12",
         look["above"] and look["gap"] == 8 and look["sameWidth"] and look["radius"] == "16px" and look["shadow"] and look["amber"] == [] and look["biggest"] <= 13 and look["head"] == 12,
         look,
     )
@@ -2132,10 +2133,10 @@ async def desktop(browser, base: str) -> None:
     await fresh("")
     edges["sessions"] = await pg.evaluate(rail_edge)
     modules = pg.locator('nav[aria-label="模块"] .rail-item')
-    await modules.nth(1).click()
+    await modules.nth(3).click()
     await settled(pg)
     edges["tasks"] = await pg.evaluate(rail_edge)
-    await modules.nth(2).click()
+    await modules.nth(5).click()
     await settled(pg)
     edges["devices"] = await pg.evaluate(rail_edge)
     await modules.last.click()
@@ -2977,8 +2978,8 @@ async def check_d66(browser, base):
 
 
 async def check_d39(browser, base):
-    # D39 the icon rail's dots (every joined domain): sessions take the most urgent (needs-action amber before error red, nothing if neither); scheduled tasks show a red dot when the latest run failed and hasn't been seen, gone once opened
-    pg = await open_desktop(browser, base)
+    # D39 the icon rail's dots (every joined domain) while no hub has the inbox, which else says what waits (D270): sessions take the most urgent (needs-action amber before error red, nothing if neither); scheduled tasks show a red dot when the latest run failed and hasn't been seen, gone once opened
+    pg = await open_desktop(browser, base, "without=inbox")
     st = ST
     # The rail from the top: topics, sessions, automations.
     dot = lambda i: pg.evaluate(f"({RAIL}).items[{i}].dot")  # noqa: E731
@@ -3008,7 +3009,7 @@ async def check_d39(browser, base):
         await pg.keyboard.press("Escape")
         await settled(pg)
     ok(
-        "D39 the sessions dot (every domain): amber when a session needs action; no dot when all running (a terminal asking or in error only marks its own row); red when one errored; amber again when another needs action. Automations: one in any domain whose latest failure is unseen gets a red dot, staying while 实验室's 夜间基准测试 is still unseen after 工坊's 每周集成测试 is seen, gone once both are and not relit by seeing another",
+        "D39 the sessions dot (every domain) on hubs without the inbox: amber when a session needs action; no dot when all running (a terminal asking or in error only marks its own row); red when one errored; amber again when another needs action. Automations: one in any domain whose latest failure is unseen gets a red dot, staying while 实验室's 夜间基准测试 is still unseen after 工坊's 每周集成测试 is seen, gone once both are and not relit by seeing another",
         marked and (first, calm, terminal_error, failed, asking) == ("needs_you", None, None, "error", "needs_you") and tasks_dot == ["error", "error", None, None],
         (marked, first, calm, terminal_error, failed, asking, tasks_dot),
     )
@@ -3170,6 +3171,7 @@ CASES = collect_cases(
     devices.CASES,
     domain_filter.CASES,
     topics.CASES,
+    inbox.CASES,
 )
 
 

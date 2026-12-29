@@ -246,22 +246,25 @@ async def sessions(browser, base):
         assert [await pill(p, x).count() for x in ("设备", "模型", "权限")] == [1, 1, 1]
         close = p.get_by_role("switch", name="关闭会话")
         await close.click()
+        report = p.get_by_role("switch", name="结果放进收件箱")
+        assert await report.get_attribute("aria-checked") == "true", "a run that went well comes into the inbox unless it is told not to"
+        await report.click()
         # Enter is a new line: nothing is sent from here.
         await text.press("End")
         await text.press("Enter")
         assert await text.input_value() == "核对操作字号\n" and await p.locator(BOX).count() == 1
         await p.get_by_role("button", name="创建", exact=True).click()
         await still(p)
-        saved = await p.evaluate(f"(({{ same, closes, full, parallel }}) => ({{ same, closes, full, parallel }}))({TASKS}.tasks.at(-1))")
-        assert saved == {"same": True, "closes": True, "full": "skip", "parallel": 1}, saved
+        saved = await p.evaluate(f"(({{ same, closes, quiet, full, parallel }}) => ({{ same, closes, quiet, full, parallel }}))({TASKS}.tasks.at(-1))")
+        assert saved == {"same": True, "closes": True, "quiet": True, "full": "skip", "parallel": 1}, saved
         await p.get_by_role("button", name="核对操作字号").click()
         await still(p)
         page = await p.locator("main").inner_text()
-        assert all(said in page for said in ("上一次运行未结束时跳过", "同一个会话", "成功后关闭会话")), page
+        assert all(said in page for said in ("上一次运行未结束时跳过", "同一个会话", "成功后关闭会话", "结果不放进收件箱")), page
         await p.get_by_role("button", name="执行").click()
         await still(p)
         await pick(p, "agent", "终端")
-        assert await offered(session) == ["每次新会话"] and await close.count() == 0
+        assert await offered(session) == ["每次新会话"] and await close.count() == 0 and await report.count() == 1
         await p.get_by_role("button", name="保存", exact=True).click()
         await still(p)
         saved = await p.evaluate(f"(({{ same, closes }}) => [same, closes])({TASKS}.tasks.at(-1))")

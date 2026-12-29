@@ -25,7 +25,7 @@ export function initial(): Pick<State, "host" | "width" | "theme" | "lang" | "ma
     dataset: pick("data", ["demo", "topics", "worst", "empty"], "demo"),
     first: q.get("first") === "1",
     connection: pick("conn", ["sample", "machine", "hub", "restart"], "sample"),
-    module: pick("module", ["sessions", "topics", "tasks", "plugins", "devices", "settings"], "sessions"),
+    module: pick("module", ["sessions", "topics", "inbox", "tasks", "plugins", "devices", "settings"], "sessions"),
   };
 }
 
@@ -46,6 +46,7 @@ export function liveState(lang: Lang): Fresh {
     detail: { kind: "empty" },
     topicPage: { kind: "none" },
     topicViews: {},
+    inboxPane: null,
     page: "list",
     listOffset: 0,
     renaming: null,
@@ -135,6 +136,7 @@ export function freshState(dataset: Dataset, lang: Lang, connection: ConnectionS
     detail: top ? { kind: "session", id: top.id, face: "chat" } : { kind: "empty" },
     topicPage: firstTopic(snap, null, null),
     topicViews: {},
+    inboxPane: null,
     page: "list",
     listOffset: 0,
     renaming: null,

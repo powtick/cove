@@ -23,6 +23,7 @@ const NOTHING_OPEN = {
   },
   topicPage: { kind: "topic", id: "t" },
   topicViews: { t: { face: "chat", beside: { id: "b", face: "chat" } }, graph: { face: "chat", beside: { id: "b", face: "chat" } } },
+  inboxPane: { id: "b", face: "chat" },
   sidebarCalled: false,
   besideWidth: null,
   besideFocus: false,
@@ -110,6 +111,16 @@ describe("two sessions side by side", () => {
     const small = beside(820);
     expect(besideRoom(small)).toEqual({ width: 400, max: 768, over: true });
     expect(roomFor(small, "m")).toBe(768);
+  });
+
+  test("the inbox has no sidebar to make room, and shares the window with its drawer", () => {
+    const inbox = beside(1440, { module: "inbox" });
+    expect(sidebarOf(inbox)).toBe("docked");
+    expect(sessionRoom(inbox)).toBe(1388);
+    expect(besideRoom(inbox)).toEqual({ width: 694, max: 988, over: false });
+    expect(roomFor(inbox, "b")).toBe(694);
+    expect(docksIn(inbox)).toBe(false);
+    expect(besideRoom(beside(840, { module: "inbox" })).over).toBe(true);
   });
 
   test("next to another session a right panel never docks: it would be a third column", () => {

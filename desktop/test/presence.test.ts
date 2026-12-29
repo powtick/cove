@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { PRESENCE_REPORT_INTERVAL_MS as PRESENCE_REPORT_MS } from "@cove/backend/ops";
 import { memoryBackend } from "../src/renderer/src/data/cache";
 import { startHubData } from "../src/renderer/src/data/hub";
-import { lookingAt, PresenceReporter } from "../src/renderer/src/data/presence";
+import { lookingAt, PresenceReporter, watchedSessions } from "../src/renderer/src/data/presence";
 import { scoped } from "../src/renderer/src/data/view";
 import { domainInfo, HUB_ID, MockBridge, MockWire, StepClock } from "./data-wire";
 
@@ -35,7 +35,7 @@ describe("presence (push.md “By presence”, api.md §3.8)", () => {
 
   test("a hub with push off is not told", async () => {
     const h = await setup(["automations", "backup"]);
-    h.reporter.view(scoped(HUB_ID, SESSION));
+    h.reporter.view([scoped(HUB_ID, SESSION)]);
     h.reporter.idle({ idle_ms: Infinity, input: false });
     await h.wire.settle();
     expect(h.reports()).toEqual([]);
@@ -43,11 +43,11 @@ describe("presence (push.md “By presence”, api.md §3.8)", () => {
 
   test("the session looked at goes at once, to its own domain, and only when it changes", async () => {
     const h = await setup();
-    h.reporter.view(scoped(HUB_ID, SESSION));
-    h.reporter.view(scoped(HUB_ID, SESSION));
+    h.reporter.view([scoped(HUB_ID, SESSION)]);
+    h.reporter.view([scoped(HUB_ID, SESSION)]);
     await h.wire.settle();
-    h.reporter.view(scoped("hub-other", "s1"));
-    h.reporter.view(null);
+    h.reporter.view([scoped("hub-other", "s1")]);
+    h.reporter.view([]);
     await h.wire.settle();
     expect(h.reports()).toEqual([
       { active: true, foreground_session: null },
@@ -56,9 +56,17 @@ describe("presence (push.md “By presence”, api.md §3.8)", () => {
     ]);
   });
 
+  test("with several sessions on screen all go, the one the keyboard works on first; a hub with only the inbox asks too", async () => {
+    const h = await setup(["inbox"]);
+    const other = "0190a8f0-0000-7000-8000-000000000205";
+    h.reporter.view([scoped(HUB_ID, SESSION), scoped("hub-other", "s1"), scoped(HUB_ID, other)]);
+    await h.wire.settle();
+    expect(h.reports().at(-1)).toEqual({ active: true, foreground_session: SESSION, foreground_sessions: [SESSION, other] });
+  });
+
   test("going away and coming back go at once; away, no session is being looked at", async () => {
     const h = await setup();
-    h.reporter.view(scoped(HUB_ID, SESSION));
+    h.reporter.view([scoped(HUB_ID, SESSION)]);
     h.reporter.idle({ idle_ms: Infinity, input: false });
     h.reporter.idle({ idle_ms: Infinity, input: false });
     await h.wire.settle();
@@ -106,7 +114,17 @@ describe("presence (push.md “By presence”, api.md §3.8)", () => {
 describe("what the person is looking at", () => {
   const topic = { id: "h·t", domain: "h", name: "Topic", main: "h·s1", open: 2, closed: 0, version: 1 };
   const snap = { now: "", time_zone: "UTC", domains: [], machines: [], worktrees: [], sessions: [], archived: [], topics: [topic] };
-  const on = { module: "sessions", tier: "wide", page: "list", detail: { kind: "session", id: "h·s1", face: "chat" }, snap, topicPage: { kind: "none" }, topicViews: {}, besideFocus: false } as const;
+  const on = {
+    module: "sessions",
+    tier: "wide",
+    page: "list",
+    detail: { kind: "session", id: "h·s1", face: "chat" },
+    snap,
+    topicPage: { kind: "none" },
+    topicViews: {},
+    inboxPane: null,
+    besideFocus: false,
+  } as const;
   const here = { focused: true, idle_ms: 0 };
 
   test("the session on screen in the focused window, while the person is at the computer", () => {
@@ -120,6 +138,16 @@ describe("what the person is looking at", () => {
     expect(lookingAt(topics, here, "h·s1")).toBe(true);
     expect(lookingAt(topics, here, "h·s2")).toBe(true);
     expect(lookingAt({ ...topics, topicViews: {} }, here, "h·s2")).toBe(false);
+  });
+
+  test("the session in the inbox's drawer, and first of all the one the keyboard works on", () => {
+    const inbox = { ...on, module: "inbox", inboxPane: { id: "h·s2", face: "chat" } } as const;
+    expect(lookingAt(inbox, here, "h·s2")).toBe(true);
+    expect(lookingAt(inbox, here, "h·s1")).toBe(false);
+    const topics = { ...on, module: "topics", topicPage: { kind: "topic", id: topic.id }, topicViews: { [topic.id]: { face: "chat", beside: { id: "h·s2", face: "chat" } } } } as const;
+    expect(watchedSessions(topics, here)).toEqual(["h·s1", "h·s2"]);
+    expect(watchedSessions({ ...topics, besideFocus: true }, here)).toEqual(["h·s2", "h·s1"]);
+    expect(watchedSessions(topics, { focused: false, idle_ms: 0 })).toEqual([]);
   });
 
   test("nothing when the window is not focused, the person is away, or the session is not on screen", () => {

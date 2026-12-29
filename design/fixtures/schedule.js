@@ -62,6 +62,7 @@ import { checkoutTarget, freshTarget, inProject, isMain, mainTarget, projectOf, 
  * @property {"queue" | "skip"} full  whether a time that comes while that many go on waits or is left out
  * @property {boolean} closes  whether a session it opened is closed once its run succeeded
  * @property {boolean} same  whether all its runs go on in one session
+ * @property {boolean} [quiet]  a run that went well stays out of the inbox and rings nobody
  * @property {Run[]} runs  the latest, newest first
  * @property {number} queued  how many wait for an earlier one
  * @property {boolean} [failed]  its latest failure has not been looked at
@@ -334,6 +335,14 @@ export function nearTime(iso, nowIso, timeZone, t) {
   if (near) return t(`tasks.near.${near}`, { time });
   if (Math.abs(days) < 7) return t("tasks.near.weekday", { weekday: t(`tasks.day.${z.wd}`), time });
   return t("tasks.short.once", { month: t(`tasks.month.${z.mo}`), day: z.d, time });
+}
+
+/** The same for something that happened: today only the time. @param {string} iso @param {string} nowIso @param {string} timeZone @param {Translate} t */
+export function pastTime(iso, nowIso, timeZone, t) {
+  const at = zoned(Date.parse(iso), timeZone);
+  const time = `${pad(at.h)}:${pad(at.mi)}`;
+  const near = nearTime(iso, nowIso, timeZone, t);
+  return near === t("tasks.near.today", { time }) ? time : near;
 }
 
 // ---------------------------------------------------------------------------------------------

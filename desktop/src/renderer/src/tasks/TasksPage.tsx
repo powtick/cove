@@ -1,13 +1,13 @@
-import { Menu, Pause, Plus } from "lucide-react";
-import { type ReactNode, useMemo } from "react";
+import { Pause, Plus } from "lucide-react";
+import { useMemo } from "react";
 import { holdKey } from "../data/tasks-web";
 import { OpsBanner } from "../detail/OpsBanner";
 import { useT } from "../i18n";
 import { useDomainsOn } from "../nav/modules";
+import { PageHead } from "../nav/PageHead";
 import type { Task } from "../shared";
 import { useStore } from "../store";
 import { Button } from "../ui/Form";
-import { IconButton } from "../ui/IconButton";
 import { Examples } from "./Examples";
 import { askHold, Held, useHeld } from "./Held";
 import { openEditor, useTasks } from "./store";
@@ -38,10 +38,10 @@ function TaskList() {
   const only = domains.length === 1 ? first : undefined;
   const none = groups.every((g) => g.tasks.length === 0);
   return (
-    <main aria-label={t("tasks.title")} className="task-page flex h-full min-w-0 flex-1 flex-col bg-canvas">
+    <main aria-label={t("tasks.title")} className="page flex h-full min-w-0 flex-1 flex-col bg-canvas">
       <PageHead title={t("tasks.title")}>{only && <DomainActions domain={only.id} empty={none} primary />}</PageHead>
-      <div className="task-scroll min-h-0 flex-1 overflow-y-auto">
-        <div className="task-column">
+      <div className="page-scroll min-h-0 flex-1 overflow-y-auto">
+        <div className="page-column">
           {none && first ? (
             <Examples domain={domains.find((d) => d.id === current)?.id ?? first.id} />
           ) : (
@@ -62,21 +62,6 @@ function TaskList() {
         </div>
       </div>
     </main>
-  );
-}
-
-/** The page's name on the column's own edge, clear of the window controls, and what is done from here. */
-function PageHead({ title, children }: { title: string; children: ReactNode }) {
-  const t = useT();
-  const narrow = useStore((s) => s.tier === "narrow");
-  return (
-    <header className="task-head drag flex h-bar shrink-0 items-center gap-1">
-      {narrow && <IconButton icon={Menu} label={t("nav.openRail")} onClick={() => useStore.getState().setRailOpen(true)} />}
-      <div className="task-column flex min-w-0 items-center gap-1">
-        <h1 className="m-0 min-w-0 flex-1 truncate px-1 text-title text-text">{title}</h1>
-        {children}
-      </div>
-    </header>
   );
 }
 

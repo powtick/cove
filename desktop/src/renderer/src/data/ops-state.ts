@@ -17,6 +17,8 @@ export interface UnknownOp {
 
 /** The error of a change to a topic: it shows on the topics page, wherever the change was made. */
 export const TOPICS_OPS = "topics";
+/** The error of a mark on an inbox entry: it shows on the inbox page. */
+export const INBOX_OPS = "inbox";
 
 export interface PendingOpenTarget {
   readonly id: string;

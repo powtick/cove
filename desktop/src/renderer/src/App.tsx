@@ -7,6 +7,7 @@ import { DevPanel } from "./dev/DevPanel";
 import { DevicesMain } from "./devices/DevicesPage";
 import { openJoinDomain } from "./devices/store";
 import { useT } from "./i18n";
+import { InboxPage } from "./inbox/InboxPage";
 import { useGlobalKeys } from "./keys";
 import { Rail } from "./nav/Rail";
 import { FirstLaunch } from "./onboard/FirstLaunch";
@@ -35,12 +36,13 @@ const showPanel = !inElectron && new URLSearchParams(location.search).get("panel
  * the main area. Wide: the sidebar docked, or folded away so only the rail is left; medium: the rail,
  * the sidebar called over the main area; narrow (only in a browser): one page at a time, the rail
  * called over it from the button at the top left. Two topics' sessions side by side need room: a sidebar that
- * leaves too little gives way while they are (room.ts). The automations, the devices and the plugins have no
+ * leaves too little gives way while they are (room.ts). The inbox, the automations, the devices and the plugins have no
  * sidebar: their page starts right of the rail.
  */
 function MainPage() {
   const module = useStore((s) => s.module);
   if (module === "topics") return <TopicsPage />;
+  if (module === "inbox") return <InboxPage />;
   if (module === "settings") return <SettingsMain />;
   if (module === "tasks") return <TasksPage />;
   if (module === "plugins") return <PluginsMain />;
