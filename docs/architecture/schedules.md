@@ -76,3 +76,5 @@ Reasons (`TASK_RUN_REASONS`): `hub_offline`, `still_running`, `hub_restarted`, `
 - **Operations** (`_cove/task/*`): list, get, create, update, delete, duplicate, pause, resume, run, cancel_run, runs, preview, mark_seen, item by item in [api.md](api.md#37-scheduled-tasks-_covetask).
 - **Command line**: `cove task …`. Agents in sessions can also create and change tasks, with no extra restriction at the product layer, as with the other operations in [Between agents](agent-comms.md).
 - **Code location**, `hub/schedules/`: `rule.ts` (times), `admission.ts` (what may start, since when the hub is awake) and `outcome.ts` (how a run ended) are pure; `service.ts` starts and follows runs; `launch.ts` turns a task into the calls; `closing.ts` closes sessions afterwards; `ops.ts` answers the operations.
+
+A message run can join an existing turn. On recovery the scheduler also resolves the delivered item to its turn, and a recalled message stops its run.

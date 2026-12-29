@@ -7,12 +7,25 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { type Action, composeInputText, type HeldHook, type HookReply, type InputContext, inputMatchText, type Observation, type Step, type TextInputRequest } from "@agent-bridge/adapter";
+import {
+  type Action,
+  composeInputText,
+  type HeldHook,
+  type HookReply,
+  type InputContext,
+  inputMatchText,
+  type Observation,
+  queueTextMatches,
+  recalledDraft,
+  type Step,
+  type TextInputRequest,
+} from "@agent-bridge/adapter";
 import { World } from "@agent-bridge/conformance";
 import type { Answer, AttachmentParams, Interaction, Question, Turn } from "@agent-bridge/protocol";
 import type { ScreenSnapshot, StatusReport } from "@agent-bridge/term";
 
 import { claudeCode, HOLD_BUDGET_MS, holdBudgetMs, input, inputPieces, parseScreen, recordedMatchText, reply, TESTED_VERSIONS } from "../src/index.js";
+import { composer, wrappedChinese } from "./recall.js";
 
 const screen = (name: string): ScreenSnapshot => JSON.parse(readFileSync(join(import.meta.dir, "screens", `${name}.json`), "utf8")) as ScreenSnapshot;
 /** A recorded screen with one line changed. */
@@ -828,7 +841,7 @@ describe("in the bridge", () => {
     await world.bridge.onLocalInput(session);
     await world.settle();
     const receipt = (await phone.call("session/prompt", { session, input_id: "in-1", parts: [{ type: "text", text: "from the phone" }] })) as { state: string };
-    expect(receipt.state).toBe("sending");
+    expect(receipt.state).toBe("queued");
     expect(world.typed(session)).not.toContain("from the phone");
     await world.advance(2_000);
     expect(world.typed(session)).toContain("from the phone");
@@ -860,7 +873,7 @@ describe("in the bridge", () => {
     expect([settled.state, settled.resolution?.by.route]).toEqual(["resolved", "terminal"]);
   });
 
-  test("keys never wait forever: a local user who keeps typing makes the input give up with local_input", async () => {
+  test("local typing keeps a prompt queued until the composer becomes free", async () => {
     const world = new World({ adapters: [claudeCode] });
     const session = await world.open({ id: "00000000-0000-7000-8000-000000000002", agent: "claude-code", agent_version: "2.1.322", terminal: { writable: true, cols: 100, rows: 30, screen: true } });
     await world.output(session, "\x1b]7501;state=idle:app=claude-code\x07");
@@ -874,8 +887,112 @@ describe("in the bridge", () => {
       await world.advance(1_000);
     }
     expect(world.typed(session)).not.toContain("never typed");
-    expect(phone.snapshot(session).inputs).toMatchObject([{ id: "in-1", state: "failed", retryable: true, error: { name: "local_input" } }]);
-    expect(phone.snapshot(session).session.queue_paused?.input_id).toBe("in-1");
-    expect(world.diagnostics()).toContain("step_aborted");
+    expect(phone.snapshot(session).inputs).toMatchObject([{ id: "in-1", state: "queued" }]);
+    expect(phone.snapshot(session).session.queue_paused).toBeUndefined();
+    await world.advance(2000);
+    expect(world.typed(session)).toContain("never typed");
   });
+});
+
+// Sanitized composer rows from the live 100-column Chinese queue recording.
+test("a wrapped Chinese preview still belongs to the submitted input", () => {
+  const lines = [
+    "❯ 先别急着合并，把刚才说的三处都改完以后再跑一遍完整的检查，然后把结果写进报告里，最后告诉我有没有",
+    "  失败的项目，如果有就把日志的最后几行贴出来，不用解释原因，也不用再做别的事情，只要回复收到两个字",
+    "  就可以了。",
+    "  ⎿  Queued · ctrl+x ctrl+s to send now",
+    "",
+    "● Imagining… (12s · ↓ 107 tokens)",
+    "",
+    "────────────────────────────────────────────────────────────────────────────────────────────────────",
+    "❯ Press up to edit queued messages",
+    "────────────────────────────────────────────────────────────────────────────────────────────────────",
+    "  ⏸ manual mode on · esc to interrupt",
+  ];
+  const state = parseScreen({ lines, cols: 100, rows: lines.length, cursor: { row: lines.length - 2, col: 2 } });
+  expect(
+    queueTextMatches(
+      state.queue!.rows[0]!,
+      "先别急着合并，把刚才说的三处都改完以后再跑一遍完整的检查，然后把结果写进报告里，最后告诉我有没有失败的项目，如果有就把日志的最后几行贴出来，不用解释原因，也不用再做别的事情，只要回复收到两个字就可以了。",
+    ),
+  ).toBe(true);
+});
+
+// 2.1.357 leaves a blank line between two elided previews.
+test("folded queue rows retain each visible prefix and its elision", () => {
+  const lines = [
+    "❯ MSG16: remember nothing, just keep this text.",
+    "  - MSG16 item 1: keep this exact text, it is number 1",
+    "  - MSG16 item 2: keep this exact text, it is number 2",
+    "  … +13 lines",
+    "",
+    "❯ MSG60: remember nothing, just keep this text.",
+    "  - MSG60 item 1: keep this exact text, it is number 1",
+    "  - MSG60 item 2: keep this exact text, it is number 2",
+    "  … +57 lines",
+    "  ⎿  Queued · ctrl+x ctrl+s to send now",
+    "",
+    "● Doodling… (36s · ↓ 107 tokens)",
+    "  ⎿  Tip: Use /btw to ask a side question without interrupting Claude",
+    "",
+    "────────────────────────────────────────────────────────────────────────────────────────────────────",
+    "❯ Press up to edit queued messages",
+    "────────────────────────────────────────────────────────────────────────────────────────────────────",
+  ];
+  const state = parseScreen({ lines, cols: 100, rows: lines.length, cursor: { row: 15, col: 2 } });
+  expect(state.queue?.rows).toHaveLength(2);
+  for (const [i, n] of [16, 60].entries()) {
+    const full = `MSG${n}: remember nothing, just keep this text.` + Array.from({ length: n - 1 }, (_, k) => `\n- MSG${n} item ${k + 1}: keep this exact text, it is number ${k + 1}`).join("");
+    expect(queueTextMatches(state.queue!.rows[i]!, full)).toBe(true);
+  }
+});
+
+test("a composer scrolled beyond the first line clears only its matching visible slice", () => {
+  const lines = ["  - line 58", "  - line 59", "────────────────────────────────────────────────────────────────────────────────────────────────────", "  ⏸ manual mode on · esc to interrupt"];
+  const snapshot = { lines, cols: 100, rows: lines.length, cursor: { row: lines.length - 3, col: 56 } };
+  const draft = obs(snapshot);
+  const full = "- line 57\n- line 58\n- line 59";
+  expect(recalledDraft([full], {}).step(draft).type).toBe("do");
+  expect(recalledDraft(["wrong"], {}).step(draft).type).toBe("abort");
+});
+
+test("one wrapped Chinese line clears all three recorded rows before recall succeeds", () => {
+  const rows = wrappedChinese;
+  const edit = recalledDraft([rows.join("")], { edit: "up" });
+  expect(acts(edit.step(obs(composer([]))))).toEqual(["keys:up"]);
+  for (let n = rows.length; n > 0; n--) {
+    const draft = composer(rows.slice(0, n));
+    expect(acts(edit.step(obs(draft, { screen_changed: true })))).toEqual(["keys:ctrl+u"]);
+    expect(edit.step(obs(draft)).type).toBe("wait");
+  }
+  expect(edit.step(obs(composer([])))).toEqual({ type: "done" });
+});
+
+// Claude Code 2.1.357, coord-recall at 55.25s. The fold starts and ends mid-word.
+test("a folded group needs both recorded fragments in order throughout clearing", () => {
+  const message = (n: number) => [
+    `MSG${n}: remember nothing, just keep this text.`,
+    ...Array.from({ length: n - 1 }, (_, k) => `- MSG${n} item ${k + 1}: keep this exact text, it is number ${k + 1}`),
+  ];
+  const first = message(16);
+  const last = message(200);
+  const texts = [first.join("\n"), last.join("\n")];
+  const left = "- MSG16 item 9: keep this exac";
+  const right = "ep this exact text, it is";
+  const fold = "[...Truncated text #3 +198 lines...]";
+  const rows = [...first.slice(0, 9), left + fold + right, "number 191", ...last.slice(192)];
+  const draft = obs(composer(rows));
+  const edit = recalledDraft(texts, {});
+  expect(edit.step(draft).type).toBe("do");
+  expect(edit.step(obs(composer([`${left}${fold}foreign text`]))).type).toBe("wait");
+  expect(edit.step(obs(composer(rows.slice(0, -2)))).type).toBe("do");
+  expect(edit.step(obs(composer(first.slice(0, 3)))).type).toBe("do");
+  expect(edit.step(obs(composer([])))).toEqual({ type: "done" });
+
+  for (const changed of [`foreign${fold}${right}`, `${left}${fold}foreign`, `${last[199]}${fold}${first[0]}`, `${fold}${right}`, `${left}${fold}`, `${left}…${right}`]) {
+    expect(recalledDraft(texts, {}).step(obs(composer([changed]))).type).toBe("abort");
+  }
+  // The same literal characters in a different terminal carry no folding evidence.
+  const raw = { ready: true, empty: false, text: rows.join("\n") };
+  expect(recalledDraft(texts, {}).step(obs(undefined, { screen_state: { input: raw } })).type).toBe("abort");
 });

@@ -39,8 +39,6 @@ export const abpParams: Readonly<Record<AbpMethod, JsonObject>> = {
   "session/background_stop": { ...live, task: "fixture-shell" },
   "input/cancel": { ...live, input_id: ids.request },
   "input/resume": live,
-  "input/update": { ...live, input_id: ids.request, parts, expected_rev: 1 },
-  "input/move": { ...live, input_id: ids.request },
   "input/send_now": { ...live, input_id: ids.request },
   "session/rewind": { ...live, preview: true, to: "fixture-turn" },
   "session/fork": { ...live, preview: true },

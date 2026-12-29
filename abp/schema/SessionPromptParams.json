@@ -24,7 +24,8 @@
       "type": "string",
       "enum": [
         "queue",
-        "reject"
+        "reject",
+        "steer"
       ]
     },
     "expected_run": {

@@ -199,8 +199,13 @@ After a restart the product opens its sessions again with the same ids. It knows
 
 When the terminal still has queued input or a stored startup warning, the bridge starts a fresh `startup_timeout_ms` wait if the adapter requires a prompt. While the screen shows a dialog or a startup blocker, the wait continues even if the agent reports `activity: "working"`. Once the screen is clear of both, a ready prompt, `activity: "working"` or an active step machine rules out a startup wait and clears any warning. A queued fork waiting for the agent to become free and a step machine answering a startup dialog both leave the wait in place. The bridge checks activity after decoding the whole record because a dialog's system turn can briefly report `working` as it opens or closes. The queue stays paused until resumed.
 
-- Queued inputs are sent after `input/resume` as what they were: a prompt from its stored parts, a command or an action from the `queued` record stored with it ([adapter.md](adapter.md#raw-records)). An action the session no longer offers fails with `action_unavailable`.
+- At each decoder upgrade, read the complete previous epoch in pages of at most `history_page` events, including on cold opens and forks. Retain only the latest open inputs and session facts between pages. A prompt held by the bridge may have no raw write yet. Only a complete stream can confirm what still needs delivery. Carry these inputs and any applicable queue pause into the new epoch before decoding the raw journal.
+- Reattachment preserves native rows without typing them. On exit only queued native rows return to the bridge. A promoted input becomes `unknown` and stays eligible for a late transcript match. After process exit, `input/resume` sends bridge-held inputs as what they were: a prompt from its stored parts, a command or an action from the `queued` record stored with it ([adapter.md](adapter.md#raw-records)). An action the session no longer offers fails with `action_unavailable`.
 - A cursor that could not be stored has the file read again from the one that was; records stored already are skipped by where they start ([adapter.md](adapter.md#reading)).
+
+A submitted write retains its ordinary deadline until the screen or an agent record acknowledges it. Hold following prompts and steers until that evidence arrives. Only a terminal input or the first screen after reattachment can introduce a new local queue row. Otherwise reconcile unmatched previews with outstanding writes in order. Retire unmatched local previews once the agent is idle and the queue is empty.
+
+During a native edit the bridge rechecks every targeted input before each step. A delivery or a local edit invalidates the operation before a recovered history entry can be cleared or submitted.
 
 ### Recording while the store cannot be read
 
@@ -316,8 +321,6 @@ What ABP gives is a classification: every method a client may call has exactly o
 | `session/agent_message` | `prompt` |
 | `input/cancel` | `prompt` |
 | `input/resume` | `prompt` |
-| `input/update` | `prompt` |
-| `input/move` | `prompt` |
 | `input/send_now` | `prompt` |
 | `interaction/respond` | `answer` |
 | `interaction/approve_edited` | `answer` |

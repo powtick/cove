@@ -82,7 +82,10 @@ test("a paired paste is unwrapped in both the hook and the transcript", () => {
 test.each(["steer-while-working", "steer-with-image"])("%s framed without surrounding newlines is taken on enqueue and confirmed by the queued command", (scenario) => {
   const decoder = terminalDecoder();
   const records = raw(scenario);
-  const { input_id } = recordObject(records.find((r) => r.label === "steer")!);
+  // The image recording submits a prompt. Only the transcript demonstrates absorption, not the promotion chord.
+  const write = records.find((r) => r.channel === "input" && (r.label === "steer" || (r.label === "prompt" && recordObject(r).input_id === "steer-image")));
+  if (!write) throw new Error("Missing recorded input");
+  const { input_id } = recordObject(write);
   const enqueue = records.findIndex((r) => recordObject(r).operation === "enqueue");
   // The recorded image marker replaces the staged path in the write.
   const text = recordObject(records[enqueue]!).content;
@@ -94,7 +97,9 @@ test.each(["steer-while-working", "steer-with-image"])("%s framed without surrou
     if (r.channel !== "hook" && r.channel !== "transcript") return decoder.decode(r);
     return decoder.decode({ ...r, data: { text: rawRecordText(r)!.replace(plain, pasted) } });
   });
-  expect(outputs[enqueue]!.taken).toEqual([input_id]);
+  const observed = records.slice(0, enqueue).some((r) => r.label === "delivery" && recordObject(r).input_id === input_id && recordObject(r).action === "native");
+  if (observed) expect(outputs[enqueue]!.taken ?? []).toEqual([]);
+  else expect(outputs[enqueue]!.taken).toEqual([input_id]);
   const attachment = records.findIndex((r) => r.channel === "transcript" && rawRecordText(r)?.includes('"type":"queued_command"'));
   expect(outputs[attachment]!.events).toMatchObject([{ type: "item_added", item: { body: { type: "user_message", origin: "client", input_id, delivery: "steer", text }, fallback: text } }]);
 });
@@ -1250,4 +1255,20 @@ test("pending or failed Claude task edits do not mutate the next successful list
   call("e", "TodoWrite", { todos: [] }, {});
   call("f", "TaskUpdate", { taskId: "2", status: "completed" }, {});
   expect(decode(records).session.todos).toMatchObject({ item: "e", entries: [] });
+});
+
+// A promotion during text output can start a queued user turn without a Stop hook.
+test("a queued prompt closes the preceding text turn even without an interruption record", () => {
+  const transcript = raw("queue").filter((r) => r.channel === "transcript");
+  const queued = transcript.find((r) => recordObject(r).promptSource === "queued")!;
+  const before = transcript.slice(0, transcript.indexOf(queued));
+  const user = before.find((r) => recordObject(r).type === "user")!;
+  const text = before.filter((r) => recordObject(r).type === "assistant").at(-1)!;
+  const records = [user, text, ...before.filter((r) => recordObject(r).type === "queue-operation")];
+  expect(decode(records).turns[0]?.status).toBe("running");
+  const { turns, items } = decode([...records, queued]);
+  expect(turns).toHaveLength(2);
+  expect(turns[0]?.status).toBe("unknown");
+  expect(turns[1]?.status).toBe("running");
+  expect(items.at(-1)?.body).toMatchObject({ type: "user_message", delivery: "queued" });
 });

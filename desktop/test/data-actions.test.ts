@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { COVE_EXT } from "@cove/backend/ops";
 import { MOCK_DEFAULTS } from "@cove/mock-hub";
 import { memoryBackend } from "../src/renderer/src/data/cache";
 import { SessionFeed } from "../src/renderer/src/data/feed";
@@ -25,6 +26,7 @@ import {
 } from "../src/renderer/src/data/session-actions";
 import { timelineOf } from "../src/renderer/src/data/timeline";
 import { scoped } from "../src/renderer/src/data/view";
+import { attached, drafts, restoreInputs, selectOnMount } from "../src/renderer/src/detail/drafts";
 import { domainInfo, HUB_ID, MockBridge, MockWire, StepClock } from "./data-wire";
 
 const S = {
@@ -109,7 +111,9 @@ describe("D2b session write actions", () => {
     expect(q1.state).toBe("queued");
     expect(h.view()?.pendingInputs.map((i) => i.id)).toContain(q1.input_id);
 
-    await h.run(cancelPendingInput(h.runtime, key, q1.input_id));
+    const qNext = await h.run(sendPrompt(h.runtime, key, [{ type: "text", text: "next" }], { whenBusy: "queue", ids: h.ids }));
+    expect(h.view()?.caps.recallAll).toBe(true);
+    expect(await h.run(cancelPendingInput(h.runtime, key, qNext.input_id, true))).toMatchObject([{ id: q1.input_id }, { id: qNext.input_id }]);
     expect(h.view()?.pendingInputs.some((i) => i.id === q1.input_id)).toBe(false);
 
     const steerReceipt = await h.run(steerPrompt(h.runtime, key, [{ type: "text", text: "change direction" }], { ids: h.ids }));
@@ -136,7 +140,8 @@ describe("D2b session write actions", () => {
     const workingRec = h.wire.hub.state.sessions.get(S.working);
     if (!workingRec) throw new Error("missing working session");
     workingRec.session = { ...workingRec.session, state: { ...workingRec.session.state, activity: "working" } };
-    await h.run(interruptSession(h.runtime, key, { ids: h.ids }));
+    const held = await h.run(sendPrompt(h.runtime, key, [{ type: "text", text: "return this" }], { whenBusy: "queue", ids: h.ids }));
+    expect(await h.run(interruptSession(h.runtime, key, { ids: h.ids }))).toMatchObject([{ id: held.input_id, state: "cancelled", returned: true }]);
     expect(h.runtime.store.getState().domains[HUB_ID]?.data.sessions[S.working]?.summary.state.activity).toBe("idle");
   });
 
@@ -263,4 +268,24 @@ describe("D2b session write actions", () => {
     const status = await h.run(getRequestStatus(h.runtime, HUB_ID, "req-settled"));
     expect(status).toEqual({ state: "done", op: "_cove/session/resume", result: { ok: true } });
   });
+});
+
+test("interrupt returns authenticated letters and uploaded parts before the existing draft", () => {
+  const key = scoped(HUB_ID, "restore");
+  drafts.set(key, "draft");
+  const row = { kind: "prompt" as const, state: "cancelled" as const, rev: 2, created_at: "2026-12-29T00:00:00Z", updated_at: "2026-12-29T00:00:00Z" };
+  restoreInputs(key, [
+    { ...row, id: "first", parts: [{ type: "text", text: '<cove from="s">one</cove>' }], ext: { [COVE_EXT]: { from: { kind: "agent", session: "s" } } } },
+    {
+      ...row,
+      id: "second",
+      parts: [
+        { type: "text", text: "two" },
+        { type: "image", ref: "r", mime: "image/png" },
+      ],
+    },
+  ]);
+  expect(drafts.get(key)).toBe("one\ntwo\ndraft");
+  expect(selectOnMount.get(key)).toBe(7);
+  expect(attached.get(key)?.[0]?.part).toEqual({ type: "image", ref: "r", mime: "image/png" });
 });

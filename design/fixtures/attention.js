@@ -30,6 +30,7 @@ export const UI_AGENTS = /** @type {const} */ (["claude", "codex", "agy", "shell
  * @property {string} repo
  * @property {string} branch
  * @property {Agent} agent
+ * @property {{recall:string,interrupt:string}} [nativeQueue] sample session.queue@1 parameters
  * @property {string} title
  * @property {Phase} phase       asking = waiting for an answer or a permission; failed = the session itself errored
  * @property {string} since      ISO time the current phase began (for stopped: when the last turn ended)

@@ -522,14 +522,11 @@
       "id": "c60b0d70-d381-468a-8868-7400356b6be9",
       "confidence": "confirmed"
     },
-    "queue_paused": {
-      "reason": "interrupted"
-    },
     "resumable": true
   },
   "cursor": {
     "epoch": 1,
-    "seq": 34
+    "seq": 33
   },
   "turns": [
     {
@@ -573,7 +570,7 @@
       },
       "source": {
         "decoder": "agy/terminal",
-        "decoder_version": "1.1.7",
+        "decoder_version": "1.1.8",
         "channel": "transcript",
         "records": [
           10
@@ -598,7 +595,7 @@
       },
       "source": {
         "decoder": "agy/terminal",
-        "decoder_version": "1.1.7",
+        "decoder_version": "1.1.8",
         "channel": "transcript",
         "records": [
           15
@@ -633,7 +630,7 @@
       },
       "source": {
         "decoder": "agy/terminal",
-        "decoder_version": "1.1.7",
+        "decoder_version": "1.1.8",
         "channel": "transcript",
         "records": [
           15,
@@ -674,7 +671,7 @@
       },
       "source": {
         "decoder": "agy/terminal",
-        "decoder_version": "1.1.7",
+        "decoder_version": "1.1.8",
         "channel": "transcript",
         "records": [
           21,

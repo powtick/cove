@@ -18,7 +18,7 @@ import {
 } from "@agent-bridge/protocol";
 
 /** Version of the echo decoder, stamped into item sources. */
-export const DECODER_VERSION = "2.1.2";
+export const DECODER_VERSION = "2.1.3";
 
 /** Settings echo reports at session start. */
 export const ECHO_CONFIG: ConfigOption[] = [
@@ -146,7 +146,7 @@ export function echoDecoder(name: string): Decoder {
         `u${record.seq}`,
         running.id,
         { kind: "user" },
-        { type: "user_message", text: prompt, delivery: "steer", origin: matched ? "client" : "terminal", ...(matched ? { input_id: matched.input_id } : {}), ...attached },
+        { type: "user_message", text: prompt, delivery: "steer", origin: matched && !matched.terminal ? "client" : "terminal", ...(matched ? { input_id: matched.input_id } : {}), ...attached },
         prompt,
         matched?.ext ? { ext: matched.ext } : {},
       );
@@ -161,7 +161,7 @@ export function echoDecoder(name: string): Decoder {
       `u${record.seq}`,
       turn.id,
       { kind: "user" },
-      { type: "user_message", text: prompt, delivery: "prompt", origin: matched ? "client" : "terminal", ...(matched ? { input_id: matched.input_id } : {}), ...attached },
+      { type: "user_message", text: prompt, delivery: "prompt", origin: matched && !matched.terminal ? "client" : "terminal", ...(matched ? { input_id: matched.input_id } : {}), ...attached },
       prompt,
       matched?.ext ? { ext: matched.ext } : {},
     );

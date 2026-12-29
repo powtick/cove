@@ -60,11 +60,23 @@ export const ScreenStateSchema = z
   .object({
     reattached: z.literal(true).optional().describe("The bridge saw this dialog on the first screen of a reattached terminal."),
     dialog: DialogSchema.optional(),
+    queue: z
+      .object({
+        rows: z.array(z.string()),
+        steering: z.array(z.string()).optional(),
+        edit: z.string().optional(),
+        promote: z.array(z.string()).optional(),
+        submit: z.string().optional(),
+      })
+      .optional()
+      .describe("Native queued rows, pending steers and shortcuts as shown by the terminal."),
     input: z
       .object({
         ready: z.boolean().describe("The input box takes text."),
         empty: z.boolean().optional().describe("Nothing typed (placeholder text does not count)."),
         text: z.string().optional().describe("What is typed."),
+        clipped: z.literal(true).optional().describe("Only a contiguous slice of the scrolled draft is visible."),
+        fragments: z.array(z.string()).min(2).optional().describe("Visible text on either side of each fold in the draft, in screen order, without the fold markers."),
         suggestion: z.string().optional().describe("A next prompt the agent suggests, shown in the empty box but not typed (dim text that is not a placeholder)."),
       })
       .optional(),

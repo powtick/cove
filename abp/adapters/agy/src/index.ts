@@ -18,8 +18,8 @@
  * model and the effort by restarting), commands, actions, rewinds, forks
  * (`/fork` in a process resumed on the original) and exits.
  */
-import { ABP_SESSION_ENV, defineAgent, pathWithin, terminalReferences } from "@agent-bridge/adapter";
-import { ok } from "@agent-bridge/protocol";
+import { ABP_SESSION_ENV, defineAgent, pathWithin, terminalReferences, underHome } from "@agent-bridge/adapter";
+import { isJsonObject, ok, parseJson } from "@agent-bridge/protocol";
 
 import { agyDecoder } from "./decoder.js";
 import { brainDir, commands, conversationOfPath, history } from "./history.js";
@@ -39,6 +39,13 @@ export { forkedFrom, parseScreen, rewindView, screen } from "./screen.js";
 export const TESTED_VERSIONS = ["1.5.21", "1.5.30", "1.5.31", "1.5.32", "1.6.0"];
 
 export const agy = defineAgent({
+  settings: {
+    path: (home) => underHome(home, ".gemini/antigravity-cli/settings.json"),
+    facts(contents) {
+      const parsed = parseJson(contents);
+      return { agy_submit: parsed.ok && isJsonObject(parsed.value) && parsed.value.queuedMessages === "send-immediately" ? "steer" : "queue" };
+    },
+  },
   id: AGENT_ID,
   name: "agy",
   manifest: { supported: { min: "1.5.0", below: "2.0.0" }, tested: TESTED_VERSIONS },
@@ -65,8 +72,7 @@ export const agy = defineAgent({
     "session.todos@1": { requires: ["transcript"], when: [{ fact: "todo_tool", in: ["seen"] }] },
     // Typed into the agent.
     "session.prompt@1": { requires: ["terminal.write", "input:prompt"] },
-    // The bridge's queue: a turn's end is known from the Stop hook (an interrupted one from OSC 7501).
-    "session.queue@1": { requires: ["terminal.write", "hook:Stop", "input:prompt"] },
+    "session.queue@1": { params: { recall: "all", joins: "next_turn", interrupt: "return" }, requires: ["terminal.write", "hook:Stop", "input:prompt"] },
     "session.queue_edit@1": { requires: ["terminal.write", "hook:Stop", "input:prompt"] },
     // Alt+M sends the text into the running turn; the agent reads it after the step it is on.
     "session.steering@1": { requires: ["terminal.write", "input:steer"], params: { joins: "tool_boundary" } },

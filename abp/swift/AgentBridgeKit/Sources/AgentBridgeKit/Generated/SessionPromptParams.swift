@@ -69,5 +69,6 @@ public struct SessionPromptParams: Codable, Hashable, Sendable {
     public enum WhenBusy: String, Codable, Hashable, Sendable, CaseIterable {
         case queue
         case reject
+        case steer
     }
 }

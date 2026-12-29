@@ -121,3 +121,15 @@ The agy recorder waits for background results in the parent transcript and the f
 ### Acceptance rule
 
 Adding an agent changes only `adapters/<agent>/` and `fixtures/<agent>/`, plus new capability cards in `spec/capabilities/` if the agent brings a capability no card describes yet (and the lockfile update `bun install` makes). If an agent needs a change anywhere else (the bridge, the contract, another package), the contract is missing something: stop and raise it separately, with the agent's notes as evidence.
+
+Echo can exercise a native queue by declaring recall scope in the queue card. Its test terminal shows one `queued: ` line per input and uses Tab to enqueue.
+
+Claude Code queues on Enter. Its send-now chord is read from the queue footer. Up recalls the whole batch.
+
+Codex uses Tab for a follow-up and Enter to steer. The edit key restores the most recent follow-up.
+
+agy selects Enter or Alt+M from its queue preference. A single recorded message can deliver a batch of follow-ups.
+
+Use the fixture generator with explicit scenarios to refresh the keystrokes expected from a changed input strategy.
+
+Decoder upgrades preserve the open inputs in the new epoch so a live terminal can deliver them under their original IDs. Terminal queue observations carry a local origin through delivery. A matching ledger ID alone does not imply that a client typed the message.

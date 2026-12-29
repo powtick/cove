@@ -1,7 +1,9 @@
-import type { InputPart } from "@agent-bridge/protocol";
+import { type InputPart, inputText, type PendingInput } from "@agent-bridge/protocol";
+import { letterText } from "@cove/backend/ops";
+import { create } from "zustand";
 import type { UploadedFile } from "../../../shared/bridge";
 import type { Attachment } from "../conversation";
-import { scoped } from "../data/view";
+import { scoped, unscoped } from "../data/view";
 import type { Agent, Target } from "../shared";
 
 // What is being written but not sent yet: kept per session (and per domain for the new-session page) while
@@ -73,6 +75,7 @@ export function putBack(key: string, text: string, files: Picked[] = []) {
 /** Drops what is being written in a domain (its cache was dropped: signed out for good, or left), new session too. */
 export function dropDrafts(hubId: string) {
   const prefix = scoped(hubId, "");
+  useRestoredDraft.setState((s) => Object.fromEntries(Object.entries(s).filter(([key]) => !key.startsWith(prefix))), true);
   for (const key of [...drafts.keys()]) if (key.startsWith(prefix)) drafts.delete(key);
   for (const key of [...keptPlaces.keys()]) if (key.startsWith(prefix)) keptPlaces.delete(key);
   for (const [key, files] of [...attached]) {
@@ -82,4 +85,41 @@ export function dropDrafts(hubId: string) {
   }
   for (const key of draftSelections.keys()) if (key.startsWith(prefix)) draftSelections.delete(key);
   for (const key of [...selectOnMount.keys()]) if (key.startsWith(prefix)) selectOnMount.delete(key);
+}
+
+export const useRestoredDraft = create<Record<string, number>>(() => ({}));
+
+/** Only the device that received the command result restores a draft, including keyboard interrupts. */
+export function restoreInputs(key: string, rows: readonly PendingInput[]) {
+  if (!rows.length) return;
+  const text = rows
+    .map((input) => letterText(inputText(input.parts), input.ext))
+    .filter(Boolean)
+    .join("\n");
+  putBack(
+    key,
+    text,
+    rows.flatMap((input) => recalledFiles(key, input)),
+  );
+  useRestoredDraft.setState((s) => ({ [key]: (s[key] ?? 0) + 1 }));
+}
+
+function recalledFiles(key: string, input: PendingInput): Picked[] {
+  const hubId = unscoped(key)?.hub;
+  return input.parts.flatMap((part): Picked[] =>
+    hubId && (part.type === "image" || part.type === "attachment")
+      ? [
+          {
+            name: part.name ?? part.ref,
+            size: 0,
+            image: part.type === "image" || part.mime?.startsWith("image/") === true,
+            asFile: part.type === "attachment",
+            ...(part.mime ? { mime: part.mime } : {}),
+            ref: part.ref,
+            hubId,
+            part,
+          },
+        ]
+      : [],
+  );
 }

@@ -35,10 +35,18 @@
       "type": "boolean"
     },
     "position": {
-      "description": "Place in the bridge's queue, from 1; only while `queued`.",
+      "description": "Place in the combined queue, from 1; only while `queued`.",
       "type": "integer",
       "minimum": 1,
       "maximum": 9007199254740991
+    },
+    "native": {
+      "description": "The agent owns this input. Never type it again while the process lives.",
+      "type": "boolean"
+    },
+    "returned": {
+      "description": "An interrupt returned this cancelled input to the composer.",
+      "type": "boolean"
     },
     "item": {
       "description": "The user message it became, once delivered.",
@@ -71,7 +79,7 @@
       "description": "RFC 3339 UTC timestamp ending in `Z`, at most millisecond precision."
     },
     "ext": {
-      "description": "Extension data of the request that sent it, verbatim; `input/update` keeps it.",
+      "description": "Extension data of the request that sent it, verbatim.",
       "$ref": "Ext.json"
     }
   },

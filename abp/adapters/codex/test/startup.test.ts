@@ -167,7 +167,7 @@ test("reattaching to a working agent with a queued prompt skips the startup wait
   const { next, snapshot, status } = await recover();
   expect(status()?.awaiting_prompt).toBeUndefined();
   expect(snapshot().session.state.activity).toBe("working");
-  expect(snapshot().session.queue_paused).toEqual({ reason: "restarted" });
+  expect(snapshot().session.queue_paused).toBeUndefined();
   await next.advance(timeout * 2);
   expect(snapshot().session.state.startup_blocked).toBeUndefined();
   expect(snapshot().inputs).toMatchObject([{ id: "first", state: "queued" }]);
@@ -191,7 +191,7 @@ test("reattaching restarts an unexplained startup wait until the agent reports w
   await next.output(session, "\x1b]7501;state=idle:app=codex\x1b\\");
   await next.advance(timeout);
   expect(snapshot().session.state.startup_blocked).toBeUndefined();
-  expect(next.typed(session)).toBe("");
+  expect(next.typed(session)).toBe("first prompt\r");
 });
 
 test("an unknown startup screen holds every prompt even if a status report says idle", async () => {

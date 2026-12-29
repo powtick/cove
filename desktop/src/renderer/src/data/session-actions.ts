@@ -152,9 +152,10 @@ export async function runSlashCommand(runtime: HubDataRuntime, sessionKey: strin
 }
 
 /** `input/cancel`: withdraws a queued or unknown pending input (or hub offline input). */
-export async function cancelPendingInput(runtime: HubDataRuntime, sessionKey: string, inputId: string): Promise<void> {
+export async function cancelPendingInput(runtime: HubDataRuntime, sessionKey: string, inputId: string, all = false) {
   const { id, link } = readyLinkFor(runtime, sessionKey);
-  await link.command({ method: "input/cancel", params: { session: id, input_id: inputId } });
+  const raw = await link.command({ method: "input/cancel", params: { session: id, input_id: inputId, ...(all && { all: true }) } });
+  return expectSchema(METHODS["input/cancel"].result, raw, "input/cancel").returned;
 }
 
 /** `input/resume`: resumes the queue, without replaying any input of unknown delivery. */
@@ -170,10 +171,11 @@ export async function sendPendingInputNow(runtime: HubDataRuntime, sessionKey: s
 }
 
 /** `session/interrupt`: stops the running turn (only `turn`, when given). */
-export async function interruptSession(runtime: HubDataRuntime, sessionKey: string, options: { ids?: IdGenerator; turn?: string } = {}): Promise<void> {
+export async function interruptSession(runtime: HubDataRuntime, sessionKey: string, options: { ids?: IdGenerator; turn?: string } = {}) {
   const { id, link } = readyLinkFor(runtime, sessionKey);
   const turn = options.turn === undefined ? {} : { turn: options.turn };
-  await link.command({ method: "session/interrupt", params: { session: id, ...turn, idempotency_key: (options.ids ?? DEFAULT_IDS).next() } });
+  const raw = await link.command({ method: "session/interrupt", params: { session: id, ...turn, idempotency_key: (options.ids ?? DEFAULT_IDS).next() } });
+  return expectSchema(METHODS["session/interrupt"].result, raw, "session/interrupt").returned;
 }
 
 /** `session/set_config`: updates a session configuration option (model, effort, mode, etc.). */

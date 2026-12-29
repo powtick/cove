@@ -153,7 +153,7 @@ Each client method also has exactly one category (see [Method categories](#metho
 | `session/agent_message` | `session.agent_message@1` | `prompt` | [input.md](input.md#sub-agent-messages-and-background-stops) |
 | `session/background_stop` | `session.background_stop@1` | `interrupt` | [input.md](input.md#sub-agent-messages-and-background-stops) |
 | `input/cancel`, `input/resume` | `session.queue@1` | `prompt` | [input.md](input.md) |
-| `input/update`, `input/move`, `input/send_now` | `session.queue_edit@1` | `prompt` | [input.md](input.md) |
+| `input/send_now` | `session.queue_edit@1` | `prompt` | [input.md](input.md) |
 | `session/rewind` | `session.rewind@1` | `configure` | [input.md](input.md) |
 | `session/set_config` | `session.config@1` | `configure` | [input.md](input.md) |
 | `session/command` | `session.commands@1` | `configure` | [input.md](input.md) |
@@ -196,7 +196,7 @@ ABP does not authorize anyone. It does not know who is behind a connection, it n
 | Category | Meaning | Methods |
 | --- | --- | --- |
 | `read` | Read only: lists, subscriptions, history, originals, watching the terminal | `initialize`, `ping`, `sessions/list`, `sessions/watch`, `hosts/list`, `session/subscribe` (also with `terminal: true`), `session/unsubscribe`, `session/history`, `session/turn`, `item/content`, `terminal/attach`, `terminal/detach` |
-| `prompt` | Send input or edit the queue | `session/prompt`, `session/steer`, `session/agent_message`, `input/cancel`, `input/resume`, `input/update`, `input/move`, `input/send_now` |
+| `prompt` | Send input or edit the queue | `session/prompt`, `session/steer`, `session/agent_message`, `input/cancel`, `input/resume`, `input/send_now` |
 | `answer` | Answer interactions | `interaction/respond`, `interaction/approve_edited`, `interaction/release` |
 | `interrupt` | Interrupt a turn or stop background work | `session/interrupt`, `session/background_stop` |
 | `configure` | Change the session: settings, metadata, rewind, commands, agent actions | `session/set_config`, `session/set_meta`, `session/rewind`, `session/command`, `session/action` |

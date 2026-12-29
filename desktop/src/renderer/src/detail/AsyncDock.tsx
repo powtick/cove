@@ -39,7 +39,7 @@ export function AsyncDock({ session, questions, hasBlockingCard, canCompose, wor
         itemId={replyTarget.itemId}
         preview={replyTarget.text}
         working={working}
-        canSteer={caps?.steer === true}
+        canSteer={caps?.steer === true && !caps.queueJoinsTurn}
         canQueue={caps?.queue !== false}
       />
     );
@@ -52,7 +52,16 @@ export function AsyncDock({ session, questions, hasBlockingCard, canCompose, wor
 
   if (!active?.questions?.length) return null;
 
-  return <AsyncQuestionCard session={session} itemId={active.itemId} questions={active.questions} working={working} canSteer={caps?.steer === true} canQueue={caps?.queue !== false} />;
+  return (
+    <AsyncQuestionCard
+      session={session}
+      itemId={active.itemId}
+      questions={active.questions}
+      working={working}
+      canSteer={caps?.steer === true && !caps.queueJoinsTurn}
+      canQueue={caps?.queue !== false}
+    />
+  );
 }
 
 function AsyncReplyCard({ session, itemId, preview, working, canSteer, canQueue }: { session: Session; itemId: string; preview: string; working: boolean; canSteer: boolean; canQueue: boolean }) {

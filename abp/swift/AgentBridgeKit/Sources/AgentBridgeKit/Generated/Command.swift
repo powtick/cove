@@ -49,10 +49,6 @@ public enum Command: Codable, Hashable, Sendable {
     case inputCancel(InputCancelParams)
     /// Resumes the paused queue, or retries the failed prompt named by `retry` (`session.queue@1`).
     case inputResume(InputResumeParams)
-    /// Rewrites a queued input (`session.queue_edit@1`).
-    case inputUpdate(InputUpdateParams)
-    /// Moves a queued input (`session.queue_edit@1`).
-    case inputMove(InputMoveParams)
     /// Sends a queued input now: as steering while the agent works, right away when idle
     /// (`session.queue_edit@1`).
     case inputSendNow(InputSendNowParams)
@@ -110,8 +106,6 @@ public enum Command: Codable, Hashable, Sendable {
         case .sessionBackgroundStop: return "session/background_stop"
         case .inputCancel: return "input/cancel"
         case .inputResume: return "input/resume"
-        case .inputUpdate: return "input/update"
-        case .inputMove: return "input/move"
         case .inputSendNow: return "input/send_now"
         case .sessionRewind: return "session/rewind"
         case .sessionFork: return "session/fork"
@@ -208,12 +202,6 @@ public enum Command: Codable, Hashable, Sendable {
         case "input/resume":
             let value = try c.decode(InputResumeParams.self, forKey: AnyCodingKey("params"))
             self = .inputResume(value)
-        case "input/update":
-            let value = try c.decode(InputUpdateParams.self, forKey: AnyCodingKey("params"))
-            self = .inputUpdate(value)
-        case "input/move":
-            let value = try c.decode(InputMoveParams.self, forKey: AnyCodingKey("params"))
-            self = .inputMove(value)
         case "input/send_now":
             let value = try c.decode(InputSendNowParams.self, forKey: AnyCodingKey("params"))
             self = .inputSendNow(value)
@@ -350,14 +338,6 @@ public enum Command: Codable, Hashable, Sendable {
         case .inputResume(let value):
             var c = encoder.container(keyedBy: AnyCodingKey.self)
             try c.encode("input/resume", forKey: AnyCodingKey("method"))
-            try c.encode(value, forKey: AnyCodingKey("params"))
-        case .inputUpdate(let value):
-            var c = encoder.container(keyedBy: AnyCodingKey.self)
-            try c.encode("input/update", forKey: AnyCodingKey("method"))
-            try c.encode(value, forKey: AnyCodingKey("params"))
-        case .inputMove(let value):
-            var c = encoder.container(keyedBy: AnyCodingKey.self)
-            try c.encode("input/move", forKey: AnyCodingKey("method"))
             try c.encode(value, forKey: AnyCodingKey("params"))
         case .inputSendNow(let value):
             var c = encoder.container(keyedBy: AnyCodingKey.self)

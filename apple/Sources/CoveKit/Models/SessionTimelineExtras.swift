@@ -1,3 +1,4 @@
+import AgentBridgeKit
 import Foundation
 
 /// Terminal failure summary on a turn without an inline `.error` item or matching tail error card.
@@ -121,17 +122,23 @@ public struct QueuedInputProjection: Identifiable, Hashable, Sendable {
     public let text: String
     public let attachmentCount: Int
     public let canSteer: Bool
+    public let editable: Bool
+    let input: PendingInput?
 
     public init(
         id: String,
         text: String,
         attachmentCount: Int = 0,
-        canSteer: Bool = false
+        canSteer: Bool = false,
+        editable: Bool = true,
+        input: PendingInput? = nil
     ) {
         self.id = id
         self.text = text
         self.attachmentCount = attachmentCount
         self.canSteer = canSteer
+        self.editable = editable
+        self.input = input
     }
 }
 

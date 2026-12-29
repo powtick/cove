@@ -8,6 +8,11 @@
       "type": "string",
       "minLength": 1
     },
+    "input_id": {
+      "description": "Read only the turn that received this input and report its delivery state.",
+      "type": "string",
+      "minLength": 1
+    },
     "turns": {
       "description": "How many of the latest turns; default 1.",
       "type": "integer",

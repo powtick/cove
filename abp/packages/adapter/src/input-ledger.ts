@@ -23,7 +23,7 @@ export interface InputRecordData {
    * (a rewind the bridge carried out, with the turn it went back to in
    * `to`), so a decoder whose agent records a rewind only with the next
    * message can report it at once. A `delivery` record carries no `text`
-   * and sets `action` to `unknown` or `cancelled`.
+   * and sets `action` to `native`, `steering`, `unknown` or `cancelled`.
    */
   readonly action?: string;
   /** For a finished rewind (`action: "done"`): the first turn it removed. */
@@ -37,6 +37,7 @@ export interface InputRecordData {
 /** An input the decoder matched. */
 export interface MatchedInput {
   readonly input_id: string;
+  readonly terminal?: boolean;
   readonly ext?: Ext;
 }
 
@@ -56,12 +57,13 @@ interface Candidate {
   readonly message: ClientMessage;
   /** Actions type adapter-specific keys and have no text to compare. */
   readonly text: string | undefined;
+  readonly original: string | undefined;
   readonly lateWindowMs: number;
   expiresAt: number;
-  state: "written" | "taken" | "unknown";
+  state: "written" | "taken" | "unknown" | "native" | "steering";
 }
 
-/** Delivery matching in terminal write order (6.3), including steering before the prompt was recorded. */
+/** Match recorded user messages to writes, including steers that overtake queued prompts. */
 export class InputLedger {
   readonly #pending: Candidate[] = [];
   readonly #answers = new Map<string, Ext>();
@@ -77,8 +79,11 @@ export class InputLedger {
   note(record: RawRecord): void {
     if (record.channel !== "input" && this.#pending.length === 0) return;
     if (record.channel === "input" && record.label === "local_input") {
-      for (const pending of this.#pending) this.#recordUnmatched(pending);
-      this.#pending.length = 0;
+      for (const [i, pending] of [...this.#pending.entries()].reverse()) {
+        if (pending.state === "native" || pending.state === "steering") continue;
+        this.#recordUnmatched(pending);
+        this.#pending.splice(i, 1);
+      }
       return;
     }
     const now = record.observed_at === undefined ? undefined : Date.parse(record.observed_at);
@@ -89,7 +94,10 @@ export class InputLedger {
       const index = this.#pending.findIndex((p) => p.message.input?.input_id === data.input_id);
       const pending = this.#pending[index];
       if (pending && data.action === "cancelled") this.#pending.splice(index, 1);
-      else if (pending && data.action === "unknown" && pending.state !== "unknown") {
+      else if (pending && (data.action === "native" || data.action === "steering")) {
+        pending.state = data.action;
+        pending.expiresAt = Infinity;
+      } else if (pending && data.action === "unknown" && pending.state !== "unknown") {
         pending.state = "unknown";
         if (now !== undefined) pending.expiresAt = now + pending.lateWindowMs;
       }
@@ -106,15 +114,15 @@ export class InputLedger {
     if (typeof data.interaction === "string" && data.input_id === undefined) {
       if (ext) this.#answers.set(data.interaction, ext);
       if (data.action === "answered" && typeof data.text === "string") {
-        this.#add({ answer: data.interaction }, this.normalize(data.text), now, timeoutMs);
+        this.#add({ answer: data.interaction }, data.text, now, timeoutMs);
       }
       return;
     }
     // Only the first step carries text. A queued plan or subsequent keystroke opens nothing.
     if (typeof data.input_id !== "string" || typeof data.text !== "string") return;
     if (this.#pending.some((p) => p.message.input?.input_id === data.input_id)) return;
-    const input = { input_id: data.input_id, ...(ext ? { ext } : {}) };
-    this.#add({ input }, data.kind === "action" ? undefined : this.normalize(data.text), now, timeoutMs);
+    const input = { input_id: data.input_id, ...(data.kind === "terminal_queue" && { terminal: true }), ...(ext ? { ext } : {}) };
+    this.#add({ input }, data.kind === "action" ? undefined : data.text, now, timeoutMs);
   }
 
   #add(message: ClientMessage, text: string | undefined, now: number | undefined, timeoutMs: number): void {
@@ -123,7 +131,7 @@ export class InputLedger {
       if (this.#pending[i]!.state === "unknown") this.#pending.splice(i, 1);
     }
     const expiresAt = now === undefined ? Infinity : now + Math.max(MATCH_WINDOW_MS, timeoutMs);
-    this.#pending.push({ message, text, expiresAt, lateWindowMs: Math.max(TAKEN_TIMEOUT_MS, timeoutMs), state: "written" });
+    this.#pending.push({ message, original: text, text: text === undefined ? undefined : this.normalize(text), expiresAt, lateWindowMs: Math.max(TAKEN_TIMEOUT_MS, timeoutMs), state: "written" });
   }
 
   /** Queue evidence can precede earlier user lines. Reserve one input per enqueue without consuming its user message. */
@@ -140,15 +148,35 @@ export class InputLedger {
     return this.clientMessage(text).input;
   }
 
-  /** Each user message consumes exactly the oldest candidate, even on a mismatch. */
+  /** A native follow-up may be overtaken by a steer or by terminal input. */
   clientMessage(text: string): ClientMessage {
-    const pending = this.#pending.shift();
-    if (!pending) return {};
-    if (pending.text !== undefined && pending.text !== this.normalizeRecorded(text)) {
-      this.#recordUnmatched(pending);
-      return {};
+    const recorded = this.normalizeRecorded(text);
+    const matches = (p: Candidate, index: number) => (p.text === undefined ? index === 0 : p.text === recorded);
+    let index = this.#pending.findIndex(matches);
+    if (index < 0) index = this.#pending.findIndex((p) => p.message.input?.terminal && p.text?.endsWith("…") && recorded.startsWith(p.text.slice(0, -1).trim()));
+    if (this.#pending[index]?.state === "native") {
+      const steer = this.#pending.findIndex((p, index) => p.state === "steering" && matches(p, index));
+      if (steer >= 0) index = steer;
     }
-    return pending.message;
+    if (index >= 0) return this.#pending.splice(index, 1)[0]!.message;
+    const first = this.#pending[0];
+    if (first && first.state !== "native" && first.state !== "steering") this.#recordUnmatched(this.#pending.shift()!);
+    return {};
+  }
+
+  /** A transcript may contain one joined user step for a batch of queued prompts. */
+  batch(text: string): string[] {
+    const target = this.normalizeRecorded(text);
+    const rows = this.#pending.filter((p) => p.state === "native" || p.state === "steering");
+    const parts: string[] = [];
+    for (const row of rows) {
+      if (row.original === undefined) break;
+      parts.push(row.original);
+      const joined = this.normalize(parts.join(" "));
+      if (joined === target && parts.length > 1) return parts;
+      if (!target.startsWith(joined)) break;
+    }
+    return [text];
   }
 
   #recordUnmatched(pending: Candidate): void {

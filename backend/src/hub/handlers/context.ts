@@ -53,7 +53,7 @@ export interface HandlerDeps {
   readonly backups: BackupStarter;
   /** Whether the hub can write into this directory (the backup path). */
   readonly dirWritable: (path: string) => Promise<boolean>;
-  /** Read the last classified error and check in the background when Devices becomes live. */
+  /** The state of the release check, and one started now. */
   readonly releasePull?: Pick<ReleasePull, "checkNow" | "status"> | undefined;
   /** Latest release known to the hub for `domain.update.available` and `update/start|retry`. */
   readonly availableUpdate?: (() => { readonly version: string; readonly notes_url?: string | undefined } | undefined) | undefined;

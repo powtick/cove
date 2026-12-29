@@ -110,7 +110,7 @@ export const COVE_API_VERSION = 2;
  * Version range of the node ↔ hub control protocol (`/node`): raised when a frame or an `op_call`'s params or result
  * change in a way the other side cannot read. Both ends speak one version.
  */
-export const NODE_PROTOCOL_MIN = 3;
+export const NODE_PROTOCOL_MIN = 4;
 export const NODE_PROTOCOL_MAX = NODE_PROTOCOL_MIN;
 
 /** `_cove` lists: default and largest page. */

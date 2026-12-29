@@ -689,7 +689,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.11",
+        "decoder_version": "1.1.12",
         "channel": "transcript",
         "records": [
           23
@@ -714,7 +714,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.11",
+        "decoder_version": "1.1.12",
         "channel": "transcript",
         "records": [
           27

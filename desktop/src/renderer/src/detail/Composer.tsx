@@ -21,7 +21,7 @@ import { ModelPicker, ModelPill, ModePill, useModel } from "./Choices";
 import { ComposerBox } from "./ComposerBox";
 import { HubQueueList, PreviewQueueList, type Queued } from "./ComposerQueue";
 import { type Problem, problemAction, problemText } from "./connection";
-import { type Picked, putBack } from "./drafts";
+import { type Picked, putBack, restoreInputs, useRestoredDraft } from "./drafts";
 import { useExtras } from "./extras";
 import { hubSubmit } from "./hub-composer";
 import { Pills } from "./SessionPills";
@@ -33,27 +33,6 @@ let queuedSeq = 0;
 
 function promptNote(t: Translate, reason: PromptBlock | undefined): string | undefined {
   return reason ? operationError(t, reason) : undefined;
-}
-
-function withdrawnFiles(key: string, item: QueuedItem): Picked[] {
-  if ("local" in item) return [...item.local.files];
-  const hubId = unscoped(key)?.hub;
-  return item.raw.parts.flatMap((part): Picked[] =>
-    hubId && (part.type === "image" || part.type === "attachment")
-      ? [
-          {
-            name: part.name ?? part.ref,
-            size: 0,
-            image: part.type === "image" || part.mime?.startsWith("image/") === true,
-            asFile: part.type === "attachment",
-            ...(part.mime ? { mime: part.mime } : {}),
-            ref: part.ref,
-            hubId,
-            part,
-          },
-        ]
-      : [],
-  );
 }
 
 function BusyActions({
@@ -112,7 +91,7 @@ function BusyActions({
   );
 }
 
-function useHubQueueOps(id: string, canQueueEdit: boolean, toEnd: () => void, restore: (text: string, files: Picked[]) => void) {
+function useHubQueueOps(id: string, canQueueEdit: boolean, recallAll: boolean, toEnd: () => void, restore: (text: string, files: Picked[]) => void) {
   const handleHubSteer = (item: QueuedItem) => {
     if ("local" in item) return;
     toEnd();
@@ -126,15 +105,13 @@ function useHubQueueOps(id: string, canQueueEdit: boolean, toEnd: () => void, re
   const handleHubWithdraw = (item: QueuedItem) => {
     if ("local" in item) {
       dropOutgoing(id, item.id);
-      restore(item.text, withdrawnFiles(id, item));
+      restore(item.text, [...item.local.files]);
       return;
     }
     runDetached(
       "input.cancel",
-      cancelInputOnHub(id, item.id).then((ok) => {
-        if (ok) {
-          restore(item.text, withdrawnFiles(id, item));
-        }
+      cancelInputOnHub(id, item.id, !!item.raw.native && recallAll).then((rows) => {
+        if (rows) restoreInputs(id, rows.length ? rows : [item.raw]);
       }),
     );
   };
@@ -208,6 +185,7 @@ function HubComposer({ timeline, toEnd, session, working, pending, failed, probl
   const note = box.note ?? promptNote(t, timeline?.promptBlocked);
   const paused = timeline?.queuePaused;
   const canQueueEdit = !disabled && !failed && !paused && caps?.queueEdit === true;
+  const restored = useRestoredDraft((s) => s[session.id] ?? 0);
   const [draftRev, setDraftRev] = useState(0);
   const restore = (text: string, files: Picked[] = []) => {
     putBack(session.id, text, files);
@@ -217,7 +195,7 @@ function HubComposer({ timeline, toEnd, session, working, pending, failed, probl
   const switching = useOutgoing(session.id).find((o) => o.switching && !o.unsent && !o.accepted && !o.paused)?.switching;
   const refused = useSwitchError(session.id);
   const resume = useQueueResume(session.id, toEnd, timeline, disabled || failed);
-  const { handleHubSteer, handleHubWithdraw } = useHubQueueOps(session.id, canQueueEdit, toEnd, restore);
+  const { handleHubSteer, handleHubWithdraw } = useHubQueueOps(session.id, canQueueEdit, caps?.recallAll === true, toEnd, restore);
 
   const interrupting = useInterrupting(session.id, timeline?.runningTurn);
   const onInterrupt = () => runDetached("session.interrupt", interruptOnHub(session.id));
@@ -245,8 +223,8 @@ function HubComposer({ timeline, toEnd, session, working, pending, failed, probl
         items={timeline?.pendingInputs ?? []}
         working={working}
         resume={resume}
-        steerable={!disabled && !failed && !paused && working && caps?.steer === true}
-        canQueueEdit={canQueueEdit}
+        steerable={!disabled && !failed && !paused && !pending && working && caps?.steer === true}
+        canQueueEdit={canQueueEdit && !pending && !working}
         canCancel={!offline && caps?.queue === true}
         onSteer={handleHubSteer}
         onWithdraw={handleHubWithdraw}
@@ -256,7 +234,7 @@ function HubComposer({ timeline, toEnd, session, working, pending, failed, probl
 
   return (
     <ComposerBox
-      key={`${draftRev}:${!!refused}`}
+      key={`${draftRev}:${restored}:${!!refused}`}
       bare
       mention={mention}
       draftKey={session.id}
@@ -312,16 +290,31 @@ function PreviewComposer({ toEnd, session, working, pending, failed, stopped, pr
     setQueued(next);
   };
   const discarded = useExtras((s) => s.discarded[session.id]);
-  const paused = (stopped || discarded) && !working && !pending && queued.length > 0;
+  const paused = discarded && !working && !pending && queued.length > 0;
   useEffect(() => {
     if (paused || working || pending || failed || offline || interrupting || !queued[0] || queues.get(session.id) !== queued) return;
+    if (stopped && session.nativeQueue?.interrupt === "return") {
+      queues.set(session.id, []);
+      setQueued([]);
+      putBack(
+        session.id,
+        queued
+          .map((row) => row.text)
+          .filter(Boolean)
+          .join("\n"),
+        queued.flatMap((row) => row.files),
+      );
+      setDraftRev((n) => n + 1);
+      return;
+    }
     const [next, ...rest] = queued;
     if (!next) return;
     queues.set(session.id, rest);
     setQueued(rest);
     toEnd();
     send(session, next.text, next.files);
-  }, [paused, toEnd, working, pending, failed, offline, interrupting, queued, send, session]);
+  }, [paused, stopped, toEnd, working, pending, failed, offline, interrupting, queued, send, session]);
+  const group = working && !pending && session.nativeQueue?.recall === "all";
   const enqueue = (text: string, files: Picked[]) => {
     queuedSeq += 1;
     setQ([...queued, { id: queuedSeq, text: text.trim(), files }]);
@@ -347,15 +340,30 @@ function PreviewComposer({ toEnd, session, working, pending, failed, stopped, pr
                 }
               : undefined
           }
-          steerable={!failed && working && canSteer(session.agent)}
+          native={working && !pending}
+          steerable={!failed && !pending && working && canSteer(session.agent)}
           onSteer={(q) => {
-            setQ(queued.filter((other) => other.id !== q.id));
+            setQ(group ? [] : queued.filter((other) => other.id !== q.id));
             toEnd();
-            send(session, q.text, q.files, "steer");
+            const selected = group ? queued : [q];
+            send(
+              session,
+              selected.map((row) => row.text).join("\n"),
+              selected.flatMap((row) => row.files),
+              "steer",
+            );
           }}
           onWithdraw={(q) => {
-            putBack(session.id, q.text, q.files);
-            setQ(queued.filter((other) => other.id !== q.id));
+            const selected = group ? queued : [q];
+            putBack(
+              session.id,
+              selected
+                .map((row) => row.text)
+                .filter(Boolean)
+                .join("\n"),
+              selected.flatMap((row) => row.files),
+            );
+            setQ(group ? [] : queued.filter((other) => other.id !== q.id));
             setDraftRev((n) => n + 1);
           }}
         />

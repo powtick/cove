@@ -87,7 +87,7 @@ export const inputCases: CapabilityCase[] = [
       await script.take!(world, session);
       await world.advance(20_000);
       const input = phone.snapshot(session).inputs.find((i) => i.id === "in-1");
-      equal([input?.state, phone.snapshot(session).session.queue_paused], ["sending", undefined], "still sending, the queue not paused");
+      equal([input?.state, phone.snapshot(session).session.queue_paused], [input?.native ? "queued" : "sending", undefined], "accepted, the queue not paused");
       await script.deliver!(world, session);
       const receipt = (await phone.call("session/prompt", prompt)) as InputReceipt;
       equal([receipt.state, receipt.replayed], ["delivered", true], "delivered receipt");
@@ -144,7 +144,7 @@ export const inputCases: CapabilityCase[] = [
 
   define({
     card: "session.queue@1",
-    title: "prompts while busy are queued and sent one by one after the turn ends; reject answers not_idle",
+    title: "busy prompts follow queue ownership and reject answers not_idle",
     needs: ["deliver", "endTurn"],
     run: async (ctx) => {
       const { world, script } = ctx;
@@ -165,6 +165,16 @@ export const inputCases: CapabilityCase[] = [
         ],
         "positions",
       );
+      if (phone.snapshot(session).inputs.some((i) => i.native)) {
+        check(world.typed(session).includes("second") && world.typed(session).includes("third"), "both native prompts typed");
+        await world.advance(700_000);
+        equal(
+          phone.snapshot(session).inputs.map((i) => i.state),
+          ["queued", "queued"],
+          "no timeout while queued",
+        );
+        return;
+      }
       check(!world.typed(session).includes("second"), "nothing typed yet");
       await script.endTurn!(world, session);
       check(world.typed(session).includes("second") && !world.typed(session).includes("third"), "the first queued input is sent");
@@ -176,7 +186,7 @@ export const inputCases: CapabilityCase[] = [
 
   define({
     card: "session.queue_edit@1",
-    title: "update needs the current rev; move reorders for everyone; cancel withdraws",
+    title: "positions agree across clients and cancel withdraws",
     needs: ["deliver"],
     run: async (ctx) => {
       const { world, script } = ctx;
@@ -188,18 +198,14 @@ export const inputCases: CapabilityCase[] = [
       await script.deliver!(world, session, "busy");
       await phone.call("session/prompt", { session, input_id: "a", parts: text("A") });
       await phone.call("session/prompt", { session, input_id: "b", parts: text("B") });
-      const rev = phone.snapshot(session).inputs.find((i) => i.id === "a")!.rev;
-      await tablet.call("input/update", { session, input_id: "a", parts: text("A2"), expected_rev: rev });
-      equal(await phone.fails("input/update", { session, input_id: "a", parts: text("A3"), expected_rev: rev }), "stale_request", "stale rev");
-      await phone.call("input/move", { session, input_id: "b", before: "a" });
       const byPosition = (inputs: readonly PendingInput[]) => [...inputs].sort((x, y) => (x.position ?? 0) - (y.position ?? 0)).map((i) => [i.id, i.position]);
       equal(
         byPosition(tablet.snapshot(session).inputs),
         [
-          ["b", 1],
-          ["a", 2],
+          ["a", 1],
+          ["b", 2],
         ],
-        "moved, seen by the other client",
+        "positions seen by the other client",
       );
       await phone.call("input/cancel", { session, input_id: "b" });
       equal(
@@ -232,7 +238,7 @@ export const inputCases: CapabilityCase[] = [
 
   define({
     card: "session.interrupt@1",
-    title: "not working: not_working and no keys; working: the turn ends interrupted, open interactions are cancelled, the queue pauses",
+    title: "not working: not_working and no keys; working: the turn ends interrupted, open interactions are cancelled, the queue stays active",
     needs: ["deliver", "endTurn", "permission"],
     run: async (ctx) => {
       const { world, script } = ctx;
@@ -252,10 +258,7 @@ export const inputCases: CapabilityCase[] = [
       equal(snapshot.turns.at(-1)?.status, "interrupted", "turn interrupted");
       equal(snapshot.interactions.find((i) => i.id === interaction)?.state, "cancelled", "interaction cancelled");
       equal(snapshot.interactions.find((i) => i.id === interaction)?.resolution?.cancel_reason, "interrupted", "interaction cancellation reason");
-      equal(snapshot.session.queue_paused?.reason, "interrupted", "queue paused");
-      check(!world.typed(session).includes("later"), "the queued input waits");
-      await phone.call("input/resume", { session });
-      check(world.typed(session).includes("later"), "sent after resuming");
+      equal(snapshot.session.queue_paused, undefined, "queue stays active");
     },
   }),
 

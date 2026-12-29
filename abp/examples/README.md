@@ -4,7 +4,7 @@ The code behind the examples in the top-level README, type-checked and run by `b
 
 | File | Shows |
 | --- | --- |
-| [`client.ts`](client.ts) | A client following a session with `ClientEngine` |
+| [`client.ts`](client.ts) | A client following a session and sending queued or immediate prompts with `ClientEngine` |
 | [`product.ts`](product.ts) | A product hosting the bridge: I/O interfaces, entry points, hook delivery |
 | [`examples.test.ts`](examples.test.ts) | Both wired together in memory |
 | [`hub.ts`](hub.ts) | A hub: an aggregator in front of several machines' bridges, and a product feature (a task ledger) running as an internal client of the aggregator |

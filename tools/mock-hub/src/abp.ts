@@ -651,7 +651,15 @@ function dispatchAbp(state: MockState, listeners: HubListeners, conn: Connection
 
       if (rec.session.state.activity === "working" || rec.session.state.activity === "waiting" || rec.status?.input_draft) {
         if (params.when_busy === "reject") throw new MockError("not_idle", "input box is busy", { current: toJson(rec.session.state) });
+        const card = rec.session.capabilities["session.queue@1"];
+        const available = rec.session.state.activity === "working" && !rec.status?.input_draft && !rec.session.queue_paused && !rec.interactions.some((i) => i.state === "pending");
+        if (available && params.when_busy === "steer") {
+          if (card?.recall === "all") for (const row of queued(rec).filter((i) => i.native)) deliverInput(state, listeners, rec, row, actor);
+          const item = steerInput(state, listeners, rec, inputId, parts, actor);
+          return { input_id: inputId, state: "delivered", item: item.id, replayed: false, ext };
+        }
         const pending: PendingInput = {
+          ...(available && card?.recall ? { native: true } : {}),
           id: inputId,
           rev: 1,
           kind: "prompt",
@@ -665,7 +673,7 @@ function dispatchAbp(state: MockState, listeners: HubListeners, conn: Connection
         rec.inputs.push(pending);
         appendEvent(listeners, rec, { type: "input_updated", input: pending });
         broadcastSession(state, listeners, rec);
-        return { input_id: inputId, state: "queued", replayed: false, ext };
+        return { input_id: inputId, state: "queued", replayed: false, ext, ...(params.when_busy === "steer" ? { now_refused: { name: "not_idle", message: "the terminal is busy" } } : {}) };
       }
 
       runEchoPrompt(state, listeners, rec, inputId, parts, actor);
@@ -733,19 +741,20 @@ function dispatchAbp(state: MockState, listeners: HubListeners, conn: Connection
         interaction.resolution = { outcome: "cancelled", by: { route: "client" }, at: now };
         appendEvent(listeners, rec, { type: "interaction_updated", interaction });
       }
-      if (queued(rec).length) {
-        rec.session.queue_paused = { reason: "interrupted" };
-        appendEvent(listeners, rec, { type: "session_updated", patch: { queue_paused: rec.session.queue_paused } });
-      }
+      const returned =
+        rec.session.capabilities["session.queue@1"]?.interrupt === "return"
+          ? queued(rec)
+              .filter((i) => i.native)
+              .map((i) => updateInput(state, listeners, rec, i, { state: "cancelled", returned: true }))
+          : [];
       rec.session = { ...rec.session, state: { presence: "live", activity: "idle", since: now, fresh: true, evidence: "hook" }, updated_at: now };
       appendEvent(listeners, rec, { type: "session_updated", patch: { state: rec.session.state, updated_at: now } });
+      drainQueue(state, listeners, rec, actorOf(conn));
       broadcastSession(state, listeners, rec);
-      return {};
+      return returned.length ? { returned } : {};
     }
 
     case "input/cancel":
-    case "input/move":
-    case "input/update":
     case "input/send_now":
     case "input/resume": {
       const rec = sessionOf(state, String(params.session));
@@ -758,7 +767,14 @@ function dispatchAbp(state: MockState, listeners: HubListeners, conn: Connection
         const pending = rec.inputs.find((i) => i.id === params.input_id);
         if (!pending) throw new MockError("unknown_input", "no such input");
         if (pending.state !== "queued" && !(method === "input/cancel" && pending.state === "unknown")) throw new MockError("input_not_editable", "input is no longer queued");
-        editQueued(state, listeners, rec, method, pending, params, actorOf(conn));
+        const native = queued(rec).filter((i) => i.native);
+        const group = pending.native && rec.session.capabilities["session.queue@1"]?.recall === "all";
+        if (pending.native && (native.at(-1) !== pending || (group && native.length > 1 && method === "input/cancel" && params.all !== true)))
+          throw new MockError("input_not_editable", "the agent cannot recall this input alone");
+        const rows = group ? native : [pending];
+        const returned = rows.map((row) => editQueued(state, listeners, rec, method, rec.inputs.find((i) => i.id === row.id)!, actorOf(conn)));
+        broadcastSession(state, listeners, rec);
+        return method === "input/cancel" ? { returned } : {};
       }
       broadcastSession(state, listeners, rec);
       return {};
@@ -984,11 +1000,15 @@ function queued(rec: MockSessionRecord) {
   return rec.inputs.filter((i) => i.state === "queued").sort((a, b) => a.position! - b.position!);
 }
 
-function updateInput(state: MockState, listeners: HubListeners, rec: MockSessionRecord, input: PendingInput, patch: Partial<PendingInput>): void {
+function updateInput(state: MockState, listeners: HubListeners, rec: MockSessionRecord, input: PendingInput, patch: Partial<PendingInput>) {
   const changed = { ...input, ...patch, rev: input.rev + 1, updated_at: nowIso(state) };
-  if (changed.state !== "queued") delete changed.position;
+  if (changed.state !== "queued") {
+    delete changed.position;
+    delete changed.native;
+  }
   rec.inputs[rec.inputs.indexOf(input)] = changed;
   appendEvent(listeners, rec, { type: "input_updated", input: changed });
+  return changed;
 }
 
 function deliverInput(state: MockState, listeners: HubListeners, rec: MockSessionRecord, input: PendingInput, fallback: CoveActor): void {
@@ -1009,18 +1029,9 @@ function drainQueue(state: MockState, listeners: HubListeners, rec: MockSessionR
   });
 }
 
-function editQueued(state: MockState, listeners: HubListeners, rec: MockSessionRecord, method: string, input: PendingInput, p: Record<string, unknown>, actor: CoveActor): void {
+function editQueued(state: MockState, listeners: HubListeners, rec: MockSessionRecord, method: string, input: PendingInput, actor: CoveActor) {
   const others = queued(rec).filter((i) => i.id !== input.id);
-  if (method === "input/update") {
-    if (input.rev !== p.expected_rev) throw new MockError("stale_request", "input changed", { current: toJson(input) });
-    updateInput(state, listeners, rec, input, { parts: METHODS["input/update"].params.parse(p).parts });
-    return;
-  }
-  if (method === "input/move") {
-    const at = p.before === undefined ? others.length : others.findIndex((i) => i.id === p.before);
-    if (at < 0) throw new MockError("unknown_input", "invalid queue destination");
-    others.splice(at, 0, input);
-  } else if (method === "input/send_now") {
+  if (method === "input/send_now") {
     if (rec.status?.input_draft) throw new MockError("not_idle", "terminal holds a draft", { current: toJson(rec.session.state) });
     deliverInput(state, listeners, rec, input, actor);
   } else {
@@ -1029,6 +1040,7 @@ function editQueued(state: MockState, listeners: HubListeners, rec: MockSessionR
   others.forEach((i, n) => {
     if (i.position !== n + 1) updateInput(state, listeners, rec, i, { position: n + 1 });
   });
+  return rec.inputs.find((i) => i.id === input.id)!;
 }
 
 /** Handles incoming terminal input bytes (`FrameKind.TerminalInput`) by echoing them back on the same channel. */

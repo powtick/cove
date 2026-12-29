@@ -38,6 +38,7 @@ import {
   type Observation,
   pasteAndSubmit,
   type RewindTurn,
+  recalledDraft,
   refuse,
   type Step,
   sendKeys,
@@ -463,12 +464,46 @@ function inParent(input: InputStrategy): InputStrategy {
   });
 }
 
+// Allow the first queue footer to settle across spinner redraws before giving up on the chord.
+const QUEUE_FOOTER_MS = 1000;
+
 /** Claude Code's step machines. `fork` is not one: it forks at launch (`--resume … --fork-session`). */
 export const input: InputFactories = {
   agent_message: messageChild,
   background_stop: stopTask,
   prompt: (_ctx, request) => inParent(typeInput(request)),
-  steer: (_ctx, request) => inParent(typeInput(request)),
+  steer: (ctx, request) => {
+    const prior = ctx.screen_state?.queue?.rows.length ?? 0;
+    let started: number | undefined;
+    let sent = false;
+    return inParent(
+      sequence(
+        typeInput(request),
+        strategy((obs) => {
+          if (sent) return { type: "done", queue: "promoted" };
+          if (obs.cancelled || obs.local_active || obs.screen_state?.dialog || obs.screen_state?.blocker) return { type: "done" };
+          const queue = obs.screen_state?.queue;
+          if (queue?.promote && queue.rows.length > prior && obs.screen_state?.input?.empty) {
+            sent = true;
+            return { type: "do", actions: [{ type: "keys", keys: toPresses(queue.promote) }] };
+          }
+          started ??= obs.now_ms;
+          const left = QUEUE_FOOTER_MS - (obs.now_ms - started);
+          if (queue && queue.rows.length > prior) return { type: "done", queue: "queued" };
+          if (obs.timed_out || left <= 0) return { type: "done" };
+          return { type: "wait", condition: { type: "screenChanged" }, timeout_ms: left };
+        }),
+      ),
+    );
+  },
+  editQueue: (ctx, { action, texts }) =>
+    inParent(
+      action === "promote"
+        ? ctx.screen_state?.queue?.promote
+          ? sendKeys(ctx.screen_state.queue.promote)
+          : refuse("input_not_editable", "the terminal offers no promotion shortcut")
+        : recalledDraft(texts, { edit: "up" }),
+    ),
   // Esc, only while the agent works or waits on a dialog (Esc twice on an idle, empty input box opens the rewind view).
   interrupt: () => inParent(interruptSafely({ keys: ["escape"], working })),
   respond,

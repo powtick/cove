@@ -118,11 +118,9 @@ export const claudeCode = defineAgent({
     "session.todos@1": { requires: ["transcript"], when: [{ fact: "todo_tool", in: ["seen"] }] },
     // Typed into the agent.
     "session.prompt@1": { requires: ["terminal.write", "input:prompt"] },
-    // The bridge's queue: a turn's end is known from the Stop hook.
-    "session.queue@1": { requires: ["terminal.write", "hook:Stop", "input:prompt"] },
+    "session.queue@1": { params: { recall: "all", joins: "tool_boundary", interrupt: "send" }, requires: ["terminal.write", "hook:Stop", "input:prompt"] },
     "session.queue_edit@1": { requires: ["terminal.write", "hook:Stop", "input:prompt"] },
-    // Claude Code queues what is typed while it works and takes it at the next tool boundary.
-    "session.steering@1": { requires: ["terminal.write", "hook:UserPromptSubmit", "input:steer"], params: { joins: "tool_boundary" } },
+    "session.steering@1": { requires: ["terminal.write", "hook:UserPromptSubmit", "input:steer"], params: { joins: "immediate" } },
     "session.interrupt@1": { requires: ["terminal.write", "input:interrupt"] },
     "session.commands@1": { requires: ["terminal.write", "input:command"] },
     "session.actions@1": { requires: ["terminal.write", "input:action"] },

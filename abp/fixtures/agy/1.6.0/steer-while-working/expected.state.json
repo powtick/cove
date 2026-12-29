@@ -531,7 +531,7 @@
   },
   "cursor": {
     "epoch": 1,
-    "seq": 39
+    "seq": 40
   },
   "turns": [
     {
@@ -572,7 +572,7 @@
       },
       "source": {
         "decoder": "agy/terminal",
-        "decoder_version": "1.1.7",
+        "decoder_version": "1.1.8",
         "channel": "transcript",
         "records": [
           10
@@ -623,20 +623,20 @@
       },
       "source": {
         "decoder": "agy/terminal",
-        "decoder_version": "1.1.7",
+        "decoder_version": "1.1.8",
         "channel": "transcript",
         "records": [
           15,
           14,
-          19,
-          22
+          20,
+          23
         ]
       }
     },
     {
       "id": "step-b4849d75-63bf-4e73-b75a-c902125910cd-3",
       "turn": "t1",
-      "pos": 24,
+      "pos": 25,
       "rev": 1,
       "actor": {
         "kind": "user"
@@ -653,17 +653,17 @@
       },
       "source": {
         "decoder": "agy/terminal",
-        "decoder_version": "1.1.7",
+        "decoder_version": "1.1.8",
         "channel": "transcript",
         "records": [
-          21
+          22
         ]
       }
     },
     {
       "id": "step-b4849d75-63bf-4e73-b75a-c902125910cd-4-thinking",
       "turn": "t1",
-      "pos": 30,
+      "pos": 31,
       "rev": 1,
       "actor": {
         "kind": "agent"
@@ -678,17 +678,17 @@
       },
       "source": {
         "decoder": "agy/terminal",
-        "decoder_version": "1.1.7",
+        "decoder_version": "1.1.8",
         "channel": "transcript",
         "records": [
-          25
+          26
         ]
       }
     },
     {
       "id": "step-b4849d75-63bf-4e73-b75a-c902125910cd-4",
       "turn": "t1",
-      "pos": 31,
+      "pos": 32,
       "rev": 1,
       "actor": {
         "kind": "agent"
@@ -702,17 +702,17 @@
       },
       "source": {
         "decoder": "agy/terminal",
-        "decoder_version": "1.1.7",
+        "decoder_version": "1.1.8",
         "channel": "transcript",
         "records": [
-          25
+          26
         ]
       }
     },
     {
       "id": "step-b4849d75-63bf-4e73-b75a-c902125910cd-5",
       "turn": "t1",
-      "pos": 32,
+      "pos": 33,
       "rev": 1,
       "actor": {
         "kind": "system"
@@ -728,17 +728,17 @@
       },
       "source": {
         "decoder": "agy/terminal",
-        "decoder_version": "1.1.7",
+        "decoder_version": "1.1.8",
         "channel": "transcript",
         "records": [
-          27
+          28
         ]
       }
     },
     {
       "id": "step-b4849d75-63bf-4e73-b75a-c902125910cd-6",
       "turn": "t1",
-      "pos": 33,
+      "pos": 34,
       "rev": 1,
       "actor": {
         "kind": "agent"
@@ -752,10 +752,10 @@
       },
       "source": {
         "decoder": "agy/terminal",
-        "decoder_version": "1.1.7",
+        "decoder_version": "1.1.8",
         "channel": "transcript",
         "records": [
-          29
+          30
         ]
       }
     }

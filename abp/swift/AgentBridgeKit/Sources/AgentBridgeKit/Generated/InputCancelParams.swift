@@ -8,26 +8,32 @@ public struct InputCancelParams: Codable, Hashable, Sendable {
     /// Session id.
     public var session: String
     public var inputID: String
+    /// Allow the native edit key to withdraw the whole queue.
+    public var all: Bool?
 
-    public init(session: String, inputID: String) {
+    public init(session: String, inputID: String, all: Bool? = nil) {
         self.session = session
         self.inputID = inputID
+        self.all = all
     }
 
     private enum CodingKeys: String, CodingKey {
         case session
         case inputID = "input_id"
+        case all
     }
 
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.session = try c.decode(String.self, forKey: .session)
         self.inputID = try c.decode(String.self, forKey: .inputID)
+        self.all = try c.decodeIfPresent(Bool.self, forKey: .all)
     }
 
     public func encode(to encoder: any Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(self.session, forKey: .session)
         try c.encode(self.inputID, forKey: .inputID)
+        try c.encodeIfPresent(self.all, forKey: .all)
     }
 }

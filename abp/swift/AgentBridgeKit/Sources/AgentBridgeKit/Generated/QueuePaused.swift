@@ -9,9 +9,8 @@ public struct QueuePaused: Codable, Hashable, Sendable {
     /// Input holding the queue after a failed or unconfirmed send. Match its id and revision to
     /// retry.
     public var inputID: String?
-    /// `interrupted`, `send_failed`, `delivery_unknown`, `restarted` (the bridge restarted),
-    /// `exited` (the process ended). Open enum: unknown values must be accepted and kept. Values
-    /// starting with `_` are reserved for extensions.
+    /// `send_failed`, `delivery_unknown`, `exited` (the process ended). Open enum: unknown values
+    /// must be accepted and kept. Values starting with `_` are reserved for extensions.
     public var reason: QueuePaused.Reason
 
     public init(inputID: String? = nil, reason: QueuePaused.Reason) {
@@ -36,9 +35,8 @@ public struct QueuePaused: Codable, Hashable, Sendable {
         try c.encode(self.reason, forKey: .reason)
     }
 
-    /// `interrupted`, `send_failed`, `delivery_unknown`, `restarted` (the bridge restarted),
-    /// `exited` (the process ended). Open enum: unknown values must be accepted and kept. Values
-    /// starting with `_` are reserved for extensions.
+    /// `send_failed`, `delivery_unknown`, `exited` (the process ended). Open enum: unknown values
+    /// must be accepted and kept. Values starting with `_` are reserved for extensions.
     public struct Reason: RawRepresentable, Codable, Hashable, Sendable, ExpressibleByStringLiteral, CustomStringConvertible {
         public var rawValue: String
 
@@ -61,19 +59,15 @@ public struct QueuePaused: Codable, Hashable, Sendable {
 
         public var description: String { rawValue }
 
-        /// `interrupted`
-        public static let interrupted = Reason(rawValue: "interrupted")
         /// `send_failed`
         public static let sendFailed = Reason(rawValue: "send_failed")
         /// `delivery_unknown`
         public static let deliveryUnknown = Reason(rawValue: "delivery_unknown")
-        /// `restarted`
-        public static let restarted = Reason(rawValue: "restarted")
         /// `exited`
         public static let exited = Reason(rawValue: "exited")
 
         /// The values this version knows.
-        public static let knownValues: [Reason] = [.interrupted, .sendFailed, .deliveryUnknown, .restarted, .exited]
+        public static let knownValues: [Reason] = [.sendFailed, .deliveryUnknown, .exited]
 
         /// Whether this version knows the value.
         public var isKnown: Bool { Self.knownValues.contains(self) }
