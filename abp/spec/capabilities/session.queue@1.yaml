@@ -44,6 +44,7 @@ errors:
 behavior:
   - With this capability `when_busy` defaults to `queue`; a prompt while the agent is `working` or `waiting` becomes `queued`.
   - With the default queue policy, a prompt also waits behind a draft already visible in the terminal input box. Once the draft is submitted or cleared, normal queue delivery applies.
+  - A visible dialog or startup blocker holds a queued prompt. A dialog appearing during input preparation can still abort the write with `dialog_open`. A new draft at that point gives `input_draft`.
   - Submit prompts using the native queue key as soon as the composer is available. Commands and actions wait for idle.
   - Native rows have no expiry while queued. Only an explicit all flag permits cancelling siblings. Local edits leave the draft untouched.
   - A failed or uncertain send or the loss of the agent process can pause the queue.

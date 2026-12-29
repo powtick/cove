@@ -210,7 +210,7 @@
       },
       "source": {
         "decoder": "echo/terminal",
-        "decoder_version": "2.1.2",
+        "decoder_version": "2.1.3",
         "channel": "hook",
         "records": [
           4
@@ -247,7 +247,7 @@
       },
       "source": {
         "decoder": "echo/terminal",
-        "decoder_version": "2.1.2",
+        "decoder_version": "2.1.3",
         "channel": "transcript",
         "records": [
           6,
@@ -272,7 +272,7 @@
       },
       "source": {
         "decoder": "echo/terminal",
-        "decoder_version": "2.1.2",
+        "decoder_version": "2.1.3",
         "channel": "hook",
         "records": [
           7
@@ -296,7 +296,7 @@
       },
       "source": {
         "decoder": "echo/terminal",
-        "decoder_version": "2.1.2",
+        "decoder_version": "2.1.3",
         "channel": "transcript",
         "records": [
           11
@@ -353,7 +353,7 @@
       "created_at": "2026-01-01T00:00:00.000Z",
       "source": {
         "decoder": "echo/terminal",
-        "decoder_version": "2.1.2",
+        "decoder_version": "2.1.3",
         "channel": "hook",
         "records": [
           7

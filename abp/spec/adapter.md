@@ -582,7 +582,7 @@ When resuming, adopting or forking a session, the bridge supplies the known perm
 
 A terminal parser reports visible queue rows and pending steers separately in `ScreenState.queue`. Each row can claim one input ID. A direct terminal steer can overtake an identical queued prompt. Use the queue submit key for `TextInputRequest.queue`. The edit factory promotes queued rows, or verifies the draft recalled by an edit key or interrupt before clearing it. The product supplies selected settings as facts. The ledger reserves native candidates until the transcript confirms them or an edit withdraws them.
 
-For a recorded enqueue the native pending state is `queued`, including when the agent was already working before its first transcript line arrived.
+A recorded enqueue confirms ownership even when the agent later consumes several queued messages in a single turn. Match image-bearing prompts by their input ID. For a recorded enqueue the native pending state is `queued`, including when the agent was already working before its first transcript line arrived.
 
 InputLedger.batch matches a joined transcript against normalized candidates and returns the original text of each prompt so line breaks survive delivery.
 

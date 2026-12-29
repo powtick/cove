@@ -82,7 +82,10 @@ test("a paired paste is unwrapped in both the hook and the transcript", () => {
 test.each(["steer-while-working", "steer-with-image"])("%s framed without surrounding newlines is taken on enqueue and confirmed by the queued command", (scenario) => {
   const decoder = terminalDecoder();
   const records = raw(scenario);
-  const { input_id } = recordObject(records.find((r) => r.label === "steer")!);
+  // The image recording submits a prompt. Only the transcript demonstrates absorption, not the promotion chord.
+  const write = records.find((r) => r.channel === "input" && (r.label === "steer" || (r.label === "prompt" && recordObject(r).input_id === "steer-image")));
+  if (!write) throw new Error("Missing recorded input");
+  const { input_id } = recordObject(write);
   const enqueue = records.findIndex((r) => recordObject(r).operation === "enqueue");
   // The recorded image marker replaces the staged path in the write.
   const text = recordObject(records[enqueue]!).content;
@@ -94,7 +97,9 @@ test.each(["steer-while-working", "steer-with-image"])("%s framed without surrou
     if (r.channel !== "hook" && r.channel !== "transcript") return decoder.decode(r);
     return decoder.decode({ ...r, data: { text: rawRecordText(r)!.replace(plain, pasted) } });
   });
-  expect(outputs[enqueue]!.taken).toEqual([input_id]);
+  const observed = records.slice(0, enqueue).some((r) => r.label === "delivery" && recordObject(r).input_id === input_id && recordObject(r).action === "native");
+  if (observed) expect(outputs[enqueue]!.taken ?? []).toEqual([]);
+  else expect(outputs[enqueue]!.taken).toEqual([input_id]);
   const attachment = records.findIndex((r) => r.channel === "transcript" && rawRecordText(r)?.includes('"type":"queued_command"'));
   expect(outputs[attachment]!.events).toMatchObject([{ type: "item_added", item: { body: { type: "user_message", origin: "client", input_id, delivery: "steer", text }, fallback: text } }]);
 });

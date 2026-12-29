@@ -139,7 +139,7 @@ test("a stored fork upgrades from its old decoder and serves the recovered origi
   const agent = agents.find((agent) => agent.id === fixture.id.agent)!;
   const replay = replayBridge(agent, fixture.bridge!, replaySettingsOf(fixture));
   const origin = { kind: "fork", from_session: "00000000-0000-7000-8000-000000000001", from_item: "archived-reply" };
-  expect(replay.outputs.filter((out) => out.type === "read_events")).toMatchObject([{ epoch: 1, from: 1, to: 1 }]);
+  expect(replay.outputs.filter((out) => out.type === "read_events")).toMatchObject([{ epoch: 1, from: 1, to: 2 }]);
   expect(replay.events[0]).toMatchObject({ epoch: 2, seq: 1, event: { type: "session_updated", patch: { origin } } });
   expect(replay.raw).toEqual(fixture.raw);
 
