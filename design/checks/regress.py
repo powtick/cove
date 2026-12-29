@@ -1066,8 +1066,8 @@ async def desktop(browser, base: str) -> None:
         await pg.keyboard.press("ArrowDown")
     session_key = await pg.evaluate(selected)
     await pg.keyboard.press("Enter")
-    # The session's box takes the focus once it is drawn.
-    await settled(pg)
+    # The session's box takes the focus once it is drawn; on a busy machine that is later than two frames.
+    await pg.wait_for_function("document.activeElement?.tagName === 'TEXTAREA'")
     opened = await pg.evaluate(f"{st}.detail.id ?? null")
     await pg.focus("#session-tree")
     await pg.keyboard.press("ArrowLeft")
