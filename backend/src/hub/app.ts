@@ -43,6 +43,7 @@ import { NodeControl } from "./nodes/control.js";
 import { type LinkSocket, NodeLinks } from "./nodes/links.js";
 import { type ControlSink, NodeRegistry, type OnlineNode } from "./nodes/registry.js";
 import { closeSessionsOf, type RetirementPorts, retireNodes } from "./nodes/retire.js";
+import { Presence } from "./presence.js";
 import type { Schedules } from "./schedules/service.js";
 import { wireSchedules } from "./schedules/wire.js";
 import { archiveEnded, hasEnded } from "./sessions/archive.js";
@@ -93,6 +94,7 @@ function sessionReads(store: WatchedStore): SessionReads {
 }
 
 export class HubApp {
+  readonly presence = new Presence();
   readonly push: PushCoordinator | undefined;
   readonly plugins: PluginModule | undefined;
   readonly pushTimeline: PushTimeline;
@@ -151,7 +153,7 @@ export class HubApp {
     );
     const modules = options.modules ?? DEFAULT_MODULES;
     const wake = options.wakeJobs ?? (() => undefined);
-    this.push = modules.includes("push") ? new PushCoordinator({ db, clock, scheduler, domain: options.hub.id, newId, box: this.#secretBox, wake, mobile }) : undefined;
+    this.push = modules.includes("push") ? new PushCoordinator({ db, clock, scheduler, domain: options.hub.id, newId, box: this.#secretBox, wake, mobile, presence: this.presence }) : undefined;
     this.plugins = this.#makePlugins(options, modules);
     this.schedules = modules.includes("automations")
       ? wireSchedules({ db, clock, scheduler, newId, push: this.push, wake, log: this.#log, gateway: () => this.gateway, capabilities: (device) => this.#capabilities(device) })
@@ -167,6 +169,7 @@ export class HubApp {
     this.gateway = new Gateway({
       deps: {
         modules,
+        presence: this.presence,
         push: this.push,
         plugins: this.plugins,
         schedules: this.schedules,

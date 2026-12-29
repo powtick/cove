@@ -398,7 +398,7 @@ When the `automations` module is off, all task operations return `module_disable
 | `push/unregister` | `{}` → `{}` | C (iOS); `self` | Logout |
 | `client/notify_prefs` (M1) | `{}` → `{ prefs }` | C; `self` | Settings (notifications) |
 | `client/set_notify_prefs` (M1) | `{ prefs: { pending, done, error, sound } }` → `{ prefs }` (all on by default per client, the sound switch independent of categories) | C; `self` | Settings (notifications) |
-| `presence/report` | `{ active: boolean, foreground_session?: id \| null }` → `{}` (reported by the app on foreground/background transitions and session changes, and by the desktop when whole-machine idle crosses the threshold; `active: false` is reported immediately on backgrounding) | C; `self` | Both clients, no UI |
+| `presence/report` | `{ active: boolean, foreground_session?: id \| null, foreground_sessions?: id[] }` → `{}` (core: works with push off; `foreground_sessions` names every session on screen when there are several, up to 8; reported by the app on foreground/background transitions and session changes, and by the desktop when whole-machine idle crosses the threshold; `active: false` is reported immediately on backgrounding) | C; `self` | Both clients, no UI |
 
 ### 3.9 Plugins, topics and the CLI
 

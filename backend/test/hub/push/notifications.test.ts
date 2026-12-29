@@ -281,6 +281,24 @@ test("per-client category and sound preferences, global foreground suppression a
   expect((await (await f.stream("owner_second"))()).data.items).toEqual([]);
 });
 
+test("every session a client has on screen is seen; the hub knows it with push off as well", async () => {
+  await using cleanup = new AsyncDisposableStack();
+  const f = await fixture(cleanup);
+  await f.register();
+  await f.append(card("beside"));
+  expect((await (await f.stream())()).data.items).toHaveLength(1);
+  const both = { active: true, foreground_session: ids.secondSession, foreground_sessions: [ids.secondSession, session] };
+  expect((await f.call(ids.ownerClient, "presence/report", both)).outcome).toEqual({ ok: true, value: {} });
+  expect([session, ids.secondSession].map((id) => f.app.presence.viewing(id))).toEqual([true, true]);
+  expect((await (await f.stream())()).data.items).toEqual([]);
+  await f.call(ids.ownerClient, "presence/report", { active: false, foreground_sessions: [session] });
+  expect(f.app.presence.viewing(session)).toBe(false);
+
+  await f.restart(false);
+  expect((await f.call(ids.ownerClient, "presence/report", both)).outcome).toEqual({ ok: true, value: {} });
+  expect(f.app.presence.viewing(session)).toBe(true);
+});
+
 test("turning off pending alerts withdraws an existing desktop notification and clears it from the next sync", async () => {
   await using cleanup = new AsyncDisposableStack();
   const f = await fixture(cleanup);

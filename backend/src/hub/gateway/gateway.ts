@@ -253,7 +253,7 @@ export class Gateway {
   async #forget(conn: Connection): Promise<void> {
     if (!this.#conns.delete(conn.id)) return;
     conn.closed = true;
-    this.deps.push?.presence.disconnect(conn.id);
+    this.deps.presence.disconnect(conn.id);
     this.watchers.detach(conn.id);
     this.deps.agentSetups.onConnectionClosed(conn.id);
     this.#releaseFileWatches(this.deps.fsWatches.onConnectionClosed(conn.id));

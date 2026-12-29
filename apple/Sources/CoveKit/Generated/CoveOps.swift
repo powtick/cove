@@ -277,7 +277,7 @@ public enum CoveOps {
     public static let clientNotifyPrefs = CoveMethod<Empty, ClientNotifyPrefsResult>(name: "_cove/client/notify_prefs")
     /// Sets the caller's notification switches.
     public static let clientSetNotifyPrefs = CoveMethod<ClientSetNotifyPrefsParams, ClientSetNotifyPrefsResult>(name: "_cove/client/set_notify_prefs")
-    /// Where the person is: app foreground or background, which session is open, the desktop idle across the threshold. Going to the background reports `active: false` at once.
+    /// Where the person is: app foreground or background, which sessions are open, the desktop idle across the threshold. Going to the background reports `active: false` at once.
     public static let presenceReport = CoveMethod<PresenceReportParams, Empty>(name: "_cove/presence/report")
 }
 

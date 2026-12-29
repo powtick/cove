@@ -17,6 +17,15 @@
           "type": "null"
         }
       ]
+    },
+    "foreground_sessions": {
+      "description": "Every session on screen, when there are several. Taken together with `foreground_session`.",
+      "maxItems": 8,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
     }
   },
   "required": [

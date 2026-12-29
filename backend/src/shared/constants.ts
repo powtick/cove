@@ -225,6 +225,8 @@ export const TAILSCALE_STATUS_TIMEOUT_MS = 2 * SECOND_MS;
 export const NOTIFY_PREVIEW_MAX_CHARS = 140;
 /** Interval between SSE heartbeat comments on a notification stream. */
 export const NOTIFY_HEARTBEAT_MS = 30 * SECOND_MS;
+/** How many sessions a client can say are on screen at once. */
+export const PRESENCE_SESSIONS_MAX = 8;
 /** Interval for coalescing presence reports during continuous activity. */
 export const PRESENCE_REPORT_INTERVAL_MS = 30 * SECOND_MS;
 /** A phone is notified when the desktop alert was not acted on for this long. */

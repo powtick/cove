@@ -542,8 +542,8 @@ export function dispatchExtendedOp(
 
     case "presence/report": {
       // A client in front with a session on screen has seen it: its notifications go everywhere (push.md “By presence: which client it goes to”).
-      const session = params.foreground_session;
-      if (params.active === true && typeof session === "string" && state.sessions.has(session)) withdrawSeen(state, listeners, session);
+      const sessions = [params.foreground_session, ...(Array.isArray(params.foreground_sessions) ? params.foreground_sessions : [])];
+      if (params.active === true) for (const session of sessions) if (typeof session === "string" && state.sessions.has(session)) withdrawSeen(state, listeners, session);
       return { handled: true, result: {} };
     }
 

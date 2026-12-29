@@ -4,6 +4,7 @@ import { PUSH_ESCALATE_MS } from "../../../shared/constants.js";
 import type { PushKind, PushLocation } from "../../../shared/schemas/push.js";
 import { type Notice, occurrenceReceipt, type Target } from "../../db/repos/notification-model.js";
 import type { NoticeDelivery, Recipient, SessionInfo } from "../../db/repos/notifications.js";
+import type { Presence } from "../../presence.js";
 import { preview, replyTurn } from "../../sessions/reply.js";
 
 export function newestNotices(notices: Notice[], retired: Set<string>): Notice[] {
@@ -90,35 +91,14 @@ export function noticeOf(
   };
 }
 
-interface Presence {
-  client: string;
-  active: boolean;
-  session?: string | null | undefined;
-  at: number;
-}
-
-/** Each socket reports its own foreground session. Losing one socket cannot erase another's report. */
-export class PresenceBoard {
-  readonly #reports = new Map<string | symbol, Presence>();
-  report(connection: string | symbol, client: string, active: boolean, session: string | null | undefined, now: number): void {
-    const last = this.#reports.get(connection);
-    this.#reports.set(connection, { client, active, session, at: active ? now : (last?.at ?? -Infinity) });
-  }
-  disconnect(connection: string | symbol): void {
-    this.#reports.delete(connection);
-  }
-  viewing(session: string): boolean {
-    return [...this.#reports.values()].some((p) => p.active && p.session === session);
-  }
-  receivers(kind: PushKind, targets: readonly Target[], now: number): { clients: Target[]; desktop?: string } {
-    const eligible = targets.filter((t) => t.prefs[kind]);
-    const active = [...this.#reports.values()].filter((p) => p.active && p.at > now - PUSH_ESCALATE_MS).sort((a, b) => b.at - a.at || a.client.localeCompare(b.client));
-    const recent = active[0];
-    if (!recent) return { clients: eligible };
-    const chosen = eligible.find((t) => t.id === recent.client);
-    if (!chosen) return { clients: [] };
-    return { clients: [chosen], ...(chosen.platform === "desktop" && { desktop: chosen.id }) };
-  }
+/** Where a first reminder goes: to the client the person is at, else to all that want this kind. */
+function receivers(presence: Presence, kind: PushKind, targets: readonly Target[], now: number): { clients: Target[]; desktop?: string } {
+  const eligible = targets.filter((t) => t.prefs[kind]);
+  const recent = presence.latest(now - PUSH_ESCALATE_MS);
+  if (recent === undefined) return { clients: eligible };
+  const chosen = eligible.find((t) => t.id === recent);
+  if (!chosen) return { clients: [] };
+  return { clients: [chosen], ...(chosen.platform === "desktop" && { desktop: chosen.id }) };
 }
 
 export function address(t: Target): Recipient {
@@ -128,7 +108,7 @@ export function address(t: Target): Recipient {
 interface RoutingContext {
   targets: Target[];
   info: SessionInfo;
-  presence: PresenceBoard;
+  presence: Presence;
   now: number;
 }
 
@@ -147,6 +127,6 @@ export function planDelivery(n: Notice, old: Notice | undefined, was: Recipient[
   if (old) {
     return { notice: n, superseded: old.id !== n.id ? old.id : undefined, clients: was.map((r) => ({ ...r, previous: r.mobile ? (r.attempted ?? r.previous) : old.id })) };
   }
-  const routing = presence.receivers(n.kind, targets, now);
+  const routing = receivers(presence, n.kind, targets, now);
   return { notice: { ...n, closed: routing.clients.length === 0 }, clients: routing.clients.map(address), desktop: routing.desktop };
 }

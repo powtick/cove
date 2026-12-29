@@ -32,10 +32,11 @@ import { forgetPushClient, pushRegistration, pushTargets, registerPush } from ".
 import type { ClosingReason } from "../../gateway/gateway.js";
 import type { JobOutcome } from "../../jobs/runner.js";
 import { ok, refuse } from "../../outcome.js";
+import type { Presence } from "../../presence.js";
 import { pageNotices } from "./background.js";
 import { PageTurns } from "./ends.js";
 import { notificationIdentity, notificationKey } from "./identity.js";
-import { address, newestNotices, PresenceBoard, planDelivery } from "./policy.js";
+import { address, newestNotices, planDelivery } from "./policy.js";
 import { cancelSends, enqueue, jobTarget, postponeEscalations } from "./queue.js";
 import { NotifyStreams } from "./streams.js";
 
@@ -47,6 +48,7 @@ interface PushDeps {
   newId: () => string;
   box: SecretBox;
   wake: () => void;
+  presence: Presence;
   mobile?: MobilePush | undefined;
 }
 
@@ -83,10 +85,11 @@ function retentionCutoff(now: Date): Date {
 }
 
 export class PushCoordinator {
-  readonly presence = new PresenceBoard();
+  readonly presence: Presence;
   readonly #streams: NotifyStreams;
   #tail: Promise<unknown> = Promise.resolve();
   constructor(private readonly deps: PushDeps) {
+    this.presence = deps.presence;
     this.#streams = new NotifyStreams(deps.scheduler, (key) => this.presence.disconnect(key));
   }
 
@@ -110,17 +113,20 @@ export class PushCoordinator {
     });
   }
 
-  reportDesktop(client: string, active: boolean) {
+  /** The whole computer's activity, whichever window it is in. */
+  async reportDesktop(client: string, active: boolean) {
     const connection = this.#streams.presenceKey(client);
-    return connection === undefined ? refuse("forbidden") : this.report(connection, client, { active });
+    if (connection === undefined) return refuse("forbidden");
+    this.presence.report(connection, client, { active, sessions: [] }, this.deps.clock.now().getTime());
+    if (active) await this.attended(client, []);
+    return ok({ result: {} });
   }
 
-  async report(connection: string | symbol, client: string, p: OpParams<"presence/report">) {
+  /** The person is at this client, with these sessions on screen: what they see needs no reminder. */
+  async attended(client: string, sessions: readonly string[]): Promise<void> {
     const now = this.deps.clock.now();
-    this.presence.report(connection, client, p.active, p.foreground_session, now.getTime());
-    if (p.active) await this.#serial(() => postponeEscalations(this.deps.db, client, now));
-    if (p.active && p.foreground_session) await this.seen(p.foreground_session, now.toISOString());
-    return ok({ result: {} });
+    await this.#serial(() => postponeEscalations(this.deps.db, client, now));
+    for (const session of sessions) await this.seen(session, now.toISOString());
   }
 
   closeStreams(reason: ClosingReason, clients?: readonly string[]) {
