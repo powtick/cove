@@ -149,33 +149,44 @@ final class TopicsUITests: XCTestCase {
         XCTAssertTrue(card.exists)
     }
 
-    /// “+”, then the sheet's “New Session”: the page a topic is started on, ready to write on.
-    private func newTopicPage(_ app: XCUIApplication) {
+    /// The name under the agent on the page a topic is started on.
+    private func topicName(_ app: XCUIApplication) -> XCUIElement { app.staticTexts["topic-name"].firstMatch }
+
+    /// “+”, a name on the sheet or none, then “Next”: the page a topic is started on, ready to write on.
+    private func newTopicPage(_ app: XCUIApplication, named typed: String = "", left: String = "") {
         XCTAssertTrue(app.buttons["new-topic"].firstMatch.waitForExistence(timeout: 10))
         app.buttons["new-topic"].firstMatch.tap()
-        let new = app.buttons["topic-new-session"].firstMatch
-        XCTAssertTrue(new.waitForExistence(timeout: 5))
-        new.tap()
-        XCTAssertTrue(new.waitForNonExistence(timeout: 5), "The sheet goes")
-        XCTAssertTrue(app.textFields["topic-name"].firstMatch.waitForExistence(timeout: 5))
+        let next = app.buttons["create-topic"]
+        XCTAssertTrue(next.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["topic-new-session"].firstMatch.isSelected)
+        let field = app.textFields["Topic name"].firstMatch
+        XCTAssertEqual(field.value as? String ?? "", left)
+        if typed.isEmpty {
+            XCTAssertTrue(next.isEnabled && next.label == "Next", next.label)
+            next.tap()
+        } else {
+            field.tap()
+            field.typeText(typed + "\n")
+        }
+        XCTAssertTrue(next.waitForNonExistence(timeout: 5), "The sheet goes")
+        XCTAssertTrue(topicName(app).waitForExistence(timeout: 5))
     }
 
-    /// A new session leads the topic: the new-session page has the topic's name at its top, and left empty it takes the
-    /// first words of the message. The topic can be in any domain that has topics, and the page left is as it was.
+    /// A new session leads the topic: the new-session page has the topic's name under the agent's, and with none given it
+    /// takes the first words of the message. The topic can be in any domain that has topics, and the page left is as it was.
     func testNewTopic() {
         let wide = UIDevice.current.userInterfaceIdiom == .pad
         if wide { XCUIDevice.shared.orientation = .landscapeLeft }
         let app = launch()
         newTopicPage(app)
-        let name = app.textFields["topic-name"].firstMatch
-        XCTAssertEqual(name.placeholderValue, "Topic name")
+        let name = topicName(app)
+        XCTAssertEqual(name.label, "New Topic")
         let prompt = app.descendants(matching: .any)["new-prompt"].firstMatch
         XCTAssertTrue(waitFor { prompt.value(forKey: "hasKeyboardFocus") as? Bool == true }, "Ready to write")
         XCTAssertFalse(app.buttons["new-send"].isEnabled)
         keep(app, "1-empty")
         prompt.typeText("Export the bills, tests first")
-        XCTAssertEqual(name.placeholderValue, "Export the bills")
-        XCTAssertEqual(name.label, "Topic name")
+        XCTAssertTrue(waitFor { self.topicName(app).label == "Export the bills" }, name.label)
         XCTAssertTrue(app.buttons["new-send"].isEnabled)
         keep(app, "2-written")
 
@@ -192,17 +203,22 @@ final class TopicsUITests: XCTestCase {
         XCTAssertTrue((app.buttons["new-target"].value as? String)?.hasPrefix("Mac mini") == true)
         XCTAssertEqual(prompt.value as? String, "Export the bills, tests first")
 
-        name.tap()
-        name.typeText("Webhooks")
+        func leave() {
+            if wide { app.buttons["topic-card"].firstMatch.tap() } else { app.navigationBars.buttons["Back"].tap() }
+        }
+        leave()
+        newTopicPage(app, named: "Webhooks")
+        XCTAssertEqual(name.label, "Webhooks")
+        XCTAssertEqual(prompt.value as? String, "Export the bills, tests first")
         keep(app, "4-named")
-        if wide { app.buttons["topic-card"].firstMatch.tap() } else { app.navigationBars.buttons["Back"].tap() }
-        newTopicPage(app)
-        XCTAssertEqual(name.value as? String, "Webhooks")
+        leave()
+        newTopicPage(app, left: "Webhooks")
+        XCTAssertEqual(name.label, "Webhooks")
         XCTAssertEqual(prompt.value as? String, "Export the bills, tests first")
         // Nothing answers in the sample: what was written stays, with the reason.
         app.buttons["new-send"].tap()
         XCTAssertTrue(failure(in: app).waitForExistence(timeout: 5))
-        XCTAssertEqual(name.value as? String, "Webhooks")
+        XCTAssertEqual(name.label, "Webhooks")
         XCTAssertEqual(prompt.value as? String, "Export the bills, tests first")
     }
 
@@ -228,7 +244,7 @@ final class TopicsUITests: XCTestCase {
         }
         XCTAssertTrue(there.waitForExistence(timeout: 5))
         XCTAssertLessThan(new.frame.maxY, there.frame.midY)
-        XCTAssertFalse(create.isEnabled)
+        XCTAssertTrue(new.isSelected && !there.isSelected && create.isEnabled && create.label == "Next", create.label)
         keep(app, "1-sheet")
 
         there.tap()
@@ -237,7 +253,7 @@ final class TopicsUITests: XCTestCase {
         XCTAssertTrue(audit.label.contains("With 1 it sent out"), audit.label)
         XCTAssertFalse(button("Draft plugin interface", in: app).exists, "One in a topic is not offered")
         audit.tap()
-        XCTAssertTrue(waitFor { create.isEnabled })
+        XCTAssertTrue(waitFor { create.label == "Create" && there.isSelected && !new.isSelected })
         XCTAssertEqual(name.value as? String, "Audit webhook signature check")
         keep(app, "2-picked")
         pick("Deploy preview environment")
@@ -254,10 +270,11 @@ final class TopicsUITests: XCTestCase {
         keep(app, "3-refused")
 
         new.tap()
+        XCTAssertTrue(waitFor { create.label == "Next" && new.isSelected && !there.isSelected })
+        create.tap()
         XCTAssertTrue(form.waitForNonExistence(timeout: 5))
-        let page = app.textFields["topic-name"].firstMatch
-        XCTAssertTrue(page.waitForExistence(timeout: 5))
-        XCTAssertEqual(page.value as? String, "Deploy preview environment twice")
+        XCTAssertTrue(topicName(app).waitForExistence(timeout: 5))
+        XCTAssertEqual(topicName(app).label, "Deploy preview environment twice")
     }
 
     /// With every conversation in a topic there is only a new session to choose, and the name to write.
@@ -268,14 +285,14 @@ final class TopicsUITests: XCTestCase {
         let name = app.textFields["Topic name"].firstMatch
         XCTAssertTrue(name.waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["topic-existing"].firstMatch.isEnabled)
-        XCTAssertFalse(app.buttons["create-topic"].isEnabled)
+        XCTAssertTrue(app.buttons["create-topic"].isEnabled)
         keep(app, "1-sheet")
         name.tap()
         name.typeText("Billing")
-        app.buttons["topic-new-session"].firstMatch.tap()
-        let page = app.textFields["topic-name"].firstMatch
-        XCTAssertTrue(page.waitForExistence(timeout: 5))
-        XCTAssertEqual(page.value as? String, "Billing")
+        keep(app, "2-named")
+        app.buttons["create-topic"].tap()
+        XCTAssertTrue(topicName(app).waitForExistence(timeout: 5))
+        XCTAssertEqual(topicName(app).label, "Billing")
     }
 
     private func waitFor(_ condition: @escaping @MainActor () -> Bool) -> Bool {

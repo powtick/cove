@@ -52,20 +52,22 @@ extension NewSessionModel {
     }
 
     /// The one it gets when none is written: the first words of the message.
-    public var defaultTopicName: String { AutomationText.name(from: draftText) }
+    var defaultTopicName: String { AutomationText.name(from: draftText) }
+
+    /// What the topic is going to be called; nil while neither a name nor a message is written.
+    public var settledTopicName: String? {
+        [topicName.trimmingCharacters(in: .whitespacesAndNewlines), defaultTopicName].first { !$0.isEmpty }
+    }
 
     /// What the session is opened for, the topic's name settled.
     var settledPurpose: SessionPurpose {
         guard startsTopic else { return purpose }
-        let written = topicName.trimmingCharacters(in: .whitespacesAndNewlines)
-        let name =
-            [written, defaultTopicName].first { !$0.isEmpty }
-            ?? NSLocalizedString("Untitled", comment: "An automation")
+        let name = settledTopicName ?? NSLocalizedString("Untitled", comment: "An automation")
         return .topic(name: String(name.prefix(Self.longestTopicName)))
     }
 
-    /// Whether there is something to come back to: written, or on its way.
-    public var isUnderWay: Bool { domain != nil && (isCreating || hasDraft || !topicName.isEmpty) }
+    /// Whether there is something to come back to: a message written, or on its way.
+    public var isUnderWay: Bool { domain != nil && (isCreating || hasDraft) }
 
     /// The domains the topic can be in; none on any other page.
     public var topicDomains: [DomainModel] {

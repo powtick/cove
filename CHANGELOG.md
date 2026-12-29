@@ -13,6 +13,7 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 ### Fixed
 
 - On the computer, the inbox's tabs (Needs Action, Unread, Later) can be pressed: they stood in the strip that moves the window, which took every click. The page's name and tabs now stand below that strip, as on the other pages.
+- New Topic: with a name written, the button is ready. “New Session” is chosen to begin with and “Next” goes on to the new-session page; with an existing session chosen the button is “Create”. The new-session page shows the topic's name as its title instead of asking for it again.
 
 ## [0.1.23] - 2026-12-29
 

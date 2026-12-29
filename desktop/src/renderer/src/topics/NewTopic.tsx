@@ -1,4 +1,3 @@
-import { TOPIC_NAME_MAX_CHARS } from "@cove/backend/ops";
 import { useEffect, useState } from "react";
 import { TitleBar } from "../detail/Detail";
 import { drafts, moveDraft, newDraftKey } from "../detail/drafts";
@@ -33,9 +32,12 @@ export interface StartingTopic {
 const draftOf = (domain: string) => `${newDraftKey(domain)}:topic`;
 const domainOf = (snap: Snapshot, machine: string | undefined) => snap.machines.find((m) => m.id === machine)?.domain;
 
+/** The domain in which such a page was left with something written. */
+export const leftIn = (snap: Snapshot) => snap.domains.find((d) => written(draftOf(d.id)))?.id;
+
 /**
- * Where a topic is started (topics §4): the new-session page, with the topic's name at its top; the first message makes
- * the topic and its main session. The dialog that comes before it (TopicForm.tsx) has the sessions that are there.
+ * Where a topic is started (topics §4): the new-session page, under the topic's name; the first message makes the topic
+ * and its main session. The dialog that comes before it (TopicForm.tsx) has the sessions that are there.
  */
 export function NewTopic({ last }: { last: string | null }) {
   const t = useT();
@@ -69,7 +71,9 @@ export function NewTopic({ last }: { last: string | null }) {
   };
   return (
     <main data-pane="" className="flex h-full min-w-0 flex-1 flex-col bg-win">
-      <TitleBar>{making === null ? <Name /> : <span className="min-w-0 flex-1 truncate text-base font-semibold text-text">{making}</span>}</TitleBar>
+      <TitleBar>
+        <Name making={making} />
+      </TitleBar>
       <NewSessionPage key={domain} from={at.domain === domain ? at.from : null} domain={domain} starting={starting} />
     </main>
   );
@@ -77,35 +81,14 @@ export function NewTopic({ last }: { last: string | null }) {
 
 /** The domain where something is written still; else that of the session last looked at, or the one the window works in. */
 function startsIn(snap: Snapshot, last: string | null): { domain: string | undefined; from: NewFrom | null } {
-  const left = snap.domains.find((d) => written(draftOf(d.id)))?.id;
   const { domain: working, cursor } = useStore.getState();
   const looked = last ?? lastLooked(cursor);
-  return { domain: left ?? domainOf(snap, snap.sessions.find((s) => s.id === looked)?.machine) ?? working ?? undefined, from: null };
+  return { domain: leftIn(snap) ?? domainOf(snap, snap.sessions.find((s) => s.id === looked)?.machine) ?? working ?? undefined, from: null };
 }
 
-/** The topic's name; left empty it takes the first words of the message, which it shows as they are written. */
-function Name() {
+/** What the topic is going to be called: the name given in the dialog, else the first words of the message as they are written. */
+function Name({ making }: { making: string | null }) {
   const t = useT();
-  const name = useNewTopic((s) => s.name);
-  const first = useNewTopic((s) => s.first);
-  return (
-    <span className="flex min-w-0 flex-1">
-      <input
-        value={name}
-        aria-label={t("topics.name")}
-        // design-lint: allow H13 (the name it gets when none is written, states §4)
-        placeholder={first || t("topics.name")}
-        maxLength={TOPIC_NAME_MAX_CHARS}
-        spellCheck={false}
-        autoComplete="off"
-        onChange={(e) => useNewTopic.setState({ name: e.target.value })}
-        onKeyDown={(e) => {
-          if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
-          e.preventDefault();
-          e.currentTarget.closest("main")?.querySelector("textarea")?.focus();
-        }}
-        className="no-drag h-button w-full max-w-list rounded-item bg-fill px-1 text-base text-text outline-none placeholder:text-text3 focus-visible:inset-ring focus-visible:inset-ring-ring"
-      />
-    </span>
-  );
+  const given = useNewTopic((s) => s.name.trim() || s.first);
+  return <span className="min-w-0 flex-1 truncate px-1 text-base font-semibold text-text">{making ?? (given || t("topics.new"))}</span>;
 }

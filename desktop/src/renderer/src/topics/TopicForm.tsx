@@ -1,5 +1,5 @@
 import { TOPIC_NAME_MAX_CHARS } from "@cove/backend/ops";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { Check, ChevronDown } from "lucide-react";
 import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import { runDetached } from "../../../shared/detached";
 import { useOpsState } from "../data/ops-state";
@@ -13,11 +13,12 @@ import { Button, Field, TextField } from "../ui/Form";
 import { Icon } from "../ui/Icon";
 import { Modal } from "../ui/Modal";
 import { canMakeTopic, closeTopicForm, FORM_OPS, makeTopic, useNewTopic, useTopicForm } from "./edit";
+import { leftIn } from "./NewTopic";
 import { useTopicsSnapshot } from "./use-topics";
 
 /**
- * Making a topic (topics §4): its name, and what leads it: a new session, which goes on to the page it starts on
- * (NewTopic.tsx), or one that is there, from a menu or already the one it was opened on (“Make a Topic”).
+ * Making a topic (topics §4): its name, and what leads it: a new session unless one that is there is picked, from a menu
+ * or already the one it was opened on (“Make a Topic”). With a new one it goes on to the page it starts on (NewTopic.tsx).
  */
 export function TopicForm() {
   const t = useT();
@@ -43,14 +44,15 @@ function Form({ from, onward }: { from: string | undefined; onward: RefObject<bo
   const main = snap.sessions.find((s) => s.id === picked);
   const titleOf = (session: Session | undefined) => (session ? sessionTitle(session, t).slice(0, TOPIC_NAME_MAX_CHARS) : "");
   const title = titleOf(main);
-  const [name, setName] = useState(from ? title : "");
-  // The title put in as the name: that of the session picked next takes its place, a name the user wrote stays.
-  const [filled, setFilled] = useState("");
-  const written = name === filled ? "" : name.trim();
-  const pick = (id: string) => {
+  // The name of the page a topic is started on, left with something written.
+  const [left] = useState(() => (from === undefined && leftIn(snap) ? useNewTopic.getState().name : ""));
+  const [name, setName] = useState(from ? title : left);
+  // The name put in: what is picked next brings its own, a name the user wrote stays.
+  const [filled, setFilled] = useState(left);
+  const pick = (id: string | undefined) => {
     setPicked(id);
-    if (written) return;
-    const next = titleOf(snap.sessions.find((s) => s.id === id));
+    if (name !== filled && name.trim()) return;
+    const next = id ? titleOf(snap.sessions.find((s) => s.id === id)) : left;
     setFilled(next);
     setName(next);
   };
@@ -61,16 +63,18 @@ function Form({ from, onward }: { from: string | undefined; onward: RefObject<bo
     onward.current = making === "made";
     if (making === "made" && !opening) closeTopicForm();
   }, [making, opening, onward]);
-  // Left with something written, the page is as it was; a name written here comes along.
+  const starts = from === undefined && main === undefined;
+  // Left with something written, the page is as it was, under the name given here.
   const startNew = () => {
-    if (written) useNewTopic.setState({ name: written });
+    useNewTopic.setState({ name: name.trim() });
     onward.current = true;
     closeTopicForm();
     useStore.getState().startTopic();
   };
-  const ready = making === "no" && main !== undefined;
+  const ready = making === "no" && (starts || main !== undefined);
   const submit = () => {
     if (!ready) return;
+    if (!main) return startNew();
     setMaking("asked");
     runDetached(
       "topic.make",
@@ -96,9 +100,9 @@ function Form({ from, onward }: { from: string | undefined; onward: RefObject<bo
             main && <SessionLine snap={snap} session={main} />
           ) : (
             <>
-              <button type="button" onClick={startNew} className={ROW}>
+              <button type="button" aria-pressed={starts} onClick={() => starts || pick(undefined)} className={ROW}>
+                <Taken on={starts} />
                 <span className="flex-1 text-left">{t("sidebar.new")}</span>
-                <Icon icon={ChevronRight} className="size-icon-sm shrink-0 text-text3" />
               </button>
               <Existing snap={snap} picked={main} onPick={pick} />
             </>
@@ -111,12 +115,15 @@ function Form({ from, onward }: { from: string | undefined; onward: RefObject<bo
           {t("tasks.cancel")}
         </Button>
         <Button tone="primary" disabled={!ready} onClick={submit}>
-          {t(from ? "topics.make" : "topics.create")}
+          {t(from ? "topics.make" : starts ? "detail.next" : "topics.create")}
         </Button>
       </div>
     </div>
   );
 }
+
+/** A check before the one of the two that is taken, its room on the other. */
+const Taken = ({ on }: { on: boolean }) => <Icon icon={Check} className={`shrink-0 text-text2 ${on ? "" : "invisible"}`} />;
 
 /**
  * The open conversations in no topic, the last active first, in a menu. None moves while they go on working, so that a
@@ -135,6 +142,7 @@ function Existing({ snap, picked, onPick }: { snap: Snapshot; picked: Session | 
       className={ROW}
       trigger={
         <>
+          <Taken on={picked !== undefined} />
           <span className={`shrink-0 ${all.length === 0 ? "text-text3" : ""}`}>{t("topics.there")}</span>
           <span className="min-w-0 flex-1 truncate text-right text-text2">{picked && sessionTitle(picked, t)}</span>
           <Icon icon={ChevronDown} className="size-icon-sm shrink-0 text-text3" />

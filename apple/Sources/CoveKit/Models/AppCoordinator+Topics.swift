@@ -93,26 +93,32 @@ extension AppCoordinator {
     }
 }
 
-/// The sheet a topic is made on (design/topics.md §8): its name, and the session that is there to lead it.
+/// The sheet a topic is made on (design/topics.md §8): its name, and what leads it, a new session or one that is there.
 @MainActor
 @Observable
 public final class TopicFormModel: Identifiable {
     /// Left empty the topic is called as the session is.
     public var name = ""
+    /// The session that is there; nil: a new one.
     public private(set) var picked: ScopedSessionID?
     /// Opened from a session's menu: that one is the main session.
     public let from: ScopedSessionID?
     public private(set) var saving = false
     public private(set) var failure: SessionFailure?
 
-    /// The title that was put in as the name.
-    @ObservationIgnored private var filled = ""
+    /// The name put in: the title of the session picked, or `left`.
+    @ObservationIgnored private var filled: String
+    /// The name of the new session's page, left with something written on it.
+    @ObservationIgnored private let left: String
     /// Where each session stood as the sheet came up, the last active first.
     @ObservationIgnored private let places: [ScopedSessionID: Int]
     @ObservationIgnored private let coordinator: AppCoordinator
 
-    public init(coordinator: AppCoordinator, from: ScopedSessionID? = nil) {
+    public init(coordinator: AppCoordinator, from: ScopedSessionID? = nil, left: String = "") {
         self.coordinator = coordinator
+        self.left = left
+        filled = left
+        name = left
         let sorted = coordinator.topicCandidates.sorted {
             SessionStatusRules.compareTimestamps($0.lastActivityAt, $1.lastActivityAt) > 0
         }
@@ -130,10 +136,21 @@ public final class TopicFormModel: Identifiable {
         name = filled
     }
 
-    /// The name as written by the user; empty while there is none but a session's title.
-    public var writtenName: String {
-        name == filled ? "" : name.trimmingCharacters(in: .whitespacesAndNewlines)
+    /// A new session leads it, as at first: the title that was put in goes, a name that was written stays.
+    public func pickNew() {
+        guard picked != nil else { return }
+        picked = nil
+        failure = nil
+        guard writtenName.isEmpty else { return }
+        filled = left
+        name = left
     }
+
+    /// The name in the field.
+    public var givenName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    /// The name as written by the user; empty while there is none but the one put in.
+    var writtenName: String { name == filled ? "" : givenName }
 
     private var entries: [SessionListEntry] {
         coordinator.appStore.domains.filter { $0.hasModule(.topics) }.flatMap(\.sessionListEntries)
@@ -158,16 +175,14 @@ public final class TopicFormModel: Identifiable {
         TopicRules.takenAlong(by: session, in: entries.filter { $0.scopedID.domainID == session.domainID }).count - 1
     }
 
-    public var canCreate: Bool { !saving && picked != nil }
-
-    /// Makes the topic; its main session, or nil when it could not be made (`failure` says why).
+    /// Makes the topic of the session picked, its main one; nil when it could not be made (`failure` says why).
     public func create() async -> ScopedSessionID? {
-        guard canCreate, let picked else { return nil }
+        guard !saving, let picked else { return nil }
         saving = true
         failure = nil
         defer { saving = false }
-        let written = name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(NewSessionModel.longestTopicName)
-        failure = await coordinator.makeTopic(of: picked, name: written.isEmpty ? defaultName : String(written))
+        let given = givenName.prefix(NewSessionModel.longestTopicName)
+        failure = await coordinator.makeTopic(of: picked, name: given.isEmpty ? defaultName : String(given))
         return failure == nil ? picked : nil
     }
 }

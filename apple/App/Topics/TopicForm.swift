@@ -1,8 +1,8 @@
 import CoveKit
 import SwiftUI
 
-/// The sheet a topic is made on (design/topics.md §8): its name, and what leads it: a new session, which goes on to the
-/// page it is started on, or one that is there, from a menu or already the one it was opened on.
+/// The sheet a topic is made on (design/topics.md §8): its name, and what leads it: a new session unless one that is there
+/// is picked, from a menu or already the one it was opened on. With a new one it goes on to the page that is started on.
 struct TopicForm: View {
     @Bindable var model: TopicFormModel
     let onNew: (_ name: String) -> Void
@@ -18,6 +18,8 @@ struct TopicForm: View {
                     // design-lint: allow H13 states.md §4: the name it gets when none is written.
                     TextField("Topic name", text: $model.name, prompt: Text(verbatim: model.defaultName))
                         .focused($naming)
+                        .submitLabel(model.picked == nil ? .next : .done)
+                        .onSubmit(proceed)
                         .accessibilityLabel("Topic name")
                 }
                 if let failure = model.failure {
@@ -50,8 +52,7 @@ struct TopicForm: View {
                     if model.saving {
                         ProgressView()
                     } else {
-                        Button("Create") { Task { if let made = await model.create() { finish(made) } } }
-                            .disabled(!model.canCreate)
+                        Button(model.picked == nil ? "Next" : "Create", action: proceed)
                             .accessibilityIdentifier("create-topic")
                     }
                 }
@@ -63,27 +64,30 @@ struct TopicForm: View {
         .presentationDetents([.medium, .large])
     }
 
-    private func finish(_ session: ScopedSessionID) {
+    private func proceed() {
+        guard model.picked == nil else {
+            Task {
+                guard let made = await model.create() else { return }
+                dismiss()
+                onCreated(made)
+            }
+            return
+        }
         dismiss()
-        onCreated(session)
+        onNew(model.givenName)
     }
 
     private var new: some View {
-        Button {
-            dismiss()
-            onNew(model.writtenName)
-        } label: {
+        Button(action: model.pickNew) {
             HStack(spacing: CoveTheme.Space.s1) {
+                ChoiceCheck(on: model.picked == nil)
                 Text("New Session")
-                Spacer(minLength: CoveTheme.Space.s1)
-                Image(systemName: "chevron.right")
-                    .font(CoveTheme.Typography.footnote)
-                    .foregroundStyle(CoveTheme.Colors.text3)
-                    .accessibilityHidden(true)
+                Spacer(minLength: 0)
             }
             .foregroundStyle(CoveTheme.Colors.text)
             .contentShape(Rectangle())
         }
+        .accessibilityAddTraits(model.picked == nil ? .isSelected : [])
         .accessibilityIdentifier("topic-new-session")
     }
 
@@ -92,7 +96,8 @@ struct TopicForm: View {
         return MenuRow(
             title: String(localized: "Existing Session"),
             value: sessions.first { $0.scopedID == model.picked }?.displayTitle,
-            truncation: .tail
+            truncation: .tail,
+            chosen: model.picked != nil
         ) {
             ForEach(sessions) { entry in
                 Toggle(

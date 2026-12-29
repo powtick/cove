@@ -16,9 +16,6 @@ struct NewSessionView: View {
             if let since = model.creatingSince {
                 creating(since: since)
             } else {
-                if model.startsTopic {
-                    NewTopicName(model: model) { promptFocused = true }
-                }
                 // The middle folds away as a whole when it does not fit (the keyboard is up): never squeezes the box.
                 ViewThatFits(in: .vertical) {
                     NewSessionHero(model: model)
@@ -212,31 +209,6 @@ private struct NewSessionHero: View {
     private static let slot = "\u{FFFC}"
 }
 
-/// The name of the topic the page starts; left empty it takes the first words of the message, shown as they are written.
-private struct NewTopicName: View {
-    @Bindable var model: NewSessionModel
-    let onDone: () -> Void
-
-    var body: some View {
-        let first = model.defaultTopicName
-        TextField(
-            "Topic name", text: $model.topicName,
-            // design-lint: allow H13 states.md §4: the name it gets when none is written.
-            prompt: first.isEmpty ? Text("Topic name") : Text(verbatim: first)
-        )
-        .font(CoveTheme.Typography.body)
-        .submitLabel(.next)
-        .onSubmit(onDone)
-        .padding(.horizontal, CoveTheme.Space.s1Half)
-        .frame(minHeight: CoveTheme.Size.field)
-        .background(CoveTheme.Colors.fill2, in: RoundedRectangle(cornerRadius: CoveTheme.Radius.field))
-        .padding(.horizontal, CoveTheme.Space.s2)
-        .padding(.top, CoveTheme.Space.s1)
-        .accessibilityLabel("Topic name")
-        .accessibilityIdentifier("topic-name")
-    }
-}
-
 /// Keep the reason next to the failed action and reveal raw diagnostics only on request.
 struct FailureLine: View {
     let sentence: String
@@ -276,12 +248,24 @@ struct FailureLine: View {
     }
 }
 
+/// The agent, which the title's menu changes; under it what the topic is going to be called, on the page that starts one.
 private struct NewSessionAgentTitle: ViewModifier {
     let model: NewSessionModel
+    @State private var pageWidth: CGFloat = 0
     @ScaledMetric(relativeTo: .body) private var size = CoveTheme.Size.mark
 
     func body(content: Content) -> some View {
-        content.toolbar {
+        content.measurePageWidth($pageWidth).toolbar {
+            if model.startsTopic {
+                ToolbarItem(placement: .subtitle) {
+                    Text(verbatim: model.settledTopicName ?? String(localized: "New Topic"))
+                        .font(CoveTheme.Typography.footnote)
+                        .foregroundStyle(CoveTheme.Colors.text2)
+                        .lineLimit(1)
+                        .capped(.horizontal, at: NavigationTitleWidth.cap(pageWidth: pageWidth))
+                        .accessibilityIdentifier("topic-name")
+                }
+            }
             ToolbarItem(placement: .title) {
                 if let agent = model.agent {
                     HStack(spacing: CoveTheme.Space.tight) {

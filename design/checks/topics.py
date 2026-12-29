@@ -181,22 +181,25 @@ async def reading(browser, base):
 async def making(browser, base):
     pg = await opened(browser, base, 1280, 800)
     try:
-        # First what leads it: a new session goes on to the new-session page, the topic's name at its top; the message makes the topic.
+        # First the name and what leads it, a new session unless another is picked: on to the new-session page, under that name; the message makes the topic.
         fresh = pg.get_by_role("button", name="新话题")
-        name = pg.locator("main").get_by_label("话题名")
+        name = pg.locator("main .title-bar")
         box = pg.locator("main textarea")
         dialog = pg.get_by_role("dialog")
         field = dialog.get_by_label("话题名")
+        new = dialog.get_by_role("button", name="新会话")
+        onward = dialog.get_by_role("button", name="下一步")
 
-        async def ask():
+        async def ask(left=""):
             await fresh.click()
             await still(pg)
-            assert await dialog.count() == 1 and await field.input_value() == "", "the choice comes first, with nothing in it"
+            assert await dialog.count() == 1 and await field.input_value() == left, "the choice comes first, with nothing in it but what was left"
+            assert await new.get_attribute("aria-pressed") == "true" and await onward.is_enabled(), "a new session, and ready to go on"
 
-        async def start(called=""):
-            await ask()
+        async def start(called="", left=""):
+            await ask(left)
             await field.fill(called)
-            await dialog.get_by_role("button", name="新会话").click()
+            await (field.press("Enter") if called else onward.click())
             await still(pg)
             assert await dialog.count() == 0
             assert await pg.evaluate("document.activeElement.tagName") == "TEXTAREA", "on to the prompt"
@@ -208,14 +211,14 @@ async def making(browser, base):
         assert await dialog.count() == 0 and await fresh.get_attribute("aria-current") is None, "Esc leaves the page as it was"
         await start()
         assert await fresh.get_attribute("aria-current") == "page", "the row of the page on screen"
-        assert await name.get_attribute("placeholder") == "话题名"
+        assert await name.inner_text() == "新话题" and await name.locator("input").count() == 0, "the name was asked already"
         assert await pg.locator("main").get_by_role("button", name="发送").is_disabled(), "a topic starts with a message"
         await pg.click("main [aria-label=agent]")
         await still(pg)
         assert "终端" not in await pg.evaluate("[...document.querySelectorAll('[role=menuitem]')].map((e) => e.textContent.trim())")
         await pg.keyboard.press("Escape")
         await box.fill("给导出加上进度条，先写测试")
-        assert await name.get_attribute("placeholder") == "给导出加上进度条", "the name it gets when none is written"
+        assert await name.inner_text() == "给导出加上进度条", "the name it gets when none is given"
         # Left for a topic of another domain and come back to: still there.
         place = await pg.locator("main [data-target-row]").inner_text()
         await pg.click("[data-topic=t-lists] button")
@@ -233,25 +236,24 @@ async def making(browser, base):
         assert await box.input_value() == "给导出加上进度条，先写测试"
         assert await pg.evaluate("document.activeElement.tagName") == "TEXTAREA", "back to the prompt"
         # Left and come back to, it is as it was.
-        await name.fill("导出进度")
+        await start("导出进度")
+        await shot(pg, "new-named")
         await pg.click("[data-topic=t-plugins] button")
         await still(pg)
-        await start()
-        assert [await name.input_value(), await box.input_value()] == ["导出进度", "给导出加上进度条，先写测试"]
+        await start("导出进度条", left="导出进度")
+        assert [await name.inner_text(), await box.input_value()] == ["导出进度条", "给导出加上进度条，先写测试"]
         assert "Mac Studio" in await pg.locator("main [data-target-row]").inner_text()
-        await name.press("Enter")
-        assert await pg.evaluate("document.activeElement.tagName") == "TEXTAREA", "from the name on to the prompt"
         before = await pg.evaluate(f"{ST}.detail")
         await box.press("Enter")
         await still(pg)
         state = await pg.evaluate(f"(() => {{ const s = {ST}; const topic = s.snap.topics.at(-1); return [s.topicPage.id === topic.id, topic.name, topic.domain]; }})()")
-        assert state == [True, "导出进度", "lab"], state
+        assert state == [True, "导出进度条", "lab"], state
         assert await pg.evaluate(f"{ST}.detail") == before, "the sessions page stays where it was"
         assert await box.input_value() == "" and "给导出加上进度条" in await pg.locator("main").inner_text()
 
         # Without a name it takes the first words, and nothing is left of the topic before.
         await start()
-        assert [await name.input_value(), await box.input_value()] == ["", ""]
+        assert [await name.inner_text(), await box.input_value()] == ["新话题", ""]
         await box.fill("整理发布说明；分成三段")
         await box.press("Enter")
         await still(pg)
@@ -261,7 +263,7 @@ async def making(browser, base):
         create = pg.get_by_role("button", name="创建话题")
         await ask()
         await field.fill("签名")
-        assert await create.is_disabled(), "a session has to be picked"
+        assert await create.count() == 0, "nothing is made yet while a new session is to lead it"
         main = dialog.get_by_role("button", name="已有会话")
         rows = "[...document.querySelectorAll('[role=menuitem]')].map((e) => e.innerText.split('\\n').map((x) => x.trim()).filter(Boolean))"
 
@@ -275,6 +277,7 @@ async def making(browser, base):
             await pg.get_by_role("menuitem", name=title).click()
             await still(pg)
             assert (await main.inner_text()).split("\n") == ["已有会话", title], "the row says which"
+            assert await new.get_attribute("aria-pressed") == "false" and await create.is_enabled() and await onward.count() == 0
 
         there = await offered()
         titles = [row[0] for row in there]
@@ -298,15 +301,18 @@ async def making(browser, base):
             named.append(await field.input_value())
         assert named == ["签名", "", other, webhook, "改", "改"], named
         # On to a new session after all: a name that was written comes along, the title of one that was picked does not.
-        await dialog.get_by_role("button", name="新会话").click()
+        await new.click()
+        assert [await dialog.count(), await field.input_value()] == [1, "改"]
+        await onward.click()
         await still(pg)
-        assert await name.input_value() == "改"
-        await name.fill("")
+        assert await name.inner_text() == "改"
         await ask()
         await pick(webhook)
-        await dialog.get_by_role("button", name="新会话").click()
+        await new.click()
+        assert await field.input_value() == ""
+        await onward.click()
         await still(pg)
-        assert await name.input_value() == ""
+        assert await name.inner_text() == "新话题"
         await ask()
         await pick(webhook)
         await shot(pg, "form-there")
@@ -348,9 +354,9 @@ async def making(browser, base):
         assert await dialog.get_by_role("button", name="已有会话").is_disabled()
         await shot(pg, "form-none-there")
         await dialog.get_by_label("话题名").fill("账单")
-        await dialog.get_by_role("button", name="新会话").click()
+        await dialog.get_by_role("button", name="下一步").click()
         await still(pg)
-        assert await dialog.count() == 0 and await pg.locator("main").get_by_label("话题名").input_value() == "账单"
+        assert await dialog.count() == 0 and await pg.locator("main .title-bar").inner_text() == "账单"
         assert not pg.errors, pg.errors
     finally:
         await pg.context.close()

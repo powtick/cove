@@ -41,11 +41,12 @@ struct TopicActionsTests {
         #expect(h.domain.topicEntries.map(\.name) == ["Billing"])
     }
 
-    /// From the list a session has to be picked; with the name emptied the topic is called as the session is.
+    /// A new session leads it until one that is there is picked; with the name emptied the topic is called as the session is.
     @Test func oneFromTheListNeedsNoName() async throws {
         let (h, _) = try await harness(withTopic: false)
         let form = TopicFormModel(coordinator: h.coordinator)
-        #expect(!form.canCreate && form.name.isEmpty)
+        #expect(form.picked == nil && form.name.isEmpty)
+        #expect(await form.create() == nil, "Nothing is made of a session still to be started")
         #expect(form.existing.map(\.scopedID).contains(h.detail.scopedID))
         form.pick(h.detail.scopedID)
         form.name = " "
@@ -65,7 +66,7 @@ struct TopicActionsTests {
         try #require(sessions.count == 2)
         let titles = sessions.map(\.displayTitle)
         form.pick(sessions[0].scopedID)
-        #expect(form.name == titles[0] && form.writtenName.isEmpty && form.canCreate)
+        #expect(form.name == titles[0] && form.writtenName.isEmpty)
         form.pick(sessions[1].scopedID)
         #expect(form.name == titles[1] && titles[0] != titles[1])
         form.name += "!"
@@ -74,6 +75,23 @@ struct TopicActionsTests {
         form.name = ""
         form.pick(sessions[1].scopedID)
         #expect(form.name == titles[1] && form.writtenName.isEmpty)
+        form.pickNew()
+        #expect(form.picked == nil && form.name.isEmpty, "Back to a new session, without the title")
+    }
+
+    /// The name of a page left with something written is there again, and gives way to a session's title and back.
+    @Test func theNameLeftIsThereAgain() async throws {
+        let (h, _) = try await harness(withTopic: false)
+        let form = TopicFormModel(coordinator: h.coordinator, left: "Billing")
+        #expect(form.name == "Billing" && form.givenName == "Billing")
+        form.pick(h.detail.scopedID)
+        #expect(form.name == form.defaultName && form.name != "Billing")
+        form.pickNew()
+        #expect(form.name == "Billing")
+        form.name = " Bills "
+        form.pick(h.detail.scopedID)
+        form.pickNew()
+        #expect(form.givenName == "Bills", "A name that was written stays")
     }
 
     /// The rows keep the order they had as the sheet came up while the sessions go on working; one started since is last.
@@ -113,9 +131,10 @@ struct TopicActionsTests {
         let page = h.coordinator.newTopic()
         await page.loadModelMenu()
         page.topicName = name
-        #expect(page.startsTopic && !page.canSend, "A topic starts with a message")
+        #expect(page.startsTopic && !page.canSend && !page.isUnderWay, "A topic starts with a message")
         page.draftText = "Export the bills, tests first"
-        #expect(page.canSend && page.isUnderWay && page.defaultTopicName == "Export the bills")
+        #expect(page.canSend && page.isUnderWay)
+        #expect(page.settledTopicName == (name.isEmpty ? "Export the bills" : "Billing"))
         let session = try #require(h.server.fixture.abpSnapshots[h.row.summary.id]?.session)
         try await h.server.reply(
             CoveOps.topicStart.name,

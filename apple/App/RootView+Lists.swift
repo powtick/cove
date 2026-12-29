@@ -19,14 +19,17 @@ extension RootView {
                 replacement = coordinator.replacement(for: topic)
                 openRoute(.replaceMain(topic.id))
             },
-            start: { topicForm = TopicFormModel(coordinator: coordinator) },
+            start: {
+                let left = newTopic.flatMap { $0.isUnderWay ? $0.topicName : nil }
+                topicForm = TopicFormModel(coordinator: coordinator, left: left ?? "")
+            },
             make: { topicForm = TopicFormModel(coordinator: coordinator, from: $0) })
     }
 
-    /// Left with something written, the page is as it was; a name written on the sheet comes along.
+    /// Left with something written, the page is as it was, under the name on the sheet.
     private func openNewTopic(named name: String) {
         if newTopic?.isUnderWay != true { newTopic = coordinator.newTopic() }
-        if !name.isEmpty { newTopic?.topicName = name }
+        if newTopic?.isCreating != true { newTopic?.topicName = name }
         openRoute(.newTopic)
     }
 
