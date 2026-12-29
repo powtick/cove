@@ -217,26 +217,34 @@ final class TopicsUITests: XCTestCase {
         let name = app.textFields["Topic name"].firstMatch
         let create = app.buttons["create-topic"]
         let new = app.buttons["topic-new-session"].firstMatch
-        let audit = button("Audit webhook signature check", in: app)
-        XCTAssertTrue(audit.waitForExistence(timeout: 5))
-        XCTAssertLessThan(new.frame.maxY, audit.frame.minY)
-        XCTAssertTrue(audit.label.contains("With 1 it sent out"), audit.label)
-        XCTAssertFalse(button("Draft plugin interface", in: app).exists, "One in a topic is not offered")
+        let there = app.buttons["topic-existing"].firstMatch
+        func pick(_ title: String) {
+            there.tap()
+            let row = button(title, in: app)
+            XCTAssertTrue(row.waitForExistence(timeout: 5))
+            keep(app, "menu-\(title.prefix(5))")
+            row.tap()
+            XCTAssertTrue(waitFor { there.value as? String == title }, "\(String(describing: there.value))")
+        }
+        XCTAssertTrue(there.waitForExistence(timeout: 5))
+        XCTAssertLessThan(new.frame.maxY, there.frame.midY)
         XCTAssertFalse(create.isEnabled)
         keep(app, "1-sheet")
+
+        there.tap()
+        let audit = button("Audit webhook signature check", in: app)
+        XCTAssertTrue(audit.waitForExistence(timeout: 5))
+        XCTAssertTrue(audit.label.contains("With 1 it sent out"), audit.label)
+        XCTAssertFalse(button("Draft plugin interface", in: app).exists, "One in a topic is not offered")
         audit.tap()
-        XCTAssertTrue(audit.isSelected && create.isEnabled)
+        XCTAssertTrue(waitFor { create.isEnabled })
         XCTAssertEqual(name.value as? String, "Audit webhook signature check")
         keep(app, "2-picked")
-        // Half the screen has room for one or two of them.
-        form.swipeUp()
-        let deploy = button("Deploy preview environment", in: app)
-        deploy.tap()
-        XCTAssertTrue(deploy.isSelected && !audit.isSelected)
+        pick("Deploy preview environment")
         XCTAssertEqual(name.value as? String, "Deploy preview environment")
         name.tap()
         name.typeText(" twice")
-        audit.tap()
+        pick("Audit webhook signature check")
         XCTAssertEqual(name.value as? String, "Deploy preview environment twice")
         // Nothing answers in the sample: the form stays as it was, with the reason.
         create.tap()

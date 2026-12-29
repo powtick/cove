@@ -480,7 +480,7 @@
     "create": "创建话题",
     "with": "连同派出去的 {n} 个",
     "sent": "派出去 {n} 个",
-    "find": "搜索会话",
+    "pick": "选择会话",
     "replace": "换主会话",
     "dissolve": "解散话题",
     "dissolveAsk": "解散话题「{name}」？",

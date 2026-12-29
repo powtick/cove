@@ -1505,44 +1505,6 @@ input {
   transform: translateX(-50%);
 }
 
-/* A topic's form: the box its main session is chosen in keeps its height between a new one and one that is there. */
-.topic-main {
-  display: flex;
-  flex-direction: column;
-  min-height: calc(var(--spacing) * 10);
-  max-height: calc(var(--spacing) * 36);
-  overflow: hidden;
-  border-radius: var(--radius-card);
-  background: var(--color-fill);
-}
-
-.topic-main[data-one] {
-  min-height: 0;
-  padding-block: var(--spacing-tight);
-}
-
-.topic-choice {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: var(--spacing);
-  min-height: var(--spacing-menu-item);
-  padding-inline: var(--spacing);
-  border-radius: var(--radius-item);
-  font-size: var(--text-base);
-  text-align: left;
-  outline: none;
-}
-
-button.topic-choice:hover,
-button.topic-choice[aria-checked="true"] {
-  background: var(--color-fill2);
-}
-
-button.topic-choice:focus-visible {
-  box-shadow: inset 0 0 0 1px var(--color-ring);
-}
-
 /* The relation graph: names and discs keep a readable size while the view is a little further away, and only the main
    sessions keep their names when it is far (graph-stage.ts sets --k and data-far). */
 .graph {

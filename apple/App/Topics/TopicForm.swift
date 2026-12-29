@@ -2,7 +2,7 @@ import CoveKit
 import SwiftUI
 
 /// The sheet a topic is made on (design/topics.md §8): its name, and what leads it: a new session, which goes on to the
-/// page it is started on, or one that is there, from a list or already the one it was opened on.
+/// page it is started on, or one that is there, from a menu or already the one it was opened on.
 struct TopicForm: View {
     @Bindable var model: TopicFormModel
     let onNew: (_ name: String) -> Void
@@ -10,7 +10,6 @@ struct TopicForm: View {
 
     @Environment(\.dismiss) private var dismiss
     @FocusState private var naming: Bool
-    @State private var query = ""
 
     var body: some View {
         NavigationStack {
@@ -21,7 +20,6 @@ struct TopicForm: View {
                         .focused($naming)
                         .accessibilityLabel("Topic name")
                 }
-                // Right under the name: the sessions to choose from can be many.
                 if let failure = model.failure {
                     Section { FailureLine(failure: failure) }.listRowBackground(Color.clear)
                 }
@@ -59,7 +57,7 @@ struct TopicForm: View {
                 }
             }
         }
-        // With a list to choose from, the keyboard would hide it.
+        // On a session the name is all there is to write; else what leads it comes first.
         .onAppear { naming = model.from != nil }
         .interactiveDismissDisabled(model.saving)
         .presentationDetents([.medium, .large])
@@ -76,10 +74,6 @@ struct TopicForm: View {
             onNew(model.writtenName)
         } label: {
             HStack(spacing: CoveTheme.Space.s1) {
-                Image(systemName: "square.and.pencil")
-                    .imageScale(.small)
-                    .frame(minWidth: CoveTheme.Size.mark)
-                    .accessibilityHidden(true)
                 Text("New Session")
                 Spacer(minLength: CoveTheme.Space.s1)
                 Image(systemName: "chevron.right")
@@ -93,47 +87,49 @@ struct TopicForm: View {
         .accessibilityIdentifier("topic-new-session")
     }
 
-    @ViewBuilder private var there: some View {
-        let found = model.existing(query)
-        TextField("Search", text: $query)  // design-lint: allow H13
-            .autocorrectionDisabled()
-            .textInputAutocapitalization(.never)
-        ForEach(found) { entry in
-            Button {
-                model.pick(entry.scopedID)
-            } label: {
-                row(entry, checked: entry.scopedID == model.picked)
-            }
-            .accessibilityAddTraits(entry.scopedID == model.picked ? .isSelected : [])
-        }
-        if found.isEmpty, !query.isEmpty {
-            Text("No results for “\(query)”").foregroundStyle(CoveTheme.Colors.text2)
-        }
-    }
-
-    @ViewBuilder private func existing(_ id: ScopedSessionID) -> some View {
-        if let entry = model.existing("").first(where: { $0.scopedID == id }) { row(entry, checked: false) }
-    }
-
-    /// A conversation: how many sessions come along with it, or where it works.
-    private func row(_ entry: SessionListEntry, checked: Bool) -> some View {
-        let along = model.along(entry.scopedID)
-        let place = [entry.deviceName, entry.repoName, entry.branch].filter { !$0.isEmpty }.joined(separator: " · ")
-        return HStack(spacing: CoveTheme.Space.s1) {
-            AgentMarkView(agentID: entry.agent, state: entry.dotState)
-            VStack(alignment: .leading, spacing: 0) {
-                Text(verbatim: entry.displayTitle).foregroundStyle(CoveTheme.Colors.text).lineLimit(1)
-                Group {
-                    if along > 0 { Text("With \(along) it sent out") } else { Text(verbatim: place) }
+    private var there: some View {
+        let sessions = model.existing
+        return MenuRow(
+            title: String(localized: "Existing Session"),
+            value: sessions.first { $0.scopedID == model.picked }?.displayTitle,
+            truncation: .tail
+        ) {
+            ForEach(sessions) { entry in
+                Toggle(
+                    isOn: Binding(get: { entry.scopedID == model.picked }, set: { _ in model.pick(entry.scopedID) })
+                ) {
+                    Text(verbatim: entry.displayTitle)
+                    place(entry)
+                    AgentMarkImage(agentID: entry.agent)
                 }
-                .font(CoveTheme.Typography.footnote)
-                .foregroundStyle(CoveTheme.Colors.text3)
-                .lineLimit(1)
-                .truncationMode(.middle)
             }
-            Spacer(minLength: CoveTheme.Space.s1)
-            if checked { Image(systemName: "checkmark").foregroundStyle(CoveTheme.Colors.text) }
         }
-        .contentShape(Rectangle())
+        .disabled(sessions.isEmpty)
+        .accessibilityIdentifier("topic-existing")
+    }
+
+    /// The conversation the sheet was opened on.
+    @ViewBuilder private func existing(_ id: ScopedSessionID) -> some View {
+        if let entry = model.existing.first(where: { $0.scopedID == id }) {
+            HStack(spacing: CoveTheme.Space.s1) {
+                AgentMarkView(agentID: entry.agent, state: entry.dotState)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(verbatim: entry.displayTitle).foregroundStyle(CoveTheme.Colors.text)
+                    place(entry)
+                        .font(CoveTheme.Typography.footnote)
+                        .foregroundStyle(CoveTheme.Colors.text3)
+                        .truncationMode(.middle)
+                }
+                .lineLimit(1)
+            }
+        }
+    }
+
+    /// How many sessions come along with one, or where it works.
+    private func place(_ entry: SessionListEntry) -> Text {
+        let along = model.along(entry.scopedID)
+        if along > 0 { return Text("With \(along) it sent out") }
+        return Text(
+            verbatim: [entry.deviceName, entry.repoName, entry.branch].filter { !$0.isEmpty }.joined(separator: " · "))
     }
 }

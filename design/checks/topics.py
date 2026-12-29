@@ -250,26 +250,44 @@ async def making(browser, base):
         field = pg.get_by_role("dialog").get_by_label("话题名")
         assert await field.input_value() == "签名", "the name written on the page comes along"
         assert await create.is_disabled(), "a session has to be picked"
-        picks = await pg.evaluate("[...document.querySelectorAll('[data-pick]')].map((e) => e.dataset.pick)")
-        assert "s03" in picks and not {"s01", "m01", "s02"} & set(picks), picks
+        main = pg.get_by_role("dialog").get_by_role("button", name="主会话")
+        rows = "[...document.querySelectorAll('[role=menuitem]')].map((e) => e.innerText.split('\\n').map((x) => x.trim()).filter(Boolean))"
+
+        async def offered():
+            await main.click()
+            await still(pg)
+            return await pg.evaluate(rows)
+
+        async def pick(title):
+            await offered()
+            await pg.get_by_role("menuitem", name=title).click()
+            await still(pg)
+            assert await main.inner_text() == title, "the row says which"
+
+        there = await offered()
+        titles = [row[0] for row in there]
+        assert ["梳理 webhook 签名校验", "连同派出去的 1 个"] in there, there
+        taken = await pg.evaluate(f"{ST}.snap.sessions.filter((s) => ['s01', 'm01', 's02'].includes(s.id)).map((s) => s.title)")
+        assert len(taken) == 3 and not set(taken) & set(titles), titles
+        await shot(pg, "form-menu")
         # The rows stay where they are while the sessions go on.
-        await pg.evaluate(f"{ST}.simulate('{picks[-1]}', 'running')")
+        last = await pg.evaluate(f"{ST}.snap.sessions.find((s) => s.title === '{titles[-1]}').id")
+        await pg.evaluate(f"{ST}.simulate('{last}', 'running')")
         await still(pg)
-        assert await pg.evaluate("[...document.querySelectorAll('[data-pick]')].map((e) => e.dataset.pick)") == picks, "no row moves"
+        assert [row[0] for row in await pg.evaluate(rows)] == titles, "no row moves"
+        await pg.keyboard.press("Escape")
+        await still(pg)
+        assert await pg.locator("[role=dialog]").count() == 1, "Esc closes the menu alone"
         # A name that was written stays, whichever session is picked. Emptied, it is the title of the one picked, until changed.
-        other = next(p for p in picks if p != "s03")
-        title = await pg.evaluate(f"document.querySelector('[data-pick={other}] .flex-1').textContent")
+        webhook, other = "梳理 webhook 签名校验", next(title for title in titles if title != "梳理 webhook 签名校验")
         named = []
-        for step in ("s03", "", other, "s03", "改", other):
-            await (pg.click(f"[data-pick={step}]") if step in picks else field.fill(step))
+        for picked, written in ((webhook, None), (None, ""), (other, None), (webhook, None), (None, "改"), (other, None)):
+            await (field.fill(written) if picked is None else pick(picked))
             named.append(await field.input_value())
-        assert named == ["签名", "", title, "梳理 webhook 签名校验", "改", "改"], named
+        assert named == ["签名", "", other, webhook, "改", "改"], named
         await field.fill("")
-        await pg.click("[data-pick=s03]")
+        await pick(webhook)
         await shot(pg, "form-there")
-        await pg.get_by_label("搜索会话").fill("webhook")
-        assert await pg.evaluate("[...document.querySelectorAll('[data-pick]')].map((e) => e.innerText.split('\\n'))") == [["梳理 webhook 签名校验", "连同派出去的 1 个"]]
-        await pg.click("[data-pick=s03]")
         await field.fill("")
         assert await field.get_attribute("placeholder") == "梳理 webhook 签名校验", "left empty, the session's title"
         await create.click()
@@ -440,7 +458,7 @@ async def graph(browser, base):
 CASES = {
     "D250": ("a topic's list, its dispatch tree and two sessions side by side: files stay in their pane, the drawer stays with its topic, Back and Esc close it", side_by_side),
     "D251": ("two sessions share the window from 1116 on, below that the sidebar gives way, and where two do not fit the drawer covers the main one", widths),
-    "D252": ("a topic starts on the new-session page, on any domain's device, named by hand or by its first words; or is made of a session that is there, from a list or its menu", making),
+    "D252": ("a topic starts on the new-session page, on any domain's device, named by hand or by its first words; or is made of a session that is there, chosen from a menu or on its own", making),
     "D253": ("renaming, replacing or losing the main session, dissolving with and without its sessions, and the page with no topics", changing),
     "D254": ("the relation graph shows every topic, lights one state, drags with what hangs on it, and opens a session next to it", graph),
     "D255": ("a finished session opens in the drawer at the start of its final answer once, then where it was left", reading),

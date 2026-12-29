@@ -170,9 +170,6 @@ private struct NewSessionAgentPill: View {
 /// The device's agents with their marks, the one new sessions start with checked.
 struct NewSessionAgentPicker: View {
     let model: NewSessionModel
-    @Environment(\.displayScale) private var scale
-    @Environment(\.colorScheme) private var scheme
-    @ScaledMetric(relativeTo: .body) private var size = CoveTheme.Size.mark
 
     var body: some View {
         let selection = Binding<String?>(
@@ -183,19 +180,12 @@ struct NewSessionAgentPicker: View {
                 Label {
                     Text(agent.name)
                 } icon: {
-                    if let image = mark(agent.id) { image }
+                    AgentMarkImage(agentID: agent.id)
                 }
                 .tag(agent.id)
             }
         }
         .pickerStyle(.inline)
         .accessibilityIdentifier("new-agent")
-    }
-
-    private func mark(_ id: String) -> Image? {
-        let renderer = ImageRenderer(
-            content: AgentMarkView(agentID: id, size: size).environment(\.colorScheme, scheme))
-        renderer.scale = scale
-        return renderer.uiImage.map { Image(uiImage: $0).renderingMode(.original) }
     }
 }

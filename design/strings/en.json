@@ -480,7 +480,7 @@
     "create": "Create Topic",
     "with": "With {n} it sent out",
     "sent": "Sent out {n}",
-    "find": "Search sessions",
+    "pick": "Choose a session",
     "replace": "Replace Main Session",
     "dissolve": "Dissolve Topic",
     "dissolveAsk": "Dissolve topic “{name}”?",

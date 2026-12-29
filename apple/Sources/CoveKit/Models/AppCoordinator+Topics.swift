@@ -145,11 +145,12 @@ public final class TopicFormModel: Identifiable {
         return String(title.prefix(NewSessionModel.longestTopicName))
     }
 
-    /// The sessions to choose from that match. None moves while they go on working, so that a tap meets the row it was
-    /// meant for; those started since follow at the end.
-    public func existing(_ query: String) -> [SessionListEntry] {
-        coordinator.topicCandidates.filter { $0.matches(query: query) }
-            .sorted { places[$0.scopedID, default: .max] < places[$1.scopedID, default: .max] }
+    /// The sessions to choose from. None moves while they go on working, so that a tap meets the row it was meant for;
+    /// those started since follow at the end.
+    public var existing: [SessionListEntry] {
+        coordinator.topicCandidates.sorted {
+            places[$0.scopedID, default: .max] < places[$1.scopedID, default: .max]
+        }
     }
 
     /// How many sessions come along with one, closed ones too.

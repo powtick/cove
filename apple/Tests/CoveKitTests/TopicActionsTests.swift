@@ -46,7 +46,7 @@ struct TopicActionsTests {
         let (h, _) = try await harness(withTopic: false)
         let form = TopicFormModel(coordinator: h.coordinator)
         #expect(!form.canCreate && form.name.isEmpty)
-        #expect(form.existing("").map(\.scopedID).contains(h.detail.scopedID))
+        #expect(form.existing.map(\.scopedID).contains(h.detail.scopedID))
         form.pick(h.detail.scopedID)
         form.name = " "
         try await h.server.reply(
@@ -61,7 +61,7 @@ struct TopicActionsTests {
     @Test func pickingPutsTheTitleIn() async throws {
         let (h, _) = try await harness(withTopic: false)
         let form = TopicFormModel(coordinator: h.coordinator)
-        let sessions = form.existing("").prefix(2)
+        let sessions = form.existing.prefix(2)
         try #require(sessions.count == 2)
         let titles = sessions.map(\.displayTitle)
         form.pick(sessions[0].scopedID)
@@ -80,7 +80,7 @@ struct TopicActionsTests {
     @Test func noRowMovesWhileChoosing() async throws {
         let (h, _) = try await harness(withTopic: false)
         let form = TopicFormModel(coordinator: h.coordinator)
-        let before = form.existing("").map(\.scopedID.sessionID)
+        let before = form.existing.map(\.scopedID.sessionID)
         let last = try #require(before.last)
         try #require(before.count > 1)
         var sessions = h.server.fixture.sessions
@@ -89,8 +89,8 @@ struct TopicActionsTests {
         var started = sessions[index]
         started.summary.id = "started-since"
         h.domain.replaceSessions([started] + sessions, cursor: nil)
-        #expect(form.existing("").map(\.scopedID.sessionID) == before + ["started-since"])
-        let next = TopicFormModel(coordinator: h.coordinator).existing("").prefix(2).map(\.scopedID.sessionID)
+        #expect(form.existing.map(\.scopedID.sessionID) == before + ["started-since"])
+        let next = TopicFormModel(coordinator: h.coordinator).existing.prefix(2).map(\.scopedID.sessionID)
         #expect(Set(next) == [last, "started-since"], "The next time the last active are first")
     }
 
