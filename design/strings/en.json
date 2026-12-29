@@ -152,6 +152,9 @@
     "unconfirmed": "Couldn't confirm delivery"
   },
   "detail": {
+    "closeBeside": "Close the session at the side",
+    "resizeBeside": "Resize the session at the side",
+    "toSessions": "Open in Sessions",
     "answerRejected": "Couldn't send the answer",
     "answerFailed": "Couldn't send the answer: the hub didn't respond",
     "answerOnComputer": "Answer in the terminal on your computer",
@@ -488,10 +491,8 @@
     "dissolveOk": "Dissolve Only",
     "dissolveClose": "Dissolve and Close Sessions",
     "open": "Open Topic “{name}”",
-    "closeBeside": "Close the session at the side",
     "sessions": "Sessions in the topic",
     "resizeList": "Resize the list of topics",
-    "resizeBeside": "Resize the session at the side",
     "handover": "Take over from the session “{title}” ({id}). First see how far it and the sessions it sent out have come.",
     "replaced": "The main session was replaced on another device",
     "replacedKept": "The main session was replaced on another device. The session just opened stays in the topic",

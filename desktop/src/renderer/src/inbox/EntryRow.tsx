@@ -2,7 +2,7 @@ import { CalendarClock, Check, Clock, Undo2 } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { useT } from "../i18n";
 import { AgentMark } from "../marks/AgentMark";
-import { besidePane } from "../panes";
+import { besideOf } from "../panes";
 import { type Matter, matterSession, pastTime, STRINGS, sessionTitle } from "../shared";
 import { useStore } from "../store";
 import { Button } from "../ui/Form";
@@ -21,7 +21,7 @@ export function EntryRow({ entry, moved, inside }: { entry: Matter; moved: boole
   const when = useStore((s) => pastTime(entry.at, s.snap.now, s.snap.time_zone, t));
   const strings = useStore((s) => STRINGS[s.lang]);
   const session = useStore((s) => matterSession(s.snap, entry));
-  const on = useStore((s) => entry.session !== undefined && besidePane(s)?.id === entry.session);
+  const on = useStore((s) => entry.session !== undefined && besideOf(s)?.id === entry.session);
   const text = entryText(strings, entry);
   const title = entry.task === undefined && session ? sessionTitle(session, t) : entry.title;
   const agent = session?.agent ?? entry.agent;

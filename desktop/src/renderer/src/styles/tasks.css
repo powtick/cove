@@ -194,6 +194,23 @@
   background: var(--color-fill);
 }
 
+/* Its session is in the drawer: outlined, as a device's card is while its drawer is open. A fill would leave a failure's red too faint. */
+.run-row[data-shown] {
+  box-shadow: inset 0 0 0 1px var(--color-line-strong);
+}
+
+.run-row[data-shown]:first-child {
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
+}
+
+.run-row[data-shown]:last-child {
+  border-radius: 0 0 var(--radius-card) var(--radius-card);
+}
+
+.run-row[data-shown]:only-child {
+  border-radius: var(--radius-card);
+}
+
 .run-row > span {
   position: relative;
   pointer-events: none;

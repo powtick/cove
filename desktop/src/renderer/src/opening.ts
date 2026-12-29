@@ -5,7 +5,7 @@
 import { markSeenOnHub } from "./data/actions";
 import { live } from "./data/live";
 import { unscoped } from "./data/view";
-import { topicPanes, viewKey } from "./panes";
+import { drawerKey, pagePanes } from "./panes";
 import { canDock, uncalled } from "./room";
 import { attentionOf, domainOfSession, markSeen, navigation, rowsAbove, type Session, type Snapshot, topicOf } from "./shared";
 import { useLayout } from "./sidebar/layout";
@@ -47,8 +47,8 @@ export function opening(s: State, id: string, face: Face): Partial<State> | unde
   const session = sessionIn(s, id);
   if (!session) return undefined;
   const active = s.snap.sessions.includes(session);
-  // A plan waiting for approval opens next to the conversation on a wide window.
-  const plan = active && canDock(s) && attentionOf(session) === "needs_you" && transcriptOf(session, s.lang).pending?.kind === "plan";
+  // A plan waiting for approval opens next to the conversation when the sessions page, where this goes, has the width.
+  const plan = active && canDock({ ...s, module: "sessions" }) && attentionOf(session) === "needs_you" && transcriptOf(session, s.lang).pending?.kind === "plan";
   const domain = domainOf(s, id);
   seenOnHub(session, s.snap.now);
   return {
@@ -93,18 +93,15 @@ export function openingTopic(s: State, id: string, beside?: string, face: Face =
   };
 }
 
-/** A session next to what the page shows; the one in the middle of a topic stays there alone. */
+/** A session next to what the page on screen shows; the one in the middle stays there alone. */
 export function openingBeside(s: State, id: string, face: Face): Partial<State> | undefined {
-  if (s.module === "inbox") {
-    return sessionIn(s, id) && { ...workingIn(s, domainOf(s, id)), ...afterOpen(s), inboxPane: { id, face }, besideFocus: true, snap: looked(s, id) };
-  }
-  const key = viewKey(s.topicPage);
+  const key = drawerKey(s);
   if (key === undefined || !sessionIn(s, id)) return undefined;
-  const { main } = topicPanes(s);
+  const { main } = pagePanes(s);
   const middle = main?.id === id;
   return {
     ...workingIn(s, domainOf(s, id)),
-    ...afterOpen(s),
+    ...(s.module === "topics" ? afterOpen(s) : {}),
     topicViews: { ...s.topicViews, [key]: { face: main?.face ?? "chat", beside: middle ? null : { id, face } } },
     besideFocus: !middle,
     snap: looked(s, id),

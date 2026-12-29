@@ -72,8 +72,8 @@ Every topic that goes on, as dots and lines: each session with a line to the one
 | A notification of a main session | Its topic |
 | A notification of another session in a topic | Its topic, the drawer on that session |
 | A notification of a session in no topic | The sessions page |
-| The inbox | The inbox: the session opens in its drawer ([inbox.md §4](inbox.md#4-desktop)) |
-| The session list, search, a mail's sender, an automation's run | The sessions page, that session alone |
+| The session list, search, a mail's sender | The sessions page, that session alone |
+| The inbox, an automation's run | It stays on that page, in a drawer like this one ([inbox.md §4](inbox.md#4-desktop), [modules.md §2](modules.md#2-automations)) |
 
 On iPhone and iPad see §8.
 

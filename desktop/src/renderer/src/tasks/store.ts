@@ -4,6 +4,7 @@ import { live } from "../data/live";
 import { useOpsState } from "../data/ops-state";
 import { keep, lookUp, peerOf, usePeers } from "../data/peers";
 import { unscoped } from "../data/view";
+import { besideOf } from "../panes";
 import { loadTasks, type Rule, scopeOf, type Task } from "../shared";
 import { useStore } from "../store";
 import { timed } from "./timed";
@@ -25,12 +26,14 @@ interface TasksState {
   /** The domains whose tasks are all paused. */
   readonly held: readonly string[];
   readonly editing: Editing | null;
+  /** The run pressed last: its session is in the drawer, while that one shows it. */
+  readonly pressed: { readonly run: string; readonly session: string } | null;
 }
 
 /** The hub's tasks come from data/screens.ts; a browser tab shows the samples. */
 const fresh = (): TasksState => {
   const { dataset, lang, snap } = useStore.getState();
-  return { tasks: live ? [] : loadTasks(dataset, lang).map((task) => timed(task, snap.now)), held: [], editing: null };
+  return { tasks: live ? [] : loadTasks(dataset, lang).map((task) => timed(task, snap.now)), held: [], editing: null, pressed: null };
 };
 
 export const useTasks = create<TasksState>()(fresh);
@@ -60,10 +63,13 @@ export const showTaskList = () => useStore.getState().openTask(null);
 export const openEditor = (editing: Editing) => useTasks.setState({ editing });
 export const closeEditor = () => useTasks.setState({ editing: null });
 
-/** Opens the session of a run. One archived long ago is not in the lists: it is read by its id first. */
-export function openRun(session: string) {
-  const { snap, openSession } = useStore.getState();
-  if (!live || [...snap.sessions, ...snap.archived].some((x) => x.id === session)) return openSession(session);
+/** Opens the session of `run` in the drawer; one that is there already keeps its face. One archived long ago is not in the lists: it is read by its id first. */
+export function openRun(run: string, session: string) {
+  const s = useStore.getState();
+  const { snap, openBeside } = s;
+  const beside = besideOf(s);
+  useTasks.setState({ pressed: { run, session } });
+  if (!live || [...snap.sessions, ...snap.archived].some((x) => x.id === session)) return openBeside(session, beside?.id === session ? beside.face : "chat");
   const found = lookUp(live, session).then(() => {
     if (!peerOf(usePeers.getState(), session)) return;
     keep(session);

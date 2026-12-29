@@ -1,15 +1,17 @@
 import { ChevronDown, ChevronRight, ListTree } from "lucide-react";
 import { type ReactNode, useMemo, useRef } from "react";
 import { INBOX_OPS } from "../data/ops-state";
-import { Beside } from "../detail/Beside";
+import { Beside, ToSessions } from "../detail/Beside";
 import { OpsBanner } from "../detail/OpsBanner";
 import { useT } from "../i18n";
 import { DomainMark } from "../marks/DomainMark";
 import { useModuleOn } from "../nav/modules";
 import { PageHead } from "../nav/PageHead";
 import { useShownDomains } from "../nav/scope";
-import { inboxView, type MatterRow, type MatterType, scopeOf, TABS } from "../shared";
+import { inboxView, type MatterRow, type MatterType, scopeOf, TABS, topicOfSession } from "../shared";
+import type { Pane } from "../state";
 import { useStore } from "../store";
+import { ToTopic } from "../topics/ToTopic";
 import { DropMenu, MenuItem, MenuSeparator } from "../ui/ContextMenu";
 import { Button, Section, Segmented } from "../ui/Form";
 import { Icon } from "../ui/Icon";
@@ -63,7 +65,7 @@ export function InboxPage() {
           </div>
         </div>
       </main>
-      <Beside />
+      <Beside action={(pane) => <Away pane={pane} />} />
     </div>
   );
 }
@@ -159,4 +161,10 @@ function TopicEntries({ topic, rows, count }: View["groups"][number]["topics"][n
       {open && <Rows rows={rows} inside />}
     </div>
   );
+}
+
+/** Out of the inbox: to the session's topic, or one in no topic to the sessions page. */
+function Away({ pane }: { pane: Pane }) {
+  const topic = useStore((s) => topicOfSession(s.snap, pane.id) !== undefined);
+  return topic ? <ToTopic session={pane.id} /> : <ToSessions pane={pane} />;
 }

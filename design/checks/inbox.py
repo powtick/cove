@@ -164,6 +164,13 @@ async def beside(browser, base):
         await pg.get_by_role("button", name="打开话题「账单导出」").click()
         await still(pg)
         assert await pg.evaluate(f"[{ST}.module, {ST}.topicPage.id]") == ["topics", "t-export"]
+        # One in no topic leads to the sessions page.
+        await pg.keyboard.press("Meta+Digit3")
+        await pg.evaluate(f"{ST}.openBeside('s14')")
+        await still(pg)
+        await pg.get_by_role("button", name="在会话页打开").click()
+        await still(pg)
+        assert await pg.evaluate(f"[{ST}.module, {ST}.detail.id]") == ["sessions", "s14"]
         # A run that never got a session leads to its automation.
         await pg.keyboard.press("Meta+Digit3")
         await pg.click("[data-entry=i2] > button")

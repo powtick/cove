@@ -36,7 +36,7 @@ The icons of Topics and Sessions carry no mark of their own for domains whose hu
 - A group is a card, a row in it at least two lines high; a topic's rows step in under its name.
 - **Under the pointer, or with the focus on it**, Later and ✓ take the place of the time. Return opens the row, ↑ ↓ go through the rows and the topics' lines; Undo gets the focus the pressed button had.
 - **A row opens its session in the drawer at the right**, the same as beside a topic ([topics.md §3](topics.md#3-the-main-session-and-the-drawer)): all a session's page has, half the room until dragged, both sides at least `content-drag-min`; where that does not fit the drawer covers the list. The list stays, so the next row is one press away. The row whose session is open is filled `sel`.
-- The drawer stays open when its row goes, and is there again when the module is come back to. Esc, × and Back close it. A session named in it opens in its place; for a session in a topic its bar has the button to the topic.
+- The drawer stays open when its row goes, and is there again when the module is come back to. Esc, × and Back close it. A session named in it opens in its place; before its × one button leads to the session's topic, or for a session in none to the sessions page (“Open in Sessions”).
 
 ## 5. iPhone and iPad
 

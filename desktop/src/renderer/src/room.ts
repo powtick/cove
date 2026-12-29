@@ -1,6 +1,6 @@
-// How the window's width is shared out: the rail, the sidebar, a session with its right panel, or two sessions side by side.
+// How the window's width is shared out: the rail, the sidebar, a session with its right panel, or a page with a session next to it.
 
-import { besidePane, panesOf } from "./panes";
+import { besideOf, panesOf } from "./panes";
 import { SIZE } from "./shared";
 import { hasSidebar, type SidebarMode, type State } from "./state";
 
@@ -12,8 +12,8 @@ const LEAST = SIZE["content-drag-min"];
 /** The least the relation graph keeps next to a session. */
 const LEAST_GRAPH = SIZE["graph-min"];
 
-/** A session is in the drawer of the page on screen: next to a topic's main one, the graph or the inbox. */
-export const hasBeside = (s: Panes): boolean => besidePane(s) !== undefined && panesOf(s).length > 0;
+/** A session is in the drawer of the page on screen. */
+export const hasBeside = (s: Panes): boolean => besideOf(s) !== undefined && panesOf(s).length > 0;
 
 /** What the drawer leaves the page under it at least. */
 const leastUnder = (s: Panes) => (s.module === "topics" && s.topicPage.kind === "graph" ? LEAST_GRAPH : LEAST);
@@ -66,7 +66,7 @@ export function roomFor(s: Layout, id: string): number {
   const room = sessionRoom(s);
   if (!hasBeside(s)) return room;
   const { width, over } = besideRoom(s);
-  return besidePane(s)?.id === id ? width : over ? room : room - width;
+  return besideOf(s)?.id === id ? width : over ? room : room - width;
 }
 
 /** Whether a right panel fits next to the conversation of session `id`. Next to another session it covers its own instead: there is never a third column. */

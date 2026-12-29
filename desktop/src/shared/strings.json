@@ -154,6 +154,9 @@
       "unconfirmed": "Couldn't confirm delivery"
     },
     "detail": {
+      "closeBeside": "Close the session at the side",
+      "resizeBeside": "Resize the session at the side",
+      "toSessions": "Open in Sessions",
       "answerRejected": "Couldn't send the answer",
       "answerFailed": "Couldn't send the answer: the hub didn't respond",
       "answerOnComputer": "Answer in the terminal on your computer",
@@ -490,10 +493,8 @@
       "dissolveOk": "Dissolve Only",
       "dissolveClose": "Dissolve and Close Sessions",
       "open": "Open Topic “{name}”",
-      "closeBeside": "Close the session at the side",
       "sessions": "Sessions in the topic",
       "resizeList": "Resize the list of topics",
-      "resizeBeside": "Resize the session at the side",
       "handover": "Take over from the session “{title}” ({id}). First see how far it and the sessions it sent out have come.",
       "replaced": "The main session was replaced on another device",
       "replacedKept": "The main session was replaced on another device. The session just opened stays in the topic",
@@ -1586,6 +1587,9 @@
       "unconfirmed": "没能确认消息已送达"
     },
     "detail": {
+      "closeBeside": "关闭侧边的会话",
+      "resizeBeside": "调整侧边会话宽度",
+      "toSessions": "在会话页打开",
       "answerRejected": "无法提交回答",
       "answerFailed": "无法提交回答：中枢没有回应",
       "answerOnComputer": "在电脑端的终端里回答",
@@ -1922,10 +1926,8 @@
       "dissolveOk": "只解散",
       "dissolveClose": "解散并关闭会话",
       "open": "打开话题「{name}」",
-      "closeBeside": "关闭侧边的会话",
       "sessions": "话题里的会话",
       "resizeList": "调整话题列表高度",
-      "resizeBeside": "调整侧边会话宽度",
       "handover": "接替会话「{title}」（{id}），先看它和它派出去的会话做到哪了。",
       "replaced": "主会话已在另一台设备上换过",
       "replacedKept": "主会话已在另一台设备上换过，刚开的会话留在话题里",

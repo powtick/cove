@@ -14,6 +14,7 @@ import { Button } from "../ui/Form";
 import { IconButton } from "../ui/IconButton";
 import { askMakeTopic, askNewTopic, canMakeTopic } from "./edit";
 import { Graph } from "./Graph";
+import { ToTopic } from "./ToTopic";
 import { useTopics } from "./use-topics";
 
 /** How many sessions the empty page offers to make a topic of. */
@@ -29,7 +30,7 @@ export function TopicsPage() {
   return (
     <div className="relative flex h-full min-w-0 flex-1 bg-win">
       {page.kind === "graph" ? <Graph /> : topic && page.kind === "topic" ? <Middle topic={topic} /> : topic && page.kind === "replace" ? <Replace key={page.seq} topic={topic} /> : <NoTopic />}
-      <Beside />
+      <Beside action={({ id }) => page.kind === "graph" && <ToTopic session={id} />} />
       <div className="topic-error">
         <OpsBanner opKey={TOPICS_OPS} />
       </div>

@@ -122,7 +122,6 @@ describe("what the person is looking at", () => {
     snap,
     topicPage: { kind: "none" },
     topicViews: {},
-    inboxPane: null,
     besideFocus: false,
   } as const;
   const here = { focused: true, idle_ms: 0 };
@@ -141,7 +140,7 @@ describe("what the person is looking at", () => {
   });
 
   test("the session in the inbox's drawer, and first of all the one the keyboard works on", () => {
-    const inbox = { ...on, module: "inbox", inboxPane: { id: "h·s2", face: "chat" } } as const;
+    const inbox = { ...on, module: "inbox", topicViews: { inbox: { face: "chat", beside: { id: "h·s2", face: "chat" } } } } as const;
     expect(lookingAt(inbox, here, "h·s2")).toBe(true);
     expect(lookingAt(inbox, here, "h·s1")).toBe(false);
     const topics = { ...on, module: "topics", topicPage: { kind: "topic", id: topic.id }, topicViews: { [topic.id]: { face: "chat", beside: { id: "h·s2", face: "chat" } } } } as const;

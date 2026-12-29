@@ -8,7 +8,7 @@ import { applyCloseReconcile, isCloseConfirmed, reconcileClosings } from "./data
 import { unscoped } from "./data/view";
 import { domainFrom, entryBranch, fromRepo } from "./new-from";
 import { activeJump, afterOpen, opening, openingTopic, unfolded } from "./opening";
-import { currentPane, isShown, panesOf, withoutSession, withPane } from "./panes";
+import { currentPane, isShown, panesOf, withoutPanes, withPane } from "./panes";
 import { recorder } from "./record";
 import { hasBeside, sidebarOf, toggledSidebar, uncalled } from "./room";
 import { registerForRestore, reimport } from "./sample-projects";
@@ -163,7 +163,6 @@ const prefs: Part<Pick<Actions, "setTheme" | "setLang" | "setMarks" | "setPopup"
       detail: s.detail,
       topicPage: s.topicPage,
       topicViews: s.topicViews,
-      inboxPane: s.inboxPane,
       cursor: s.cursor,
       expanded: s.expanded,
       archiveOpen: s.archiveOpen,
@@ -210,19 +209,15 @@ const sessions: Part<Pick<Actions, "openSession" | "jump" | "arrived" | "send" |
       const s = get();
       const from = currentPane(s)?.id;
       if (!from || from === to) return;
-      // A session of the topic on screen opens next to its main one; so does any session named beside the graph or the inbox.
-      const topic = s.module === "topics" && s.topicPage.kind === "topic" ? s.topicPage.id : undefined;
-      if (s.module === "topics" && (topic === undefined || topicOfSession(s.snap, to)?.id === topic)) return s.openBeside(to);
-      if (s.module === "inbox") {
-        fetched(s, to);
-        return s.openBeside(to);
-      }
       const top = activeJump(s);
       // The session just come from (a created session's first letter names its creator): that is going back.
       if (top?.from === to) return get().back();
       // An archived session past the archive's pages: into the archive list first, so it can open there.
       fetched(s, to);
       const now = get();
+      // A session of the topic on screen opens next to its main one; so does any session named beside the graph, the inbox or an automation.
+      const topic = s.module === "topics" && s.topicPage.kind === "topic" ? s.topicPage.id : undefined;
+      if (s.module === "inbox" || s.module === "tasks" || (s.module === "topics" && (topic === undefined || topicOfSession(now.snap, to)?.id === topic))) return s.openBeside(to);
       const next = opening(now, to, "chat");
       if (!next) return;
       set({ ...next, trail: [...(top ? now.trail : []), { from, to, anchor, topic }], retraced: null, backTo: null });
@@ -253,7 +248,7 @@ const sessions: Part<Pick<Actions, "openSession" | "jump" | "arrived" | "send" |
       const s = get();
       const { detail, snap } = s;
       if (panesOf(s).find((pane) => pane.id === id)?.face === face) return;
-      if (s.module === "topics" || s.module === "inbox") set(withPane(s, id, (pane) => ({ ...pane, face })));
+      if (s.module !== "sessions") set({ topicViews: withPane(s, id, (pane) => ({ ...pane, face })) });
       else if (detail.kind === "session" && detail.id === id) set({ detail: { ...detail, face } });
       else return;
       record({ action: "open", session: id, machine: machineOf(snap, id), face });
@@ -385,7 +380,7 @@ const lifecycle: Part<Pick<Actions, "startRename" | "commitRename" | "cancelRena
       }
       set({
         snap: closeSession(s.snap, id),
-        ...withoutSession(s, id),
+        topicViews: withoutPanes(s.topicViews, (gone) => gone === id),
         detail: open ? { kind: "empty" } : s.detail,
         page: open ? "list" : s.page,
         readers: withoutReader(s.readers, id),

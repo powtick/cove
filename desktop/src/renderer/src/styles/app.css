@@ -1473,8 +1473,8 @@ input {
   right: 0;
 }
 
-/* The drawer with another session, next to the topic's main one or the graph; over it where both do not fit. */
-.topic-beside {
+/* The drawer with a session, next to a topic's main one, the graph or the automations; over them where both do not fit. */
+.beside {
   position: relative;
   display: flex;
   flex: none;
@@ -1483,7 +1483,7 @@ input {
   border-left: 1px solid var(--color-hair);
 }
 
-.topic-beside[data-over] {
+.beside[data-over] {
   position: absolute;
   z-index: 15;
   inset: 0 0 0 auto;

@@ -40,7 +40,7 @@ export type TopicPage =
   | { readonly kind: "replace"; readonly id: string; readonly seq: number }
   | { readonly kind: "none" };
 
-/** What a topic (or the graph, under `GRAPH`) keeps while another page is up: its main session's face, and the session in its drawer. */
+/** What a topic (or a page of its own kind, under the keys below) keeps while another page is up: its main session's face, and the session in its drawer. */
 export interface TopicView {
   readonly face: Face;
   readonly beside: Pane | null;
@@ -48,6 +48,9 @@ export interface TopicView {
 
 /** The relation graph's key among the topics' views. */
 export const GRAPH = "graph";
+/** The inbox's and the automations page's: no session stands in their middle, one can be in their drawer. */
+export const INBOX = "inbox";
+export const TASKS = "tasks";
 
 /** A place in a conversation to come back to: the row clicked (its `data-anchor`) and how far below the top of the view it was. */
 export interface Anchor {
@@ -292,10 +295,8 @@ export interface State {
   cursor: string | null;
   detail: Detail;
   topicPage: TopicPage;
-  /** By topic id, and `GRAPH`: a topic opened again is as it was left. */
+  /** By topic id, and `GRAPH`, `INBOX` and `TASKS`: a page opened again is as it was left. */
   topicViews: Readonly<Record<string, TopicView>>;
-  /** The session in the drawer of the inbox page (inbox §4). */
-  inboxPane: Pane | null;
   /** The drawer's width the user dragged to; null: half of the room. */
   besideWidth: number | null;
   /** Which of two sessions side by side the keyboard works on. */
@@ -367,14 +368,14 @@ export interface Actions {
   openTopic(id: string, beside?: string, face?: Face): void;
   /** The topics page on the relation graph. */
   openGraph(): void;
-  /** Opens a session next to what the topics page or the inbox shows. */
+  /** Opens a session next to what the page on screen shows (topics, the inbox, automations). */
   openBeside(id: string, face?: Face): void;
   closeBeside(): void;
   /** Where a notification leads: a topic's session on its topic, any other on the sessions page. */
   openCalled(id: string, face?: Face): void;
   /**
    * Opens a session from the page on screen: one named in a conversation, resumed or forked there. On the topics page it
-   * stays there where it can: next to the main session of its own topic, or next to the graph.
+   * stays there where it can: next to the main session of its own topic, or next to the graph; the inbox and the automations page keep every one.
    */
   openFrom(id: string, face?: Face): void;
   /** The page a topic's next main session is started on. */
@@ -435,7 +436,6 @@ export type Fresh = Pick<
   | "detail"
   | "topicPage"
   | "topicViews"
-  | "inboxPane"
   | "page"
   | "listOffset"
   | "renaming"
