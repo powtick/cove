@@ -358,3 +358,14 @@ test("a visible steer is not a recalled draft", async () => {
   expect(phone.snapshot(session).inputs).toMatchObject([{ id: "A", state: "sending", native: true }]);
   expect(world.typed(session)).toEndWith("\x1b[A");
 });
+
+test("a promotion that recalls the draft but cannot verify it never submits or tracks it as sending", async () => {
+  const { world, phone, session, screen, prompt } = await nativeSession();
+  const id = phone.send({ method: "input/send_now", params: { session, input_id: "B" } });
+  await world.settle();
+  await screen("> unrelated");
+  expect(phone.answers.get(id)).toMatchObject({ ok: false });
+  expect(world.typed(session)).toEndWith("\x1b[A");
+  expect(await prompt("A")).toMatchObject({ replayed: true, state: "cancelled" });
+  expect(await prompt("B")).toMatchObject({ replayed: true, state: "cancelled" });
+});

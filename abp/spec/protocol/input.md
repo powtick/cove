@@ -199,7 +199,7 @@ All clients see native rows first, then inputs the bridge holds. A busy prompt u
 
 ### Editing the queue (`session.queue_edit@1`)
 
-`input/send_now` uses the agent's promote gesture on the last native row with the scope above. A new immediate message can use `session/prompt` with `when_busy: "steer"`. Native queue timing is `joins: tool_boundary` or `next_turn`, independently of steering.
+`input/send_now` uses the agent's promote gesture on the last native row with the scope above. When promotion recalls the draft before submitting it, a failed verification leaves it in the terminal and cancels the recalled inputs without submitting. A new immediate message can use `session/prompt` with `when_busy: "steer"`. Native queue timing is `joins: tool_boundary` or `next_turn`, independently of steering.
 
 ## Steering (`session.steering@1`)
 

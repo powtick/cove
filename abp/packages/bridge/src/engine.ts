@@ -3154,7 +3154,8 @@ export class BridgeEngine {
         } else {
           this.#reply(conn, id, { returned: this.#withdraw(s, targets, false) } as unknown as JsonValue, s.id);
         }
-        this.#observeQueue(s, action === "cancel" && run.wrote ? targets : []);
+        // Promotion can also recall into the composer before submitting.
+        this.#observeQueue(s, step.type === "abort" && run.wrote ? targets : []);
       }),
     );
   }
