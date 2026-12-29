@@ -39,7 +39,7 @@ struct UnknownRequestBannerView: View {
                             .background(CoveTheme.Colors.fill2, in: Capsule())
                     }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.covePill)
                 .disabled(notice.isChecking)
             }
 
@@ -48,7 +48,7 @@ struct UnknownRequestBannerView: View {
                     .font(CoveTheme.Typography.footnote)
                     .foregroundStyle(CoveTheme.Colors.text3)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.coveWords)
             .accessibilityLabel("Dismiss")
         }
         .padding(.horizontal, CoveTheme.Space.s2)

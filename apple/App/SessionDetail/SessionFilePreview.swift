@@ -71,7 +71,7 @@ struct SessionFilePreview: View {
                                 Color.clear.frame(width: CoveTheme.Size.hit, height: CoveTheme.Size.hit)
                                     .contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.cove)
                             .accessibilityLabel(
                                 opened == mark
                                     ? String(localized: "Close comparison")

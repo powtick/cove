@@ -1,60 +1,181 @@
 import SwiftUI
 
-/// Draw selection and press on the same shape. Extra space for touch belongs outside both washes.
+/// Selection and press on the same shape. Extra space for touch belongs outside both washes. For a menu's label, which
+/// SwiftUI presses itself; a button takes `CoveButtonStyle`, which also answers a tap too short to be a press.
 struct CovePressStyle<S: Shape>: ButtonStyle {
     let shape: S
-    var inset: CGFloat = 0
-    var edges: Edge.Set = .all
+    /// From the label's edges to the wash's; negative reaches out beyond the label.
+    var insets = EdgeInsets()
     var selected = false
     var minimumHit: CGFloat?
+    /// For a face at the top of a hit area that is only taller than it.
+    var minimumHeight: CGFloat?
+    /// A face of its own is dimmed as well: on the accent the wash alone does not show.
+    var dims = false
+    var lit = false
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
+        PressedFace(style: self, lit: lit || configuration.isPressed) { configuration.label }
+    }
+}
+
+private struct PressedFace<S: Shape, Label: View>: View {
+    let style: CovePressStyle<S>
+    let lit: Bool
+    @ViewBuilder let label: Label
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        label
+            .opacity(lit && style.dims ? CoveTheme.Opacity.subtle : 1)
             .background {
-                if selected { shape.fill(CoveTheme.Colors.sel).padding(edges, inset) }
+                if style.selected { style.shape.fill(CoveTheme.Colors.sel).padding(style.insets) }
             }
             .overlay {
-                if configuration.isPressed {
-                    shape.fill(CoveTheme.Colors.fill).padding(edges, inset).allowsHitTesting(false)
-                }
+                style.shape.fill(CoveTheme.Colors.press).padding(style.insets).opacity(lit ? 1 : 0)
+                    .allowsHitTesting(false)
             }
-            .frame(minWidth: minimumHit, minHeight: minimumHit)
+            // motion: Press on iPhone and iPad
+            .animation(lit || reduceMotion ? nil : .easeOut(duration: CoveTheme.Motion.base), value: lit)
+            .frame(minWidth: style.minimumHit, minHeight: style.minimumHit)
+            .frame(minHeight: style.minimumHeight, alignment: .top)
             .contentShape(Rectangle())
     }
 }
 
-extension ButtonStyle where Self == CovePressStyle<RoundedRectangle> {
-    static var cove: Self { .init(shape: RoundedRectangle(cornerRadius: CoveTheme.Radius.row)) }
+/// A button lights up when it is touched and fades once it is let go. In a list or a scroll view a quick tap never
+/// presses it, so it is lit as its action runs; the action does not wait.
+struct CoveButtonStyle<S: Shape>: PrimitiveButtonStyle {
+    var look: CovePressStyle<S>
 
-    static var coveCard: Self { .init(shape: RoundedRectangle(cornerRadius: CoveTheme.Radius.card)) }
+    func makeBody(configuration: Configuration) -> some View { Lit(look: look, configuration: configuration) }
+
+    private struct Lit: View {
+        let look: CovePressStyle<S>
+        let configuration: Configuration
+        @State private var taps = 0
+        @State private var lit = false
+
+        private var style: CovePressStyle<S> {
+            var style = look
+            style.lit = lit
+            return style
+        }
+
+        var body: some View {
+            Button(role: configuration.role) {
+                lit = true
+                taps += 1
+                configuration.trigger()
+            } label: {
+                configuration.label
+            }
+            .buttonStyle(style)
+            .task(id: taps) {
+                guard lit, (try? await Task.sleep(for: .seconds(CoveTheme.Motion.quick))) != nil else { return }
+                lit = false
+            }
+        }
+    }
+}
+
+extension PrimitiveButtonStyle where Self == CoveButtonStyle<RoundedRectangle> {
+    static var cove: Self { .init(look: .init(shape: RoundedRectangle(cornerRadius: CoveTheme.Radius.row))) }
+
+    static var coveCard: Self { .init(look: .init(shape: RoundedRectangle(cornerRadius: CoveTheme.Radius.card))) }
 
     /// Rows at a surface edge keep the stroke clear, with concentric corners.
     static func coveInset(_ outerRadius: CGFloat, selected: Bool = false) -> Self {
         let inset = CoveTheme.Space.tight
-        return .init(shape: RoundedRectangle(cornerRadius: outerRadius - inset), inset: inset, selected: selected)
+        return .init(
+            look: .init(
+                shape: RoundedRectangle(cornerRadius: outerRadius - inset),
+                insets: EdgeInsets(top: inset, leading: inset, bottom: inset, trailing: inset), selected: selected))
     }
 
-    /// List cells already have horizontal margins. Leave room above and below for the separators.
-    static var coveListRow: Self {
+    /// The wash of a list's row stands within the cell: clear of the separators, and with the words not at its edge.
+    static var coveListRow: Self { coveListRow(selected: false) }
+
+    static func coveListRow(selected: Bool) -> Self {
         .init(
-            shape: RoundedRectangle(cornerRadius: CoveTheme.Radius.row), inset: CoveTheme.Space.tight, edges: .vertical)
+            look: .init(
+                shape: RoundedRectangle(cornerRadius: CoveTheme.Radius.row),
+                insets: EdgeInsets(
+                    top: CoveTheme.Space.tight, leading: -CoveTheme.Space.s1, bottom: CoveTheme.Space.tight,
+                    trailing: -CoveTheme.Space.s1), selected: selected))
     }
 }
 
-extension ButtonStyle where Self == CovePressStyle<Rectangle> {
+extension PrimitiveButtonStyle where Self == CoveButtonStyle<Rectangle> {
     /// A whole cell of a card, which cuts it to its corners.
-    static var coveCell: Self { .init(shape: Rectangle()) }
+    static var coveCell: Self { .init(look: .init(shape: Rectangle())) }
 }
 
-extension ButtonStyle where Self == CovePressStyle<Capsule> {
-    static var covePill: Self { .init(shape: Capsule(), minimumHit: CoveTheme.Size.hit) }
+extension PrimitiveButtonStyle where Self == CoveButtonStyle<Capsule> {
+    static var covePill: Self {
+        .init(look: .init(shape: Capsule(), minimumHit: CoveTheme.Size.hit, dims: true))
+    }
     static var coveInsetPill: Self {
-        .init(shape: Capsule(), inset: CoveTheme.Space.tight, minimumHit: CoveTheme.Size.hit)
+        let inset = CoveTheme.Space.tight
+        return .init(
+            look: .init(
+                shape: Capsule(), insets: EdgeInsets(top: inset, leading: inset, bottom: inset, trailing: inset),
+                minimumHit: CoveTheme.Size.hit, dims: true))
+    }
+}
+
+extension PrimitiveButtonStyle where Self == CoveButtonStyle<Circle> {
+    static var coveCircle: Self {
+        .init(look: .init(shape: Circle(), minimumHit: CoveTheme.Size.hit, dims: true))
     }
 }
 
 extension ButtonStyle where Self == CovePressStyle<Circle> {
-    static var coveCircle: Self { .init(shape: Circle(), minimumHit: CoveTheme.Size.hit) }
+    static var coveMenuCircle: Self { .init(shape: Circle(), minimumHit: CoveTheme.Size.hit) }
+}
+
+/// Buttons the system would draw: in a list or beside a text. They keep its look (`tinted`: the tint, red where it
+/// destroys, grey while it can't be pressed) and take the press of the others.
+struct CoveSystemStyle: PrimitiveButtonStyle {
+    let tinted: Bool
+    /// A row of its own is pressed as wide as its cell; its label has the cell's margins around it.
+    let row: Bool
+    @Environment(\.isEnabled) private var enabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        Button(role: configuration.role, action: configuration.trigger) {
+            Group {
+                if tinted {
+                    configuration.label.foregroundStyle(ink(configuration.role))
+                } else {
+                    configuration.label
+                }
+            }
+            .frame(maxWidth: row ? .infinity : nil, alignment: .leading)
+        }
+        .buttonStyle(CoveButtonStyle(look: look))
+    }
+
+    private func ink(_ role: ButtonRole?) -> AnyShapeStyle {
+        guard enabled else { return AnyShapeStyle(.tertiary) }
+        return role == .destructive ? AnyShapeStyle(CoveTheme.Colors.err) : AnyShapeStyle(.tint)
+    }
+
+    private var look: CovePressStyle<RoundedRectangle> {
+        let out = row ? -CoveTheme.Space.s1 : -CoveTheme.Space.tight
+        return .init(
+            shape: RoundedRectangle(cornerRadius: row ? CoveTheme.Radius.row : CoveTheme.Radius.item),
+            insets: EdgeInsets(top: out, leading: out, bottom: out, trailing: out))
+    }
+}
+
+extension PrimitiveButtonStyle where Self == CoveSystemStyle {
+    /// Words or a small mark in a line of text, in the colors they have.
+    static var coveWords: Self { .init(tinted: false, row: false) }
+    static var coveTintedWords: Self { .init(tinted: true, row: false) }
+    /// A list's row whose label is lower than its cell, in the colors it has.
+    static var coveLabelRow: Self { .init(tinted: false, row: true) }
+    static var coveTintedRow: Self { .init(tinted: true, row: true) }
 }
 
 extension CoveTheme.Size {

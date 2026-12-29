@@ -87,6 +87,7 @@ struct TopicForm: View {
             .foregroundStyle(CoveTheme.Colors.text)
             .contentShape(Rectangle())
         }
+        .buttonStyle(.coveLabelRow)
         .accessibilityAddTraits(model.picked == nil ? .isSelected : [])
         .accessibilityIdentifier("topic-new-session")
     }

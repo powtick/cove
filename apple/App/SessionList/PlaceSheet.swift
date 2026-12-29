@@ -57,12 +57,14 @@ struct PlaceSheet: View {
                         dismiss()
                         newSession()
                     }
+                    .buttonStyle(.coveTintedRow)
                     .disabled(!online)
                     if place.branch == nil {
                         Button(pinned ? "Unpin" : "Pin Repository", systemImage: pinned ? "pin.slash" : "pin") {
                             dismiss()
                             togglePin()
                         }
+                        .buttonStyle(.coveTintedRow)
                     }
                 }
                 if place.branch == nil {
@@ -71,6 +73,7 @@ struct PlaceSheet: View {
                             dismiss()
                             remove()
                         }
+                        .buttonStyle(.coveTintedRow)
                         .disabled(!online || place.repo.group.hasOpenSessions || removing)
                     }
                 }

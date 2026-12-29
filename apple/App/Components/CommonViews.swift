@@ -68,7 +68,7 @@ struct CommandCopyRow: View {
             }
             .font(CoveTheme.Typography.footnoteMedium)
             .foregroundStyle(CoveTheme.Colors.text)
-            .buttonStyle(.plain)
+            .buttonStyle(.coveWords)
         }
     }
 }
@@ -183,7 +183,7 @@ private struct AttachmentChipItemView: View {
                         .font(CoveTheme.Typography.subheadline)
                         .foregroundStyle(CoveTheme.Colors.text2, CoveTheme.Colors.surface)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.coveWords)
                 .accessibilityLabel(String(localized: "Remove \(item.name)"))
             }
         }
@@ -206,47 +206,52 @@ private struct AttachmentChipItemView: View {
             .overlay { attachmentStatusOverlay }
             .sheet(isPresented: $showsImage) { AttachmentImage(image: uiImage, name: item.name) }
         } else {
-            HStack(spacing: CoveTheme.Space.s1) {
-                Image(systemName: "doc")
-                    .font(CoveTheme.Typography.subheadline)
-                    .foregroundStyle(CoveTheme.Colors.text2)
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(item.name)
-                        .font(CoveTheme.Typography.footnoteMedium)
-                        .foregroundStyle(CoveTheme.Colors.text)
-                        .lineLimit(1)
-                    if let subtitleText {
-                        Text(subtitleText)
-                            .font(CoveTheme.Typography.footnote)
-                            .foregroundStyle(isErrorState ? CoveTheme.Colors.err : CoveTheme.Colors.text3)
-                            .lineLimit(1)
-                    }
-                }
-                Spacer(minLength: CoveTheme.Space.tight)
-            }
-            .padding(.leading, CoveTheme.Space.s1)
-            .padding(.trailing, CoveTheme.Space.s3)
-            .frame(maxWidth: CoveTheme.Size.file, minHeight: CoveTheme.Size.thumb)
-            .background(CoveTheme.Colors.fill, in: RoundedRectangle(cornerRadius: CoveTheme.Radius.row))
-            .overlay {
-                RoundedRectangle(cornerRadius: CoveTheme.Radius.row)
-                    .strokeBorder(
-                        isErrorState ? CoveTheme.Colors.err : CoveTheme.Colors.hair,
-                        lineWidth: CoveTheme.Size.stroke
-                    )
-            }
-            .onTapGesture {
-                if case .failed = item.state {
-                    onRetry()
-                } else if item.isImage, !item.data.isEmpty {
-                    showsImage = true
-                }
+            Group {
+                if let fileAction { Button(action: fileAction) { file }.buttonStyle(.cove) } else { file }
             }
             .sheet(isPresented: $showsImage) {
                 if let image = UIImage(data: item.data) {
                     AttachmentImage(image: image, name: item.name)
                 }
             }
+        }
+    }
+
+    /// What a tap on a file does: another try once it failed, a look at a picture that goes as a file.
+    private var fileAction: (() -> Void)? {
+        if case .failed = item.state { return onRetry }
+        return item.isImage && !item.data.isEmpty ? { showsImage = true } : nil
+    }
+
+    private var file: some View {
+        HStack(spacing: CoveTheme.Space.s1) {
+            Image(systemName: "doc")
+                .font(CoveTheme.Typography.subheadline)
+                .foregroundStyle(CoveTheme.Colors.text2)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(item.name)
+                    .font(CoveTheme.Typography.footnoteMedium)
+                    .foregroundStyle(CoveTheme.Colors.text)
+                    .lineLimit(1)
+                if let subtitleText {
+                    Text(subtitleText)
+                        .font(CoveTheme.Typography.footnote)
+                        .foregroundStyle(isErrorState ? CoveTheme.Colors.err : CoveTheme.Colors.text3)
+                        .lineLimit(1)
+                }
+            }
+            Spacer(minLength: CoveTheme.Space.tight)
+        }
+        .padding(.leading, CoveTheme.Space.s1)
+        .padding(.trailing, CoveTheme.Space.s3)
+        .frame(maxWidth: CoveTheme.Size.file, minHeight: CoveTheme.Size.thumb)
+        .background(CoveTheme.Colors.fill, in: RoundedRectangle(cornerRadius: CoveTheme.Radius.row))
+        .overlay {
+            RoundedRectangle(cornerRadius: CoveTheme.Radius.row)
+                .strokeBorder(
+                    isErrorState ? CoveTheme.Colors.err : CoveTheme.Colors.hair,
+                    lineWidth: CoveTheme.Size.stroke
+                )
         }
     }
 
@@ -266,7 +271,7 @@ private struct AttachmentChipItemView: View {
                             .foregroundStyle(CoveTheme.Colors.err)
                     }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.cove)
         case .tooLarge:
             RoundedRectangle(cornerRadius: CoveTheme.Radius.row)
                 .strokeBorder(CoveTheme.Colors.err, lineWidth: CoveTheme.Size.selectedStroke)

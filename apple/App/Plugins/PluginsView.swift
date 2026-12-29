@@ -92,6 +92,7 @@ struct PluginsView: View {
         }
         if domain.plugins.items.isEmpty, nothingElse {
             Button("Add Plugin", systemImage: "plus") { adding = domain }
+                .buttonStyle(.coveLabelRow)
                 .foregroundStyle(CoveTheme.Colors.text)
                 .disabled(!domain.isReachable)
         }
@@ -112,6 +113,7 @@ struct PluginsView: View {
         } label: {
             Image(systemName: "plus").coveIconFrame(CoveTheme.Size.hit)
         }
+        .buttonStyle(.coveCircle)
         .disabled(!domain.isReachable)
         .accessibilityLabel("Add Plugin")
     }

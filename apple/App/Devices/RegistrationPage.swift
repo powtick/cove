@@ -22,6 +22,7 @@ struct RegistrationPage<Fields: View>: View {
             if let deletion {
                 Section {
                     Button(deletion.label, role: .destructive) { confirming = true }
+                        .buttonStyle(.coveTintedRow)
                         .disabled(issue == .changed)
                         .alert(deletion.question, isPresented: $confirming) {
                             Button("Delete", role: .destructive) { run(deletion.remove) }

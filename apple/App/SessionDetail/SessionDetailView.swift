@@ -200,7 +200,7 @@ struct SessionDetailView: View {
             files = true
         } label: {
             Image(systemName: "folder")
-                .coveIconFrame(CoveTheme.Size.chip)
+                .coveIconFrame(CoveTheme.Size.hit)
         }
         .buttonStyle(.coveCircle)
         .glassEffect(.regular, in: Circle())

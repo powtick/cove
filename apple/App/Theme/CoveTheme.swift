@@ -15,6 +15,8 @@ enum CoveTheme {
         static let fill = adaptiveAlpha(dark: 0xFFFFFF, darkAlpha: 0.045, light: 0x0C1018, lightAlpha: 0.035)
         static let fill2 = adaptiveAlpha(dark: 0xFFFFFF, darkAlpha: 0.08, light: 0x0C1018, lightAlpha: 0.07)
         static let sel = adaptiveAlpha(dark: 0xFFFFFF, darkAlpha: 0.10, light: 0x0C1018, lightAlpha: 0.08)
+        /// What is being tapped, on iPhone and iPad.
+        static let press = adaptiveAlpha(dark: 0xFFFFFF, darkAlpha: 0.16, light: 0x0C1018, lightAlpha: 0.12)
         static let hair = adaptiveAlpha(dark: 0xFFFFFF, darkAlpha: 0.10, light: 0x0C1018, lightAlpha: 0.10)
         static let hair2 = adaptiveAlpha(dark: 0xFFFFFF, darkAlpha: 0.05, light: 0x0C1018, lightAlpha: 0.05)
         static let lineStrong = adaptiveAlpha(dark: 0xFFFFFF, darkAlpha: 0.30, light: 0x0C1018, lightAlpha: 0.30)

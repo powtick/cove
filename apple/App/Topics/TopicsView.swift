@@ -42,6 +42,7 @@ struct TopicsView: View {
                         .foregroundStyle(CoveTheme.Colors.text2)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
+                    .buttonStyle(.coveLabelRow)
                     .accessibilityValue(showsOver ? String(localized: "Expanded") : String(localized: "Collapsed"))
                     .listRowBackground(Color.clear)
                 }
@@ -74,6 +75,7 @@ struct TopicsView: View {
                 coordinator: coordinator, topic: topic, sessions: sessions,
                 named: coordinator.appStore.shownDomains.count > 1)
         }
+        .buttonStyle(.coveLabelRow)
         .contextMenu { TopicMenuItems(topic: topic, asked: $asked, routes: routes) }
         .listRowBackground(selected == topic.id ? CoveTheme.Colors.sel : nil)
         .accessibilityIdentifier("topic-card")
@@ -234,6 +236,7 @@ private struct NoTopicsYet: View {
                                 .foregroundStyle(CoveTheme.Colors.text3)
                         }
                     }
+                    .buttonStyle(.coveLabelRow)
                 }
             }
         }

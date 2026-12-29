@@ -22,6 +22,7 @@ struct DomainLogoButton: View {
                     } label: {
                         mark
                     }
+                    .buttonStyle(CoveButtonStyle(look: .init(shape: Circle(), dims: true)))
                 } else {
                     Menu {
                         Button("Choose Picture", systemImage: "photo") { picking = true }

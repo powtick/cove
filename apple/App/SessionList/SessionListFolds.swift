@@ -18,10 +18,12 @@ struct SentOutButton: View {
             .padding(.horizontal, CoveTheme.Space.s1)
             .padding(.vertical, CoveTheme.Space.tight)
             .background(CoveTheme.Colors.fill, in: RoundedRectangle(cornerRadius: CoveTheme.Radius.item))
-            .frame(minHeight: CoveTheme.Size.hit)
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(
+            CoveButtonStyle(
+                look: .init(
+                    shape: RoundedRectangle(cornerRadius: CoveTheme.Radius.item), minimumHit: CoveTheme.Size.hit))
+        )
         .fixedSize()
     }
 }
@@ -152,6 +154,7 @@ struct RepoFilterRow: View {
                 } label: {
                     Image(systemName: "xmark").font(CoveTheme.Typography.footnote).modifier(FilterFace(strong: false))
                 }
+                .buttonStyle(.covePill)
                 .accessibilityLabel("All Repositories")
             }
             Spacer(minLength: 0)

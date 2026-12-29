@@ -52,14 +52,11 @@ struct TurnActionsRow: View {
 
 /// An icon at the top of its tall hit area, pressed as a round face around the icon. The slot is one icon wide plus
 /// `s1` on each side, so neighbouring icons sit close together (components §6 “Reply body”).
-private struct TurnActionStyle: ButtonStyle {
+private struct TurnActionStyle: PrimitiveButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .padding(CoveTheme.Space.s1)
-            .background {
-                if configuration.isPressed { Circle().fill(CoveTheme.Colors.fill) }
-            }
-            .frame(minHeight: CoveTheme.Size.hit, alignment: .top)
-            .contentShape(Rectangle())
+        Button(role: configuration.role, action: configuration.trigger) {
+            configuration.label.padding(CoveTheme.Space.s1)
+        }
+        .buttonStyle(CoveButtonStyle(look: .init(shape: Circle(), minimumHeight: CoveTheme.Size.hit)))
     }
 }

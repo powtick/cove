@@ -132,7 +132,9 @@ struct InteractionCardView: View {
                 .foregroundStyle(CoveTheme.Colors.text2)
             Spacer()
             if let toggleSummary {
-                Button("Collapse", action: toggleSummary).font(CoveTheme.Typography.footnoteMedium)
+                Button("Collapse", action: toggleSummary)
+                    .buttonStyle(.coveTintedWords)
+                    .font(CoveTheme.Typography.footnoteMedium)
                     .frame(minHeight: CoveTheme.Size.hit)
             }
 

@@ -9,6 +9,7 @@
   --color-fill: rgba(255, 255, 255, 0.045);
   --color-fill2: rgba(255, 255, 255, 0.08);
   --color-sel: rgba(255, 255, 255, 0.10);
+  --color-press: rgba(255, 255, 255, 0.16);
   --color-hair: rgba(255, 255, 255, 0.10);
   --color-hair2: rgba(255, 255, 255, 0.05);
   --color-line-strong: rgba(255, 255, 255, 0.30);
@@ -296,6 +297,7 @@
   --color-fill: rgba(12, 16, 24, 0.035);
   --color-fill2: rgba(12, 16, 24, 0.07);
   --color-sel: rgba(12, 16, 24, 0.08);
+  --color-press: rgba(12, 16, 24, 0.12);
   --color-hair: rgba(12, 16, 24, 0.10);
   --color-hair2: rgba(12, 16, 24, 0.05);
   --color-line-strong: rgba(12, 16, 24, 0.30);

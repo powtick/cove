@@ -74,7 +74,7 @@ struct ComposerAttachMenu: View {
                 .foregroundStyle(CoveTheme.Colors.text2)
                 .coveIconFrame(CoveTheme.Size.hit)
         }
-        .buttonStyle(.coveCircle)
+        .buttonStyle(.coveMenuCircle)
         .accessibilityLabel("Attach")
     }
 }

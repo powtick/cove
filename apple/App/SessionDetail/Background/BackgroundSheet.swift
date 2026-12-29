@@ -108,6 +108,7 @@ private struct BackgroundStopButton: View {
         } label: {
             Text(pending ? "Stopping" : "Stop").foregroundStyle(CoveTheme.Colors.text)
         }
+        .buttonStyle(.coveWords)
         .disabled(pending)
         .accessibilityIdentifier("background.stop.\(id)")
     }

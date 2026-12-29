@@ -382,13 +382,7 @@ struct SessionListRow: View {
         .padding(.leading, leading ?? columns.session())
         .frame(minHeight: CoveTheme.Size.row)
         .background {
-            Button(action: onOpen) {
-                RoundedRectangle(cornerRadius: CoveTheme.Radius.row)
-                    .fill(isSelected ? CoveTheme.Colors.sel : .clear)
-                    .padding(.vertical, CoveTheme.Space.tight)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.coveListRow)
+            Button(action: onOpen) { Color.clear }.buttonStyle(.coveListRow(selected: isSelected))
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: spoken))

@@ -50,6 +50,7 @@ struct DirectoryPage: View {
                 } else if folder.failure == nil && model.filesOnline {
                     if folder.hasNext {
                         Button("Load More") { Task { await folder.reload(more: true) } }
+                            .buttonStyle(.coveTintedRow)
                             .frame(minHeight: CoveTheme.Size.hit)
                     } else if folder.rows.isEmpty {
                         Text(folder.onlyChanged ? "No changes" : "No files")
@@ -72,7 +73,7 @@ struct DirectoryPage: View {
                     } label: {
                         Image(systemName: "line.3.horizontal.decrease")
                             .foregroundStyle(folder.onlyChanged ? CoveTheme.Colors.win : CoveTheme.Colors.text)
-                            .coveIconFrame(CoveTheme.Size.chip)
+                            .coveIconFrame(CoveTheme.Size.hit)
                     }
                     .buttonStyle(.coveCircle)
                     .background(folder.onlyChanged ? CoveTheme.Colors.accent : .clear, in: Circle())
@@ -101,6 +102,7 @@ struct DirectoryPage: View {
             case .load, .missing:
                 Text(failure == .missing ? "Folder not found" : "Couldn't load files")
                 Button("Retry") { Task { await folder.reload() } }
+                    .buttonStyle(.coveTintedWords)
                     .frame(minHeight: CoveTheme.Size.hit)
             case .denied:
                 Label("Access denied", systemImage: "lock")

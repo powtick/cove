@@ -114,7 +114,7 @@ struct AutomationPage: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.coveListRow)
+        .buttonStyle(.coveLabelRow)
         .foregroundStyle(CoveTheme.Colors.text)
     }
 
@@ -159,7 +159,7 @@ struct AutomationPage: View {
                         } label: {
                             RunRow(run: run, waiting: domain.runWaits(run), opens: run.state != .queued)
                         }
-                        .buttonStyle(.coveListRow)
+                        .buttonStyle(.coveLabelRow)
                     } else {
                         RunRow(run: run, waiting: false, opens: false)
                     }
@@ -171,6 +171,7 @@ struct AutomationPage: View {
             }
             if let next = read?.next {
                 Button("Load more") { Task { await readOlder(next) } }
+                    .buttonStyle(.coveLabelRow)
                     .foregroundStyle(CoveTheme.Colors.text2)
             }
         }

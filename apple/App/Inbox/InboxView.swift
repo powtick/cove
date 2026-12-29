@@ -42,6 +42,7 @@ struct InboxView: View {
             if page.elsewhere > 0 {
                 Section {
                     Button("\(page.elsewhere) more in other domains") { coordinator.setDomainFilter(nil) }
+                        .buttonStyle(.coveLabelRow)
                         .font(CoveTheme.Typography.subheadline)
                         .foregroundStyle(CoveTheme.Colors.text2)
                         .listRowBackground(Color.clear)
@@ -112,6 +113,7 @@ struct InboxView: View {
             }
             .contentShape(Rectangle())
         }
+        .buttonStyle(.coveLabelRow)
         .accessibilityLabel(Text(verbatim: name))
         .accessibilityValue(
             Text(verbatim: "\(topic.count), ")

@@ -95,7 +95,7 @@ The composer in principle has no placeholder (foundations §Copy). Only in the f
 - Rows: an optional icon, text (`small`), a shortcut right-aligned (`text3`, like system menus, not counted as button keycaps); dangerous items in red; `hair` separators; a check mark on the current value.
 - Keyboard: on open the first item is highlighted, ↑↓ select, Return executes, Esc closes, → opens a submenu (← collapses it), typing jumps to the item starting with that letter (the exception is “Projects ⌄” on the new session page: typing filters, components §11 “Searching projects and worktrees”); roles are complete (`menu`, `menuitem`, `menuitemcheckbox`, `menuitemradio`).
 - Grows from the trigger point (motion "Desktop menu appears and closes"). The slash command table sits above the top edge of the bottom area, not covering the row being written.
-- **iPhone** uses system menus (`Menu`, `contextMenu`, `toolbarTitleMenu`); in a sheet, a row that opens a menu (the new worktree's “Based on”, “Branch”) has ⌃⌄ at the row end, the menu below the row when it fits and above it when not, right-aligned to the row, without pushing another page.
+- **iPhone** uses system menus (`Menu`, `contextMenu`, `toolbarTitleMenu`); in a sheet, a row that opens a menu (the new worktree's “Based on”, “Branch”) has ⌃⌄ at the row end, the menu below the row when it fits and above it when not, right-aligned to the row, without pushing another page. The row under the finger is lit with `press` until the menu is gone (motion rule 9), a disabled one is not. Choices are a `Picker` or a `Toggle`, so the current one has the system's check; a model with efforts of its own opens them as a submenu and has its check drawn.
 
 ## 8. Copy
 

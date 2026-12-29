@@ -25,7 +25,7 @@ struct PairingVersionGateView: View {
                         .frame(width: CoveTheme.Size.hit, height: CoveTheme.Size.hit)
                         .background(CoveTheme.Colors.fill2, in: Circle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.coveCircle)
                 .accessibilityLabel(String(localized: "Back"))
                 Spacer()
             }
@@ -71,7 +71,7 @@ struct PairingVersionGateView: View {
                     .foregroundStyle(CoveTheme.Colors.text)
                     .frame(maxWidth: .infinity, minHeight: CoveTheme.Size.button)
                     .background(CoveTheme.Colors.fill2, in: Capsule())
-                    .buttonStyle(.plain)
+                    .buttonStyle(.covePill)
                     .padding(.top, CoveTheme.Space.s1)
             }
             Spacer()

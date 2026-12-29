@@ -94,7 +94,7 @@ struct SessionListBottomDock: View {
                             Capsule().strokeBorder(CoveTheme.Colors.glassEdge, lineWidth: CoveTheme.Size.hairline)
                         }
                 }
-                .buttonStyle(.coveInsetPill)
+                .buttonStyle(.covePill)
             } else {
                 Button {
                     search.isSearching = true
@@ -109,7 +109,7 @@ struct SessionListBottomDock: View {
                             Circle().strokeBorder(CoveTheme.Colors.glassEdge, lineWidth: CoveTheme.Size.hairline)
                         }
                 }
-                .buttonStyle(.coveInsetPill)
+                .buttonStyle(.coveCircle)
                 .accessibilityLabel("Search")
 
                 Spacer()

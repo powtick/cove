@@ -216,6 +216,7 @@ struct AboutSettingsView: View {
                     Button("Update in TestFlight") {
                         Task { await AppUpdateOpener.openTestFlight() }
                     }
+                    .buttonStyle(.coveTintedRow)
                 }
             }
 

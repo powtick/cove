@@ -165,6 +165,7 @@ struct EnvironmentSheet: View {
                 Label("Import Project…", systemImage: "folder.badge.plus")
                     .foregroundStyle(offline ? CoveTheme.Colors.text3 : CoveTheme.Colors.text)
             }
+            .buttonStyle(.coveLabelRow)
             .disabled(offline)
         } header: {
             Text("Projects")
@@ -251,7 +252,7 @@ struct EnvironmentSheet: View {
                             }
                         }
                     }
-                    .buttonStyle(.coveInsetPill)
+                    .buttonStyle(.covePill)
                     .disabled(!device.online)
                     .accessibilityAddTraits(current ? .isSelected : [])
                 }
@@ -344,6 +345,7 @@ private struct ProjectCheckoutsPage: View {
                         Label("New Worktree…", systemImage: "plus")
                             .foregroundStyle(CoveTheme.Colors.text)
                     }
+                    .buttonStyle(.coveLabelRow)
                 }
             } header: {
                 Text("Worktrees")

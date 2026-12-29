@@ -37,7 +37,7 @@ struct FilePathButton: View {
                 Text(verbatim: label).font(font).foregroundStyle(color).underline(color: CoveTheme.Colors.hair)
                     .multilineTextAlignment(.leading)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.coveWords)
             .accessibilityAddTraits(.isLink)
         } else {
             Text(verbatim: label).font(font).foregroundStyle(color).strikethrough(deleted)
@@ -178,7 +178,9 @@ struct FileRenderedContent: View {
                 VStack(alignment: .leading, spacing: CoveTheme.Space.s1) {
                     Text("This file isn’t valid JSON.").font(CoveTheme.Typography.footnote)
                         .foregroundStyle(CoveTheme.Colors.text2)
-                    Button("Show Source", action: onShowSource).frame(minHeight: CoveTheme.Size.hit)
+                    Button("Show Source", action: onShowSource)
+                        .buttonStyle(.coveTintedWords)
+                        .frame(minHeight: CoveTheme.Size.hit)
                 }
                 .padding(CoveTheme.Space.s2)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -218,7 +220,9 @@ struct FileHTMLView: View {
             if case .page(true) = result { ResourceLimitNote() }
             if result == .failed {
                 Text("Couldn’t show this page.").font(CoveTheme.Typography.footnote)
-                Button("Show Source", action: onShowSource).frame(minHeight: CoveTheme.Size.hit)
+                Button("Show Source", action: onShowSource)
+                    .buttonStyle(.coveTintedWords)
+                    .frame(minHeight: CoveTheme.Size.hit)
             } else {
                 FileRenderView(rendering: .page(html), neighbor: neighbor) { result = $0 }
             }
@@ -285,6 +289,7 @@ struct FileTableView: View {
                 Button(String(localized: "Show \(min(FileFormats.tablePage, body.count - shown)) more rows")) {
                     shown += FileFormats.tablePage
                 }
+                .buttonStyle(.coveTintedWords)
                 .font(CoveTheme.Typography.footnote)
                 .frame(minHeight: CoveTheme.Size.hit)
                 .padding(.horizontal, CoveTheme.Space.s2)
@@ -362,7 +367,7 @@ private struct JSONNode: View {
                     .frame(minHeight: CoveTheme.Size.hit / 2)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.coveWords)
                 .accessibilityValue(expanded ? Text("Expanded") : Text("Collapsed"))
                 if expanded {
                     ForEach(children.prefix(200), id: \.key) { child in

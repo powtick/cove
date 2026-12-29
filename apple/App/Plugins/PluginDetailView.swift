@@ -53,6 +53,7 @@ struct PluginDetailView: View {
                 if plugin.hasSettings, plugin.state != .needsSettings {
                     Section {
                         Button("Settings", systemImage: "gearshape") { sheet = .settings(plugin) }
+                            .buttonStyle(.coveLabelRow)
                             .foregroundStyle(CoveTheme.Colors.text)
                             .disabled(!domain.isReachable)
                     }

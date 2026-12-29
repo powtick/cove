@@ -89,6 +89,7 @@ struct PluginInformation: View {
                         Text(verbatim: library.name).foregroundStyle(CoveTheme.Colors.link)
                     }
                 }
+                .buttonStyle(.coveLabelRow)
                 .foregroundStyle(CoveTheme.Colors.text)
             }
         }

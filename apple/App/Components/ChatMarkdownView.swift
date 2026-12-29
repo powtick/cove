@@ -346,7 +346,7 @@ private struct DataImageView: View {
                     .frame(maxHeight: CoveTheme.Size.markdownColumn, alignment: .leading)
                     .clipShape(RoundedRectangle(cornerRadius: CoveTheme.Radius.item))
             }
-            .buttonStyle(CovePressStyle(shape: RoundedRectangle(cornerRadius: CoveTheme.Radius.item)))
+            .buttonStyle(CoveButtonStyle(look: .init(shape: RoundedRectangle(cornerRadius: CoveTheme.Radius.item))))
             .sheet(isPresented: $showsFull) {
                 Image(uiImage: image)
                     .resizable()

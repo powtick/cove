@@ -20,6 +20,7 @@ struct DevicesView: View {
             }
             Section {
                 Button("Join Domain", action: onJoinDomain ?? { showJoinDomain = true })
+                    .buttonStyle(.coveTintedRow)
             }
         }
         .listStyle(.insetGrouped)

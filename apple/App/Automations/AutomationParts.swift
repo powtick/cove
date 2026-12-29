@@ -102,6 +102,7 @@ struct HeldRow: View {
                 .foregroundStyle(CoveTheme.Colors.text)
             Spacer()
             Button("Resume") { Task { await coordinator.holdAutomations(in: domain.id, paused: false) } }
+                .buttonStyle(.coveTintedWords)
                 .disabled(!domain.isReachable)
         }
         .frame(minHeight: CoveTheme.Size.hit)

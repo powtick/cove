@@ -190,6 +190,7 @@ struct ClientDetailView: View {
                 if !client.current && domain.isReachable {
                     Section {
                         Button("Revoke Pairing", role: .destructive) { confirmingRevoke = true }
+                            .buttonStyle(.coveTintedRow)
                             .disabled(isRevoking)
                             .alert("Revoke pairing for \(device.name)?", isPresented: $confirmingRevoke) {
                                 Button("Revoke Pairing", role: .destructive) { Task { await performRevoke() } }

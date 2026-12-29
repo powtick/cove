@@ -243,6 +243,7 @@ struct SessionFilePage: View {
                         }
                     }
                 }
+                .buttonStyle(.coveTintedWords)
                 .frame(minHeight: CoveTheme.Size.hit)
             }
         }

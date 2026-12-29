@@ -30,6 +30,7 @@ struct ImportProjectView: View {
                         Label("Use this folder", systemImage: "folder.badge.plus")
                             .foregroundStyle(page.imported ? CoveTheme.Colors.text3 : CoveTheme.Colors.text)
                     }
+                    .buttonStyle(.coveLabelRow)
                     .disabled(page.imported)
                     .frame(minHeight: CoveTheme.Size.hit)
                     .listRowInsets(.vertical, 0)
@@ -41,6 +42,7 @@ struct ImportProjectView: View {
                         .listRowBackground(Color.clear)
                     if failure.action == .openFolder && page == nil {
                         Button("Retry") { Task { await load(after: nil) } }
+                            .buttonStyle(.coveTintedRow)
                     }
                 }
             }
@@ -55,6 +57,7 @@ struct ImportProjectView: View {
                         Button("Load more") {
                             Task { await load(after: next) }
                         }
+                        .buttonStyle(.coveLabelRow)
                         .foregroundStyle(CoveTheme.Colors.text)
                     }
                 } header: {

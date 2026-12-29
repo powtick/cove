@@ -156,7 +156,7 @@ private struct WeekdayRow: View {
                         .frame(maxWidth: .infinity, minHeight: CoveTheme.Size.hit)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.coveCircle)
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
@@ -195,7 +195,7 @@ private struct TimeZonePage: View {
                     }
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.coveListRow)
+                .buttonStyle(.coveLabelRow)
                 .accessibilityAddTraits(name == zone ? .isSelected : [])
             }
             .onAppear { list.scrollTo(zone, anchor: .center) }

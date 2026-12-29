@@ -73,6 +73,7 @@ struct HubVersionRow: View {
                             try await coordinator.checkUpdates(domainID: domain.id)
                         }
                     }
+                    .buttonStyle(.coveTintedWords)
                     .disabled(!domain.isReachable)
                 }
             case .available(let version):
@@ -81,6 +82,7 @@ struct HubVersionRow: View {
                     requestedVersion = version
                     confirming = true
                 }
+                .buttonStyle(.coveTintedWords)
                 .fontWeight(.semibold)
                 .alert(
                     "Update all to \(version)?",
@@ -112,6 +114,7 @@ struct HubVersionRow: View {
                         try await coordinator.retryUpdate(domainID: domain.id)
                     }
                 }
+                .buttonStyle(.coveTintedWords)
             }
         }
         .tint(CoveTheme.Colors.accent)

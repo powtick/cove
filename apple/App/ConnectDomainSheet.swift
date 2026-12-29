@@ -166,7 +166,7 @@ struct ConnectDomainView: View {
                 }
                 .font(CoveTheme.Typography.footnoteMedium)
                 .foregroundStyle(CoveTheme.Colors.text)
-                .buttonStyle(.plain)
+                .buttonStyle(.cove)
             }
         } else {
             Text(text)
@@ -211,7 +211,7 @@ struct ConnectDomainView: View {
                 .frame(maxWidth: .infinity, minHeight: CoveTheme.Size.button)
                 .background(CoveTheme.Colors.accent, in: Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.covePill)
         .disabled(isConnecting)
         .opacity(isConnecting ? CoveTheme.Opacity.disabled : 1)
     }

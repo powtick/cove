@@ -26,8 +26,9 @@ Background, text, and separators are one slightly cool grey scale (hue in blue-g
 | `canvas` | The module pages' background (settings, devices, automations): light grey in light mode, holding white `surface` cards, same as `win` in dark; not used on the conversation page |
 | `side` | The sidebar's solid background (desktop, iPhone, iPad); the command background inside a permission card |
 | `surface` | The new session page's composer, cards, settings groups (solid), dialogs; the bottom area's solid background when transparency is reduced. In dark it is one step lighter than `win`, floating up on brighter surfaces |
-| `fill` / `fill2` | Hover, pressed, code block background / inline code background, your own message bubbles, secondary buttons |
+| `fill` / `fill2` | Hover, pressed on desktop, code block background / inline code background, your own message bubbles, secondary buttons |
 | `sel` | The sidebar's current row, the icon rail's current module, the selected option in a card (numbered rows, form option blocks) |
+| `press` | What is being tapped on iPhone and iPad: a row, a button, a menu's row ([motion](motion.md) rule 9) |
 | `hair` / `hair2` | Separators, secondary button borders (thickness see §Spacing and sizes) |
 | `lineStrong` | Splitter hover, the connecting lines of the devices module's topology (dashed when offline or unreachable, color unchanged), the border of the selected card and of several cards of the same device lit together |
 | `ring` | The keyboard focus ring (neutral grey, not the system accent) |

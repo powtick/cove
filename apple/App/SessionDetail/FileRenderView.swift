@@ -247,7 +247,9 @@ struct FileDiagramView: View {
                     .font(CoveTheme.Typography.footnote)
                     .foregroundStyle(CoveTheme.Colors.text2)
                 if let onSource {
-                    Button("Show Source", action: onSource).frame(minHeight: CoveTheme.Size.hit)
+                    Button("Show Source", action: onSource)
+                        .buttonStyle(.coveTintedWords)
+                        .frame(minHeight: CoveTheme.Size.hit)
                 } else {
                     Text(verbatim: source).font(CoveTheme.Typography.code).foregroundStyle(CoveTheme.Colors.text)
                         .textSelection(.enabled)

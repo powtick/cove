@@ -116,7 +116,7 @@ struct PairingScannerView: View {
                     Circle().strokeBorder(CoveTheme.Colors.glassEdge, lineWidth: CoveTheme.Size.hairline)
                 }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.coveCircle)
         .padding(CoveTheme.Space.s2)
         .accessibilityLabel(String(localized: "Back"))
     }
@@ -136,7 +136,7 @@ struct PairingScannerView: View {
                     .frame(minHeight: CoveTheme.Size.button)
                     .background(CoveTheme.Colors.fill2, in: Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.covePill)
         } else if !DataScannerViewController.isSupported {
             Text("Camera unavailable")
                 .font(CoveTheme.Typography.footnote)

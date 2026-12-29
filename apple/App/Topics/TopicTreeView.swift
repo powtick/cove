@@ -98,6 +98,7 @@ struct TopicTreeView: View {
                 .foregroundStyle(CoveTheme.Colors.text2)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .buttonStyle(.coveLabelRow)
             .accessibilityValue(showsClosed ? String(localized: "Expanded") : String(localized: "Collapsed"))
             .listRowBackground(Color.clear)
         }
@@ -283,10 +284,10 @@ struct TopicTreeButton: View {
             if wide { shows = true } else { routes.openTree(topic) }
         } label: {
             Image(systemName: "list.bullet.indent")
-                .coveIconFrame(CoveTheme.Size.chip)
+                .coveIconFrame(CoveTheme.Size.hit)
                 .overlay(alignment: .topTrailing) {
                     if let call {
-                        StatusDotView(state: call, size: CoveTheme.Size.dot).padding(CoveTheme.Space.tight)
+                        StatusDotView(state: call, size: CoveTheme.Size.dot).padding(CoveTheme.Space.s1)
                     }
                 }
         }

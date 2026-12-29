@@ -132,6 +132,7 @@ private struct PluginChoices: View {
                 }
                 .contentShape(.rect)
             }
+            .buttonStyle(.coveLabelRow)
             .accessibilityAddTraits(chosen ? .isSelected : [])
         }
         .navigationTitle(Text(verbatim: field.label))

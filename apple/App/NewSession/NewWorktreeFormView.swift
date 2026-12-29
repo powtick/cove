@@ -39,6 +39,7 @@ struct NewWorktreeFormView: View {
                     FailureLine(failure: loadFailure)
                         .listRowBackground(Color.clear)
                     Button("Retry") { reload += 1 }
+                        .buttonStyle(.coveTintedRow)
                 }
             }
         }
@@ -92,7 +93,7 @@ struct NewWorktreeFormView: View {
                 } label: {
                     Text("Another").frame(minWidth: CoveTheme.Size.hit, minHeight: CoveTheme.Size.hit)
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.coveWords)
                 .foregroundStyle(CoveTheme.Colors.text)
             }
             .listRowInsets(.vertical, CoveTheme.Space.tight)
@@ -180,14 +181,8 @@ struct NewWorktreeFormView: View {
     ) -> some View {
         ForEach(branches) { branch in
             let busy = busyCheckedOut && branch.checkedOutIn != nil
-            Button {
-                onPick(branch.name)
-            } label: {
-                if branch.name == value {
-                    Label(branch.name, systemImage: "checkmark")
-                } else {
-                    Text(branch.name)
-                }
+            Toggle(isOn: Binding(get: { branch.name == value }, set: { _ in onPick(branch.name) })) {
+                Text(branch.name)
                 if busy, let place = branch.checkedOutIn {
                     Text("In \(place)")
                 }

@@ -49,6 +49,7 @@ struct ModelServicesView: View {
                             .foregroundStyle(CoveTheme.Colors.err)
                         Spacer()
                         Button("Retry") { Task { await load() } }
+                            .buttonStyle(.coveTintedWords)
                     }
                 }
             }
@@ -103,6 +104,7 @@ struct ModelServicesView: View {
             }
             .foregroundStyle(CoveTheme.Colors.text2)
         }
+        .buttonStyle(.coveLabelRow)
     }
 
     private func load() async {

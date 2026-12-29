@@ -85,7 +85,7 @@ struct PairClientView: View {
                     .font(CoveTheme.Typography.footnoteMedium)
                     .foregroundStyle(CoveTheme.Colors.err)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.coveWords)
         } else {
             HStack {
                 Text("Expires in")

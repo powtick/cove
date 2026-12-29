@@ -18,8 +18,8 @@ struct InboxRow: View {
             HStack(spacing: CoveTheme.Space.s1) {
                 words.opacity(CoveTheme.Opacity.idle)
                 Button("Undo") { inbox.undo(item.id) }
-                    .buttonStyle(.borderless)
-                    .tint(CoveTheme.Colors.text)
+                    .buttonStyle(.coveWords)
+                    .foregroundStyle(CoveTheme.Colors.text)
                     .frame(minHeight: CoveTheme.Size.hit)
                     // The row keeps its height.
                     .padding(.vertical, -CoveTheme.Space.s1)
@@ -29,6 +29,7 @@ struct InboxRow: View {
             Button(action: onOpen) {
                 words.padding(.leading, inside ? CoveTheme.Space.s2 : 0)
             }
+            .buttonStyle(.coveLabelRow)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(verbatim: "\(item.text), \(item.title)"))
             .accessibilityValue(Text(verbatim: AutomationText.past(item.date, now: Date())))

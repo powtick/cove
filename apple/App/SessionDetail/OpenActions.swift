@@ -191,7 +191,9 @@ private struct FileHandOffModifier: ViewModifier {
                         LoadingBarsView()
                         Text("Downloading…").font(CoveTheme.Typography.footnote).foregroundStyle(CoveTheme.Colors.text2)
                         Spacer(minLength: 0)
-                        Button("Cancel") { handOff.cancel() }.frame(minHeight: CoveTheme.Size.hit)
+                        Button("Cancel") { handOff.cancel() }
+                            .buttonStyle(.coveTintedWords)
+                            .frame(minHeight: CoveTheme.Size.hit)
                     }
                     .padding(.horizontal, CoveTheme.Space.s2)
                     .background(CoveTheme.Colors.win)

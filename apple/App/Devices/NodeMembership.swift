@@ -37,6 +37,7 @@ struct AddNodeView: View {
                             }
                         } else {
                             Button("Expired · Regenerate") { Task { await generate() } }
+                                .buttonStyle(.coveTintedRow)
                                 .disabled(!domain.isReachable || loading)
                         }
                     }
@@ -52,7 +53,9 @@ struct AddNodeView: View {
                     }
                 } else if let failure {
                     FailureLine(failure: failure)
-                    Button("Retry") { Task { await generate() } }.disabled(!domain.isReachable)
+                    Button("Retry") { Task { await generate() } }
+                        .buttonStyle(.coveTintedRow)
+                        .disabled(!domain.isReachable)
                 } else {
                     ProgressView().frame(maxWidth: .infinity)
                 }
@@ -86,6 +89,7 @@ struct AddNodeView: View {
             Label(title, systemImage: copied == value ? "checkmark" : "doc.on.doc")
                 .frame(minHeight: CoveTheme.Size.hit)
         }
+        .buttonStyle(.coveTintedRow)
     }
 
     private func generate() async {
@@ -113,6 +117,7 @@ struct RemoveNodeSection: View {
     var body: some View {
         Section {
             Button("Remove Node", role: .destructive) { confirming = true }
+                .buttonStyle(.coveTintedRow)
                 .disabled(!domain.isReachable || sending)
                 .alert("Remove node “\(device.name)”?", isPresented: $confirming) {
                     Button("Remove", role: .destructive) {

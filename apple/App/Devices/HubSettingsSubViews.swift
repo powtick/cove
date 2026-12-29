@@ -149,7 +149,7 @@ struct BackupSettingsView: View {
                                 .font(CoveTheme.Typography.footnoteMedium)
                                 .foregroundStyle(CoveTheme.Colors.text)
                                 .disabled(!domain.isReachable || isSaving)
-                                .buttonStyle(.plain)
+                                .buttonStyle(.coveWords)
                             }
                         }
                     }
@@ -314,7 +314,7 @@ struct ConnectionSettingsView: View {
                         }
                         .font(CoveTheme.Typography.footnoteMedium)
                         .foregroundStyle(CoveTheme.Colors.text)
-                        .buttonStyle(.plain)
+                        .buttonStyle(.coveWords)
                     }
                     Text(domain.record.fingerprint.base64)
                         .font(CoveTheme.Typography.code)

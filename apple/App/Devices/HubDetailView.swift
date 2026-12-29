@@ -136,6 +136,7 @@ struct HubDetailView: View {
                 } label: {
                     Text(String(localized: "Leave \(domain.record.name)"))
                 }
+                .buttonStyle(.coveTintedRow)
                 .disabled(isLeaving)
                 .alert("Leave “\(domain.record.name)”?", isPresented: $confirmingLeave) {
                     Button("Leave", role: .destructive) {

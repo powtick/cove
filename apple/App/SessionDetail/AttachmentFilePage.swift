@@ -76,7 +76,9 @@ struct AttachmentFilePage: View {
                 .font(CoveTheme.Typography.footnote)
                 .foregroundStyle(CoveTheme.Colors.text2)
                 if attachment.ref != nil {
-                    Button("Retry") { Task { await load() } }.frame(minHeight: CoveTheme.Size.hit)
+                    Button("Retry") { Task { await load() } }
+                        .buttonStyle(.coveTintedWords)
+                        .frame(minHeight: CoveTheme.Size.hit)
                 }
             }
             .padding(CoveTheme.Space.s2)

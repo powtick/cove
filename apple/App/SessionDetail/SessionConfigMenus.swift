@@ -132,17 +132,14 @@ struct ConfigOptionItems: View {
         if waitsForTurn {
             Text("Wait for the current turn to finish before changing this setting")
         } else {
-            ForEach(option.choices) { choice in
-                Button {
-                    onSelect(option.id, choice.value)
-                } label: {
-                    if choice.value == option.value {
-                        Label(choice.label, systemImage: "checkmark")
-                    } else {
-                        Text(choice.label)
-                    }
-                }
+            let choice = Binding<String?>(
+                get: { option.value },
+                set: { if let value = $0 { onSelect(option.id, value) } })
+            Picker(option.label, selection: choice) {
+                ForEach(option.choices) { Text($0.label).tag(Optional($0.value)) }
             }
+            .pickerStyle(.inline)
+            .labelsHidden()
         }
     }
 }
@@ -207,13 +204,18 @@ struct ModelMenuItems: View {
                 .disabled(!enabled)
             } else {
                 Menu {
-                    ForEach(item.efforts, id: \.self) { effort in
-                        Button {
-                            onSelect(ModelSelection(service: group.provider, model: item.name, effort: effort))
-                        } label: {
-                            checked(effort, row.checkedEffort == effort)
-                        }
+                    Picker(
+                        row.name,
+                        selection: Binding(
+                            get: { row.checkedEffort },
+                            set: {
+                                onSelect(ModelSelection(service: group.provider, model: item.name, effort: $0))
+                            })
+                    ) {
+                        ForEach(item.efforts, id: \.self) { Text(verbatim: $0).tag(Optional($0)) }
                     }
+                    .pickerStyle(.inline)
+                    .labelsHidden()
                 } label: {
                     checked(row.name, row.checked)
                 }

@@ -160,7 +160,7 @@ private struct NewSessionAgentPill: View {
                 AgentMarkView(agentID: agent.id)
                     .frame(minWidth: CoveTheme.Size.hit, minHeight: CoveTheme.Size.hit)
             }
-            .buttonStyle(.coveCircle)
+            .buttonStyle(.coveMenuCircle)
             .accessibilityLabel("Agent")
             .accessibilityValue(Text(verbatim: agent.name))
         }

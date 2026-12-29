@@ -29,7 +29,7 @@ struct JumpToEndButton: View {
                     }
                 }
         }
-        .buttonStyle(.coveInsetPill)
+        .buttonStyle(.coveCircle)
         .accessibilityLabel("Jump to bottom")
     }
 }
