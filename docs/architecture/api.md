@@ -559,9 +559,9 @@ Each frame is one JSON text message `{ type, id?, ... }`; ones requiring a reply
 | `credential_rotated` | `{ credential }` (node credential rotation, from M7) |
 | `closing` | `{ reason: "hub_restarting" }`: the connection is then closed |
 
-Third-party launch requires the node to clear the execution environment and inject a private model catalog. Version 4 supports a single prompt request with `when_busy: "steer"`. The hub rejects a node whose prompt schema cannot read this option during the handshake.
+Third-party launch requires the node to clear the execution environment and inject a private model catalog. Version 4 supports a single prompt request with `when_busy: "steer"`; to a node on version 3 the hub answers that one request `capability_missing`.
 
-Version: `protocol` is an integer range (`NODE_PROTOCOL_MIN`, `NODE_PROTOCOL_MAX`, each side states only one version); it is bumped when a frame or `op_call`'s parameters or result change in a way the other side cannot read (a required field added, the shape changed), and no compatibility layer is written. Without intersection, a node older than the hub → `node_outdated`, newer than the hub → rejected, waiting for the hub to upgrade.
+Version: `protocol` is an integer range (`NODE_PROTOCOL_MIN`, `NODE_PROTOCOL_MAX`); the higher end is bumped when a frame or `op_call`'s parameters or result change in a way the other side cannot read (a required field added, the shape changed). The lower end stays a version behind while the hub only has to refuse what is new: a node that is let in gets `update` over its connection, reports how it went and can retry, while one that is turned away updates itself with a single try. No other compatibility layer is written. Without intersection, a node older than the hub → `node_outdated`, newer than the hub → rejected, waiting for the hub to upgrade.
 
 ## 7. Error names and CLI exit codes
 

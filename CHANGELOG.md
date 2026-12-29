@@ -15,6 +15,7 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 - An inbox: what waits for you from every session, topic and automation in one place. Requests and errors are under Needs Action, finished work under Unread, and you can put anything off for later. On the computer a row opens its session next to the list; on iPhone it is a tab of its own. Its icon has the number of what needs action, and ticking something off shows on all your devices. This needs the hub of this version; a hub whose configuration lists its `modules` also needs `inbox` there.
 - An automation can keep its successful results to itself: "Put the result in the inbox" on its page, `cove task create --report off`. A failure always comes through.
 - An agent in a Cove session is told as it starts that the `cove` skill is there for delegating work, messaging other sessions and scheduling automations.
+- “Check for Updates” in the hub's version row asks for a new version right away. This needs the hub of this version.
 
 ### Changed
 
@@ -22,6 +23,9 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 - A notification that work ended now comes for what you started, for a topic's main session and for automations. Sessions another session sent out end silently. Requests and errors always come.
 - On the computer, automations are listed in the sidebar, each with its last runs, and the one you open is changed right there: “Save” and “Cancel” come up once something is different, and what you have not saved waits while you look at others. The edit window is gone, and “Run Now”, “Pause” and the rest stand next to the name.
 - On the computer, a run of an automation opens its session next to the automations instead of leaving the page, with its own terminal and files. A button in its bar opens it on the sessions page.
+- A message you send while Claude Code, Codex or Antigravity works goes into the agent's own queue, so Cove and the terminal show the same messages waiting, and “Steer Now” is the agent's own way of sending at once. What becomes of them when you stop a turn is up to the agent too: Claude Code sends them right away, Codex and Antigravity give them back and they return to the composer. While Antigravity works, a waiting message with a picture can't be withdrawn.
+- `cove send` queues the same way. `--now` sends in one step, and says so when it had to queue; `--wait` follows your message to the turn that received it, and returns when that turn asks something or your message is withdrawn. For `--now` the other computer needs this version too.
+- The hub looks for a new version when it starts and every six hours, no longer each time the devices page opens, which could use up GitHub's limit for the network and end in “Unable to check for updates”.
 
 ### Fixed
 

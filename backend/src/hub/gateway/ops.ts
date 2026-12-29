@@ -110,6 +110,8 @@ export type OpDeps = UpdateHandlerDeps &
     readonly reads: SessionReads;
     readonly peerEvents: PeerEvents;
     readonly peer: Pick<HubSelf, "scoped">;
+    /** The control protocol agreed with the node on a device; absent while it is offline. */
+    readonly nodeProtocol?: ((device: string) => number | undefined) | undefined;
     /** Lets the background worker look for work now. */
     readonly wakeJobs?: (() => void) | undefined;
   };

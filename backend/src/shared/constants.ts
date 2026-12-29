@@ -108,10 +108,13 @@ export const SCHEMA_ONLINE_BUSY_MS = 5 * MINUTE_MS;
 export const COVE_API_VERSION = 2;
 /**
  * Version range of the node ↔ hub control protocol (`/node`): raised when a frame or an `op_call`'s params or result
- * change in a way the other side cannot read. Both ends speak one version.
+ * change in a way the other side cannot read. The hub keeps the version before while it can: a node that is let in is
+ * updated over its connection and can retry, one that is turned away has a single try.
  */
-export const NODE_PROTOCOL_MIN = 4;
-export const NODE_PROTOCOL_MAX = NODE_PROTOCOL_MIN;
+export const NODE_PROTOCOL_MIN = 3;
+export const NODE_PROTOCOL_MAX = 4;
+/** The first version whose `session/prompt` can steer in one request (`when_busy: "steer"`). */
+export const NODE_PROTOCOL_STEER = 4;
 
 /** `_cove` lists: default and largest page. */
 export const PAGE_DEFAULT_LIMIT = 50;

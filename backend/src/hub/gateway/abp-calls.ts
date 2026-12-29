@@ -3,6 +3,7 @@ import { type Ext, FirstInputSchema, isJsonObject, type MethodCategory } from "@
 import type { Response } from "@agent-bridge/wire";
 
 import type { ServiceSwitchReceipt, Stamp } from "../../ops/index.js";
+import { NODE_PROTOCOL_STEER } from "../../shared/constants.js";
 import { switchForPrompt } from "../db/repos/session-services.js";
 import type { SessionFactsRow } from "../db/repos/sessions.js";
 import type { Effects } from "../handlers/context.js";
@@ -71,7 +72,7 @@ export class AbpCalls {
     if (decision.kind !== "pass") return refuse("internal");
     // The CLI's ABP allowlist operates on registered sessions. App connections also have non-session methods.
     if (callerOf(principal) === "cli" && session === undefined) return refuse("not_found");
-    const closed = isSessionWrite(method) ? unwritable(principal, looked.session) : undefined;
+    const closed = isSessionWrite(method) ? (unwritable(principal, looked.session) ?? this.#tooOld(params, looked.session)) : undefined;
     if (closed) {
       await auditAbp(this.#deps, { principal, method, session, category, error: closed.error, requestId });
       return closed;
@@ -79,6 +80,13 @@ export class AbpCalls {
     const terminate = method === "session/close" && stringOf(params, "mode") === "terminate";
     const answer = answeredCard(method, params);
     return this.#dispatch(route, { method, category, session, terminate, answer, requestId }, params, decision.stamps);
+  }
+
+  /** A node from before steering in one request does not know the word for it. */
+  #tooOld(params: Params | undefined, session: SessionFactsRow | undefined): ReturnType<typeof refuse> | undefined {
+    if (session === undefined || stringOf(params, "when_busy") !== "steer") return undefined;
+    const protocol = this.#deps.nodeProtocol?.(session.device);
+    return protocol !== undefined && protocol < NODE_PROTOCOL_STEER ? refuse("capability_missing") : undefined;
   }
 
   async #dispatch<T>(route: Route<T>, call: ForwardedAbp, params: Params | undefined, fields: readonly Stamp[]): Promise<ForwardResult<T>> {

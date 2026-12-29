@@ -139,6 +139,7 @@ export class FakeNode implements ContractNodeControl {
   readonly #app: () => HubApp;
   readonly device: string;
   readonly #host: string;
+  readonly #protocol: { min: number; max: number };
   readonly #trace: HubToNode[] = [];
   readonly #waiters: { type: HubToNode["type"]; after: number; resolve(frame: HubToNode): void }[] = [];
   readonly #taken = new Map<string, number>();
@@ -147,10 +148,11 @@ export class FakeNode implements ContractNodeControl {
   readonly #cliWaiting = new Map<string, (frame: HubToNode) => void>();
   readonly #listeners: ((frame: HubToNode) => void)[] = [];
 
-  constructor(app: () => HubApp, device: string, host: string) {
+  constructor(app: () => HubApp, device: string, host: string, protocol = { min: NODE_PROTOCOL_MIN, max: NODE_PROTOCOL_MAX }) {
     this.#app = app;
     this.device = device;
     this.#host = host;
+    this.#protocol = protocol;
   }
 
   get connected(): boolean {
@@ -168,7 +170,7 @@ export class FakeNode implements ContractNodeControl {
     this.#control = this.#app().nodeControl({ device: this.device, host: this.#host }, { send: (text) => this.#received(text), close: () => undefined });
     await this.send({
       type: "hello",
-      protocol: { min: NODE_PROTOCOL_MIN, max: NODE_PROTOCOL_MAX },
+      protocol: this.#protocol,
       node_version: "9.0.0",
       hostname: "fixture",
       platform: "macos",

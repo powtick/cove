@@ -203,7 +203,7 @@ export class NodeControl {
       model: hello.model,
     };
     await db.transaction((tx) => nodeConnected(tx, this.#id.device, facts, clock.now()));
-    const node = new OnlineNode(this.#id.device, this.#id.host, this.#sink, this.#id.dockerHost);
+    const node = new OnlineNode(this.#id.device, this.#id.host, this.#sink, this.#id.dockerHost, protocol);
     this.#node = node;
     const replaced = registry.attach(node);
     this.#log.info("node_control_connected");

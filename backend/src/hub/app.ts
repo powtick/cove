@@ -187,6 +187,7 @@ export class HubApp {
         ...options.update,
         onUpgradeError: (error) => this.#log.error("hub_upgrade_failed", { code: errorCodeForLog(error) }),
         dispatchToNode: (device, frame) => this.registry.get(device)?.send(frame),
+        nodeProtocol: (device) => this.registry.get(device)?.protocol,
         db,
         clock,
         secretBox: this.#secretBox,

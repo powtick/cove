@@ -6,6 +6,7 @@ import type { JsonObject, JsonValue } from "@agent-bridge/protocol";
 import type { HubToNode } from "../../ops/node-control.js";
 import type { SqlDatabase } from "../../platform/db.js";
 import type { Clock } from "../../shared/clock.js";
+import { NODE_PROTOCOL_MAX } from "../../shared/constants.js";
 import type { AgentFileStatus, DeviceAgent, LoginKeychain, OutboxError, UpdateTargetState } from "../../shared/schemas/device.js";
 import { markDispatched, markUnknown, type Settled, settleFromNode, unknownFor } from "../db/repos/requests.js";
 import type { NodeLive } from "../devices/view.js";
@@ -38,6 +39,7 @@ export class OnlineNode {
   readonly device: string;
   readonly host: string;
   readonly dockerHost: boolean;
+  readonly protocol: number;
   readonly #sink: ControlSink;
   readonly waiting = new Map<string, Waiting>();
   /** `request_status` queries sent, by message id. */
@@ -47,10 +49,11 @@ export class OnlineNode {
   update?: UpdateTargetState | undefined;
   outboxError?: OutboxError | undefined;
 
-  constructor(device: string, host: string, sink: ControlSink, dockerHost = false) {
+  constructor(device: string, host: string, sink: ControlSink, dockerHost = false, protocol = NODE_PROTOCOL_MAX) {
     this.device = device;
     this.host = host;
     this.dockerHost = dockerHost;
+    this.protocol = protocol;
     this.#sink = sink;
   }
 
