@@ -435,6 +435,7 @@
     },
     {
       "id": "s03",
+      "nativeQueue": { "recall": "last", "interrupt": "return" },
       "machine": "mini",
       "repo": "harbor",
       "branch": "main",
@@ -497,6 +498,7 @@
     },
     {
       "id": "s08",
+      "nativeQueue": { "recall": "all", "interrupt": "send" },
       "machine": "studio",
       "repo": "tidepool",
       "branch": "perf/virtual-list",
