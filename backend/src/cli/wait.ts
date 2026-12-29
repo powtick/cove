@@ -83,9 +83,10 @@ export async function waitForLetter(options: Pick<WaitOptions, "timeoutMs" | "ca
     const settled =
       delivery !== undefined && (["failed", "unknown", "cancelled"].includes(delivery.state) || (delivery.state === "delivered" && delivery.turn !== undefined && delivery.turn !== "running"));
     const left = deadline - options.now();
-    if (settled || left <= 0) {
+    const waitState = settled ? undefined : parsed.data.wait_state;
+    if (settled || waitState || left <= 0) {
       const reply = parsed.data.turns[0]?.replies.join("\n");
-      return { ok: true as const, delivery, reply, timedOut: !settled };
+      return { ok: true as const, delivery, reply, wait_state: waitState, timedOut: !settled && !waitState };
     }
     await delay(Math.min(CLI_WAIT_POLL_INTERVAL_MS, left), options.scheduler);
   }

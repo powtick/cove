@@ -170,6 +170,19 @@ test("send --wait follows the receiving turn across unrelated completions", asyn
   expect(states).toHaveLength(0);
 });
 
+test.each(["waiting", "exited", "archived"] as const)("send --wait returns immediately when the recipient is %s", async (waitState) => {
+  const clock = new FakeClock(Date.parse(now));
+  const scheduler = new CliPollScheduler(clock);
+  const call: CliCaller = {
+    async call() {
+      const delivery = { state: "queued", pending_inputs: 1, pending_interactions: 1 };
+      return { ok: true, result: { session: "s", turns: [], wait_state: waitState, ...(waitState === "waiting" && { delivery }) } };
+    },
+  };
+  expect(await scheduler.finish(waitForLetter({ call, scheduler, now: () => clock.now(), timeoutMs: 10000 }, "s", "s:i"))).toMatchObject({ timedOut: false, wait_state: waitState });
+  expect(clock.now()).toBe(Date.parse(now));
+});
+
 test("send --wait stops on cancellation including a return to the composer", async () => {
   const clock = new FakeClock(Date.parse(now));
   const scheduler = new CliPollScheduler(clock);

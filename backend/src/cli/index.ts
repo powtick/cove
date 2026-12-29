@@ -262,7 +262,7 @@ async function runSend(action: Extract<CliAction, { kind: "send" }>, context: Ru
   if (state !== "queued") delete updated.queue_reason;
   const item = {
     session,
-    state: delivery?.returned ? "returned" : state,
+    state: result.wait_state ?? (delivery?.returned ? "returned" : state),
     ...(delivery?.turn && { turn: delivery.turn }),
     pending_inputs: delivery?.pending_inputs ?? 0,
     pending_interactions: delivery?.pending_interactions ?? 0,

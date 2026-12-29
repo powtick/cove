@@ -4,7 +4,9 @@ import { describe, expect, test } from "bun:test";
 import { type Item, ItemSchema, type Turn, TurnSchema } from "@agent-bridge/protocol";
 
 import type { NodeCalls } from "../../../src/hub/handlers/context.js";
-import { type SessionReads, type SessionTurns, sessionRead } from "../../../src/hub/handlers/read.js";
+import { readLetter, type SessionReads, type SessionTurns, sessionRead } from "../../../src/hub/handlers/read.js";
+
+import { openSchemaDatabase } from "../../db/database.js";
 
 const NOW = "2030-01-07T08:00:00.000Z";
 const DEVICE = "dev-1";
@@ -140,4 +142,28 @@ describe("session/read", () => {
     const out = await sessionRead({ reads: readsOf(page([turn("t1", 1)], items)), nodes }, DEVICE, { session: "s1", latest: true, screen: true });
     expect(out).toEqual({ ok: true, value: { result: { session: "s1", turns: [{ id: "t1", user: ["ask"], replies: ["done"] }], screen: { cols: 80, rows: 2, lines: ["$ make", "ok"] } } } });
   });
+});
+
+test("letter status observes cards, exit and archive before the first input event", async () => {
+  await using database = await openSchemaDatabase();
+  const db = database.db;
+  const summary = {
+    id: "s",
+    agent: { id: "echo", name: "Echo", support: "supported" },
+    source: "terminal",
+    state: { presence: "live", activity: "waiting", waiting_on: "permission", since: NOW, fresh: true },
+    created_at: NOW,
+    updated_at: NOW,
+    last_activity_at: NOW,
+    pending_interactions: 1,
+    pending_inputs: 1,
+    read_only: false,
+  };
+  await db.query("insert into abp_summaries (session, archived, last_activity_at, summary) values ('s',false,$1,$2)", [NOW, JSON.stringify(summary)]);
+  expect(await readLetter(db, "s", "early", false)).toMatchObject({ value: { result: { wait_state: "waiting", turns: [] } } });
+  await db.query("update abp_summaries set summary=$1 where session='s'", [
+    JSON.stringify({ ...summary, pending_interactions: 0, state: { presence: "exited", activity: "idle", since: NOW, fresh: true } }),
+  ]);
+  expect(await readLetter(db, "s", "early", false)).toMatchObject({ value: { result: { wait_state: "exited" } } });
+  expect(await readLetter(db, "s", "early", true)).toMatchObject({ value: { result: { wait_state: "archived" } } });
 });

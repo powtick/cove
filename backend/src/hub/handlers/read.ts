@@ -49,10 +49,14 @@ export async function sessionRead(deps: ReadDeps, device: string, params: OpPara
 }
 
 /** An input can join a running turn, or remain queued across several later turns. */
-export async function readLetter(db: SqlRunner, session: string, id: string): Promise<Outcome<Handled<OpResult<"session/read">>>> {
+export async function readLetter(db: SqlRunner, session: string, id: string, archived: boolean): Promise<Outcome<Handled<OpResult<"session/read">>>> {
   const match = await letterDelivery(db, session, id);
-  if (!match) return ok({ result: { session, turns: [] } });
   const summary = await sessionSummary(db, session);
+  let waitState: OpResult<"session/read">["wait_state"];
+  if (archived || summary?.archived_at) waitState = "archived";
+  else if (summary?.state.presence === "exited") waitState = "exited";
+  else if (summary?.state.activity === "waiting" || summary?.pending_interactions) waitState = "waiting";
+  if (!match) return ok({ result: { session, turns: [], wait_state: waitState } });
   const { input, turn, epoch } = match;
   const ended = turn && (turn.ended_at !== undefined || ["interrupted", "failed", "completed"].includes(turn.status));
   const delivery = {
@@ -63,7 +67,7 @@ export async function readLetter(db: SqlRunner, session: string, id: string): Pr
     pending_interactions: summary?.pending_interactions ?? 0,
   };
   const turns = ended ? [{ id: turn.id, user: [], replies: await letterReplies(db, session, epoch, turn.id) }] : [];
-  return ok({ result: { session, delivery, turns } });
+  return ok({ result: { session, delivery, turns, wait_state: waitState } });
 }
 
 /** The requested turns as the command line reads them: what the user wrote, and what the agent answered. */

@@ -74,6 +74,7 @@ All operations are registered in one place, the single source of truth.
 - Error names are `snake_case` noun phrases, such as `result_unknown`. Format: `^[a-z][a-z0-9]*(_[a-z0-9]+)*$`.
 - Event names are `snake_case` past tense, such as `task_run_started`, same format as error names.
 - Names are unique in the table; Cove error names do not collide with ABP error names.
+- A letter lookup through `session/read` keeps input delivery separate from the recipient’s `wait_state`. The hub can answer with the latter alone while the input event is still in transit.
 - ABP's own methods and errors keep their original names and are imported from its public package (`@agent-bridge/protocol`), not copied.
 
 **All operations** are listed item by item in [api.md](api.md#3-operations) (sessions, projects and files, devices, domain, model services, scheduled tasks, notifications and presence), defined in `ops/`, and both places change in the same commit.

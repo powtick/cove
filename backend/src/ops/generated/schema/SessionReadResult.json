@@ -39,6 +39,15 @@
         ]
       }
     },
+    "wait_state": {
+      "description": "The recipient needs a response or can no longer receive this input.",
+      "type": "string",
+      "enum": [
+        "waiting",
+        "exited",
+        "archived"
+      ]
+    },
     "delivery": {
       "type": "object",
       "properties": {
