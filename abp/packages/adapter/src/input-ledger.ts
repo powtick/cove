@@ -151,12 +151,11 @@ export class InputLedger {
   /** A native follow-up may be overtaken by a steer or by terminal input. */
   clientMessage(text: string): ClientMessage {
     const recorded = this.normalizeRecorded(text);
-    const matches = (p: Candidate) => p.text === undefined || p.text === recorded;
+    const matches = (p: Candidate, index: number) => (p.text === undefined ? index === 0 : p.text === recorded);
     let index = this.#pending.findIndex(matches);
-    if (index < 0)
-      index = this.#pending.findIndex((p) => p.message.input?.terminal && p.text !== undefined && /(?:…|\.\.\.)$/.test(p.text) && recorded.startsWith(p.text.replace(/(?:…|\.\.\.)$/, "").trim()));
+    if (index < 0) index = this.#pending.findIndex((p) => p.message.input?.terminal && p.text?.endsWith("…") && recorded.startsWith(p.text.slice(0, -1).trim()));
     if (this.#pending[index]?.state === "native") {
-      const steer = this.#pending.findIndex((p) => p.state === "steering" && matches(p));
+      const steer = this.#pending.findIndex((p, index) => p.state === "steering" && matches(p, index));
       if (steer >= 0) index = steer;
     }
     if (index >= 0) return this.#pending.splice(index, 1)[0]!.message;

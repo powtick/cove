@@ -237,6 +237,16 @@ describe("decoder helpers", () => {
     expect(ledger.userMessage("y")).toBeUndefined();
   });
 
+  test("a non-head action cannot take a message ahead of a native prompt", () => {
+    const ledger = new InputLedger();
+    ledger.note(input(1, { input_id: "first", text: "queued" }));
+    ledger.note(input(2, { input_id: "first", action: "native" }, "delivery"));
+    ledger.note(input(3, { input_id: "action", text: "label" }, "action"));
+    expect(ledger.userMessage("local")).toBeUndefined();
+    expect(ledger.userMessage("queued")?.input_id).toBe("first");
+    expect(ledger.userMessage("command")?.input_id).toBe("action");
+  });
+
   test("equal inputs and an answer are consumed in write order, once per message", () => {
     const ledger = new InputLedger();
     const first = { input_id: "one", text: "same", ext: { _sender: 1 } };
