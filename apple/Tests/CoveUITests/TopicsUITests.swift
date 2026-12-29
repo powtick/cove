@@ -228,14 +228,16 @@ final class TopicsUITests: XCTestCase {
         XCTAssertTrue(audit.isSelected && create.isEnabled)
         XCTAssertEqual(name.value as? String, "Audit webhook signature check")
         keep(app, "2-picked")
-        let suite = button("Run integration suite locally", in: app)
-        suite.tap()
-        XCTAssertTrue(suite.isSelected && !audit.isSelected)
-        XCTAssertEqual(name.value as? String, "Run integration suite locally")
+        // Half the screen has room for one or two of them.
+        form.swipeUp()
+        let deploy = button("Deploy preview environment", in: app)
+        deploy.tap()
+        XCTAssertTrue(deploy.isSelected && !audit.isSelected)
+        XCTAssertEqual(name.value as? String, "Deploy preview environment")
         name.tap()
         name.typeText(" twice")
         audit.tap()
-        XCTAssertEqual(name.value as? String, "Run integration suite locally twice")
+        XCTAssertEqual(name.value as? String, "Deploy preview environment twice")
         // Nothing answers in the sample: the form stays as it was, with the reason.
         create.tap()
         XCTAssertTrue(failure(in: app).waitForExistence(timeout: 5))
@@ -246,7 +248,7 @@ final class TopicsUITests: XCTestCase {
         XCTAssertTrue(form.waitForNonExistence(timeout: 5))
         let page = app.textFields["topic-name"].firstMatch
         XCTAssertTrue(page.waitForExistence(timeout: 5))
-        XCTAssertEqual(page.value as? String, "Run integration suite locally twice")
+        XCTAssertEqual(page.value as? String, "Deploy preview environment twice")
     }
 
     /// With every conversation in a topic there is nothing to choose: right to the page.
