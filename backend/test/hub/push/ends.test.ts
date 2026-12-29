@@ -3,7 +3,9 @@ import { expect, test } from "bun:test";
 import type { Ext, Item, Turn } from "@agent-bridge/protocol";
 import { PostgresAbpStore } from "../../../src/hub/db/abp-store/store.js";
 import { ids, now } from "../../contract/fixtures.js";
-import { by, fixture, session, turn } from "./push-hub.js";
+import { by, session, turn, usePushHub } from "./push-hub.js";
+
+const fixture = usePushHub();
 
 const source = { decoder: "fixture", decoder_version: "1", channel: "transcript" };
 const message = (id: string, turn: string, body: Item["body"], ext?: Ext): Item => ({

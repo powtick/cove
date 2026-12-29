@@ -10,7 +10,9 @@ import { PostedSchema, PushBodySchema } from "../../../src/ops/index.js";
 import { ApnsRejected } from "../../../src/platform/apns.js";
 import { JOB_RETRY_FIRST_MS, PUSH_ESCALATE_MS } from "../../../src/shared/constants.js";
 import { agent, defaults, ids, now } from "../../contract/fixtures.js";
-import { card, fixture, registration, session, turn } from "./push-hub.js";
+import { card, registration, session, turn, usePushHub } from "./push-hub.js";
+
+const fixture = usePushHub();
 
 test("notification answers have no HTTP route", async () => {
   await using cleanup = new AsyncDisposableStack();

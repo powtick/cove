@@ -12,11 +12,10 @@ import type { ApnsDelivery, ApnsRegistration, ApnsResult } from "../../../src/pl
 import { ids, now } from "../../contract/fixtures.js";
 import { hubDatabaseTemplate } from "../../contract/hub-database.js";
 import { clientSecret } from "../../contract/hub-fixture.js";
-import { useDatabaseTemplate } from "../../db/database.js";
+import { type TestDatabase, useDatabaseTemplate } from "../../db/database.js";
 import { runTestApp } from "../support/app.js";
 import { FakeScheduler } from "../support/fakes.js";
 
-const openDatabase = useDatabaseTemplate(hubDatabaseTemplate);
 export const session = ids.session;
 export const registration = { token: "deadbeef", environment: "sandbox", public_key: "NYBy1jZYgNGu6jKa35EhODhR7SGijjt16WXQ0s0WYlQ=", key_id: "test" };
 export function card(id: string, rev = 1, state = "pending", occurrence = "one"): KnownEvent {
@@ -45,8 +44,13 @@ export function turn(id: string, status: string, ext: Ext | null = by("device"))
   };
 }
 
-export async function fixture(cleanup: AsyncDisposableStack) {
-  const { db } = cleanup.use(await openDatabase());
+/** Call at the top of a test file: the database it copies is gone once that file is done. */
+export function usePushHub() {
+  const openDatabase = useDatabaseTemplate(hubDatabaseTemplate);
+  return async (cleanup: AsyncDisposableStack) => startHub(cleanup.use(await openDatabase()), cleanup);
+}
+
+async function startHub({ db }: TestDatabase, cleanup: AsyncDisposableStack) {
   let time = Date.parse(now);
   let next = 0;
   const clock = { now: () => new Date(time) };
