@@ -43,8 +43,16 @@ public enum DeviceUpdate: Equatable, Sendable {
 }
 
 extension Domain.Update {
+    public var isChecking: Bool {
+        checking == true
+    }
+
+    public var showChecking: Bool {
+        isChecking && round?.state != .running && round?.state != .failed
+    }
+
     public var showCheckFailure: Bool {
-        checkError != nil && round?.state != .running && round?.state != .failed
+        checkError != nil && !isChecking && round?.state != .running && round?.state != .failed
     }
 }
 

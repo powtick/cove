@@ -210,6 +210,7 @@ function hubSettings(hubId: string, domain: Domain | undefined, devices: readonl
     hub: { device: hubDevice ? scoped(hubId, hubDevice.id) : "", runtime: domain?.install ?? hubDevice?.hub?.install ?? "direct" },
     available: domain?.update.available?.version,
     check_failed: !!domain?.update.check_error,
+    checking: !!domain?.update.checking,
     hub_version: domain?.hub_version ?? hubDevice?.hub?.version ?? "",
     attachment_limit: Math.round(connection.attachment_max_bytes / 1024 ** 2),
     ...(domain ? { recovery: domain.recovery_method } : {}),

@@ -72,6 +72,16 @@ export class ReleasePull {
     runDetached("check_releases", this.check(), () => this.options.log.error("release_check_failed", { reason: "network" }));
   }
 
+  /** Checks now, bypassing the throttle, and shares a check already in flight. */
+  checkNow(): Promise<void> {
+    if (this.#stopped) return Promise.resolve();
+    if (this.#flight === undefined) {
+      this.#force = true;
+      this.request();
+    }
+    return this.#flight ?? Promise.resolve();
+  }
+
   // Only an install of the running version may request a new platform.
   downloads(scheduler: Scheduler): ReleaseStore {
     const { catalog, current } = this.options;
@@ -102,10 +112,21 @@ export class ReleasePull {
     if (this.#stopped) return Promise.resolve();
     if (this.#flight !== undefined) return this.#flight;
     if (!this.#force && !this.#requested.size && this.options.now() - this.#last < RELEASE_THROTTLE_MS) return Promise.resolve();
-    this.#flight = this.#drain().finally(() => {
-      this.#flight = undefined;
-    });
+    const run = async () => {
+      try {
+        await this.#drain();
+      } finally {
+        this.#flight = undefined;
+        await this.#publish();
+      }
+    };
+    this.#flight = Promise.resolve().then(run);
     return this.#flight;
+  }
+
+  async #publish() {
+    const { log } = this.options;
+    await this.options.changed().catch((cause) => log.error("release_publish_failed", { error: errorCodeForLog(cause, cause instanceof Error ? cause.message : undefined) }));
   }
 
   #recordCheck(targets: Set<ReleaseTarget>, reason?: ReleaseError["reason"]) {
@@ -113,9 +134,10 @@ export class ReleasePull {
   }
 
   async #drain() {
+    // Publish "checking" before the first HTTP request so clients see a manual check at once.
+    await this.#publish();
     do {
-      const { log, now, changed, catalog, current } = this.options;
-      const previous = catalog.available(current)?.version;
+      const { log, now } = this.options;
       const { signal } = this.#controller;
       this.#force = false;
       const requested = this.#requested;
@@ -132,12 +154,8 @@ export class ReleasePull {
       }
       if (signal.aborted) continue;
       this.#recordCheck(requested, error?.reason);
-      const publish = this.#error?.reason !== error?.reason || previous !== catalog.available(current)?.version;
       this.#error = error;
       if (error) log.warn(error.name, { reason: error.reason });
-      if (publish) {
-        await changed().catch((cause) => log.error("release_publish_failed", { error: errorCodeForLog(cause, cause instanceof Error ? cause.message : undefined) }));
-      }
       if (desktop && !signal.aborted) {
         // Publish binaries first. While a ZIP downloads, keep only the newest follow-up check.
         this.#pendingDesktop = desktop;

@@ -19,6 +19,17 @@ extension AppCoordinator {
         _ = try await client.call(CoveOps.nodeRemove, .init(requestID: UUIDv7.generate(), device: deviceID))
     }
 
+    /// Starts a release check now; progress and the result arrive on the `domain` subscription.
+    public func checkUpdates(domainID: String) async throws {
+        guard let runtime = runtimes[domainID] else { throw CoveCallError.notConnected }
+        do {
+            _ = try await runtime.client.call(CoveOps.updateCheck, Empty())
+        } catch {
+            if runtimes[domainID] === runtime { runtime.startRefetch(for: TopicKey(topic: .domain)) }
+            throw error
+        }
+    }
+
     public func startUpdate(domainID: String, version: String) async throws {
         try await updateRound(domainID: domainID) { client in
             try await client.call(CoveOps.updateStart, .init(requestID: UUIDv7.generate(), version: version)).round

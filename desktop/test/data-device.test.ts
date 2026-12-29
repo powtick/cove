@@ -97,9 +97,11 @@ describe("D3 device_resources live toggle and M1 device/domain ops", () => {
     const entry = hub.domains[HUB_ID];
     if (!entry?.data.domain) throw new Error("missing domain");
     const domain = structuredClone(entry.data.domain);
-    domain.update = { available: { version: "1.2.0" }, check_error: { name: "release_check_failed", reason: "not_found" } };
+    domain.update = { available: { version: "1.2.0" }, checking: true, check_error: { name: "release_check_failed", reason: "not_found" } };
     const project = () => settingsOf({ ...hub, domains: { [HUB_ID]: { ...entry, data: { ...entry.data, domain } } } }, structuredClone(settingsJson.empty), "0.1.0").domains[HUB_ID];
-    expect(project()).toMatchObject({ available: "1.2.0", check_failed: true });
+    expect(project()).toMatchObject({ available: "1.2.0", check_failed: true, checking: true });
+    delete domain.update.checking;
+    expect(project()).toMatchObject({ available: "1.2.0", check_failed: true, checking: false });
     delete domain.update.check_error;
     expect(project()).toMatchObject({ available: "1.2.0", check_failed: false });
   });

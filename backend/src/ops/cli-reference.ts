@@ -59,6 +59,7 @@ export const OP_USAGE = {
   "domain/set_logo": "To give the domain a logo from an uploaded picture, or take it away.",
   "domain/update_settings": "To replace the domain's backup or connection settings with the supplied values.",
   "backup/run": "When an immediate recovery point is required.",
+  "update/check": "To check the release source now instead of waiting for the six-hour check.",
   "update/start": "To roll out an advertised release.",
   "update/retry": "After an upgrade leaves devices behind.",
   "audit/list": "To identify the actor behind a write.",

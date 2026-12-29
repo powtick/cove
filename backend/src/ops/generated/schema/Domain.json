@@ -120,6 +120,10 @@
         "round": {
           "$ref": "UpdateRound.json"
         },
+        "checking": {
+          "description": "True while a release check runs.",
+          "type": "boolean"
+        },
         "check_error": {
           "$ref": "ReleaseError.json"
         }

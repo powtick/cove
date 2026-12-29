@@ -103,6 +103,7 @@ export interface ActionRecord {
     | "node/create_join"
     | "client/create_pairing"
     | "backup/run"
+    | "update/check"
     | "update/start"
     | "update/retry"
     | "agent/install"

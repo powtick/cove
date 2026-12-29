@@ -93,6 +93,13 @@ export async function revokeClientOp(runtime: HubDataRuntime, hubId: string, cli
   await call(link, "client/revoke", { client: clientId });
 }
 
+/** Starts a release check now; its progress and result arrive on the `domain` topic. */
+export async function checkUpdatesOp(runtime: HubDataRuntime, hubId: string) {
+  const link = runtime.link(hubId);
+  if (!link?.ready) throw new CoveError("not_connected");
+  return call(link, "update/check", {});
+}
+
 /** Run exactly the version confirmed by the user. Retry always restarts the whole round. */
 export async function updateDevicesOp(runtime: HubDataRuntime, hubId: string, version: string | null, requestId: string) {
   const link = runtime.link(hubId);

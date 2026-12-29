@@ -533,6 +533,16 @@
         }
       }
     },
+    "Checking": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在检查"
+          }
+        }
+      }
+    },
     "Open Repository": {
       "localizations": {
         "zh-Hans": {

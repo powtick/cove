@@ -50,6 +50,7 @@
   "Its sign-in, settings and received events are deleted too. The data it saved stays.": { "from": "plugins.removeKeepsData" },
   "Remove with Data": { "from": "plugins.removeWithData" },
   "Check for Updates": { "from": "plugins.checkUpdates" },
+  "Checking": { "from": "devices.checking" },
   "Open Repository": { "from": "plugins.openRepository" },
   "Remove Library": { "from": "plugins.removeLibrary" },
   "Tools": { "from": "plugins.tools" },

@@ -263,21 +263,26 @@ public struct Domain: Codable, Hashable, Sendable {
     public struct Update: Codable, Hashable, Sendable {
         public var available: Domain.Update.Available?
         public var round: UpdateRound?
+        /// True while a release check runs.
+        public var checking: Bool?
         public var checkError: ReleaseError?
 
         public init(
             available: Domain.Update.Available? = nil,
             round: UpdateRound? = nil,
+            checking: Bool? = nil,
             checkError: ReleaseError? = nil
         ) {
             self.available = available
             self.round = round
+            self.checking = checking
             self.checkError = checkError
         }
 
         private enum CodingKeys: String, CodingKey {
             case available
             case round
+            case checking
             case checkError = "check_error"
         }
 
@@ -285,6 +290,7 @@ public struct Domain: Codable, Hashable, Sendable {
             let c = try decoder.container(keyedBy: CodingKeys.self)
             self.available = try c.decodeIfPresent(Domain.Update.Available.self, forKey: .available)
             self.round = try c.decodeIfPresent(UpdateRound.self, forKey: .round)
+            self.checking = try c.decodeIfPresent(Bool.self, forKey: .checking)
             self.checkError = try c.decodeIfPresent(ReleaseError.self, forKey: .checkError)
         }
 
@@ -292,6 +298,7 @@ public struct Domain: Codable, Hashable, Sendable {
             var c = encoder.container(keyedBy: CodingKeys.self)
             try c.encodeIfPresent(self.available, forKey: .available)
             try c.encodeIfPresent(self.round, forKey: .round)
+            try c.encodeIfPresent(self.checking, forKey: .checking)
             try c.encodeIfPresent(self.checkError, forKey: .checkError)
         }
 

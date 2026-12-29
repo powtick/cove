@@ -909,6 +909,8 @@
     "back": "Back to {name}",
     "version": "Version",
     "checkFailed": "Unable to check for updates",
+    "checkUpdates": "Check for Updates",
+    "checking": "Checking",
     "updateAll": "Update All",
     "updating": "Updating",
     "updated": "Updated",

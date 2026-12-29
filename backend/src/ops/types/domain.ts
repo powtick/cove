@@ -103,6 +103,7 @@ export const DomainSchema = z
     update: z.object({
       available: z.object({ version: z.string(), notes_url: z.string().optional() }).optional(),
       round: UpdateRoundSchema.optional(),
+      checking: z.boolean().optional().describe("True while a release check runs."),
       check_error: ReleaseErrorSchema.optional(),
     }),
     backup: z.object({

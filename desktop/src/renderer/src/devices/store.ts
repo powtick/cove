@@ -62,6 +62,7 @@ export interface DevicesState extends SetupsState {
   rename(key: string, name: string): void;
   confirmStop(stop: Stop): void;
   backup(domain: string): void;
+  checkUpdates(domain: string): void;
   updateAll(domain: string, retry?: boolean): void;
 }
 

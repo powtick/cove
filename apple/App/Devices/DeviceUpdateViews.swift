@@ -39,6 +39,10 @@ struct HubVersionRow: View {
         domain.isReachable ? DeviceUpdate(domain.domainInfo?.update) : .idle
     }
 
+    private var checking: Bool {
+        domain.isReachable && domain.domainInfo?.update.showChecking == true
+    }
+
     var body: some View {
         let stacked = typeSize.isAccessibilitySize
         let layout =
@@ -50,7 +54,11 @@ struct HubVersionRow: View {
                 Text(domain.domainInfo?.hubVersion ?? domain.hello?.hub.version ?? "—")
                     .font(CoveTheme.Typography.code)
                     .foregroundStyle(CoveTheme.Colors.text3)
-                if domain.isReachable && domain.domainInfo?.update.showCheckFailure == true {
+                if checking {
+                    Text("Checking")
+                        .foregroundStyle(CoveTheme.Colors.text2)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else if domain.isReachable && domain.domainInfo?.update.showCheckFailure == true {
                     Text("Unable to check for updates")
                         .foregroundStyle(CoveTheme.Colors.text2)
                         .fixedSize(horizontal: false, vertical: true)
@@ -58,7 +66,15 @@ struct HubVersionRow: View {
             }
             if !stacked { Spacer(minLength: CoveTheme.Space.s1) }
             switch update {
-            case .idle: EmptyView()
+            case .idle:
+                if !checking {
+                    Button("Check for Updates") {
+                        send {
+                            try await coordinator.checkUpdates(domainID: domain.id)
+                        }
+                    }
+                    .disabled(!domain.isReachable)
+                }
             case .available(let version):
                 let count = DeviceTopology(devices: Array(domain.devices.values)).pendingNodes(version: version)
                 Button("Update All") {

@@ -19,7 +19,7 @@ const STEP = 900;
 const still = new URLSearchParams(location.search).has("still");
 
 type Machines = Record<string, { node: string; agents: { agent: string; installed?: boolean; version: string; logged_in: boolean | null }[] }>;
-type Hubs = Record<string, { hub_version: string }>;
+type Hubs = Record<string, { hub_version: string; checking?: boolean; check_failed?: boolean }>;
 
 const later = (ms: number, run: () => void) => {
   setTimeout(run, ms);
@@ -65,7 +65,22 @@ function pushNodes(set: Set, get: Get, domain: string, version: string, nodes: r
   });
 }
 
-export const rounds: Part<Pick<DevicesState, "updateAll">> = (set, get) => ({
+export const rounds: Part<Pick<DevicesState, "checkUpdates" | "updateAll">> = (set, get) => ({
+  checkUpdates: (domain) => {
+    recordAction({ action: "update/check", domain });
+    const data = useSettings.getState().data;
+    const hub = (data.domains as Hubs)[domain];
+    if (!hub || hub.checking) return;
+    useSettings.setState({ data: { ...data, domains: { ...(data.domains as Hubs), [domain]: { ...hub, checking: true } } } });
+    later(STEP, () => {
+      useSettings.setState((s) => {
+        const hubs = s.data.domains as Hubs;
+        const current = hubs[domain];
+        if (!current?.checking) return s;
+        return { data: { ...s.data, domains: { ...hubs, [domain]: { ...current, checking: false, check_failed: false } } } };
+      });
+    });
+  },
   updateAll: (domain, retry = false) => {
     const data = useSettings.getState().data;
     const version = data.latest_node;

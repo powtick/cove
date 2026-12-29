@@ -155,6 +155,8 @@ public enum CoveOps {
     public static let domainUpdateSettings = CoveMethod<DomainUpdateSettingsParams, DomainUpdateSettingsResult>(name: "_cove/domain/update_settings")
     /// Starts a backup now; the result comes on the `domain` topic.
     public static let backupRun = CoveMethod<BackupRunParams, BackupRunResult>(name: "_cove/backup/run")
+    /// Checks the release source now; progress and the result come on the `domain` topic.
+    public static let updateCheck = CoveMethod<Empty, UpdateCheckResult>(name: "_cove/update/check")
     /// Updates everything to `version`: the hub first, then every online node. `cove hub upgrade` calls it too.
     public static let updateStart = CoveMethod<UpdateStartParams, UpdateStartResult>(name: "_cove/update/start")
     /// Starts the whole round again: every online device not on the target version; the hub is skipped when already updated.

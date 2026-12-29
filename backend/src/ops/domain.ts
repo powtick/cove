@@ -73,6 +73,14 @@ export const DOMAIN_OPS = {
     milestone: "M1",
     audit: true,
   }),
+  "update/check": defineOp({
+    description: "Checks the release source now; progress and the result come on the `domain` topic.",
+    params: Empty,
+    result: z.object({ domain: DomainSchema }),
+    ...all,
+    milestone: "M7",
+    audit: false,
+  }),
   "update/start": defineOp({
     description: "Updates everything to `version`: the hub first, then every online node. `cove hub upgrade` calls it too.",
     params: z.object({ request_id: RequestId, version: z.string().min(1) }),

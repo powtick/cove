@@ -13,10 +13,10 @@ from playwright.async_api import async_playwright
 
 LOGO_OF = {"macos": "apple", "ios": "apple", "ipados": "apple", "linux": "linux", "windows": "windows"}
 
-CHECK_STATE = """async failed => {
+CHECK_STATE = """async ([domain, failed]) => {
   const {useSettings} = await import('/src/settings/store.ts');
   const data = structuredClone(useSettings.getState().data);
-  data.domains.lab.check_failed = failed;
+  data.domains[domain].check_failed = failed;
   useSettings.setState({data});
 }"""
 
@@ -464,10 +464,10 @@ async def desktop(browser, base: str, ok) -> None:
     await open_card("node:build-01")
     node_buttons = await pg.evaluate("document.querySelectorAll('[data-version-row=\"node\"] button').length")
     await open_card("hub:studio")
-    await pg.evaluate(CHECK_STATE, True)
+    await pg.evaluate(CHECK_STATE, ["lab", True])
     await settled(pg)
     check_failed = await pg.evaluate(VERSION)
-    await pg.evaluate(CHECK_STATE, False)
+    await pg.evaluate(CHECK_STATE, ["lab", False])
     await settled(pg)
     check_ok = await pg.evaluate(VERSION)
     ok("D88 a failed hub update check keeps the version and the cached updates, the notice gone once recovered",
@@ -499,11 +499,31 @@ async def desktop(browser, base: str, ok) -> None:
         node_buttons == 0
         and asked is not None and "全部更新到 0.1.1？" in asked["text"] and "中枢、2 个节点更新到 0.1.1" in asked["text"] and asked["focus"] == "取消" and asked["action"] == "更新" and not asked["red"]
         and during == 0 and running == ("版本正在更新 0/2", {"hub:studio": "updating"})
-        and done[0] == "版本0.1.1" and done[1] == {"hub:studio": "updated", "node:build-01": "updated"} and done[2] == [{"action": "update/start", "domain": "lab"}]
+        and done[0] == "版本0.1.1检查更新" and done[1] == {"hub:studio": "updated", "node:build-01": "updated"} and done[2] == [{"action": "update/start", "domain": "lab"}]
         and node_failed == ("版本1 个更新失败重试", {"hub:studio": "updated", "node:build-01": "failed"})
         and retried == [{"action": "update/retry", "domain": "lab"}]
         and hub_failed == ("版本更新失败重试", {"hub:studio": "failed"}),
         (node_buttons, asked, running, during, done, node_failed, retried, hub_failed),
+    )
+
+    # Check for Updates: a hub already current shows the button; a failed check keeps its notice and the button; tapping sends one update/check, writes Checking without a button, then clears the notice
+    await fresh("module=devices&domain=studio&still")
+    await open_card("hub:mini")
+    await pg.evaluate(CHECK_STATE, ["studio", True])
+    await settled(pg)
+    manual_failed = await pg.evaluate(VERSION)
+    manual_click = await button("检查更新")
+    manual_checking = await pg.evaluate(VERSION)
+    manual_buttons = await pg.locator("[data-version-row=hub] button").count()
+    manual_cleared = await until("!document.querySelector('[data-version-row=\"hub\"]').textContent.includes('正在检查')")
+    manual_done = await pg.evaluate(VERSION)
+    manual_log = await log("update/check")
+    ok(
+        "D88 Check for Updates: a hub already current shows “Check for Updates” beside a failed check; tapping sends one update/check with no confirmation, the version row writes “Checking” with no button, then the notice clears and the button returns",
+        manual_click and manual_failed == "版本0.1.1无法检查更新检查更新"
+        and manual_checking == "版本0.1.1正在检查" and manual_buttons == 0 and manual_cleared
+        and manual_done == "版本0.1.1检查更新" and manual_log == [{"action": "update/check", "domain": "studio"}],
+        (manual_click, manual_failed, manual_checking, manual_buttons, manual_cleared, manual_done, manual_log),
     )
 
     # D90 Join Domain: always the canvas's top right (one domain or several; the icon rail has the domain filter only with several): it opens the drawer with focus in the pairing link

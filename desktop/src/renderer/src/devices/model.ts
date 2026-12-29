@@ -22,6 +22,7 @@ export type Hub = {
   hub_version: string;
   available?: string;
   check_failed?: boolean;
+  checking?: boolean;
   attachment_limit: number;
   /** How the recovery key was made; unknown until the hub says. */
   recovery?: "passphrase" | "random";

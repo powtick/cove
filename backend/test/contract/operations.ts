@@ -133,6 +133,7 @@ export const operationFixtures: FixtureTable = {
     returns: { domain: { settings: { backup: { value: { ...backup, auto: !backup.auto }, version: version + 1 } } } },
   },
   "backup/run": { block: "B5", params: request, returns: { domain: { hub_id: ids.hub } } },
+  "update/check": { block: "B5", params: {}, returns: { domain: { hub_id: ids.hub } } },
   "update/start": { block: "B5", params: { ...request, version: newerVersion }, returns: { round: { version: newerVersion } } },
   "update/retry": { block: "B5", params: request, returns: { round: { version: newerVersion } } },
   "audit/list": { block: "B5", params: {}, actor: "owner_cli" },

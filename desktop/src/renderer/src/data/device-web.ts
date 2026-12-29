@@ -7,6 +7,7 @@ import { recordWriteFailure } from "./actions";
 import {
   type BackupSettingsPatch,
   type ConnectionSettingsPatch,
+  checkUpdatesOp,
   removeNodeOp,
   renameDeviceOp,
   renameDomainOp,
@@ -170,6 +171,20 @@ export async function stopSetupOnHub(scopedDeviceId: string, session: string): P
     return true;
   } catch (error) {
     recordWriteFailure(opKey, { hubId: raw.hub, op: "session/close", error });
+    return false;
+  }
+}
+
+/** Checks the release source now via `_cove/update/check`, surfacing errors on the version row. */
+export async function checkUpdatesOnHub(hubId: string): Promise<boolean> {
+  if (!live) return false;
+  const opKey = `update:${hubId}`;
+  useOpsState.getState().clearError(opKey);
+  try {
+    await checkUpdatesOp(live, hubId);
+    return true;
+  } catch (error) {
+    recordWriteFailure(opKey, { hubId, op: "_cove/update/check", error });
     return false;
   }
 }

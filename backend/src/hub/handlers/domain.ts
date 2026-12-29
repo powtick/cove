@@ -2,6 +2,7 @@
 import type { Domain, OpParams, OpResult } from "../../ops/index.js";
 import type { SqlRunner } from "../../platform/db.js";
 import { DOMAIN_LOGO_MAX_BYTES } from "../../shared/constants.js";
+import { runDetached } from "../../shared/detached.js";
 import { latestFinished, runningBackup } from "../db/repos/backups.js";
 import { clearDomainLogo, domainLogo, getFile, setDomainLogo } from "../db/repos/files.js";
 import { readSettings, updateSetting } from "../db/repos/settings.js";
@@ -20,9 +21,10 @@ export async function loadDomain(deps: HandlerDeps, db: SqlRunner = deps.db): Pr
   const latestUpdate = await getLatestUpdate(db);
   const round = latestUpdate === undefined ? undefined : summarizeRound(latestUpdate, await getUpdateTargets(db, latestUpdate.id));
   const available = deps.availableUpdate?.();
-  const checkError = deps.releasePull?.status.check_error;
+  const status = deps.releasePull?.status;
   const update: Domain["update"] = {
-    ...(checkError && { check_error: checkError }),
+    ...(status?.checking && { checking: true }),
+    ...(status?.check_error && { check_error: status.check_error }),
     ...(available === undefined ? {} : { available }),
     ...(round === undefined ? {} : { round }),
   };
@@ -45,7 +47,6 @@ export async function loadDomain(deps: HandlerDeps, db: SqlRunner = deps.db): Pr
 }
 
 export async function domainGet(deps: HandlerDeps): Promise<Outcome<Handled<OpResult<"domain/get">>>> {
-  deps.releasePull?.request();
   const cursor = deps.cursor("domain");
   return ok({ result: { domain: await loadDomain(deps), cursor } });
 }
@@ -94,5 +95,11 @@ function writeSetting(deps: HandlerDeps, { key, value, version }: OpParams<"doma
 /** Starts a backup now; the result comes on the `domain` topic when it ends. */
 export async function backupRun(deps: HandlerDeps): Promise<Outcome<Handled<OpResult<"backup/run">>>> {
   if ((await deps.backups.start("manual")) === "in_progress") return refuse("backup_in_progress");
+  return ok({ result: { domain: await loadDomain(deps) }, effects: { domain: true } });
+}
+
+/** Checks the release source now; progress and the result come on the `domain` topic. */
+export async function updateCheck(deps: HandlerDeps): Promise<Outcome<Handled<OpResult<"update/check">>>> {
+  if (deps.releasePull) runDetached("check_releases", deps.releasePull.checkNow());
   return ok({ result: { domain: await loadDomain(deps) }, effects: { domain: true } });
 }

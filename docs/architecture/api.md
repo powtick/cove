@@ -28,8 +28,7 @@ A and P have identical permissions. Both use the `CLI` entry in the caller colum
 
 Authorization is all done once in the gateway, checked against the `ops/` table. An authenticated caller can operate all sessions, devices and tasks in the domain; there is no sharing, and lists, events and push are not filtered per person. The gateway checks only three things:
 
-- whether the operation lists the caller kind in its `callers` field.
-- scope: anything not written is `domain` (the whole domain); `self` applies only to the calling client (notification switches, push registration, presence).
+- whether the operation lists the caller kind in its `callers` field, and its scope: anything not written is `domain` (the whole domain); `self` applies only to the calling client (notification switches, push registration, presence).
 - whether the module the operation belongs to is enabled: when push, scheduled tasks, plugins, IM channels or backup are off, their operations return `module_disabled { module }` (see [extensions.md](extensions.md#1-built-in-hub-modules)).
 
 ### 1.3 Pagination
@@ -127,7 +126,7 @@ Domain  = {
     backup:     { value: { auto: boolean, path, keep_daily: int, keep_weekly: int }, version: int },
     connection: { value: { attachment_max_bytes: int }, version: int }, automations?: { value: { paused: boolean }, version: int },
   },
-  update: { available?: { version, notes_url? }, round?: UpdateRound, check_error?: { name: "release_check_failed", reason: "unauthorized" | "not_found" | "network" } },
+  update: { available?: { version, notes_url? }, round?: UpdateRound, checking?: boolean, check_error?: { name: "release_check_failed", reason: "unauthorized" | "not_found" | "network" } },
   backup: { running: boolean, last?: { at, ok: boolean, size_bytes?, error?: string } },
   recovery_method: "random" | "passphrase",
 }
@@ -339,6 +338,7 @@ Per files.md:
 | `domain/set_logo` | `{ logo?: ref }` → `{ domain }`: an uploaded image of at most `DOMAIN_LOGO_MAX_BYTES` (512 KB); clients send a square of 256 × 256. Left out, the domain has no logo. A `ref` that is not an image returns `invalid_params` | `attachment_too_large` | C | — | M7 | Devices (hub page, the icon before the name) |
 | `domain/update_settings` | `{ key: "backup" \| "connection" \| "automations", value, version }` → `{ domain }` (replaces the whole category; sent once per control changed in the drawer) | `invalid_settings { field }`, `dir_unwritable` | C·CLI | — | M1 | Devices (hub drawer: backup, connection and messages), scheduled tasks (pause all) |
 | `backup/run` | `{ request_id }` → `{ domain }` (results pushed with the `domain` subscription) | `backup_in_progress` | C·CLI | — | M1 | Devices ("Backup and recovery key", "Back up now") |
+| `update/check` | `{}` → `{ domain }`: starts a release check now (bypassing the automatic throttle) and answers once it has started; `domain.update.checking` is true until the result arrives on the `domain` subscription | — | C·CLI | — | M7 | Devices (version row "Check for Updates") |
 | `update/start` | `{ request_id, version }` → `{ round: UpdateRound }`: answers once the round is recorded; how the hub's own update went follows with the `domain` subscription | `update_in_progress`, `no_update_available`, `version_changed { available }` | C·CLI | — | M7 | Devices (version row "Update all"); CLI `cove hub upgrade` |
 | `update/retry` | `{ request_id }` → `{ round }`: **restarts the whole round** — a new round targeting all online devices not yet on the target version, skipping the hub if already updated | `update_in_progress`, `no_update_available` | C·CLI | — | M7 | Devices (version row "Retry") |
 | `audit/list` | `{ session?, target?, after?, limit? }` → `{ items: AuditEntry[], next? }` | — | CLI | Paginated | M7 | `cove audit` filters on the target session or resource. The `actor` field identifies the caller |
@@ -438,14 +438,14 @@ When the `automations` module is off, all task operations return `module_disable
 | `sessions` | — | `session/list` | See §4.1 | See §4.1 | M1 |
 | `devices` | — | `device/list` | The whole `Device` / removed ids | Registration, rename, node online/offline, login keychain check, agent probe result changed, agent install or login starting and ending, update state changed, client pairing revoked and online/offline | M1 |
 | `device_resources` | — | Pushes the latest value of all devices once on subscription | `value: { [device]: Resources }` (only devices that changed this time) | Every sample. Nodes report every 5 seconds while a `live: true` subscription exists, otherwise every 60 seconds | M1 |
-| `domain` | — | `domain/get` | The whole `Domain` (`value`) | Domain rename, logo change, settings change, address change, backup start and end, a new version, check failure or recovery, every step of all-updates | M1 |
+| `domain` | — | `domain/get` | The whole `Domain` (`value`) | Domain rename, logo change, settings change, address change, backup start and end, a new version, check start, check failure or recovery, every step of all-updates | M1 |
 | `worktrees` | — | `worktree/list` | The whole `Workspace` / removed ids | Changes reported by the node | M1 |
 | `services` | — | `provider/list` | The whole `Provider` / removed ids | Provider changes, and refetching models after in-group model changes | M6 |
 | `tasks` | — | `task/list` | The whole `Task` / removed ids | Changes; every run starting and ending | M4 |
 | `task_runs` | task id | `task/runs` | The whole `TaskRun` | Start, end | M4 |
 
-- `device_resources` is not replayed: resubscribing gets all the latest values. Clients subscribe on connecting (`live: false`, enough to light the domain red dot); when the devices module is visible (and the app is in the foreground) they resubscribe with `live: true` and trigger a background release check once, switching back on leaving.
-- `domain/get` returns existing state immediately, and background checks it triggers are merged and throttled by the hub. Check failures only give a category in `update.check_error`, recovery omits it, and it does not affect the cached version. Update progress takes the first screen from `domain/get`'s `domain.update`, then subscribes to `domain` for the whole round and hub steps and to `devices` for each node's `node.update`. When a node is offline it also returns the domain's latest round state, omitting the field for targets still awaited. When a hub upgrade hits an unexpected internal error, the round is marked failed and the operation returns `internal`. Reconnects replay changes by cursor or reread the snapshot, and nodes that catch up updates after being offline do not change completed rounds' counts. Removing a node within a round ends its target and counts it as failed.
+- `device_resources` is not replayed: resubscribing gets all the latest values. Clients subscribe on connecting (`live: false`, enough to light the domain red dot); when the devices module is visible (and the app is in the foreground) they resubscribe with `live: true`, switching back on leaving. Opening the module sends no release check.
+- `domain/get` returns existing state immediately without starting a release check. `update/check` starts one now, bypassing the throttle, and a running check is shared; `update.checking` is true while it runs. Check failures only give a category in `update.check_error`, recovery omits both `check_error` and `checking`, and a failure does not affect the cached version. Update progress takes the first screen from `domain/get`'s `domain.update`, then subscribes to `domain` for the whole round and hub steps and to `devices` for each node's `node.update`. When a node is offline it also returns the domain's latest round state, omitting the field for targets still awaited. When a hub upgrade hits an unexpected internal error, the round is marked failed and the operation returns `internal`. Reconnects replay changes by cursor or reread the snapshot, and nodes that catch up updates after being offline do not change completed rounds' counts. Removing a node within a round ends its target and counts it as failed.
 
 ### 4.3 Credential revocation, hub restart: the gateway cleans up the connection
 

@@ -59,13 +59,30 @@ struct DeviceTopologyTests {
         let h = try await MenuHarness.connected()
         var info = try #require(h.domain.domainInfo)
         info.update = .init(
-            available: .init(version: "1.2.0"), checkError: .init(name: .releaseCheckFailed, reason: .unauthorized))
+            available: .init(version: "1.2.0"), checking: true,
+            checkError: .init(name: .releaseCheckFailed, reason: .unauthorized))
         h.domain.apply(.domain(.init(cursor: Cursor(epoch: 1, seq: 2), value: info)))
+        #expect(h.domain.domainInfo?.update.isChecking == true)
+        #expect(h.domain.domainInfo?.update.showChecking == true)
+        #expect(h.domain.domainInfo?.update.showCheckFailure == false)
+        info.update.checking = false
+        h.domain.apply(.domain(.init(cursor: Cursor(epoch: 1, seq: 3), value: info)))
+        #expect(h.domain.domainInfo?.update.isChecking == false)
+        #expect(h.domain.domainInfo?.update.showChecking == false)
         #expect(h.domain.domainInfo?.update.showCheckFailure == true)
         #expect(DeviceUpdate(h.domain.domainInfo?.update) == .available(version: "1.2.0"))
         info.update.checkError = nil
-        h.domain.apply(.domain(.init(cursor: Cursor(epoch: 1, seq: 3), value: info)))
+        h.domain.apply(.domain(.init(cursor: Cursor(epoch: 1, seq: 4), value: info)))
         #expect(h.domain.domainInfo?.update.showCheckFailure == false)
+    }
+
+    @Test func manualCheckSendsUpdateCheck() async throws {
+        let h = try await MenuHarness.connected()
+        let info = try #require(h.domain.domainInfo)
+        try await h.server.reply(CoveOps.updateCheck.name, with: UpdateCheckResult(domain: info))
+        try await h.coordinator.checkUpdates(domainID: h.domain.id)
+        let sent = await h.server.calls[CoveOps.updateCheck.name] ?? []
+        #expect(sent.count == 1 && sent.first == .object([:]))
     }
 
     @Test func startTracksServerCountsRetrySkipsHubAndSuccessfulBadgesExpire() async throws {

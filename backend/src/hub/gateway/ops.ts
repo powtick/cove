@@ -13,7 +13,7 @@ import { clientCreatePairing, clientNotifyPrefs, clientRevoke } from "../handler
 import { type Caller, type CallRequest, type Effects, type Handled, jsonObject, type NodeDeps } from "../handlers/context.js";
 import { deviceGet, deviceList, deviceRename } from "../handlers/devices.js";
 import { doctorRun } from "../handlers/doctor.js";
-import { backupRun, domainGet, domainRename, domainSetLogo, domainUpdateSettings } from "../handlers/domain.js";
+import { backupRun, domainGet, domainRename, domainSetLogo, domainUpdateSettings, updateCheck } from "../handlers/domain.js";
 import { fsBrowse, fsGitDiff, fsGitStatus, fsList, fsRead, fsTrash, fsWrite, fsWriteChunk, repoAdd } from "../handlers/fs.js";
 import type { FsDownloadRegistry } from "../handlers/fs-downloads.js";
 import type { FsWatchCaller, FsWatchHub } from "../handlers/fs-watch.js";
@@ -255,6 +255,7 @@ export const OP_HANDLERS: ReadonlyMap<OpName, OpRun> = new Map([
   entry("client/set_notify_prefs", OPS["client/set_notify_prefs"].params, (c, p) => onPushClient(c, (push, client) => push.prefs(client, p.prefs))),
   entry("doctor/run", OPS["doctor/run"].params, (c, p) => doctorRun(c.deps, c.caller, p.device ?? c.device ?? c.deps.hub.id, p.fix ?? false)),
   entry("audit/list", OPS["audit/list"].params, (c, p) => auditList(c.deps, p)),
+  entry("update/check", OPS["update/check"].params, (c) => updateCheck(c.deps)),
   entry("update/start", OPS["update/start"].params, (c, p) => updateStart(c.deps, p)),
   entry("update/retry", OPS["update/retry"].params, (c, p) => updateRetry(c.deps, p)),
   entry("domain/get", OPS["domain/get"].params, (c) => domainGet(c.deps)),

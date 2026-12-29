@@ -909,6 +909,8 @@
     "back": "返回 {name}",
     "version": "版本",
     "checkFailed": "无法检查更新",
+    "checkUpdates": "检查更新",
+    "checking": "正在检查",
     "updateAll": "全部更新",
     "updating": "正在更新",
     "updated": "已更新",

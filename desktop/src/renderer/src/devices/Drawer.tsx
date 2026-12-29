@@ -2,7 +2,7 @@ import { domainNameFits } from "@cove/backend/ops";
 import { Bot, Brain, ChevronLeft, DatabaseBackup, Network, X } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { runDetached } from "../../../shared/detached";
-import { deviceClientsOnHub, deviceCommand } from "../data/device-web";
+import { checkUpdatesOnHub, deviceClientsOnHub, deviceCommand } from "../data/device-web";
 import { live } from "../data/live";
 import { OpsBanner } from "../detail/OpsBanner";
 import { useT } from "../i18n";
@@ -163,21 +163,31 @@ function HubLayer({ domain, dev, out }: { domain: string; dev: DomainDevice; out
   );
 }
 
-/** The hub's version row: the version and, with a newer one out, Update All; during a round its progress; after a failed one, Retry. */
+/** The hub's version row: the version and Check for Updates, or Update All with a newer one out; during a round its progress; after a failed one, Retry. */
 function HubVersion({ domain, out }: { domain: string; out: boolean }) {
   const t = useT();
   const data = useSettings((s) => s.data);
   const round = useDevices((s) => s.rounds[domain]);
   const [pending, setPending] = useState(false);
+  const [checkRequested, setCheckRequested] = useState(false);
   const hub = hubsOf(data)[domain];
   if (!hub) return null;
   const latest = live ? hub.available : data.latest_node;
+  const checking = !out && (hub.checking === true || checkRequested);
   const submit = (version: string | null) => {
     if (!live) return useDevices.getState().updateAll(domain, version === null);
     setPending(true);
     runDetached(
       "device.update",
       deviceCommand(domain, { version }).finally(() => setPending(false)),
+    );
+  };
+  const check = () => {
+    if (!live) return useDevices.getState().checkUpdates(domain);
+    setCheckRequested(true);
+    runDetached(
+      "device.check",
+      checkUpdatesOnHub(domain).finally(() => setCheckRequested(false)),
     );
   };
   let value: ReactNode;
@@ -210,12 +220,18 @@ function HubVersion({ domain, out }: { domain: string; out: boolean }) {
       <>
         <span className="flex min-w-0 flex-wrap items-center justify-end gap-x-1">
           <span className="shrink-0 font-mono text-code text-text">{hub.hub_version}</span>
-          {!out && hub.check_failed && <span className="text-base text-text2">{t("devices.checkFailed")}</span>}
+          {checking ? <span className="text-base text-text2">{t("devices.checking")}</span> : !out && hub.check_failed && <span className="text-base text-text2">{t("devices.checkFailed")}</span>}
         </span>
-        {latest && hub.hub_version !== latest && (
+        {latest && hub.hub_version !== latest ? (
           <Button disabled={out || pending} onClick={() => setTimeout(ask, 0)}>
             {t("devices.updateAll")}
           </Button>
+        ) : (
+          !checking && (
+            <Button disabled={out || pending} onClick={check}>
+              {t("devices.checkUpdates")}
+            </Button>
+          )
         )}
       </>
     );

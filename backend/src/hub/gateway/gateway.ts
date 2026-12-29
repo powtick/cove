@@ -81,8 +81,6 @@ export class Gateway {
       epoch: options.epoch,
       snapshot: async (topic) => (topic === "device_resources" ? resourcesChange(live.resources.snapshot()) : undefined),
       onLive: (conn, on) => {
-        // Both clients already enter live resource mode when opening Devices.
-        if (on) options.deps.releasePull?.request();
         const rate = live.resources.setLive(conn, on);
         if (rate !== undefined) options.onResourcesRate?.(rate);
       },

@@ -252,7 +252,7 @@ test("one signed release, only required platforms, one request per asset and no 
   expect(f.catalog.available(current)).toEqual({ version: "1.0.1" });
   expect((await readdir(join(f.root, "1.0.1"))).sort()).toEqual([hub, node, "windows-x64"]);
   expect((await readFile(join(f.root, "1.0.1", node, "cove.sshsig"), "utf8")).startsWith("-----BEGIN SSH SIGNATURE-----")).toBe(true);
-  expect(f.remote.changes).toBe(1);
+  expect(f.remote.changes).toBe(2);
   expect(f.requests).toHaveLength(19);
   for (const req of f.requests) {
     expect(req.redirect).toBe("manual");
@@ -264,7 +264,7 @@ test("one signed release, only required platforms, one request per asset and no 
   f.clock.advance(RELEASE_THROTTLE_MS);
   await f.pull.check();
   expect(f.requests).toHaveLength(20);
-  expect(f.remote.changes).toBe(1);
+  expect(f.remote.changes).toBe(4);
   const anonymous = releaseSource({ api_url: "https://public.example", repository: "public/release" }, f.path, f.box, f.http);
   await (await anonymous.open(new AbortController().signal)).release();
   expect(f.requests.at(-1)?.auth).toBeNull();
@@ -347,13 +347,30 @@ test("only classified errors reach logs and subscribers, rotating a token bypass
   await f.pull.replaceToken("new-secret");
   await f.pull.check();
   expect(f.pull.status).toEqual({ checking: false });
-  expect(f.remote.changes).toBe(4);
+  expect(f.remote.changes).toBe(8);
   expect(f.requests.filter((req) => req.url.endsWith("/latest")).at(-1)?.auth).toBe("Bearer new-secret");
 });
 
+test("manual check bypasses the throttle, shares an in-flight check and publishes checking", async () => {
+  await using f = await fixture();
+  f.remote.version = current;
+  await f.pull.check();
+  const requests = f.requests.length;
+  const changes = f.remote.changes;
+  const first = f.pull.checkNow();
+  expect(f.pull.status.checking).toBe(true);
+  expect(f.pull.checkNow()).toBe(first);
+  await first;
+  expect(f.requests).toHaveLength(requests + 1);
+  expect(f.remote.changes).toBe(changes + 2);
+  expect(f.pull.status).toEqual({ checking: false });
+});
+
 test("rotating a token during a failed domain notification still rechecks and logs only the safe cause", async () => {
+  let rotated = false;
   await using f = await fixture(async () => {
-    if (f.remote.changes === 1) {
+    if (!rotated && f.pull.status.check_error !== undefined) {
+      rotated = true;
       f.remote.status = 200;
       await f.pull.replaceToken(token);
       throw Object.assign(new Error("sensitive detail " + token), { code: "EPIPE" });
@@ -365,18 +382,19 @@ test("rotating a token during a failed domain notification still rechecks and lo
   f.clock.advance(RELEASE_THROTTLE_MS);
   f.remote.status = 401;
   await f.pull.check();
+  await f.pull.check();
   expect(f.requests.filter(({ url }) => url.endsWith("/latest")).map(({ auth }) => auth)).toEqual([null, null, "Bearer " + token]);
   expect(f.pull.status).toEqual({ checking: false });
-  expect(f.remote.changes).toBe(2);
+  expect(f.remote.changes).toBe(6);
   expect(f.log.map((line) => JSON.parse(line))).toContainEqual(expect.objectContaining({ event: "release_publish_failed", error: "EPIPE" }));
   expect(f.log.join("")).not.toContain(token);
 });
 
-test("Devices triggers a background check and domain subscribers see both failure and recovery", async () => {
+test("Devices and domain/get do not check; update/check runs a check now and subscribers see checking, failure and recovery", async () => {
   await using db = await openSchemaDatabase();
   const messages: unknown[] = [];
   await using f = await fixture(() => app.gateway.publisher.domain());
-  const app = await startTestApp(db.db, { update: { releasePull: f.pull } });
+  const app = await startTestApp(db.db, { update: { releasePull: f.pull, availableUpdate: () => f.catalog.available(current) } });
   try {
     const { watchers, calls } = app.gateway;
     watchers.attach({
@@ -389,20 +407,25 @@ test("Devices triggers a background check and domain subscribers see both failur
     await watchers.watch("phone", [{ topic: "domain" }]);
     f.remote.status = 401;
     await watchers.watch("phone", [{ topic: "device_resources", live: true }]);
-    expect(f.pull.status.checking || f.pull.status.check_error !== undefined).toBe(true);
-    await f.pull.check();
-    const checkError = { name: "release_check_failed", reason: "unauthorized" };
-    expect(messages).toHaveLength(1);
-    expect(messages[0]).toMatchObject({ ok: true, value: { message: { params: { topic: "domain", value: { update: { check_error: checkError } } } } } });
     const who = { kind: "client", client: ids.ownerClient, device: ids.personalDevice } as const;
-    const reply = await calls.call(who, "domain/get", {});
-    expect(reply.outcome).toMatchObject({ ok: true, value: { domain: { update: { check_error: checkError } } } });
+    const before = await calls.call(who, "domain/get", {});
+    expect(before.outcome).toMatchObject({ ok: true, value: { domain: { update: {} } } });
+    expect(JSON.stringify(before.outcome)).not.toMatch(/checking|check_error/);
+    expect(f.requests).toHaveLength(0);
+    const started = await calls.call(who, "update/check", {});
+    expect(started.outcome.ok).toBe(true);
+    await f.pull.check();
+    const checkError = { name: "release_check_failed", reason: "unauthorized" } as const;
+    expect(f.pull.status).toEqual({ checking: false, check_error: checkError });
+    expect(messages.some((m) => JSON.stringify(m).includes('"checking":true'))).toBe(true);
+    expect(messages.some((m) => JSON.stringify(m).includes('"check_error"'))).toBe(true);
     expect(f.requests).toHaveLength(1);
     f.remote.status = 200;
-    await f.pull.replaceToken(token);
-    await f.pull.check();
-    expect(messages).toHaveLength(2);
-    expect(JSON.stringify(messages[1])).not.toContain("check_error");
+    await f.pull.checkNow();
+    expect(f.pull.status).toEqual({ checking: false });
+    const last = JSON.stringify(messages.at(-1));
+    expect(last).not.toContain("check_error");
+    expect(last).toContain("available");
     expect(JSON.stringify(messages)).not.toContain(token);
   } finally {
     await app.close();
@@ -482,7 +505,7 @@ test("a pending desktop ZIP neither delays a new node platform nor publishes unv
   await started.promise;
   try {
     expect(f.pull.status.checking).toBe(false);
-    expect(f.remote.changes).toBe(1);
+    expect(f.remote.changes).toBe(2);
     expect(f.catalog.available(current)).toEqual({ version: f.remote.version });
     expect(f.catalog.clientRelease(current)?.desktop).toBeUndefined();
     const file = { version: current, target: DESKTOP_TARGET, file: "cove" } as const;
@@ -552,7 +575,7 @@ test.each(["missing", "zip-http", "zip-signature", "short", "long", "oversize"])
   await f.pull.check();
   await f.pull.settled();
   expect(f.pull.status).toEqual({ checking: false });
-  expect(f.remote.changes).toBe(1);
+  expect(f.remote.changes).toBe(2);
   expect(f.catalog.available(current)).toEqual({ version: f.remote.version });
   expect(f.catalog.clientRelease(current)?.desktop).toBeUndefined();
   expect(f.catalog.clientRelease(f.remote.version)?.desktop).toBeUndefined();
