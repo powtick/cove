@@ -51,18 +51,14 @@ function settle(stored: StoredSession, events: readonly EventEnvelope[], at: str
     append({ type: "interaction_updated", interaction });
     writes.push({ type: "store_interaction", session: stored.id, epoch: stored.epoch, interaction });
   }
-  const inputs = timeline.openInputs();
-  let position = inputs.filter((input) => input.state === "queued").length;
-  for (const pending of inputs) {
-    if (pending.native) {
+  for (const pending of timeline.openInputs()) {
+    if (pending.state === "sending") {
+      const { position: _position, native: _native, ...rest } = pending;
+      append({ type: "input_updated", input: { ...rest, state: "unknown", error: EXITED, updated_at: at } });
+    } else if (pending.native && pending.state === "queued") {
       const { native: _native, ...rest } = pending;
-      append({ type: "input_updated", input: { ...rest, position: pending.position ?? ++position, state: "queued", updated_at: at } });
+      append({ type: "input_updated", input: { ...rest, updated_at: at } });
     }
-  }
-  for (const sending of inputs.filter((input) => input.state === "sending" && !input.native)) {
-    const { position: _position, ...rest } = sending;
-    const input: PendingInput = { ...rest, state: "unknown", error: EXITED, updated_at: at };
-    append({ type: "input_updated", input });
   }
   const patch = exitPatch(timeline.session, timeline.openInputs(), at);
   if (patch !== undefined) append({ type: "session_updated", patch });
