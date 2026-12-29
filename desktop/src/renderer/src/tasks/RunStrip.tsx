@@ -4,7 +4,7 @@ import { type Run, SIZE, type Task, type Translate } from "../shared";
 import { useStore } from "../store";
 import { outcomeText } from "./outcome";
 import { openRun } from "./store";
-import { useNearTime, useWaiting } from "./TaskParts";
+import { useNearTime, useShownRun, useWaiting } from "./TaskParts";
 
 /** How many runs a strip shows. */
 const SHOWN = 12;
@@ -38,6 +38,7 @@ export function RunStrip({ task, next }: { task: Task; next: string | undefined 
     .reverse();
   const run = at === null ? undefined : runs[at];
   const waiting = useWaiting(run);
+  const shown = useShownRun();
   const latest = runs.at(-1);
   if (!latest) return null;
   const session = run?.session;
@@ -55,10 +56,10 @@ export function RunStrip({ task, next }: { task: Task; next: string | undefined 
         className="run-bars"
         onPointerMove={find}
         onPointerLeave={() => setAt(null)}
-        onClick={() => session && openRun(session)}
+        onClick={() => run && session && openRun(run.id, session)}
       >
         {runs.map((r, i) => (
-          <span key={r.id} className="run-bar" data-run={r.state} data-on={at === i ? "" : undefined} />
+          <span key={r.id} className="run-bar" data-run={r.state} data-on={at === i || shown === r.id ? "" : undefined} />
         ))}
         {next && <span className="run-bar" data-run="next" data-on={at === runs.length ? "" : undefined} style={{ "--waited": waited(latest.at, next, now) } as CSSProperties} />}
       </button>

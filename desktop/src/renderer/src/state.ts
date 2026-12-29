@@ -40,7 +40,7 @@ export type TopicPage =
   | { readonly kind: "replace"; readonly id: string; readonly seq: number }
   | { readonly kind: "none" };
 
-/** What a topic (or the graph, under `GRAPH`) keeps while another page is up: its main session's face, and the session in its drawer. */
+/** What a topic (or the graph, under `GRAPH`, or the automations, under `TASKS`) keeps while another page is up: its main session's face, and the session in its drawer. */
 export interface TopicView {
   readonly face: Face;
   readonly beside: Pane | null;
@@ -48,6 +48,8 @@ export interface TopicView {
 
 /** The relation graph's key among the topics' views. */
 export const GRAPH = "graph";
+/** The automations page's: no session stands in its middle, one can be in its drawer. */
+export const TASKS = "tasks";
 
 /** A place in a conversation to come back to: the row clicked (its `data-anchor`) and how far below the top of the view it was. */
 export interface Anchor {
@@ -288,7 +290,7 @@ export interface State {
   cursor: string | null;
   detail: Detail;
   topicPage: TopicPage;
-  /** By topic id, and `GRAPH`: a topic opened again is as it was left. */
+  /** By topic id, and `GRAPH` and `TASKS`: a page opened again is as it was left. */
   topicViews: Readonly<Record<string, TopicView>>;
   /** The drawer's width the user dragged to; null: half of the room. */
   besideWidth: number | null;
@@ -361,14 +363,14 @@ export interface Actions {
   openTopic(id: string, beside?: string, face?: Face): void;
   /** The topics page on the relation graph. */
   openGraph(): void;
-  /** Opens a session next to what the topics page shows. */
+  /** Opens a session next to what the topics or the automations page shows. */
   openBeside(id: string, face?: Face): void;
   closeBeside(): void;
   /** Where a notification leads: a topic's session on its topic, any other on the sessions page. */
   openCalled(id: string, face?: Face): void;
   /**
    * Opens a session from the page on screen: one named in a conversation, resumed or forked there. On the topics page it
-   * stays there where it can: next to the main session of its own topic, or next to the graph.
+   * stays there where it can: next to the main session of its own topic, or next to the graph; so it does on the automations page.
    */
   openFrom(id: string, face?: Face): void;
   /** The page a topic's next main session is started on. */

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { besideRoom, canDock, docksIn, type Layout, roomFor, sessionRoom, sidebarOf, toggledSidebar } from "../src/renderer/src/room";
 import { SIZE } from "../src/renderer/src/shared";
-import { type SidebarMode, tierOf } from "../src/renderer/src/state";
+import { type SidebarMode, TASKS, tierOf } from "../src/renderer/src/state";
 
 function layout(frameWidth: number, sidebarWidth: number = SIZE.sidebar, sidebar: SidebarMode = "docked"): Layout {
   return { ...NOTHING_OPEN, frameWidth, tier: tierOf(frameWidth), sidebar, sidebarWidth };
@@ -115,5 +115,15 @@ describe("two sessions side by side", () => {
   test("next to another session a right panel never docks: it would be a third column", () => {
     expect(docksIn(beside(1900))).toBe(false);
     expect(docksIn(beside(1900, { topicViews: {} }))).toBe(true);
+  });
+
+  test("next to the automations a session has all the room right of the rail, though the sidebar is docked elsewhere", () => {
+    const run = (width: number) => beside(width, { module: "tasks", topicViews: { [TASKS]: { face: "chat", beside: { id: "b", face: "chat" } } } });
+    expect(besideRoom(run(1440))).toEqual({ width: 694, max: 988, over: false });
+    expect(roomFor(run(1440), "b")).toBe(694);
+    expect(besideRoom(run(852)).over).toBe(false);
+    expect(besideRoom(run(851)).over).toBe(true);
+    // What the topics page has in its drawer is not on the automations page.
+    expect(docksIn(beside(1900, { module: "tasks" }))).toBe(true);
   });
 });

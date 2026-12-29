@@ -1,6 +1,7 @@
-import { Menu, Pause, Plus } from "lucide-react";
+import { Menu, MessagesSquare, Pause, Plus } from "lucide-react";
 import { type ReactNode, useMemo } from "react";
 import { holdKey } from "../data/tasks-web";
+import { Beside } from "../detail/Beside";
 import { OpsBanner } from "../detail/OpsBanner";
 import { useT } from "../i18n";
 import { useDomainsOn } from "../nav/modules";
@@ -15,15 +16,17 @@ import { TaskEditor } from "./TaskEditor";
 import { TaskPage } from "./TaskPage";
 import { TaskRow } from "./TaskRow";
 
-/** Automations (modules §2): every one as a line, or one's own page over the list; there is no sidebar. */
+/** Automations (modules §2): every one as a line, or one's own page over the list, and next to either the session of a run; there is no sidebar. */
 export function TasksPage() {
+  const t = useT();
   const open = useStore((s) => s.task);
   const task = useTasks((s) => s.tasks.find((x) => x.id === open));
   return (
-    <>
+    <div className="relative flex h-full min-w-0 flex-1">
       {task ? <TaskPage key={task.id} task={task} /> : <TaskList />}
+      <Beside action={({ id, face }) => <IconButton icon={MessagesSquare} label={t("tasks.toSessions")} onClick={() => useStore.getState().openSession(id, face)} />} />
       <TaskEditor />
-    </>
+    </div>
   );
 }
 

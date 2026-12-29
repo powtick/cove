@@ -17,7 +17,7 @@ import { Held, useHeld } from "./Held";
 import type { TaskLaunch } from "./launch";
 import { outcomeText } from "./outcome";
 import { openEditor, openRun, showTaskList } from "./store";
-import { Outcome, useNearTime, useWaiting, Who } from "./TaskParts";
+import { Outcome, useNearTime, useShownRun, useWaiting, Who } from "./TaskParts";
 import { useTaskLaunch } from "./use-task-launch";
 import { useNextRuns, useRuns } from "./use-times";
 
@@ -205,13 +205,15 @@ function RunRow({ run, onCancel }: { run: Run; onCancel: (() => void) | undefine
   const near = useNearTime();
   const waiting = useWaiting(run);
   const { session } = run;
+  const shown = useShownRun() === run.id;
   return (
-    <li className="run-row text-base" data-task-run={run.state} data-opens={session ? "" : undefined}>
+    <li className="run-row text-base" data-task-run={run.state} data-opens={session ? "" : undefined} data-shown={shown ? "" : undefined}>
       {session && (
         <button
           type="button"
+          aria-current={shown || undefined}
           aria-label={t("nav.labelWith", { name: near(run.at), state: outcomeText(t, run, waiting) })}
-          onClick={() => openRun(session)}
+          onClick={() => openRun(run.id, session)}
           className="absolute inset-0 outline-none focus-visible:inset-ring focus-visible:inset-ring-ring"
         />
       )}

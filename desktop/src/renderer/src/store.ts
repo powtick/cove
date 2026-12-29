@@ -111,7 +111,7 @@ const chrome: Part<
       recorder(set)({ action: "open", session: jump.from, machine: machineOf(s.snap, jump.from), face: "chat" });
       return;
     }
-    if (s.module === "topics" && hasBeside(s)) return s.closeBeside();
+    if (hasBeside(s)) return s.closeBeside();
     set(s.module === "settings" ? { settingsPage: "nav" } : s.module === "tasks" ? { task: null } : { page: "list" });
   },
   showList: () => set({ page: "list" }),
@@ -204,15 +204,15 @@ const sessions: Part<Pick<Actions, "openSession" | "jump" | "arrived" | "send" |
       const s = get();
       const from = currentPane(s)?.id;
       if (!from || from === to) return;
-      // A session of the topic on screen opens next to its main one; so does any session named beside the graph.
-      const topic = s.module === "topics" && s.topicPage.kind === "topic" ? s.topicPage.id : undefined;
-      if (s.module === "topics" && (topic === undefined || topicOfSession(s.snap, to)?.id === topic)) return s.openBeside(to);
       const top = activeJump(s);
       // The session just come from (a created session's first letter names its creator): that is going back.
       if (top?.from === to) return get().back();
       // An archived session past the archive's pages: into the archive list first, so it can open there.
       if (live && !s.snap.archived.some((x) => x.id === to) && !s.snap.sessions.some((x) => x.id === to)) keep(to);
       const now = get();
+      // A session of the topic on screen opens next to its main one; so does any session named beside the graph or an automation.
+      const topic = s.module === "topics" && s.topicPage.kind === "topic" ? s.topicPage.id : undefined;
+      if (s.module === "tasks" || (s.module === "topics" && (topic === undefined || topicOfSession(now.snap, to)?.id === topic))) return s.openBeside(to);
       const next = opening(now, to, "chat");
       if (!next) return;
       set({ ...next, trail: [...(top ? now.trail : []), { from, to, anchor, topic }], retraced: null, backTo: null });
@@ -243,7 +243,7 @@ const sessions: Part<Pick<Actions, "openSession" | "jump" | "arrived" | "send" |
       const s = get();
       const { detail, snap } = s;
       if (panesOf(s).find((pane) => pane.id === id)?.face === face) return;
-      if (s.module === "topics") set({ topicViews: withPane(s, id, (pane) => ({ ...pane, face })) });
+      if (s.module !== "sessions") set({ topicViews: withPane(s, id, (pane) => ({ ...pane, face })) });
       else if (detail.kind === "session" && detail.id === id) set({ detail: { ...detail, face } });
       else return;
       record({ action: "open", session: id, machine: machineOf(snap, id), face });

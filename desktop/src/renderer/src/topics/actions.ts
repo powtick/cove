@@ -2,7 +2,7 @@
 // changing topics is edit.ts.
 
 import { openingBeside, openingTopic } from "../opening";
-import { placeFrom, topicPanes, viewKey } from "../panes";
+import { drawerKey, pagePanes, placeFrom, topicPanes } from "../panes";
 import { recorder } from "../record";
 import { uncalled } from "../room";
 import { machineOf } from "../scenarios";
@@ -42,8 +42,8 @@ export function topicActions(set: (change: Partial<Store> | ((s: Store) => Parti
     },
     closeBeside: () =>
       set((s) => {
-        const key = viewKey(s.topicPage);
-        return key === undefined ? {} : { topicViews: { ...s.topicViews, [key]: { face: topicPanes(s).main?.face ?? "chat", beside: null } }, besideFocus: false, sidebarCalled: false };
+        const key = drawerKey(s);
+        return key === undefined ? {} : { topicViews: { ...s.topicViews, [key]: { face: pagePanes(s).main?.face ?? "chat", beside: null } }, besideFocus: false, sidebarCalled: false };
       }),
     openCalled: (id, face = "chat") => {
       const s = get();
