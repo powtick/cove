@@ -56,12 +56,12 @@ async def beside(browser, base):
             await still(p)
 
         await press(0)
-        assert await p.evaluate(SIDE) == [562, 562, "a01"], await p.evaluate(SIDE)
+        assert await p.evaluate(SIDE) == [684, 440, "a01"], await p.evaluate(SIDE)
         assert await p.evaluate(SHOWN) == [0]
         await shot(p, "run-beside")
         # Another run takes its place, with its row the current one; the page stays.
         await press(2)
-        assert await p.evaluate(SIDE) == [562, 562, "a04"] and await p.evaluate(SHOWN) == [2]
+        assert await p.evaluate(SIDE) == [684, 440, "a04"] and await p.evaluate(SHOWN) == [2]
 
         # Esc closes the drawer and leaves the page; Forward opens it again, Back closes it, and there is no way further back.
         await p.evaluate("document.activeElement?.blur()")
@@ -113,6 +113,21 @@ async def beside(browser, base):
         await p.evaluate(f"{ST}.close('s03')")
         await still(p)
         assert not await p.locator("[data-beside]").count() and not p.errors, p.errors
+    finally:
+        await p.close()
+    # At any width the form's lines break as they do without the drawer: nothing in it moves down as it opens.
+    p = await open_desktop(browser, base, "module=tasks&still=1", 1440, 900)
+    try:
+        tops = "[...document.querySelectorAll('main section')].map((e) => Math.round(e.getBoundingClientRect().top))"
+        for width in (1728, 1440, 1400, 1399, 1280, 1136, 1135, 1000):
+            await p.set_viewport_size({"width": width, "height": 900})
+            await p.evaluate(f"{ST}.closeBeside()")
+            await still(p)
+            before = await p.evaluate(tops)
+            await p.evaluate(f"{ST}.openBeside('a01')")
+            await still(p)
+            assert len(before) == 4 and await p.evaluate(tops) == before, (width, before, await p.evaluate(tops))
+        assert not p.errors, p.errors
     finally:
         await p.close()
     # Without room for both the drawer lies over the page, which keeps its width.

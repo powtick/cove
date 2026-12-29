@@ -117,10 +117,16 @@ describe("two sessions side by side", () => {
     expect(docksIn(beside(1900, { topicViews: {} }))).toBe(true);
   });
 
-  test("next to the automations it is as on the topics page: their list is a sidebar too", () => {
-    const run = (width: number) => beside(width, { module: "tasks", topicViews: { [TASKS]: { face: "chat", beside: { id: "b", face: "chat" } } } });
-    for (const width of [1900, 1440, 1115, 820]) expect(besideRoom(run(width))).toEqual(besideRoom(beside(width)));
-    expect(roomFor(run(1440), "b")).toBe(562);
+  test("next to an automation a session leaves its form as it is: narrower, then without the list, then over the page", () => {
+    const run = (width: number, more: Partial<Layout> = {}) => beside(width, { module: "tasks", topicViews: { [TASKS]: { face: "chat", beside: { id: "b", face: "chat" } } }, ...more });
+    expect(besideRoom(run(1900))).toEqual({ width: 792, max: 900, over: false });
+    expect(besideRoom(run(1440))).toEqual({ width: 440, max: 440, over: false });
+    expect(besideRoom(run(1440, { besideWidth: 700 })).width).toBe(440);
+    expect(roomFor(run(1440), "b")).toBe(440);
+    expect([sidebarOf(run(1400)), sidebarOf(run(1399))]).toEqual(["docked", "rail"]);
+    expect(besideRoom(run(1399))).toEqual({ width: 663, max: 663, over: false });
+    expect(besideRoom(run(1136)).over).toBe(false);
+    expect(besideRoom(run(1135))).toEqual({ width: 542, max: 1083, over: true });
     // What the topics page has in its drawer is not on the automations page.
     expect(docksIn(beside(1900, { module: "tasks" }))).toBe(true);
   });
