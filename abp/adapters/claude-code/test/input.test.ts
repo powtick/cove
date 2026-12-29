@@ -977,3 +977,32 @@ test("one wrapped Chinese line clears all three recorded rows before recall succ
   }
   expect(edit.step(obs(composer([])))).toEqual({ type: "done" });
 });
+
+// Claude Code 2.1.357, coord-recall at 55.25s. The fold starts and ends mid-word.
+test("a folded group needs both recorded fragments in order throughout clearing", () => {
+  const message = (n: number) => [
+    `MSG${n}: remember nothing, just keep this text.`,
+    ...Array.from({ length: n - 1 }, (_, k) => `- MSG${n} item ${k + 1}: keep this exact text, it is number ${k + 1}`),
+  ];
+  const first = message(16);
+  const last = message(200);
+  const texts = [first.join("\n"), last.join("\n")];
+  const left = "- MSG16 item 9: keep this exac";
+  const right = "ep this exact text, it is";
+  const fold = "[...Truncated text #3 +198 lines...]";
+  const rows = [...first.slice(0, 9), left + fold + right, "number 191", ...last.slice(192)];
+  const draft = obs(composer(rows));
+  const edit = recalledDraft(texts, {});
+  expect(edit.step(draft).type).toBe("do");
+  expect(edit.step(obs(composer([left + fold + "foreign text"]))).type).toBe("wait");
+  expect(edit.step(obs(composer(rows.slice(0, -2)))).type).toBe("do");
+  expect(edit.step(obs(composer(first.slice(0, 3)))).type).toBe("do");
+  expect(edit.step(obs(composer([])))).toEqual({ type: "done" });
+
+  for (const changed of ["foreign" + fold + right, left + fold + "foreign", last[199] + fold + first[0], fold + right, left + fold, left + "…" + right]) {
+    expect(recalledDraft(texts, {}).step(obs(composer([changed]))).type).toBe("abort");
+  }
+  // The same literal characters in a different terminal carry no folding evidence.
+  const raw = { ready: true, empty: false, text: rows.join("\n") };
+  expect(recalledDraft(texts, {}).step(obs(undefined, { screen_state: { input: raw } })).type).toBe("abort");
+});

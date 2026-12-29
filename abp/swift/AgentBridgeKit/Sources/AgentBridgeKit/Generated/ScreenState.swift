@@ -261,6 +261,9 @@ public struct ScreenState: Codable, Hashable, Sendable {
         public var text: String?
         /// Only a contiguous slice of the scrolled draft is visible.
         public var clipped: Bool?
+        /// Visible text on either side of each fold in the draft, in screen order, without the fold
+        /// markers.
+        public var fragments: [String]?
         /// A next prompt the agent suggests, shown in the empty box but not typed (dim text that is
         /// not a placeholder).
         public var suggestion: String?
@@ -270,12 +273,14 @@ public struct ScreenState: Codable, Hashable, Sendable {
             empty: Bool? = nil,
             text: String? = nil,
             clipped: Bool? = nil,
+            fragments: [String]? = nil,
             suggestion: String? = nil
         ) {
             self.ready = ready
             self.empty = empty
             self.text = text
             self.clipped = clipped
+            self.fragments = fragments
             self.suggestion = suggestion
         }
 
@@ -284,6 +289,7 @@ public struct ScreenState: Codable, Hashable, Sendable {
             case empty
             case text
             case clipped
+            case fragments
             case suggestion
         }
 
@@ -293,9 +299,13 @@ public struct ScreenState: Codable, Hashable, Sendable {
             self.empty = try c.decodeIfPresent(Bool.self, forKey: .empty)
             self.text = try c.decodeIfPresent(String.self, forKey: .text)
             self.clipped = try c.decodeIfPresent(Bool.self, forKey: .clipped)
+            self.fragments = try c.decodeIfPresent([String].self, forKey: .fragments)
             self.suggestion = try c.decodeIfPresent(String.self, forKey: .suggestion)
             if let v = self.clipped {
                 if v != true { throw schemaViolation("clipped must be true", at: c.codingPath + [CodingKeys.clipped]) }
+            }
+            if let v = self.fragments {
+                if v.count < 2 { throw schemaViolation("fragments must have at least 2 elements", at: c.codingPath + [CodingKeys.fragments]) }
             }
         }
 
@@ -305,6 +315,7 @@ public struct ScreenState: Codable, Hashable, Sendable {
             try c.encodeIfPresent(self.empty, forKey: .empty)
             try c.encodeIfPresent(self.text, forKey: .text)
             try c.encodeIfPresent(self.clipped, forKey: .clipped)
+            try c.encodeIfPresent(self.fragments, forKey: .fragments)
             try c.encodeIfPresent(self.suggestion, forKey: .suggestion)
         }
     }

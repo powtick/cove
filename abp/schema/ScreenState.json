@@ -145,6 +145,14 @@
           "type": "boolean",
           "const": true
         },
+        "fragments": {
+          "description": "Visible text on either side of each fold in the draft, in screen order, without the fold markers.",
+          "minItems": 2,
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
         "suggestion": {
           "description": "A next prompt the agent suggests, shown in the empty box but not typed (dim text that is not a placeholder).",
           "type": "string"

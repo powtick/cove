@@ -359,6 +359,11 @@ export function parseScreen(screen: ScreenSnapshot): ScreenState {
   if (found) return { dialog: found.dialog, input: { ready: false }, ...(found.blocker ? { blocker: found.blocker } : {}) };
   const rules = ruleRows(lines);
   const input = findInput(lines, rules);
+  if (input?.text) {
+    // 2.1.357 folds the middle of a large recalled group, even within a word.
+    const fragments = input.text.replaceAll("\n", "").split(/\[\.\.\.Truncated text #\d+ \+\d+ lines?\.\.\.\]/);
+    if (fragments.length > 1) input.fragments = fragments;
+  }
   const queue = input && !input.clipped && nativeQueue(screen.lines, rules.at(-2)!);
   return { ...(input ? { input } : { input: { ready: false } }), ...(queue ? { queue } : {}), ...observe(lines, rules) };
 }

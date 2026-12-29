@@ -30,6 +30,17 @@ export function queueDraftMatches(input: ScreenState["input"], expected: string,
   const full = queueText(expected);
   if (!visible) return false;
   if (matches(input.text, expected)) return true;
+  if (input.fragments) {
+    if (input.fragments.length < 2) return false;
+    let offset = 0;
+    for (const fragment of input.fragments) {
+      const part = queueText(fragment);
+      const start = full.indexOf(part, offset);
+      if (!part || start < 0) return false;
+      offset = start + part.length;
+    }
+    return true;
+  }
   if (input.clipped && full.includes(visible)) return true;
   if (mode === "observe") return !!full && visible.includes(full);
   return mode === "clear" && full.startsWith(visible);
