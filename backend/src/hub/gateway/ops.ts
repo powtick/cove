@@ -19,7 +19,7 @@ import type { FsDownloadRegistry } from "../handlers/fs-downloads.js";
 import type { FsWatchCaller, FsWatchHub } from "../handlers/fs-watch.js";
 import { nodeCreateJoin, nodeRemove } from "../handlers/nodes.js";
 import { peerGet, peerKeys } from "../handlers/peer.js";
-import { type SessionReads, sessionRead } from "../handlers/read.js";
+import { readLetter, type SessionReads, sessionRead } from "../handlers/read.js";
 import { sessionList, sessionMarkSeen } from "../handlers/sessions.js";
 import { sessionSwitchHistory, sessionSwitchService } from "../handlers/switch-service.js";
 import { type UpdateHandlerDeps, updateRetry, updateStart } from "../handlers/updates.js";
@@ -208,7 +208,7 @@ export const OP_HANDLERS: ReadonlyMap<OpName, OpRun> = new Map([
   entry("session/keys", OPS["session/keys"].params, (c, p) => onSessionDevice(c, (device) => (c.session?.archived ? Promise.resolve(refuse("archived")) : peerKeys(c.deps, device, p, c.request)))),
   entry("session/task_output", OPS["session/task_output"].params, (c, p) => onSessionDevice(c, () => taskOutput(c.deps.db, p))),
   entry("session/monitor_events", OPS["session/monitor_events"].params, (c, p) => onSessionDevice(c, () => monitorEvents(c.deps.db, p))),
-  entry("session/read", OPS["session/read"].params, (c, p) => onSessionDevice(c, (device) => sessionRead(c.deps, device, p))),
+  entry("session/read", OPS["session/read"].params, (c, p) => onSessionDevice(c, (device) => (p.input_id ? readLetter(c.deps.db, p.session, p.input_id) : sessionRead(c.deps, device, p)))),
   entry("session/ops", OPS["session/ops"].params, (c, p) => onSessionDevice(c, () => sessionOps(c.deps, p))),
   entry("session/mark_seen", OPS["session/mark_seen"].params, (c, p) => sessionMarkSeen(c.deps, p)),
   entry("session/create", OPS["session/create"].params, (c, p) => sessionCreate(sessionDeps(c), sessionCaller(c), p, c.request)),

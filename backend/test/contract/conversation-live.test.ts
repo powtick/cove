@@ -238,7 +238,9 @@ conversationTest("the phone can resume a desktop prompt with uncertain delivery 
   expect((await snapshot(desk, session)).session.queue_paused).toBeUndefined();
 });
 
-conversationTest("busy prompts can be cancelled and sent into the running turn", async ({ hc, desk, phone, session, screen, hook }) => {
+conversationTest("busy prompts can be cancelled and sent into the running turn", async ({ f, hc, desk, phone, session, screen, hook }) => {
+  const cli = new CliSocketClient({ socketPath: f.paths.cliSocketFile, transport: f.unix, scheduler: f.scheduler });
+  const letter = (inputId: string) => cli.call({ op: "session/read", params: { session, input_id: inputId } });
   await hook("UserPromptSubmit", { prompt: "keep running" });
   await screen("working");
   for (const id of ["one", "two", "three"]) {
@@ -260,8 +262,9 @@ conversationTest("busy prompts can be cancelled and sent into the running turn",
   await hook("Stop", { interrupted: true });
   await notice(phone, "session/event", { session, event: { type: "turn_updated", turn: { status: "interrupted" } } });
   expect((await snapshot(phone, session)).session.queue_paused).toBeUndefined();
+  expect(await letter("two")).toMatchObject({ ok: true, result: { turns: [], delivery: { state: "cancelled" } } });
+  expect(await letter("three")).toMatchObject({ ok: true, result: { delivery: { state: "delivered", turn: "interrupted" } } });
   await screen("> ");
-  readResult(await desk.call("input/resume", { session }), METHODS["input/resume"].result);
   await hc.waitForInput(session, "one\r");
 });
 

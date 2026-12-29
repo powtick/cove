@@ -7,21 +7,25 @@ import Foundation
 public struct SessionReadResult: Codable, Hashable, Sendable {
     public var session: String
     public var turns: [SessionReadResult.TurnSessionReadResult]
+    public var delivery: SessionReadResult.Delivery?
     public var screen: SessionReadResult.Screen?
 
     public init(
         session: String,
         turns: [SessionReadResult.TurnSessionReadResult],
+        delivery: SessionReadResult.Delivery? = nil,
         screen: SessionReadResult.Screen? = nil
     ) {
         self.session = session
         self.turns = turns
+        self.delivery = delivery
         self.screen = screen
     }
 
     private enum CodingKeys: String, CodingKey {
         case session
         case turns
+        case delivery
         case screen
     }
 
@@ -29,6 +33,7 @@ public struct SessionReadResult: Codable, Hashable, Sendable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.session = try c.decode(String.self, forKey: .session)
         self.turns = try c.decode([SessionReadResult.TurnSessionReadResult].self, forKey: .turns)
+        self.delivery = try c.decodeIfPresent(SessionReadResult.Delivery.self, forKey: .delivery)
         self.screen = try c.decodeIfPresent(SessionReadResult.Screen.self, forKey: .screen)
         if self.session.utf16.count < 1 { throw schemaViolation("session must have at least 1 characters", at: c.codingPath + [CodingKeys.session]) }
     }
@@ -37,6 +42,7 @@ public struct SessionReadResult: Codable, Hashable, Sendable {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(self.session, forKey: .session)
         try c.encode(self.turns, forKey: .turns)
+        try c.encodeIfPresent(self.delivery, forKey: .delivery)
         try c.encodeIfPresent(self.screen, forKey: .screen)
     }
 
@@ -72,6 +78,58 @@ public struct SessionReadResult: Codable, Hashable, Sendable {
             try c.encode(self.id, forKey: .id)
             try c.encode(self.user, forKey: .user)
             try c.encode(self.replies, forKey: .replies)
+        }
+    }
+
+    public struct Delivery: Codable, Hashable, Sendable {
+        public var state: InputState
+        public var returned: Bool?
+        public var turn: TurnStatus?
+        public var pendingInputs: Int
+        public var pendingInteractions: Int
+
+        public init(
+            state: InputState,
+            returned: Bool? = nil,
+            turn: TurnStatus? = nil,
+            pendingInputs: Int,
+            pendingInteractions: Int
+        ) {
+            self.state = state
+            self.returned = returned
+            self.turn = turn
+            self.pendingInputs = pendingInputs
+            self.pendingInteractions = pendingInteractions
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case state
+            case returned
+            case turn
+            case pendingInputs = "pending_inputs"
+            case pendingInteractions = "pending_interactions"
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            self.state = try c.decode(InputState.self, forKey: .state)
+            self.returned = try c.decodeIfPresent(Bool.self, forKey: .returned)
+            self.turn = try c.decodeIfPresent(TurnStatus.self, forKey: .turn)
+            self.pendingInputs = try c.decode(Int.self, forKey: .pendingInputs)
+            self.pendingInteractions = try c.decode(Int.self, forKey: .pendingInteractions)
+            if self.pendingInputs < -9007199254740991 { throw schemaViolation("pending_inputs must be at least -9007199254740991", at: c.codingPath + [CodingKeys.pendingInputs]) }
+            if self.pendingInputs > 9007199254740991 { throw schemaViolation("pending_inputs must be at most 9007199254740991", at: c.codingPath + [CodingKeys.pendingInputs]) }
+            if self.pendingInteractions < -9007199254740991 { throw schemaViolation("pending_interactions must be at least -9007199254740991", at: c.codingPath + [CodingKeys.pendingInteractions]) }
+            if self.pendingInteractions > 9007199254740991 { throw schemaViolation("pending_interactions must be at most 9007199254740991", at: c.codingPath + [CodingKeys.pendingInteractions]) }
+        }
+
+        public func encode(to encoder: any Encoder) throws {
+            var c = encoder.container(keyedBy: CodingKeys.self)
+            try c.encode(self.state, forKey: .state)
+            try c.encodeIfPresent(self.returned, forKey: .returned)
+            try c.encodeIfPresent(self.turn, forKey: .turn)
+            try c.encode(self.pendingInputs, forKey: .pendingInputs)
+            try c.encode(self.pendingInteractions, forKey: .pendingInteractions)
         }
     }
 

@@ -52,12 +52,19 @@ function settle(stored: StoredSession, events: readonly EventEnvelope[], at: str
     writes.push({ type: "store_interaction", session: stored.id, epoch: stored.epoch, interaction });
   }
   const inputs = timeline.openInputs();
-  for (const sending of inputs.filter((input) => input.state === "sending")) {
+  let position = inputs.filter((input) => input.state === "queued").length;
+  for (const pending of inputs) {
+    if (pending.native) {
+      const { native: _native, ...rest } = pending;
+      append({ type: "input_updated", input: { ...rest, position: pending.position ?? ++position, state: "queued", updated_at: at } });
+    }
+  }
+  for (const sending of inputs.filter((input) => input.state === "sending" && !input.native)) {
     const { position: _position, ...rest } = sending;
     const input: PendingInput = { ...rest, state: "unknown", error: EXITED, updated_at: at };
     append({ type: "input_updated", input });
   }
-  const patch = exitPatch(timeline.session, inputs, at);
+  const patch = exitPatch(timeline.session, timeline.openInputs(), at);
   if (patch !== undefined) append({ type: "session_updated", patch });
   return writes;
 }

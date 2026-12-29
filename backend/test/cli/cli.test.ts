@@ -758,7 +758,7 @@ describe("cove close's report", () => {
   });
 });
 
-describe("cove send --now's steering failure", () => {
+describe("cove send --now in one request", () => {
   const run = async (steerError: CliError): Promise<{ code: number; out: string; err: string }> => {
     const dir = makeShortTempDir("cv-now-");
     const transport = createBunUnixTransport();
@@ -767,8 +767,11 @@ describe("cove send --now's steering failure", () => {
       transport,
       control: {
         async requestCliCall(req) {
-          if (req.op === "session/prompt") return { input_id: "s1:u1", state: "queued", replayed: false };
-          if (req.op === "input/send_now") throw new ControlRequestError(steerError);
+          if (req.op === "session/prompt") {
+            expect(req.params).toMatchObject({ when_busy: "steer" });
+            return { input_id: "s1:u1", state: "queued", replayed: false, now_refused: { name: steerError.name, message: steerError.message ?? "" } };
+          }
+          if (req.op === "session/get") throw new ControlRequestError(steerError);
           throw new Error(`unexpected ${req.op}`);
         },
       },
@@ -791,10 +794,7 @@ describe("cove send --now's steering failure", () => {
     expect(JSON.parse(out)).toEqual({ input_id: "s1:u1", state: "queued", replayed: false, now_refused: { name: "not_idle", message: "the agent is not free" } });
   });
 
-  test("reports uncertainty when a letter disappeared during promotion", async () => {
-    const { code, out, err } = await run({ name: "unknown_input", retryable: false, message: "no input s1:u1" });
-    expect(code).toBe(0);
-    expect(err).toBe("");
-    expect(JSON.parse(out)).toEqual({ input_id: "s1:u1", state: "unknown", replayed: false, now_refused: { name: "unknown_input", message: "no input s1:u1" } });
+  test("explains why a group cannot be cancelled individually", () => {
+    expect(formatCliError({ name: "input_not_editable" }, { json: false, isTTY: true })).toContain("whole queue");
   });
 });

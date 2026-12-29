@@ -220,7 +220,7 @@ function stringField(record: Record<string, JsonValue> | undefined, key: string)
 export function formatSendWait(receipt: JsonValue, item: CliWaitItem, timedOut: boolean, mode: OutputMode): string {
   if (shouldUseJson(mode)) return `${JSON.stringify({ input: receipt, wait: waitItemJson(item), timed_out: timedOut }, null, 2)}\n`;
   const input = isRecord(receipt) ? receipt : undefined;
-  return waitHead(stringField(input, "input_id") ?? item.session, stringField(input, "state") ?? item.state, item, timedOut);
+  return waitHead(stringField(input, "input_id") ?? item.session, input?.returned ? "returned" : (stringField(input, "state") ?? item.state), item, timedOut);
 }
 
 /** `create --wait`: the creation result with the first turn's outcome added. */

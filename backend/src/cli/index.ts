@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 
 import { isJsonObject, type JsonObject, type JsonValue } from "@agent-bridge/protocol";
 
-import { addressCliSession, sessionOfLetter } from "../ops/cli-session.js";
+import { sessionOfLetter } from "../ops/cli-session.js";
 import { OPS } from "../ops/index.js";
 import { type Clock, type Scheduler, systemClock, systemScheduler } from "../platform/clock.js";
 import { createBunCommandRunner } from "../platform/process.js";
@@ -34,7 +34,7 @@ import {
 import { parseCliArgs } from "./parse.js";
 import { installPlugin, newPlugin } from "./plugins.js";
 import { explainReceipt } from "./receipt.js";
-import { type CliCaller, readBaseline, type SessionBaseline, type WaitOutcome, waitForSessions } from "./wait.js";
+import { type CliCaller, type WaitOutcome, waitForLetter, waitForSessions } from "./wait.js";
 
 export interface ThinCliEnv {
   readonly executable?: string;
@@ -243,46 +243,33 @@ async function runPauseAll(paused: boolean, context: RunContext): Promise<number
 }
 
 async function runSend(action: Extract<CliAction, { kind: "send" }>, context: RunContext): Promise<number> {
-  const baseline = action.wait === undefined ? undefined : await readBaseline(context.call, action.session);
   const original = action.call.params;
-  const params = baseline !== undefined && isJsonObject(original) ? addressCliSession(action.call.op, original, baseline.id) : original;
+  const params = action.now && isJsonObject(original) ? { ...original, when_busy: "steer" } : original;
   const response = await context.call.call(action.call.op, params, action.files);
   if (!response.ok) return context.fail(response.error);
-  const receipt = response.result;
-  const input = isJsonObject(receipt) ? receipt : undefined;
-  const inputId = input !== undefined && typeof input.input_id === "string" ? input.input_id : undefined;
-  const target = (inputId === undefined ? undefined : sessionOfLetter(inputId)) ?? action.session;
-  let sent = receipt;
-  if (action.now && input?.state === "queued" && inputId !== undefined) {
-    const promoted = await context.call.call("input/send_now", { session: target, input_id: inputId });
-    if (promoted.ok) {
-      sent = { ...input, state: "sending" };
-    } else {
-      const state = ["unknown_input", "input_not_editable"].includes(promoted.error.name) ? "unknown" : input.state;
-      sent = { ...input, state, now_refused: { name: promoted.error.name, ...(promoted.error.message === undefined ? {} : { message: promoted.error.message }) } };
-    }
-  }
-  return finishSend(await explainReceipt(context.call, sent), { ...action, session: target }, baseline, context);
-}
-
-async function finishSend(receipt: JsonValue, action: Extract<CliAction, { kind: "send" }>, baseline: SessionBaseline | undefined, context: RunContext): Promise<number> {
+  const receipt = await explainReceipt(context.call, response.result);
   if (action.wait === undefined) {
     context.writeOut(formatCliSuccess("session/prompt", receipt, context.mode));
     return 0;
   }
-  const outcome = await waitForSessions({
-    targets: [{ session: action.session, ...(baseline === undefined ? {} : { baseline }), needsChange: true }],
-    any: true,
-    timeoutMs: action.wait.timeoutSeconds * SECOND_MS,
-    call: context.call,
-    scheduler: context.scheduler,
-    now: context.now,
-  });
-  const stopped = waitStopped(outcome, context);
-  if (stopped !== undefined) return stopped;
-  const item = outcome.items[0];
-  if (item === undefined) return context.fail(internal("the session list did not report the waited-on session"));
-  context.writeOut(formatSendWait(receipt, await withReply(context.call, item), outcome.timed_out, context.mode));
+  if (!isJsonObject(receipt) || typeof receipt.input_id !== "string") return context.fail(internal("missing letter ID"));
+  const session = sessionOfLetter(receipt.input_id) ?? action.session;
+  const result = await waitForLetter({ call: context.call, scheduler: context.scheduler, now: context.now, timeoutMs: action.wait.timeoutSeconds * SECOND_MS }, session, receipt.input_id);
+  if (!result.ok) return context.fail(result.error);
+  const { delivery, reply, timedOut } = result;
+  const state = delivery?.state ?? String(receipt.state);
+  const updated: JsonObject = { ...receipt, state, ...(delivery?.returned && { returned: true }) };
+  if (state !== "queued") delete updated.queue_reason;
+  const item = {
+    session,
+    state: delivery?.returned ? "returned" : state,
+    ...(delivery?.turn && { turn: delivery.turn }),
+    pending_inputs: delivery?.pending_inputs ?? 0,
+    pending_interactions: delivery?.pending_interactions ?? 0,
+    settled: !timedOut,
+    ...(reply && { reply }),
+  };
+  context.writeOut(formatSendWait(updated, item, timedOut, context.mode));
   return 0;
 }
 

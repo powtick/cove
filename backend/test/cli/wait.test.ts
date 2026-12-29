@@ -3,7 +3,7 @@ import { expect, test } from "bun:test";
 import type { SessionSummary } from "@agent-bridge/protocol";
 import { isJsonObject, JsonValueSchema } from "@agent-bridge/protocol";
 
-import { type CliCaller, type WaitOutcome, type WaitTarget, waitForSessions } from "../../src/cli/wait.js";
+import { type CliCaller, type WaitOutcome, type WaitTarget, waitForLetter, waitForSessions } from "../../src/cli/wait.js";
 import type { CoveSession } from "../../src/ops/index.js";
 import { CLI_WAIT_POLL_INTERVAL_MS } from "../../src/shared/constants.js";
 import { now } from "../contract/fixtures.js";
@@ -148,48 +148,37 @@ test("any settles on the first session, leaving the other one working", async ()
   expect(outcome.items.find((item) => item.session === "s1")).toMatchObject({ state: "working", settled: false });
 });
 
-test("a sent message waits for a change first, then for the new turn to end", async () => {
-  const baseline = summary("s1", { last_turn: { prompt: "old", status: "completed" } });
-  const untouched = { active: [session("s1", { last_turn: { status: "completed", prompt: "old", ended_at: now } })] };
-  const changed = {
-    active: [session("s1", { last_activity_at: later, pending_inputs: 1, last_turn: { status: "completed", prompt: "old", ended_at: now } })],
+test("send --wait follows the receiving turn across unrelated completions", async () => {
+  const clock = new FakeClock(Date.parse(now));
+  const scheduler = new CliPollScheduler(clock);
+  const states = [{ state: "queued" }, { state: "delivered", turn: "running" }, { state: "delivered", turn: "completed" }];
+  const call: CliCaller = {
+    async call(op, params) {
+      expect([op, params]).toEqual(["session/read", { session: "s", input_id: "s:i" }]);
+      const delivery = states.shift();
+      return {
+        ok: true,
+        result: JsonValueSchema.parse({
+          session: "s",
+          delivery: { ...delivery, pending_inputs: 1, pending_interactions: 0 },
+          turns: delivery?.turn === "completed" ? [{ id: "mine", user: [], replies: ["yes"] }] : [],
+        }),
+      };
+    },
   };
-  const ended = {
-    active: [
-      session("s1", {
-        last_activity_at: later,
-        state: { presence: "live", activity: "idle", since: later, fresh: true },
-        last_turn: { status: "completed", prompt: "new", reply: "done", ended_at: later },
-      }),
-    ],
-  };
-  const outcome = await run([untouched, untouched, changed, ended], { targets: [{ session: "s1", baseline, needsChange: true }] });
-  expect(outcome.items[0]).toMatchObject({ state: "idle", turn: "completed", settled: true });
+  expect(await scheduler.finish(waitForLetter({ call, scheduler, now: () => clock.now(), timeoutMs: 10000 }, "s", "s:i"))).toMatchObject({ timedOut: false, reply: "yes" });
+  expect(states).toHaveLength(0);
 });
 
-test("send --wait waits until its own letter has left the queue", async () => {
-  const baseline = summary("s1");
-  const stillQueued = {
-    active: [
-      session("s1", {
-        last_activity_at: later,
-        pending_inputs: 1,
-        last_turn: { status: "running", prompt: "new" },
-      }),
-    ],
+test("send --wait stops on cancellation including a return to the composer", async () => {
+  const clock = new FakeClock(Date.parse(now));
+  const scheduler = new CliPollScheduler(clock);
+  const call: CliCaller = {
+    async call() {
+      return { ok: true, result: { session: "s", turns: [], delivery: { state: "cancelled", returned: true, pending_inputs: 0, pending_interactions: 0 } } };
+    },
   };
-  const waitingNow = {
-    active: [
-      session("s1", {
-        last_activity_at: later,
-        pending_interactions: 1,
-        state: { presence: "live", activity: "waiting", since: later, fresh: true },
-        last_turn: { status: "running", prompt: "new" },
-      }),
-    ],
-  };
-  const outcome = await run([stillQueued, waitingNow], { targets: [{ session: "s1", baseline, needsChange: true }] });
-  expect(outcome.items[0]).toMatchObject({ state: "waiting", turn: "running", settled: true });
+  expect(await waitForLetter({ call, scheduler, now: () => clock.now(), timeoutMs: 10000 }, "s", "s:i")).toMatchObject({ timedOut: false, delivery: { state: "cancelled", returned: true } });
 });
 
 test("an idle summary with a running turn has not ended yet", async () => {

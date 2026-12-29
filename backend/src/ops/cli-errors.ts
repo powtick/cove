@@ -116,9 +116,13 @@ export const ERROR_GUIDE = {
   attachment_too_large: ["The attachment exceeds the advertised byte limit.", "Reduce or split the attachment below max_bytes."],
   offset_mismatch: ["The upload chunk starts at the wrong offset.", "Continue at the offset returned by the server."],
   expired: ["The temporary resource or download has expired.", "Request a fresh download or upload handle."],
+  input_not_editable: [
+    "This input cannot be withdrawn alone. The agent may recall the whole queue or only its last entry, or delivery has begun.",
+    "The agent may recall the whole queue or only the last letter. Check pending inputs with cove get.",
+  ],
   input_draft: ["The recipient's terminal has an unsent draft.", "Leave the draft intact and send later."],
   unsupported: ["The agent does not offer the requested capability.", "Inspect the session and choose an operation supported by that agent."],
   method_not_found: ["The operation is unavailable on this hub or connection.", "Check the spelling, caller column and the installed hub version."],
-} as const satisfies Record<ErrorName | "input_draft" | "unsupported" | "method_not_found", Guidance>;
+} as const satisfies Record<ErrorName | "input_not_editable" | "input_draft" | "unsupported" | "method_not_found", Guidance>;
 
 export type GuideError = keyof typeof ERROR_GUIDE;

@@ -6,8 +6,11 @@ import { type Item, knownItemBody, type Turn } from "@agent-bridge/protocol";
 import type { OpParams, OpResult } from "../../ops/index.js";
 import { letterText } from "../../ops/letter.js";
 import { ReadScreenSchema } from "../../ops/session.js";
+import type { SqlRunner } from "../../platform/db.js";
 import { READ_TURNS_DEFAULT } from "../../shared/constants.js";
+import { letterDelivery, letterReplies } from "../db/repos/letter.js";
 import { type Outcome, ok } from "../outcome.js";
+import { sessionSummary } from "../sessions/model.js";
 import { type Handled, jsonObject, type NodeDeps } from "./context.js";
 import { nodeOutcome } from "./worktrees.js";
 
@@ -43,6 +46,24 @@ export async function sessionRead(deps: ReadDeps, device: string, params: OpPara
     result.screen = answer.value;
   }
   return ok({ result });
+}
+
+/** An input can join a running turn, or remain queued across several later turns. */
+export async function readLetter(db: SqlRunner, session: string, id: string): Promise<Outcome<Handled<OpResult<"session/read">>>> {
+  const match = await letterDelivery(db, session, id);
+  if (!match) return ok({ result: { session, turns: [] } });
+  const summary = await sessionSummary(db, session);
+  const { input, turn, epoch } = match;
+  const ended = turn && (turn.ended_at !== undefined || ["interrupted", "failed", "completed"].includes(turn.status));
+  const delivery = {
+    state: input.state,
+    ...(input.returned && { returned: true }),
+    ...(turn && { turn: ended ? turn.status : "running" }),
+    pending_inputs: summary?.pending_inputs ?? 0,
+    pending_interactions: summary?.pending_interactions ?? 0,
+  };
+  const turns = ended ? [{ id: turn.id, user: [], replies: await letterReplies(db, session, epoch, turn.id) }] : [];
+  return ok({ result: { session, delivery, turns } });
 }
 
 /** The requested turns as the command line reads them: what the user wrote, and what the agent answered. */

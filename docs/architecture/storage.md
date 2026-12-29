@@ -142,3 +142,5 @@ Everything on the hub that is "to be done later" or "to be retried after failure
   - if leaked they can be used directly: third-party keys cost money, the certificate private key can impersonate the hub, and the push key can send pushes to the app.
   - session data is not encrypted in the first version: backups by default live on the same disk as the data directory, and whoever can read that disk could already read the data directory. Whole-backup encryption is added when backups go to a NAS or cloud drive.
 - **Exporting the recovery key**: only on the hub's device with the command line `cove hub key export`, never over the network, and there is no such entry in the app.
+
+A letter lookup follows the latest input event to the delivered item and its turn in the same epoch. A final input remains queryable after it leaves the live snapshot.

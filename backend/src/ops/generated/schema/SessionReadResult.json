@@ -39,6 +39,35 @@
         ]
       }
     },
+    "delivery": {
+      "type": "object",
+      "properties": {
+        "state": {
+          "$ref": "InputState.json"
+        },
+        "returned": {
+          "type": "boolean"
+        },
+        "turn": {
+          "$ref": "TurnStatus.json"
+        },
+        "pending_inputs": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "pending_interactions": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "state",
+        "pending_inputs",
+        "pending_interactions"
+      ]
+    },
     "screen": {
       "type": "object",
       "properties": {

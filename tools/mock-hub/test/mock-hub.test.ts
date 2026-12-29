@@ -355,7 +355,7 @@ describe("mock hub core _cove ops and watches", () => {
     expect(archive.worktree?.branch).toBe("switched");
   });
 
-  test("terminal input and queue edits reach both devices and draining preserves the edited text", async () => {
+  test("terminal drafts hold inputs on both devices and draining skips the cancelled one", async () => {
     const hub = new MockHub({ now: () => NOW });
     const desk = await initClient(hub);
     const phone = await initClient(hub);
