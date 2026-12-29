@@ -3,6 +3,7 @@ import { expect, test } from "bun:test";
 import type { SessionSummary } from "@agent-bridge/protocol";
 import { isJsonObject, JsonValueSchema } from "@agent-bridge/protocol";
 
+import { formatSendWait } from "../../src/cli/output.js";
 import { type CliCaller, type WaitOutcome, type WaitTarget, waitForLetter, waitForSessions } from "../../src/cli/wait.js";
 import type { CoveSession } from "../../src/ops/index.js";
 import { CLI_WAIT_POLL_INTERVAL_MS } from "../../src/shared/constants.js";
@@ -168,6 +169,11 @@ test("send --wait follows the receiving turn across unrelated completions", asyn
   };
   expect(await scheduler.finish(waitForLetter({ call, scheduler, now: () => clock.now(), timeoutMs: 10000 }, "s", "s:i"))).toMatchObject({ timedOut: false, reply: "yes" });
   expect(states).toHaveLength(0);
+});
+
+test.each(["waiting", "exited", "archived"])("the terminal shows the recipient's %s status while the input is queued", (state) => {
+  const item = { session: "s1", state, pending_interactions: 0, pending_inputs: 1, settled: true };
+  expect(formatSendWait({ input_id: "s1:u1", state: "queued" }, item, false, { json: false, isTTY: true })).toBe(`s1:u1 ${state}\n`);
 });
 
 test.each(["waiting", "exited", "archived"] as const)("send --wait returns immediately when the recipient is %s", async (waitState) => {

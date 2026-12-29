@@ -506,9 +506,6 @@ describe("cove wait output", () => {
   test("send/create --wait print the letter or session id, the state, the turn and a timeout", () => {
     expect(formatSendWait({ input_id: "s1:u1", state: "queued" }, { ...timedOut, state: "queued" }, true, tty)).toBe("s1:u1 queued running (still running)\n");
     expect(formatCreateWait({ session: { id: "s9" } }, { ...item, reply: "created" }, false, tty)).toBe("s9 idle completed\ncreated\n");
-    for (const state of ["waiting", "archived", "exited"]) {
-      expect(formatSendWait({ input_id: "s1:u1", state: "queued" }, { session: item.session, state, pending_interactions: 0, pending_inputs: 1, settled: true }, false, tty)).toBe(`s1:u1 ${state}\n`);
-    }
     const sent = JSON.parse(formatSendWait({ input_id: "s1:u1", state: "sending" }, item, false, { json: true, isTTY: false }));
     expect(sent).toMatchObject({ input: { input_id: "s1:u1" }, wait: { turn: "completed" }, timed_out: false });
     expect(sent.wait).not.toHaveProperty("reply");
