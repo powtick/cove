@@ -76,6 +76,24 @@ struct TopicActionsTests {
         #expect(form.name == titles[1] && form.writtenName.isEmpty)
     }
 
+    /// The rows keep the order they had as the sheet came up while the sessions go on working; one started since is last.
+    @Test func noRowMovesWhileChoosing() async throws {
+        let (h, _) = try await harness(withTopic: false)
+        let form = TopicFormModel(coordinator: h.coordinator)
+        let before = form.existing("").map(\.scopedID.sessionID)
+        let last = try #require(before.last)
+        try #require(before.count > 1)
+        var sessions = h.server.fixture.sessions
+        let index = try #require(sessions.firstIndex { $0.summary.id == last })
+        sessions[index].summary.lastActivityAt = "2099-01-01T00:00:00.000Z"
+        var started = sessions[index]
+        started.summary.id = "started-since"
+        h.domain.replaceSessions([started] + sessions, cursor: nil)
+        #expect(form.existing("").map(\.scopedID.sessionID) == before + ["started-since"])
+        let next = TopicFormModel(coordinator: h.coordinator).existing("").prefix(2).map(\.scopedID.sessionID)
+        #expect(Set(next) == [last, "started-since"], "The next time the last active are first")
+    }
+
     @Test func aRefusalKeepsTheFormAsItWas() async throws {
         let (h, _) = try await harness(withTopic: false)
         let form = TopicFormModel(coordinator: h.coordinator, from: h.detail.scopedID)

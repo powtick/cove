@@ -107,10 +107,16 @@ public final class TopicFormModel: Identifiable {
 
     /// The title that was put in as the name.
     @ObservationIgnored private var filled = ""
+    /// Where each session stood as the sheet came up, the last active first.
+    @ObservationIgnored private let places: [ScopedSessionID: Int]
     @ObservationIgnored private let coordinator: AppCoordinator
 
     public init(coordinator: AppCoordinator, from: ScopedSessionID? = nil) {
         self.coordinator = coordinator
+        let sorted = coordinator.topicCandidates.sorted {
+            SessionStatusRules.compareTimestamps($0.lastActivityAt, $1.lastActivityAt) > 0
+        }
+        places = Dictionary(sorted.enumerated().map { ($1.scopedID, $0) }) { first, _ in first }
         self.from = from
         if let from { pick(from) }
     }
@@ -139,10 +145,11 @@ public final class TopicFormModel: Identifiable {
         return String(title.prefix(NewSessionModel.longestTopicName))
     }
 
-    /// The sessions to choose from, the last active first, that match.
+    /// The sessions to choose from that match. None moves while they go on working, so that a tap meets the row it was
+    /// meant for; those started since follow at the end.
     public func existing(_ query: String) -> [SessionListEntry] {
         coordinator.topicCandidates.filter { $0.matches(query: query) }
-            .sorted { SessionStatusRules.compareTimestamps($0.lastActivityAt, $1.lastActivityAt) > 0 }
+            .sorted { places[$0.scopedID, default: .max] < places[$1.scopedID, default: .max] }
     }
 
     /// How many sessions come along with one, closed ones too.

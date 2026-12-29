@@ -241,7 +241,8 @@ final class TopicsUITests: XCTestCase {
         // Nothing answers in the sample: the form stays as it was, with the reason.
         create.tap()
         XCTAssertTrue(failure(in: app).waitForExistence(timeout: 5))
-        XCTAssertTrue(form.exists && audit.isSelected)
+        XCTAssertTrue(form.exists && create.isEnabled)
+        XCTAssertEqual(name.value as? String, "Deploy preview environment twice")
         keep(app, "3-refused")
 
         new.tap()

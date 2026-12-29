@@ -27,6 +27,7 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 - A session you are looking at on iPhone or iPad no longer sends a notification to your other devices.
 - On the computer, the number of sessions that wait for you stands in the middle of its disc on Topics.
+- While you choose the main session of a new topic, the sessions in the list no longer change places as they go on working.
 
 ## [0.1.22] - 2026-12-29
 

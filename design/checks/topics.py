@@ -252,6 +252,10 @@ async def making(browser, base):
         assert await create.is_disabled(), "a session has to be picked"
         picks = await pg.evaluate("[...document.querySelectorAll('[data-pick]')].map((e) => e.dataset.pick)")
         assert "s03" in picks and not {"s01", "m01", "s02"} & set(picks), picks
+        # The rows stay where they are while the sessions go on.
+        await pg.evaluate(f"{ST}.simulate('{picks[-1]}', 'running')")
+        await still(pg)
+        assert await pg.evaluate("[...document.querySelectorAll('[data-pick]')].map((e) => e.dataset.pick)") == picks, "no row moves"
         # A name that was written stays, whichever session is picked. Emptied, it is the title of the one picked, until changed.
         other = next(p for p in picks if p != "s03")
         title = await pg.evaluate(f"document.querySelector('[data-pick={other}] .flex-1').textContent")

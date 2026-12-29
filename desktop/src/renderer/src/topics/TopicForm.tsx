@@ -103,11 +103,16 @@ function Form({ from, made }: { from: string | undefined; made: RefObject<boolea
   );
 }
 
-/** The open conversations in no topic, the last active first; the field narrows them by title. */
+/**
+ * The open conversations in no topic, the last active first; the field narrows them by title. None moves while they go
+ * on working, so that a click meets the row it was meant for; those started since follow at the end.
+ */
 function Existing({ snap, picked, onPick }: { snap: Snapshot; picked: string | undefined; onPick: (id: string) => void }) {
   const t = useT();
   const [query, setQuery] = useState("");
-  const all = useMemo(() => snap.sessions.filter((s) => canMakeTopic(snap, s)).sort((a, b) => b.since.localeCompare(a.since)), [snap]);
+  const [places] = useState(() => new Map([...snap.sessions].sort((a, b) => b.since.localeCompare(a.since)).map((s, i) => [s.id, i])));
+  const place = (s: Session) => places.get(s.id) ?? places.size;
+  const all = snap.sessions.filter((s) => canMakeTopic(snap, s)).sort((a, b) => place(a) - place(b));
   const found = all.filter((s) => sessionTitle(s, t).toLowerCase().includes(query.trim().toLowerCase()));
   return (
     <>
