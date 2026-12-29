@@ -1,0 +1,108 @@
+import AgentBridgeKit
+import Foundation
+import Testing
+
+@testable import CoveKit
+
+/// Ticking off, putting off and taking back: which marks go out, and what the page shows meanwhile.
+@Suite("Inbox marks", .timeLimit(.minutes(1)))
+@MainActor
+struct InboxModelTests {
+    private func entry(
+        _ id: String, _ kind: InboxEntry.Kind = .error, state: InboxEntry.State = .open, version: Int = 1,
+        session: String? = nil, waits: Bool = false
+    ) -> InboxEntry {
+        InboxEntry(
+            id: id, kind: kind, state: state, version: version, session: session, request: id, occurrence: "o",
+            waits: waits, title: id, at: "2026-12-07T01:00:00.000Z", seen: false)
+    }
+
+    private func harness(_ entries: [InboxEntry]) async throws -> (h: MenuHarness, inbox: InboxModel) {
+        let h = try await MenuHarness.connected()
+        var hello = h.server.fixture.hello
+        hello.modules = [.inbox]
+        h.domain.apply(.connected(hello))
+        h.domain.replaceInbox(entries, cursor: nil)
+        return (h, h.coordinator.inbox)
+    }
+
+    private func sent(_ method: String, _ h: MenuHarness) async -> [JSONValue] { await h.server.calls[method] ?? [] }
+
+    private func rows(_ inbox: InboxModel) -> [String] {
+        inbox.page.groups.flatMap(\.rows).map { $0.moved ? "(\($0.id.entryID))" : $0.id.entryID }
+    }
+
+    private func item(_ id: String, _ h: MenuHarness) throws -> InboxItem {
+        try #require(h.coordinator.appStore.inboxItems.first { $0.id.entryID == id })
+    }
+
+    /// The marks sent so far have their answers.
+    private func answered(_ inbox: InboxModel) async {
+        for mark in inbox.sent.values { _ = await mark.value }
+    }
+
+    @Test func aRowThatIsTickedOffStaysToBeTakenBack() async throws {
+        let (h, inbox) = try await harness([entry("a"), entry("b")])
+        try await h.server.reply(
+            CoveOps.inboxDone.name, with: InboxDoneResult(entry: entry("a", state: .done, version: 2)))
+        try await h.server.reply(CoveOps.inboxRestore.name, with: InboxDoneResult(entry: entry("a", version: 3)))
+        inbox.move(try item("a", h), to: .done)
+        #expect(rows(inbox) == ["b", "(a)"] && inbox.mark.todo == 1, "At once, before the hub answers")
+        // The hub no longer lists it; it can still be taken back, with the version it has by now.
+        h.domain.replaceInbox([entry("b")], cursor: nil)
+        #expect(rows(inbox) == ["b", "(a)"])
+        inbox.undo(ScopedEntryID(domainID: h.domain.id, entryID: "a"))
+        #expect(rows(inbox) == ["b", "a"] && inbox.mark.todo == 2)
+        await answered(inbox)
+        #expect(await sent(CoveOps.inboxDone.name, h).map { $0["version"]?.intValue } == [1])
+        #expect(await sent(CoveOps.inboxRestore.name, h).map { $0["version"]?.intValue } == [2])
+    }
+
+    @Test func leftAloneItGoesByItself() async throws {
+        let (h, inbox) = try await harness([entry("a")])
+        inbox.undoTime = .milliseconds(50)
+        try await h.server.reply(
+            CoveOps.inboxLater.name, with: InboxDoneResult(entry: entry("a", state: .later, version: 2)))
+        inbox.move(try item("a", h), to: .later)
+        #expect(rows(inbox) == ["(a)"])
+        h.domain.replaceInbox([entry("a", state: .later, version: 2)], cursor: nil)
+        await inbox.timer?.value
+        #expect(inbox.moves.isEmpty && rows(inbox).isEmpty)
+        inbox.tab = .later
+        #expect(rows(inbox) == ["a"])
+    }
+
+    @Test func oneThatChangedMeanwhileIsNotTickedOff() async throws {
+        let (h, inbox) = try await harness([entry("a")])
+        await h.server.reject(CoveOps.inboxDone.name, name: "conflict")
+        inbox.move(try item("a", h), to: .done)
+        await answered(inbox)
+        #expect(inbox.moves.isEmpty && inbox.failure == nil && rows(inbox) == ["a"], "The row shows what is new")
+        await h.server.reject(CoveOps.inboxDone.name, name: "internal")
+        inbox.move(try item("a", h), to: .done)
+        await answered(inbox)
+        #expect(inbox.failure != nil && rows(inbox) == ["a"])
+    }
+
+    /// Opened, an entry is looked at, however recent the session's own activity is.
+    @Test func openingOneOnlyLooksAtIt() async throws {
+        let (h, inbox) = try await harness([])
+        h.domain.replaceInbox([entry("a", .pending, session: h.row.summary.id, waits: true)], cursor: nil)
+        await inbox.open(try item("a", h))?.value
+        #expect(
+            await sent(CoveOps.sessionMarkSeen.name, h).contains { $0["session"]?.stringValue == h.row.summary.id })
+        #expect(rows(inbox) == ["a"])
+        #expect(await sent(CoveOps.inboxDone.name, h).isEmpty)
+    }
+
+    /// With an inbox the tabs of the topics and the sessions say nothing; the inbox counts for them.
+    @Test func theInboxSaysWhatWaits() async throws {
+        let (h, _) = try await harness([entry("a")])
+        let store = h.coordinator.appStore
+        #expect(store.hasInbox && store.calls == (0, 0))
+        var hello = h.server.fixture.hello
+        hello.modules = []
+        h.domain.apply(.connected(hello))
+        #expect(!store.hasInbox)
+    }
+}

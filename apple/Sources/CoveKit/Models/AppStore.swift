@@ -109,9 +109,11 @@ public final class AppStore {
         }
     }
 
-    /// How many sessions wait for the user or failed, in every domain: in topics, and in none.
+    /// How many sessions wait for the user or failed in the domains whose hub has no inbox to say so: in topics, and in
+    /// none.
     public var calls: (topics: Int, sessions: Int) {
-        let calling = domains.flatMap(\.sessionListEntries).filter {
+        let untold = domains.filter { !$0.hasModule(.inbox) }
+        let calling = untold.flatMap(\.sessionListEntries).filter {
             $0.archivedAt == nil && $0.hasChat && ($0.dotState == .waiting || $0.dotState == .error)
         }
         let inside = calling.count { $0.topic.flatMap(topic) != nil }

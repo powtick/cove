@@ -44,6 +44,7 @@ public final class AppCoordinator {
     public var deviceResourcesLive: Bool { !liveResourceDomainIDs.isEmpty }
     public var lastActionError: String?
     public var topicFailure: SessionFailure?
+    public let inbox = InboxModel()
     public let presence = PresenceReporter()
     /// What could not be done to an automation, or to all of a domain's, by its key.
     var automationFailures: [String: SessionFailure] = [:]
@@ -95,6 +96,7 @@ public final class AppCoordinator {
         self.clientVersion = clientVersion
         self.localDeviceLabel = localDeviceLabel
         self.clientInfo = Self.makeClientInfo(version: clientVersion, deviceName: localDeviceLabel)
+        inbox.coordinator = self
         presence.coordinator = self
     }
 
@@ -453,7 +455,7 @@ public final class AppCoordinator {
         // topics are new on the connection that says so.
         let topics = [
             CoveTopic.domain, .devices, .worktrees, .sessions, .services, .tasks, .plugins, .sessionTopics,
-            .deviceResources,
+            .inbox, .deviceResources,
         ]
         .filter { $0.module.map(runtime.model.hasModule) ?? true }
         let known = bootstrappedTopics[domainID] ?? []

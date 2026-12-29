@@ -64,6 +64,14 @@ public enum AutomationText {
         }
     }
 
+    /// The same of something that happened: today only the time.
+    public static func past(_ date: Date, now: Date, in zone: TimeZone = .current) -> String {
+        let calendar = Calendar.gregorian(in: zone)
+        guard calendar.isDate(date, inSameDayAs: now) else { return near(date, now: now, in: zone) }
+        let parts = calendar.dateComponents([.hour, .minute], from: date)
+        return ClockTime(hour: parts.hour ?? 0, minute: parts.minute ?? 0).text
+    }
+
     /// What a run came to, in one sentence. `waiting`: its session needs an answer.
     public static func outcome(_ run: TaskRun, waiting: Bool = false) -> String {
         switch run.state {

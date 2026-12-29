@@ -1,0 +1,171 @@
+import XCTest
+
+/// The inbox (design/inbox.md §5): its tab, its rows by what they came from, and the swipes.
+@MainActor
+final class InboxUITests: XCTestCase {
+    override func setUp() {
+        super.setUp()
+        continueAfterFailure = false
+    }
+
+    private func launch(_ extra: [String] = []) -> XCUIApplication {
+        // Upright the sidebar is folded away.
+        if wide { XCUIDevice.shared.orientation = .landscapeLeft }
+        let app = XCUIApplication()
+        app.launchArguments =
+            [
+                "-cove-ui-fixture", "-cove-ui-topics", "-cove-ui-inbox", "-ApplePersistenceIgnoreState", "YES",
+                "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+            ] + extra
+        app.launch()
+        return app
+    }
+
+    private func keep(_ name: String) {
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
+    private var wide: Bool { UIDevice.current.userInterfaceIdiom == .pad }
+
+    private func row(_ start: String, in app: XCUIApplication) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "identifier == 'inbox-row' AND label BEGINSWITH %@", start)).firstMatch
+    }
+
+    /// Opens the page, from the tab or from the sidebar's side.
+    private func open(_ app: XCUIApplication) {
+        if wide {
+            let side = app.segmentedControls["home-sides"].buttons.element(boundBy: 2)
+            XCTAssertTrue(side.waitForExistence(timeout: 10))
+            XCTAssertEqual(side.label, "Inbox 6")
+            side.tap()
+        } else {
+            let tab = app.tabBars.buttons["Inbox"]
+            XCTAssertTrue(tab.waitForExistence(timeout: 10))
+            tab.tap()
+        }
+    }
+
+    private func expect(_ todo: Int, in app: XCUIApplication, line: UInt = #line) {
+        XCTAssertEqual(side(app, 0).label, wide ? "Needs Action" : "Needs Action \(todo)", line: line)
+    }
+
+    private func side(_ app: XCUIApplication, _ index: Int) -> XCUIElement {
+        app.segmentedControls["inbox-tabs"].buttons.element(boundBy: index)
+    }
+
+    /// Far enough to show the row's actions, not so far that the first is done.
+    private func swipe(_ row: XCUIElement) {
+        let start = row.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5))
+        start.press(
+            forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: -140, dy: 0)), withVelocity: .slow,
+            thenHoldForDuration: 0.1)
+    }
+
+    /// The number is on the inbox alone; the rows stand by what they came from, a topic's behind its line.
+    func testThePage() {
+        let app = launch()
+        if !wide {
+            let tab = app.tabBars.buttons["Inbox"]
+            XCTAssertTrue(tab.waitForExistence(timeout: 10))
+            XCTAssertEqual(app.tabBars.buttons.count, 4)
+            XCTAssertEqual(tab.value as? String, "6 items")
+            XCTAssertNotEqual(app.tabBars.buttons["Topics"].value as? String, "3 items")
+        }
+        open(app)
+        XCTAssertTrue(row("Approval requested: git push", in: app).waitForExistence(timeout: 5))
+        // A sidebar has no room for the numbers.
+        let names = wide ? ["Needs Action", "Unread", "Later"] : ["Needs Action 6", "Unread 3", "Later 1"]
+        XCTAssertEqual([0, 1, 2].map { side(app, $0).label }, names)
+        XCTAssertTrue(row("Keep the old name?", in: app).exists, "Every domain's are here")
+        keep("1-inbox")
+        let topic = app.buttons["inbox-topic"].firstMatch
+        XCTAssertEqual(topic.label, "Billing export")
+        XCTAssertFalse(row("14 tests failed", in: app).exists)
+        topic.tap()
+        XCTAssertTrue(row("14 tests failed", in: app).waitForExistence(timeout: 5))
+        XCTAssertTrue(row("Plan approval requested: Plugin interface v0", in: app).exists)
+        keep("2-topic")
+
+        // One type alone.
+        app.buttons["inbox-type"].firstMatch.tap()
+        let automations = app.buttons["Automations 1"].firstMatch
+        XCTAssertTrue(automations.waitForExistence(timeout: 5))
+        automations.tap()
+        XCTAssertTrue(row("Keep the old name?", in: app).waitForNonExistence(timeout: 5))
+        XCTAssertTrue(row("Device offline", in: app).exists)
+        expect(1, in: app)
+        side(app, 2).tap()
+        XCTAssertTrue(app.staticTexts["Nothing put off in Automations"].waitForExistence(timeout: 5))
+        keep("3-type")
+    }
+
+    /// Swiped away, a row stays for a moment to be taken back, then goes by itself. One an agent waits for has no Done.
+    func testSwipes() {
+        let app = launch()
+        open(app)
+        let asked = row("Accept the old signature", in: app)
+        XCTAssertTrue(asked.waitForExistence(timeout: 5))
+        swipe(asked)
+        let done = app.buttons["Done"].firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Later"].exists)
+        keep("4-swiped")
+        done.tap()
+        let undo = app.buttons["Undo"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: 5))
+        keep("5-moved")
+        expect(5, in: app)
+        undo.tap()
+        XCTAssertTrue(asked.waitForExistence(timeout: 5))
+        expect(6, in: app)
+
+        swipe(asked)
+        XCTAssertTrue(app.buttons["Later"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["Later"].firstMatch.tap()
+        XCTAssertTrue(undo.waitForExistence(timeout: 5))
+        XCTAssertTrue(undo.waitForNonExistence(timeout: 10), "It goes by itself")
+        XCTAssertFalse(asked.exists)
+        side(app, 2).tap()
+        XCTAssertTrue(asked.waitForExistence(timeout: 5))
+        keep("5-later")
+        side(app, 0).tap()
+
+        let push = row("Approval requested: git push", in: app)
+        swipe(push)
+        XCTAssertTrue(app.buttons["Later"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Done"].exists, "Its agent stands still until it is answered")
+    }
+
+    /// A row leads to its session and back to the inbox; a topic's session lies over the main one; a run that got no
+    /// session leads to its automation.
+    func testWhereRowsLead() throws {
+        try XCTSkipIf(wide, "Pages of a narrow window")
+        let app = launch()
+        open(app)
+        row("Approval requested: git push", in: app).tap()
+        let title = app.descendants(matching: .any)["session-title"].firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.tabBars.buttons["Inbox"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.tabBars.buttons["Inbox"].isSelected)
+
+        app.buttons["inbox-topic"].firstMatch.tap()
+        row("14 tests failed", in: app).tap()
+        XCTAssertTrue(app.buttons["topic-tree"].firstMatch.waitForExistence(timeout: 5))
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertFalse(app.tabBars.buttons["Inbox"].waitForExistence(timeout: 2), "The main session is under it")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.tabBars.buttons["Inbox"].waitForExistence(timeout: 5))
+    }
+
+    /// Largest text, dark: nothing is cut off that can't be read elsewhere.
+    func testLargestText() {
+        let app = launch(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        open(app)
+        XCTAssertTrue(row("Approval requested: git push", in: app).waitForExistence(timeout: 5))
+        keep("6-largest")
+    }
+}

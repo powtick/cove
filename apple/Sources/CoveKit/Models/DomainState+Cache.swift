@@ -64,6 +64,14 @@ extension DomainModel {
                 key: key,
                 cache: cache
             )
+        case .inbox(let payload):
+            try await persistListDelta(
+                upserts: payload.upserts,
+                idOf: { $0.id },
+                removes: payload.removes,
+                key: key,
+                cache: cache
+            )
         case .plugins(let payload):
             try await persistListDelta(
                 upserts: payload.upserts,
