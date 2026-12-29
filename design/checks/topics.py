@@ -53,8 +53,9 @@ async def side_by_side(browser, base):
         # A topic says how many of its sessions wait; one with nothing open is folded away.
         rows = await pg.evaluate(ROWS)
         assert rows == [["账单导出", "1"], ["插件系统", "1"], ["长列表性能", "1"]], rows
+        # Theirs and the inbox's on the rail.
         off = await pg.evaluate(CENTER)
-        assert len(off) == 3 and all(abs(d) <= 0.5 for at in off for d in at), f"a number off its disc's middle: {off}"
+        assert len(off) == 4 and all(abs(d) <= 0.5 for at in off for d in at), f"a number off its disc's middle: {off}"
         await pg.get_by_role("button", name="已结束 1").click()
         assert await pg.locator("[data-topic=t-deps]").count() == 1
 
