@@ -259,14 +259,23 @@ public struct ScreenState: Codable, Hashable, Sendable {
         public var empty: Bool?
         /// What is typed.
         public var text: String?
+        /// Only a contiguous slice of the scrolled draft is visible.
+        public var clipped: Bool?
         /// A next prompt the agent suggests, shown in the empty box but not typed (dim text that is
         /// not a placeholder).
         public var suggestion: String?
 
-        public init(ready: Bool, empty: Bool? = nil, text: String? = nil, suggestion: String? = nil) {
+        public init(
+            ready: Bool,
+            empty: Bool? = nil,
+            text: String? = nil,
+            clipped: Bool? = nil,
+            suggestion: String? = nil
+        ) {
             self.ready = ready
             self.empty = empty
             self.text = text
+            self.clipped = clipped
             self.suggestion = suggestion
         }
 
@@ -274,6 +283,7 @@ public struct ScreenState: Codable, Hashable, Sendable {
             case ready
             case empty
             case text
+            case clipped
             case suggestion
         }
 
@@ -282,7 +292,11 @@ public struct ScreenState: Codable, Hashable, Sendable {
             self.ready = try c.decode(Bool.self, forKey: .ready)
             self.empty = try c.decodeIfPresent(Bool.self, forKey: .empty)
             self.text = try c.decodeIfPresent(String.self, forKey: .text)
+            self.clipped = try c.decodeIfPresent(Bool.self, forKey: .clipped)
             self.suggestion = try c.decodeIfPresent(String.self, forKey: .suggestion)
+            if let v = self.clipped {
+                if v != true { throw schemaViolation("clipped must be true", at: c.codingPath + [CodingKeys.clipped]) }
+            }
         }
 
         public func encode(to encoder: any Encoder) throws {
@@ -290,6 +304,7 @@ public struct ScreenState: Codable, Hashable, Sendable {
             try c.encode(self.ready, forKey: .ready)
             try c.encodeIfPresent(self.empty, forKey: .empty)
             try c.encodeIfPresent(self.text, forKey: .text)
+            try c.encodeIfPresent(self.clipped, forKey: .clipped)
             try c.encodeIfPresent(self.suggestion, forKey: .suggestion)
         }
     }

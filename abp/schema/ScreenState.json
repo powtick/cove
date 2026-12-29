@@ -140,6 +140,11 @@
           "description": "What is typed.",
           "type": "string"
         },
+        "clipped": {
+          "description": "Only a contiguous slice of the scrolled draft is visible.",
+          "type": "boolean",
+          "const": true
+        },
         "suggestion": {
           "description": "A next prompt the agent suggests, shown in the empty box but not typed (dim text that is not a placeholder).",
           "type": "string"
