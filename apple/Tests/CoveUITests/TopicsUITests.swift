@@ -260,13 +260,22 @@ final class TopicsUITests: XCTestCase {
         XCTAssertEqual(page.value as? String, "Deploy preview environment twice")
     }
 
-    /// With every conversation in a topic there is nothing to choose: right to the page.
+    /// With every conversation in a topic there is only a new session to choose, and the name to write.
     func testNothingToChoose() {
         let app = launch(["-cove-ui-all-in-topics"])
         XCTAssertTrue(app.buttons["new-topic"].firstMatch.waitForExistence(timeout: 10))
         app.buttons["new-topic"].firstMatch.tap()
-        XCTAssertTrue(app.textFields["topic-name"].firstMatch.waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["topic-new-session"].exists)
+        let name = app.textFields["Topic name"].firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["topic-existing"].firstMatch.isEnabled)
+        XCTAssertFalse(app.buttons["create-topic"].isEnabled)
+        keep(app, "1-sheet")
+        name.tap()
+        name.typeText("Billing")
+        app.buttons["topic-new-session"].firstMatch.tap()
+        let page = app.textFields["topic-name"].firstMatch
+        XCTAssertTrue(page.waitForExistence(timeout: 5))
+        XCTAssertEqual(page.value as? String, "Billing")
     }
 
     private func waitFor(_ condition: @escaping @MainActor () -> Bool) -> Bool {

@@ -85,7 +85,7 @@ extension AppCoordinator {
     }
 
     /// The open conversations in no topic, where there are topics: each can lead one.
-    public var topicCandidates: [SessionListEntry] {
+    var topicCandidates: [SessionListEntry] {
         let domains = appStore.domains.filter { $0.hasModule(.topics) }
         let known = Set(domains.flatMap(\.topicEntries).map(\.id))
         return domains.flatMap(\.sessionListEntries)

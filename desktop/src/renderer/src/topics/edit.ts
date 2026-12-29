@@ -16,14 +16,14 @@ import { useConfirm } from "../ui/Confirm";
 import { dissolveSampleTopic, makeSampleTopic, renameSampleTopic } from "./sample";
 
 interface TopicForm {
-  /** The dialog is open; `from`: on this session, whose topic it makes; else on a list of those that can lead one. */
+  /** The dialog is open; `from`: on this session, whose topic it makes; else to choose between a new one and one that is there. */
   readonly open: boolean;
   readonly from: string | undefined;
 }
 
 export const useTopicForm = create<TopicForm>()(() => ({ open: false, from: undefined }));
 
-export const askExisting = () => useTopicForm.setState({ open: true, from: undefined });
+export const askTopic = () => useTopicForm.setState({ open: true, from: undefined });
 export const askMakeTopic = (session: string) => useTopicForm.setState({ open: true, from: session });
 export function closeTopicForm(): void {
   useTopicForm.setState({ open: false });

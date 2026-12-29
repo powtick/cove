@@ -12,7 +12,7 @@ import { ContextMenu } from "../ui/ContextMenu";
 import { Icon } from "../ui/Icon";
 import { walkRows } from "../ui/rows";
 import { DispatchTree, treeMenu } from "./DispatchTree";
-import { renameTopic } from "./edit";
+import { askTopic, renameTopic } from "./edit";
 import { TopicMark } from "./TopicMark";
 import { TopicMenu } from "./TopicMenu";
 import { Fold, RowActions, RowEnd } from "./TopicRows";
@@ -33,7 +33,7 @@ export function TopicsSidebar({ variant }: { variant: SidebarVariant }) {
   const { going, over, none } = useTopics();
   const page = useStore((s) => s.topicPage);
   const topic = useStore((s) => (page.kind === "topic" || page.kind === "replace" ? topicOf(s.snap, page.id) : undefined));
-  const { openGraph, startTopic } = useStore.getState();
+  const { openGraph } = useStore.getState();
   const [overOpen, setOverOpen] = useState(false);
   const [height, setHeight] = useState<number | null>(null);
   const [menuAt, setMenuAt] = useState<{ topic?: string | undefined; session?: string | undefined }>({});
@@ -56,7 +56,7 @@ export function TopicsSidebar({ variant }: { variant: SidebarVariant }) {
         <h1 className="m-0 flex h-hit min-w-0 flex-1 items-center truncate px-1 text-title text-text">{t("nav.topics")}</h1>
       </SidebarHead>
       <div className="flex shrink-0 flex-col pb-1">
-        <NavRow icon={Plus} label={t("topics.new")} selected={page.kind === "new"} onClick={startTopic} />
+        <NavRow icon={Plus} label={t("topics.new")} selected={page.kind === "new"} onClick={askTopic} />
         {!none && variant !== "page" && <NavRow icon={Waypoints} label={t("topics.graph")} selected={page.kind === "graph"} onClick={openGraph} />}
       </div>
       <ContextMenu

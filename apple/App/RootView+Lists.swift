@@ -19,17 +19,8 @@ extension RootView {
                 replacement = coordinator.replacement(for: topic)
                 openRoute(.replaceMain(topic.id))
             },
-            start: startTopic,
+            start: { topicForm = TopicFormModel(coordinator: coordinator) },
             make: { topicForm = TopicFormModel(coordinator: coordinator, from: $0) })
-    }
-
-    /// With no conversation to make one of there is nothing to choose: right to the page.
-    private func startTopic() {
-        if coordinator.topicCandidates.isEmpty {
-            openNewTopic(named: "")
-        } else {
-            topicForm = TopicFormModel(coordinator: coordinator)
-        }
     }
 
     /// Left with something written, the page is as it was; a name written on the sheet comes along.

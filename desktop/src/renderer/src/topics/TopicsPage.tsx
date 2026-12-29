@@ -13,7 +13,7 @@ import type { TopicPage } from "../state";
 import { useStore } from "../store";
 import { Button } from "../ui/Form";
 import { IconButton } from "../ui/IconButton";
-import { askMakeTopic, canMakeTopic } from "./edit";
+import { askMakeTopic, askTopic, canMakeTopic } from "./edit";
 import { Graph } from "./Graph";
 import { NewTopic } from "./NewTopic";
 import { ToTopic } from "./ToTopic";
@@ -86,7 +86,7 @@ function NoTopic() {
       <TitleBar />
       <div className="m-auto flex w-full max-w-list flex-col items-center gap-3 px-3 pb-bar">
         {none && <p className="m-0 text-base text-text2">{t("topics.none")}</p>}
-        <Button tone="primary" onClick={useStore.getState().startTopic}>
+        <Button tone="primary" onClick={askTopic}>
           {t("topics.new")}
         </Button>
         {none && offers.length > 0 && (

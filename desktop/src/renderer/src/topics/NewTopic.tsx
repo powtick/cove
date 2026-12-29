@@ -1,5 +1,5 @@
 import { TOPIC_NAME_MAX_CHARS } from "@cove/backend/ops";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { TitleBar } from "../detail/Detail";
 import { drafts, moveDraft, newDraftKey } from "../detail/drafts";
 import { NewSessionPage } from "../detail/NewSessionPage";
@@ -10,8 +10,7 @@ import { deviceTarget, type Snapshot } from "../shared";
 import type { NewFrom } from "../state";
 import { useStore } from "../store";
 import { nameFrom } from "../tasks/outcome";
-import { Button } from "../ui/Form";
-import { askExisting, canMakeTopic, nameOfNew, useNewTopic } from "./edit";
+import { nameOfNew, useNewTopic } from "./edit";
 import { useTopicsSnapshot } from "./use-topics";
 
 /** What the new-session page asks of the page that starts a topic. */
@@ -36,7 +35,7 @@ const domainOf = (snap: Snapshot, machine: string | undefined) => snap.machines.
 
 /**
  * Where a topic is started (topics §4): the new-session page, with the topic's name at its top; the first message makes
- * the topic and its main session. A session that is there leads one from “Existing Session…”.
+ * the topic and its main session. The dialog that comes before it (TopicForm.tsx) has the sessions that are there.
  */
 export function NewTopic({ last }: { last: string | null }) {
   const t = useT();
@@ -70,7 +69,7 @@ export function NewTopic({ last }: { last: string | null }) {
   };
   return (
     <main data-pane="" className="flex h-full min-w-0 flex-1 flex-col bg-win">
-      <TitleBar end={making === null && <Existing snap={snap} />}>{making === null ? <Name /> : <span className="min-w-0 flex-1 truncate text-base font-semibold text-text">{making}</span>}</TitleBar>
+      <TitleBar>{making === null ? <Name /> : <span className="min-w-0 flex-1 truncate text-base font-semibold text-text">{making}</span>}</TitleBar>
       <NewSessionPage key={domain} from={at.domain === domain ? at.from : null} domain={domain} starting={starting} />
     </main>
   );
@@ -109,11 +108,4 @@ function Name() {
       />
     </span>
   );
-}
-
-/** While there is a conversation that can lead a topic. */
-function Existing({ snap }: { snap: Snapshot }) {
-  const t = useT();
-  const some = useMemo(() => snap.sessions.some((s) => canMakeTopic(snap, s)), [snap]);
-  return some && <Button onClick={askExisting}>{t("topics.there")}</Button>;
 }

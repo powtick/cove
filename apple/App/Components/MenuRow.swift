@@ -7,12 +7,16 @@ struct MenuRow<Items: View>: View {
     var truncation = Text.TruncationMode.middle
     @ViewBuilder let items: Items
 
+    @Environment(\.isEnabled) private var enabled
+
     var body: some View {
         Menu {
             items
         } label: {
             HStack(spacing: CoveTheme.Space.s1) {
-                Text(verbatim: title).foregroundStyle(CoveTheme.Colors.text).layoutPriority(1)
+                Text(verbatim: title)
+                    .foregroundStyle(enabled ? CoveTheme.Colors.text : CoveTheme.Colors.text3)
+                    .layoutPriority(1)
                 Spacer(minLength: CoveTheme.Space.s1)
                 Text(verbatim: value ?? "")
                     .foregroundStyle(CoveTheme.Colors.text2)

@@ -181,13 +181,32 @@ async def reading(browser, base):
 async def making(browser, base):
     pg = await opened(browser, base, 1280, 800)
     try:
-        # The new-session page itself, the topic's name at its top; the message makes the topic.
+        # First what leads it: a new session goes on to the new-session page, the topic's name at its top; the message makes the topic.
         fresh = pg.get_by_role("button", name="新话题")
         name = pg.locator("main").get_by_label("话题名")
         box = pg.locator("main textarea")
-        await fresh.click()
+        dialog = pg.get_by_role("dialog")
+        field = dialog.get_by_label("话题名")
+
+        async def ask():
+            await fresh.click()
+            await still(pg)
+            assert await dialog.count() == 1 and await field.input_value() == "", "the choice comes first, with nothing in it"
+
+        async def start(called=""):
+            await ask()
+            await field.fill(called)
+            await dialog.get_by_role("button", name="新会话").click()
+            await still(pg)
+            assert await dialog.count() == 0
+            assert await pg.evaluate("document.activeElement.tagName") == "TEXTAREA", "on to the prompt"
+
+        await ask()
+        await shot(pg, "form-new")
+        await pg.keyboard.press("Escape")
         await still(pg)
-        assert await pg.evaluate("document.activeElement.tagName") == "TEXTAREA"
+        assert await dialog.count() == 0 and await fresh.get_attribute("aria-current") is None, "Esc leaves the page as it was"
+        await start()
         assert await fresh.get_attribute("aria-current") == "page", "the row of the page on screen"
         assert await name.get_attribute("placeholder") == "话题名"
         assert await pg.locator("main").get_by_role("button", name="发送").is_disabled(), "a topic starts with a message"
@@ -201,8 +220,7 @@ async def making(browser, base):
         place = await pg.locator("main [data-target-row]").inner_text()
         await pg.click("[data-topic=t-lists] button")
         await still(pg)
-        await fresh.click()
-        await still(pg)
+        await start()
         assert [await box.input_value(), await pg.locator("main [data-target-row]").inner_text()] == ["给导出加上进度条，先写测试", place]
         # A device of another domain: the page goes there with what was written.
         await pg.locator("main").get_by_label("设备").click()
@@ -218,8 +236,7 @@ async def making(browser, base):
         await name.fill("导出进度")
         await pg.click("[data-topic=t-plugins] button")
         await still(pg)
-        await fresh.click()
-        await still(pg)
+        await start()
         assert [await name.input_value(), await box.input_value()] == ["导出进度", "给导出加上进度条，先写测试"]
         assert "Mac Studio" in await pg.locator("main [data-target-row]").inner_text()
         await name.press("Enter")
@@ -233,8 +250,7 @@ async def making(browser, base):
         assert await box.input_value() == "" and "给导出加上进度条" in await pg.locator("main").inner_text()
 
         # Without a name it takes the first words, and nothing is left of the topic before.
-        await fresh.click()
-        await still(pg)
+        await start()
         assert [await name.input_value(), await box.input_value()] == ["", ""]
         await box.fill("整理发布说明；分成三段")
         await box.press("Enter")
@@ -243,14 +259,10 @@ async def making(browser, base):
 
         # One that is there comes with all it sent out; those of another topic are not offered.
         create = pg.get_by_role("button", name="创建话题")
-        await fresh.click()
-        await name.fill("签名")
-        await pg.locator("main").get_by_role("button", name="已有会话…").click()
-        await still(pg)
-        field = pg.get_by_role("dialog").get_by_label("话题名")
-        assert await field.input_value() == "签名", "the name written on the page comes along"
+        await ask()
+        await field.fill("签名")
         assert await create.is_disabled(), "a session has to be picked"
-        main = pg.get_by_role("dialog").get_by_role("button", name="主会话")
+        main = dialog.get_by_role("button", name="已有会话")
         rows = "[...document.querySelectorAll('[role=menuitem]')].map((e) => e.innerText.split('\\n').map((x) => x.trim()).filter(Boolean))"
 
         async def offered():
@@ -262,7 +274,7 @@ async def making(browser, base):
             await offered()
             await pg.get_by_role("menuitem", name=title).click()
             await still(pg)
-            assert await main.inner_text() == title, "the row says which"
+            assert (await main.inner_text()).split("\n") == ["已有会话", title], "the row says which"
 
         there = await offered()
         titles = [row[0] for row in there]
@@ -285,7 +297,17 @@ async def making(browser, base):
             await (field.fill(written) if picked is None else pick(picked))
             named.append(await field.input_value())
         assert named == ["签名", "", other, webhook, "改", "改"], named
-        await field.fill("")
+        # On to a new session after all: a name that was written comes along, the title of one that was picked does not.
+        await dialog.get_by_role("button", name="新会话").click()
+        await still(pg)
+        assert await name.input_value() == "改"
+        await name.fill("")
+        await ask()
+        await pick(webhook)
+        await dialog.get_by_role("button", name="新会话").click()
+        await still(pg)
+        assert await name.input_value() == ""
+        await ask()
         await pick(webhook)
         await shot(pg, "form-there")
         await field.fill("")
@@ -313,6 +335,22 @@ async def making(browser, base):
         await pg.click("main [aria-label=会话菜单]")
         await menu(pg, "打开话题「新手指南第二章」")
         assert [p[0] for p in await pg.evaluate(PANES)] == ["s12", "s14"]
+        assert not pg.errors, pg.errors
+    finally:
+        await pg.context.close()
+
+    # With no conversation to choose there is still the name to write.
+    pg = await open_desktop(browser, base, "data=empty&module=topics")
+    try:
+        await pg.locator("main").get_by_role("button", name="新话题").click()
+        await still(pg)
+        dialog = pg.get_by_role("dialog")
+        assert await dialog.get_by_role("button", name="已有会话").is_disabled()
+        await shot(pg, "form-none-there")
+        await dialog.get_by_label("话题名").fill("账单")
+        await dialog.get_by_role("button", name="新会话").click()
+        await still(pg)
+        assert await dialog.count() == 0 and await pg.locator("main").get_by_label("话题名").input_value() == "账单"
         assert not pg.errors, pg.errors
     finally:
         await pg.context.close()
@@ -388,6 +426,11 @@ async def changing(browser, base):
         assert "还没有话题" in await pg.locator("main").inner_text() and 0 < len(offers) <= 5, offers
         assert await pg.get_by_role("button", name="关系图谱").count() == 0
         await shot(pg, "none")
+        await pg.locator("main").get_by_role("button", name="新话题").click()
+        await still(pg)
+        assert await pg.get_by_role("dialog", name="新话题").count() == 1, "the same choice as from the sidebar"
+        await pg.keyboard.press("Escape")
+        await still(pg)
         await pg.locator("main [data-offer]").first.click()
         await still(pg)
         assert await pg.get_by_role("dialog", name="设为话题").count() == 1
@@ -458,7 +501,7 @@ async def graph(browser, base):
 CASES = {
     "D250": ("a topic's list, its dispatch tree and two sessions side by side: files stay in their pane, the drawer stays with its topic, Back and Esc close it", side_by_side),
     "D251": ("two sessions share the window from 1116 on, below that the sidebar gives way, and where two do not fit the drawer covers the main one", widths),
-    "D252": ("a topic starts on the new-session page, on any domain's device, named by hand or by its first words; or is made of a session that is there, chosen from a menu or on its own", making),
+    "D252": ("New Topic asks what leads it: a new session, on any domain's device, named by hand or by its first words; or one that is there, chosen from a menu or on its own", making),
     "D253": ("renaming, replacing or losing the main session, dissolving with and without its sessions, and the page with no topics", changing),
     "D254": ("the relation graph shows every topic, lights one state, drags with what hangs on it, and opens a session next to it", graph),
     "D255": ("a finished session opens in the drawer at the start of its final answer once, then where it was left", reading),
