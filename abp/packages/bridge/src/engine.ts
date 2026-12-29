@@ -101,7 +101,6 @@ import {
   type PendingInput,
   PROTOCOL_VERSION,
   parseJson,
-  QUEUE_PAUSE_REASONS,
   type QueueParams,
   type RawChannel,
   type RawData,
@@ -1247,7 +1246,8 @@ export class BridgeEngine {
     const { withheld: _withheld, ...opened } = s.opened;
     const session = { ...opened, created_at: created, last_activity_at: created };
     if (saved.origin) session.origin = saved.origin;
-    if (!saved.incomplete && saved.queue_paused && QUEUE_PAUSE_REASONS.some((reason) => reason === saved.queue_paused?.reason)) session.queue_paused = saved.queue_paused;
+    // Whatever the reason, also one only an earlier version gave: messages held for a person are not sent by an upgrade.
+    if (!saved.incomplete && saved.queue_paused) session.queue_paused = saved.queue_paused;
     const run = this.#restoreRun(s, saved);
     if (run) {
       if (session.run) session.run = { ...session.run, started_at: run.started_at };
