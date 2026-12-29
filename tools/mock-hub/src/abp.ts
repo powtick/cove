@@ -744,8 +744,6 @@ function dispatchAbp(state: MockState, listeners: HubListeners, conn: Connection
     }
 
     case "input/cancel":
-    case "input/move":
-    case "input/update":
     case "input/send_now":
     case "input/resume": {
       const rec = sessionOf(state, String(params.session));
@@ -758,7 +756,7 @@ function dispatchAbp(state: MockState, listeners: HubListeners, conn: Connection
         const pending = rec.inputs.find((i) => i.id === params.input_id);
         if (!pending) throw new MockError("unknown_input", "no such input");
         if (pending.state !== "queued" && !(method === "input/cancel" && pending.state === "unknown")) throw new MockError("input_not_editable", "input is no longer queued");
-        editQueued(state, listeners, rec, method, pending, params, actorOf(conn));
+        editQueued(state, listeners, rec, method, pending, actorOf(conn));
       }
       broadcastSession(state, listeners, rec);
       return {};
@@ -1009,18 +1007,9 @@ function drainQueue(state: MockState, listeners: HubListeners, rec: MockSessionR
   });
 }
 
-function editQueued(state: MockState, listeners: HubListeners, rec: MockSessionRecord, method: string, input: PendingInput, p: Record<string, unknown>, actor: CoveActor): void {
+function editQueued(state: MockState, listeners: HubListeners, rec: MockSessionRecord, method: string, input: PendingInput, actor: CoveActor): void {
   const others = queued(rec).filter((i) => i.id !== input.id);
-  if (method === "input/update") {
-    if (input.rev !== p.expected_rev) throw new MockError("stale_request", "input changed", { current: toJson(input) });
-    updateInput(state, listeners, rec, input, { parts: METHODS["input/update"].params.parse(p).parts });
-    return;
-  }
-  if (method === "input/move") {
-    const at = p.before === undefined ? others.length : others.findIndex((i) => i.id === p.before);
-    if (at < 0) throw new MockError("unknown_input", "invalid queue destination");
-    others.splice(at, 0, input);
-  } else if (method === "input/send_now") {
+  if (method === "input/send_now") {
     if (rec.status?.input_draft) throw new MockError("not_idle", "terminal holds a draft", { current: toJson(rec.session.state) });
     deliverInput(state, listeners, rec, input, actor);
   } else {

@@ -316,8 +316,6 @@ What ABP gives is a classification: every method a client may call has exactly o
 | `session/agent_message` | `prompt` |
 | `input/cancel` | `prompt` |
 | `input/resume` | `prompt` |
-| `input/update` | `prompt` |
-| `input/move` | `prompt` |
 | `input/send_now` | `prompt` |
 | `interaction/respond` | `answer` |
 | `interaction/approve_edited` | `answer` |

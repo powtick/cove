@@ -32,8 +32,6 @@
     "session/background_stop": "interrupt",
     "input/cancel": "prompt",
     "input/resume": "prompt",
-    "input/update": "prompt",
-    "input/move": "prompt",
     "input/send_now": "prompt",
     "session/rewind": "configure",
     "session/fork": "lifecycle",

@@ -9,6 +9,10 @@
     },
     "input_id": {
       "type": "string"
+    },
+    "all": {
+      "description": "Allow the native edit key to withdraw the whole queue.",
+      "type": "boolean"
     }
   },
   "required": [

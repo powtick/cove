@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "QueueParams.json",
+  "type": "object",
+  "properties": {
+    "recall": {
+      "description": "Native queue edit and promotion scope. Absent for a bridge-only queue.",
+      "type": "string",
+      "enum": [
+        "last",
+        "all"
+      ]
+    },
+    "joins": {
+      "description": "When a queued prompt is read.",
+      "type": "string",
+      "enum": [
+        "next_turn",
+        "tool_boundary"
+      ]
+    },
+    "interrupt": {
+      "description": "Where native queued prompts go on interrupt.",
+      "type": "string",
+      "enum": [
+        "send",
+        "return"
+      ]
+    }
+  },
+  "description": "Parameters of `session.queue@1`."
+}

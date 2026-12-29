@@ -1,6 +1,6 @@
 # Input
 
-Clients drive a session by sending input: prompts that start a turn, steering that joins the running turn, slash commands, agent actions, rewinds and forks, interrupts and setting changes. The bridge accepts an input, stores it, types it into the agent when the agent is free, and tracks it until the agent's own records show it arrived. Every accepted input has an id the client chose; it is both the idempotency key and the handle of a `PendingInput` that every client sees. The bridge holds its own queue, so inputs sent while the agent works wait in an order all clients share. This document covers `session/prompt`, pending inputs, delivery and idempotency, the queue, steering, interrupts and idempotency keys, rewind, edit and resend and fork, settings, slash commands and agent actions.
+Clients drive a session by sending input: prompts that start a turn, steering that joins the running turn, slash commands, agent actions, rewinds and forks, interrupts and setting changes. The bridge accepts an input, stores it, types it when the composer is available, and tracks it until the agent's own records show it arrived. Every accepted input has an id the client chose; it is both the idempotency key and the handle of a `PendingInput` that every client sees. The bridge mirrors the native queue and holds inputs while the terminal cannot take them. This document covers `session/prompt`, pending inputs, delivery and idempotency, the queue, steering, interrupts and idempotency keys, rewind, edit and resend and fork, settings, slash commands and agent actions.
 
 Related: [wire.md](wire.md) · [sessions.md](sessions.md) · [timeline.md](timeline.md) · [sync.md](sync.md) · [interactions.md](interactions.md) · [terminal.md](terminal.md) · [capability cards](../capabilities/) · [scope](../scope.md)
 
@@ -26,9 +26,9 @@ The parameters of every method are in `packages/protocol/src/methods.ts`.
 | --- | --- | --- |
 | `session/prompt` | [`session.prompt@1`](../capabilities/session.prompt@1.yaml); `file` parts need [`input.mentions@1`](../capabilities/input.mentions@1.yaml), `image` and `attachment` parts need [`input.attachments@1`](../capabilities/input.attachments@1.yaml) | `InputReceipt` |
 | `session/steer` | [`session.steering@1`](../capabilities/session.steering@1.yaml) | `InputReceipt` |
-| `input/cancel`, `input/resume` | [`session.queue@1`](../capabilities/session.queue@1.yaml) | `{}` |
-| `input/update`, `input/move`, `input/send_now` | [`session.queue_edit@1`](../capabilities/session.queue_edit@1.yaml) | `{}` |
-| `session/interrupt` | [`session.interrupt@1`](../capabilities/session.interrupt@1.yaml) | `{}` |
+| `input/cancel`, `input/resume` | [`session.queue@1`](../capabilities/session.queue@1.yaml) | `{ returned? }`, `{}` |
+| `input/send_now` | [`session.queue_edit@1`](../capabilities/session.queue_edit@1.yaml) | `{}` |
+| `session/interrupt` | [`session.interrupt@1`](../capabilities/session.interrupt@1.yaml) | `{ returned? }` |
 | `session/agent_message` | [`session.agent_message@1`](../capabilities/session.agent_message@1.yaml) | `{ state }` |
 | `session/background_stop` | [`session.background_stop@1`](../capabilities/session.background_stop@1.yaml) | `{}` |
 | `session/rewind` | [`session.rewind@1`](../capabilities/session.rewind@1.yaml) | `RewindPreview`, or `{ input? }` |
@@ -45,7 +45,7 @@ Every change to a pending input reaches every subscriber as an `input_updated` e
 
 - `input_id`: chosen by the client, unique within the session. It is also the input's idempotency key.
 - `parts`: at least one `InputPart`. A part of a type the bridge does not know makes the request `invalid_params`: an input is something to carry out, so it is not read leniently.
-- `when_busy`: what to do while the agent is busy. `queue` hands the input to the bridge's queue (needs `session.queue@1`); `reject` refuses it. The default is `queue` when the session offers `session.queue@1`, else `reject`.
+- `when_busy`: what to do while the agent is busy. `steer` uses the immediate key when working and ordinary submission when idle. If steering is blocked, the receipt includes `now_refused` and the input waits safely. `queue` queues the input (needs `session.queue@1`); `reject` refuses it. The default is `queue` when the session offers `session.queue@1`, else `reject`.
 - `expected_run`: act only while `Session.run.id` is this value, so the input never lands in a process that replaced the one the client saw. Otherwise `stale_request`.
 - `ext`: carried verbatim with the input ([overview.md](../overview.md#ext-stored-verbatim)). Who sent it, through which channel and for which task go here.
 
@@ -75,7 +75,7 @@ Rules:
 }
 ```
 
-The agent is working, so the input waits in the bridge's queue:
+The agent is working, so the input enters the queue:
 
 ```json
 {
@@ -121,15 +121,15 @@ A `PendingInput` exists from the moment the bridge accepts an input until it is 
 - `rev`: from 1, one up per change. A client keeps the copy with the higher `rev`.
 - `kind`: `prompt` (a new turn; slash commands and agent actions that type into the agent are `prompt` too) or `steer` (into the running turn). Open enum; the fallback is `prompt`.
 - `parts`: what is typed. A slash command is the text `/name args`.
-- `position`: the place in the bridge's queue, from 1. Only while `queued`.
+- `position`: the place in the queue, from 1. Only while `queued`.
 - `item`: the `user_message` the input became, once delivered.
 - `retryable: true` keeps a failed prompt pending so a client can explicitly retry it at the head of the queue.
 - `error`: for `failed` and `unknown`, why (`name` and `message`).
-- `ext`: the `ext` of the request that sent it, verbatim. `input/update` keeps it.
+- `ext`: the `ext` of the request that sent it, verbatim.
 
 | State | Meaning | Over |
 | --- | --- | --- |
-| `queued` | Held by the bridge until the agent is free. | no |
+| `queued` | Owned by the agent (`native: true`) or waiting for a safe write. | no |
 | `sending` | Being typed, or typed and waiting for the agent's record. | no |
 | `delivered` | The agent's record shows the input. | yes |
 | `failed` | Nothing reached the terminal. | unless `retryable` |
@@ -155,8 +155,7 @@ The enum is open; the fallback is `unknown`. A user sees four outcomes: in progr
 
 **Matching an input id.** The decoder keeps candidates in terminal write order. The first step carrying `text` registers the input once, with its id and `ext`. A queued plan, a failure before typing and subsequent keystrokes register nothing. An interaction answer sent as a separate message takes its place when the bridge records `answered` with `text`.
 
-- Each user message consumes exactly the oldest candidate. Equal texts after adapter normalization confirm it. A mismatch leaves that message unattributed to a client and consumes only that candidate. The decoder never searches later writes for a better match. Identical texts therefore confirm separate writes in order.
-- An overlapping write keeps earlier candidates that are still being sent. A local keystroke (`local_input`) clears all candidates. Cancelling an uncertain input removes it. The first new write after an input became `unknown` ends its chance of late confirmation.
+- A user message confirms one matching write. A steer may overtake a queued prompt. Preserve other native candidates on mismatch and local typing. When the agent joins consecutive prompts, attribute each constituent message separately, with its own id and extension.
 - A new candidate initially expires 60 000 ms after its first text record, or after the recorded `delivery_timeout_ms` if longer. Acceptance suspends this limit. A delivery record marking the input `unknown` starts a separate window for late confirmation. The decoder uses raw `observed_at` times even on replay. A write without a timestamp has no initial age limit.
 
 **Actions.** An action has the same place in the queue and the same lifetime. At the head it accepts the next user message regardless of text. The adapter chooses its keys or command, so the bridge knows only its label.
@@ -166,7 +165,7 @@ The enum is open; the fallback is `unknown`. A user sees four outcomes: in progr
 **Delivery deadlines.** The bridge uses its own clock for both waits.
 
 - Without a match or evidence of acceptance by `delivery_timeout_ms` (default 15 000) after typing, the input becomes `unknown` with error name `timed_out` and pauses the queue.
-- The first `taken` from the decoder suspends the candidate's age limit and replaces the ordinary deadline. The input stays `sending` for up to 10 minutes from that acknowledgement, or `delivery_timeout_ms` if longer. Repeated acknowledgements do not extend the wait.
+- A native queue acknowledgement suspends both deadlines until the agent releases the row. Otherwise the first `taken` from the decoder suspends the candidate's age limit and replaces the ordinary deadline. The input stays `sending` for up to 10 minutes from that acknowledgement, or `delivery_timeout_ms` if longer. Repeated acknowledgements do not extend the wait.
 - If the decoder reports `unmatched` (local typing or a different user message consumed the candidate), the bridge immediately marks the taken input `unknown` with error name `taken_unmatched`. It does the same at the first tick at or past the deadline if the input is still `sending`. This outcome leaves the queue free to advance when the agent is ready and preserves any other hold.
 
 **Late confirmation.** For a candidate still in the ledger, the first `delivery` record with `action: "unknown"` starts a fresh window of 10 minutes or the write's recorded `delivery_timeout_ms` if longer. The ledger applies this transition before checking expiry on that record. A matching user message observed before the new deadline changes the input to `delivered`, clears its own queue hold and lets the next prompt go when the agent is free. At or after the deadline the message cannot confirm that input. Expiry alone leaves the hold in place.
@@ -183,41 +182,24 @@ The bridge journals uncertainty and cancellation for replay. A delivery record c
 
 **Restart and exit**:
 
-- After a bridge restart, every `sending` input becomes `unknown` (error name `restarted`): whether it was typed cannot be known. An input error holding the queue takes precedence over a restart or an exit. Otherwise `queued` inputs are kept and the queue is paused: `restarted` when the agent's terminal is still alive, `exited` when it is not. After `input/resume` they are sent one by one as before, each as what it was (a command or an action as such: the bridge stores what a queued one runs).
+- A surviving process keeps its native queue across bridge restart. Rebuild positions from stored inputs and reconcile with the screen. Writes with no evidence of acceptance become uncertain.
 - When the agent process exits, a send still staging files fails before typing. An outstanding write becomes `unknown`. An exit with only queued inputs pauses them with `exited`. The pause survives `session/resume`, which deduplicates `first_input` by its id and parts.
 
 Every accepted `input_id` ends as exactly one `user_message`, or stays `failed`, `cancelled` or `unknown` (invariant 1 in [overview.md](../overview.md#invariants)).
 
 ## The queue (`session.queue@1`)
 
-The bridge holds the queue, not the agent. Every client sees the same queued inputs and positions.
-
-- While the agent is busy, a prompt with `when_busy: "queue"` becomes `queued` in the bridge's pending list. While the queue holds inputs and is not paused, new prompts go to its end even if the agent looks free, so the order holds.
-- The bridge sends the head of the queue when the turn has ended, the input box is free, no dialog is on screen, no interaction is open, nobody types at the local terminal, and no other input or step machine runs. The next input waits for delivery or for the bridge to [settle a taken input](#delivery-and-idempotency) as `unknown` with `taken_unmatched`.
-- The queue **pauses**, and `Session.queue_paused.reason` says why:
-
-| Reason | When |
-| --- | --- |
-| `interrupted` | A client interrupted the turn. |
-| `send_failed` | An input became `failed`. |
-| `delivery_unknown` | An input became `unknown` for any reason except `taken_unmatched`. |
-| `restarted` | The bridge restarted. |
-| `exited` | The agent process exited. |
+All clients see native rows first, then inputs the bridge holds. A busy prompt uses the adapter's queue key as soon as startup, drafts, local typing, dialogs, interactions and earlier writes allow. Commands and actions wait for idle and hold later prompts behind them. The queue pauses on failed writes (`send_failed`), uncertainty (`delivery_unknown`, except `taken_unmatched`) and loss of a process with queued inputs (`exited`). Restoring a session never automatically resends those inputs.
 
 - For `send_failed` and `delivery_unknown`, new prompts go to the end even if the agent is idle and the queue empty. Rejecting busy prompts, steering or bypassing this hold with `input/send_now` gives `not_idle`. Other pauses still allow a new prompt when idle.
 - For a retry, find `queue_paused.input_id` in the snapshot's inputs. Call `input/resume { session, retry: { input_id, expected_rev } }` with that input's current `rev`. A different id or revision or an expired pause gives `stale_request`. Read the current snapshot before acting again.
 - A retryable failure goes back to the front with its stored parts and author. An uncertain write resumes only the following inputs. The result `{}` acknowledges the operation. Delivery still comes from `input_updated`. Late delivery or cancellation of the uncertain input clears its own hold.
 - Plain `input/resume { session }` skips the failure (cancels any retryable failed prompt) and resumes the other inputs.
-- `input/cancel { session, input_id }` withdraws a `queued` input, or stops tracking an `unknown` one; either becomes `cancelled`. Other states give `input_not_editable`; an id the bridge does not know gives `unknown_input`.
+- `input/cancel { session, input_id, all? }` cancels a bridge-held input or stops tracking an uncertain one. The native edit key takes the last row (`recall: last`) or the whole group (`recall: all`). Without explicit `all: true` it must take only the requested row, else `input_not_editable` before any key. Clear only a verified returned draft. The result can include `returned`, the withdrawn inputs in order. A delivery record wins a race with withdrawal.
 
 ### Editing the queue (`session.queue_edit@1`)
 
-Editing the queue is bridge logic and works the same for every agent.
-
-- `input/update { session, input_id, parts, expected_rev }` rewrites a `queued` input. When `expected_rev` is not the input's `rev`, another client just changed it: the answer is `stale_request` with the current `PendingInput` in `data.current`, and nothing changes. The `ext` stays as it was.
-- `input/move { session, input_id, before? }` moves a `queued` input in front of the queued input `before`, or to the end when `before` is absent. Every client then sees the same `position`s.
-- `input/send_now { session, input_id }` sends a `queued` input without waiting for the turn to end. While the agent works it goes as steering (needs `session.steering@1`), even when the preceding prompt is still `sending` and its user line has yet to arrive. The queued prompt keeps its id and pending kind. Its write is a `steer` and the resulting `user_message.delivery` says where it landed. When the agent is idle it goes at once. Otherwise the answer is `not_idle`.
-- All three refuse inputs that are not `queued` with `input_not_editable`.
+`input/send_now` uses the agent's promote gesture on the last native row with the scope above. A new immediate message can use `session/prompt` with `when_busy: "steer"`. Native queue timing is `joins: tool_boundary` or `next_turn`, independently of steering.
 
 ## Steering (`session.steering@1`)
 
@@ -227,9 +209,9 @@ The capability's parameter `joins` says when the input joins the turn:
 
 | Agent | How | `joins` |
 | --- | --- | --- |
-| Claude Code | Paste and Enter while it works. Claude Code queues the text itself and joins it to the turn at the next tool call boundary; without one it becomes the next turn. Recorded. | `tool_boundary` |
-| Codex | Enter while it works joins the current turn. | `immediate` |
-| agy | Paste, then Alt+M: the text goes into the running turn, and the model reads it once the step it is on (a tool call) ends; the record has it as a user input in the turn. A plain Enter would queue it as the next turn. Recorded. | `tool_boundary` |
+| Claude Code | Enter queues. Follow the visible send-now chord (normally Ctrl+X Ctrl+S) for the whole group when offered. | `immediate` |
+| Codex | Tab queues. Enter steers. To promote, edit the last row (⇧←) and submit it. | `tool_boundary` |
+| agy | Enter queues and Alt+M promotes the group. The send-immediately preference swaps these keys. | `tool_boundary` |
 
 - When the agent is not working, the answer is `not_working`. When `turn` is given and is not the running turn, the answer is `not_working` too: a steering input never lands in the next turn by accident.
 - When an interaction is open or a dialog is on screen, the answer is `interaction_pending` and nothing is typed: Enter could answer the dialog.
@@ -238,13 +220,13 @@ The capability's parameter `joins` says when the input joins the turn:
 
 ## Interrupt (`session.interrupt@1`)
 
-`session/interrupt { session, turn?, ext?, idempotency_key? }` interrupts the running turn. The answer `{}` means the interrupt keys were pressed. The outcome arrives as `turn_updated`: the turn ends `interrupted` when there is evidence, else `unknown`.
+`session/interrupt { session, turn?, ext?, idempotency_key? }` interrupts the running turn. The answer includes any inputs the bridge recovered from the terminal composer in `returned`. The outcome arrives as `turn_updated`: the turn ends `interrupted` when there is evidence, else `unknown`.
 
 - It works while the agent is `working` or `waiting` with a running turn. Otherwise the answer is `not_working` and no key is pressed. When only background work runs, the answer is `only_background`.
 - On the first interrupt step the bridge records `turn.interrupt = { at, ext? }` and publishes `turn_updated`. The receipt stays on later updates and in snapshots, including when the outcome is `unknown`.
 - With `turn`, only that turn is interrupted. When it is not the running turn, the answer is `not_working`, so a late interrupt never stops the next turn.
 - The step machine checks that the agent really works before it presses a key. Ctrl-C while idle may end the process (Claude Code on a second press, Codex once with an empty input box), and Esc twice on an empty input box opens the rewind picker. An interrupt never ends an idle agent and never opens the rewind picker.
-- After the interrupt, the turn's open interactions become `cancelled`, and the bridge's queue pauses with `interrupted`.
+- After the interrupt, the turn's open interactions become `cancelled`, and the queue stays active. Claude Code sends queued prompts. Codex and agy return drafts. On client interrupt, clear verified returned text and mark those inputs `cancelled` with `returned: true`. A local interrupt leaves the draft alone.
 
 | Agent | Keys | Evidence |
 | --- | --- | --- |
@@ -276,7 +258,7 @@ The rule: a write method that is not idempotent by itself takes an `idempotency_
 | Methods | Why no key |
 | --- | --- |
 | `session/prompt`, `session/steer`, `session/command`; `first_input`, `resend` | The input's `input_id` is its key. |
-| `input/update`, `input/move`, `input/cancel`, `input/send_now`, `input/resume` | Fenced by the pending input's `rev`: a repeat finds a newer `rev` or a state that no longer allows it. |
+| `input/cancel`, `input/send_now`, `input/resume` | Fenced by the pending input's `rev`: a repeat finds a newer `rev` or a state that no longer allows it. |
 | `interaction/release` | Doing it again changes nothing. |
 | `sessions/import` | A session imported (or followed) already is skipped. |
 | `terminal/*` | Terminal input frames carry their frame number; resizing and taking control again change nothing. |

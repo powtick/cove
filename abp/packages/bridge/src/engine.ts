@@ -2926,7 +2926,7 @@ export class BridgeEngine {
       input_id: string;
       parts: InputPart[];
       ext?: Ext;
-      when_busy?: "queue" | "reject";
+      when_busy?: "queue" | "reject" | "steer";
       turn?: string;
       command?: { name: string; args?: string };
       action?: { id: string; params?: Record<string, string> };
@@ -4701,8 +4701,6 @@ export class BridgeEngine {
       this.#resumeQueue(s, p.retry);
       this.#reply(c.conn, c.id, {}, s.id);
     }),
-    "input/update": this.#inSession((c, s, p) => this.#inputUpdate(c.conn, c.id, s, p)),
-    "input/move": this.#inSession((c, s, p) => this.#inputMove(c.conn, c.id, s, p.input_id, p.before)),
     "input/send_now": this.#inSession((c, s, p) => this.#inputSendNow(c.conn, c.id, s, p.input_id)),
     "session/rewind": this.#inSession((c, s, p) => this.#rewind(c.conn, c.id, s, p)),
     "session/fork": this.#inSession((c, s, p) => this.#fork(c.conn, c.id, s, p)),
@@ -5107,31 +5105,6 @@ export class BridgeEngine {
     s.queue = s.queue.filter((q) => q !== inputId);
     this.#setInput(s, inputId, { state: "cancelled" });
     if (s.tl.session.queue_paused?.input_id === inputId) this.#patch(s, { queue_paused: null });
-    this.#renumber(s);
-    this.#reply(conn, id, {}, s.id);
-  }
-
-  #inputUpdate(conn: string, id: RequestId, s: S, params: { input_id: string; parts: InputPart[]; expected_rev: number }): void {
-    const input = s.tl.inputs.get(params.input_id);
-    if (!input) throw abpError("unknown_input", `no input ${params.input_id}`);
-    if (input.state !== "queued") throw abpError("input_not_editable", `input ${params.input_id} is ${input.state}`);
-    if (input.rev !== params.expected_rev) throw abpError("stale_request", "another client changed it", { current: input as unknown as JsonValue });
-    this.#checkSize(params.parts, undefined);
-    this.#checkParts(s, params.parts);
-    const plan = s.inputPlans.get(params.input_id);
-    if (plan) s.inputPlans.set(params.input_id, { ...plan, parts: params.parts, text: this.#inputText(s, params.parts) });
-    this.#setInput(s, params.input_id, { parts: params.parts });
-    this.#reply(conn, id, {}, s.id);
-  }
-
-  #inputMove(conn: string, id: RequestId, s: S, inputId: string, before: string | undefined): void {
-    const input = s.tl.inputs.get(inputId);
-    if (!input) throw abpError("unknown_input", `no input ${inputId}`);
-    if (input.state !== "queued") throw abpError("input_not_editable", `input ${inputId} is ${input.state}`);
-    if (before !== undefined && (before === inputId || !s.queue.includes(before))) throw abpError("unknown_input", `no queued input ${before}`);
-    s.queue = s.queue.filter((q) => q !== inputId);
-    const at = before === undefined ? s.queue.length : s.queue.indexOf(before);
-    s.queue.splice(at, 0, inputId);
     this.#renumber(s);
     this.#reply(conn, id, {}, s.id);
   }

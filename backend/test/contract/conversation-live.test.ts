@@ -238,25 +238,23 @@ conversationTest("the phone can resume a desktop prompt with uncertain delivery 
   expect((await snapshot(desk, session)).session.queue_paused).toBeUndefined();
 });
 
-conversationTest("three busy prompts can be moved, edited, cancelled and sent into the running turn", async ({ hc, desk, phone, session, screen, hook }) => {
+conversationTest("busy prompts can be cancelled and sent into the running turn", async ({ hc, desk, phone, session, screen, hook }) => {
   await hook("UserPromptSubmit", { prompt: "keep running" });
   await screen("working");
   for (const id of ["one", "two", "three"]) {
     const receipt = readResult(await phone.call("session/prompt", { session, input_id: id, parts: parts(id) }), METHODS["session/prompt"].result);
     expect(receipt.state).toBe("queued");
   }
-  readResult(await desk.call("input/move", { session, input_id: "three", before: "one" }), METHODS["input/move"].result);
-  const order = ["three", "one", "two"];
+  const order = ["one", "two", "three"];
   for (const [index, id] of order.entries()) {
     await notice(desk, "session/event", { session, event: { type: "input_updated", input: { id, position: index + 1 } } });
   }
   const queue = (await snapshot(desk, session)).inputs.sort((a, b) => a.position! - b.position!);
   expect(queue.map((i) => i.id)).toEqual(order);
-  readResult(await phone.call("input/update", { session, input_id: "three", expected_rev: queue[0]!.rev, parts: parts("edited steer") }), METHODS["input/update"].result);
   readResult(await desk.call("input/cancel", { session, input_id: "two" }), METHODS["input/cancel"].result);
   readResult(await phone.call("input/send_now", { session, input_id: "three" }), METHODS["input/send_now"].result);
-  await hc.waitForInput(session, "edited steer\r");
-  await hook("UserPromptSubmit", { prompt: "edited steer" });
+  await hc.waitForInput(session, "three\r");
+  await hook("UserPromptSubmit", { prompt: "three" });
   readResult(await desk.call("session/interrupt", { session, idempotency_key: "stop-this-turn" }), METHODS["session/interrupt"].result);
   await hc.waitForInput(session, "\x1b");
   await hook("Stop", { interrupted: true });

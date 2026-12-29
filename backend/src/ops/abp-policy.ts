@@ -47,8 +47,6 @@ export const ABP_POLICY = {
   "session/background_stop": session(),
   "input/cancel": session(),
   "input/resume": session(),
-  "input/update": session(undefined, "from"),
-  "input/move": session(),
   "input/send_now": session(),
   "session/rewind": session(),
   "session/fork": { kind: "pass", stamps: ["session", "launch"], also: "Worktree, subdir and service come from the parent." },

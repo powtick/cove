@@ -2,7 +2,7 @@ id: session.queue_edit
 version: 1.0.0
 status: preview
 level: session
-summary: Edit, reorder, and send at once the inputs waiting in the bridge's queue.
+summary: Promote queued inputs using the native steering gesture.
 
 requires:
   - session.queue@1
@@ -12,29 +12,29 @@ adapter_requirements: none (bridge logic); `input/send_now` while the agent work
 params: {}
 
 methods:
-  - input/update
-  - input/move
+
+
   - input/send_now
 notifications: []
 events:
   - input_updated
 
 errors:
-  stale_request: "`input/update` with an `expected_rev` that is not the input's current `rev`: another client just changed it."
+` with an `expected_rev` that is not the input's current `rev`: another client just changed it."
   input_not_editable: The input is no longer `queued`.
   unknown_input: No pending input with this `input_id`.
   capability_missing: "`input/send_now` while the agent works, without `session.steering@1`."
 
 behavior:
-  - "`input/update` with a wrong `expected_rev` answers `stale_request` and never overwrites another client's change."
-  - "`input/update` works only on `queued` inputs and does not change the input's `ext`."
-  - After `input/move` every client sees the same `position`; without `before`, the input moves to the end.
-  - "`input/send_now` sends immediately when idle. While the agent works it sends as steering, even if the preceding prompt is still `sending`. The pending input keeps its original kind and id."
+` with a wrong `expected_rev` answers `stale_request` and never overwrites another client's change."
+` works only on `queued` inputs and does not change the input's `ext`."
+` every client sees the same `position`; without `before`, the input moves to the end.
+  - Promote the last native row or all native rows according to the queue card. Never retype a queued prompt.
 
 conformance:
   suite: packages/conformance/src/capabilities/input.ts
   cases:
-    - update needs the current rev; move reorders for everyone; cancel withdraws
+    - positions agree across clients and cancel withdraws
   related: []
   missing:
     - "`input/send_now` while idle."
@@ -47,8 +47,7 @@ scenarios:
 agents:
   claude-code:
     mark: ✅
-    note: Bridge logic.
-  codex:
+    note:   codex:
     mark: ✅
   agy:
     mark: ✅

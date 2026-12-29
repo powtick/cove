@@ -56,10 +56,10 @@ scenarios:
 agents:
   claude-code:
     mark: ✅
-    note: "`tool_boundary`; the session record has `queued_command`."
+    note: "Enter and the advertised send-now chord promote the native group."
   codex:
     mark: ✅
-    note: "`immediate`; Enter."
+    note: "`tool_boundary`; Enter."
   agy:
     mark: ✅
     note: "`tool_boundary`: Alt+M; the model reads it once the step it is on ends."

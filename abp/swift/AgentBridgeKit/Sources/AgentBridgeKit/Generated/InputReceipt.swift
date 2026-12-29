@@ -11,16 +11,26 @@ public struct InputReceipt: Codable, Hashable, Sendable {
     public var state: InputState
     /// The user message, once delivered.
     public var item: String?
+    /// The input was queued because immediate steering was unavailable.
+    public var nowRefused: InputReceipt.NowRefused?
     /// True when the same `input_id` was sent before; this is the existing receipt and nothing was
     /// typed.
     public var replayed: Bool
     /// Extension data of the input, verbatim.
     public var ext: Ext?
 
-    public init(inputID: String, state: InputState, item: String? = nil, replayed: Bool, ext: Ext? = nil) {
+    public init(
+        inputID: String,
+        state: InputState,
+        item: String? = nil,
+        nowRefused: InputReceipt.NowRefused? = nil,
+        replayed: Bool,
+        ext: Ext? = nil
+    ) {
         self.inputID = inputID
         self.state = state
         self.item = item
+        self.nowRefused = nowRefused
         self.replayed = replayed
         self.ext = ext
     }
@@ -29,6 +39,7 @@ public struct InputReceipt: Codable, Hashable, Sendable {
         case inputID = "input_id"
         case state
         case item
+        case nowRefused = "now_refused"
         case replayed
         case ext
     }
@@ -38,6 +49,7 @@ public struct InputReceipt: Codable, Hashable, Sendable {
         self.inputID = try c.decode(String.self, forKey: .inputID)
         self.state = try c.decode(InputState.self, forKey: .state)
         self.item = try c.decodeIfPresent(String.self, forKey: .item)
+        self.nowRefused = try c.decodeIfPresent(InputReceipt.NowRefused.self, forKey: .nowRefused)
         self.replayed = try c.decode(Bool.self, forKey: .replayed)
         self.ext = try c.decodeIfPresent(Ext.self, forKey: .ext)
     }
@@ -47,7 +59,36 @@ public struct InputReceipt: Codable, Hashable, Sendable {
         try c.encode(self.inputID, forKey: .inputID)
         try c.encode(self.state, forKey: .state)
         try c.encodeIfPresent(self.item, forKey: .item)
+        try c.encodeIfPresent(self.nowRefused, forKey: .nowRefused)
         try c.encode(self.replayed, forKey: .replayed)
         try c.encodeIfPresent(self.ext, forKey: .ext)
+    }
+
+    /// The input was queued because immediate steering was unavailable.
+    public struct NowRefused: Codable, Hashable, Sendable {
+        public var name: String
+        public var message: String
+
+        public init(name: String, message: String) {
+            self.name = name
+            self.message = message
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case name
+            case message
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            self.name = try c.decode(String.self, forKey: .name)
+            self.message = try c.decode(String.self, forKey: .message)
+        }
+
+        public func encode(to encoder: any Encoder) throws {
+            var c = encoder.container(keyedBy: CodingKeys.self)
+            try c.encode(self.name, forKey: .name)
+            try c.encode(self.message, forKey: .message)
+        }
     }
 }

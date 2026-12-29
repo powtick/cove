@@ -176,7 +176,7 @@ export const inputCases: CapabilityCase[] = [
 
   define({
     card: "session.queue_edit@1",
-    title: "update needs the current rev; move reorders for everyone; cancel withdraws",
+    title: "positions agree across clients and cancel withdraws",
     needs: ["deliver"],
     run: async (ctx) => {
       const { world, script } = ctx;
@@ -188,18 +188,14 @@ export const inputCases: CapabilityCase[] = [
       await script.deliver!(world, session, "busy");
       await phone.call("session/prompt", { session, input_id: "a", parts: text("A") });
       await phone.call("session/prompt", { session, input_id: "b", parts: text("B") });
-      const rev = phone.snapshot(session).inputs.find((i) => i.id === "a")!.rev;
-      await tablet.call("input/update", { session, input_id: "a", parts: text("A2"), expected_rev: rev });
-      equal(await phone.fails("input/update", { session, input_id: "a", parts: text("A3"), expected_rev: rev }), "stale_request", "stale rev");
-      await phone.call("input/move", { session, input_id: "b", before: "a" });
       const byPosition = (inputs: readonly PendingInput[]) => [...inputs].sort((x, y) => (x.position ?? 0) - (y.position ?? 0)).map((i) => [i.id, i.position]);
       equal(
         byPosition(tablet.snapshot(session).inputs),
         [
-          ["b", 1],
-          ["a", 2],
+          ["a", 1],
+          ["b", 2],
         ],
-        "moved, seen by the other client",
+        "positions seen by the other client",
       );
       await phone.call("input/cancel", { session, input_id: "b" });
       equal(

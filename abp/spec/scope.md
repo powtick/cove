@@ -105,7 +105,7 @@ The aggregator is an ABP bridge in front of the bridges of several machines: it 
 | input.mode_switch | phase 1 | `session/set_config`: cycle with Shift+Tab and confirm on the screen, or restart with launch arguments and resume. |
 | input.model_switch | phase 1 | `session/set_config`, avoiding ways that write the agent's global default. |
 | input.prompt | phase 1 | `session/prompt { input_id, parts, when_busy }`. |
-| input.queue | phase 1 | `session.queue@1`; the bridge holds the queue. Editing, moving and sending at once: `session.queue_edit@1`. |
+| input.queue | phase 1 | `session.queue@1`; the agent queues busy prompts when its composer is available. Sending at once: `session.queue_edit@1`. |
 | input.rewind | phase 1 | `session.rewind@1`, preview then confirm, driving the TUI's rewind picker. A rewind done by the user in the terminal starts a new epoch. |
 | input.schedule | product | As session.schedule. |
 | input.slash_command | phase 1 | `session.commands@1`: the command list and `session/command`. |

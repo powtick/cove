@@ -18,8 +18,12 @@ public struct PendingInput: Codable, Hashable, Sendable {
     /// This failed prompt can be put back at the head of the queue with input/resume. Nothing
     /// reached the terminal.
     public var retryable: Bool?
-    /// Place in the bridge's queue, from 1; only while `queued`.
+    /// Place in the combined queue, from 1; only while `queued`.
     public var position: Int?
+    /// The agent owns this input. Never type it again while the process lives.
+    public var native: Bool?
+    /// An interrupt returned this cancelled input to the composer.
+    public var returned: Bool?
     /// The user message it became, once delivered.
     public var item: String?
     /// For `failed` and `unknown`: why.
@@ -28,7 +32,7 @@ public struct PendingInput: Codable, Hashable, Sendable {
     public var createdAt: Timestamp
     /// RFC 3339 UTC timestamp ending in `Z`, at most millisecond precision.
     public var updatedAt: Timestamp
-    /// Extension data of the request that sent it, verbatim; `input/update` keeps it.
+    /// Extension data of the request that sent it, verbatim.
     public var ext: Ext?
 
     public init(
@@ -39,6 +43,8 @@ public struct PendingInput: Codable, Hashable, Sendable {
         state: InputState,
         retryable: Bool? = nil,
         position: Int? = nil,
+        native: Bool? = nil,
+        returned: Bool? = nil,
         item: String? = nil,
         error: PendingInput.ErrorInfo? = nil,
         createdAt: Timestamp,
@@ -52,6 +58,8 @@ public struct PendingInput: Codable, Hashable, Sendable {
         self.state = state
         self.retryable = retryable
         self.position = position
+        self.native = native
+        self.returned = returned
         self.item = item
         self.error = error
         self.createdAt = createdAt
@@ -67,6 +75,8 @@ public struct PendingInput: Codable, Hashable, Sendable {
         case state
         case retryable
         case position
+        case native
+        case returned
         case item
         case error
         case createdAt = "created_at"
@@ -83,6 +93,8 @@ public struct PendingInput: Codable, Hashable, Sendable {
         self.state = try c.decode(InputState.self, forKey: .state)
         self.retryable = try c.decodeIfPresent(Bool.self, forKey: .retryable)
         self.position = try c.decodeIfPresent(Int.self, forKey: .position)
+        self.native = try c.decodeIfPresent(Bool.self, forKey: .native)
+        self.returned = try c.decodeIfPresent(Bool.self, forKey: .returned)
         self.item = try c.decodeIfPresent(String.self, forKey: .item)
         self.error = try c.decodeIfPresent(PendingInput.ErrorInfo.self, forKey: .error)
         self.createdAt = try c.decode(Timestamp.self, forKey: .createdAt)
@@ -105,6 +117,8 @@ public struct PendingInput: Codable, Hashable, Sendable {
         try c.encode(self.state, forKey: .state)
         try c.encodeIfPresent(self.retryable, forKey: .retryable)
         try c.encodeIfPresent(self.position, forKey: .position)
+        try c.encodeIfPresent(self.native, forKey: .native)
+        try c.encodeIfPresent(self.returned, forKey: .returned)
         try c.encodeIfPresent(self.item, forKey: .item)
         try c.encodeIfPresent(self.error, forKey: .error)
         try c.encode(self.createdAt, forKey: .createdAt)
