@@ -1,7 +1,7 @@
 import { cancelRun, duplicateTask, runTask, saveTask, type Task } from "../shared";
 import { useStore } from "../store";
 import type { TaskActions } from "./actions";
-import { openTask, showTaskList, useTasks } from "./store";
+import { openTask, useTasks } from "./store";
 import { timed } from "./timed";
 
 /** The preview's own hub: the same actions over the samples (design/fixtures/schedule.js). */
@@ -37,17 +37,15 @@ export const sampleActions: TaskActions = {
     change(copy, {});
     openTask(copy);
   },
-  remove: (id) => {
-    useTasks.setState((s) => ({ tasks: s.tasks.filter((x) => x.id !== id) }));
-    if (useStore.getState().task === id) showTaskList();
-  },
+  remove: (id) => useTasks.setState((s) => ({ tasks: s.tasks.filter((x) => x.id !== id) })),
   see: (id) => change(id, { failed: false }),
-  save: ({ was, domain, files, ...set }) => {
+  save: ({ was, domain, files, at: _at, ...set }, done) => {
     const id = was?.id ?? newId();
     const before = was ?? { paused: false, runs: [], queued: 0 };
     const action = { ...set.action, attachments: files.map((f) => ({ name: f.name })) };
     useTasks.setState((s) => ({ tasks: saveTask([...s.tasks], { ...before, ...set, action, id, domain }) }));
     change(id, {});
-    return Promise.resolve(true);
+    done(id);
+    return Promise.resolve();
   },
 };

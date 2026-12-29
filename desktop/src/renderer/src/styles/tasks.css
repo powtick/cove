@@ -1,13 +1,13 @@
 /* Automations (tasks/, modules §2): the list, one automation's page, a run's bars. */
 
 .task-page {
-  --column: var(--spacing-page-list);
+  --column: var(--spacing-page-record);
 
   container: task-page / inline-size;
 }
 
-.task-page[data-record] {
-  --column: var(--spacing-page-record);
+.task-page[data-examples] {
+  --column: var(--spacing-page-list);
 }
 
 .task-column {
@@ -15,199 +15,74 @@
   max-width: var(--column);
 }
 
-/* The page's name and everything under it start on one line: the column's, in a narrow page still clear of the window
-   controls, which reach over the rail's edge. */
-.task-head,
-.task-scroll {
-  padding-inline: max(calc(var(--spacing) * 4), calc((100cqw - var(--column)) / 2)) calc(var(--spacing) * 2);
+/* The column stands in the middle of the page; at its narrowest its edge stays clear of the window controls over the rail. */
+.task-scroll,
+.task-head {
+  padding-inline: max(calc(var(--spacing) * 4), calc((100cqw - var(--column)) / 2));
 }
 
-[data-tier="narrow"] .task-head,
-[data-tier="narrow"] .task-scroll {
+[data-tier="narrow"] .task-scroll,
+[data-tier="narrow"] .task-head {
   padding-inline: calc(var(--spacing) * 2);
 }
 
 .task-scroll {
-  scrollbar-gutter: stable;
-  padding-block: var(--spacing) calc(var(--spacing) * 6);
+  scrollbar-gutter: stable both-edges;
+  padding-block: 0 calc(var(--spacing) * 6);
 }
 
-/* One grid for every row of every domain, so the columns stand in line down the page. */
-.task-list {
-  display: grid;
-  grid-template-columns: fit-content(calc(var(--spacing) * 30)) minmax(0, 7fr) minmax(0, 5fr) max-content max-content;
-  row-gap: calc(var(--spacing) * 2);
+/* It stays while the steps under it scroll; with the same gutter as they have, both columns end at one edge. */
+.task-head {
+  flex: none;
+  overflow: hidden;
+  scrollbar-gutter: stable both-edges;
 }
 
-.task-list section,
-.task-list ul,
-.task-row {
-  display: grid;
-  grid-template-columns: subgrid;
-  grid-column: 1 / -1;
-}
-
-.task-domain {
+/* Its name, and what can be done to it at the column's end. Only the page's width puts the buttons on a line of their
+   own, not which ones are there: the steps never move as “Save” comes up. */
+.task-title {
   display: flex;
-  grid-column: 1 / -1;
   align-items: center;
-  gap: var(--spacing-tight);
-  height: var(--spacing-heading);
+  gap: var(--spacing) calc(var(--spacing) * 2);
+  padding-bottom: calc(var(--spacing) * 2);
 }
 
-.task-over {
-  grid-column: 1 / -1;
+.task-title > input {
+  flex: 1 1 0;
 }
 
-.task-over:not(:empty):has(> :not(:empty)) {
-  margin-bottom: var(--spacing);
+@container task-page (max-width: 480px) {
+  .task-title {
+    flex-wrap: wrap;
+  }
+
+  .task-title > input {
+    flex-basis: 100%;
+  }
 }
 
+/* A row of the sidebar: two lines, the mark on the first. */
 .task-row {
-  position: relative;
-  align-items: center;
-  min-height: calc(var(--spacing) * 6);
   padding-block: var(--spacing-tight);
 }
 
-.task-row + .task-row {
-  border-top: 1px solid var(--color-hair2);
+.task-row > .mark {
+  margin-top: calc((var(--text-base--line-height) - var(--spacing-mark)) / 2);
 }
 
-.task-row:first-child {
-  border-start-start-radius: inherit;
-  border-start-end-radius: inherit;
+.task-domain-acts {
+  opacity: 0;
 }
 
-.task-row:last-child {
-  border-end-start-radius: inherit;
-  border-end-end-radius: inherit;
-}
-
-/* The whole row is one button under its words; only the bars and the actions take the pointer themselves. */
-.task-row > span {
-  position: relative;
-  pointer-events: none;
-}
-
-.task-row[data-paused] > .task-when,
-.task-row[data-paused] > .task-what {
-  --color-text: var(--color-text2);
+.task-domain:is(:hover, :focus-within) > .task-domain-acts,
+[data-tier="narrow"] .task-domain-acts {
+  opacity: 1;
 }
 
 /* On a filled row the faint text goes up a step, as in the session list: it stays readable. */
-.task-row:hover,
-.run-row[data-opens]:hover,
-.task-part:enabled:hover {
+[data-task-row]:is(:hover, .bg-sel),
+.run-row[data-opens]:hover {
   --color-text3: var(--color-text2);
-}
-
-.task-when {
-  padding-inline: calc(var(--spacing) * 2) calc(var(--spacing) * 3);
-}
-
-.task-what {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  column-gap: calc(var(--spacing) * 1.5);
-  min-width: 0;
-  padding-inline-end: calc(var(--spacing) * 3);
-}
-
-.task-came {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing);
-  min-width: 0;
-}
-
-.task-row > .task-strip {
-  display: flex;
-  justify-content: flex-end;
-  padding-inline-start: calc(var(--spacing) * 3);
-  pointer-events: auto;
-}
-
-.task-next {
-  min-width: calc(var(--spacing) * 14);
-  padding-inline: calc(var(--spacing) * 2.5) calc(var(--spacing) * 2);
-  text-align: end;
-  white-space: nowrap;
-}
-
-/* What can be done at once lies over the next run's time while the row is pointed at or has the focus. */
-.task-row > .task-acts {
-  position: absolute;
-  inset-block: 0;
-  inset-inline-end: calc(var(--spacing) * 2);
-  display: flex;
-  align-items: center;
-  pointer-events: auto;
-}
-
-.task-row:not(:hover, :focus-within) > .task-acts {
-  opacity: 0;
-}
-
-.task-row:is(:hover, :focus-within) > .task-next {
-  opacity: 0;
-}
-
-/* Too narrow for five columns: when and what on the first line, how it went and its runs under them. */
-@container task-page (max-width: 960px) {
-  .task-row {
-    row-gap: calc(var(--spacing-tight) / 2);
-    padding-block: var(--spacing);
-  }
-
-  .task-what {
-    grid-column: 2 / -1;
-  }
-
-  .task-came {
-    grid-row: 2;
-    grid-column: 1 / span 3;
-    padding-inline-start: calc(var(--spacing) * 2);
-  }
-
-  .task-row > .task-strip,
-  .task-next {
-    grid-row: 2;
-  }
-}
-
-@container task-page (max-width: 560px) {
-  .task-when,
-  .task-what {
-    grid-column: 1 / -1;
-  }
-
-  .task-what {
-    padding-inline-start: calc(var(--spacing) * 2);
-  }
-
-  .task-came {
-    grid-row: 3;
-  }
-
-  .task-row > .task-strip,
-  .task-next {
-    grid-row: 3;
-  }
-
-  .task-row > .task-strip {
-    display: none;
-  }
-}
-
-/* A part of an automation's page: its name, what it says, the pencil under the pointer. */
-.task-part {
-  display: grid;
-  grid-template-columns: calc(var(--spacing) * 7) minmax(0, 1fr) var(--spacing-icon);
-  gap: var(--spacing);
-  align-items: start;
-  min-height: var(--spacing-option);
 }
 
 /* A run: when, what came of it, by hand or not and how long it took, › or ×. */
@@ -267,18 +142,30 @@
   display: inline-flex;
 }
 
-/* Taller than the bars, so the pointer finds them. */
+/* As high as the line it ends, so every row is; the pointer finds it a little above and below. */
 .run-bars {
+  position: relative;
   display: flex;
   align-items: flex-end;
   gap: var(--spacing-tight);
-  height: calc(var(--spacing-run-bar-h) + var(--spacing) * 1.5);
-  padding-block: calc(var(--spacing) * 0.75);
+  height: var(--text-caption--line-height);
+  padding-block: calc((var(--text-caption--line-height) - var(--spacing-run-bar-h)) / 2);
   outline: none;
 }
 
-.run-bars[data-opens] {
+.run-bars::before {
+  position: absolute;
+  inset: calc(var(--spacing) * -0.5) 0;
+  content: "";
+}
+
+.run-strip .run-bars {
   cursor: pointer;
+  pointer-events: auto;
+}
+
+[data-tier="narrow"] .run-strip .run-bars {
+  pointer-events: none;
 }
 
 .run-bar {
@@ -316,19 +203,6 @@
   height: calc(100% * var(--waited, 0));
   background: var(--color-line-strong);
   content: "";
-}
-
-/* Over the bar it speaks of, which it is centered on. */
-.run-tip {
-  position: absolute;
-  bottom: 100%;
-  left: calc((var(--at) + 0.5) * (var(--spacing-run-bar) + var(--spacing-tight)) - var(--spacing-tight) / 2);
-  z-index: 5;
-  width: max-content;
-  max-width: calc(var(--spacing) * 36);
-  overflow-wrap: anywhere;
-  transform: translateX(-50%);
-  pointer-events: none;
 }
 
 .example-grid {

@@ -1,16 +1,17 @@
-"""The automation dialog on desktop: device-specific choices, what a saved one points at, and its fields."""
+"""An automation's form on desktop, its page: device-specific choices, what a saved one points at, its fields, and saving."""
 
 from contextlib import asynccontextmanager
 
 from harness import ST, open_desktop, still
 
 TASKS = "window.coveDebug.tasks()"
-BOX = "[role=dialog]"
+BOX = "main"
+FOOT = "[data-task-save]"
 
 
 async def open_new(p):
-    await p.evaluate(f"{ST}.setModule('tasks'); {TASKS}.openEditor({{ id: null, domain: {ST}.domain }})")
-    await p.locator(BOX).wait_for()
+    await p.evaluate(f"{TASKS}.startTask({{ domain: {ST}.domain }})")
+    await p.locator(FOOT).wait_for()
     await still(p)
 
 
@@ -87,15 +88,10 @@ async def clones(browser, base):
         await p.get_by_role("textbox", name="提示词").fill("Check the copy")
         await p.get_by_role("button", name="创建", exact=True).click()
         await still(p)
-        assert await p.locator(BOX).count() == 0
-        # Without a name of its own it takes the first words of what it does.
-        await p.get_by_role("button", name="Check the copy").click()
-        await still(p)
-        await p.get_by_role("button", name="执行").click()
-        await still(p)
+        # Without a name of its own it takes the first words of what it does; its page opens, and still points at the second.
+        assert await p.get_by_role("main", name="Check the copy").count() == 1 and await p.locator(FOOT).count() == 0
         assert await second() == [False, True]
-        await p.get_by_role("button", name="保存", exact=True).click()
-        await still(p)
+        assert await p.locator(FOOT).count() == 0, "the same choice again is no change"
         await p.get_by_role("button", name="立即运行").click()
         await still(p)
         snap = ST + ".snap"
@@ -212,8 +208,6 @@ async def agent_login(browser, base):
             await pick(p, "设备", "MacBook Pro")
             await pick(p, "agent", "Antigravity")
             count = await pill(p, "模型").count()
-            await p.keyboard.press("Escape")
-            await p.locator("[data-confirm]").get_by_role("button", name="放弃", exact=True).click()
             await p.evaluate(f"{ST}.setModule('devices'); {ST}.openDrawer({{kind:'card',role:'node',id:'mbp',page:'agents'}})")
             await still(p)
             row = p.locator('[data-agent-row="agy"]').last
@@ -249,17 +243,12 @@ async def sessions(browser, base):
         # Enter is a new line: nothing is sent from here.
         await text.press("End")
         await text.press("Enter")
-        assert await text.input_value() == "核对操作字号\n" and await p.locator(BOX).count() == 1
+        assert await text.input_value() == "核对操作字号\n" and await p.evaluate(f"{TASKS}.tasks.length") == 6
         await p.get_by_role("button", name="创建", exact=True).click()
         await still(p)
         saved = await p.evaluate(f"(({{ same, closes, full, parallel }}) => ({{ same, closes, full, parallel }}))({TASKS}.tasks.at(-1))")
         assert saved == {"same": True, "closes": True, "full": "skip", "parallel": 1}, saved
-        await p.get_by_role("button", name="核对操作字号").click()
-        await still(p)
-        page = await p.locator("main").inner_text()
-        assert all(said in page for said in ("上一次运行未结束时跳过", "同一个会话", "成功后关闭会话")), page
-        await p.get_by_role("button", name="执行").click()
-        await still(p)
+        assert [await pill(p, x).inner_text() for x in (busy, session)] == ["跳过", "同一个会话"] and await close.is_checked()
         await pick(p, "agent", "终端")
         assert await offered(session) == ["每次新会话"] and await close.count() == 0
         await p.get_by_role("button", name="保存", exact=True).click()
@@ -273,8 +262,7 @@ async def written(browser, base):
     p = await open_desktop(browser, base, "module=tasks&still=1")
     try:
         p.set_default_timeout(3500)
-        await p.evaluate(f"{TASKS}.openEditor({{ id: 't2', domain: {ST}.domain }})")
-        await p.locator(BOX).wait_for()
+        await p.evaluate(f"{TASKS}.openTask('t2')")
         await still(p)
         async def shown():
             return (await pill(p, "会话").inner_text()).replace("\n", "")
@@ -292,14 +280,15 @@ async def written(browser, base):
         assert await pill(p, "设备").count() == 1 and await text.input_value() == kept
         await pick(p, "会话", before)
         assert await shown() == before and await pill(p, "设备").count() == 0
+        assert await p.locator(FOOT).count() == 0, "back at what it was there is nothing to save"
         assert not p.errors, p.errors
     finally:
         await p.close()
 
 
-# One small file picked in the dialog's box.
+# One small file picked in the message box.
 PICK_FILE = """(() => {
-    const picker = document.querySelector("[role=dialog] input[type=file]");
+    const picker = document.querySelector("main input[type=file]");
     Object.defineProperty(picker, "files", {value: [new File(["x"], "notes.txt", {type: "text/plain", lastModified: 0})], configurable: true});
     picker.dispatchEvent(new Event("change", {bubbles: true}));
     delete picker.files;
@@ -307,30 +296,39 @@ PICK_FILE = """(() => {
 
 
 async def leaving(browser, base):
-    """Closing asks only while this opening has changes, a file alone included."""
+    """What a new one was begun with is still there after another page, a file alone included; Cancel drops it. A single time starts tomorrow and needs its date."""
     async with form(browser, base, "") as p:
-        async def close():
-            await p.locator(BOX).get_by_role("button", name="关闭", exact=True).click()
-            await still(p)
-            return await p.locator("[data-confirm]").count()
+        name, text = p.get_by_role("textbox", name="名称"), p.get_by_role("textbox", name="提示词")
+        file = p.locator(BOX).get_by_text("notes.txt")
 
-        async def discard():
-            await p.locator("[data-confirm]").get_by_role("button", name="放弃", exact=True).click()
+        async def away_and_back():
+            await p.evaluate(f"{TASKS}.openTask('t1')")
+            await still(p)
+            assert await name.input_value() == "依赖巡检"
+            await p.get_by_role("button", name="新建自动化").click()
             await still(p)
 
-        await p.get_by_role("textbox", name="名称").fill("临时")
-        assert await close() == 1, "a changed name asks"
-        await discard()
+        async def cancel():
+            await p.locator(FOOT).get_by_role("button", name="取消", exact=True).click()
+            await still(p)
+            assert await name.input_value() == "依赖巡检" and await p.locator(FOOT).count() == 0, "Cancel leads back to the one looked at before"
+
+        await name.fill("临时")
+        await text.fill("先写一半")
+        await away_and_back()
+        assert [await name.input_value(), await text.input_value()] == ["临时", "先写一半"]
+        await cancel()
         await open_new(p)
-        assert await close() == 0, "an untouched dialog closes at once, whatever the one before had"
-        await open_new(p)
+        assert [await name.input_value(), await text.input_value()] == ["", ""], "cancelled, a new one starts over"
         await p.evaluate(PICK_FILE)
         await still(p)
-        assert await close() == 1, "a file alone asks"
-        await discard()
+        await away_and_back()
+        assert await file.count() == 1, "a file alone waits too"
+        await cancel()
         await open_new(p)
-        # A single time starts tomorrow, also when today's has passed; without a date it cannot be saved.
-        await p.get_by_role("textbox", name="提示词").fill("核对")
+        assert await file.count() == 0
+        # A single time starts tomorrow, also when today's has passed; without a date it cannot be created.
+        await text.fill("核对")
         await pick(p, "重复", "一次")
         date = p.locator(f"{BOX} input[type=date]")
         now = await p.evaluate(f"new Intl.DateTimeFormat('en-CA', {{ timeZone: {ST}.snap.time_zone }}).format(new Date(Date.parse({ST}.snap.now) + 864e5))")
@@ -339,3 +337,80 @@ async def leaving(browser, base):
         assert await create.is_enabled()
         await date.fill("")
         assert await create.is_disabled()
+
+
+async def saving(browser, base):
+    """Cancel and Save take the place of Run Now and Pause with the first change and give it back with the last; what was not saved waits through other pages and what others change."""
+    p = await open_desktop(browser, base, "module=tasks&still=1")
+    try:
+        p.set_default_timeout(3500)
+        name, text = p.get_by_role("textbox", name="名称"), p.get_by_role("textbox", name="提示词")
+        close, run = p.get_by_role("switch", name="关闭会话"), p.get_by_role("main").get_by_role("button", name="立即运行")
+        foot = p.locator(FOOT)
+
+        async def go(task):
+            await p.evaluate(f"{TASKS}.openTask('{task}')")
+            await still(p)
+
+        async def act(button):
+            await foot.get_by_role("button", name=button, exact=True).click()
+            await still(p)
+
+        said = await text.input_value()
+        assert await foot.count() == 0 and await run.is_enabled(), "nothing was changed yet"
+        # Whatever the page's width, also with a session next to it, nothing under the name moves as they come up.
+        step = "Math.round(document.querySelector('.task-scroll').getBoundingClientRect().top)"
+        for width, beside in ((400, False), (840, False), (1280, True), (1440, True), (1440, False)):
+            await p.set_viewport_size({"width": width, "height": 900})
+            await p.evaluate(f"{ST}.openBeside('a01')" if beside else f"{ST}.closeBeside()")
+            await go("t1")
+            before = await p.evaluate(step)
+            await close.click()
+            await still(p)
+            assert await foot.count() == 1 and await p.evaluate(step) == before, (width, beside, before, await p.evaluate(step))
+            await close.click()
+        await close.click()
+        assert await foot.count() == 1 and await run.count() == 0
+        ends = await p.evaluate("['.task-title [aria-label=更多]', '.task-title', '.composer-block'].map((s) => Math.round(document.querySelector('main ' + s).getBoundingClientRect().right))")
+        assert len(set(ends)) == 1, ("the buttons end where the column does", ends)
+        # They stay while the steps scroll.
+        at = "Math.round(document.querySelector('[data-task-save]').getBoundingClientRect().top)"
+        top = await p.evaluate(at)
+        moved = await p.evaluate("(() => { const e = document.querySelector('.task-scroll'); e.scrollTop = 400; return e.scrollTop; })()")
+        assert moved > 0 and await p.evaluate(at) == top, (moved, top)
+        await p.evaluate("document.querySelector('.task-scroll').scrollTop = 0")
+        await close.click()
+        assert await foot.count() == 0 and await run.is_enabled(), "put back by hand, there is nothing to save"
+
+        await name.fill("依赖和许可证")
+        await text.fill("先看许可证")
+        await p.locator("[data-task-row=t1]").click(button="right")
+        menu = p.get_by_role("menuitem", name="立即运行")
+        assert await menu.get_attribute("aria-disabled") == "true", "the row's menu waits for Save too"
+        await p.keyboard.press("Escape")
+        await go("t2")
+        assert await foot.count() == 0 and await name.input_value() == "每小时汇报进度"
+        await go("t1")
+        assert [await name.input_value(), await text.input_value(), await foot.count()] == ["依赖和许可证", "先看许可证", 1]
+        # Paused meanwhile, it follows that and keeps what was written.
+        await p.locator("[data-task-row=t1]").click(button="right")
+        await p.get_by_role("menuitem", name="暂停").click()
+        await still(p)
+        assert await p.evaluate(f"{TASKS}.tasks[0].paused") and [await name.input_value(), await text.input_value()] == ["依赖和许可证", "先看许可证"]
+        await act("取消")
+        assert [await name.input_value(), await text.input_value(), await foot.count()] == ["依赖巡检", said, 0]
+
+        await name.fill("依赖和许可证")
+        await text.fill("先看许可证")
+        await p.evaluate(PICK_FILE)
+        await still(p)
+        # Pressed twice: the second press finds Pause or Resume in its place and leaves it alone.
+        await foot.get_by_role("button", name="保存", exact=True).dblclick()
+        await still(p)
+        saved = await p.evaluate(f"(({{ name, paused, action }}) => [name, paused, action.prompt, action.attachments.map((a) => a.name)])({TASKS}.tasks[0])")
+        assert saved == ["依赖和许可证", True, "先看许可证", ["deps-policy.md", "notes.txt"]], saved
+        assert await foot.count() == 0 and await run.is_enabled() and await text.input_value() == "先看许可证"
+        assert await p.locator("[data-task-row=t1]").get_by_text("依赖和许可证").count() == 1
+        assert await p.locator("[data-confirm]").count() == 0 and not p.errors, p.errors
+    finally:
+        await p.close()

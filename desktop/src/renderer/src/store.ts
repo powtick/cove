@@ -80,6 +80,7 @@ const chrome: Part<
     | "setSettingsGroup"
     | "openDrawer"
     | "openTask"
+    | "startTask"
     | "setDomain"
     | "setScope"
     | "setRepo"
@@ -112,7 +113,7 @@ const chrome: Part<
       return;
     }
     if (hasBeside(s)) return s.closeBeside();
-    set(s.module === "settings" ? { settingsPage: "nav" } : s.module === "tasks" ? { task: null } : { page: "list" });
+    set(s.module === "settings" ? { settingsPage: "nav" } : { page: "list" });
   },
   showList: () => set({ page: "list" }),
 
@@ -127,8 +128,16 @@ const chrome: Part<
     })),
   setSettingsGroup: (settingsGroup) => set({ settingsGroup, settingsPage: "group" }),
   openDrawer: (drawer, domain) => set((s) => ({ module: "devices", drawer, ...uncalled(s), railOpen: false, ...(domain && s.snap.domains.some((d) => d.id === domain) ? { domain } : {}) })),
+  startTask: (newTask) => set((s) => ({ module: "tasks", newTask, ...afterOpen(s) })),
   openTask: (task, domain) =>
-    set((s) => ({ module: "tasks", task, railOpen: false, ...(domain && domain !== s.domain && s.snap.domains.some((d) => d.id === domain) ? { domain, drawer: null } : {}) })),
+    set((s) => ({
+      ...(domain && domain !== s.domain && s.snap.domains.some((d) => d.id === domain) ? { domain, drawer: null } : {}),
+      ...afterOpen(s),
+      ...(task === null ? { page: "list" as const } : {}),
+      module: "tasks",
+      task,
+      newTask: null,
+    })),
   setDomain: (domain) => {
     const s = get();
     if (domain === s.domain || !s.snap.domains.some((d) => d.id === domain)) return;
@@ -172,6 +181,7 @@ const prefs: Part<Pick<Actions, "setTheme" | "setLang" | "setMarks" | "setPopup"
       domain: s.domain,
       drawer: s.drawer,
       task: s.task,
+      newTask: s.newTask,
       trail: s.trail,
     });
   },

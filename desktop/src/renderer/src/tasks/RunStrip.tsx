@@ -1,13 +1,14 @@
-import { type CSSProperties, type PointerEvent, useState } from "react";
+import { type CSSProperties, type PointerEvent, useRef, useState } from "react";
 import { useT } from "../i18n";
 import { type Run, SIZE, type Task, type Translate } from "../shared";
 import { useStore } from "../store";
+import { PointHint } from "../ui/Hint";
 import { outcomeText } from "./outcome";
-import { openRun } from "./store";
+import { openRun, openTask } from "./store";
 import { useNearTime, useShownRun, useWaiting } from "./TaskParts";
 
 /** How many runs a strip shows. */
-const SHOWN = 12;
+const SHOWN = 8;
 /** From one bar to the next: a bar and the gap after it. */
 const STEP = SIZE["run-bar"] + SIZE.tight;
 
@@ -25,13 +26,15 @@ const stripName = (t: Translate, runs: readonly Run[]) => {
 /**
  * The last runs, oldest first, one bar each: a failure is red, one that never started is short, the rest are quiet.
  * After them the next run's place, filling up as its time comes. The bar under the pointer says when it was and what
- * came of it; pressed, its session opens. The page has the same runs in rows: the strip takes no focus.
+ * came of it; pressed, the automation opens with that run's session next to it. The page has the same runs in rows:
+ * the strip takes no focus.
  */
 export function RunStrip({ task, next }: { task: Task; next: string | undefined }) {
   const t = useT();
   const near = useNearTime();
   const now = useStore((s) => s.snap.now);
   const [at, setAt] = useState<number | null>(null);
+  const bars = useRef<HTMLButtonElement>(null);
   const runs = task.runs
     .filter((r) => r.state !== "queued")
     .slice(0, SHOWN)
@@ -49,6 +52,7 @@ export function RunStrip({ task, next }: { task: Task; next: string | undefined 
   return (
     <span className="run-strip">
       <button
+        ref={bars}
         type="button"
         tabIndex={-1}
         aria-label={stripName(t, runs)}
@@ -56,19 +60,20 @@ export function RunStrip({ task, next }: { task: Task; next: string | undefined 
         className="run-bars"
         onPointerMove={find}
         onPointerLeave={() => setAt(null)}
-        onClick={() => run && session && openRun(run.id, session)}
+        onClick={() => {
+          openTask(task.id);
+          if (run && session) openRun(run.id, session);
+        }}
       >
         {runs.map((r, i) => (
           <span key={r.id} className="run-bar" data-run={r.state} data-on={at === i || shown === r.id ? "" : undefined} />
         ))}
         {next && <span className="run-bar" data-run="next" data-on={at === runs.length ? "" : undefined} style={{ "--waited": waited(latest.at, next, now) } as CSSProperties} />}
       </button>
-      {at !== null && (run || next) && (
-        <span role="tooltip" className="run-tip flex flex-col rounded-item bg-surface px-1 py-tight text-caption text-text2 shadow-pop" style={{ "--at": at } as CSSProperties}>
-          <span className="tabular-nums">{run ? near(run.at) : t("tasks.next", { when: near(next ?? "") })}</span>
-          {run && <span className={run.state === "failed" ? "text-err" : "text-text"}>{outcomeText(t, run, waiting)}</span>}
-        </span>
-      )}
+      <PointHint open={at !== null && (run !== undefined || next !== undefined)} anchor={() => bars.current?.children[at ?? 0] ?? null}>
+        <span className="tabular-nums">{run ? near(run.at) : next && t("tasks.next", { when: near(next) })}</span>
+        {run && <span className={run.state === "failed" ? "text-err" : "text-text"}>{outcomeText(t, run, waiting)}</span>}
+      </PointHint>
     </span>
   );
 }
