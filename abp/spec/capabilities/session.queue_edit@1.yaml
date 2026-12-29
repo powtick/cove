@@ -25,7 +25,7 @@ errors:
 
 behavior:
   - Promote the last native row or all native rows according to the queue card. Never retype a queued prompt.
-  - A bridge-held prompt can be sent when idle or steered into the current turn when the composer is free. Preserve its ID and extension data.
+  - A bridge-held command or action can be sent when idle. A bridge-held prompt can also be steered into the current turn when the composer is free. Preserve its ID and extension data.
 
 conformance:
   suite: packages/conformance/src/capabilities/input.ts

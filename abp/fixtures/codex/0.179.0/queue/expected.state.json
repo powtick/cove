@@ -641,7 +641,7 @@
   },
   "cursor": {
     "epoch": 1,
-    "seq": 49
+    "seq": 48
   },
   "turns": [
     {
@@ -665,7 +665,7 @@
     },
     {
       "id": "01a28bcf-3821-7530-8533-21783fa97016",
-      "pos": 36,
+      "pos": 35,
       "initiator": {
         "kind": "user"
       },
@@ -760,16 +760,16 @@
         "records": [
           28,
           29,
+          33,
           34,
-          35,
-          37
+          36
         ]
       }
     },
     {
       "id": "msg_09029d703c488e9c016b25d6d6b3c887d283030621c2c1290e",
       "turn": "01a28bcf-059b-74b2-bf0f-7d198bfa5eb1",
-      "pos": 30,
+      "pos": 29,
       "rev": 1,
       "actor": {
         "kind": "agent"
@@ -787,14 +787,14 @@
         "decoder_version": "1.1.12",
         "channel": "transcript",
         "records": [
-          40
+          39
         ]
       }
     },
     {
       "id": "01a28bcf-3852-73e2-ad9b-7c0d5c933120",
       "turn": "01a28bcf-3821-7530-8533-21783fa97016",
-      "pos": 40,
+      "pos": 39,
       "rev": 1,
       "actor": {
         "kind": "user"
@@ -814,14 +814,14 @@
         "decoder_version": "1.1.12",
         "channel": "transcript",
         "records": [
-          54
+          53
         ]
       }
     },
     {
       "id": "msg_09029d703c488e9c016b25d6d7b52487d290fd4f6b8a8fc250",
       "turn": "01a28bcf-3821-7530-8533-21783fa97016",
-      "pos": 42,
+      "pos": 41,
       "rev": 1,
       "actor": {
         "kind": "agent"
@@ -839,7 +839,7 @@
         "decoder_version": "1.1.12",
         "channel": "transcript",
         "records": [
-          56
+          55
         ]
       }
     }

@@ -189,7 +189,7 @@ Every accepted `input_id` ends as exactly one `user_message`, or stays `failed`,
 
 ## The queue (`session.queue@1`)
 
-All clients see native rows first, then inputs the bridge holds. A busy prompt uses the adapter's queue key as soon as startup, drafts, local typing, dialogs, interactions and earlier writes allow. Commands and actions wait for idle and hold later prompts behind them. The queue pauses on failed writes (`send_failed`), uncertainty (`delivery_unknown`, except `taken_unmatched`) and loss of a process with queued inputs (`exited`). Restoring a session never automatically resends those inputs.
+All clients see native rows first, then inputs the bridge holds. A busy prompt uses the adapter's queue key as soon as startup, drafts, local typing, dialogs, interactions and earlier writes allow. The ordinary write deadline applies until a visible queue row or the agent’s record confirms acceptance. Wait for that evidence before the next queued write or steer. Commands and actions wait for idle and hold later prompts behind them. The queue pauses on failed writes (`send_failed`), uncertainty (`delivery_unknown`, except `taken_unmatched`) and loss of a process with queued inputs (`exited`). Restoring a session never automatically resends those inputs.
 
 - For `send_failed` and `delivery_unknown`, new prompts go to the end even if the agent is idle and the queue empty. Rejecting busy prompts, steering or bypassing this hold with `input/send_now` gives `not_idle`. Other pauses still allow a new prompt when idle.
 - For a retry, find `queue_paused.input_id` in the snapshot's inputs. Call `input/resume { session, retry: { input_id, expected_rev } }` with that input's current `rev`. A different id or revision or an expired pause gives `stale_request`. Read the current snapshot before acting again.
@@ -220,7 +220,7 @@ The capability's parameter `joins` says when the input joins the turn:
 
 ## Interrupt (`session.interrupt@1`)
 
-`session/interrupt { session, turn?, ext?, idempotency_key? }` interrupts the running turn. The answer includes any inputs the bridge recovered from the terminal composer in `returned`. The outcome arrives as `turn_updated`: the turn ends `interrupted` when there is evidence, else `unknown`.
+`session/interrupt { session, turn?, ext?, idempotency_key? }` interrupts the running turn. The answer includes only verified inputs cleared from the terminal composer in `returned`. An unsuccessful recovery still acknowledges the interruption and cancels open interactions. If a local Escape or a remote stop merges rows with an existing draft, leave the draft intact and mark those rows `cancelled`. The outcome arrives as `turn_updated`: the turn ends `interrupted` when there is evidence, else `unknown`.
 
 - It works while the agent is `working` or `waiting` with a running turn. Otherwise the answer is `not_working` and no key is pressed. When only background work runs, the answer is `only_background`.
 - On the first interrupt step the bridge records `turn.interrupt = { at, ext? }` and publishes `turn_updated`. The receipt stays on later updates and in snapshots, including when the outcome is `unknown`.

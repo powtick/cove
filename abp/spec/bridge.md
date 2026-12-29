@@ -203,6 +203,8 @@ When the terminal still has queued input or a stored startup warning, the bridge
 - Reattachment preserves native rows without typing them. On exit only queued native rows return to the bridge. A promoted input becomes `unknown` and stays eligible for a late transcript match. After process exit, `input/resume` sends bridge-held inputs as what they were: a prompt from its stored parts, a command or an action from the `queued` record stored with it ([adapter.md](adapter.md#raw-records)). An action the session no longer offers fails with `action_unavailable`.
 - A cursor that could not be stored has the file read again from the one that was; records stored already are skipped by where they start ([adapter.md](adapter.md#reading)).
 
+A submitted write retains its ordinary deadline until the screen or an agent record acknowledges it. Hold following prompts and steers until that evidence arrives. Only a terminal input or the first screen after reattachment can introduce a new local queue row. Otherwise reconcile unmatched previews with outstanding writes in order. Retire unmatched local previews once the agent is idle and the queue is empty.
+
 During a native edit the bridge rechecks every targeted input before each step. A delivery or a local edit invalidates the operation before a recovered history entry can be cleared or submitted.
 
 ### Recording while the store cannot be read

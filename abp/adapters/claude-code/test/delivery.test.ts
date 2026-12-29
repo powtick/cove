@@ -48,6 +48,7 @@ async function workingSession(version: string) {
   return { world, client, session, path, hook };
 }
 
+// Claude Code 2.1.357 shows the queued rows and chord immediately above the composer.
 function queuedScreen(...rows: string[]): ScreenSnapshot {
   const lines = [...ready.lines];
   const top = lines.findIndex((line) => line.startsWith("─"));
@@ -58,6 +59,8 @@ function queuedScreen(...rows: string[]): ScreenSnapshot {
 test("two native prompts wait across a long tool, cancel is fenced and promotion sends the chord once", async () => {
   const { world, client, session } = await workingSession("2.1.353");
   for (const id of ["A", "B"]) await client.call("session/prompt", { session, input_id: id, parts: [{ type: "text", text: id }] });
+  expect(world.typed(session)).toBe("A\r");
+  await world.screen(session, queuedScreen("A"));
   expect(world.typed(session)).toBe("A\rB\r");
   await world.screen(session, queuedScreen("A", "B"));
   await world.advance(700_000);
@@ -108,6 +111,7 @@ test.each(["observed", "missed"])("the native queue delivers an image at a tool 
   expect(world.typed(session)).toEndWith("\r");
   await world.screen(session, ready);
   if (enqueue === "observed") await world.append(path, { type: "queue-operation", operation: "enqueue", content });
+  else await world.screen(session, queuedScreen(content));
   await world.advance(210_000);
   expect(client.snapshot(session).inputs).toMatchObject([{ id: "photo", state: "queued", native: true }]);
   expect(client.snapshot(session).session.queue_paused).toBeUndefined();
@@ -167,6 +171,7 @@ test("only send_now steers the follower past a retry awaiting its transcript, an
   expect(raw.some((r) => r.label === "steer")).toBe(true);
   await kit.play(world, session, raw.slice(0, transcript));
   expect(world.typed(session)).not.toContain("Add green.");
+  await world.screen(session, ready);
   await client.call("input/send_now", { session, input_id: "second" });
   expect(view().inputs.map((i) => i.state)).toEqual(["sending", "sending"]);
   const writes = (await world.store.readRaw(session)).filter((r) => r.channel === "input" && recordObject(r).text !== undefined);
@@ -200,4 +205,13 @@ test("a new steer promotes the entire visible group exactly once even during fur
   await world.screen(session, queuedScreen("A", "B"));
   expect(world.typed(session)).toBe("A\rB\r\x18\x13");
   expect(client.snapshot(session).inputs.map((i) => i.state)).toEqual(["sending", "sending"]);
+});
+
+test("a queued row without a promotion hint never sends an empty Enter", async () => {
+  const { world, session, client } = await workingSession("2.1.353");
+  await client.call("session/prompt", { session, input_id: "q", parts: [{ type: "text", text: "hold" }] });
+  const snapshot = queuedScreen("hold");
+  await world.screen(session, { ...snapshot, lines: snapshot.lines.map((l) => l.replace(" · ctrl+x ctrl+s to send now", "")) });
+  expect(await client.fails("input/send_now", { session, input_id: "q" })).toBe("input_not_editable");
+  expect(world.typed(session)).toBe("hold\r");
 });

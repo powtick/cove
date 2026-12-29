@@ -641,7 +641,7 @@
   },
   "cursor": {
     "epoch": 1,
-    "seq": 40
+    "seq": 39
   },
   "turns": [
     {
@@ -740,17 +740,17 @@
         "records": [
           28,
           29,
-          34,
+          33,
+          42,
           43,
-          44,
-          46
+          45
         ]
       }
     },
     {
       "id": "01a28bce-3822-7eb3-b327-48c8e58dd91c",
       "turn": "01a28bce-2aac-75d1-a2e6-c2d5d355a462",
-      "pos": 26,
+      "pos": 25,
       "rev": 1,
       "actor": {
         "kind": "user"
@@ -770,14 +770,14 @@
         "decoder_version": "1.1.12",
         "channel": "transcript",
         "records": [
-          38
+          37
         ]
       }
     },
     {
       "id": "msg_0e80f9fd0fd1236e016b25d6accdcc87d18996b9229c780514",
       "turn": "01a28bce-2aac-75d1-a2e6-c2d5d355a462",
-      "pos": 33,
+      "pos": 32,
       "rev": 1,
       "actor": {
         "kind": "agent"
@@ -795,7 +795,7 @@
         "decoder_version": "1.1.12",
         "channel": "transcript",
         "records": [
-          49
+          48
         ]
       }
     }

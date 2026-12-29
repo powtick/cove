@@ -48,6 +48,8 @@ async function nativeSession() {
   await prompt("B");
   expect(world.typed(session)).toBe("");
   await screen(">");
+  expect(world.typed(session)).toBe("A\t");
+  await screen("queued: A\n>");
   expect(world.typed(session)).toBe("A\tB\t");
   await screen("queued: A\nqueued: B\n>");
   return { world, session, phone, screen, prompt };
@@ -151,6 +153,7 @@ test("an agent delivery racing recall never clears or submits a history draft", 
 
 test("a local addition and recall change the queue without typing, and preserve terminal origin", async () => {
   const { world, session, screen, phone } = await nativeSession();
+  await world.bridge.onLocalInput(session);
   await screen("queued: A\nqueued: B\nqueued: C\n>");
   const local = phone.snapshot(session).inputs.at(-1)!;
   expect(local).toMatchObject({ native: true, position: 3 });
@@ -169,6 +172,7 @@ test("a card holds a prompt until the answer and hands it off during the same tu
   expect(world.typed(session)).toBe("A\tB\t");
   await echoScript.answerAtTerminal!(world, session, id, "a");
   expect(world.typed(session)).toBe("A\tB\tC\t");
+  await world.screen(session, screenFromText(80, 24, "queued: A\nqueued: B\nqueued: C\n>"));
   expect(phone.snapshot(session).inputs.at(-1)).toMatchObject({ native: true, state: "queued", position: 3 });
 });
 
@@ -187,6 +191,7 @@ test("process exit releases the native queue behind an explicit resume", async (
 
 test("a direct terminal steer stays distinct from an identical queued follow-up across redraws", async () => {
   const { world, session, phone, screen } = await nativeSession();
+  await world.bridge.onLocalInput(session);
   const combined = "queued: A\nqueued: B\nsteering: A\n>";
   await screen(combined);
   const steer = phone.snapshot(session).inputs.find((i) => i.kind === "steer");
@@ -217,6 +222,67 @@ test("a terminal promotion during a restart keeps the queued IDs on the first re
   expect(next.typed(session)).toBe("");
 });
 
+test("a written follow-up without acknowledgement expires and holds the next write", async () => {
+  const { world, phone, session, prompt, screen } = await nativeSession();
+  await prompt("C");
+  await prompt("D");
+  await screen("queued: A\nqueued: B\n>");
+  expect(world.typed(session)).toBe("A\tB\tC\t");
+  await world.advance(15_001);
+  const snap = phone.snapshot(session);
+  expect(snap.inputs.find((i) => i.id === "C")).toMatchObject({ state: "unknown", error: { name: "timed_out" } });
+  expect(snap.session.queue_paused?.reason).toBe("delivery_unknown");
+  expect(world.typed(session)).toBe("A\tB\tC\t");
+});
+
+test("a redraw with an unfamiliar preview can only claim an outstanding bridge write", async () => {
+  const { phone, session, prompt, screen } = await nativeSession();
+  await prompt("C");
+  await screen("queued: A\nqueued: B\nqueued: folded piece\nqueued: other\n>");
+  expect(phone.snapshot(session).inputs.map((i) => i.id)).toEqual(["A", "B", "C"]);
+});
+
+test("a terminal-only preview is retired after idle without an uncertain delivery", async () => {
+  const { world, session, phone, screen } = await nativeSession();
+  await world.bridge.onLocalInput(session);
+  await screen("queued: A\nqueued: B\nqueued: local\n>");
+  await screen(">");
+  await echoScript.endTurn!(world, session);
+  await world.advance(700_000);
+  expect(phone.snapshot(session).inputs.filter((i) => i.id.startsWith("terminal-"))).toEqual([]);
+});
+
+test("a steer arriving during a write waits for the preceding queue acknowledgement", async () => {
+  const { world, session, phone, screen, prompt } = await nativeSession();
+  await prompt("C");
+  await phone.call("session/prompt", { session, input_id: "now", when_busy: "steer", parts: [{ type: "text", text: "now" }] });
+  expect(world.typed(session)).toBe("A\tB\tC\t");
+  await screen("queued: A\nqueued: B\nqueued: C\n>");
+  expect(world.typed(session)).toEndWith("C\tnow\r");
+});
+
+test.each(["local", "remote"])("a %s stop merges the queue with the existing draft without claiming it", async (where) => {
+  const { world, session, phone, screen } = await nativeSession();
+  await world.output(session, "\x1b]7501;state=working\x07");
+  await screen("queued: A\nqueued: B\n> my draft");
+  if (where === "remote") expect(await phone.call("session/interrupt", { session, idempotency_key: "stop" })).toEqual({});
+  else await world.bridge.onLocalInput(session);
+  await screen("> A B my draft");
+  expect(phone.snapshot(session).inputs).toEqual([]);
+  expect(world.typed(session)).not.toContain("\x15");
+});
+
+test("a successful stop is acknowledged even when the restored content cannot be cleared", async () => {
+  const { world, session, phone, screen } = await nativeSession();
+  await world.output(session, "\x1b]7501;state=working\x07");
+  const id = phone.send({ method: "session/interrupt", params: { session, idempotency_key: "stop" } });
+  await world.settle();
+  await screen("> unrelated");
+  await world.advance(2500);
+  expect(phone.answers.get(id)).toMatchObject({ ok: true, value: {} });
+  expect(world.typed(session)).toEndWith("\x1b");
+});
+
 test("a disappearing terminal never puts already promoted writes back in the queue", async () => {
   const { world, session, phone, screen } = await nativeSession();
   await screen("queued: A\nsteering: B\n>");
@@ -226,4 +292,20 @@ test("a disappearing terminal never puts already promoted writes back in the que
   expect(snapshot.inputs.find((i) => i.id === "B")).toMatchObject({ state: "unknown", error: { name: "agent_unreachable" } });
   expect(snapshot.inputs.find((i) => i.id === "A")?.state).toBe("queued");
   expect(snapshot.session.queue_paused?.reason).toBe("exited");
+});
+
+test("send_now runs a held command once the native terminal is idle", async () => {
+  const { world, session, phone } = await nativeSession();
+  await phone.call("session/command", { session, input_id: "cmd", name: "compact" });
+  await world.bridge.closeSession(session, "exit");
+  await world.settle();
+  const next = world.restart();
+  await next.open({ ...world.specs.get(session)!, reattach: { run: "next" } });
+  const client = await next.connect("desktop");
+  await client.subscribe(session);
+  await next.screen(session, screenFromText(80, 24, ">"));
+  await echoScript.endTurn!(next, session);
+  for (const input_id of ["A", "B"]) await client.call("input/cancel", { session, input_id });
+  await client.call("input/send_now", { session, input_id: "cmd" });
+  expect(next.typed(session)).toBe("/compact\r");
 });

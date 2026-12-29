@@ -531,7 +531,7 @@
   },
   "cursor": {
     "epoch": 1,
-    "seq": 46
+    "seq": 48
   },
   "turns": [
     {
@@ -553,7 +553,7 @@
     },
     {
       "id": "t2",
-      "pos": 35,
+      "pos": 36,
       "initiator": {
         "kind": "user"
       },
@@ -646,15 +646,15 @@
         "records": [
           14,
           15,
-          19,
-          21
+          18,
+          20
         ]
       }
     },
     {
       "id": "step-04b6d54e-dfae-4bba-9ebb-e3637512f2a6-3-thinking",
       "turn": "t1",
-      "pos": 28,
+      "pos": 29,
       "rev": 1,
       "actor": {
         "kind": "agent"
@@ -679,7 +679,7 @@
     {
       "id": "step-04b6d54e-dfae-4bba-9ebb-e3637512f2a6-3",
       "turn": "t1",
-      "pos": 29,
+      "pos": 30,
       "rev": 1,
       "actor": {
         "kind": "agent"
@@ -703,7 +703,7 @@
     {
       "id": "step-04b6d54e-dfae-4bba-9ebb-e3637512f2a6-4",
       "turn": "t1",
-      "pos": 30,
+      "pos": 31,
       "rev": 1,
       "actor": {
         "kind": "system"
@@ -729,7 +729,7 @@
     {
       "id": "step-04b6d54e-dfae-4bba-9ebb-e3637512f2a6-5",
       "turn": "t1",
-      "pos": 31,
+      "pos": 32,
       "rev": 1,
       "actor": {
         "kind": "agent"
@@ -753,7 +753,7 @@
     {
       "id": "step-04b6d54e-dfae-4bba-9ebb-e3637512f2a6-6",
       "turn": "t2",
-      "pos": 38,
+      "pos": 39,
       "rev": 1,
       "actor": {
         "kind": "user"
@@ -780,7 +780,7 @@
     {
       "id": "step-04b6d54e-dfae-4bba-9ebb-e3637512f2a6-7",
       "turn": "t2",
-      "pos": 40,
+      "pos": 42,
       "rev": 1,
       "actor": {
         "kind": "agent"
