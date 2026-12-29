@@ -559,7 +559,7 @@ Each frame is one JSON text message `{ type, id?, ... }`; ones requiring a reply
 | `credential_rotated` | `{ credential }` (node credential rotation, from M7) |
 | `closing` | `{ reason: "hub_restarting" }`: the connection is then closed |
 
-Third-party launch depends on the node clearing the execution environment and injecting a private model catalog, and the control protocol version is 3.
+Third-party launch depends on the node clearing the execution environment and injecting a private model catalog, and requires the node control protocol. Version 4 supports a single prompt request with `when_busy: "steer"`. The hub rejects a node whose prompt schema cannot read this option during the handshake.
 
 Version: `protocol` is an integer range (`NODE_PROTOCOL_MIN`, `NODE_PROTOCOL_MAX`, each side states only one version); it is bumped when a frame or `op_call`'s parameters or result change in a way the other side cannot read (a required field added, the shape changed), and no compatibility layer is written. Without intersection, a node older than the hub → `node_outdated`, newer than the hub → rejected, waiting for the hub to upgrade.
 
