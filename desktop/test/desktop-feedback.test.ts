@@ -180,6 +180,32 @@ describe("desktop real-session feedback", () => {
     expect(working.transcript.turns.filter((t) => t.sending)).toEqual([]);
     expect(working.pendingInputs.map((i) => i.id)).toEqual(["inp-q"]);
   });
+
+  test("a message written into the agent's queue stands there from the start", () => {
+    const later = "2026-12-20T00:00:05.000Z";
+    const input = { id: "next", rev: 1, kind: "prompt" as const, parts: [{ type: "text" as const, text: "next" }], state: "sending" as const, created_at: later, updated_at: later };
+    const view = (inputs: readonly object[]) =>
+      timelineOf(
+        SessionSnapshotSchema.parse({
+          session: { ...base, state: { presence: "live", activity: "working", since: AT, fresh: true } },
+          cursor: { epoch: 1, seq: 1 },
+          has_more_before: false,
+          turns: [{ id: "t1", pos: 1, initiator: { kind: "user" }, status: "running", started_at: AT }],
+          items: [],
+          interactions: [],
+          inputs,
+        }),
+        { hubId: "hub-1", deviceName: () => "Mac" },
+      );
+    const shown = (inputs: readonly object[]) => {
+      const { transcript, pendingInputs } = view(inputs);
+      return { sending: transcript.turns.filter((t) => t.sending).map((t) => t.text), queued: pendingInputs.map((i) => i.id) };
+    };
+    expect(shown([input, { ...input, id: "first", state: "queued", native: true, position: 1 }])).toEqual({ sending: [], queued: ["first", "next"] });
+    // Taken out of the queue, or the one that began the running turn: on its way into the conversation.
+    expect(shown([{ ...input, native: true }])).toEqual({ sending: ["next"], queued: [] });
+    expect(shown([{ ...input, created_at: AT }])).toEqual({ sending: ["next"], queued: [] });
+  });
 });
 
 describe("desktop window preferences", () => {

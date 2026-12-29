@@ -6,6 +6,7 @@ import { SessionFeed } from "../src/renderer/src/data/feed";
 import { startHubData } from "../src/renderer/src/data/hub";
 import { CoveError } from "../src/renderer/src/data/link";
 import { useOpsState } from "../src/renderer/src/data/ops-state";
+import { onceOutOfQueue } from "../src/renderer/src/data/pending-inputs";
 import {
   cancelPendingInput,
   closeSession,
@@ -130,7 +131,13 @@ describe("D2b session write actions", () => {
     expect(q2.state).toBe("queued");
     const turn = h.feed.store.getState().snapshot?.turns.at(-1)?.id;
     expect(turn).toBeDefined();
+    let taken = 0;
+    onceOutOfQueue(h.feed.store, q2.input_id, () => taken++);
+    expect(taken).toBe(0);
     await h.run(sendPendingInputNow(h.runtime, key, q2.input_id));
+    expect(taken).toBe(1);
+    onceOutOfQueue(h.feed.store, q2.input_id, () => taken++);
+    expect(taken).toBe(2);
     expect(h.view()?.pendingInputs.some((i) => i.id === q2.input_id)).toBe(false);
     const item = h.feed.store.getState().snapshot?.items.find((i) => i.body.type === "user_message" && i.body.input_id === q2.input_id);
     expect(item).toMatchObject({ turn, body: { delivery: "steer", text: "run now please" } });

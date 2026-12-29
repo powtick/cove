@@ -290,6 +290,42 @@ struct LiveRegressionModelTests {
         #expect(workingView.queuedInputs.map(\.id) == ["inp-queued"])
     }
 
+    /// Written under a running turn, a message goes from the composer to the queue and from there to the conversation:
+    /// it does not show up in the conversation first.
+    @Test func aMessageWrittenIntoTheAgentsQueueStandsThereFromTheStart() throws {
+        let fixture = try MockHubFixture.loadDefault()
+        var snapshot = try firstSnapshot(fixture)
+        let started = Timestamp(rawValue: "2026-12-07T01:00:00.000Z")
+        let sent = Timestamp(rawValue: "2026-12-07T01:00:05.000Z")
+        snapshot.items = []
+        snapshot.interactions = []
+        snapshot.session.queuePaused = nil
+        snapshot.session.state.presence = .live
+        snapshot.session.state.activity = .working
+        snapshot.turns = [Turn(id: "t1", pos: 1, initiator: Actor(kind: .user), status: .running, startedAt: started)]
+        func input(_ id: String, _ state: InputState, native: Bool? = nil, at: Timestamp? = nil) -> PendingInput {
+            PendingInput(
+                id: id, rev: 1, kind: .prompt, parts: [.text(id)], state: state,
+                position: state == .queued ? 1 : nil, native: native, createdAt: at ?? sent, updatedAt: sent)
+        }
+
+        snapshot.inputs = [input("next", .sending), input("first", .queued, native: true)]
+        let written = project(snapshot)
+        #expect(written.sendingMessages.isEmpty)
+        #expect(written.queuedInputs.map(\.id) == ["first", "next"])
+        #expect(written.queuedInputs.map(\.editable) == [true, false])
+        #expect(written.queuedInputs.last?.canSteer == false)
+
+        snapshot.inputs = [input("next", .sending, native: true)]
+        #expect(project(snapshot).sendingMessages.map(\.id) == ["next"])
+        #expect(project(snapshot).queuedInputs.isEmpty)
+
+        // The one that began the running turn is older than it.
+        snapshot.inputs = [input("next", .sending, at: started)]
+        #expect(project(snapshot).sendingMessages.map(\.id) == ["next"])
+        #expect(project(snapshot).queuedInputs.isEmpty)
+    }
+
     @Test func anEndedTurnStaysFoldedWhileTheNextMessageIsOnItsWay() throws {
         let fixture = try MockHubFixture.loadDefault()
         var snapshot = try firstSnapshot(fixture)

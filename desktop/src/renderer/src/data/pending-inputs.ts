@@ -1,7 +1,9 @@
 // Pending inputs and optimistic local messages, reconciled with the actual turns in the subscription.
 import { inputFinal, inputText, knownItemBody, type PendingInput, type SessionSnapshot, type SessionStatus } from "@agent-bridge/protocol";
 import { letterText } from "@cove/backend/ops";
+import type { StoreApi } from "zustand";
 import type { Turn } from "../conversation";
+import type { FeedState } from "./feed";
 import { awaitingPrompt } from "./launch";
 import { outgoingTranscript } from "./outbox";
 import type { QueuedItem, TimelineContext } from "./timeline";
@@ -15,8 +17,33 @@ function queuedItemOf(p: PendingInput): QueuedItem {
   };
 }
 
+/**
+ * Written to the terminal under a turn that was already running: the agent puts it in its own queue, so it has its
+ * row there from the start. One the agent has taken out of that queue (`native`) is on its way into the turn.
+ */
+function entersQueue(input: PendingInput, snapshot: SessionSnapshot): boolean {
+  if (input.state !== "sending" || input.kind !== "prompt" || input.native) return false;
+  const sent = Date.parse(input.created_at);
+  return snapshot.turns.some((turn) => turn.status === "running" && Date.parse(turn.started_at) < sent);
+}
+
+/** Runs `then` once, as soon as the input stands in the queue no longer. */
+export function onceOutOfQueue(store: StoreApi<FeedState>, inputId: string, then: () => void): void {
+  const queued = () => store.getState().snapshot?.inputs.some((input) => input.id === inputId && input.state === "queued");
+  if (!queued()) {
+    then();
+    return;
+  }
+  const stop = store.subscribe(() => {
+    if (queued()) return;
+    stop();
+    then();
+  });
+}
+
 function isInConversationSending(input: PendingInput, snapshot: SessionSnapshot, turnsEmpty: boolean, ctx: TimelineContext, status?: SessionStatus): boolean {
-  if (input.state === "sending" || input.state === "unknown" || input.state === "failed") return true;
+  if (input.state === "unknown" || input.state === "failed") return true;
+  if (input.state === "sending") return !entersQueue(input, snapshot);
   if (input.state !== "queued") return false;
   // A live terminal can still be waiting for its first prompt or an answer to a startup card.
   const action = ctx.inputActions?.[input.id];
@@ -91,7 +118,7 @@ export function withPending(snapshot: SessionSnapshot, ctx: TimelineContext, bas
     }
   }
   const pendingInputs = pending
-    .filter((i) => i.state === "queued" && !confirmedInputIds.has(i.id) && !isInConversationSending(i, snapshot, baseEmpty, ctx, status))
+    .filter((i) => (i.state === "queued" || i.state === "sending") && !confirmedInputIds.has(i.id) && !isInConversationSending(i, snapshot, baseEmpty, ctx, status))
     .sort((a, b) => (a.position ?? Infinity) - (b.position ?? Infinity))
     .map(queuedItemOf);
   for (const o of local) if (o.queued && !o.unsent) pendingInputs.push({ id: o.id, text: o.text, fileCount: o.files.length, local: o });

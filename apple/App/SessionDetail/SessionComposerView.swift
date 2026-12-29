@@ -125,7 +125,9 @@ struct SessionComposerView: View {
                     menu: model.modelMenu, selection: model.selectedModel, launch: false,
                     waitsForTurn: waitsForTurn,
                     onSelect: { id, value in Task { await model.setConfigOption(id: id, value: value) } },
-                    onSelectModel: { choice in Task { await model.setModel(choice) } }
+                    onSelectModel: { choice in Task { await model.setModel(choice) } },
+                    queue: model.header.isWorking && hasDraftContent
+                        ? ComposerQueueButton(enabled: canSend, action: send) : nil
                 ) {
                     if model.header.capabilities.attachmentCapability != nil { ComposerAttachMenu(picker: $picker) }
                 } trailing: {
@@ -143,22 +145,10 @@ struct SessionComposerView: View {
         .disabled(model.switchingTo != nil)
     }
 
-    /// Idle: send. Running with nothing written: interrupt. Running with a draft: “Queue” and interrupt.
+    /// Idle: send. Running: interrupt, and with a draft “Queue” beside it.
     @ViewBuilder
     private var trailingControls: some View {
         let working = model.header.isWorking
-        if working && hasDraftContent {
-            Button(action: send) {
-                Text("Queue")
-                    .font(CoveTheme.Typography.subheadlineMedium)
-                    .foregroundStyle(CoveTheme.Colors.text)
-                    .padding(.horizontal, CoveTheme.Space.s1Half)
-                    .frame(minHeight: CoveTheme.Size.send)
-                    .background(CoveTheme.Colors.fill2, in: Capsule())
-            }
-            .buttonStyle(.covePill)
-            .disabled(!canSend)
-        }
         if working && model.header.capabilities.canInterrupt && !model.header.isCached {
             ComposerRoundButton(systemImage: "stop.fill", enabled: !model.isInterrupting) {
                 Task { await model.interrupt() }

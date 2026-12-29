@@ -24,6 +24,28 @@ struct ComposerRoundButton: View {
     }
 }
 
+/// Stands beside the interrupt button while something is written.
+struct ComposerQueueButton: View {
+    let enabled: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text("Queue")
+                .font(CoveTheme.Typography.subheadlineMedium)
+                .foregroundStyle(CoveTheme.Colors.text)
+                .padding(.horizontal, CoveTheme.Space.s1Half)
+                .frame(minHeight: CoveTheme.Size.send)
+                .background(CoveTheme.Colors.fill2, in: Capsule())
+        }
+        .buttonStyle(.covePill)
+        .disabled(!enabled)
+        .fixedSize()
+        // Not counted where one row or two is decided (`ComposerConfigPills`).
+        .frame(idealWidth: 0)
+    }
+}
+
 struct ComposerAttachMenu: View {
     @Binding var picker: AttachmentPicker?
 

@@ -86,6 +86,39 @@ struct SessionRetryTests {
         await harness.client.disconnect()
     }
 
+    /// The agent takes a message out of its queue just as it is steered: the error goes once the message is seen to be
+    /// on its way.
+    @Test @MainActor func steeringAMessageTheAgentHasJustTakenIsNoFailure() async throws {
+        let harness = await DetailHarness.connected(subscribe: false)
+        let detail = harness.detail
+        var snapshot = await harness.server.makeSampleSnapshot()
+        snapshot.session.state.activity = .working
+        snapshot.interactions = []
+        let at = Timestamp(rawValue: "2026-12-07T01:56:00.000Z")
+        var input = PendingInput(
+            id: "queued", rev: 1, kind: .prompt, parts: [.text("one more thing")], state: .queued, position: 1,
+            native: true, createdAt: at, updatedAt: at)
+        snapshot.inputs = [input]
+        await harness.server.setConversation(snapshot)
+        await harness.server.takeQueue()
+        await detail.subscribe()
+        #expect(detail.queuedInputs.map(\.canSteer) == [true])
+        await detail.steerQueuedInput(id: input.id)
+        #expect(detail.failure?.action == .steer)
+
+        input.state = .sending
+        input.position = nil
+        snapshot.inputs = [input]
+        snapshot.cursor.seq += 1
+        await harness.server.setConversation(snapshot)
+        await detail.unsubscribe()
+        await detail.subscribe()
+        #expect(detail.queuedInputs.isEmpty)
+        #expect(detail.sendingMessages.map(\.id) == [input.id])
+        #expect(detail.failure == nil)
+        await harness.client.disconnect()
+    }
+
     @Test @MainActor func lateAcceptanceReleasesTheNextPromptWithoutResubmittingTheFirst() async throws {
         let harness = await DetailHarness.connected()
         let detail = harness.detail

@@ -250,9 +250,8 @@ extension SessionProjector {
         snapshot: SessionSnapshot?,
         turnsEmpty: Bool
     ) -> Bool {
-        if input.state == .sending || input.state == .unknown || input.state == .failed {
-            return true
-        }
+        if input.state == .unknown || input.state == .failed { return true }
+        if input.state == .sending { return !entersQueue(input, snapshot: snapshot) }
         if input.state == .queued,
             snapshot?.session.state.presence.normalized == .starting,
             turnsEmpty,
@@ -261,6 +260,15 @@ extension SessionProjector {
             return true
         }
         return false
+    }
+
+    /// Written to the terminal under a turn that was already running: the agent puts it in its own queue, so it has
+    /// its row there from the start. One the agent has taken out of that queue (`native`) is on its way into the turn.
+    private static func entersQueue(_ input: PendingInput, snapshot: SessionSnapshot?) -> Bool {
+        guard input.state == .sending, input.kind == .prompt, input.native != true, let snapshot,
+            let sent = input.createdAt.date
+        else { return false }
+        return snapshot.turns.contains { $0.status == .running && ($0.startedAt.date ?? sent) < sent }
     }
 
     private static func retryRevision(for input: PendingInput, pause: QueuePaused?) -> Int? {
@@ -354,8 +362,14 @@ extension SessionProjector {
         turnsEmpty: Bool
     ) -> [QueuedInputProjection] {
         var result: [QueuedInputProjection] = []
-        let pending = (snapshot?.inputs ?? []).filter { !$0.isFinal && ($0.kind == .prompt || $0.state == .queued) }
-            .sorted { ($0.position ?? 0) < ($1.position ?? 0) }
+        let confirmed = confirmedInputs(in: snapshot, collectItemIDs: false).inputIDs
+        let pending = (snapshot?.inputs ?? [])
+            .filter {
+                !$0.isFinal && ($0.kind == .prompt || $0.state == .queued)
+                    && !($0.state == .sending && confirmed.contains($0.id))
+            }
+            // One still being written has no place yet and is the last.
+            .sorted { ($0.position ?? .max) < ($1.position ?? .max) }
         let last = pending.last { $0.native == true && $0.state == .queued }?.id
         for input in pending {
             if isInConversationSending(input, snapshot: snapshot, turnsEmpty: turnsEmpty) {
@@ -367,7 +381,7 @@ extension SessionProjector {
                     text: letterText(extractText(from: input.parts), ext: input.ext),
                     attachmentCount: countAttachments(in: input.parts),
                     canSteer: canSteer && input.state == .queued && (input.native != true || input.id == last),
-                    editable: input.native != true || input.id == last,
+                    editable: input.state == .queued && (input.native != true || input.id == last),
                     input: input
                 )
             )

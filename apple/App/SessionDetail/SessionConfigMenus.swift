@@ -12,25 +12,29 @@ struct ComposerConfigPills<Leading: View, Trailing: View>: View {
     let waitsForTurn: Bool
     let onSelect: (String, String) -> Void
     let onSelectModel: (ModelSelection) -> Void
+    var queue: ComposerQueueButton?
 
     @ViewBuilder let leading: () -> Leading
     @ViewBuilder let trailing: () -> Trailing
 
+    /// “Queue” comes and goes with the draft and must not make the composer higher at the first letter. It has no part in
+    /// the choice between one row and two: in one row the model's name gives way to it, in two it ends the first.
     var body: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: CoveTheme.Space.tight) {
                 left
                 Spacer(minLength: CoveTheme.Space.tight)
-                right.fixedSize(horizontal: true, vertical: false)
+                right(oneRow: true)
             }
             VStack(spacing: 0) {
                 HStack(spacing: CoveTheme.Space.tight) {
                     left
                     Spacer(minLength: 0)
+                    queue
                 }
                 HStack(spacing: CoveTheme.Space.tight) {
                     Spacer(minLength: 0)
-                    right
+                    right(oneRow: false)
                 }
             }
         }
@@ -47,10 +51,11 @@ struct ComposerConfigPills<Leading: View, Trailing: View>: View {
         }
     }
 
-    @ViewBuilder private var right: some View {
+    @ViewBuilder private func right(oneRow: Bool) -> some View {
         if !launch || selection != nil {
-            modelMenu
+            modelMenu(oneRow: oneRow)
         }
+        if oneRow { queue }
         trailing()
     }
 
@@ -73,7 +78,7 @@ struct ComposerConfigPills<Leading: View, Trailing: View>: View {
         .accessibilityIdentifier("session-config-\(option.id)")
     }
 
-    private var modelMenu: some View {
+    private func modelMenu(oneRow: Bool) -> some View {
         let shown = launch ? selection : selection ?? config.reportedModel
         let name = shown.map(config.modelName) ?? String(localized: "Default")
         return Menu {
@@ -85,8 +90,9 @@ struct ComposerConfigPills<Leading: View, Trailing: View>: View {
                 HStack(spacing: CoveTheme.Space.tight) {
                     Text(verbatim: name)
                         .foregroundStyle(CoveTheme.Colors.text2)
-                        .lineLimit(nil)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .lineLimit(oneRow ? 1 : nil)
+                        .truncationMode(.middle)
+                        .fixedSize(horizontal: false, vertical: !oneRow)
                     if let effort = shown?.effort {
                         Text(verbatim: effort).foregroundStyle(CoveTheme.Colors.text3)
                             .fixedSize()

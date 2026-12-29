@@ -100,8 +100,22 @@ extension SessionDetailModel {
             try await client.callABPVoid(.inputSendNow(InputSendNowParams(session: sessionID, inputID: inputID)))
             await refreshFromClient()
         } catch {
-            failure = SessionFailure(action: .steer, error: error, machine: header.deviceName)
+            await queueFailed(.steer, inputID, error)
         }
+    }
+
+    private func queueFailed(_ action: SessionFailure.Action, _ inputID: String, _ error: any Error) async {
+        failure = SessionFailure(action: action, error: error, machine: header.deviceName)
+        lateInput = SessionFailure.rpcError(error)?.name == InputErrorName.notEditable ? inputID : nil
+        await refreshFromClient()
+    }
+
+    /// The agent can take a message out of its queue just as it is tapped. It stands in the conversation then, which
+    /// says all there is to say: nothing failed.
+    func settleLateInput() {
+        guard let id = lateInput, !queuedInputs.contains(where: { $0.id == id }) else { return }
+        if failure?.action == .steer || failure?.action == .withdraw { failure = nil }
+        lateInput = nil
     }
 
     /// Withdraws a queued message and restores its text into the draft box (`flows.md` §3).
@@ -124,7 +138,7 @@ extension SessionDetailModel {
             restoreInputs(result.returned ?? [row.input].compactMap { $0 })
             await refreshFromClient()
         } catch {
-            failure = SessionFailure(action: .withdraw, error: error, machine: header.deviceName)
+            await queueFailed(.withdraw, inputID, error)
         }
     }
 

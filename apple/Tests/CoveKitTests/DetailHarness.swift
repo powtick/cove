@@ -52,6 +52,9 @@ actor SessionMockServer {
     }
 
     var conversation: SessionSnapshot?
+    /// The agent has taken the queued message just before it is steered or withdrawn.
+    private var queueTaken = false
+    func takeQueue() { queueTaken = true }
     var receivedMethods: [String] = []
     private(set) var rewindTargets: [String] = []
     private(set) var subscriptions: [SubscribeParams] = []
@@ -167,6 +170,9 @@ actor SessionMockServer {
         case CoveOps.watch.name:
             let res = WatchResult(subscriptions: [])
             return [rpcOK(id, (try? JSONValue(encoding: res)) ?? .object([:]))]
+
+        case "input/cancel" where queueTaken, "input/send_now" where queueTaken:
+            return [rpcErr(id, code: -32004, name: "input_not_editable", message: "input is sending")]
 
         case CoveOps.unwatch.name, CoveOps.sessionMarkSeen.name, "session/unsubscribe", "terminal/resize",
             "terminal/detach", "session/interrupt", "input/cancel", "input/send_now", "session/set_meta",

@@ -15,6 +15,8 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 - On the computer, the inbox's tabs (Needs Action, Unread, Later) can be pressed: they stood in the strip that moves the window, which took every click. The page's name and tabs now stand below that strip, as on the other pages.
 - New Topic: with a name written, the button is ready. “New Session” is chosen to begin with and “Next” goes on to the new-session page; with an existing session chosen the button is “Create”. The new-session page shows the topic's name as its title instead of asking for it again.
 - On iPhone and iPad, the sessions of a topic are shown in cards, like the topics themselves. The row “Closed” no longer lies on a black band.
+- On iPhone, the composer no longer grows by a row when you begin to write while the agent works: “Queue” takes its place next to the model, whose name is shortened if need be.
+- A message sent while the agent works stands in the queue above the composer from the start, instead of appearing in the conversation first and moving there. Pressing Steer Now or × just as the agent takes the message no longer leaves an error.
 
 ## [0.1.23] - 2026-12-29
 

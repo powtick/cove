@@ -31,11 +31,11 @@ export function HubQueueList({
 }) {
   const t = useT();
   if (items.length === 0) return null;
-  const last = items.findLast((item) => "raw" in item && item.raw.native);
+  const last = items.findLast((item) => "raw" in item && item.raw.native && item.raw.state === "queued");
   return (
     <ul className="m-0 flex flex-col border-b border-hair px-2 py-1">
       {items.map((q, index) => {
-        const editable = "raw" in q && (!q.raw.native || q === last);
+        const editable = "raw" in q && q.raw.state === "queued" && (!q.raw.native || q === last);
         const canSendNow = editable && (steerable || canQueueEdit);
         const retry = index === 0 ? resume : undefined;
         return (

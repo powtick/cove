@@ -107,6 +107,8 @@ public final class SessionDetailModel: AttachmentComposer {
     public internal(set) var isClosing = false
     /// What the last action failed at, said once at the end of the conversation (states.md §1).
     public var failure: SessionFailure?
+    /// The queued message `failure` is about, while that is because it could no longer be changed.
+    var lateInput: String?
     /// Counts messages that did not go out, so the view can play the send-failure haptic once each.
     public internal(set) var sendFailures = 0
     public var unknownRequest: UnknownRequestNotice?
@@ -140,7 +142,9 @@ public final class SessionDetailModel: AttachmentComposer {
         var deferred = true
 
         var queueRow: QueuedInputProjection {
-            QueuedInputProjection(id: bubble.id, text: bubble.text, attachmentCount: bubble.attachments.count)
+            // One on its way to the hub can't be withdrawn until the hub has it.
+            QueuedInputProjection(
+                id: bubble.id, text: bubble.text, attachmentCount: bubble.attachments.count, editable: deferred)
         }
     }
 
@@ -391,6 +395,7 @@ public final class SessionDetailModel: AttachmentComposer {
         for held in localQueue {
             queuedInputs.append(held.queueRow)
         }
+        settleLateInput()
         hasMoreBefore = synced && projected.hasMoreBefore
         beforeCursor = projected.beforeCursor
         forkedFrom = projected.forkedFrom

@@ -9,6 +9,7 @@ import { interruptRunning, interruptTurnOf } from "./interrupts";
 import { CoveError } from "./link";
 import { feeds, live } from "./live";
 import { useOpsState } from "./ops-state";
+import { onceOutOfQueue } from "./pending-inputs";
 import {
   cancelPendingInput,
   closeSession,
@@ -80,6 +81,20 @@ export async function steerOnHub(sessionKey: string, parts: readonly InputPart[]
   }
 }
 
+/**
+ * The agent can take a message out of its queue just as it is clicked. It stands in the conversation then, which says
+ * all there is to say: that error goes as soon as the message has left the queue.
+ */
+function queueEditFailed(sessionKey: string, inputId: string, failure: WriteFailure): void {
+  recordWriteFailure(sessionKey, failure);
+  const store = feeds?.of(sessionKey)?.store;
+  if (!store || errorReason(failure.error) !== "input_not_editable") return;
+  onceOutOfQueue(store, inputId, () => {
+    const ops = useOpsState.getState();
+    if (ops.errors[sessionKey] === "input_not_editable") ops.clearError(sessionKey);
+  });
+}
+
 /** Withdraws a queued or unknown pending input on the hub. */
 export async function cancelInputOnHub(sessionKey: string, inputId: string, all = false) {
   if (!live) return false;
@@ -89,7 +104,7 @@ export async function cancelInputOnHub(sessionKey: string, inputId: string, all 
   try {
     return (await cancelPendingInput(live, sessionKey, inputId, all)) ?? [];
   } catch (error) {
-    recordWriteFailure(sessionKey, { hubId: parsed.hub, op: "input/cancel", error });
+    queueEditFailed(sessionKey, inputId, { hubId: parsed.hub, op: "input/cancel", error });
     return false;
   }
 }
@@ -116,7 +131,7 @@ export async function sendInputNowOnHub(sessionKey: string, inputId: string): Pr
     await sendPendingInputNow(live, sessionKey, inputId);
     return true;
   } catch (error) {
-    recordWriteFailure(sessionKey, { hubId: parsed.hub, op: "input/send_now", error });
+    queueEditFailed(sessionKey, inputId, { hubId: parsed.hub, op: "input/send_now", error });
     return false;
   }
 }
