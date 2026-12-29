@@ -29,6 +29,7 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 - On iPhone and iPad, a domain added by opening a pairing link connects right away instead of after the next start of the app.
 - On iPhone and iPad, opening "Details" on an error no longer moves the conversation.
+- A session you are looking at on iPhone or iPad no longer sends a notification to your other devices.
 
 ## [0.1.21] - 2026-12-28
 

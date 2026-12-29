@@ -44,6 +44,7 @@ public final class AppCoordinator {
     public var deviceResourcesLive: Bool { !liveResourceDomainIDs.isEmpty }
     public var lastActionError: String?
     public var topicFailure: SessionFailure?
+    public let presence = PresenceReporter()
     /// What could not be done to an automation, or to all of a domain's, by its key.
     var automationFailures: [String: SessionFailure] = [:]
     #if canImport(CryptoKit)
@@ -94,6 +95,7 @@ public final class AppCoordinator {
         self.clientVersion = clientVersion
         self.localDeviceLabel = localDeviceLabel
         self.clientInfo = Self.makeClientInfo(version: clientVersion, deviceName: localDeviceLabel)
+        presence.coordinator = self
     }
 
     /// Builds the `ClientInfo` sent on `POST /auth/pair` (`api.md` §5.1). iOS sends no hardware id.
@@ -375,6 +377,7 @@ public final class AppCoordinator {
         }
         if case .connected = event {
             appUpdate.setOutdated(false, for: domainID)
+            presence.report(to: domainID)
             Task { [weak self] in
                 await self?.bootstrapTopicsIfNeeded(domainID: domainID)
             }
