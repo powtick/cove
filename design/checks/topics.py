@@ -3,6 +3,7 @@
 import os
 
 from harness import ST, open_desktop, settled, still
+from send import FADE
 
 TOPICS = "data=topics&module=topics"
 # A topic's name and its number, without its domain's logo.
@@ -142,6 +143,30 @@ async def widths(browser, base):
         await pg.set_viewport_size({"width": 600, "height": 800})
         await still(pg)
         await shot(pg, "narrow")
+        assert not pg.errors, pg.errors
+    finally:
+        await pg.context.close()
+
+
+async def reading(browser, base):
+    """The drawer reads like a page of its own: at the start of a final answer once, then where it was left (components §6)."""
+    pg = await opened(browser, base, 1300, 420)
+    view = pg.locator('[data-beside] [data-scroll="conversation"]')
+    try:
+        # The first code on screen fetches its type, which moves what stands below it by a pixel or two.
+        await pg.evaluate("Promise.all([...document.fonts].map((f) => f.load())).then(() => {})")
+        await tree(pg, "s04")
+        answer = await view.evaluate("""v => {
+            const edge = v.getBoundingClientRect().top + parseFloat(getComputedStyle(v).paddingTop);
+            return Math.round([...v.querySelectorAll('[data-answer]')].at(-1).getBoundingClientRect().top - edge);
+        }""")
+        assert abs(answer - FADE) <= 1, answer
+        assert await view.evaluate("v => v.scrollHeight - v.scrollTop - v.clientHeight") > 420
+        await view.evaluate("v => v.scrollTop = 300")
+        await still(pg)
+        await tree(pg, "s01")
+        await tree(pg, "s04")
+        assert abs(await view.evaluate("v => v.scrollTop") - 300) <= 1, await view.evaluate("v => v.scrollTop")
         assert not pg.errors, pg.errors
     finally:
         await pg.context.close()
@@ -350,4 +375,5 @@ CASES = {
     "D252": ("a topic is made with a new main session, one that is there, or from a session's menu, and opens straight into the conversation", making),
     "D253": ("renaming, replacing or losing the main session, dissolving with and without its sessions, and the page with no topics", changing),
     "D254": ("the relation graph shows every topic, lights one state, drags with what hangs on it, and opens a session next to it", graph),
+    "D255": ("a finished session opens in the drawer at the start of its final answer once, then where it was left", reading),
 }
