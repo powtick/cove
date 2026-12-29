@@ -1,0 +1,48 @@
+// What an agent is told as its session begins (docs/architecture/agent-comms.md).
+import { expect, test } from "bun:test";
+
+import { forwardHook } from "../../src/cli/hook.js";
+import { SESSION_HINT } from "../../src/cli/session-hint.js";
+import { readHookEnvironment } from "../../src/shared/env.js";
+
+const session = { session: "s1", socketPath: "/tmp/fixture/cli.sock" };
+const terminal = readHookEnvironment({ HC_TERMINAL_ID: "t1", COVE_NODE_DIR: "/tmp/fixture" }, "linux");
+
+async function answer(agent: string, event: object, { env = session, status = 200 }: { env?: ReturnType<typeof readHookEnvironment>; status?: number } = {}): Promise<unknown> {
+  const written: string[] = [];
+  await forwardHook(agent, env, {
+    read: async () => JSON.stringify(event),
+    relay: async () => {
+      if (status === 0) throw new Error("ECONNREFUSED");
+      return { status, body: "" };
+    },
+    write: (body) => {
+      written.push(body);
+    },
+  });
+  expect(written.length).toBeLessThanOrEqual(1);
+  return written[0] === undefined ? undefined : JSON.parse(written[0]);
+}
+
+const start = (source?: string) => ({ hook_event_name: "SessionStart", session_id: "a", ...(source && { source }) });
+const added = { hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: SESSION_HINT } };
+
+test("Claude Code and Codex read it when a session begins, is cleared or compacted, not when one goes on", async () => {
+  for (const agent of ["claude-code", "codex"]) {
+    for (const source of ["startup", "clear", "compact"]) expect([agent, source, await answer(agent, start(source))]).toEqual([agent, source, added]);
+    for (const source of ["resume", "fork", undefined]) expect([agent, source, await answer(agent, start(source))]).toEqual([agent, source, undefined]);
+  }
+});
+
+test("agy takes it as a step, with nothing else in the answer", async () => {
+  expect(await answer("agy", { hookEventName: "SessionStart", conversationId: "a" })).toEqual({ injectSteps: [{ systemMessage: { systemMessage: SESSION_HINT } }] });
+  expect(await answer("agy", { hookEventName: "SessionStart", conversationId: "a", source: "resume" })).toBeUndefined();
+});
+
+test("no other event, an agent that is not a session of Cove, or a node that does not answer: nothing", async () => {
+  expect(await answer("claude-code", { hook_event_name: "UserPromptSubmit", session_id: "a", source: "startup" })).toBeUndefined();
+  expect(await answer("agy", { hookEventName: "PreInvocation", invocationNum: 0 })).toBeUndefined();
+  expect(terminal).toMatchObject({ terminal: "t1" });
+  expect(await answer("claude-code", start("startup"), { env: terminal })).toBeUndefined();
+  for (const status of [0, 401, 500]) expect(await answer("codex", start("startup"), { status })).toBeUndefined();
+});
