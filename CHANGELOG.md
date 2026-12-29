@@ -10,6 +10,8 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ## [Unreleased]
 
+## [0.1.23] - 2026-12-29
+
 ### Added
 
 - An inbox: what waits for you from every session, topic and automation in one place. Requests and errors are under Needs Action, finished work under Unread, and you can put anything off for later. On the computer a row opens its session next to the list; on iPhone it is a tab of its own. Its icon has the number of what needs action, and ticking something off shows on all your devices. This needs the hub of this version; a hub whose configuration lists its `modules` also needs `inbox` there.
@@ -462,7 +464,8 @@ This first public release has no Mac app. [Build it from source](README.md#build
   password are encrypted with a recovery key; the database dump and attachments are not. Restoring is not
   available yet.
 
-[Unreleased]: https://github.com/powtick/cove/compare/v0.1.22...HEAD
+[Unreleased]: https://github.com/powtick/cove/compare/v0.1.23...HEAD
+[0.1.23]: https://github.com/powtick/cove/compare/v0.1.22...v0.1.23
 [0.1.22]: https://github.com/powtick/cove/compare/v0.1.21...v0.1.22
 [0.1.21]: https://github.com/powtick/cove/compare/v0.1.20...v0.1.21
 [0.1.20]: https://github.com/powtick/cove/compare/v0.1.19...v0.1.20
