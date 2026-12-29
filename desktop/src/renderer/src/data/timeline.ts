@@ -57,6 +57,8 @@ export interface TimelineContext {
 export interface SessionCaps {
   readonly steer: boolean;
   readonly queue?: boolean;
+  readonly recallAll?: boolean;
+  readonly queueJoinsTurn?: boolean;
   readonly queueEdit: boolean;
   readonly attach: boolean;
   readonly attachImages: boolean;
@@ -146,6 +148,8 @@ function sessionCapsOf(caps: Capabilities): SessionCaps {
   return {
     steer: supports(caps, "session.steering", 1),
     queue: supports(caps, "session.queue", 1),
+    recallAll: capabilityParams(caps, "session.queue", 1)?.recall === "all",
+    queueJoinsTurn: capabilityParams(caps, "session.queue", 1)?.joins === "tool_boundary",
     queueEdit: supports(caps, "session.queue_edit", 1),
     attach: att !== undefined && (attachImages || attachFiles),
     attachImages,

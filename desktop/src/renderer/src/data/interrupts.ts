@@ -5,6 +5,7 @@
 
 import type { Session } from "@agent-bridge/protocol";
 import { create } from "zustand";
+import { restoreInputs } from "../detail/drafts";
 import type { HubDataRuntime } from "./hub";
 import { CoveError } from "./link";
 import { interruptSession } from "./session-actions";
@@ -41,7 +42,8 @@ export async function interruptOnce(runtime: HubDataRuntime, key: string, turn: 
   if (interrupting(key, turn)) return false;
   set(key, turn);
   try {
-    await interruptSession(runtime, key, { turn });
+    const returned = await interruptSession(runtime, key, { turn });
+    if (returned) restoreInputs(key, returned);
     return true;
   } catch (error) {
     set(key, undefined);

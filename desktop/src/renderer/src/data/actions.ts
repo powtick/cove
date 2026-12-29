@@ -81,14 +81,13 @@ export async function steerOnHub(sessionKey: string, parts: readonly InputPart[]
 }
 
 /** Withdraws a queued or unknown pending input on the hub. */
-export async function cancelInputOnHub(sessionKey: string, inputId: string): Promise<boolean> {
+export async function cancelInputOnHub(sessionKey: string, inputId: string, all = false) {
   if (!live) return false;
   const parsed = unscoped(sessionKey);
   if (!parsed) return false;
   useOpsState.getState().clearError(sessionKey);
   try {
-    await cancelPendingInput(live, sessionKey, inputId);
-    return true;
+    return (await cancelPendingInput(live, sessionKey, inputId, all)) ?? [];
   } catch (error) {
     recordWriteFailure(sessionKey, { hubId: parsed.hub, op: "input/cancel", error });
     return false;
