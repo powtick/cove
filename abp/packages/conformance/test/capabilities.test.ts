@@ -74,6 +74,32 @@ test("native queue survives a long tool and reattachment without a second write"
   expect(desk.snapshot(session).inputs.map((i) => i.id)).toEqual(["B"]);
 });
 
+// `interrupted` and `restarted` come from bridges before the agents' own queues.
+test.each(["interrupted", "restarted", "exited"])("a decoder upgrade keeps held messages waiting when the queue was paused (%s)", async (reason) => {
+  const { world, session, phone, screen, prompt } = await nativeSession();
+  await screen("queued: A\nqueued: B\n> draft");
+  await prompt("C");
+  const run = phone.snapshot(session).session.run!.id;
+  const next = world.restart();
+  const head = next.store.head.bind(next.store);
+  next.store.head = async (id) => ({ ...(await head(id)), decoder: "echo/terminal@0" });
+  const read = next.store.readEvents.bind(next.store);
+  next.store.readEvents = async (...args) => {
+    const events = structuredClone(await read(...args));
+    const last = events.filter((e) => e.event.type === "session_updated").at(-1);
+    if (last) last.event = { type: "session_updated", patch: { queue_paused: { reason } } };
+    return events;
+  };
+  await next.open({ ...world.specs.get(session)!, reattach: { run } });
+  const client = await next.connect("upgraded");
+  await client.subscribe(session);
+  await next.screen(session, screenFromText(80, 24, "queued: A\nqueued: B\n>"));
+  expect(client.snapshot(session).session.queue_paused).toEqual({ reason });
+  expect(next.typed(session)).toBe("");
+  await client.call("input/resume", { session });
+  expect(next.typed(session)).toBe("C\t");
+});
+
 test.each(["live", "exited"])("a decoder upgrade preserves native and held inputs (%s)", async (presence) => {
   const live = presence === "live";
   const { world, session, phone, screen, prompt } = await nativeSession();
