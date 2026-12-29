@@ -1,8 +1,20 @@
-"""Enabled states shared by the desktop native menus and shortcuts (flows §18)."""
+"""Enabled states shared by the desktop native menus and shortcuts (flows §18), and the bars that move the window."""
 
 from harness import open_desktop, still
 
 STATE = "window.coveDebug.state()"
+# Controls the pointer never reaches in the app: their middle is in an area that moves the window, with no `no-drag` over it.
+# A browser presses them all the same. What is covered or scrolled away does not count.
+DRAGGED = """(() => {
+  const areas = { drag: [], 'no-drag': [] };
+  for (const e of document.querySelectorAll('*')) areas[getComputedStyle(e).getPropertyValue('app-region')]?.push(e.getBoundingClientRect());
+  const within = (rects, x, y) => rects.some((r) => x >= r.left && x < r.right && y >= r.top && y < r.bottom);
+  const controls = 'button, a[href], input, textarea, select, [role=radio], [role=tab], [role=button], [role=switch], [role=combobox]';
+  return { bars: areas.drag.length, dragged: [...document.querySelectorAll(controls)].filter((e) => {
+    const r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2;
+    return within(areas.drag, x, y) && !within(areas['no-drag'], x, y) && e.contains(document.elementFromPoint(x, y));
+  }).map((e) => e.getAttribute('aria-label') ?? e.innerText) };
+})()"""
 
 
 async def navigation(browser, base):
@@ -82,3 +94,22 @@ async def navigation(browser, base):
     assert await pg.evaluate(f"{STATE}.settingsPage") == "group"
     assert not pg.errors, pg.errors
     await pg.close()
+
+
+async def pressable(browser, base):
+    """Every module in both widths, with a session next to the ones that open it there: nothing to press lies in the window's bar unmarked."""
+    for width in (1440, 700):
+        pg = await open_desktop(browser, base, "data=topics", width, 900)
+        for module in ("topics", "sessions", "inbox", "tasks", "plugins", "devices", "settings"):
+            await pg.evaluate(f"{STATE}.setModule('{module}')")
+            await still(pg)
+            seen = [await pg.evaluate(DRAGGED)]
+            if module == "inbox":
+                await pg.locator("[data-entry] > button[data-row]").first.click()
+                await pg.locator("[data-beside]").wait_for()
+                await still(pg)
+                seen.append(await pg.evaluate(DRAGGED))
+                await pg.evaluate(f"{STATE}.closeBeside()")
+            assert all(at["bars"] and at["dragged"] == [] for at in seen), (width, module, seen)
+        assert not pg.errors, pg.errors
+        await pg.context.close()

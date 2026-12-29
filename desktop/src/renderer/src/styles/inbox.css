@@ -2,11 +2,6 @@
 
 /* Next to an open session the page can be too narrow for its name, the types and the tabs in one line. */
 @container page (max-width: 480px) {
-  [data-inbox] .page-head {
-    height: auto;
-    padding-block: calc((var(--spacing-bar) - var(--spacing-hit)) / 2);
-  }
-
   [data-inbox] .page-head > .page-column {
     flex-wrap: wrap;
   }

@@ -10,6 +10,10 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ## [Unreleased]
 
+### Fixed
+
+- On the computer, the inbox's tabs (Needs Action, Unread, Later) can be pressed: they stood in the strip that moves the window, which took every click. The page's name and tabs now stand below that strip, as on the other pages.
+
 ## [0.1.23] - 2026-12-29
 
 ### Added

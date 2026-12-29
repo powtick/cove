@@ -23,6 +23,12 @@
   padding-inline: calc(var(--spacing) * 2);
 }
 
+/* The name's line keeps the room of the scrollbar under it, so both end on one line too. */
+.page-head {
+  overflow: hidden;
+  scrollbar-gutter: stable;
+}
+
 .page-scroll {
   scrollbar-gutter: stable;
   padding-block: var(--spacing) calc(var(--spacing) * 6);

@@ -47,7 +47,7 @@ export function InboxPage() {
         </PageHead>
         <div className="page-scroll min-h-0 flex-1 overflow-y-auto">
           {/* biome-ignore lint/a11y/noStaticElementInteractions: the rows are buttons; the arrow keys only move the focus among them. */}
-          <div ref={list} onKeyDown={(e) => walkRows(e, list.current)} className="page-column flex flex-col gap-2">
+          <div ref={list} onKeyDown={(e) => walkRows(e, list.current)} className="page-column flex min-h-full flex-col gap-2">
             <OpsBanner opKey={INBOX_OPS} />
             {view.groups.length === 0 && <Nothing />}
             {view.groups.map((group) => (
@@ -122,7 +122,7 @@ function Nothing() {
   const t = useT();
   const { tab, type } = useInbox();
   const none = t(`inbox.none.${tab}`);
-  return <p className="m-0 py-6 text-center text-base text-text2">{type ? t("inbox.noneOf", { none, type: t(NAMES[type]) }) : none}</p>;
+  return <p className="m-auto text-center text-base text-text2">{type ? t("inbox.noneOf", { none, type: t(NAMES[type]) }) : none}</p>;
 }
 
 /** The rows of a card, one under another. */

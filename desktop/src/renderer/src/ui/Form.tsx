@@ -231,7 +231,7 @@ export function Segmented<T extends string>({
   label: string;
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="segmented flex shrink-0 items-center rounded-field bg-fill">
+    <div role="radiogroup" aria-label={label} className="segmented no-drag flex shrink-0 items-center rounded-field bg-fill">
       {options.map((o) => (
         // biome-ignore lint/a11y/useSemanticElements: a segmented control; native radios cannot be styled as one pill.
         <button

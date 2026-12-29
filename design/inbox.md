@@ -32,7 +32,7 @@ The icons of Topics and Sessions carry no mark of their own for domains whose hu
 
 ## 4. Desktop
 
-- **A module without a sidebar**, third on the icon rail, ⌘3 ([modules.md §1](modules.md#1-navigation)). One column at most `content` wide on `canvas`; the page's name at its head, the type menu and the tabs at the end of that line. In a page of 480 or less the tabs go under the name.
+- **A module without a sidebar**, third on the icon rail, ⌘3 ([modules.md §1](modules.md#1-navigation)). One column at most `content` wide on `canvas`. Under the window's empty bar stands the page's name (`h1`), the type menu and the tabs at the end of its line, which stays while the list scrolls. In a page of 480 or less the tabs go under the name. With nothing there the one sentence is in the middle of the free page.
 - A group is a card, a row in it at least two lines high; a topic's rows step in under its name.
 - **Under the pointer, or with the focus on it**, Later and ✓ take the place of the time. Return opens the row, ↑ ↓ go through the rows and the topics' lines; Undo gets the focus the pressed button had.
 - **A row opens its session in the drawer at the right**, the same as beside a topic ([topics.md §3](topics.md#3-the-main-session-and-the-drawer)): all a session's page has, half the room until dragged, both sides at least `content-drag-min`; where that does not fit the drawer covers the list. The list stays, so the next row is one press away. The row whose session is open is filled `sel`.

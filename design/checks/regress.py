@@ -3097,6 +3097,7 @@ LOCAL_CASES = {
     "D135": ("reopening the sidebar, round button and Worked for mid-collapse keeps the node and reverses from the current value", desktop_motion.reverse),
     "D192": ("every running spinner and reconnect spinner shares one phase across late mounts, repository folding, project menu, filter, virtual scroll, scheduled tasks and Reduce Motion", desktop_motion.spin_sync),
     "D115": ("back and forward enable and disable with drawers, session jumps, the single column and modules, and do nothing with nowhere to go", navigation.navigation),
+    "D274": ("whatever can be pressed on a module's page, wide and in one column, also with a session next to it, is out of the area that moves the window", navigation.pressable),
     "D113": ("the project menu searches as you type, selects with the keyboard, handles Backspace and two Esc, returning to the prompt", projects.desktop_search),
     "D110": ("a new worktree's invalid name, duplicate name and branch conflict each report only the first in turn, recovering once corrected", projects.desktop_form),
     "D81": ("after import a plain folder can still be selected, entered and have a sub-repository imported; an imported repository has no arrow and isn't imported twice", project_import.folders),

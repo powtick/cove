@@ -43,6 +43,7 @@ Rules as global:
   - “Plugins” is red while a plugin's sign-in expired or it stopped working (§6).
   - “Devices” is red when a domain has an error (how errors are counted see §4 “States”); unreachable and unavailable don't count.
   - “Settings” (the gear at the bottom) is amber when a hub requires a newer app version and this build can update; an optional update does not dot it.
+- **The bar at the top of the main area** (`bar` high) moves the window. Whatever can be pressed in it is marked `no-drag`, else the system takes the press (D274). The inbox and the list of plugins leave it empty and have their name under it.
 - **Sidebar · Topics**: [topics.md §2](topics.md#2-the-sidebar).
 - **Sidebar · Sessions**: the first row has “Sessions” on the left and the search icon on the right, tapped to expand a search field below with the focus in it, collapsing after cleared and left; below it the one “New Session” row (the current row on the new session page), then the repository filter and the session list across the shown domains (components §1, §3); the last row is only “Archive N”: pressing it opens the archive group at the end of the list and scrolls there, pressing again folds it. When opening a session the sidebar scrolls its row into view.
 - **Sidebar · Automations**: the list (§2).
