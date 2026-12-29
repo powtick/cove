@@ -47,7 +47,7 @@ export function opening(s: State, id: string, face: Face): Partial<State> | unde
   const session = sessionIn(s, id);
   if (!session) return undefined;
   const active = s.snap.sessions.includes(session);
-  // A plan waiting for approval opens next to the conversation on a wide window.
+  // A plan waiting for approval opens next to the conversation when the sessions page, where this goes, has the width.
   const plan = active && canDock({ ...s, module: "sessions" }) && attentionOf(session) === "needs_you" && transcriptOf(session, s.lang).pending?.kind === "plan";
   const domain = domainOf(s, id);
   seenOnHub(session, s.snap.now);

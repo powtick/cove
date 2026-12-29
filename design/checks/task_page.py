@@ -85,14 +85,20 @@ async def beside(browser, base):
         await still(p)
         assert await p.evaluate(f"[{ST}.module, {ST}.task]") == ["tasks", None]
         assert (await p.evaluate(SIDE))[2] == "a01", "the bar opened nothing"
+        await p.mouse.move(10, 600)
+        await still(p)
+        assert await p.locator(".run-bar[data-on]").count() == 1, "the bar of the run in the drawer is marked"
         await shot(p, "run-beside-list")
 
         # A session working in the drawer turns to its terminal, and opens on the sessions page as it is; the automations keep it.
         await p.evaluate(f"{ST}.openTask('t2')")
         await still(p)
+        assert (await p.evaluate(SIDE))[2] == "a01", "another automation's page leaves the drawer alone"
         await press(2)
         await p.click("[data-beside] [aria-label=终端]")
         await still(p)
+        await press(2)
+        assert await p.evaluate(f"{ST}.topicViews.tasks.beside") == {"id": "s03", "face": "terminal"}, "pressed again it keeps its face"
         await p.click("[data-beside] [aria-label=在会话页打开]")
         await still(p)
         assert await p.evaluate(f"[{ST}.module, {ST}.detail.id, {ST}.detail.face]") == ["sessions", "s03", "terminal"]

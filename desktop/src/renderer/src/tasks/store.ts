@@ -4,6 +4,7 @@ import { live } from "../data/live";
 import { useOpsState } from "../data/ops-state";
 import { keep, lookUp, peerOf, usePeers } from "../data/peers";
 import { unscoped } from "../data/view";
+import { besideOf } from "../panes";
 import { loadTasks, type Rule, scopeOf, type Task } from "../shared";
 import { useStore } from "../store";
 import { timed } from "./timed";
@@ -62,11 +63,13 @@ export const showTaskList = () => useStore.getState().openTask(null);
 export const openEditor = (editing: Editing) => useTasks.setState({ editing });
 export const closeEditor = () => useTasks.setState({ editing: null });
 
-/** Opens the session of `run` in the drawer. One archived long ago is not in the lists: it is read by its id first. */
+/** Opens the session of `run` in the drawer; one that is there already keeps its face. One archived long ago is not in the lists: it is read by its id first. */
 export function openRun(run: string, session: string) {
-  const { snap, openBeside } = useStore.getState();
+  const s = useStore.getState();
+  const { snap, openBeside } = s;
+  const beside = besideOf(s);
   useTasks.setState({ pressed: { run, session } });
-  if (!live || [...snap.sessions, ...snap.archived].some((x) => x.id === session)) return openBeside(session);
+  if (!live || [...snap.sessions, ...snap.archived].some((x) => x.id === session)) return openBeside(session, beside?.id === session ? beside.face : "chat");
   const found = lookUp(live, session).then(() => {
     if (!peerOf(usePeers.getState(), session)) return;
     keep(session);
