@@ -97,6 +97,7 @@
 
 /* On a filled row the faint text goes up a step, as in the session list: it stays readable. */
 .task-row:hover,
+.run-row[data-shown],
 .run-row[data-opens]:hover,
 .task-part:enabled:hover {
   --color-text3: var(--color-text2);
@@ -224,6 +225,10 @@
 
 .run-row[data-opens]:hover {
   background: var(--color-fill);
+}
+
+.run-row[data-shown] {
+  background: var(--color-sel);
 }
 
 .run-row > span {

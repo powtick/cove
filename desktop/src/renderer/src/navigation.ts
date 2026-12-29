@@ -1,5 +1,5 @@
 import { activeJump } from "./opening";
-import { type Pane, topicPanes } from "./panes";
+import { besideOf, type Pane } from "./panes";
 import { currentPlatform } from "./platform";
 import { usePluginPages } from "./plugins/store";
 import { hasBeside } from "./room";
@@ -18,7 +18,7 @@ function hasSession(s: Store, id: string) {
 export function canGoBack(s: Store): boolean {
   if (s.first) return false;
   if (s.module === "devices") return !!s.drawer;
-  if (s.module === "tasks") return s.task !== null;
+  if (s.module === "tasks") return hasBeside(s) || s.task !== null;
   if (s.module === "plugins") return usePluginPages.getState().page !== null;
   if (s.module === "settings") return s.tier === "narrow" && s.settingsPage === "group";
   if (s.tier === "narrow") return s.page === "detail";
@@ -66,9 +66,9 @@ function returned(prev: Store, next: Store): Step | undefined {
   }
   if (prev.module === "tasks" && prev.task !== null && next.task === null) return { task: prev.task };
   if (prev.module === "settings" && prev.tier === "narrow" && prev.settingsPage === "group" && next.settingsPage === "nav") return "settings";
-  if (prev.module === "topics" && prev.topicPage === next.topicPage) {
-    const { beside } = topicPanes(prev);
-    if (beside && !topicPanes(next).beside) return { beside };
+  if (prev.topicPage === next.topicPage && prev.task === next.task) {
+    const beside = besideOf(prev);
+    if (beside && !besideOf(next)) return { beside };
   }
   if (prev.tier === "narrow" && prev.page === "detail" && next.page === "list" && prev.detail === next.detail) return "detail";
   const jump = activeJump(prev);
@@ -77,7 +77,7 @@ function returned(prev: Store, next: Store): Step | undefined {
 
 function changed(prev: Store, next: Store) {
   if (prev.module === "devices") return prev.drawer !== next.drawer;
-  if (prev.module === "tasks") return prev.task !== next.task;
+  if (prev.module === "tasks") return prev.task !== next.task || prev.topicViews !== next.topicViews;
   if (prev.module === "settings") return prev.settingsPage !== next.settingsPage || prev.settingsGroup !== next.settingsGroup;
   if (prev.module === "topics" && (prev.topicPage !== next.topicPage || prev.topicViews !== next.topicViews)) return true;
   return prev.page !== next.page || prev.detail !== next.detail || prev.trail !== next.trail;

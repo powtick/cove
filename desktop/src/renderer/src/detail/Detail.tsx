@@ -8,7 +8,7 @@ import { currentPlatform } from "../platform";
 import { docksIn, sidebarOf } from "../room";
 import { attentionOf, connectionOf, hasChat, type Session, type Snapshot, sessionTitle } from "../shared";
 import { shortcutLabel } from "../shortcuts";
-import { type Face, type Pane, readerOf } from "../state";
+import { type Face, hasSidebar, type Pane, readerOf } from "../state";
 import { useStore } from "../store";
 import { openTask, useTasks } from "../tasks/store";
 import { TopicItems } from "../topics/TopicItems";
@@ -62,7 +62,7 @@ export function useFound(id: string | undefined): Found | null {
 
 /**
  * A session in its place in the window: a title bar, then the chat or terminal face, the bottom area under the chat.
- * `end`: more at the end of the bar. `aside`: next to another session, so the window's controls do not run into its
+ * `end`: more at the end of the bar. `aside`: next to another session or a page, so the window's controls do not run into its
  * bar. Whichever of two the pointer or the focus goes to, the keyboard works on.
  */
 export function SessionPane({ found, pane, end, aside = false }: { found: Found; pane: Pane; end?: ReactNode; aside?: boolean }) {
@@ -207,7 +207,7 @@ function useAfterClose() {
 export function SessionMenu({ found, later }: { found: Found; later: (fn: () => void) => void }) {
   const t = useT();
   const s = useStore.getState();
-  const listShows = useStore((st) => sidebarOf(st) === "docked");
+  const listShows = useStore((st) => hasSidebar(st.module) && sidebarOf(st) === "docked");
   const { session } = found;
   const closing = useStore((st) => !!st.closing[session.id]);
   const taskName = useTasks((st) => (session.task ? st.tasks.find((x) => x.id === session.task)?.name : undefined));

@@ -3,10 +3,12 @@ import { operationError } from "../data/messages";
 import { useOpsState } from "../data/ops-state";
 import { useT } from "../i18n";
 import { AgentMark } from "../marks/AgentMark";
+import { besideOf } from "../panes";
 import { attentionOf, nearTime, placeText, type Run, type Task } from "../shared";
 import { useStore } from "../store";
 import { ResultDot } from "../ui/Form";
 import { lostText, outcomeText, sessionTo } from "./outcome";
+import { useTasks } from "./store";
 
 /** A time next to now, on this device's clock. */
 export function useNearTime() {
@@ -45,6 +47,13 @@ export const useWaiting = (run: Run | undefined): boolean =>
     const session = run?.state === "running" ? s.snap.sessions.find((x) => x.id === run.session) : undefined;
     return session !== undefined && attentionOf(session) === "needs_you";
   });
+
+/** The run whose session is in the drawer. Runs can share one session: it is the one pressed. */
+export function useShownRun(): string | undefined {
+  const pressed = useTasks((s) => s.pressed);
+  const beside = useStore((s) => besideOf(s)?.id);
+  return pressed && pressed.session === beside ? pressed.run : undefined;
+}
 
 /** What a run came to: the running mark, a failure in red, else what it said. */
 export function Outcome({ run, wrap = false }: { run: Run; wrap?: boolean }) {

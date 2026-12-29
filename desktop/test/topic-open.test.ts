@@ -1,8 +1,8 @@
-// Where a session named in a conversation, resumed or forked opens (topics §7).
+// Where a session named in a conversation, resumed or forked opens (topics §7, modules §2).
 import { expect, test } from "bun:test";
 import { placeFrom } from "../src/renderer/src/panes";
 import type { Session } from "../src/renderer/src/shared";
-import type { Module, TopicPage } from "../src/renderer/src/state";
+import { type Module, TASKS, type TopicPage } from "../src/renderer/src/state";
 
 const session = (id: string, topic?: string): Session => ({
   id,
@@ -23,7 +23,7 @@ const from = (id: string, module: Module, page: TopicPage = { kind: "topic", id:
     {
       module,
       topicPage: page,
-      topicViews: { t: { face: "chat", beside: beside ? { id: beside, face: "chat" } : null } },
+      topicViews: { [module === "tasks" ? TASKS : "t"]: { face: "chat", beside: beside ? { id: beside, face: "chat" } : null } },
       snap: {
         now: "",
         time_zone: "UTC",
@@ -40,7 +40,13 @@ const from = (id: string, module: Module, page: TopicPage = { kind: "topic", id:
 
 test("off the topics page a session opens on the sessions page, in a topic or not", () => {
   expect(from("sent", "sessions")).toBe("alone");
-  expect(from("alone", "tasks")).toBe("alone");
+  expect(from("alone", "plugins")).toBe("alone");
+});
+
+test("on the automations page every session opens in the drawer", () => {
+  expect(from("alone", "tasks")).toBe("next");
+  expect(from("sent", "tasks", undefined, "alone")).toBe("next");
+  expect(from("alone", "tasks", undefined, "alone")).toBe("beside");
 });
 
 test("on a topic, one of its sessions opens next to the main one, closed ones too; one on screen stays where it is", () => {

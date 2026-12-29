@@ -1,0 +1,69 @@
+import { X } from "lucide-react";
+import type { ReactNode } from "react";
+import { useT } from "../i18n";
+import { besideOf } from "../panes";
+import { besideRoom } from "../room";
+import { SIZE, sessionTitle } from "../shared";
+import type { Pane } from "../state";
+import { useStore } from "../store";
+import { IconButton } from "../ui/IconButton";
+import { ResizeHandle } from "../ui/ResizeHandle";
+import { SessionPane, TitleBar, useFound } from "./Detail";
+import { Loading } from "./Loading";
+
+/**
+ * The drawer of the topics and the automations page (topics §3, modules §2): a session next to what the page shows,
+ * with all a session's page has. `action`: what its bar offers before the ×.
+ */
+export function Beside({ action }: { action: (pane: Pane) => ReactNode }) {
+  const id = useStore((s) => besideOf(s)?.id);
+  const face = useStore((s) => besideOf(s)?.face);
+  return id !== undefined && face !== undefined && <Drawer key={id} pane={{ id, face }} action={action} />;
+}
+
+/** Where there is no room for both it covers the page under it. Its left edge drags. */
+function Drawer({ pane, action }: { pane: Pane; action: (pane: Pane) => ReactNode }) {
+  const t = useT();
+  const found = useFound(pane.id);
+  const width = useStore((s) => besideRoom(s).width);
+  const max = useStore((s) => besideRoom(s).max);
+  const over = useStore((s) => besideRoom(s).over);
+  const { closeBeside, setBesideWidth } = useStore.getState();
+  const close = <IconButton icon={X} label={t("detail.closeBeside")} onClick={closeBeside} />;
+  return (
+    <aside data-beside={pane.id} data-over={over ? "" : undefined} aria-label={found ? sessionTitle(found.session, t) : undefined} className="beside" style={{ width }}>
+      {found ? (
+        <SessionPane
+          found={found}
+          pane={pane}
+          aside
+          end={
+            <>
+              {action(pane)}
+              {close}
+            </>
+          }
+        />
+      ) : (
+        <section data-pane={pane.id} className="flex h-full min-w-0 flex-1 flex-col">
+          <TitleBar aside end={close} />
+          <div className="conversation-column">
+            <Loading label={t("detail.readingSession")} />
+          </div>
+        </section>
+      )}
+      {!over && (
+        <ResizeHandle
+          label={t("detail.resizeBeside")}
+          side="left"
+          width={width}
+          min={SIZE["content-drag-min"]}
+          max={max}
+          reset={width}
+          onWidth={(next) => setBesideWidth(Math.min(max, Math.max(SIZE["content-drag-min"], next)))}
+          onReset={() => setBesideWidth(null)}
+        />
+      )}
+    </aside>
+  );
+}
