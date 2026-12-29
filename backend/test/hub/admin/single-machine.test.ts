@@ -378,7 +378,7 @@ function singleMachineSuite(name: string, makeHost: (clock: FakeClock, scheduler
 
       expect(NOTIFY_EVENTS.posted.parse(await notifications.read("posted"))).toMatchObject({ kind: "done", session });
 
-      // `send --wait` follows the turn through the hub's session list and prints the reply.
+      // `send --wait` follows this input to its receiving turn and prints the reply.
       const waitText = "Wait for this turn.";
       const waitReplyText = "Waited reply.";
       const waitTyped = machine.waitForInput(session, waitText);
@@ -400,8 +400,8 @@ function singleMachineSuite(name: string, makeHost: (clock: FakeClock, scheduler
       const waitedSendResult = await cliScheduler.finish(waitedSend);
       expect(waitedSendResult.code, waitedSendResult.stderr).toBe(0);
       expect(JSON.parse(waitedSendResult.stdout)).toMatchObject({
-        input: { input_id: `${session}:wait-send` },
-        wait: { session, state: "idle", turn: "completed", reply: waitReplyText },
+        input: { input_id: `${session}:wait-send`, state: "delivered" },
+        wait: { session, state: "delivered", turn: "completed", reply: waitReplyText },
         timed_out: false,
       });
 
@@ -434,7 +434,8 @@ function singleMachineSuite(name: string, makeHost: (clock: FakeClock, scheduler
       const offBusy = node.bridge.onInput((input) => {
         if (input.type === "screen" && input.session === session && input.snapshot.lines.some((line) => line.includes("working"))) busy.resolve();
       });
-      machine.output(session, "working\r\n");
+      // The prompt stays editable during work. The status report independently authorizes Escape.
+      machine.output(session, "\x1b]7501;state=working\x07working\r\n> ");
       await busy.promise;
       offBusy();
 
@@ -456,7 +457,7 @@ function singleMachineSuite(name: string, makeHost: (clock: FakeClock, scheduler
       await publishSummaries(node, scheduler);
       expect(await pendingInputs()).toBe(0);
 
-      // `--now` turns a queued message into steering for the running turn.
+      // `--now` requests a steer in a single write to a ready composer.
       const steered = machine.waitForInput(session, "Steer now.");
       const nowSent = await sessionCli(["send", parentName, "Steer now.", "--now"]);
       expect(nowSent.code, nowSent.stderr).toBe(0);
