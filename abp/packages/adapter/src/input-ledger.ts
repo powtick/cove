@@ -23,7 +23,7 @@ export interface InputRecordData {
    * (a rewind the bridge carried out, with the turn it went back to in
    * `to`), so a decoder whose agent records a rewind only with the next
    * message can report it at once. A `delivery` record carries no `text`
-   * and sets `action` to `unknown` or `cancelled`.
+   * and sets `action` to `native`, `steering`, `unknown` or `cancelled`.
    */
   readonly action?: string;
   /** For a finished rewind (`action: "done"`): the first turn it removed. */
@@ -37,6 +37,7 @@ export interface InputRecordData {
 /** An input the decoder matched. */
 export interface MatchedInput {
   readonly input_id: string;
+  readonly terminal?: boolean;
   readonly ext?: Ext;
 }
 
@@ -62,7 +63,7 @@ interface Candidate {
   state: "written" | "taken" | "unknown" | "native" | "steering";
 }
 
-/** Delivery matching in terminal write order (6.3), including steering before the prompt was recorded. */
+/** Match recorded user messages to writes, including steers that overtake queued prompts. */
 export class InputLedger {
   readonly #pending: Candidate[] = [];
   readonly #answers = new Map<string, Ext>();
@@ -120,7 +121,7 @@ export class InputLedger {
     // Only the first step carries text. A queued plan or subsequent keystroke opens nothing.
     if (typeof data.input_id !== "string" || typeof data.text !== "string") return;
     if (this.#pending.some((p) => p.message.input?.input_id === data.input_id)) return;
-    const input = { input_id: data.input_id, ...(ext ? { ext } : {}) };
+    const input = { input_id: data.input_id, ...(data.kind === "terminal_queue" && { terminal: true }), ...(ext ? { ext } : {}) };
     this.#add({ input }, data.kind === "action" ? undefined : data.text, now, timeoutMs);
   }
 
@@ -152,6 +153,8 @@ export class InputLedger {
     const recorded = this.normalizeRecorded(text);
     const matches = (p: Candidate) => p.text === undefined || p.text === recorded;
     let index = this.#pending.findIndex(matches);
+    if (index < 0)
+      index = this.#pending.findIndex((p) => p.message.input?.terminal && p.text !== undefined && /(?:…|\.\.\.)$/.test(p.text) && recorded.startsWith(p.text.replace(/(?:…|\.\.\.)$/, "").trim()));
     if (this.#pending[index]?.state === "native") {
       const steer = this.#pending.findIndex((p) => p.state === "steering" && matches(p));
       if (steer >= 0) index = steer;

@@ -238,7 +238,10 @@ function findInput(texts: readonly string[], cols: number): { box: NonNullable<S
     let text = [first.replace(/^>\s?/, ""), ...rest].join("\n").replace(/\s+$/u, "");
     if (PLACEHOLDER.test(text)) text = "";
     const last = rules.at(-1)!;
-    return { box: { ready: true, empty: text.trim() === "", ...(text.trim() === "" ? {} : { text: text.replace(/^\s+/, "") }) }, ...(last + 1 < texts.length ? { status: last + 1 } : {}) };
+    const media =
+      texts.slice(Math.max(0, top - 2), top).some((line) => /📎 \d+ media(?:\(s\))? attached/i.test(line)) ||
+      (/ctrl\+o to collapse/i.test(texts[top - 1] ?? "") && texts.slice(0, top).some((line) => /📎 \d+ Media\(s\) attached/.test(line)));
+    return { box: { ready: true, empty: !media && text.trim() === "", ...(text.trim() === "" ? {} : { text: text.replace(/^\s+/, "") }) }, ...(last + 1 < texts.length ? { status: last + 1 } : {}) };
   }
   return undefined;
 }

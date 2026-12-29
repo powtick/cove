@@ -579,7 +579,7 @@ class ClaudeDecoder implements Decoder {
       this.#flushBoundaryAfterPrompt();
       return;
     }
-    const body = this.#userBody(record, p, p.system ? "system" : matched ? "client" : "terminal", "prompt", matched?.input_id);
+    const body = this.#userBody(record, p, p.system ? "system" : matched && !matched.terminal ? "client" : "terminal", "prompt", matched?.input_id);
     this.#core.put(
       this.#core.newItem(`prompt-${p.prompt}`, id, { kind: p.system ? "system" : "user" }, body, body.text, record, p.at, {
         ...(p.system ? { hidden: true } : {}),
@@ -676,7 +676,7 @@ class ClaudeDecoder implements Decoder {
       this.#flushBoundaryAfterPrompt();
       return;
     }
-    const body = this.#userBody(record, parsed, system ? "system" : matched ? "client" : "terminal", delivery, matched?.input_id);
+    const body = this.#userBody(record, parsed, system ? "system" : matched && !matched.terminal ? "client" : "terminal", delivery, matched?.input_id);
     this.#core.put(
       this.#core.newItem(uuid, turn, { kind: system ? "system" : "user" }, body, body.text, record, at, { ...(system ? { hidden: true } : {}), ...(matched?.ext ? { ext: matched.ext } : {}) }),
     );
@@ -2122,7 +2122,7 @@ class ClaudeDecoder implements Decoder {
     const id = str(attachment.source_uuid) ?? str(line.uuid) ?? `r${record.seq}`;
     if (notification) return this.#notified(record, notification, turn, at, id);
     const matched = this.#ledger.userMessage(text);
-    const body = this.#userBody(record, prompt, matched ? "client" : "terminal", "steer", matched?.input_id);
+    const body = this.#userBody(record, prompt, matched && !matched.terminal ? "client" : "terminal", "steer", matched?.input_id);
     this.#core.put(this.#core.newItem(id, turn, { kind: "user" }, body, body.text, record, at, { ...(matched?.ext && { ext: matched.ext }) }));
   }
 

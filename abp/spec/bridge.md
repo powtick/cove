@@ -202,6 +202,8 @@ When the terminal still has queued input or a stored startup warning, the bridge
 - Reattachment preserves native rows without typing them. After process exit, `input/resume` sends bridge-held inputs as what they were: a prompt from its stored parts, a command or an action from the `queued` record stored with it ([adapter.md](adapter.md#raw-records)). An action the session no longer offers fails with `action_unavailable`.
 - A cursor that could not be stored has the file read again from the one that was; records stored already are skipped by where they start ([adapter.md](adapter.md#reading)).
 
+During a native edit the bridge rechecks every targeted input before each step. A delivery or a local edit invalidates the operation before a recovered history entry can be cleared or submitted.
+
 ### Recording while the store cannot be read
 
 A store kept elsewhere (a [shipped store](#a-shipped-store), whose data is at an aggregator) can take writes while its reads cannot be answered. Writes go to a local outbox, and reads need the other side. When a read fails with `StoreUnavailableError` (`isStoreUnavailable`), the driver sets `unavailable: true` on `history_read_failed` or `summaries_list_failed`. A session loading its history, including a summary lookup during a decoder upgrade, then **records**.

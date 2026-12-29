@@ -20,7 +20,7 @@
     "session.prompt@1: typed but never confirmed: unknown after the delivery timeout, never typed again; a late match still delivers",
     "session.commands@1: a prompt whose text starts with / naming a command that opens a picker is refused with command_interactive; other commands are typed as they are",
     "session.prompt@1: ext travels with the input: receipt, pending input, user message and the turn it starts",
-    "session.queue@1: prompts while busy are queued and sent one by one after the turn ends; reject answers not_idle",
+    "session.queue@1: busy prompts follow queue ownership and reject answers not_idle",
     "session.queue_edit@1: positions agree across clients and cancel withdraws",
     "session.steering@1: steering needs a running turn; it joins that turn",
     "session.interrupt@1: not working: not_working and no keys; working: the turn ends interrupted, open interactions are cancelled, the queue stays active",

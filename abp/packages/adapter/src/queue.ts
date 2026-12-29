@@ -9,10 +9,14 @@ export function queueShortcut(label: string, fallback: string): string {
   return parseKeyPress(key) ? key : fallback;
 }
 
+function draftMatches(visible: string, full: string): boolean {
+  return visible === full || (!!visible.match(IMAGE_MARK) && inputMatchText(visible) === inputMatchText(full));
+}
+
 export function queueTextMatches(row: string, text: string): boolean {
   const visible = flat(row);
   const full = flat(text);
-  if (visible === full || (visible.match(IMAGE_MARK) && inputMatchText(visible) === inputMatchText(full))) return true;
+  if (draftMatches(visible, full)) return true;
   if (/(?:…|\.\.\.)$/.test(visible)) return full.startsWith(visible.replace(/(?:…|\.\.\.)$/, "").trim());
   return false;
 }
@@ -25,7 +29,7 @@ export function recalledDraft(texts: readonly string[], options: { edit?: string
     const state = obs.screen_state;
     if (obs.local_active || state?.dialog || state?.blocker || obs.cancelled) return { type: "abort", abort: { reason: "input_not_editable" } };
     if (state?.input?.ready && state.input.empty === false) {
-      if (queueTextMatches(state.input.text ?? "", expected)) {
+      if (state.input.text && draftMatches(flat(state.input.text), expected)) {
         verified = true;
         return { type: "done" };
       }
@@ -40,7 +44,7 @@ export function recalledDraft(texts: readonly string[], options: { edit?: string
     const input = obs.screen_state?.input;
     if (input?.empty === true) return { type: "done" };
     if (previous === input?.text && !obs.timed_out) return { type: "wait", condition: { type: "screenChanged" }, timeout_ms: 2000 };
-    if (!input?.text || !(expected.startsWith(flat(input.text)) || queueTextMatches(input.text, expected)) || previous === input.text)
+    if (!input?.text || !(expected.startsWith(flat(input.text)) || draftMatches(flat(input.text), expected)) || previous === input.text)
       return { type: "abort", abort: { reason: "input_not_editable" } };
     previous = input.text;
     return { type: "do", actions: [{ type: "keys", keys: toPresses(options.clear ?? ["ctrl+u"]) }] };

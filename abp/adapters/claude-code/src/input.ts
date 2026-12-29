@@ -471,26 +471,39 @@ export const input: InputFactories = {
   prompt: (_ctx, request) => inParent(typeInput(request)),
   steer: (ctx, request) => {
     const prior = ctx.screen_state?.queue?.rows.length ?? 0;
-    let checked = false;
+    let started: number | undefined;
     let sent = false;
     return inParent(
       sequence(
         typeInput(request),
         strategy((obs) => {
-          if (sent || obs.cancelled || obs.local_active || obs.screen_state?.dialog || obs.screen_state?.blocker) return { type: "done" };
+          if (sent) return { type: "done", queue: "promoted" };
+          if (obs.cancelled || obs.local_active || obs.screen_state?.dialog || obs.screen_state?.blocker) return { type: "done" };
           const queue = obs.screen_state?.queue;
           if (queue?.promote && queue.rows.length > prior && obs.screen_state?.input?.empty) {
             sent = true;
             return { type: "do", actions: [{ type: "keys", keys: toPresses(queue.promote) }] };
           }
-          if ((checked && obs.timed_out) || (queue && queue.rows.length > prior)) return { type: "done" };
-          checked = true;
-          return { type: "wait", condition: { type: "screenChanged" }, timeout_ms: 1000 };
+          started ??= obs.now_ms;
+          const left = 1000 - (obs.now_ms - started);
+          if (queue && queue.rows.length > prior) return { type: "done", queue: "queued" };
+          if (obs.timed_out || left <= 0) return { type: "done" };
+          return { type: "wait", condition: { type: "screenChanged" }, timeout_ms: left };
         }),
       ),
     );
   },
-  editQueue: (ctx, { action, texts }) => inParent(action === "promote" ? sendKeys(ctx.screen_state?.queue?.promote ?? ["enter"]) : recalledDraft(texts, { edit: "up" })),
+  editQueue: (ctx, { action, texts }) =>
+    inParent(
+      action === "promote"
+        ? ctx.screen_state?.queue?.promote
+          ? sendKeys(ctx.screen_state.queue.promote)
+          : sequence(
+              sendKeys(["enter"]),
+              strategy(() => ({ type: "done", queue: "queued" })),
+            )
+        : recalledDraft(texts, { edit: "up" }),
+    ),
   // Esc, only while the agent works or waits on a dialog (Esc twice on an idle, empty input box opens the rewind view).
   interrupt: () => inParent(interruptSafely({ keys: ["escape"], working })),
   respond,

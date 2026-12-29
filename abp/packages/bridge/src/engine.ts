@@ -2981,6 +2981,10 @@ export class BridgeEngine {
     return s.inputPlans.get(input.id)?.text ?? inputText(input.parts);
   }
 
+  #rowMatches(s: S, input: PendingInput, text: string): boolean {
+    return queueTextMatches(text, this.#rowText(s, input)) || (input.parts.some((part) => part.type === "image") && queueTextMatches(text, inputText(input.parts)));
+  }
+
   /** Attribute each visible row once. A redraw can lag the transcript. */
   #observeQueue(s: S): void {
     const screen = s.screenState;
@@ -2992,11 +2996,11 @@ export class BridgeEngine {
     const visible: { id: string; text: string }[] = [];
     for (const [index, text] of rows.entries()) {
       const old = previous[index];
-      const same = old && old.text === text && previous.length === rows.length && !used.has(old.id);
-      const match = native.find((i) => !used.has(i.id) && queueTextMatches(text, this.#rowText(s, i)));
+      const same = old && old.text === text && !used.has(old.id) && (previous.length === rows.length || s.tl.inputs.get(old.id)?.state === "queued");
+      const match = native.find((i) => !used.has(i.id) && this.#rowMatches(s, i, text));
       let id = same ? old.id : match?.id;
       if (!id) {
-        const sent = s.tl.openInputs().find((i) => !used.has(i.id) && i.state === "sending" && queueTextMatches(text, this.#rowText(s, i)));
+        const sent = s.tl.openInputs().find((i) => !used.has(i.id) && i.state === "sending" && this.#rowMatches(s, i, text));
         if (sent) id = sent.id;
         else {
           id = `terminal-${s.rawSeq}-${index}`;
@@ -3008,7 +3012,7 @@ export class BridgeEngine {
             this.#appendRaw(s, "input", { text: JSON.stringify({ kind: "terminal_queue", input_id: id, text }) }, { label: "terminal_queue" });
           }
         }
-        this.#native(s, id, false);
+        if (!sent?.native) this.#native(s, id, false);
       }
       used.add(id);
       visible.push({ id, text });
@@ -3022,10 +3026,12 @@ export class BridgeEngine {
     } else for (const i of missing) this.#native(s, i.id, true);
     for (const i of s.tl.openInputs()) {
       if (!i.native) continue;
-      if (screen.queue?.steering?.some((text) => queueTextMatches(text, this.#rowText(s, i)))) {
+      if (used.has(i.id)) {
+        s.deliveryDeadlines.delete(i.id);
+      } else if (screen.queue?.steering?.some((text) => this.#rowMatches(s, i, text))) {
         this.#native(s, i.id, true);
         s.deliveryDeadlines.delete(i.id);
-      } else if (i.state === "sending" && !s.deliveryDeadlines.has(i.id) && !used.has(i.id)) this.#awaitDelivery(s, i.id, "taken");
+      } else if (i.state === "sending" && !s.deliveryDeadlines.has(i.id)) this.#awaitDelivery(s, i.id, "taken");
     }
   }
 
@@ -3040,6 +3046,22 @@ export class BridgeEngine {
     return withdrawn;
   }
 
+  #editContent(s: S, rows: PendingInput[]) {
+    const images = rows.flatMap((i) => i.parts).filter((p) => p.type === "image").length;
+    return { texts: rows.map((i) => this.#rowText(s, i)), ...(images && { images, plain: rows.map((i) => inputText(i.parts)) }) };
+  }
+
+  /** A native edit can span redraws. A matching line from history is no longer ours once delivery wins. */
+  #guardEdit(s: S, rows: PendingInput[], strategy: InputStrategy): InputStrategy {
+    return {
+      step: (obs) => {
+        if (rows.some((row) => s.tl.inputs.get(row.id)?.state !== "queued") || obs.local_active)
+          return { type: "abort", abort: { reason: "input_not_editable", message: "the queue changed during recall" } };
+        return strategy.step(obs);
+      },
+    };
+  }
+
   #editNative(conn: string, id: RequestId, s: S, inputId: string, action: "cancel" | "promote", all: boolean): void {
     const rows = this.#nativeRows(s);
     const group = this.#queueCard(s)?.recall === "all";
@@ -3048,17 +3070,18 @@ export class BridgeEngine {
     if (!factory || rows.at(-1)?.id !== inputId || (!all && targets.length !== 1)) throw abpError("input_not_editable", "the agent can only edit the last message or the entire queue together");
     if (!this.#composerFree(s) || s.editingQueue || s.visibleQueue?.at(-1)?.id !== inputId || s.visibleQueue.length !== rows.length)
       throw abpError("input_not_editable", "the terminal queue has changed or is not editable");
+    if (rows.some((row, index) => s.visibleQueue?.[index]?.id !== row.id)) throw abpError("input_not_editable", "the terminal queue order changed");
     if (action === "promote") this.#require(s, "session.steering@1");
-    const strategy = this.#plan(s, "input", () => factory(this.#inputContext(s), { action, texts: targets.map((i) => this.#rowText(s, i)) }));
+    const strategy = this.#plan(s, "input", () => factory(this.#inputContext(s), { action, ...this.#editContent(s, targets) }));
     s.editingQueue = true;
     this.#enqueueRun(
       s,
-      this.#newRun("prompt", strategy, { kind: action }, (step) => {
+      this.#newRun("prompt", this.#guardEdit(s, targets, strategy), { kind: action }, (step) => {
         delete s.editingQueue;
         if (step.type !== "done" || !targets.some((i) => s.tl.inputs.get(i.id)?.state === "queued")) {
           this.#replyError(conn, id, abpError("input_not_editable", "the requested message was no longer queued"), s.id);
         } else if (action === "promote") {
-          for (const i of targets) this.#native(s, i.id, true);
+          if (step.queue !== "queued") for (const i of targets) this.#native(s, i.id, true);
           this.#reply(conn, id, {}, s.id);
         } else {
           this.#reply(conn, id, { returned: this.#withdraw(s, targets, false) } as unknown as JsonValue, s.id);
@@ -3355,9 +3378,12 @@ export class BridgeEngine {
         { kind, input_id: id, text: plan.text, ...(input!.ext ? { ext: input!.ext } : {}) },
         (step, run) => {
           const current = s.tl.inputs.get(id);
+          if (step.type === "done" && step.queue === "promoted" && this.#queueCard(s)?.recall === "all") {
+            for (const row of this.#nativeRows(s)) this.#native(s, row.id, true);
+          }
           if (current?.state !== "sending") return;
           if (step.type === "done") {
-            if (plan.queue) this.#native(s, id, false);
+            if (plan.queue || step.queue === "queued") this.#native(s, id, false);
             else if (kind === "steer" && this.#queueCard(s)?.recall) this.#native(s, id, true);
             else this.#awaitDelivery(s, id);
             return;
@@ -5278,7 +5304,7 @@ export class BridgeEngine {
     const rows = this.#queueCard(s)?.interrupt === "return" && edit && this.#composerFree(s) ? this.#nativeRows(s) : [];
     const strategy = this.#plan(s, "interrupt", () => {
       const interrupt = factory(this.#inputContext(s), { turn: running.id });
-      return rows.length && edit ? sequence(interrupt, edit(this.#inputContext(s), { action: "return", texts: rows.map((i) => this.#rowText(s, i)) })) : interrupt;
+      return rows.length && edit ? sequence(interrupt, this.#guardEdit(s, rows, edit(this.#inputContext(s), { action: "return", ...this.#editContent(s, rows) }))) : interrupt;
     });
     if (rows.length) s.editingQueue = true;
     this.#enqueueRun(

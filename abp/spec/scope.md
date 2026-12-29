@@ -100,7 +100,7 @@ The aggregator is an ABP bridge in front of the bridges of several machines: it 
 | input.effort_switch | phase 1 | `session/set_config` (`session.config@1`), in the way that is safe for each agent. |
 | input.interrupt | phase 1 | `session/interrupt { turn }`. |
 | session.agent_message, session.background_stop | phase 1 | Direct child input and separately gated single-task and bulk command stops. |
-| input.interrupt_queue | phase 1 | After an interrupt, the bridge's queue pauses. |
+| input.interrupt_queue | phase 1 | The agent sends queued messages or returns a draft on interrupt. The bridge reports verified returns to the caller. |
 | input.mention | phase 1 | `input.mentions@1`: `InputPart.file`, which the adapter turns into `@path`. |
 | input.mode_switch | phase 1 | `session/set_config`: cycle with Shift+Tab and confirm on the screen, or restart with launch arguments and resume. |
 | input.model_switch | phase 1 | `session/set_config`, avoiding ways that write the agent's global default. |

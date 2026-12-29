@@ -682,7 +682,7 @@
         "text": "Call the ask_details tool of the form MCP server once, then tell me exactly what it returned.",
         "input_id": "terminal-6-0",
         "delivery": "prompt",
-        "origin": "client"
+        "origin": "terminal"
       },
       "source": {
         "decoder": "codex/terminal",

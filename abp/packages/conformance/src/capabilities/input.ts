@@ -144,7 +144,7 @@ export const inputCases: CapabilityCase[] = [
 
   define({
     card: "session.queue@1",
-    title: "prompts while busy are queued and sent one by one after the turn ends; reject answers not_idle",
+    title: "busy prompts follow queue ownership and reject answers not_idle",
     needs: ["deliver", "endTurn"],
     run: async (ctx) => {
       const { world, script } = ctx;

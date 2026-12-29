@@ -35,7 +35,7 @@ events:
   - session_updated
 
 errors:
-  input_not_editable: "`input/cancel` on an input that is neither `queued` nor `unknown`."
+  input_not_editable: "The input is no longer pending, the native row is unsafe to edit, or the request lacks consent for a group recall."
   unknown_input: No pending input with this `input_id`.
   stale_request: The retry id or expected revision no longer identifies the input holding the queue.
   not_idle: A queue hold for a failed or uncertain send blocks an immediate write.
@@ -57,7 +57,7 @@ behavior:
 conformance:
   suite: packages/conformance/src/capabilities/input.ts
   cases:
-    - prompts while busy are queued and sent one by one after the turn ends; reject answers not_idle
+    - busy prompts follow queue ownership and reject answers not_idle
   related:
     - packages/conformance/test/retry.test.ts (a four-minute confirmation releases the next prompt, expiry preserves the hold and an unmatched taken input leaves unrelated holds intact)
     - "session.interrupt@1 (input.ts): not working: not_working and no keys; working: the turn ends interrupted, open interactions are cancelled, the queue stays active"

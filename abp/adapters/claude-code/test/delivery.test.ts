@@ -189,3 +189,15 @@ test("only send_now steers the follower past a retry awaiting its transcript, an
     { input_id: "second", delivery: "queued" },
   ]);
 });
+
+test("a new steer promotes the entire visible group exactly once even during further redraws", async () => {
+  const { world, client, session } = await workingSession("2.1.353");
+  await client.call("session/prompt", { session, input_id: "first", parts: [{ type: "text", text: "A" }] });
+  await world.screen(session, queuedScreen("A"));
+  expect(await client.call("session/prompt", { session, input_id: "second", parts: [{ type: "text", text: "B" }], when_busy: "steer" })).toMatchObject({ state: "sending" });
+  expect(world.typed(session)).toBe("A\rB\r");
+  await world.screen(session, queuedScreen("A", "B"));
+  await world.screen(session, queuedScreen("A", "B"));
+  expect(world.typed(session)).toBe("A\rB\r\x18\x13");
+  expect(client.snapshot(session).inputs.map((i) => i.state)).toEqual(["sending", "sending"]);
+});

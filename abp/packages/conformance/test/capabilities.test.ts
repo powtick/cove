@@ -86,3 +86,73 @@ test("group edit needs explicit consent and a verified draft", async () => {
   expect(phone.answers.get(request)).toMatchObject({ ok: true, value: { returned: [{ id: "A" }, { id: "B" }] } });
   expect(phone.snapshot(session).inputs).toEqual([]);
 });
+
+test("an interrupt returns only the verified batch to its caller", async () => {
+  const { world, session, screen, phone } = await nativeSession();
+  await world.output(session, "\x1b]7501;state=working\x07");
+  const request = phone.send({ method: "session/interrupt", params: { session, idempotency_key: "stop" } });
+  await world.settle();
+  expect(world.typed(session)).toEndWith("\x1b");
+  await screen("> A B");
+  expect(world.typed(session)).toEndWith("\x15");
+  await screen(">");
+  expect(phone.answers.get(request)).toMatchObject({
+    ok: true,
+    value: {
+      returned: [
+        { id: "A", returned: true },
+        { id: "B", returned: true },
+      ],
+    },
+  });
+  expect(phone.snapshot(session).session.queue_paused).toBeUndefined();
+  expect(phone.snapshot(session).inputs).toEqual([]);
+});
+
+test("an agent delivery racing recall never clears or submits a history draft", async () => {
+  const { world, session, screen, phone } = await nativeSession();
+  const request = phone.send({ method: "input/send_now", params: { session, input_id: "B" } });
+  await world.settle();
+  await echoScript.deliver!(world, session, "A");
+  await echoScript.deliver!(world, session, "B");
+  await screen("> A B");
+  expect(world.typed(session)).toEndWith("\x1b[A");
+  expect(phone.answers.get(request)).toMatchObject({ ok: false });
+  expect(phone.snapshot(session).inputs).toEqual([]);
+});
+
+test("a local addition and recall change the queue without typing, and preserve terminal origin", async () => {
+  const { world, session, screen, phone } = await nativeSession();
+  await screen("queued: A\nqueued: B\nqueued: C\n>");
+  const local = phone.snapshot(session).inputs.at(-1)!;
+  expect(local).toMatchObject({ native: true, position: 3 });
+  await echoScript.deliver!(world, session, "C");
+  expect(phone.snapshot(session).items.at(-1)?.body).toMatchObject({ type: "user_message", input_id: local.id, origin: "terminal" });
+  await screen("> A B");
+  expect(phone.snapshot(session).inputs).toEqual([]);
+  expect(world.typed(session)).toBe("A\tB\t");
+});
+
+test("a card holds a prompt until the answer and hands it off during the same turn", async () => {
+  const { world, phone, session } = await nativeSession();
+  const id = await echoScript.question!(world, session, "question");
+  const result = await phone.call("session/prompt", { session, input_id: "C", parts: [{ type: "text", text: "C" }], when_busy: "steer" });
+  expect(result).toMatchObject({ state: "queued", now_refused: { name: "not_idle" } });
+  expect(world.typed(session)).toBe("A\tB\t");
+  await echoScript.answerAtTerminal!(world, session, id, "a");
+  expect(world.typed(session)).toBe("A\tB\tC\t");
+  expect(phone.snapshot(session).inputs.at(-1)).toMatchObject({ native: true, state: "queued", position: 3 });
+});
+
+test("process exit releases the native queue behind an explicit resume", async () => {
+  const { world, phone, session } = await nativeSession();
+  await world.bridge.closeSession(session, "exit");
+  await world.settle();
+  const snapshot = phone.snapshot(session);
+  expect(snapshot.session.queue_paused?.reason).toBe("exited");
+  expect(snapshot.inputs.map((i) => [i.id, i.state, i.native])).toEqual([
+    ["A", "queued", undefined],
+    ["B", "queued", undefined],
+  ]);
+  expect(world.typed(session)).toBe("A\tB\t");
+});

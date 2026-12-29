@@ -75,7 +75,7 @@ const abort = (reason: string, message?: string): Step => ({ type: "abort", abor
 /** How many images the screen says are attached to the message being written. */
 const attachedImages = (obs: Observation): number => {
   for (const line of obs.screen?.lines ?? []) {
-    const m = /📎 (\d+) media attached/.exec(line);
+    const m = /📎 (\d+) media(?:\(s\))? attached/i.exec(line);
     if (m) return Number(m[1]);
   }
   return 0;
@@ -513,14 +513,34 @@ function actionText(kind: string): string | undefined {
   }
 }
 
+/** Only idle Escape removes media. During a turn it would interrupt the agent. */
+function returnedMedia(images: number, texts: string[]): InputStrategy {
+  const expected = flat(texts.join("\n"));
+  let removed = false;
+  const release = strategy((obs) => {
+    const state = obs.screen_state;
+    if (obs.cancelled || obs.local_active || state?.dialog || state?.blocker || obs.timed_out) return abort("input_not_editable", "the returned media changed");
+    const count = attachedImages(obs);
+    if (removed && !count) return { type: "done" };
+    if (!removed && state?.input?.ready && !state.busy && interrupted(obs.screen) && count === images && flat(state.input.text ?? "") === expected) {
+      removed = true;
+      return { type: "do", actions: [{ type: "keys", keys: toPresses(["escape"]) }] };
+    }
+    return { type: "wait", condition: { type: "screenChanged" }, timeout_ms: GONE_MS };
+  });
+  return expected ? sequence(release, recalledDraft(texts, {})) : release;
+}
+
 /** agy's step machines. */
 export const input: InputFactories = {
   background_stop: stopTask,
   prompt: (ctx, request) => typeInput(request, typing(request.queue && ctx.facts?.agy_submit === "steer" ? ["alt+m"] : ["enter"])),
   steer: (ctx, request) => typeInput(request, typing(ctx.screen_state?.queue?.promote ?? [ctx.facts?.agy_submit === "steer" ? "enter" : "alt+m"])),
-  editQueue: (ctx, { action, texts }) =>
-    action === "promote" ? sendKeys(ctx.screen_state?.queue?.promote ?? [ctx.facts?.agy_submit === "steer" ? "enter" : "alt+m"]) : recalledDraft(texts, action === "cancel" ? { edit: "up" } : {}),
-  // Esc, only while agy works (idle, Esc twice opens the rewind view).
+  editQueue: (ctx, { action, texts, images, plain }) => {
+    if (action === "promote") return sendKeys(ctx.screen_state?.queue?.promote ?? [ctx.facts?.agy_submit === "steer" ? "enter" : "alt+m"]);
+    if (images) return action === "return" && plain ? returnedMedia(images, plain) : refuse("input_not_editable", "clearing attached media would interrupt this turn");
+    return recalledDraft(texts, action === "cancel" ? { edit: "up" } : {});
+  },
   interrupt: () => interruptSafely({ keys: ["escape"], working }),
   respond,
   set_config: setConfig,

@@ -814,7 +814,7 @@ class AgyDecoder implements Decoder {
         ...(n === 0 && attachments.length > 0 ? { attachments } : {}),
         ...(part ? { input_id: part.input_id } : {}),
         delivery: steer ? "steer" : "prompt",
-        origin: review ? "system" : part || delivery.answer ? "client" : "terminal",
+        origin: review ? "system" : (part && !part.terminal) || delivery.answer ? "client" : "terminal",
       } as ItemBody;
       const item = this.#core.newItem(
         `step-${conversation}-${index}${n ? `-part-${n}` : ""}`,

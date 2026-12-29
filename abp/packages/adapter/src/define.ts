@@ -98,7 +98,7 @@ export interface TextInputRequest {
  */
 export interface InputFactories {
   /** Native edit or promotion. A return uses the draft restored by interrupt. */
-  readonly editQueue?: (ctx: InputContext, request: { action: "cancel" | "promote" | "return"; texts: string[] }) => InputStrategy;
+  readonly editQueue?: (ctx: InputContext, request: { action: "cancel" | "promote" | "return"; texts: string[]; images?: number; plain?: string[] }) => InputStrategy;
   readonly prompt?: (ctx: InputContext, request: TextInputRequest) => InputStrategy;
   readonly steer?: (ctx: InputContext, request: TextInputRequest & { readonly turn?: string }) => InputStrategy;
   readonly interrupt?: (ctx: InputContext, request: { readonly turn?: string }) => InputStrategy;

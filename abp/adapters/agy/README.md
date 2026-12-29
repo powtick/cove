@@ -55,3 +55,5 @@ Animated file links can span several terminal updates. The recording profile scr
 ## Native queue
 
 The settings file sets the meaning of Enter and Alt+M. A native edit recalls the group. The decoder splits a joined user step at the original queued prompt boundaries.
+
+An attached image stays in the terminal after Ctrl+U. Escape removes it only when idle, so a mid-turn recall of a group containing images is refused. On interrupt, wait for the interrupted screen and verify the media count and draft before clearing both.

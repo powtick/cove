@@ -131,3 +131,5 @@ Codex uses Tab for a follow-up and Enter to steer. The edit key restores the mos
 agy selects Enter or Alt+M from its queue preference. A single recorded message can deliver a batch of follow-ups.
 
 Use the fixture generator with explicit scenarios to refresh the keystrokes expected from a changed input strategy.
+
+Terminal queue observations carry a local origin through delivery. A matching ledger ID alone does not imply that a client typed the message.

@@ -652,3 +652,20 @@ test("the queue setting swaps Enter and Alt+M, and the footer identifies the who
   expect(parseScreen({ ...snapshot, lines }).queue).toMatchObject({ rows: ["A", "B"], promote: ["alt+m"] });
   expect(settings.facts("invalid")).toEqual({ agy_submit: "queue" });
 });
+
+test("an image can be cleared after interruption but Escape cannot safely recall it mid-turn", () => {
+  const draft = screen("draft");
+  const lines = [...draft.lines];
+  const top = lines.findIndex((l) => l.startsWith("> draft")) - 1;
+  expect(top).toBeGreaterThan(1);
+  lines.splice(top - 2, 2, "  ⎿  Interrupted · What should Antigravity CLI do instead?", "  ▸ 📎 1 media attached (file, 68 B, image/png)  (ctrl+o to expand)");
+  const returned = { ...draft, lines };
+  const media = { images: 1, plain: ["draft text that stays"], texts: ["draft text that stays /tmp/pic.png"] };
+  const cancel = input.editQueue!(ctx(), { action: "cancel", ...media });
+  expect(cancel.step(obs(screen("working")))).toMatchObject({ type: "abort", abort: { reason: "input_not_editable" } });
+  const release = input.editQueue!(ctx(), { action: "return", ...media });
+  expect(release.step(obs(screen("working"))).type).toBe("wait");
+  expect(acts(release.step(obs(returned)))).toEqual(["keys:escape"]);
+  expect(acts(release.step(obs(draft)))).toEqual(["keys:ctrl+u"]);
+  expect(release.step(obs(screen("ready"))).type).toBe("done");
+});

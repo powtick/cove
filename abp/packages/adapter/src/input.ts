@@ -146,13 +146,13 @@ export interface Abort {
  * - `wait`: call `step` again when the condition holds, or after `timeout_ms` with `timed_out` set;
  * - `done`: finished; `value` becomes the result where the method returns
  *   one; `sent` is what an answer sent as a message of its own (see
- *   {@link sentAsMessage});
+ *   {@link sentAsMessage}). `queue` distinguishes a promoted batch from a native enqueue;
  * - `abort`: gave up.
  */
 export type Step =
   | { readonly type: "do"; readonly actions: readonly Action[] }
   | { readonly type: "wait"; readonly condition: Condition; readonly timeout_ms: number }
-  | { readonly type: "done"; readonly value?: JsonValue; readonly sent?: SentMessage }
+  | { readonly type: "done"; readonly value?: JsonValue; readonly sent?: SentMessage; readonly queue?: "promoted" | "queued" }
   | { readonly type: "abort"; readonly abort: Abort };
 
 /**

@@ -22,6 +22,7 @@ import {
   type Observation,
   optionId,
   pasteAndSubmit,
+  recalledDraft,
   rpcRequest,
   sendKeys,
   sentAsMessage,
@@ -415,4 +416,11 @@ describe("forwarding commands", () => {
     expect(forwardCommand({ agent: "acme", endpointFile: "/x", timeoutS: 5, decides: true })).toContain('"$u" 2>/dev/null');
     expect(() => forwardCommand({ agent: "acme", endpointFile: "/x'y", timeoutS: 5, decides: false })).toThrow(TypeError);
   });
+});
+
+test("a clipped queue preview is insufficient to clear or submit a different draft", () => {
+  for (const submit of [false, true]) {
+    const edit = recalledDraft(["a much longer original message"], { submit });
+    expect(edit.step({ ...base, screen_state: { input: { ready: true, empty: false, text: "a much…" } } })).toMatchObject({ type: "abort", abort: { reason: "input_not_editable" } });
+  }
 });
