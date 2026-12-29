@@ -54,3 +54,7 @@ A successful native `update_plan` call enables `session.todos@1` and replaces th
 Not declared (`not_supported_by_agent`): `interaction.form@1` (0.167.0 shows yes or no, later versions show editable MCP fields that have no remote answer path), `interaction.edit_input@1` (an approval cannot change the parameters), `stream.delta@1` (the rollout writes whole messages). Other versions in the supported range are untested: every capability that writes to the agent is withheld (`untested_version`). An external session (started outside the product, seen through the user's hooks) is read-only until a client adopts it after its process ended.
 
 File plans validate the native root (optional `description` and `hooks`), matcher groups, command fields and MCP tool arguments before writing. They check repeated known fields and the exact spelling of integer literals against the native format. Other valid handlers and unknown event metadata retain their original source.
+
+## Native queue
+
+Tab queues a busy prompt. Enter steers without interrupting. The last queued row can be recalled with the displayed edit shortcut and resubmitted with Enter. Esc returns follow-ups to the composer.

@@ -125,3 +125,5 @@ Adding an agent changes only `adapters/<agent>/` and `fixtures/<agent>/`, plus n
 Echo can exercise a native queue by declaring recall scope in the queue card. Its test terminal shows one `queued: ` line per input and uses Tab to enqueue.
 
 Claude Code queues on Enter. Its send-now chord is read from the queue footer. Up recalls the whole batch.
+
+Codex uses Tab for a follow-up and Enter to steer. The edit key restores the most recent follow-up.

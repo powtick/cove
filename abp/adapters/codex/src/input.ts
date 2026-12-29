@@ -40,6 +40,7 @@ import {
   type Observation,
   pasteAndSubmit,
   type RewindTurn,
+  recalledDraft,
   refuse,
   type Step,
   screenSteps,
@@ -555,7 +556,8 @@ export const input: InputFactories = {
       return;
     });
   },
-  prompt: (_ctx, request) => typeInput(request),
+  prompt: (ctx, request) => typeInput(request, request.queue ? { submit: [ctx.screen_state?.queue?.submit ?? "tab"] } : {}),
+  editQueue: (ctx, { action, texts }) => recalledDraft(texts, { ...(action === "return" ? {} : { edit: ctx.screen_state?.queue?.edit ?? "shift+left" }), submit: action === "promote" }),
   steer: (_ctx, request) => typeInput(request),
   // Esc, only while the agent works (idle, Esc twice opens the transcript view).
   interrupt: () => interruptSafely({ keys: ["escape"], working }),

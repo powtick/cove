@@ -717,7 +717,7 @@ describe("in the bridge", () => {
     await world.bridge.onLocalInput(session);
     await world.settle();
     const receipt = (await phone.call("session/prompt", { session, input_id: "in-1", parts: [{ type: "text", text: "from the phone" }] })) as { state: string };
-    expect(receipt.state).toBe("sending");
+    expect(receipt.state).toBe("queued");
     expect(world.typed(session)).not.toContain("from the phone");
     await world.advance(2_000);
     expect(world.typed(session)).toContain("from the phone");
@@ -798,4 +798,31 @@ test("two identical /ps rows allow the explicit bulk request only", () => {
   const steps = [list, frame("004-command"), frame("005-final")].map((s) => bulk.step(obs(s, { screen_changed: true })));
   expect(steps.flatMap(acts)).toEqual(["type:/stop", "keys:enter"]);
   expect(steps.at(-1)?.type).toBe("done");
+});
+
+test("native follow-ups and steers have separate rows and only the recalled text is submitted", () => {
+  const working = frame(
+    "• Messages to be submitted after next tool call (press esc to interrupt and send immediately)",
+    "  ↳ B",
+    "• Queued follow-up inputs",
+    "  ↳ A",
+    "    continued",
+    "  ↳ C",
+    "    ⇧← edit last queued message",
+    "›",
+    tierStatus(),
+    "  tab to queue message",
+  );
+  const state = parseScreen(working);
+  expect(state.queue).toEqual({ rows: ["A\ncontinued", "C"], steering: ["B"], edit: "shift+left", submit: "tab" });
+  const context = { ...ctx(), screen_state: state };
+  const request = { input_id: "1", text: "queued", parts: [{ type: "text" as const, text: "queued" }], queue: true };
+  expect(acts(input.prompt!(context, request).step(obs(working)))).toEqual(["paste:queued", "keys:tab"]);
+  expect(acts(input.steer!(context, request).step(obs(working)))).toEqual(["paste:queued", "keys:enter"]);
+  const promote = input.editQueue!(context, { action: "promote", texts: ["C"] });
+  expect(acts(promote.step(obs(working)))).toEqual(["keys:shift+left"]);
+  expect(acts(promote.step(obs(frame("› C", tierStatus()))))).toEqual(["keys:enter"]);
+  const race = input.editQueue!(context, { action: "cancel", texts: ["C"] });
+  race.step(obs(working));
+  expect(race.step(obs(frame("› unrelated", tierStatus()))).type).toBe("abort");
 });

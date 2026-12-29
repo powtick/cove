@@ -623,9 +623,6 @@
       "id": "01a28bcf-9baf-7d72-ad44-c1ed7998f6c2",
       "confidence": "confirmed"
     },
-    "queue_paused": {
-      "reason": "interrupted"
-    },
     "context": {
       "used_tokens": 12404,
       "window_tokens": 258400,
@@ -644,7 +641,7 @@
   },
   "cursor": {
     "epoch": 1,
-    "seq": 34
+    "seq": 33
   },
   "turns": [
     {
