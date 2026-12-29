@@ -80,6 +80,7 @@ const chrome: Part<
     | "setSettingsGroup"
     | "openDrawer"
     | "openTask"
+    | "startTask"
     | "setDomain"
     | "setScope"
     | "setRepo"
@@ -112,7 +113,7 @@ const chrome: Part<
       return;
     }
     if (hasBeside(s)) return s.closeBeside();
-    set(s.module === "settings" ? { settingsPage: "nav" } : s.module === "tasks" ? { task: null } : { page: "list" });
+    set(s.module === "settings" ? { settingsPage: "nav" } : { page: "list" });
   },
   showList: () => set({ page: "list" }),
 
@@ -127,8 +128,16 @@ const chrome: Part<
     })),
   setSettingsGroup: (settingsGroup) => set({ settingsGroup, settingsPage: "group" }),
   openDrawer: (drawer, domain) => set((s) => ({ module: "devices", drawer, ...uncalled(s), railOpen: false, ...(domain && s.snap.domains.some((d) => d.id === domain) ? { domain } : {}) })),
+  startTask: (newTask) => set((s) => ({ module: "tasks", newTask, ...afterOpen(s) })),
   openTask: (task, domain) =>
-    set((s) => ({ module: "tasks", task, railOpen: false, ...(domain && domain !== s.domain && s.snap.domains.some((d) => d.id === domain) ? { domain, drawer: null } : {}) })),
+    set((s) => ({
+      ...(domain && domain !== s.domain && s.snap.domains.some((d) => d.id === domain) ? { domain, drawer: null } : {}),
+      ...afterOpen(s),
+      ...(task === null ? { page: "list" as const } : {}),
+      module: "tasks",
+      task,
+      newTask: null,
+    })),
   setDomain: (domain) => {
     const s = get();
     if (domain === s.domain || !s.snap.domains.some((d) => d.id === domain)) return;
@@ -172,6 +181,7 @@ const prefs: Part<Pick<Actions, "setTheme" | "setLang" | "setMarks" | "setPopup"
       domain: s.domain,
       drawer: s.drawer,
       task: s.task,
+      newTask: s.newTask,
       trail: s.trail,
     });
   },
@@ -186,7 +196,6 @@ const prefs: Part<Pick<Actions, "setTheme" | "setLang" | "setMarks" | "setPopup"
   setArchiveOpen: (archiveOpen) => set({ archiveOpen }),
 });
 
-/** A session: opening it, starting one, sending to it, answering what it waits on. */
 /** An archived session past the archive's pages goes into the archive list, so it can open. */
 function fetched({ snap }: Pick<State, "snap">, id: string): void {
   if (live && !snap.archived.some((x) => x.id === id) && !snap.sessions.some((x) => x.id === id)) keep(id);
@@ -195,6 +204,7 @@ function fetched({ snap }: Pick<State, "snap">, id: string): void {
 /** How many times the new-session page has been opened: each opening starts it over. */
 let newSeq = 0;
 
+/** A session: opening it, starting one, sending to it, answering what it waits on. */
 const sessions: Part<Pick<Actions, "openSession" | "jump" | "arrived" | "send" | "answer" | "openReader" | "closeReader" | "queue" | "steer" | "interrupt" | "setFace">> = (set, get) => {
   const record = recorder(set);
   return {

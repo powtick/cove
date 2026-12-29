@@ -58,3 +58,16 @@ export function HoverHint({
     </Tooltip.Root>
   );
 }
+
+/** What the point under the pointer stands for, over it: the caller says which one, and when. */
+export function PointHint({ open, anchor, children }: { open: boolean; anchor: () => Element | null; children: ReactNode }) {
+  return (
+    <Tooltip.Root open={open}>
+      <Tooltip.Portal>
+        <Tooltip.Positioner className="pointer-events-none z-50" anchor={anchor} side="top" sideOffset={SIZE.tight} collisionPadding={SIZE["menu-gap"]}>
+          <Tooltip.Popup className="point-hint flex flex-col rounded-item bg-surface px-1 py-tight text-caption wrap-anywhere text-text2 shadow-pop">{children}</Tooltip.Popup>
+        </Tooltip.Positioner>
+      </Tooltip.Portal>
+    </Tooltip.Root>
+  );
+}

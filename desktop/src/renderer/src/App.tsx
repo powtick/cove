@@ -36,7 +36,7 @@ const showPanel = !inElectron && new URLSearchParams(location.search).get("panel
  * the main area. Wide: the sidebar docked, or folded away so only the rail is left; medium: the rail,
  * the sidebar called over the main area; narrow (only in a browser): one page at a time, the rail
  * called over it from the button at the top left. Two topics' sessions side by side need room: a sidebar that
- * leaves too little gives way while they are (room.ts). The inbox, the automations, the devices and the plugins have no
+ * leaves too little gives way while they are (room.ts). The inbox, the devices and the plugins have no
  * sidebar: their page starts right of the rail.
  */
 function MainPage() {
@@ -63,7 +63,7 @@ function Window() {
   const sidebarShown = hasSidebar(module);
   const overlay = sidebarShown && sidebar === "overlay";
   if (tier === "narrow") {
-    const listPage = module === "sessions" || module === "topics" ? page === "list" : module === "settings" && settingsPage === "nav";
+    const listPage = module === "sessions" || module === "topics" || module === "tasks" ? page === "list" : module === "settings" && settingsPage === "nav";
     return (
       <>
         {listPage ? <Sidebar variant="page" /> : main}

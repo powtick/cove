@@ -11,12 +11,14 @@ export type Layout = Panes & Pick<State, "frameWidth" | "sidebar" | "sidebarWidt
 const LEAST = SIZE["content-drag-min"];
 /** The least the relation graph keeps next to a session. */
 const LEAST_GRAPH = SIZE["graph-min"];
+/** And the least an automation does: its form keeps its lines, so nothing in it moves down as the drawer opens. */
+const LEAST_TASK = SIZE["content-min"];
 
 /** A session is in the drawer of the page on screen. */
 export const hasBeside = (s: Panes): boolean => besideOf(s) !== undefined && panesOf(s).length > 0;
 
 /** What the drawer leaves the page under it at least. */
-const leastUnder = (s: Panes) => (s.module === "topics" && s.topicPage.kind === "graph" ? LEAST_GRAPH : LEAST);
+const leastUnder = (s: Panes) => (s.module === "tasks" ? LEAST_TASK : s.module === "topics" && s.topicPage.kind === "graph" ? LEAST_GRAPH : LEAST);
 
 /** Too narrow for the sidebar and two sessions next to each other: the sidebar gives way while the drawer is open. */
 const squeezed = (s: Layout): boolean => s.tier !== "narrow" && hasSidebar(s.module) && s.sidebar === "docked" && hasBeside(s) && s.frameWidth - SIZE.rail - s.sidebarWidth < leastUnder(s) + LEAST;

@@ -359,15 +359,15 @@ async def spin_sync(browser, base):
     await settled(pg)
     await assert_in_step(pg, 5, '.tree-scroll .dot[data-attention="working"]')
 
-    # A running automation's dot (data-result="running") turns in step with the sessions', in the list and on its page.
+    # A running automation's dot turns in step with the sessions', in the list and in its page's runs.
     await frames(pg, 6)
     await pg.evaluate(f"{ST}.setModule('tasks')")
     await settled(pg)
     await frames(pg, 6)
-    await assert_in_step(pg, 1, '.dot[data-result="running"]')
+    await assert_in_step(pg, 1, '[data-task-row] .dot[data-attention="working"]')
     await pg.locator("[data-task-row=t2] > button").click()
     await settled(pg)
-    await assert_in_step(pg, 1, '.dot[data-result="running"]')
+    await assert_in_step(pg, 2, '[data-task-row] .dot[data-attention="working"], .dot[data-result="running"]')
     assert not pg.errors, pg.errors
     await pg.close()
 

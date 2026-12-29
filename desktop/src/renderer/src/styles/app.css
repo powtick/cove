@@ -1410,6 +1410,10 @@ input {
   background: var(--color-ring);
 }
 
+.point-hint {
+  max-width: calc(var(--spacing) * 36);
+}
+
 /* How many sessions of a topic wait for the user. */
 .topic-waits {
   display: grid;
@@ -1421,6 +1425,7 @@ input {
   background: var(--color-wait);
   color: var(--color-win);
   font-size: var(--text-caption);
+  line-height: var(--text-caption--line-height);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }

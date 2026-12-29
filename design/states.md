@@ -56,7 +56,7 @@ The composer in principle has no placeholder (foundations §Copy). Only in the f
 | The Agent details composer | “Reply to “name”” (this Agent's name, [background.md](background.md) §3) |
 | The card's last row | “Or write your own reply”, “Or tell it what to do instead”, “Request changes” (components §8–§9) |
 | Non-blocking async reply & question fields (`delivery=async`) | “Write a reply”, “Or write your own” (components §7) |
-| The box in an automation's dialog | “Describe the task”, for a terminal “Run a command”: the new session page's own box |
+| The box in an automation's form | “Describe the task”, for a terminal “Run a command”: the new session page's own box |
 | An automation's name | The name it gets when none is written (the first words of its message), before that “Name”; the field has no other label |
 | A topic's name (topics §4) | The same: the first words of its message, before that “Topic name”; in the dialog and the sheet the title of the session picked |
 | Search fields (sidebar, home screen search, the sessions to make a topic of on iPhone, the `.searchable` on iPhone's “Choose Environment” projects page) | “Search” |
@@ -71,7 +71,7 @@ The composer in principle has no placeholder (foundations §Copy). Only in the f
 
 - **Desktop**: a block in the middle of the window, `surface` background, `modal` elevation, `dialog` corner radius; the whole window dimmed behind (`scrim`); Esc or clicking outside closes it; the focus goes in, and on close returns to where it was triggered. It fades in and scales up from 96% on entry, fades out on exit (motion "Dialog appears and closes"). Used for: choosing a folder (`dialog-browse` × `dialog-browse-h`, “Import Project…” on the new session page, following the macOS open panel: no buttons in rows, single-click selects, double-click or → enters, one primary button in the bottom bar that changes with the selection, components §11), new worktree (`dialog-browse` wide, height following content, components §11), the model service provider and model (same, modules §4), viewing a large image (filling the window, two cells' margin on all sides), confirmation (§6).
 - **iPhone**: a native iOS sheet, pull down to close (with a drag indicator); the new session page's “Choose Environment” sets its height once from the first page's content (at least half the screen), pushed pages don't change the height and scroll inside themselves, dragging past the threshold closes it (components §11); settings and account use `.large`; confirmation uses the centered system dialog `.alert` (§6).
-- New session and settings are still whole pages or pushed, not made into dialogs. An automation is made and changed in one (`dialog-form` by `dialog-form-h` on desktop, a sheet on iPhone, [modules §2](modules.md#2-automations)): it opens over the list or the page it belongs to and goes back there.
+- New session and settings are still whole pages or pushed, not made into dialogs. An automation is made and changed on its own page on desktop, with “Cancel” and “Save” next to its name once something was changed, and in a sheet on iPhone, over the list or the page it belongs to ([modules §2](modules.md#2-automations)).
 
 ## 6. Confirmation
 

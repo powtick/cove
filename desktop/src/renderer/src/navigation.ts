@@ -7,7 +7,7 @@ import type { Jump } from "./state";
 import { type Drawer, type Store, useStore } from "./store";
 
 /** A step undone in the current module. The path is discarded on a new destination or domain. */
-type Step = { drawer: Drawer } | { task: string } | { jump: Jump } | { beside: Pane } | "settings" | "detail";
+type Step = { drawer: Drawer } | { jump: Jump } | { beside: Pane } | "settings" | "detail";
 const ahead: Step[] = [];
 let restoring = false;
 
@@ -18,7 +18,6 @@ function hasSession(s: Store, id: string) {
 export function canGoBack(s: Store): boolean {
   if (s.first) return false;
   if (s.module === "devices") return !!s.drawer;
-  if (s.module === "tasks") return hasBeside(s) || s.task !== null;
   if (s.module === "plugins") return usePluginPages.getState().page !== null;
   if (s.module === "settings") return s.tier === "narrow" && s.settingsPage === "group";
   if (s.module === "inbox") return hasBeside(s);
@@ -49,7 +48,6 @@ export function forward(s: Store): boolean {
     if (step === "detail") useStore.setState({ page: "detail" });
     else if (step === "settings") s.setSettingsGroup(s.settingsGroup);
     else if ("drawer" in step) s.openDrawer(step.drawer);
-    else if ("task" in step) s.openTask(step.task);
     else if ("beside" in step) s.openBeside(step.beside.id, step.beside.face);
     else s.jump(step.jump.to, step.jump.anchor);
   } finally {
@@ -65,7 +63,6 @@ function returned(prev: Store, next: Store): Step | undefined {
     const parent = next.drawer;
     if (!parent || (d.kind === "card" && d.page && parent.kind === "card" && parent.id === d.id && parent.role === d.role && !parent.page)) return { drawer: d };
   }
-  if (prev.module === "tasks" && prev.task !== null && next.task === null) return { task: prev.task };
   if (prev.module === "settings" && prev.tier === "narrow" && prev.settingsPage === "group" && next.settingsPage === "nav") return "settings";
   if (prev.topicPage === next.topicPage && prev.task === next.task) {
     const beside = besideOf(prev);
@@ -78,7 +75,7 @@ function returned(prev: Store, next: Store): Step | undefined {
 
 function changed(prev: Store, next: Store) {
   if (prev.module === "devices") return prev.drawer !== next.drawer;
-  if (prev.module === "tasks") return prev.task !== next.task || prev.topicViews !== next.topicViews;
+  if (prev.module === "tasks" && (prev.task !== next.task || prev.newTask !== next.newTask || prev.topicViews !== next.topicViews)) return true;
   if (prev.module === "settings") return prev.settingsPage !== next.settingsPage || prev.settingsGroup !== next.settingsGroup;
   if (prev.module === "topics" && (prev.topicPage !== next.topicPage || prev.topicViews !== next.topicViews)) return true;
   if (prev.module === "inbox") return prev.topicViews !== next.topicViews;

@@ -1,17 +1,9 @@
 /* A module's page without a sidebar (modules §1): its name on the column's own edge, and the column under it. */
 
 .page {
-  --column: var(--spacing-page-list);
+  --column: var(--spacing-content);
 
   container: page / inline-size;
-}
-
-.page[data-width="record"] {
-  --column: var(--spacing-page-record);
-}
-
-.page[data-width="content"] {
-  --column: var(--spacing-content);
 }
 
 .page-column {

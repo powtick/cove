@@ -16,19 +16,22 @@ async def desktop_tasks(browser, base):
         p = await open_desktop(browser, base, f"theme={theme}&module=tasks")
         try:
             row = p.locator("[data-task-row=t5]")
-            never = row.locator(".task-came span").last
-            normal = await check(never, "text3")
-            await check(row.locator(".task-next"), "text3")
+            name, when = row.locator(".task-name"), row.locator(".task-when")
+            normal = await check(when, "text3")
             await row.hover()
             await still(p)
-            assert await check(never, "text2") != normal
+            assert await check(when, "text2") != normal
+            await row.click(button="right")
+            await p.get_by_role("menuitem", name="暂停").click()
             await p.mouse.move(1, 1)
-            await row.get_by_role("button", name="暂停").focus()
-            await p.keyboard.press("Enter")
-            await p.evaluate("document.activeElement.blur()")
             await still(p)
-            for part in (".task-when", ".task-what .truncate"):
-                await check(row.locator(part).first, "text2")
+            await check(name, "text2")
+            await check(when, "text3")
+            await row.locator("> button").click()
+            await p.mouse.move(1, 1)
+            await still(p)
+            await check(name, "text")
+            await check(when, "text2")
             assert not p.errors, p.errors
         finally:
             await p.close()

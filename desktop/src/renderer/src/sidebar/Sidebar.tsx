@@ -8,7 +8,9 @@ import { NavRow } from "../nav/NavRow";
 import { useRows } from "../rows";
 import { SettingsNav } from "../settings/SettingsPage";
 import { SIZE, scopeOf } from "../shared";
+import type { Module } from "../state";
 import { useStore } from "../store";
+import { TasksSidebar } from "../tasks/TasksSidebar";
 import { TopicsSidebar } from "../topics/TopicsSidebar";
 import { Icon } from "../ui/Icon";
 import { IconButton } from "../ui/IconButton";
@@ -21,7 +23,7 @@ import { SidebarHead, type SidebarVariant } from "./SidebarHead";
 /**
  * The sidebar, beside the icon rail (feedback 6); its content follows the module: the topics with who sent out whom
  * in the one on screen (topics §2), the sessions (search, New
- * Session, the list, “Archive N”) or the settings groups.
+ * Session, the list, “Archive N”), the automations (modules §2) or the settings groups.
  * docked: beside the main area (240 by default, draggable 200–320); overlay: called over the main area
  * at medium width; page: the whole window in the one-column layout. Docked and overlay start under the
  * window controls' row (the controls and the fold button are drawn over it by the window, App.tsx).
@@ -33,7 +35,7 @@ export function Sidebar({ variant }: { variant: SidebarVariant }) {
   const sidebarWidth = useStore((s) => s.sidebarWidth);
   const width = variant === "page" ? "w-full" : tier === "medium" ? "w-sidebar-narrow" : "";
   const resizable = variant === "docked" && tier === "wide";
-  const label = module === "sessions" ? t("sidebar.sessions") : t(module === "topics" ? "nav.topics" : "settings.title");
+  const label = t(LABELS[module] ?? "settings.title");
 
   useEffect(() => {
     if (variant === "overlay" && module === "sessions") document.getElementById(TREE_ID)?.focus({ preventScroll: true });
@@ -44,11 +46,14 @@ export function Sidebar({ variant }: { variant: SidebarVariant }) {
       {variant !== "page" && <div className="drag h-bar shrink-0" />}
       {module === "topics" && <TopicsSidebar variant={variant} />}
       {module === "sessions" && <SessionsSidebar variant={variant} />}
+      {module === "tasks" && <TasksSidebar variant={variant} />}
       {module === "settings" && <SettingsNav variant={variant} />}
       {resizable && <SidebarEdge />}
     </nav>
   );
 }
+
+const LABELS: Partial<Record<Module, string>> = { sessions: "sidebar.sessions", topics: "nav.topics", tasks: "tasks.title" };
 
 /**
  * Sessions: “Sessions” and the search icon at the right, which opens the search field under it; New Session; which

@@ -40,7 +40,7 @@ export function InboxPage() {
   const list = useRef<HTMLDivElement>(null);
   return (
     <div className="relative flex h-full min-w-0 flex-1 bg-canvas">
-      <main aria-label={t("nav.inbox")} data-inbox="" className="page flex h-full min-w-0 flex-1 flex-col" data-width="content">
+      <main aria-label={t("nav.inbox")} data-inbox="" className="page flex h-full min-w-0 flex-1 flex-col">
         <PageHead title={t("nav.inbox")}>
           <TypeFilter counts={view.types} />
           <Tabs counts={view.tabs} />

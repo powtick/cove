@@ -19,7 +19,7 @@ import { sessionTo } from "./outcome";
 /**
  * What it does: the new-session page's box, saved instead of sent. Over it, whether each run opens a session of its
  * own or all go on in the same one, then the device, the folder, and whether the session gets a worktree. `written`:
- * what it did when the dialog opened; one made on the command line can write to a session that was there before it.
+ * what it does as it is saved; one made on the command line can write to a session that was there before it.
  */
 export function LaunchFields({
   domain,
@@ -28,7 +28,6 @@ export function LaunchFields({
   written,
   launch,
   draftKey,
-  autoFocus,
   onChange,
   onSame,
 }: {
@@ -38,7 +37,6 @@ export function LaunchFields({
   written: TaskAction | undefined;
   launch: TaskLaunch;
   draftKey: string;
-  autoFocus: boolean;
   onChange: (action: TaskAction) => void;
   onSame: (same: boolean) => void;
 }) {
@@ -70,8 +68,7 @@ export function LaunchFields({
         label={t("detail.prompt")}
         tall
         plain
-        autoFocus={autoFocus}
-        // design-lint: allow H13 (the new-session box in the automation dialog, states.md §4)
+        // design-lint: allow H13 (the new-session box in an automation's form, states.md §4)
         placeholder={t(command ? "detail.runCommand" : "newSession.describe")}
         attach={{ limit, maxFiles: maxAttachmentsFor(domain), faded: mine !== null && !canAttachFiles(mine.agent), asFiles: mine !== null && !launch.image }}
         left={mine && <Pills config={launch.left} onSelect={(option, value) => onChange({ ...mine, config: { ...mine.config, [option]: value } })} />}
@@ -151,6 +148,7 @@ function Where({ snap, action, prompt, onChange }: { snap: Snapshot; action: New
         snap={snap}
         target={target}
         locked={connectionOf(snap, action.machine) !== "online"}
+        gone={action.project === "" ? undefined : t("tasks.folderGone")}
         prompt={prompt}
         onDevice={(machine) => {
           if (machine === action.machine) return;

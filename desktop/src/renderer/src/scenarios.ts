@@ -60,6 +60,7 @@ export function liveState(lang: Lang): Fresh {
     domain: null,
     drawer: null,
     task: null,
+    newTask: null,
   };
 }
 
@@ -149,5 +150,6 @@ export function freshState(dataset: Dataset, lang: Lang, connection: ConnectionS
     domain,
     drawer: null,
     task: null,
+    newTask: null,
   };
 }

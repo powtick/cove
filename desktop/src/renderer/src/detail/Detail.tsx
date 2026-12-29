@@ -8,7 +8,7 @@ import { currentPlatform } from "../platform";
 import { docksIn, sidebarOf } from "../room";
 import { attentionOf, connectionOf, hasChat, type Session, type Snapshot, sessionTitle } from "../shared";
 import { shortcutLabel } from "../shortcuts";
-import { type Face, hasSidebar, type Pane, readerOf } from "../state";
+import { type Face, type Pane, readerOf } from "../state";
 import { useStore } from "../store";
 import { openTask, useTasks } from "../tasks/store";
 import { TopicItems } from "../topics/TopicItems";
@@ -221,7 +221,7 @@ function useAfterClose() {
 export function SessionMenu({ found, later }: { found: Found; later: (fn: () => void) => void }) {
   const t = useT();
   const s = useStore.getState();
-  const listShows = useStore((st) => hasSidebar(st.module) && sidebarOf(st) === "docked");
+  const listShows = useStore((st) => (st.module === "sessions" || st.module === "topics") && sidebarOf(st) === "docked");
   const { session } = found;
   const closing = useStore((st) => !!st.closing[session.id]);
   const taskName = useTasks((st) => (session.task ? st.tasks.find((x) => x.id === session.task)?.name : undefined));

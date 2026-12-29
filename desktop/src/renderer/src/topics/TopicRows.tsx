@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { HoverActions } from "../sidebar/Rows";
 import { Icon } from "../ui/Icon";
 
-/* What the topics' rows and the dispatch tree's share. A row that can take the focus has `data-row`. */
+/* What the topics' rows, the dispatch tree's and the automations' share. A row that can take the focus has `data-row`. */
 
 /** A row's end: its state, in a box as wide as the session rows', giving way to “…” under the pointer. */
 export const RowEnd = ({ children }: { children: ReactNode }) => <span className="flex min-w-spin shrink-0 items-center justify-center group-hover/row:invisible">{children}</span>;

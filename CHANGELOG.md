@@ -13,18 +13,20 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 ### Added
 
 - An inbox: what waits for you from every session, topic and automation in one place. Requests and errors are under Needs Action, finished work under Unread, and you can put anything off for later. On the computer a row opens its session next to the list; on iPhone it is a tab of its own. Its icon has the number of what needs action, and ticking something off shows on all your devices. This needs the hub of this version; a hub whose configuration lists its `modules` also needs `inbox` there.
-- An automation can keep its successful results to itself: "Put the result in the inbox" in its dialog, `cove task create --report off`. A failure always comes through.
+- An automation can keep its successful results to itself: "Put the result in the inbox" on its page, `cove task create --report off`. A failure always comes through.
 - An agent in a Cove session is told as it starts that the `cove` skill is there for delegating work, messaging other sessions and scheduling automations.
 
 ### Changed
 
 - New Topic opens the new-session page: you choose the device, repository, agent and model where you always do, and the first message makes the topic. Its name is a field at the top; left empty, the topic takes the first words of the message. A topic from a session that is there is behind "Existing Session…".
 - A notification that work ended now comes for what you started, for a topic's main session and for automations. Sessions another session sent out end silently. Requests and errors always come.
+- On the computer, automations are listed in the sidebar, each with its last runs, and the one you open is changed right there: “Save” and “Cancel” come up once something is different, and what you have not saved waits while you look at others. The edit window is gone, and “Run Now”, “Pause” and the rest stand next to the name.
 - On the computer, a run of an automation opens its session next to the automations instead of leaving the page, with its own terminal and files. A button in its bar opens it on the sessions page.
 
 ### Fixed
 
 - A session you are looking at on iPhone or iPad no longer sends a notification to your other devices.
+- On the computer, the number of sessions that wait for you stands in the middle of its disc on Topics.
 
 ## [0.1.22] - 2026-12-29
 

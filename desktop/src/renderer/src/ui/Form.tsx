@@ -1,6 +1,6 @@
 import { Switch as BaseSwitch } from "@base-ui/react/switch";
 import { ChevronDown, type LucideIcon } from "lucide-react";
-import { type ReactNode, type Ref, useEffect, useRef } from "react";
+import { type MouseEvent, type ReactNode, type Ref, useEffect, useRef } from "react";
 import { useT } from "../i18n";
 import { DropMenu, MenuItem } from "./ContextMenu";
 import { Icon } from "./Icon";
@@ -34,7 +34,7 @@ export function Button({
   tone?: Tone;
   icon?: LucideIcon | undefined;
   disabled?: boolean | undefined;
-  onClick: () => void;
+  onClick: (e: MouseEvent) => void;
   /** For icon-only buttons. */
   label?: string | undefined;
 }) {

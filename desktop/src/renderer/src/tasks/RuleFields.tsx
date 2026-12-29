@@ -11,7 +11,7 @@ const WEEK = [1, 2, 3, 4, 5, 6, 0];
 
 const everyName = (t: Translate) => (minutes: number) => describeRule({ kind: "every", minutes }, "UTC", t);
 
-/** The rows of one of the dialog's steps. */
+/** The rows of one of the form's steps. */
 export function Card({ children }: { children: ReactNode }) {
   return <div className="flex flex-col divide-y divide-hair2 overflow-hidden rounded-card bg-surface shadow-raised">{children}</div>;
 }
@@ -56,7 +56,7 @@ export function RuleFields({ rule, tz, onChange, onZone }: { rule: Rule; tz: str
                     key={d}
                     type="button"
                     aria-pressed={on}
-                    onClick={() => onChange({ ...rule, days: on ? rule.days.filter((x) => x !== d) : [...rule.days, d] })}
+                    onClick={() => onChange({ ...rule, days: on ? rule.days.filter((x) => x !== d) : [...rule.days, d].sort((a, b) => a - b) })}
                     className={`flex size-hit items-center justify-center rounded-pill text-caption outline-none focus-visible:inset-ring focus-visible:inset-ring-ring ${on ? "bg-accent text-on-accent" : "bg-fill text-text2 hover:text-text"}`}
                   >
                     {t(`tasks.day.${d}`)}

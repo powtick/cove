@@ -23,7 +23,7 @@ export interface TaskLaunch {
  * where it leaves the model to the agent. Another start would end the session it goes on in.
  */
 export function startOf(action: NewAction, launch: TaskLaunch, saved: TaskAction | undefined): Pick<NewAction, "service" | "config"> {
-  const untouched = saved?.kind === "new" && saved.machine === action.machine && saved.agent === action.agent && saved.config === action.config;
+  const untouched = saved?.kind === "new" && saved.machine === action.machine && saved.agent === action.agent && JSON.stringify(saved.config) === JSON.stringify(action.config);
   const { service, config } = untouched || !launch.ready ? action : { service: launch.choice.service, config: launch.config };
   return { ...(service && { service }), config: { ...config } };
 }

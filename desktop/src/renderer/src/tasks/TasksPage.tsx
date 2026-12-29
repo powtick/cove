@@ -1,105 +1,48 @@
-import { Pause, Plus } from "lucide-react";
-import { useMemo } from "react";
-import { holdKey } from "../data/tasks-web";
 import { Beside, ToSessions } from "../detail/Beside";
-import { OpsBanner } from "../detail/OpsBanner";
 import { useT } from "../i18n";
-import { useDomainsOn } from "../nav/modules";
-import { PageHead } from "../nav/PageHead";
-import type { Task } from "../shared";
+import type { NewTask } from "../state";
 import { useStore } from "../store";
-import { Button } from "../ui/Form";
 import { Examples } from "./Examples";
-import { askHold, Held, useHeld } from "./Held";
-import { openEditor, useTasks } from "./store";
-import { TaskEditor } from "./TaskEditor";
+import { PAGE, TaskBar } from "./TaskBar";
+import { TaskForm } from "./TaskForm";
 import { TaskPage } from "./TaskPage";
-import { TaskRow } from "./TaskRow";
+import { useCurrentTask, useTaskGroups } from "./use-tasks";
 
-/** Automations (modules §2): every one as a line, or one's own page over the list, and next to either the session of a run; there is no sidebar. */
+/** Automations (modules §2), listed in the sidebar: one's own page, a new one, or with none yet the examples; and next to it the session of a run. */
 export function TasksPage() {
-  const open = useStore((s) => s.task);
-  const task = useTasks((s) => s.tasks.find((x) => x.id === open));
+  const start = useStore((s) => s.newTask);
+  const task = useCurrentTask();
   return (
     <div className="relative flex h-full min-w-0 flex-1">
-      {task ? <TaskPage key={task.id} task={task} /> : <TaskList />}
+      {start ? <NewPage key={start.domain} start={start} /> : task ? <TaskPage key={task.id} task={task} /> : <Nothing />}
       <Beside action={(pane) => <ToSessions pane={pane} />} />
-      <TaskEditor />
     </div>
   );
 }
 
-function TaskList() {
+function NewPage({ start }: { start: NewTask }) {
   const t = useT();
-  const domains = useDomainsOn("automations");
-  const tasks = useTasks((s) => s.tasks);
-  const groups = useMemo(() => domains.map((domain) => ({ domain, tasks: tasks.filter((x) => x.domain === domain.id) })), [domains, tasks]);
-  const current = useStore((s) => s.domain);
-  // With one domain on the page, what is done to a whole domain stands with the page's name; else with the domain's.
-  const [first] = domains;
-  const only = domains.length === 1 ? first : undefined;
-  const none = groups.every((g) => g.tasks.length === 0);
   return (
-    <main aria-label={t("tasks.title")} className="page flex h-full min-w-0 flex-1 flex-col bg-canvas">
-      <PageHead title={t("tasks.title")}>{only && <DomainActions domain={only.id} empty={none} primary />}</PageHead>
-      <div className="page-scroll min-h-0 flex-1 overflow-y-auto">
-        <div className="page-column">
-          {none && first ? (
-            <Examples domain={domains.find((d) => d.id === current)?.id ?? first.id} />
-          ) : (
-            <div className="task-list">
-              {groups.map((g) => (
-                <section key={g.domain.id} aria-label={g.domain.name} data-task-domain={g.domain.id}>
-                  {!only && (
-                    <div className="task-domain">
-                      <h2 className="m-0 min-w-0 flex-1 truncate px-1 text-small font-semibold text-text3">{g.domain.name}</h2>
-                      <DomainActions domain={g.domain.id} empty={g.tasks.length === 0} />
-                    </div>
-                  )}
-                  <DomainTasks domain={g.domain.id} out={g.domain.hub !== undefined} tasks={g.tasks} />
-                </section>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
+    <main aria-label={t("tasks.new")} className={PAGE}>
+      <TaskBar />
+      <TaskForm start={start} />
     </main>
   );
 }
 
-function DomainActions({ domain, empty, primary = false }: { domain: string; empty: boolean; primary?: boolean }) {
+/** With none in any shown domain, something to begin from; one on its way leaves the page empty for a moment. */
+function Nothing() {
   const t = useT();
-  const held = useHeld(domain);
-  const out = useStore((s) => s.snap.domains.find((d) => d.id === domain)?.hub !== undefined);
+  const groups = useTaskGroups();
+  const working = useStore((s) => s.domain);
+  const none = groups.every((g) => g.tasks.length === 0);
+  const domain = (groups.find((g) => g.domain.id === working) ?? groups[0])?.domain.id;
   return (
-    <>
-      {!held && !empty && (
-        <Button tone="ghost" icon={Pause} disabled={out} onClick={() => askHold(t, domain)}>
-          {t("tasks.pauseAll")}
-        </Button>
-      )}
-      <Button tone={primary ? "primary" : "ghost"} icon={Plus} disabled={out} onClick={() => openEditor({ id: null, domain })}>
-        {t("tasks.add")}
-      </Button>
-    </>
-  );
-}
-
-function DomainTasks({ domain, out, tasks }: { domain: string; out: boolean; tasks: readonly Task[] }) {
-  const held = useHeld(domain);
-  return (
-    <>
-      <div className="task-over flex flex-col gap-1">
-        <OpsBanner opKey={holdKey(domain)} />
-        <Held domain={domain} />
+    <main aria-label={t("tasks.title")} className={PAGE} data-examples="">
+      <TaskBar />
+      <div className="task-scroll min-h-0 flex-1 overflow-y-auto">
+        <div className="task-column">{none && domain !== undefined && <Examples domain={domain} />}</div>
       </div>
-      {tasks.length > 0 && (
-        <ul className="m-0 list-none rounded-card bg-surface p-0 shadow-raised">
-          {tasks.map((task) => (
-            <TaskRow key={task.id} task={task} held={held} out={out} />
-          ))}
-        </ul>
-      )}
-    </>
+    </main>
   );
 }
