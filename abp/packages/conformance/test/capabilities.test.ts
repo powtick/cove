@@ -279,7 +279,8 @@ test("a successful stop is acknowledged even when the restored content cannot be
   await world.settle();
   await screen("> unrelated");
   await world.advance(2500);
-  expect(phone.answers.get(id)).toMatchObject({ ok: true, value: {} });
+  expect(phone.answers.get(id)).toEqual({ ok: true, value: {} });
+  expect(phone.snapshot(session).inputs).toEqual([]);
   expect(world.typed(session)).toEndWith("\x1b");
 });
 
@@ -308,4 +309,52 @@ test("send_now runs a held command once the native terminal is idle", async () =
   for (const input_id of ["A", "B"]) await client.call("input/cancel", { session, input_id });
   await client.call("input/send_now", { session, input_id: "cmd" });
   expect(next.typed(session)).toBe("/compact\r");
+});
+
+test("failed group recall cancels only the missing rows and leaves an unrecognized draft alone", async () => {
+  const { world, phone, session, screen, prompt } = await nativeSession();
+  const id = phone.send({ method: "input/cancel", params: { session, input_id: "B", all: true } });
+  await world.settle();
+  await screen("> - MSG16 item 9: keep this exac[...Truncated text #3 +198 lines...]ep this exact text, it is");
+  expect(phone.answers.get(id)).toMatchObject({ ok: false });
+  expect(await prompt("A")).toMatchObject({ replayed: true, state: "cancelled" });
+  expect(await prompt("B")).toMatchObject({ replayed: true, state: "cancelled" });
+  expect(world.typed(session)).toEndWith("\x1b[A");
+});
+
+test("an unrecognized draft alone cannot withdraw rows without a recall key", async () => {
+  const { phone, session, screen } = await nativeSession();
+  await screen("> unrelated");
+  expect(phone.snapshot(session).inputs.map((i) => i.state)).toEqual(["sending", "sending"]);
+});
+
+test("an empty composer after a recall attempt is not evidence of a draft", async () => {
+  const { world, phone, session, screen } = await nativeSession();
+  const id = phone.send({ method: "input/cancel", params: { session, input_id: "B", all: true } });
+  await world.settle();
+  await screen(">");
+  await world.advance(2500);
+  expect(phone.answers.get(id)).toMatchObject({ ok: false });
+  expect(phone.snapshot(session).inputs.map((i) => i.state)).toEqual(["sending", "sending"]);
+});
+
+test("a delivery that raced a group recall wins over a newly visible draft", async () => {
+  const { world, phone, session, screen, prompt } = await nativeSession();
+  const id = phone.send({ method: "input/cancel", params: { session, input_id: "B", all: true } });
+  await world.settle();
+  await echoScript.deliver!(world, session, "A");
+  await screen("> unrelated");
+  expect(phone.answers.get(id)).toMatchObject({ ok: false });
+  expect(await prompt("A")).toMatchObject({ replayed: true, state: "delivered" });
+  expect(await prompt("B")).toMatchObject({ replayed: true, state: "cancelled" });
+  expect(world.typed(session)).toEndWith("\x1b[A");
+});
+
+test("a visible steer is not a recalled draft", async () => {
+  const { world, phone, session, screen } = await nativeSession();
+  phone.send({ method: "input/cancel", params: { session, input_id: "B", all: true } });
+  await world.settle();
+  await screen("steering: A\n> unrelated");
+  expect(phone.snapshot(session).inputs).toMatchObject([{ id: "A", state: "sending", native: true }]);
+  expect(world.typed(session)).toEndWith("\x1b[A");
 });

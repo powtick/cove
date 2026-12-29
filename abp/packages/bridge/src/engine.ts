@@ -3036,7 +3036,7 @@ export class BridgeEngine {
   }
 
   /** Attribute each visible row once. A redraw can lag the transcript. */
-  #observeQueue(s: S): void {
+  #observeQueue(s: S, recalled: readonly PendingInput[] = []): void {
     const screen = s.screenState;
     if (!this.#queueCard(s)?.recall || !screen?.input?.ready || screen.dialog || screen.blocker || s.editingQueue || s.rebuilding) return;
     const rows = screen.queue?.rows ?? [];
@@ -3070,11 +3070,18 @@ export class BridgeEngine {
     }
     s.visibleQueue = visible;
     const missing = native.filter((i) => !used.has(i.id) && previous.some((row) => row.id === i.id));
-    if (missing.length && queueDraftMatches(screen.input, missing.map((i) => this.#rowText(s, i)).join("\n"), "observe")) {
-      for (const i of missing) this.#setInput(s, i.id, { state: "cancelled" });
-      this.#renumber(s);
-    } else for (const i of missing) this.#native(s, i.id, true);
     const steering = screen.queue?.steering ?? [];
+    if (missing.length) {
+      const matched = queueDraftMatches(screen.input, missing.map((i) => this.#rowText(s, i)).join("\n"), "observe");
+      // A recall began with an empty composer. Even an unreadable new draft
+      // accounts for the vanished targets, but cannot be cleared or returned.
+      for (const i of missing) {
+        const inDraft = screen.input.empty === false && recalled.some((row) => row.id === i.id) && !steering.some((text) => this.#rowMatches(s, i, text));
+        if (matched || inDraft) this.#setInput(s, i.id, { state: "cancelled" });
+        else this.#native(s, i.id, true);
+      }
+      this.#renumber(s);
+    }
     s.visibleSteering = steering.flatMap((text, index) => {
       const old = s.visibleSteering?.[index];
       const same = old && old.text === text && !used.has(old.id) && (s.visibleSteering?.length === steering.length || s.tl.inputs.get(old.id)?.state === "sending");
@@ -3137,7 +3144,7 @@ export class BridgeEngine {
     s.editingQueue = true;
     this.#enqueueRun(
       s,
-      this.#newRun("prompt", this.#guardEdit(s, targets, strategy), { kind: action }, (step) => {
+      this.#newRun("prompt", this.#guardEdit(s, targets, strategy), { kind: action }, (step, run) => {
         delete s.editingQueue;
         if (step.type !== "done" || !targets.some((i) => s.tl.inputs.get(i.id)?.state === "queued")) {
           this.#replyError(conn, id, abpError("input_not_editable", "the requested message was no longer queued"), s.id);
@@ -3147,7 +3154,7 @@ export class BridgeEngine {
         } else {
           this.#reply(conn, id, { returned: this.#withdraw(s, targets, false) } as unknown as JsonValue, s.id);
         }
-        this.#observeQueue(s);
+        this.#observeQueue(s, action === "cancel" && run.wrote ? targets : []);
       }),
     );
   }
@@ -5390,7 +5397,7 @@ export class BridgeEngine {
     if (rows.length) s.editingQueue = true;
     this.#enqueueRun(
       s,
-      this.#newRun("interrupt", strategy, { kind: "interrupt", turn: running.id, ...(ext && { ext }) }, (step) => {
+      this.#newRun("interrupt", strategy, { kind: "interrupt", turn: running.id, ...(ext && { ext }) }, (step, run) => {
         if (interrupted || step.type === "done") {
           for (const interaction of s.tl.openInteractions()) {
             if (interaction.turn === running.id) {
@@ -5404,7 +5411,7 @@ export class BridgeEngine {
         }
         if (rows.length) delete s.editingQueue;
         const returned = step.type === "done" ? this.#withdraw(s, rows, true) : [];
-        if (rows.length) this.#observeQueue(s);
+        if (rows.length) this.#observeQueue(s, interrupted && run.wrote ? rows : []);
         done(this.#outcome(interrupted ? { type: "done" } : step, () => (returned.length ? ({ returned } as unknown as JsonValue) : {})));
       }),
     );

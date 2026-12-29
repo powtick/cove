@@ -4,6 +4,7 @@ import { join } from "node:path";
 
 import { recordObject } from "@agent-bridge/adapter";
 import { loadFixture, replayBridge, replaySettingsOf, scriptKit, World } from "@agent-bridge/conformance";
+import { knownEvent } from "@agent-bridge/protocol";
 import type { ScreenSnapshot } from "@agent-bridge/term";
 
 import { nodeFs, ROOT } from "../../../tools/fixtures/node-fs.js";
@@ -214,4 +215,28 @@ test("a queued row without a promotion hint never sends an empty Enter", async (
   await world.screen(session, { ...snapshot, lines: snapshot.lines.map((l) => l.replace(" · ctrl+x ctrl+s to send now", "")) });
   expect(await client.fails("input/send_now", { session, input_id: "q" })).toBe("input_not_editable");
   expect(world.typed(session)).toBe("hold\r");
+});
+
+// 2.1.357, coord-zh at 41.36s. A reader can miss the full repaint and only see the residual first row.
+test("a vanished queue row left in an unverified draft is cancelled without being returned", async () => {
+  const { world, client, session } = await workingSession("2.1.357");
+  const residual = "先别急着合并，把刚才说的三处都改完以后再跑一遍完整的检查，然后把结果写进报告里，最后告诉我有没有";
+  const text = residual + "失败的项目，如果有就把日志的最后几行贴出来，不用解释原因，也不用再做别的事情，只要回复收到两个字就可以了。";
+  const prompt = { session, input_id: "zh1", parts: [{ type: "text" as const, text }] };
+  await client.call("session/prompt", prompt);
+  await world.screen(session, queuedScreen(text));
+  const request = client.send({ method: "input/cancel", params: { session, input_id: prompt.input_id } });
+  await world.settle();
+  expect(world.typed(session)).toEndWith("\x1b[A");
+  const lines = ["─".repeat(100), "❯ " + residual, "─".repeat(100), "  ⏸ manual mode on"];
+  await world.screen(session, { lines, cols: 100, rows: lines.length, cursor: { row: 1, col: 98 } });
+  expect(client.answers.get(request)).toMatchObject({ ok: false, error: { data: { name: "input_not_editable" } } });
+  const events = (await world.store.readEvents(session, client.snapshot(session).cursor.epoch)).map(({ event }) => knownEvent(event));
+  const latest = events.filter((e) => e?.type === "input_updated").at(-1)?.input;
+  expect(latest).toMatchObject({ id: "zh1", state: "cancelled" });
+  expect(latest?.returned).toBeUndefined();
+  expect(client.snapshot(session).inputs).toEqual([]);
+  expect(await client.call("session/prompt", prompt)).toMatchObject({ replayed: true, state: "cancelled" });
+  await client.call("session/prompt", { ...prompt, input_id: "zh2" });
+  expect(world.typed(session)).toEndWith("\x1b[A");
 });
