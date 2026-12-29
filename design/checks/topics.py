@@ -252,6 +252,16 @@ async def making(browser, base):
         assert await create.is_disabled(), "a session has to be picked"
         picks = await pg.evaluate("[...document.querySelectorAll('[data-pick]')].map((e) => e.dataset.pick)")
         assert "s03" in picks and not {"s01", "m01", "s02"} & set(picks), picks
+        # A name that was written stays, whichever session is picked. Emptied, it is the title of the one picked, until changed.
+        other = next(p for p in picks if p != "s03")
+        title = await pg.evaluate(f"document.querySelector('[data-pick={other}] .flex-1').textContent")
+        named = []
+        for step in ("s03", "", other, "s03", "改", other):
+            await (pg.click(f"[data-pick={step}]") if step in picks else field.fill(step))
+            named.append(await field.input_value())
+        assert named == ["签名", "", title, "梳理 webhook 签名校验", "改", "改"], named
+        await field.fill("")
+        await pg.click("[data-pick=s03]")
         await shot(pg, "form-there")
         await pg.get_by_label("搜索会话").fill("webhook")
         assert await pg.evaluate("[...document.querySelectorAll('[data-pick]')].map((e) => e.innerText.split('\\n'))") == [["梳理 webhook 签名校验", "连同派出去的 1 个"]]

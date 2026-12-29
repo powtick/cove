@@ -14,6 +14,8 @@
         /// With topics: without it the domains' hubs are older ones that have none.
         static let topicsFlag = "-cove-ui-topics"
         static var hasTopics: Bool { ProcessInfo.processInfo.arguments.contains(topicsFlag) }
+        /// With topics, and no conversation that is in none.
+        static let allInTopicsFlag = "-cove-ui-all-in-topics"
         /// With topics and an inbox, which keeps the marks itself: there is no hub.
         static let inboxFlag = "-cove-ui-inbox"
         static var hasInbox: Bool { ProcessInfo.processInfo.arguments.contains(inboxFlag) }
@@ -144,7 +146,9 @@
                     index == 0
                     ? fixture.sessions
                     : fixture.sessions.filter { $0.device == primaryDevice && $0.archivedAt == nil }
-                domain.replaceSessions(index == 0 && hasTopics ? inTopics(sessions) : sessions, cursor: nil)
+                let placed = index == 0 && hasTopics ? inTopics(sessions) : sessions
+                let onlyTopics = ProcessInfo.processInfo.arguments.contains(allInTopicsFlag)
+                domain.replaceSessions(onlyTopics ? placed.filter { $0.topic != nil } : placed, cursor: nil)
                 domain.replaceTopics(index == 0 && hasTopics ? topics : [], cursor: nil)
                 domain.replaceInbox(hasInbox ? inbox(index) : [], cursor: nil)
                 let tasks = fixture.tasks.map { task in

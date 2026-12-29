@@ -1821,16 +1821,6 @@
         }
       }
     },
-    "Existing…": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已有会话…"
-          }
-        }
-      }
-    },
     "With %lld it sent out": {
       "localizations": {
         "zh-Hans": {

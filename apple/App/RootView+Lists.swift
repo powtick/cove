@@ -23,19 +23,25 @@ extension RootView {
             make: { topicForm = TopicFormModel(coordinator: coordinator, from: $0) })
     }
 
-    /// Left with something written, the page is as it was.
+    /// With no conversation to make one of there is nothing to choose: right to the page.
     private func startTopic() {
+        if coordinator.topicCandidates.isEmpty {
+            openNewTopic(named: "")
+        } else {
+            topicForm = TopicFormModel(coordinator: coordinator)
+        }
+    }
+
+    /// Left with something written, the page is as it was; a name written on the sheet comes along.
+    private func openNewTopic(named name: String) {
         if newTopic?.isUnderWay != true { newTopic = coordinator.newTopic() }
+        if !name.isEmpty { newTopic?.topicName = name }
         openRoute(.newTopic)
     }
 
     @ViewBuilder var newTopicPage: some View {
         if let newTopic {
-            NewSessionView(
-                model: newTopic, onUpdateApp: updateApp,
-                onExisting: coordinator.topicCandidates.isEmpty
-                    ? nil : { topicForm = TopicFormModel(coordinator: coordinator, name: newTopic.topicName) }
-            ) { main in
+            NewSessionView(model: newTopic, onUpdateApp: updateApp) { main in
                 if shownRoute == .newTopic { showTopicMain(main) }
             }
         }
@@ -78,10 +84,8 @@ extension RootView {
         path = under + (session == topic.main ? [] : [.session(topic.main)]) + [.session(session)]
     }
 
-    /// Made of a session that was there: the name written on the page goes with it.
-    func topicMade(of main: ScopedSessionID, by form: TopicFormModel) {
-        if form.from == nil { newTopic?.topicName = "" }
-        showTopicMain(main)
+    func topicSheet(_ form: TopicFormModel) -> some View {
+        TopicForm(model: form, onNew: openNewTopic, onCreated: showTopicMain)
     }
 
     /// A topic was made: right to its main session.

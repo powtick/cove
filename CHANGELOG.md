@@ -18,7 +18,7 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ### Changed
 
-- New Topic opens the new-session page: you choose the device, repository, agent and model where you always do, and the first message makes the topic. Its name is a field at the top; left empty, the topic takes the first words of the message. A topic from a session that is there is behind "Existing Session…".
+- New Topic opens the new-session page: you choose the device, repository, agent and model where you always do, and the first message makes the topic. Its name is a field at the top; left empty, the topic takes the first words of the message. A topic from a session that is there is behind "Existing Session…". Picking one puts its title in as the name, there to be changed. On iPhone and iPad "+" brings up a sheet first, with the name, "New Session" and the sessions that are there.
 - A notification that work ended now comes for what you started, for a topic's main session and for automations. Sessions another session sent out end silently. Requests and errors always come.
 - On the computer, automations are listed in the sidebar, each with its last runs, and the one you open is changed right there: “Save” and “Cancel” come up once something is different, and what you have not saved waits while you look at others. The edit window is gone, and “Run Now”, “Pause” and the rest stand next to the name.
 - On the computer, a run of an automation opens its session next to the automations instead of leaving the page, with its own terminal and files. A button in its bar opens it on the sessions page.

@@ -93,26 +93,40 @@ extension AppCoordinator {
     }
 }
 
-/// The form that makes a topic of a session that is there (design/topics.md §4): its name, and which session.
+/// The sheet a topic is made on (design/topics.md §8): its name, and the session that is there to lead it.
 @MainActor
 @Observable
 public final class TopicFormModel: Identifiable {
     /// Left empty the topic is called as the session is.
-    public var name: String
-    public var picked: ScopedSessionID? { didSet { failure = nil } }
+    public var name = ""
+    public private(set) var picked: ScopedSessionID?
     /// Opened from a session's menu: that one is the main session.
     public let from: ScopedSessionID?
     public private(set) var saving = false
     public private(set) var failure: SessionFailure?
 
+    /// The title that was put in as the name.
+    @ObservationIgnored private var filled = ""
     @ObservationIgnored private let coordinator: AppCoordinator
 
-    public init(coordinator: AppCoordinator, from: ScopedSessionID? = nil, name: String = "") {
+    public init(coordinator: AppCoordinator, from: ScopedSessionID? = nil) {
         self.coordinator = coordinator
         self.from = from
-        self.name = name
-        picked = from
-        if from != nil { self.name = defaultName }
+        if let from { pick(from) }
+    }
+
+    /// The session that is to lead it. Its title goes in as the name, in place of another's but not of one written.
+    public func pick(_ session: ScopedSessionID) {
+        picked = session
+        failure = nil
+        guard writtenName.isEmpty else { return }
+        filled = defaultName
+        name = filled
+    }
+
+    /// The name as written by the user; empty while there is none but a session's title.
+    public var writtenName: String {
+        name == filled ? "" : name.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     private var entries: [SessionListEntry] {

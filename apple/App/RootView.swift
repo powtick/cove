@@ -151,9 +151,7 @@ struct RootView: View {
             .modifier(DebugNotification(coordinator: coordinator, open: openNotification))
         #endif
         .onOpenURL(perform: handleOpenURL)
-        .sheet(item: $topicForm) { form in
-            TopicForm(model: form) { main in topicMade(of: main, by: form) }
-        }
+        .sheet(item: $topicForm) { topicSheet($0) }
         .onChange(of: coordinator.isBootstrapped) { _, bootstrapped in
             guard bootstrapped, let link = pendingLaunchLink else { return }
             pendingLaunchLink = nil

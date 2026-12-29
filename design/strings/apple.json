@@ -177,7 +177,6 @@
   "Make a Topic": { "from": "topics.make" },
   "Topic name": { "from": "topics.name" },
   "Main session": { "from": "topics.main" },
-  "Existing…": { "en": "Existing…", "zh": "已有会话…" },
   "With %lld it sent out": { "from": "topics.with", "args": ["n"] },
   "Replace Main Session": { "from": "topics.replace" },
   "Dissolve Topic": { "from": "topics.dissolve" },

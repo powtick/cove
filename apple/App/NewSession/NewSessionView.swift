@@ -5,8 +5,6 @@ import SwiftUI
 struct NewSessionView: View {
     @Bindable var model: NewSessionModel
     var onUpdateApp: (() -> Void)? = nil
-    /// On the page that starts a topic: a session that is there leads it instead; nil while there is none.
-    var onExisting: (() -> Void)? = nil
     let onCreated: (ScopedSessionID) -> Void
 
     @FocusState private var promptFocused: Bool
@@ -35,11 +33,6 @@ struct NewSessionView: View {
         .background(CoveTheme.Colors.win.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
         .modifier(NewSessionAgentTitle(model: model))
-        .toolbar {
-            if let onExisting, !model.isCreating {
-                ToolbarItem(placement: .topBarTrailing) { Button("Existing…", action: onExisting) }
-            }
-        }
         .onAppear { promptFocused = true }
         .onDisappear { Task { await model.persistDraft() } }
         .task(id: model.modelTarget) { await model.loadModelMenu() }
@@ -239,6 +232,7 @@ private struct NewTopicName: View {
         .background(CoveTheme.Colors.fill2, in: RoundedRectangle(cornerRadius: CoveTheme.Radius.field))
         .padding(.horizontal, CoveTheme.Space.s2)
         .padding(.top, CoveTheme.Space.s1)
+        .accessibilityLabel("Topic name")
         .accessibilityIdentifier("topic-name")
     }
 }

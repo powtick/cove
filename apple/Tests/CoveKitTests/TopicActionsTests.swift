@@ -41,18 +41,39 @@ struct TopicActionsTests {
         #expect(h.domain.topicEntries.map(\.name) == ["Billing"])
     }
 
-    /// From the page a topic is started on: the name written there comes along, a session has to be picked, and without
-    /// a name the topic is called as the session is.
+    /// From the list a session has to be picked; with the name emptied the topic is called as the session is.
     @Test func oneFromTheListNeedsNoName() async throws {
         let (h, _) = try await harness(withTopic: false)
-        let form = TopicFormModel(coordinator: h.coordinator, name: " ")
-        #expect(!form.canCreate && form.existing("").map(\.scopedID).contains(h.detail.scopedID))
-        form.picked = h.detail.scopedID
+        let form = TopicFormModel(coordinator: h.coordinator)
+        #expect(!form.canCreate && form.name.isEmpty)
+        #expect(form.existing("").map(\.scopedID).contains(h.detail.scopedID))
+        form.pick(h.detail.scopedID)
+        form.name = " "
         try await h.server.reply(
             CoveOps.topicCreate.name, with: TopicCreateResult(topic: topic("Billing", main: h.row.summary.id)))
         #expect(await form.create() == h.detail.scopedID)
-        let call = try #require(await sent(CoveOps.topicCreate.name, h).first)
-        #expect(!form.defaultName.isEmpty && call["name"]?.stringValue == form.defaultName)
+        let calls = await sent(CoveOps.topicCreate.name, h)
+        #expect(calls.count == 1 && calls.first?["name"]?.stringValue == form.defaultName)
+        #expect(!form.defaultName.isEmpty)
+    }
+
+    /// Picking a session puts its title in as the name, in place of the one picked before; what the user wrote stays.
+    @Test func pickingPutsTheTitleIn() async throws {
+        let (h, _) = try await harness(withTopic: false)
+        let form = TopicFormModel(coordinator: h.coordinator)
+        let sessions = form.existing("").prefix(2)
+        try #require(sessions.count == 2)
+        let titles = sessions.map(\.displayTitle)
+        form.pick(sessions[0].scopedID)
+        #expect(form.name == titles[0] && form.writtenName.isEmpty && form.canCreate)
+        form.pick(sessions[1].scopedID)
+        #expect(form.name == titles[1] && titles[0] != titles[1])
+        form.name += "!"
+        form.pick(sessions[0].scopedID)
+        #expect(form.name == titles[1] + "!" && form.writtenName == form.name)
+        form.name = ""
+        form.pick(sessions[1].scopedID)
+        #expect(form.name == titles[1] && form.writtenName.isEmpty)
     }
 
     @Test func aRefusalKeepsTheFormAsItWas() async throws {
@@ -62,7 +83,7 @@ struct TopicActionsTests {
         await h.server.reject(CoveOps.topicCreate.name, name: "conflict")
         #expect(await form.create() == nil)
         #expect(form.failure != nil && !form.saving && form.name == "Billing" && h.domain.topicEntries.isEmpty)
-        form.picked = h.detail.scopedID
+        form.pick(h.detail.scopedID)
         #expect(form.failure == nil, "Another choice takes the reason away")
     }
 

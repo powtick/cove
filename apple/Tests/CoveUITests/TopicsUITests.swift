@@ -116,8 +116,7 @@ final class TopicsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["repo-filter"].firstMatch.waitForExistence(timeout: 5))
         keep(app, "5-sessions")
         sides.buttons["Topics"].tap()
-        app.buttons["new-topic"].firstMatch.tap()
-        XCTAssertTrue(app.textFields["topic-name"].firstMatch.waitForExistence(timeout: 5))
+        newTopicPage(app)
         XCTAssertTrue(card.isHittable)
         keep(app, "6-new")
     }
@@ -150,22 +149,33 @@ final class TopicsUITests: XCTestCase {
         XCTAssertTrue(card.exists)
     }
 
-    /// “+” opens the new-session page with the topic's name at its top: left empty it takes the first words of the
-    /// message. The topic can be in any domain that has topics, and the page left is as it was.
+    /// “+”, then the sheet's “New Session”: the page a topic is started on, ready to write on.
+    private func newTopicPage(_ app: XCUIApplication) {
+        XCTAssertTrue(app.buttons["new-topic"].firstMatch.waitForExistence(timeout: 10))
+        app.buttons["new-topic"].firstMatch.tap()
+        let new = app.buttons["topic-new-session"].firstMatch
+        XCTAssertTrue(new.waitForExistence(timeout: 5))
+        new.tap()
+        XCTAssertTrue(new.waitForNonExistence(timeout: 5), "The sheet goes")
+        XCTAssertTrue(app.textFields["topic-name"].firstMatch.waitForExistence(timeout: 5))
+    }
+
+    /// A new session leads the topic: the new-session page has the topic's name at its top, and left empty it takes the
+    /// first words of the message. The topic can be in any domain that has topics, and the page left is as it was.
     func testNewTopic() {
         let wide = UIDevice.current.userInterfaceIdiom == .pad
         if wide { XCUIDevice.shared.orientation = .landscapeLeft }
         let app = launch()
-        XCTAssertTrue(app.buttons["new-topic"].waitForExistence(timeout: 10))
-        app.buttons["new-topic"].tap()
+        newTopicPage(app)
         let name = app.textFields["topic-name"].firstMatch
-        XCTAssertTrue(name.waitForExistence(timeout: 5))
         XCTAssertEqual(name.placeholderValue, "Topic name")
         let prompt = app.descendants(matching: .any)["new-prompt"].firstMatch
+        XCTAssertTrue(waitFor { prompt.value(forKey: "hasKeyboardFocus") as? Bool == true }, "Ready to write")
         XCTAssertFalse(app.buttons["new-send"].isEnabled)
         keep(app, "1-empty")
         prompt.typeText("Export the bills, tests first")
         XCTAssertEqual(name.placeholderValue, "Export the bills")
+        XCTAssertEqual(name.label, "Topic name")
         XCTAssertTrue(app.buttons["new-send"].isEnabled)
         keep(app, "2-written")
 
@@ -186,9 +196,7 @@ final class TopicsUITests: XCTestCase {
         name.typeText("Webhooks")
         keep(app, "4-named")
         if wide { app.buttons["topic-card"].firstMatch.tap() } else { app.navigationBars.buttons["Back"].tap() }
-        XCTAssertTrue(app.buttons["new-topic"].waitForExistence(timeout: 5))
-        app.buttons["new-topic"].tap()
-        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        newTopicPage(app)
         XCTAssertEqual(name.value as? String, "Webhooks")
         XCTAssertEqual(prompt.value as? String, "Export the bills, tests first")
         // Nothing answers in the sample: what was written stays, with the reason.
@@ -198,35 +206,62 @@ final class TopicsUITests: XCTestCase {
         XCTAssertEqual(prompt.value as? String, "Export the bills, tests first")
     }
 
-    /// A session that is there leads a topic from the page's “Existing…”; the name written on the page comes along.
+    /// A session that is there leads one; those in a topic are not offered. Picking one puts its title in as the name,
+    /// in place of the one picked before, but not of a name that was written, which goes on to a new session's page.
     func testTopicOfAnExistingSession() {
         let app = launch()
         XCTAssertTrue(app.buttons["new-topic"].waitForExistence(timeout: 10))
         app.buttons["new-topic"].tap()
-        let name = app.textFields["topic-name"].firstMatch
-        XCTAssertTrue(name.waitForExistence(timeout: 5))
-        name.tap()
-        name.typeText("Webhooks")
-        app.buttons["Existing…"].tap()
         let form = app.navigationBars["New Topic"]
         XCTAssertTrue(form.waitForExistence(timeout: 5))
-        XCTAssertEqual(app.textFields["Topic name"].firstMatch.value as? String, "Webhooks")
+        let name = app.textFields["Topic name"].firstMatch
         let create = app.buttons["create-topic"]
+        let new = app.buttons["topic-new-session"].firstMatch
         let audit = button("Audit webhook signature check", in: app)
         XCTAssertTrue(audit.waitForExistence(timeout: 5))
+        XCTAssertLessThan(new.frame.maxY, audit.frame.minY)
         XCTAssertTrue(audit.label.contains("With 1 it sent out"), audit.label)
         XCTAssertFalse(button("Draft plugin interface", in: app).exists, "One in a topic is not offered")
         XCTAssertFalse(create.isEnabled)
+        keep(app, "1-sheet")
         audit.tap()
-        XCTAssertTrue(create.isEnabled)
-        keep(app, "1-existing")
+        XCTAssertTrue(audit.isSelected && create.isEnabled)
+        XCTAssertEqual(name.value as? String, "Audit webhook signature check")
+        keep(app, "2-picked")
+        let suite = button("Run integration suite locally", in: app)
+        suite.tap()
+        XCTAssertTrue(suite.isSelected && !audit.isSelected)
+        XCTAssertEqual(name.value as? String, "Run integration suite locally")
+        name.tap()
+        name.typeText(" twice")
+        audit.tap()
+        XCTAssertEqual(name.value as? String, "Run integration suite locally twice")
         // Nothing answers in the sample: the form stays as it was, with the reason.
         create.tap()
         XCTAssertTrue(failure(in: app).waitForExistence(timeout: 5))
-        XCTAssertTrue(form.exists)
-        form.buttons["Close"].tap()
+        XCTAssertTrue(form.exists && audit.isSelected)
+        keep(app, "3-refused")
+
+        new.tap()
         XCTAssertTrue(form.waitForNonExistence(timeout: 5))
-        XCTAssertTrue(name.exists)
+        let page = app.textFields["topic-name"].firstMatch
+        XCTAssertTrue(page.waitForExistence(timeout: 5))
+        XCTAssertEqual(page.value as? String, "Run integration suite locally twice")
+    }
+
+    /// With every conversation in a topic there is nothing to choose: right to the page.
+    func testNothingToChoose() {
+        let app = launch(["-cove-ui-all-in-topics"])
+        XCTAssertTrue(app.buttons["new-topic"].firstMatch.waitForExistence(timeout: 10))
+        app.buttons["new-topic"].firstMatch.tap()
+        XCTAssertTrue(app.textFields["topic-name"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["topic-new-session"].exists)
+    }
+
+    private func waitFor(_ condition: @escaping @MainActor () -> Bool) -> Bool {
+        let met = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in MainActor.assumeIsolated { condition() } }, object: nil)
+        return XCTWaiter.wait(for: [met], timeout: 5) == .completed
     }
 
     /// Why nothing came of it: “Couldn't …”, with either apostrophe.

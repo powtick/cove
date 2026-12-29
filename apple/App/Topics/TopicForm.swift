@@ -1,18 +1,16 @@
 import CoveKit
 import SwiftUI
 
-/// The form that makes a topic of a session that is there (design/topics.md §4): its name, and the session, from a list
-/// or already the one it was opened on. A new one starts on the new-session page.
+/// The sheet a topic is made on (design/topics.md §8): its name, and what leads it: a new session, which goes on to the
+/// page it is started on, or one that is there, from a list or already the one it was opened on.
 struct TopicForm: View {
     @Bindable var model: TopicFormModel
+    let onNew: (_ name: String) -> Void
     let onCreated: (ScopedSessionID) -> Void
 
     @Environment(\.dismiss) private var dismiss
     @FocusState private var naming: Bool
     @State private var query = ""
-
-    /// More than these are found by typing.
-    private static let listed = 20
 
     var body: some View {
         NavigationStack {
@@ -21,13 +19,19 @@ struct TopicForm: View {
                     // design-lint: allow H13 states.md §4: the name it gets when none is written.
                     TextField("Topic name", text: $model.name, prompt: Text(verbatim: model.defaultName))
                         .focused($naming)
+                        .accessibilityLabel("Topic name")
                 }
                 // Right under the name: the sessions to choose from can be many.
                 if let failure = model.failure {
                     Section { FailureLine(failure: failure) }.listRowBackground(Color.clear)
                 }
                 Section("Main session") {
-                    if let from = model.from { existing(from) } else { there }
+                    if let from = model.from {
+                        existing(from)
+                    } else {
+                        new
+                        there
+                    }
                 }
             }
             .disabled(model.saving)
@@ -66,14 +70,37 @@ struct TopicForm: View {
         onCreated(session)
     }
 
+    private var new: some View {
+        Button {
+            dismiss()
+            onNew(model.writtenName)
+        } label: {
+            HStack(spacing: CoveTheme.Space.s1) {
+                Image(systemName: "square.and.pencil")
+                    .imageScale(.small)
+                    .frame(minWidth: CoveTheme.Size.mark)
+                    .accessibilityHidden(true)
+                Text("New Session")
+                Spacer(minLength: CoveTheme.Space.s1)
+                Image(systemName: "chevron.right")
+                    .font(CoveTheme.Typography.footnote)
+                    .foregroundStyle(CoveTheme.Colors.text3)
+                    .accessibilityHidden(true)
+            }
+            .foregroundStyle(CoveTheme.Colors.text)
+            .contentShape(Rectangle())
+        }
+        .accessibilityIdentifier("topic-new-session")
+    }
+
     @ViewBuilder private var there: some View {
         let found = model.existing(query)
         TextField("Search", text: $query)  // design-lint: allow H13
             .autocorrectionDisabled()
             .textInputAutocapitalization(.never)
-        ForEach(found.prefix(Self.listed)) { entry in
+        ForEach(found) { entry in
             Button {
-                model.picked = entry.scopedID
+                model.pick(entry.scopedID)
             } label: {
                 row(entry, checked: entry.scopedID == model.picked)
             }

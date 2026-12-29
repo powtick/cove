@@ -14,8 +14,8 @@ import { canMakeTopic, closeTopicForm, FORM_OPS, makeTopic, useNewTopic, useTopi
 import { useTopicsSnapshot } from "./use-topics";
 
 /**
- * Making a topic of a session that is there (topics §4): its name, the session's own title when left empty, and which
- * session, from a list or already the one it was opened on (“Make a Topic”). A new one starts on NewTopic.tsx.
+ * Making a topic of a session that is there (topics §4): its name, and which session, from a list or already the one
+ * it was opened on (“Make a Topic”). Picking one puts its title in as the name. A new one starts on NewTopic.tsx.
  */
 export function TopicForm() {
   const t = useT();
@@ -36,9 +36,19 @@ function Form({ from, made }: { from: string | undefined; made: RefObject<boolea
   const snap = useTopicsSnapshot();
   const [picked, setPicked] = useState(from);
   const main = snap.sessions.find((s) => s.id === picked);
-  const title = main ? sessionTitle(main, t).slice(0, TOPIC_NAME_MAX_CHARS) : "";
+  const titleOf = (session: Session | undefined) => (session ? sessionTitle(session, t).slice(0, TOPIC_NAME_MAX_CHARS) : "");
+  const title = titleOf(main);
   // What was written on the page that starts a topic comes along.
   const [name, setName] = useState(() => (from ? title : useNewTopic.getState().name));
+  // The title put in as the name: that of the session picked next takes its place, a name the user wrote stays.
+  const [filled, setFilled] = useState("");
+  const pick = (id: string) => {
+    setPicked(id);
+    if (name.trim() && name !== filled) return;
+    const next = titleOf(snap.sessions.find((s) => s.id === id));
+    setFilled(next);
+    setName(next);
+  };
   const [making, setMaking] = useState<"no" | "asked" | "made">("no");
   // Made, it closes once the hub's lists have the topic and the window has turned to it.
   const opening = useOpsState((s) => s.pendingOpen !== null);
@@ -77,7 +87,7 @@ function Form({ from, made }: { from: string | undefined; made: RefObject<boolea
             <SessionLine snap={snap} session={main} />
           </span>
         ) : (
-          <Existing snap={snap} picked={picked} onPick={setPicked} />
+          <Existing snap={snap} picked={picked} onPick={pick} />
         )}
       </div>
       <OpsBanner opKey={FORM_OPS} />

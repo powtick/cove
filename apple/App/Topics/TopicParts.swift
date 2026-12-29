@@ -11,7 +11,7 @@ struct TopicRoutes {
     let openTree: (TopicEntry) -> Void
     /// The page its next main session is started on.
     let replaceMain: (TopicEntry) -> Void
-    /// The page one is started on.
+    /// Starts one: with a new session, or one that is there.
     let start: () -> Void
     /// The form that makes one of a session.
     let make: (ScopedSessionID) -> Void
