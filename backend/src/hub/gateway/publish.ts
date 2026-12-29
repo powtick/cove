@@ -7,6 +7,7 @@ import { type CoveSession, opMethod, type Plugin, type PluginEvent } from "../..
 import type { SqlDatabase } from "../../platform/db.js";
 import type { Resources } from "../../shared/schemas/device.js";
 import type { CoveWorkspace } from "../../shared/schemas/workspace.js";
+import { entryViews } from "../db/repos/inbox.js";
 import { sessionLookup } from "../db/repos/sessions.js";
 import { runsById } from "../db/repos/task-runs.js";
 import { tasksById } from "../db/repos/tasks.js";
@@ -14,6 +15,7 @@ import { topicsById } from "../db/repos/topics.js";
 import { type Effects, type HandlerDeps, jsonObject } from "../handlers/context.js";
 import { sessionViews } from "../handlers/sessions.js";
 import { devicesChange, domainChange, resourcesChange } from "../handlers/topics.js";
+import { isListed } from "../modules/inbox/service.js";
 import { runView, taskViews } from "../schedules/view.js";
 import { providersById } from "../services/repo.js";
 import { topicViews } from "../topics/view.js";
@@ -64,6 +66,7 @@ export class Publisher {
     if (effects.tasks !== undefined) await this.tasks(effects.tasks);
     if (effects.task_runs !== undefined) await this.taskRuns(effects.task_runs);
     if (effects.plugins !== undefined) await this.plugins(effects.plugins);
+    if (effects.inbox !== undefined) await this.inbox(effects.inbox);
   }
 
   /** Devices, one that is gone from the list being a remove. */
@@ -124,6 +127,15 @@ export class Publisher {
     const views = await this.pluginViews(ids);
     const removes = [...new Set(ids)].filter((id) => !views.some((plugin) => plugin.id === id));
     this.#watchers.publish({ topic: "plugins", ...(views.length > 0 ? { upserts: views.map(jsonObject) } : {}), ...(removes.length > 0 ? { removes } : {}) });
+  }
+
+  /** Inbox entries, one that is no longer listed being a remove. */
+  async inbox(ids: readonly string[]): Promise<void> {
+    if (ids.length === 0) return;
+    const views = (await entryViews(this.#db, ids)).filter(isListed).map(({ view }) => view);
+    const kept = new Set(views.map((entry) => entry.id));
+    const removes = [...new Set(ids)].filter((id) => !kept.has(id));
+    this.#watchers.publish({ topic: "inbox", ...(views.length > 0 ? { upserts: views.map(jsonObject) } : {}), ...(removes.length > 0 ? { removes } : {}) });
   }
 
   /** An event, to whoever looks at its plugin. */

@@ -14,6 +14,9 @@ struct CoveApp: App {
                 .task {
                     await coordinator.start()
                 }
+                .task { await coordinator.presence.watch() }
+                .onChange(of: coordinator.appStore.activeSessionID) { coordinator.presence.report() }
+                .background { InputWatch { coordinator.presence.touch() } }
                 .onChange(of: scenePhase) { oldPhase, newPhase in
                     coordinator.setAppActive(newPhase == .active)
                     guard newPhase == .active, oldPhase != .active else { return }

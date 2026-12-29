@@ -1,4 +1,4 @@
-import { X } from "lucide-react";
+import { MessagesSquare, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { useT } from "../i18n";
 import { besideOf } from "../panes";
@@ -12,13 +12,19 @@ import { SessionPane, TitleBar, useFound } from "./Detail";
 import { Loading } from "./Loading";
 
 /**
- * The drawer of the topics and the automations page (topics §3, modules §2): a session next to what the page shows,
- * with all a session's page has. `action`: what its bar offers before the ×.
+ * The drawer of the page on screen (topics §3, inbox §4, modules §2): a session next to what the page shows, with all a
+ * session's page has. `action`: what its bar offers before the ×.
  */
 export function Beside({ action }: { action: (pane: Pane) => ReactNode }) {
   const id = useStore((s) => besideOf(s)?.id);
   const face = useStore((s) => besideOf(s)?.face);
   return id !== undefined && face !== undefined && <Drawer key={id} pane={{ id, face }} action={action} />;
+}
+
+/** Leads out of the drawer: its session on the sessions page. */
+export function ToSessions({ pane }: { pane: Pane }) {
+  const t = useT();
+  return <IconButton icon={MessagesSquare} label={t("detail.toSessions")} onClick={() => useStore.getState().openSession(pane.id, pane.face)} />;
 }
 
 /** Where there is no room for both it covers the page under it. Its left edge drags. */

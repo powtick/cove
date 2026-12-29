@@ -24,6 +24,9 @@ public struct TaskCreateParams: Codable, Hashable, Sendable {
     /// when it is archived. One that cannot be resumed is replaced by a new one, as after a change
     /// of what the session is started with. Needs `max_running` 1.
     public var sameSession: Bool?
+    /// A run that went well is told: a notification, and an entry in the inbox. A run that failed
+    /// always is. Absent: on.
+    public var report: Bool?
     public var paused: Bool?
 
     public init(
@@ -35,6 +38,7 @@ public struct TaskCreateParams: Codable, Hashable, Sendable {
         whenFull: TaskCreateParams.WhenFull? = nil,
         closeSession: Bool? = nil,
         sameSession: Bool? = nil,
+        report: Bool? = nil,
         paused: Bool? = nil
     ) {
         self.requestID = requestID
@@ -45,6 +49,7 @@ public struct TaskCreateParams: Codable, Hashable, Sendable {
         self.whenFull = whenFull
         self.closeSession = closeSession
         self.sameSession = sameSession
+        self.report = report
         self.paused = paused
     }
 
@@ -57,6 +62,7 @@ public struct TaskCreateParams: Codable, Hashable, Sendable {
         case whenFull = "when_full"
         case closeSession = "close_session"
         case sameSession = "same_session"
+        case report
         case paused
     }
 
@@ -70,6 +76,7 @@ public struct TaskCreateParams: Codable, Hashable, Sendable {
         self.whenFull = try c.decodeIfPresent(TaskCreateParams.WhenFull.self, forKey: .whenFull)
         self.closeSession = try c.decodeIfPresent(Bool.self, forKey: .closeSession)
         self.sameSession = try c.decodeIfPresent(Bool.self, forKey: .sameSession)
+        self.report = try c.decodeIfPresent(Bool.self, forKey: .report)
         self.paused = try c.decodeIfPresent(Bool.self, forKey: .paused)
         if self.requestID.utf16.count < 1 { throw schemaViolation("request_id must have at least 1 characters", at: c.codingPath + [CodingKeys.requestID]) }
         if self.name.utf16.count < 1 { throw schemaViolation("name must have at least 1 characters", at: c.codingPath + [CodingKeys.name]) }
@@ -89,6 +96,7 @@ public struct TaskCreateParams: Codable, Hashable, Sendable {
         try c.encodeIfPresent(self.whenFull, forKey: .whenFull)
         try c.encodeIfPresent(self.closeSession, forKey: .closeSession)
         try c.encodeIfPresent(self.sameSession, forKey: .sameSession)
+        try c.encodeIfPresent(self.report, forKey: .report)
         try c.encodeIfPresent(self.paused, forKey: .paused)
     }
 

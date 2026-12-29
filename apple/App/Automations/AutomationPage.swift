@@ -233,11 +233,12 @@ private struct AutomationAction: View {
             case .unknown:
                 EmptyView()
             }
-            if task.closeSession == true {
-                Text("Closes the session after a success")
-                    .font(CoveTheme.Typography.subheadline)
-                    .foregroundStyle(CoveTheme.Colors.text2)
+            Group {
+                if task.closeSession == true { Text("Closes the session after a success") }
+                if task.report == false { Text("Keeps the result out of the inbox") }
             }
+            .font(CoveTheme.Typography.subheadline)
+            .foregroundStyle(CoveTheme.Colors.text2)
         }
         .padding(.vertical, CoveTheme.Space.tight)
     }

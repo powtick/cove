@@ -1,0 +1,155 @@
+// The inbox on the running hub (docs/architecture/inbox.md): reads the sessions' events behind a cursor of its own,
+// takes in how scheduled tasks ended, and lets the person put entries off or tick them off.
+import type { EventEnvelope } from "@agent-bridge/protocol";
+
+import type { InboxEntry, OpParams, OpResult } from "../../../ops/index.js";
+import { pageToken, readPageToken } from "../../../ops/page-token.js";
+import type { SqlDatabase, SqlRunner } from "../../../platform/db.js";
+import type { Clock } from "../../../shared/clock.js";
+import { CLEANUP_BATCH, CLEANUP_INTERVAL_MS, INBOX_KEEP_DAYS, PAGE_DEFAULT_LIMIT } from "../../../shared/constants.js";
+import { priorToPage } from "../../db/abp-store/background.js";
+import { advance, deleteOldEntries, type EntryState, type EntryView, entriesFor, entryViews, listEntries, listedOf, markEntry, type ReadSession, writeEntries } from "../../db/repos/inbox.js";
+import type { Notice } from "../../db/repos/notification-model.js";
+import type { Handled } from "../../handlers/context.js";
+import type { JobOutcome } from "../../jobs/runner.js";
+import { PageTurns } from "../../notices/ends.js";
+import { noticesInOrder } from "../../notices/page.js";
+import { type Outcome, ok, refuse } from "../../outcome.js";
+import type { Presence } from "../../presence.js";
+import type { SessionReader } from "../../sessions/follower.js";
+import { askedKey, endKey, fold, type Step, stepsOf } from "./fold.js";
+
+const DAY_MS = 86_400_000;
+
+export interface InboxDeps {
+  readonly db: SqlDatabase;
+  readonly clock: Clock;
+  readonly newId: () => string;
+  readonly domain: string;
+  readonly presence: Presence;
+  /** These entries are different now, or no longer listed. */
+  readonly changed: (ids: readonly string[]) => Promise<void>;
+}
+
+/** A scheduled task's run that tells its own end (schedules/service.ts). */
+export interface RunEnd {
+  readonly task: string;
+  readonly run: string;
+  readonly session?: string | undefined;
+  readonly ok: boolean;
+  readonly reason?: string | undefined;
+  readonly preview?: string | undefined;
+  readonly at: string;
+}
+
+type MarkOp = "inbox/done" | "inbox/later" | "inbox/restore";
+const MARKS: Readonly<Record<MarkOp, EntryState>> = { "inbox/done": "done", "inbox/later": "later", "inbox/restore": "open" };
+
+export const isListed = ({ state }: { readonly state: string }): boolean => state === "open" || state === "later";
+
+export class Inbox {
+  constructor(private readonly deps: InboxDeps) {}
+
+  get reader(): SessionReader {
+    return { name: "inbox", waitsForSummary: true, page: (session, epoch, seq, events) => this.#page(session, epoch, seq, events) };
+  }
+
+  async #page(session: string, epoch: number, seq: number, events: readonly EventEnvelope[]): Promise<void> {
+    const { db, domain } = this.deps;
+    const prior = await priorToPage(db, session, epoch, events);
+    const notices = [...noticesInOrder(domain, events, prior)];
+    const turns = new PageTurns({ domain, session, epoch }, events);
+    const changed = await db.transaction(async (tx) => {
+      const about = await advance(tx, session, epoch, seq);
+      if (!about) return [];
+      const steps = inOrder(events, notices);
+      // An answer can come after the end of its turn.
+      for (const notice of await turns.answeredLate(tx, new Map())) steps.push({ kind: "notice", notice });
+      return steps.length === 0 ? [] : this.#take(tx, session, steps, { about, turns });
+    });
+    if (changed.length > 0) await this.deps.changed(changed);
+  }
+
+  async #take(tx: SqlRunner, session: string, steps: readonly Step[], { about, turns }: { readonly about: ReadSession; readonly turns: PageTurns }): Promise<string[]> {
+    const { clock, newId, presence } = this.deps;
+    const ends = steps.flatMap((step) => (step.kind === "notice" && step.notice.kind === "done" ? [step.notice] : []));
+    await turns.quoteReplies(tx, ends, new Map());
+    const told = new Map([...(await turns.tellings(tx, ends, about.main))].map(([key, telling]) => [key, telling.inbox]));
+    const seen = (at: string) => presence.viewing(session) || (about.seen_at !== undefined && about.seen_at >= at);
+    const entries = fold(await entriesFor(tx, keysOf(session, steps), session), steps, { session, told, seen, since: about.since });
+    return writeEntries(tx, entries, newId, clock.now());
+  }
+
+  /** What waits right now in a session the inbox has not read before. */
+  async fill(tx: SqlRunner, session: string, steps: readonly Step[]): Promise<void> {
+    const entries = fold(new Map(), steps, { session, told: new Map(), seen: () => false, since: undefined });
+    await writeEntries(tx, entries, this.deps.newId, this.deps.clock.now());
+  }
+
+  /** Told again when its answer came late: that fills it in, and does not bring it back. */
+  async taskRun(run: RunEnd): Promise<void> {
+    const { db, newId, clock } = this.deps;
+    const key = `run/${run.run}`;
+    const changed = await db.transaction(async (tx) => {
+      const old = (await entriesFor(tx, [key])).get(key);
+      if (old && (run.preview === undefined || run.preview === old.preview)) return [];
+      const { task, session, reason, preview, at } = run;
+      const entry = { key, kind: run.ok ? ("done" as const) : ("error" as const), session, task, request: run.run, occurrence: at, revision: 1, waits: false, reason, preview, event_at: at };
+      return writeEntries(tx, [{ ...entry, state: old?.state ?? "open" }], newId, clock.now());
+    });
+    if (changed.length > 0) await this.deps.changed(changed);
+  }
+
+  /** The person looked at it: its entries stay, and look like it. */
+  async looked(of: { readonly session: string } | { readonly task: string }): Promise<void> {
+    const ids = await listedOf(this.deps.db, of);
+    if (ids.length > 0) await this.deps.changed(ids);
+  }
+
+  async list(p: OpParams<"inbox/list">): Promise<Outcome<Omit<OpResult<"inbox/list">, "cursor">>> {
+    const limit = p.limit ?? PAGE_DEFAULT_LIMIT;
+    const after = p.after === undefined ? undefined : readPageToken(p.after, 2);
+    const [at, id] = after ?? [];
+    if (p.after !== undefined && (at === undefined || id === undefined || Number.isNaN(Date.parse(at)))) return refuse("invalid_params");
+    const items = await listEntries(this.deps.db, at === undefined || id === undefined ? undefined : [at, id], limit + 1);
+    const shown = items.slice(0, limit);
+    const last = shown.at(-1);
+    return ok({ items: shown, ...(items.length > limit && last && { next: pageToken([last.at, last.id]) }) });
+  }
+
+  /** An entry that changed since the person saw it stays as it is: they are given what it is now. */
+  async mark(op: MarkOp, p: OpParams<MarkOp>): Promise<Outcome<Handled<{ readonly entry: InboxEntry }>>> {
+    const { db, clock } = this.deps;
+    const marked = await db.transaction((tx) => markEntry(tx, { id: p.entry, version: p.version }, MARKS[op], clock.now()));
+    const now = await this.#view(p.entry);
+    if (!now) return refuse("not_found");
+    if (marked) return ok({ result: { entry: now.view }, effects: { inbox: [p.entry] } });
+    if (now.state === "gone") return refuse("conflict");
+    return op === "inbox/done" && now.waits && now.view.version === p.version ? refuse("forbidden") : refuse("conflict", { current: JSON.parse(JSON.stringify(now.view)) });
+  }
+
+  async #view(entry: string): Promise<EntryView | undefined> {
+    return (await entryViews(this.deps.db, [entry]))[0];
+  }
+
+  async cleanup(): Promise<JobOutcome> {
+    const { db, clock } = this.deps;
+    const now = clock.now().getTime();
+    const deleted = await deleteOldEntries(db, new Date(now - INBOX_KEEP_DAYS * DAY_MS), CLEANUP_BATCH);
+    return { kind: "again", at: new Date(now + (deleted >= CLEANUP_BATCH ? 0 : CLEANUP_INTERVAL_MS)) };
+  }
+}
+
+/** Each event's notice first: what else it says is about what was there before it. */
+function inOrder(events: readonly EventEnvelope[], notices: readonly { readonly seq: number; readonly notice: Notice }[]): Step[] {
+  const bySeq = new Map(notices.map(({ seq, notice }) => [seq, notice]));
+  return events.flatMap((env) => {
+    const notice = bySeq.get(env.seq);
+    return [...(notice ? [{ kind: "notice" as const, notice }] : []), ...stepsOf(env)];
+  });
+}
+
+function keysOf(session: string, steps: readonly Step[]): string[] {
+  const keys = steps.flatMap((step) => (step.kind === "notice" ? [step.notice.key] : step.kind === "moved" ? [] : [askedKey(session, step.item)]));
+  return [...new Set([...keys, endKey(session)])];
+}

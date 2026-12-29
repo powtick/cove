@@ -1,0 +1,29 @@
+/* A module's page without a sidebar (modules §1): its name on the column's own edge, and the column under it. */
+
+.page {
+  --column: var(--spacing-content);
+
+  container: page / inline-size;
+}
+
+.page-column {
+  width: 100%;
+  max-width: var(--column);
+}
+
+/* The page's name and everything under it start on one line: the column's, in a narrow page still clear of the window
+   controls, which reach over the rail's edge. */
+.page-head,
+.page-scroll {
+  padding-inline: max(calc(var(--spacing) * 4), calc((100cqw - var(--column)) / 2)) calc(var(--spacing) * 2);
+}
+
+[data-tier="narrow"] .page-head,
+[data-tier="narrow"] .page-scroll {
+  padding-inline: calc(var(--spacing) * 2);
+}
+
+.page-scroll {
+  scrollbar-gutter: stable;
+  padding-block: var(--spacing) calc(var(--spacing) * 6);
+}

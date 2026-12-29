@@ -10,7 +10,7 @@ import { fill } from "../../../design/strings/format.js";
 import { knownAgent } from "../shared/agents";
 import type { LocalSendNotice, NoticeTarget } from "../shared/bridge";
 import icons from "../shared/notice-icons.json";
-import { firstSentence, type NoticeStrings, pendingText, runText } from "../shared/notice-text";
+import { failedText, firstSentence, type NoticeStrings, pendingText, runText } from "../shared/notice-text";
 import type { ListFile } from "./domains";
 
 /** A notification as the OS shows it. */
@@ -66,13 +66,7 @@ export function noticeText(item: Posted, strings: NoticeStrings): { title: strin
   const preview = item.preview?.trim();
   if (item.task) return { title, body: preview || runText(strings, item.kind, item.task.reason) };
   if (item.kind === "done") return { title, body: preview ? firstSentence(preview) : strings.settings.notify.done };
-  if (item.kind === "error") {
-    const line = preview?.split("\n", 1)[0]?.trim();
-    // An agent exit can reject a message before it reaches any turn.
-    if (/^input:[0-9a-f]{64}$/.test(item.request ?? "") && (!line || line === "the agent exited")) return { title, body: strings.errors.sendFailed };
-    if (line === "the agent exited") return { title, body: strings.notify.agentExited };
-    return { title, body: line || strings.errors.turnFailed };
-  }
+  if (item.kind === "error") return { title, body: failedText(strings, item.request, preview) };
   return { title, body: pendingText(strings, item.interaction_kind, preview) };
 }
 

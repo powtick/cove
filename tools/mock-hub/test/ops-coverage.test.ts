@@ -457,6 +457,19 @@ describe("mock-hub complete OPS coverage", () => {
     expect(hub.state.sessions.get(taken.session.id)?.archived_at).toBeDefined();
     callOk("topic/create", { session: taken.session.id, name: "Once more" });
 
+    // Inbox (list, later, restore, done): what waits can be put off, but not ticked off
+    type Entry = { id: string; version: number; state: string; waits: boolean };
+    const entries = callOk<{ items: Entry[] }>("inbox/list", {}).items;
+    const over = entries.find((e) => !e.waits);
+    expect(callOk<{ entry: Entry }>("inbox/done", { entry: over!.id, version: over!.version }).entry.state).toBe("done");
+    const entry = entries.find((e) => e.waits);
+    expect(entry).toMatchObject({ state: "open" });
+    const off = callOk<{ entry: Entry }>("inbox/later", { entry: entry!.id, version: entry!.version }).entry;
+    expect(off.state).toBe("later");
+    callErr("inbox/done", { entry: off.id, version: entry!.version }, "conflict");
+    callErr("inbox/done", { entry: off.id, version: off.version }, "forbidden");
+    expect(callOk<{ entry: Entry }>("inbox/restore", { entry: off.id, version: off.version }).entry.state).toBe("open");
+
     // Push, notifications & presence (push/register is iOS-only)
     callErr("push/register", { token: "cafebeef", environment: "sandbox", key_id: "key-1", public_key: "CQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=" }, "forbidden");
     callOk("push/register", { token: "cafebeef", environment: "sandbox", key_id: "key-1", public_key: "CQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=" }, MOCK_DEFAULTS.defaultToken, {

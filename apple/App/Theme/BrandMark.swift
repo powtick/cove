@@ -59,6 +59,21 @@ struct AgentMarkView: View {
     }
 }
 
+/// The same mark as a picture, which is all a system menu takes.
+struct AgentMarkImage: View {
+    let agentID: String
+    @Environment(\.displayScale) private var scale
+    @Environment(\.colorScheme) private var scheme
+    @ScaledMetric(relativeTo: .body) private var size = CoveTheme.Size.mark
+
+    var body: some View {
+        let renderer = ImageRenderer(
+            content: AgentMarkView(agentID: agentID, size: size).environment(\.colorScheme, scheme))
+        renderer.scale = scale
+        return renderer.uiImage.map { Image(uiImage: $0).renderingMode(.original) }
+    }
+}
+
 /// The current agent's mark in the middle of the new-session page (components §11): the same glyph enlarged to
 /// `mark-hero`, in one colour (`text3`), never the brand's.
 struct AgentHeroMark: View {

@@ -6,6 +6,7 @@ import { defaultAgent, startAgent } from "../detail/new-session";
 import { OpsBanner } from "../detail/OpsBanner";
 import { edgeFades } from "../detail/scroll";
 import { useT } from "../i18n";
+import { useModuleDomains } from "../nav/modules";
 import { canAttachFiles, connectionOf, deviceTarget, folderAt, forModel, isUsable, type NewAction, type Snapshot, type Task, type TaskAction, writesCommands } from "../shared";
 import type { NewTask } from "../state";
 import { useStore } from "../store";
@@ -33,7 +34,7 @@ function newAction(snap: Snapshot, domain: string): NewAction {
 
 function startWith({ domain, example }: NewTask, snap: Snapshot): Draft {
   const { name = "", rule = { kind: "weekdays", time: "09:00" }, prompt = "" } = example ?? {};
-  return { name, rule, tz: snap.time_zone, parallel: 1, full: "queue", closes: false, same: false, action: { ...newAction(snap, domain), prompt } };
+  return { name, rule, tz: snap.time_zone, parallel: 1, full: "queue", closes: false, same: false, quiet: false, action: { ...newAction(snap, domain), prompt } };
 }
 
 /**
@@ -55,6 +56,7 @@ export function TaskForm({ task, start, actions, menu, over, children }: { task?
   const { action } = draft;
   // A command's terminal closes itself, and a session it only writes to is not its own to close.
   const opens = action.kind === "new" && !writesCommands(action.agent);
+  const tells = useTold(domain);
   // Sending to a session keeps what a new one would start with, for going back.
   const [fresh, setFresh] = useState<NewAction>(() => newAction(snap, domain));
   const starts = action.kind === "new" ? action : fresh;
@@ -124,7 +126,7 @@ export function TaskForm({ task, start, actions, menu, over, children }: { task?
           <Stage icon={<Icon icon={Clock} />} title={t("tasks.trigger")}>
             <TriggerFields draft={draft} times={still ? { ...times, at: [] } : times} onChange={change} />
           </Stage>
-          <Stage icon={<Icon icon={Play} />} title={t("tasks.what")} last={!opens && !children}>
+          <Stage icon={<Icon icon={Play} />} title={t("tasks.what")} last={!opens && !tells && !children}>
             <LaunchFields
               key={box}
               domain={domain}
@@ -139,13 +141,9 @@ export function TaskForm({ task, start, actions, menu, over, children }: { task?
               }}
             />
           </Stage>
-          {opens && (
+          {(opens || tells) && (
             <Stage icon={<Icon icon={Flag} />} title={t("tasks.after")} last={!children}>
-              <Card>
-                <Field label={t("tasks.close")}>
-                  <Switch label={t("tasks.close")} checked={draft.closes} onChange={(closes) => change({ closes })} />
-                </Field>
-              </Card>
+              <After draft={draft} tells={tells} opens={opens} onChange={change} />
             </Stage>
           )}
           {children}
@@ -153,6 +151,31 @@ export function TaskForm({ task, start, actions, menu, over, children }: { task?
       </div>
     </>
   );
+}
+
+/** What follows a success: whether it comes into the inbox, and whether the session it opened closes. */
+function After({ draft, tells, opens, onChange }: { draft: Draft; tells: boolean; opens: boolean; onChange: (to: Partial<Draft>) => void }) {
+  const t = useT();
+  return (
+    <Card>
+      {tells && (
+        <Field label={t("tasks.report")}>
+          <Switch label={t("tasks.report")} checked={!draft.quiet} onChange={(on) => onChange({ quiet: !on })} />
+        </Field>
+      )}
+      {opens && (
+        <Field label={t("tasks.close")}>
+          <Switch label={t("tasks.close")} checked={draft.closes} onChange={(closes) => onChange({ closes })} />
+        </Field>
+      )}
+    </Card>
+  );
+}
+
+/** Whether the domain has an inbox, for a result to come into or stay out of. */
+function useTold(domain: string): boolean {
+  const domains = useModuleDomains("inbox");
+  return domains === null || domains.includes(domain);
 }
 
 /** What it says, and where it goes, is there. */
@@ -171,11 +194,24 @@ interface Saving {
 }
 
 function toSave({ draft, was, domain, files, launch, unnamed }: Saving): Omit<TaskDraft, "at"> {
-  const { action, rule, tz, parallel, full, closes, same } = draft;
+  const { action, rule, tz, parallel, full, closes, same, quiet } = draft;
   const name = draft.name.trim() || nameFrom(action.prompt) || unnamed;
-  if (action.kind === "send") return { was, domain, name, rule, tz, parallel: 1, full, closes: false, same: false, action, files };
+  if (action.kind === "send") return { was, domain, name, rule, tz, parallel: 1, full, closes: false, same: false, quiet, action, files };
   const { service: _service, ...rest } = action;
   const set: NewAction = { ...rest, ...startOf(action, launch, was?.action) };
   const command = writesCommands(action.agent);
-  return { was, domain, name, rule, tz, parallel, full, closes: closes && !command, same: same && !command, action: set, files: canAttachFiles(action.agent) ? forModel(files, launch.image) : [] };
+  return {
+    was,
+    domain,
+    name,
+    rule,
+    tz,
+    parallel,
+    full,
+    closes: closes && !command,
+    same: same && !command,
+    quiet,
+    action: set,
+    files: canAttachFiles(action.agent) ? forModel(files, launch.image) : [],
+  };
 }

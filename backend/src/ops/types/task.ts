@@ -133,6 +133,8 @@ export const SameSession = z
     "Every run works in one session: the first opens it, later ones write to it, and resume it when it is archived. One that cannot be resumed is replaced by a new one, as after a change of what the session is started with. Needs `max_running` 1.",
   );
 
+export const Report = z.boolean().describe("A run that went well is told: a notification, and an entry in the inbox. A run that failed always is. Absent: on.");
+
 /** What becomes of a due time while `max_running` runs go on. */
 export const TASK_WHEN_FULL = ["queue", "skip"] as const;
 export type TaskWhenFull = (typeof TASK_WHEN_FULL)[number];
@@ -152,6 +154,7 @@ export const CoveTaskSchema = z
     when_full: openEnum(TASK_WHEN_FULL, "What becomes of a due time while `max_running` runs go on. Absent: `queue`.").optional(),
     close_session: CloseSession.optional(),
     same_session: SameSession.optional(),
+    report: Report.optional(),
     created_at: TimestampSchema,
     updated_at: TimestampSchema,
     created_by: CoveActorSchema,

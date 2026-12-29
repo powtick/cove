@@ -22,10 +22,11 @@ final class HomeListUITests: XCTestCase {
         return app
     }
 
-    private func waitFor(timeout: TimeInterval = 5, _ condition: @escaping @MainActor () -> Bool) -> Bool {
+    /// On a busy machine reading a few frames takes seconds, so that a short limit lets the condition be looked at once.
+    private func waitFor(_ condition: @escaping @MainActor () -> Bool) -> Bool {
         let predicate = NSPredicate { _, _ in MainActor.assumeIsolated { condition() } }
         let expectation = XCTNSPredicateExpectation(predicate: predicate, object: nil)
-        return XCTWaiter.wait(for: [expectation], timeout: timeout) == .completed
+        return XCTWaiter.wait(for: [expectation], timeout: 15) == .completed
     }
 
     private func swipeActionButton(named title: String, near rowY: CGFloat, in app: XCUIApplication) -> XCUIElement? {
@@ -48,7 +49,7 @@ final class HomeListUITests: XCTestCase {
         start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .fast, thenHoldForDuration: 0)
 
         let newSessionButton = app.buttons["home-new-session"].firstMatch
-        let scrolled = waitFor(timeout: 5) {
+        let scrolled = waitFor {
             app.state == .runningForeground && newSessionButton.exists
                 && (!anchor.exists || initialY - anchor.frame.minY > 80)
         }
@@ -78,7 +79,7 @@ final class HomeListUITests: XCTestCase {
             withNormalizedOffset: CGVector(dx: 0.3, dy: (firstY - 8) / app.frame.height))
         dragStart.press(forDuration: 0.9, thenDragTo: dragEnd, withVelocity: .slow, thenHoldForDuration: 0.15)
 
-        let swapped = waitFor(timeout: 5) {
+        let swapped = waitFor {
             second.exists && first.exists && second.frame.minY < first.frame.minY
         }
         XCTAssertTrue(
@@ -113,7 +114,7 @@ final class HomeListUITests: XCTestCase {
 
         // A subsequent tap still folds normally, confirming `.disabled(reorder.lift != nil)` cleared.
         worktree.tap()
-        XCTAssertTrue(waitFor(timeout: 5) { !worktreeSession.exists })
+        XCTAssertTrue(waitFor { !worktreeSession.exists })
         worktree.tap()
         XCTAssertTrue(worktreeSession.waitForExistence(timeout: 5))
 
@@ -138,7 +139,7 @@ final class HomeListUITests: XCTestCase {
         let sameSlot = start.withOffset(CGVector(dx: 0, dy: -16))
         start.press(forDuration: 0.9, thenDragTo: sameSlot, withVelocity: .slow, thenHoldForDuration: 0.15)
 
-        XCTAssertTrue(waitFor(timeout: 5) { first.exists && second.exists && first.frame.minY < second.frame.minY })
+        XCTAssertTrue(waitFor { first.exists && second.exists && first.frame.minY < second.frame.minY })
         XCTAssertEqual(second.value as? String, "Expanded", "Releasing in the original slot must not fold the row")
         XCTAssertEqual(first.value as? String, "Expanded")
         XCTAssertTrue(exportSession.exists)
@@ -179,7 +180,7 @@ final class HomeListUITests: XCTestCase {
         XCTAssertEqual(worktree.value as? String, "Expanded")
 
         worktree.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.5)).tap()
-        XCTAssertTrue(waitFor(timeout: 5) { !session.exists })
+        XCTAssertTrue(waitFor { !session.exists })
         XCTAssertEqual(worktree.value as? String, "Collapsed")
 
         worktree.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.5)).tap()
@@ -197,7 +198,7 @@ final class HomeListUITests: XCTestCase {
         XCTAssertTrue(terminal.waitForExistence(timeout: 5))
         let repoMidY = repo.frame.midY
         repo.swipeLeft()
-        XCTAssertTrue(waitFor(timeout: 5) { self.swipeActionButton(named: "More", near: repoMidY, in: app) != nil })
+        XCTAssertTrue(waitFor { self.swipeActionButton(named: "More", near: repoMidY, in: app) != nil })
         guard let repoMore = swipeActionButton(named: "More", near: repoMidY, in: app) else {
             XCTFail("Expected More swipe button on repository row")
             return
@@ -208,7 +209,7 @@ final class HomeListUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Pin Repository"].exists)
         XCTAssertTrue(app.buttons["Remove Project"].exists)
         app.buttons["Close"].firstMatch.tap()
-        XCTAssertTrue(waitFor(timeout: 5) { !app.buttons["New Session Here"].exists })
+        XCTAssertTrue(waitFor { !app.buttons["New Session Here"].exists })
         XCTAssertEqual(repo.value as? String, "Expanded")
 
         let worktree = app.buttons[retryWorktreeLabel].firstMatch
@@ -216,7 +217,7 @@ final class HomeListUITests: XCTestCase {
         let worktreeMidY = worktree.frame.midY
         worktree.swipeLeft()
         XCTAssertTrue(
-            waitFor(timeout: 5) { self.swipeActionButton(named: "More", near: worktreeMidY, in: app) != nil })
+            waitFor { self.swipeActionButton(named: "More", near: worktreeMidY, in: app) != nil })
         guard let worktreeMore = swipeActionButton(named: "More", near: worktreeMidY, in: app) else {
             XCTFail("Expected More swipe button on worktree row")
             return
@@ -226,7 +227,7 @@ final class HomeListUITests: XCTestCase {
         XCTAssertFalse(app.buttons["Pin Repository"].exists)
         XCTAssertFalse(app.buttons["Remove Project"].exists)
         app.buttons["Close"].firstMatch.tap()
-        XCTAssertTrue(waitFor(timeout: 5) { !app.buttons["New Session Here"].exists })
+        XCTAssertTrue(waitFor { !app.buttons["New Session Here"].exists })
 
         // Session rows keep their trailing "Close Session" swipe action.
         let session = app.buttons.matching(
@@ -236,7 +237,7 @@ final class HomeListUITests: XCTestCase {
         let sessionMidY = session.frame.midY
         session.swipeLeft()
         XCTAssertTrue(
-            waitFor(timeout: 5) { self.swipeActionButton(named: "Close Session", near: sessionMidY, in: app) != nil }
+            waitFor { self.swipeActionButton(named: "Close Session", near: sessionMidY, in: app) != nil }
         )
     }
 
@@ -261,7 +262,7 @@ final class HomeListUITests: XCTestCase {
         // Swiping left reveals "More" and opens its sheet.
         let midY = emptyRepo.frame.midY
         emptyRepo.swipeLeft()
-        XCTAssertTrue(waitFor(timeout: 5) { self.swipeActionButton(named: "More", near: midY, in: app) != nil })
+        XCTAssertTrue(waitFor { self.swipeActionButton(named: "More", near: midY, in: app) != nil })
         guard let more = swipeActionButton(named: "More", near: midY, in: app) else {
             XCTFail("Expected More swipe button on empty repository row")
             return

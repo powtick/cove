@@ -90,7 +90,21 @@ export function SessionPane({ found, pane, end, aside = false }: { found: Found;
   );
 }
 
-export function TitleBar({ found = null, face = "chat", covered = false, aside = false, end }: { found?: Found | null; face?: Face; covered?: boolean; aside?: boolean; end?: ReactNode }) {
+export function TitleBar({
+  found = null,
+  face = "chat",
+  covered = false,
+  aside = false,
+  end,
+  children,
+}: {
+  found?: Found | null;
+  face?: Face;
+  covered?: boolean;
+  aside?: boolean;
+  end?: ReactNode;
+  children?: ReactNode;
+}) {
   const t = useT();
   const tier = useStore((s) => s.tier);
   const back = useStore((s) => s.back);
@@ -100,7 +114,7 @@ export function TitleBar({ found = null, face = "chat", covered = false, aside =
       {/* With the sidebar folded the window controls and the fold button run into this bar: start after them. */}
       {!aside && <LightsSpacer />}
       {tier === "narrow" && !aside && <IconButton icon={ChevronLeft} label={t("detail.back")} onClick={back} />}
-      {found ? <SessionTitle found={found} /> : <span className="flex-1" />}
+      {found ? <SessionTitle found={found} /> : (children ?? <span className="flex-1" />)}
       {faces && <FaceSwitch session={found.session.id} face={face} />}
       {found?.live && <FilesButton session={found.session} />}
       {found && !closedTerminal(found) && <MoreMenu found={found} />}

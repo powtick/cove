@@ -868,7 +868,7 @@ async def desktop_empty(browser, base):
 
 async def domains(browser, base):
     """D60: every joined domain's devices in one list, each with its domain's logo; no switching by keyboard, hardware marks with a single domain; the rail's dot counts all of them. The domain filter is domain_filter.py's."""
-    pg = await tall(browser, base)
+    pg = await tall(browser, base, "without=inbox")
     marks = "[...document.querySelectorAll('#session-tree [data-device]')].map((e) => [e.dataset.device, e.querySelector('[data-domain-mark]')?.dataset.domainMark ?? null, e.querySelector('[data-hardware]')?.dataset.hardware ?? null])"
     listed = [["mini", "studio", None], ["mbp", "studio", None], ["studio", "lab", None], ["build-01", "lab", None], ["build-02", "lab", None], ["win-pc", "lab", None]]
     assert await pg.evaluate(marks) == listed

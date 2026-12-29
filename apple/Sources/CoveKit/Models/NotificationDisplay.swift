@@ -59,19 +59,7 @@
                 // The hub has already selected the first sentence, including its punctuation.
                 return summary ?? NSLocalizedString("COVE_PUSH_DONE", comment: "Notification")
             case .error:
-                if let request, request.hasPrefix("input:"), request.count == "input:".count + 64,
-                    request.dropFirst("input:".count).allSatisfy(\.isHexDigit),
-                    summary == nil || summary == "the agent exited"
-                {
-                    return NSLocalizedString("Couldn't send", comment: "Notification")
-                }
-                if let summary {
-                    if summary == "the agent exited" {
-                        return NSLocalizedString(
-                            "Couldn't continue: the process quit unexpectedly", comment: "Notification")
-                    }
-                    return summary
-                }
+                if let said = SessionFailure.reported(summary, request: request) { return said }
                 return hasTitle
                     ? NSLocalizedString("This turn failed", comment: "Notification")
                     : NSLocalizedString("COVE_PUSH_ERROR", comment: "Notification")

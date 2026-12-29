@@ -7,7 +7,7 @@ import type { SqlDatabase, SqlRunner } from "../../../platform/db.js";
 import type { Clock } from "../../../shared/clock.js";
 import { CLEANUP_BATCH, CLEANUP_INTERVAL_MS, NOTIFICATIONS_KEEP_DAYS } from "../../../shared/constants.js";
 import type { PushMessage } from "../../../shared/schemas/push.js";
-import { priorBackground } from "../../db/abp-store/background.js";
+import { priorToPage } from "../../db/abp-store/background.js";
 import { getClient, setNotifyPrefs } from "../../db/repos/clients.js";
 import { getJobByKey, type JobRow } from "../../db/repos/jobs.js";
 import { type Notice, occurrenceReceipt } from "../../db/repos/notification-model.js";
@@ -22,21 +22,22 @@ import {
   type Recipient,
   recipients,
   rememberOccurrences,
+  retire,
   retiredKeys,
   type SessionInfo,
   taskNotices,
-  turnReplies,
   writeNotices,
   writeRecipients,
 } from "../../db/repos/notifications.js";
 import { forgetPushClient, pushRegistration, pushTargets, registerPush } from "../../db/repos/push-clients.js";
 import type { ClosingReason } from "../../gateway/gateway.js";
 import type { JobOutcome } from "../../jobs/runner.js";
+import { PageTurns } from "../../notices/ends.js";
+import { notificationIdentity, notificationKey } from "../../notices/identity.js";
+import { pageNotices } from "../../notices/page.js";
 import { ok, refuse } from "../../outcome.js";
-import { firstSentence, replyTurn } from "../../sessions/reply.js";
-import { pageNotices } from "./background.js";
-import { notificationIdentity, notificationKey } from "./identity.js";
-import { address, newestNotices, PresenceBoard, planDelivery } from "./policy.js";
+import type { Presence } from "../../presence.js";
+import { address, newestNotices, planDelivery } from "./policy.js";
 import { cancelSends, enqueue, jobTarget, postponeEscalations } from "./queue.js";
 import { NotifyStreams } from "./streams.js";
 
@@ -48,6 +49,7 @@ interface PushDeps {
   newId: () => string;
   box: SecretBox;
   wake: () => void;
+  presence: Presence;
   mobile?: MobilePush | undefined;
 }
 
@@ -77,28 +79,6 @@ function mobileMessage(n: Notice, recipient: Recipient, keyId: string, withdraw:
   };
 }
 
-/** Final transcript entries may arrive after their turn was already announced. */
-async function fillReplyPreviews(tx: SqlRunner, { session, epoch }: { session: string; epoch: number }, latest: Notice[], before: Map<string, Notice>, replyKeys: Set<string>) {
-  const fresh = new Set(latest.map((n) => n.key));
-  for (const key of replyKeys) {
-    const old = before.get(key);
-    if (old?.kind === "done" && !old.closed && !fresh.has(key)) latest.push({ ...old });
-  }
-  const replies = await turnReplies(
-    tx,
-    session,
-    epoch,
-    latest.filter((n) => n.kind === "done").map((n) => n.request),
-  );
-  for (const notice of latest) {
-    const old = before.get(notice.key);
-    if (notice.kind === "done") {
-      notice.preview = firstSentence(replies.get(notice.request));
-      if (old?.id === notice.id && old.preview !== notice.preview) notice.revision = old.revision + 1;
-    }
-  }
-}
-
 function retentionCutoff(now: Date): Date {
   const cutoff = new Date(now);
   cutoff.setUTCDate(cutoff.getUTCDate() - NOTIFICATIONS_KEEP_DAYS);
@@ -106,10 +86,11 @@ function retentionCutoff(now: Date): Date {
 }
 
 export class PushCoordinator {
-  readonly presence = new PresenceBoard();
+  readonly presence: Presence;
   readonly #streams: NotifyStreams;
   #tail: Promise<unknown> = Promise.resolve();
   constructor(private readonly deps: PushDeps) {
+    this.presence = deps.presence;
     this.#streams = new NotifyStreams(deps.scheduler, (key) => this.presence.disconnect(key));
   }
 
@@ -133,17 +114,20 @@ export class PushCoordinator {
     });
   }
 
-  reportDesktop(client: string, active: boolean) {
+  /** The whole computer's activity, whichever window it is in. */
+  async reportDesktop(client: string, active: boolean) {
     const connection = this.#streams.presenceKey(client);
-    return connection === undefined ? refuse("forbidden") : this.report(connection, client, { active });
+    if (connection === undefined) return refuse("forbidden");
+    this.presence.report(connection, client, { active, sessions: [] }, this.deps.clock.now().getTime());
+    if (active) await this.attended(client, []);
+    return ok({ result: {} });
   }
 
-  async report(connection: string | symbol, client: string, p: OpParams<"presence/report">) {
+  /** The person is at this client, with these sessions on screen: what they see needs no reminder. */
+  async attended(client: string, sessions: readonly string[]): Promise<void> {
     const now = this.deps.clock.now();
-    this.presence.report(connection, client, p.active, p.foreground_session, now.getTime());
-    if (p.active) await this.#serial(() => postponeEscalations(this.deps.db, client, now));
-    if (p.active && p.foreground_session) await this.seen(p.foreground_session, now.toISOString());
-    return ok({ result: {} });
+    await this.#serial(() => postponeEscalations(this.deps.db, client, now));
+    for (const session of sessions) await this.seen(session, now.toISOString());
   }
 
   closeStreams(reason: ClosingReason, clients?: readonly string[]) {
@@ -204,7 +188,7 @@ export class PushCoordinator {
     });
   }
 
-  /** A scheduled task's run that ended without a turn: a command, or a launch that failed. */
+  /** A scheduled task's run that tells its own end; again when its answer came late. */
   async taskRun(run: {
     readonly task: string;
     readonly run: string;
@@ -231,7 +215,10 @@ export class PushCoordinator {
       const told = await db.transaction(async (tx) => {
         const info = await noticeInfo(tx, notice);
         if (!info) return undefined;
-        const change = planDelivery(notice, undefined, [], { targets: await pushTargets(tx), info, presence: this.presence, now: clock.now().getTime() });
+        const old = (await noticesByKey(tx, domain, [notice.key])).get(notice.key);
+        if (old) notice.revision = old.revision + 1;
+        const was = old ? ((await recipients(tx, [notice.key])).get(notice.key) ?? []) : [];
+        const change = planDelivery(notice, old, was, { targets: await pushTargets(tx), info, presence: this.presence, now: clock.now().getTime() });
         await this.#save(tx, change ? [change] : []);
         return change && { change, info };
       });
@@ -262,30 +249,28 @@ export class PushCoordinator {
   /** The cursor and all decisions for this committed page advance in the same transaction. */
   async page(session: string, epoch: number, seq: number, events: EventEnvelope[]) {
     const { db, domain } = this.deps;
-    const replyKeys = new Set<string>();
-    for (const env of events) {
-      const turn = replyTurn(env);
-      if (turn) replyKeys.add(notificationKey(domain, session, "done", turn));
-    }
-    const first = events[0]?.seq ?? 1;
-    const withCards = events.some((e) => e.event.type === "interaction_opened" || e.event.type === "interaction_updated");
-    const prior = withCards && first > 1 ? await priorBackground(db, session, epoch, first) : undefined;
+    const turns = new PageTurns({ domain, session, epoch }, events);
+    const replyKeys = [...turns.replied.keys()];
+    const prior = await priorToPage(db, session, epoch, events);
     const notices = pageNotices(domain, events, prior);
     await this.#serial(async () => {
       const page = await db.transaction(async (tx) => {
         await tx.query("update sessions set notify_epoch=$2,notify_seq=$3 where id=$1", [session, epoch, seq]);
-        if (!notices.length && !replyKeys.size) return undefined;
+        if (!notices.length && !replyKeys.length) return undefined;
         const before = await noticesByKey(tx, domain, [...notices.map((n) => n.key), ...replyKeys]);
-        if (!notices.length && !before.size) return undefined;
         const info = await notificationSession(tx, session);
         if (!info) return undefined;
+        const main = info.main === true;
+        const found = main ? [...notices, ...(await turns.answeredLate(tx, before))] : notices;
+        if (!found.length && !before.size) return undefined;
         const retired = await retiredKeys(
           tx,
-          notices.flatMap((n) => [n.key, occurrenceReceipt(n.id)]),
+          found.flatMap((n) => [n.key, occurrenceReceipt(n.id)]),
         );
         // Coalesce before dropping withdrawals. A failed input can have been retried in this same page.
-        const latest = newestNotices(notices, retired).filter((n) => n.kind !== "error" || !n.closed || before.has(n.key));
-        await fillReplyPreviews(tx, { session, epoch }, latest, before, replyKeys);
+        const newest = newestNotices(found, retired).filter((n) => n.kind !== "error" || !n.closed || before.has(n.key));
+        await turns.quoteReplies(tx, newest, before);
+        const latest = await this.#told(tx, turns, newest, before, main);
         if (!latest.length) return undefined;
         const keys = latest.map((n) => n.key);
         const deployed = await recipients(tx, keys);
@@ -300,6 +285,22 @@ export class PushCoordinator {
       });
       if (page) this.#publish(page.changes, page.info);
     });
+  }
+
+  /** Leaves out the ends that are somebody else's to read. One that never will be told is not looked at again. */
+  async #told(tx: SqlRunner, turns: PageTurns, latest: readonly Notice[], before: ReadonlyMap<string, Notice>, main: boolean): Promise<Notice[]> {
+    const tellings = await turns.tellings(
+      tx,
+      latest.filter((n) => n.kind === "done" && !before.has(n.key)),
+      main,
+    );
+    const silent = [...tellings].filter(([, telling]) => !telling.ring);
+    await retire(
+      tx,
+      turns.at.session,
+      silent.filter(([, { starter }]) => starter === "task" || (starter === "session" && !main)).map(([key]) => key),
+    );
+    return latest.filter((n) => tellings.get(n.key)?.ring !== false);
   }
 
   async #save(tx: SqlRunner, changes: NoticeDelivery[]) {

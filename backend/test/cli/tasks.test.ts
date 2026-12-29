@@ -34,6 +34,8 @@ describe("cove task create", () => {
         "on",
         "--same-session",
         "off",
+        "--report",
+        "off",
       ),
     ).toEqual({
       kind: "call",
@@ -48,6 +50,7 @@ describe("cove task create", () => {
         when_full: "skip",
         close_session: true,
         same_session: false,
+        report: false,
       },
     });
   });

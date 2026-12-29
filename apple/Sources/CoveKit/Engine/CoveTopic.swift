@@ -15,6 +15,7 @@ public enum CoveTopic: String, CaseIterable, Hashable, Sendable, Codable, Custom
     case pluginEvents = "plugin_events"
     /// The domain's topics (「话题」); every other name here is one to subscribe to.
     case sessionTopics = "session_topics"
+    case inbox
 
     public var description: String { rawValue }
 
@@ -34,6 +35,7 @@ public enum CoveTopic: String, CaseIterable, Hashable, Sendable, Codable, Custom
         case .tasks, .taskRuns: return .automations
         case .plugins, .pluginEvents: return .plugins
         case .sessionTopics: return .topics
+        case .inbox: return .inbox
         case .sessions, .devices, .deviceResources, .domain, .worktrees, .services: return nil
         }
     }
@@ -56,6 +58,7 @@ public enum CoveTopic: String, CaseIterable, Hashable, Sendable, Codable, Custom
         case .plugins: return .plugins
         case .pluginEvents: return .pluginEvents
         case .sessionTopics: return .sessionTopics
+        case .inbox: return .inbox
         }
     }
 
@@ -72,6 +75,7 @@ public enum CoveTopic: String, CaseIterable, Hashable, Sendable, Codable, Custom
         case .plugins: return .plugins
         case .pluginEvents: return .pluginEvents
         case .sessionTopics: return .sessionTopics
+        case .inbox: return .inbox
         }
     }
 
@@ -88,6 +92,7 @@ public enum CoveTopic: String, CaseIterable, Hashable, Sendable, Codable, Custom
         case .plugins: self = .plugins
         case .pluginEvents: self = .pluginEvents
         case .sessionTopics: self = .sessionTopics
+        case .inbox: self = .inbox
         }
     }
 
@@ -104,6 +109,7 @@ public enum CoveTopic: String, CaseIterable, Hashable, Sendable, Codable, Custom
         case .plugins: self = .plugins
         case .pluginEvents: self = .pluginEvents
         case .sessionTopics: self = .sessionTopics
+        case .inbox: self = .inbox
         }
     }
 }
@@ -147,6 +153,7 @@ extension ChangedParams {
         case .plugins: return TopicKey(topic: .plugins)
         case .pluginEvents(let payload): return TopicKey(topic: .pluginEvents, key: payload.key)
         case .sessionTopics: return TopicKey(topic: .sessionTopics)
+        case .inbox: return TopicKey(topic: .inbox)
         case .unknown: return nil
         }
     }
@@ -165,6 +172,7 @@ extension ChangedParams {
         case .plugins(let p): return p.cursor
         case .pluginEvents(let p): return p.cursor
         case .sessionTopics(let p): return p.cursor
+        case .inbox(let p): return p.cursor
         case .unknown: return nil
         }
     }

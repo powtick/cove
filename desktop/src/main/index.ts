@@ -217,6 +217,7 @@ function setMenu(): void {
           // The modules the rail switches (⌘1 to ⌘6); settings stay in the app menu (⌘,).
           command(s.nav.topics, "topicsModule"),
           command(s.nav.sessions, "sessionsModule"),
+          command(s.nav.inbox, "inboxModule"),
           command(s.nav.tasks, "tasksModule"),
           command(s.nav.plugins, "pluginsModule"),
           command(s.nav.devices, "devicesModule"),

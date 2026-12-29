@@ -17,6 +17,7 @@ import { runDetached } from "../shared/detached.js";
 import { errorCodeForLog, type Logger, noopLogger } from "../shared/log.js";
 import { AddressLimiter } from "./auth/limiter.js";
 import { WatchedStore } from "./db/abp-store/watched.js";
+import { forgetInbox } from "./db/repos/inbox.js";
 import { nodeHosts } from "./db/repos/nodes.js";
 import { orphanUnfinished } from "./db/repos/requests.js";
 import { ResourceBoard } from "./devices/resources.js";
@@ -34,19 +35,24 @@ import { FsWatchHub } from "./handlers/fs-watch.js";
 import type { SessionReads } from "./handlers/read.js";
 import { onHubStartedUpdates, type UpdateHandlerDeps } from "./handlers/updates.js";
 import { HubHttp } from "./http/router.js";
+import { beginInbox } from "./modules/inbox/begin.js";
+import { concernsInbox } from "./modules/inbox/fold.js";
+import { Inbox } from "./modules/inbox/service.js";
 import { type PluginMachine, type PluginModule, pluginModule } from "./modules/plugins/module.js";
 import { PushCoordinator } from "./modules/push/coordinator.js";
-import { relevant } from "./modules/push/policy.js";
-import { PushTimeline } from "./modules/push/timeline.js";
+import { pushReader, withdrawAll } from "./modules/push/timeline.js";
 import type { NodeIdentity } from "./nodes/authenticate.js";
 import { NodeControl } from "./nodes/control.js";
 import { type LinkSocket, NodeLinks } from "./nodes/links.js";
 import { type ControlSink, NodeRegistry, type OnlineNode } from "./nodes/registry.js";
 import { closeSessionsOf, type RetirementPorts, retireNodes } from "./nodes/retire.js";
+import { relevant } from "./notices/notice.js";
+import { Presence } from "./presence.js";
 import type { Schedules } from "./schedules/service.js";
 import { wireSchedules } from "./schedules/wire.js";
 import { archiveEnded, hasEnded } from "./sessions/archive.js";
 import type { SessionDeps } from "./sessions/deps.js";
+import { SessionFollower } from "./sessions/follower.js";
 import { InFlightLaunches } from "./sessions/launches.js";
 import { SwitchCoordinator } from "./sessions/switch-coordinator.js";
 import { topicEffects } from "./topics/started.js";
@@ -93,9 +99,13 @@ function sessionReads(store: WatchedStore): SessionReads {
 }
 
 export class HubApp {
+  readonly presence = new Presence();
   readonly push: PushCoordinator | undefined;
+  readonly inbox: Inbox | undefined;
   readonly plugins: PluginModule | undefined;
-  readonly pushTimeline: PushTimeline;
+  readonly pushTimeline: SessionFollower;
+  /** Reads the same events for the inbox, on its own; absent while the module is off. */
+  readonly inboxTimeline: SessionFollower | undefined;
   /** Scheduled tasks; absent while the module `automations` is off. */
   readonly schedules: Schedules | undefined;
   readonly gateway: Gateway;
@@ -151,14 +161,16 @@ export class HubApp {
     );
     const modules = options.modules ?? DEFAULT_MODULES;
     const wake = options.wakeJobs ?? (() => undefined);
-    this.push = modules.includes("push") ? new PushCoordinator({ db, clock, scheduler, domain: options.hub.id, newId, box: this.#secretBox, wake, mobile }) : undefined;
+    this.push = modules.includes("push") ? new PushCoordinator({ db, clock, scheduler, domain: options.hub.id, newId, box: this.#secretBox, wake, mobile, presence: this.presence }) : undefined;
+    this.inbox = modules.includes("inbox") ? new Inbox({ db, clock, newId, domain: options.hub.id, presence: this.presence, changed: (ids) => this.gateway.publisher.inbox(ids) }) : undefined;
     this.plugins = this.#makePlugins(options, modules);
     this.schedules = modules.includes("automations")
-      ? wireSchedules({ db, clock, scheduler, newId, push: this.push, wake, log: this.#log, gateway: () => this.gateway, capabilities: (device) => this.#capabilities(device) })
+      ? wireSchedules({ db, clock, scheduler, newId, push: this.push, inbox: this.inbox, wake, log: this.#log, gateway: () => this.gateway, capabilities: (device) => this.#capabilities(device) })
       : undefined;
     const peerEvents = new PeerEvents(options.epoch);
     const store = this.#watchStore(db, peerEvents);
-    this.pushTimeline = new PushTimeline(db, store, this.push, (session) => this.#log.error("push_timeline_failed", { session }), options.hub.id);
+    this.pushTimeline = new SessionFollower(db, store, pushReader(db, this.push, options.hub.id), (session) => this.#log.error("push_timeline_failed", { session }));
+    this.inboxTimeline = this.inbox && new SessionFollower(db, store, this.inbox.reader, (session) => this.#log.error("inbox_timeline_failed", { session }));
     this.#store = store;
     const engine = new AggregatorEngine({ server: { name: "cove-hub", version: options.hub.version }, contentDecoder: options.contentDecoder ?? rawContentDecoder(DEFAULT_AGENT_ADAPTERS) });
     this.aggregator = new Aggregator(engine, { clients: upstream.clients, upstreams: this.links, store, clock: { now: () => clock.now().getTime() } });
@@ -167,7 +179,9 @@ export class HubApp {
     this.gateway = new Gateway({
       deps: {
         modules,
+        presence: this.presence,
         push: this.push,
+        inbox: this.inbox,
         plugins: this.plugins,
         schedules: this.schedules,
         ...options.update,
@@ -199,7 +213,9 @@ export class HubApp {
       epoch: options.epoch,
       minClient: options.minClient,
       log: this.#log,
-      onSessions: (ids) => this.pushTimeline.available(ids),
+      onSessions: (ids) => {
+        for (const follower of this.#followers) follower.available(ids);
+      },
       onResourcesRate: (intervalS) => this.registry.broadcast({ type: "resources_rate", interval_s: intervalS }),
       retireNodes: (devices) => retireNodes(this.#retirement, devices),
     });
@@ -250,7 +266,10 @@ export class HubApp {
     await orphanUnfinished(options.db, options.clock.now());
     const app = new HubApp(options);
     await app.uploads.recover();
-    await app.pushTimeline.recover(options.clock.now());
+    if (!app.push) await withdrawAll(options.db, options.clock.now());
+    if (app.inbox) await beginInbox(options.db, app.inbox, options.hub.id, options.clock.now());
+    else await forgetInbox(options.db);
+    for (const follower of app.#followers) await follower.recover();
     for (const node of await nodeHosts(options.db)) {
       // A removal the hub stopped in the middle of is finished before the sessions are read again.
       if (node.removed) await closeSessionsOf(app.#retirement, node.device_id);
@@ -328,7 +347,7 @@ export class HubApp {
     await this.aggregator.idle();
     await this.#summaries;
     await this.schedules?.idle();
-    await this.pushTimeline.idle();
+    for (const follower of this.#followers) await follower.idle();
     await this.#fileCleanup;
     await this.gateway.upgraded();
   }
@@ -351,9 +370,13 @@ export class HubApp {
     await this.idle();
   }
 
+  get #followers(): SessionFollower[] {
+    return [this.pushTimeline, ...(this.inboxTimeline ? [this.inboxTimeline] : [])];
+  }
+
   #prune(): void {
     const now = this.#options.clock.now().getTime();
-    this.pushTimeline.retry();
+    for (const follower of this.#followers) follower.retry();
     if (this.schedules) runDetached("task_sweep", this.schedules.sweep(), (task) => this.#log.error(task, {}));
     this.limiters.pairing.prune(now);
     this.limiters.join.prune(now);
@@ -426,6 +449,7 @@ export class HubApp {
       (session, events) => {
         peerEvents.timeline(session, events);
         if (events.some(relevant)) this.pushTimeline.written(session);
+        if (events.some(concernsInbox)) this.inboxTimeline?.written(session);
         this.schedules?.written(session, events);
       },
       { launches: this.launches, clock: this.#options.clock, newId: this.#options.newId, topicStarted: (intent) => this.#publish("topic_started", topicEffects(intent)) },

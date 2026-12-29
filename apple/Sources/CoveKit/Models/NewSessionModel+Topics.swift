@@ -4,13 +4,10 @@ import Foundation
 /// What a new session is opened for (docs/architecture/topics.md §4).
 public enum SessionPurpose: Hashable, Sendable {
     case itself
-    /// To be the main session of a new topic with this name.
+    /// To be the main session of a new topic with this name; empty, it takes the first words of the message.
     case topic(name: String)
     /// To take the place of a topic's main session, the one last read.
     case replace(topic: String, main: String)
-
-    /// A topic can start without a first message.
-    var needsMessage: Bool { if case .topic = self { false } else { true } }
 
     /// Whether another device gave the topic its next main session first.
     func lostToAnother(_ error: any Error) -> Bool {
@@ -38,6 +35,48 @@ extension NewSessionModel {
             entry = .home
             sourceSessionID = nil
         }
+    }
+}
+
+/// The page a topic is started on (design/topics.md §4): the new-session page with the topic's name at its top.
+extension NewSessionModel {
+    /// The hub takes no longer name.
+    static let longestTopicName = 80
+
+    public var startsTopic: Bool { if case .topic = purpose { true } else { false } }
+
+    /// The name written for the topic.
+    public var topicName: String {
+        get { if case .topic(let name) = purpose { name } else { "" } }
+        set { if startsTopic { purpose = .topic(name: newValue) } }
+    }
+
+    /// The one it gets when none is written: the first words of the message.
+    public var defaultTopicName: String { AutomationText.name(from: draftText) }
+
+    /// What the session is opened for, the topic's name settled.
+    var settledPurpose: SessionPurpose {
+        guard startsTopic else { return purpose }
+        let written = topicName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let name =
+            [written, defaultTopicName].first { !$0.isEmpty }
+            ?? NSLocalizedString("Untitled", comment: "An automation")
+        return .topic(name: String(name.prefix(Self.longestTopicName)))
+    }
+
+    /// Whether there is something to come back to: written, or on its way.
+    public var isUnderWay: Bool { domain != nil && (isCreating || hasDraft || !topicName.isEmpty) }
+
+    /// The domains the topic can be in; none on any other page.
+    public var topicDomains: [DomainModel] {
+        startsTopic ? coordinator?.appStore.domains.filter { $0.hasModule(.topics) } ?? [] : []
+    }
+
+    /// Another domain: at the place looked at last there. The text goes along; files are on the other domain's hub.
+    public func chooseDomain(_ id: String) {
+        guard id != domainID else { return }
+        let text = draftText
+        begin(purpose, in: id, at: coordinator?.appStore.lastViewed(in: id).map { .place($0) }, text: text)
     }
 }
 

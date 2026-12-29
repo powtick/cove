@@ -46,6 +46,7 @@ const owned = { device: ids.personalDevice };
 const linuxNode = { device: ids.linuxDevice };
 const currentTask = { task: ids.task };
 const currentTopic = { topic: ids.topic };
+const currentEntry = { entry: ids.inboxEntry, version };
 const file = { ...live, path: path.file };
 const request = { request_id: ids.request };
 const plugin = { plugin: ids.plugin };
@@ -174,6 +175,10 @@ export const operationFixtures: FixtureTable = {
   },
   "topic/rename": { block: "B4", params: { ...currentTopic, name: "Renamed topic", version }, returns: { topic: { id: ids.topic, name: "Renamed topic", version: version + 1 } } },
   "topic/dissolve": { block: "B4", params: { ...currentTopic, close_sessions: false } },
+  "inbox/list": { block: "B4", params: {}, returns: { items: [{ id: ids.inboxEntry, kind: "done", session: ids.secondSession, waits: false }] } },
+  "inbox/done": { block: "B4", params: currentEntry, returns: { entry: { id: ids.inboxEntry, state: "done", version: version + 1 } } },
+  "inbox/later": { block: "B4", params: currentEntry, returns: { entry: { id: ids.inboxEntry, state: "later", version: version + 1 } } },
+  "inbox/restore": { block: "B4", params: currentEntry, returns: { entry: { id: ids.inboxEntry, state: "open", version: version + 1 } } },
   "task/list": { block: "B8", params: {} },
   "task/get": { block: "B8", params: currentTask, returns: { task: { id: ids.task } } },
   "task/create": {

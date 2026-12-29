@@ -31,16 +31,18 @@ export interface Pane {
 export type Detail = { kind: "empty" } | { kind: "session"; id: string; face: Face } | { kind: "new"; from: NewFrom | null; seq: number };
 
 /**
- * What the topics page shows (topics §3): a topic, its main session in the middle; the relation graph; the page a
- * topic's next main session is started on; or nothing, with no topic to show.
+ * What the topics page shows (topics §3): a topic, its main session in the middle; the relation graph; the page a topic
+ * is started on, at the place of the session looked at last (`last`); the page its next main session is started on; or
+ * nothing, with no topic to show. `seq` as in `Detail`.
  */
 export type TopicPage =
   | { readonly kind: "topic"; readonly id: string }
   | { readonly kind: "graph" }
+  | { readonly kind: "new"; readonly last: string | null; readonly seq: number }
   | { readonly kind: "replace"; readonly id: string; readonly seq: number }
   | { readonly kind: "none" };
 
-/** What a topic (or the graph, under `GRAPH`, or the automations, under `TASKS`) keeps while another page is up: its main session's face, and the session in its drawer. */
+/** What a topic (or a page of its own kind, under the keys below) keeps while another page is up: its main session's face, and the session in its drawer. */
 export interface TopicView {
   readonly face: Face;
   readonly beside: Pane | null;
@@ -48,7 +50,8 @@ export interface TopicView {
 
 /** The relation graph's key among the topics' views. */
 export const GRAPH = "graph";
-/** The automations page's: no session stands in its middle, one can be in its drawer. */
+/** The inbox's and the automations page's: no session stands in their middle, one can be in their drawer. */
+export const INBOX = "inbox";
 export const TASKS = "tasks";
 
 /** Where a new automation goes, and what it starts from, picked among the examples. */
@@ -118,6 +121,8 @@ export interface ActionRecord {
     | "model/create"
     | "model/update"
     | "model/remove"
+    // The inbox's marks (design/inbox.md), named after their hub operation.
+    | `inbox/${string}`
     // The plugin pages' (modules §6), named after their hub operation.
     | `plugin/${string}`
     // The file panel's (design/files.md, flows §20), named after their node operation.
@@ -166,6 +171,8 @@ export interface ActionRecord {
   /** The plugin pages': which plugin. */
   plugin?: string;
   topic?: string;
+  /** The inbox's: which entry. */
+  entry?: string;
   /** topic/dissolve: whether its sessions close too. */
   close_sessions?: boolean;
   model?: string;
@@ -188,12 +195,12 @@ export type SidebarMode = "docked" | "rail" | "overlay";
 
 /**
  * The window shows one module at a time; the icon rail at the far left switches them (feedback 6):
- * topics, sessions, automations, plugins and devices at the top, settings at the bottom. The sidebar's content
- * follows; plugins and devices have none (modules §1).
+ * topics, sessions, the inbox, automations, plugins and devices at the top, settings at the bottom. The sidebar's content
+ * follows; the inbox, plugins and devices have none (modules §1).
  */
-export type Module = "topics" | "sessions" | "tasks" | "plugins" | "devices" | "settings";
+export type Module = "topics" | "sessions" | "inbox" | "tasks" | "plugins" | "devices" | "settings";
 
-/** The plugins and the devices take the whole area right of the rail. */
+/** The inbox, the plugins and the devices take the whole area right of the rail. */
 export const hasSidebar = (module: Module): boolean => module === "topics" || module === "sessions" || module === "tasks" || module === "settings";
 
 /** Settings: three groups, all about this app (modules §3). */
@@ -299,7 +306,7 @@ export interface State {
   cursor: string | null;
   detail: Detail;
   topicPage: TopicPage;
-  /** By topic id, and `GRAPH` and `TASKS`: a page opened again is as it was left. */
+  /** By topic id, and `GRAPH`, `INBOX` and `TASKS`: a page opened again is as it was left. */
   topicViews: Readonly<Record<string, TopicView>>;
   /** The drawer's width the user dragged to; null: half of the room. */
   besideWidth: number | null;
@@ -374,18 +381,20 @@ export interface Actions {
   openTopic(id: string, beside?: string, face?: Face): void;
   /** The topics page on the relation graph. */
   openGraph(): void;
-  /** Opens a session next to what the topics or the automations page shows. */
+  /** Opens a session next to what the page on screen shows (topics, the inbox, automations). */
   openBeside(id: string, face?: Face): void;
   closeBeside(): void;
   /** Where a notification leads: a topic's session on its topic, any other on the sessions page. */
   openCalled(id: string, face?: Face): void;
   /**
    * Opens a session from the page on screen: one named in a conversation, resumed or forked there. On the topics page it
-   * stays there where it can: next to the main session of its own topic, or next to the graph; so it does on the automations page.
+   * stays there where it can: next to the main session of its own topic, or next to the graph; the inbox and the automations page keep every one.
    */
   openFrom(id: string, face?: Face): void;
   /** The page a topic's next main session is started on. */
   replaceMain(id: string): void;
+  /** The page a topic is started on. */
+  startTopic(): void;
   focusPane(beside: boolean): void;
   setBesideWidth(width: number | null): void;
   renameTopic(id: string | null): void;

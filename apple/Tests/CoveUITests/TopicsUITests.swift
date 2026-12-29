@@ -115,6 +115,10 @@ final class TopicsUITests: XCTestCase {
         sides.buttons["Sessions"].tap()
         XCTAssertTrue(app.buttons["repo-filter"].firstMatch.waitForExistence(timeout: 5))
         keep(app, "5-sessions")
+        sides.buttons["Topics"].tap()
+        newTopicPage(app)
+        XCTAssertTrue(card.isHittable)
+        keep(app, "6-new")
     }
 
     /// A topic's menu asks before anything goes, and says what becomes of the open sessions.
@@ -145,34 +149,144 @@ final class TopicsUITests: XCTestCase {
         XCTAssertTrue(card.exists)
     }
 
-    /// The form takes a name and either a new main session or one that is there, which brings along what it sent out.
+    /// “+”, then the sheet's “New Session”: the page a topic is started on, ready to write on.
+    private func newTopicPage(_ app: XCUIApplication) {
+        XCTAssertTrue(app.buttons["new-topic"].firstMatch.waitForExistence(timeout: 10))
+        app.buttons["new-topic"].firstMatch.tap()
+        let new = app.buttons["topic-new-session"].firstMatch
+        XCTAssertTrue(new.waitForExistence(timeout: 5))
+        new.tap()
+        XCTAssertTrue(new.waitForNonExistence(timeout: 5), "The sheet goes")
+        XCTAssertTrue(app.textFields["topic-name"].firstMatch.waitForExistence(timeout: 5))
+    }
+
+    /// A new session leads the topic: the new-session page has the topic's name at its top, and left empty it takes the
+    /// first words of the message. The topic can be in any domain that has topics, and the page left is as it was.
     func testNewTopic() {
+        let wide = UIDevice.current.userInterfaceIdiom == .pad
+        if wide { XCUIDevice.shared.orientation = .landscapeLeft }
+        let app = launch()
+        newTopicPage(app)
+        let name = app.textFields["topic-name"].firstMatch
+        XCTAssertEqual(name.placeholderValue, "Topic name")
+        let prompt = app.descendants(matching: .any)["new-prompt"].firstMatch
+        XCTAssertTrue(waitFor { prompt.value(forKey: "hasKeyboardFocus") as? Bool == true }, "Ready to write")
+        XCTAssertFalse(app.buttons["new-send"].isEnabled)
+        keep(app, "1-empty")
+        prompt.typeText("Export the bills, tests first")
+        XCTAssertEqual(name.placeholderValue, "Export the bills")
+        XCTAssertEqual(name.label, "Topic name")
+        XCTAssertTrue(app.buttons["new-send"].isEnabled)
+        keep(app, "2-written")
+
+        app.buttons["new-target"].tap()
+        let domain = button("Domain, ", in: app)
+        XCTAssertTrue(domain.waitForExistence(timeout: 5))
+        keep(app, "3-environment")
+        domain.tap()
+        XCTAssertTrue(app.buttons["Lab"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["Lab"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Domain, Lab"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["Mac mini"].firstMatch.tap()
+        app.navigationBars["Choose Environment"].buttons["Close"].tap()
+        XCTAssertTrue((app.buttons["new-target"].value as? String)?.hasPrefix("Mac mini") == true)
+        XCTAssertEqual(prompt.value as? String, "Export the bills, tests first")
+
+        name.tap()
+        name.typeText("Webhooks")
+        keep(app, "4-named")
+        if wide { app.buttons["topic-card"].firstMatch.tap() } else { app.navigationBars.buttons["Back"].tap() }
+        newTopicPage(app)
+        XCTAssertEqual(name.value as? String, "Webhooks")
+        XCTAssertEqual(prompt.value as? String, "Export the bills, tests first")
+        // Nothing answers in the sample: what was written stays, with the reason.
+        app.buttons["new-send"].tap()
+        XCTAssertTrue(failure(in: app).waitForExistence(timeout: 5))
+        XCTAssertEqual(name.value as? String, "Webhooks")
+        XCTAssertEqual(prompt.value as? String, "Export the bills, tests first")
+    }
+
+    /// A session that is there leads one; those in a topic are not offered. Picking one puts its title in as the name,
+    /// in place of the one picked before, but not of a name that was written, which goes on to a new session's page.
+    func testTopicOfAnExistingSession() {
         let app = launch()
         XCTAssertTrue(app.buttons["new-topic"].waitForExistence(timeout: 10))
         app.buttons["new-topic"].tap()
         let form = app.navigationBars["New Topic"]
         XCTAssertTrue(form.waitForExistence(timeout: 5))
+        let name = app.textFields["Topic name"].firstMatch
         let create = app.buttons["create-topic"]
+        let new = app.buttons["topic-new-session"].firstMatch
+        let there = app.buttons["topic-existing"].firstMatch
+        func pick(_ title: String) {
+            there.tap()
+            let row = button(title, in: app)
+            XCTAssertTrue(row.waitForExistence(timeout: 5))
+            keep(app, "menu-\(title.prefix(5))")
+            row.tap()
+            XCTAssertTrue(waitFor { there.value as? String == title }, "\(String(describing: there.value))")
+        }
+        XCTAssertTrue(there.waitForExistence(timeout: 5))
+        XCTAssertLessThan(new.frame.maxY, there.frame.midY)
         XCTAssertFalse(create.isEnabled)
-        app.textFields["Topic name"].typeText("Webhooks")
-        keep(app, "1-new")
-        app.buttons["Existing"].tap()
+        keep(app, "1-sheet")
+
+        there.tap()
         let audit = button("Audit webhook signature check", in: app)
         XCTAssertTrue(audit.waitForExistence(timeout: 5))
         XCTAssertTrue(audit.label.contains("With 1 it sent out"), audit.label)
         XCTAssertFalse(button("Draft plugin interface", in: app).exists, "One in a topic is not offered")
-        XCTAssertFalse(create.isEnabled)
         audit.tap()
-        XCTAssertTrue(create.isEnabled)
-        keep(app, "2-existing")
+        XCTAssertTrue(waitFor { create.isEnabled })
+        XCTAssertEqual(name.value as? String, "Audit webhook signature check")
+        keep(app, "2-picked")
+        pick("Deploy preview environment")
+        XCTAssertEqual(name.value as? String, "Deploy preview environment")
+        name.tap()
+        name.typeText(" twice")
+        pick("Audit webhook signature check")
+        XCTAssertEqual(name.value as? String, "Deploy preview environment twice")
         // Nothing answers in the sample: the form stays as it was, with the reason.
         create.tap()
-        XCTAssertTrue(
-            app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Couldn’t complete the action"))
-                .firstMatch.waitForExistence(timeout: 5))
-        XCTAssertTrue(form.exists)
-        form.buttons["Close"].tap()
+        XCTAssertTrue(failure(in: app).waitForExistence(timeout: 5))
+        XCTAssertTrue(form.exists && create.isEnabled)
+        XCTAssertEqual(name.value as? String, "Deploy preview environment twice")
+        keep(app, "3-refused")
+
+        new.tap()
         XCTAssertTrue(form.waitForNonExistence(timeout: 5))
+        let page = app.textFields["topic-name"].firstMatch
+        XCTAssertTrue(page.waitForExistence(timeout: 5))
+        XCTAssertEqual(page.value as? String, "Deploy preview environment twice")
+    }
+
+    /// With every conversation in a topic there is only a new session to choose, and the name to write.
+    func testNothingToChoose() {
+        let app = launch(["-cove-ui-all-in-topics"])
+        XCTAssertTrue(app.buttons["new-topic"].firstMatch.waitForExistence(timeout: 10))
+        app.buttons["new-topic"].firstMatch.tap()
+        let name = app.textFields["Topic name"].firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["topic-existing"].firstMatch.isEnabled)
+        XCTAssertFalse(app.buttons["create-topic"].isEnabled)
+        keep(app, "1-sheet")
+        name.tap()
+        name.typeText("Billing")
+        app.buttons["topic-new-session"].firstMatch.tap()
+        let page = app.textFields["topic-name"].firstMatch
+        XCTAssertTrue(page.waitForExistence(timeout: 5))
+        XCTAssertEqual(page.value as? String, "Billing")
+    }
+
+    private func waitFor(_ condition: @escaping @MainActor () -> Bool) -> Bool {
+        let met = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in MainActor.assumeIsolated { condition() } }, object: nil)
+        return XCTWaiter.wait(for: [met], timeout: 5) == .completed
+    }
+
+    /// Why nothing came of it: “Couldn't …”, with either apostrophe.
+    private func failure(in app: XCUIApplication) -> XCUIElement {
+        app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "Couldn['’]t .*")).firstMatch
     }
 
     /// In the session list the sessions in topics are one row at the end; what another one sent out is under its number.

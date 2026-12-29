@@ -13,21 +13,22 @@ import { letterDelivery } from "../db/repos/letter.js";
 import { turnReplies } from "../db/repos/notifications.js";
 import { sessionFacts } from "../db/repos/sessions.js";
 import { readSettings } from "../db/repos/settings.js";
-import { messageArrived, runTurn, turnOfItem } from "../db/repos/task-facts.js";
+import { messageArrived, type RunTurn, runTurn, turnOfItem } from "../db/repos/task-facts.js";
 import * as runs from "../db/repos/task-runs.js";
-import { goOnIn, lockTask, setSchedule, type TaskRow } from "../db/repos/tasks.js";
+import { getTask, goOnIn, lockTask, setSchedule, type TaskRow } from "../db/repos/tasks.js";
 import { JOB_KINDS } from "../jobs/kinds.js";
 import type { JobOutcome } from "../jobs/runner.js";
 import { type Outcome, ok, refuse } from "../outcome.js";
 import { sessionSummary } from "../sessions/model.js";
 import { firstSentence, replyTurn } from "../sessions/reply.js";
+import { starterOf, turnMessages } from "../sessions/starter.js";
 import { Awake, admitted, isHeld, startable, whenDue } from "./admission.js";
 import { type ClosePorts, Closer } from "./closing.js";
 import { failureReason, type LaunchPorts, launch, MOVING } from "./launch.js";
 import { exitResult, inputResult, type Settled, turnResult } from "./outcome.js";
 import { nextRun } from "./rule.js";
 
-/** A run no session notification tells about. */
+/** A run that tells its own end, and again when its answer came late. */
 export interface RunNotice {
   readonly task: string;
   readonly run: runs.RunRow;
@@ -55,7 +56,7 @@ export class Schedules {
   /** The runs going on in a session: its events are only looked at while there are any. */
   readonly #following = new Map<string, Set<string>>();
   /** The last run that ended well in a session, and its turn: the answer can still change. */
-  readonly #answered = new Map<string, { readonly run: string; readonly turn: string; readonly until: number }>();
+  readonly #answered = new Map<string, { readonly run: string; readonly turn: string; readonly told: boolean; readonly until: number }>();
   readonly #work = new Set<Promise<void>>();
   #events: Promise<void> = Promise.resolve();
   #closed = false;
@@ -326,8 +327,15 @@ export class Schedules {
     if (!result) return;
     if (!found || result.state !== "ok") return this.#settle(run, result);
     const summary = await this.#answer(run.session_id, found.epoch, found.turn.id);
-    this.#answered.set(run.session_id, { run: id, turn: found.turn.id, until: clock.now().getTime() + TASK_ANSWER_LATE_MS });
-    await this.#settle(run, { ...result, summary });
+    const told = await this.#joined(run.session_id, found);
+    this.#answered.set(run.session_id, { run: id, turn: found.turn.id, told, until: clock.now().getTime() + TASK_ANSWER_LATE_MS });
+    await this.#settle(run, { ...result, summary, told });
+  }
+
+  /** Who joined in the turn is told by its session. */
+  async #joined(session: string, { epoch, turn }: RunTurn): Promise<boolean> {
+    const messages = await turnMessages(this.#deps.db, session, epoch, [turn.id]);
+    return starterOf(turn, messages.get(turn.id) ?? []) === "person";
   }
 
   async #answer(session: string, epoch: number, turn: string): Promise<string | undefined> {
@@ -348,26 +356,34 @@ export class Schedules {
   }
 
   /** The last message can be written after the turn ended. */
-  async #answerChanged(session: string, { run, turn }: { readonly run: string; readonly turn: string }): Promise<void> {
+  async #answerChanged(session: string, { run, turn, told }: { readonly run: string; readonly turn: string; readonly told: boolean }): Promise<void> {
     const { db, clock, publish } = this.#deps;
     const epoch = (await db.query<{ epoch: number }>("select epoch from abp_sessions where session = $1", [session])).rows[0]?.epoch;
     const summary = epoch === undefined ? undefined : await this.#answer(session, epoch, turn);
     const changed = summary === undefined ? undefined : await runs.setSummary(db, run, summary, clock.now());
-    if (changed) await publish([changed.task_id], [run]);
+    if (!changed) return;
+    await publish([changed.task_id], [run]);
+    await this.#tell(changed, told, (await getTask(db, changed.task_id))?.report);
   }
 
   /** Ends a run once, tells about it, and lets the next one of its task start. */
   async #settle(run: runs.RunRow, result: Settled): Promise<void> {
-    const { db, clock, publish, notify } = this.#deps;
-    const ended = await db.transaction(async (tx) => {
+    const { db, clock, publish } = this.#deps;
+    const { ended, report } = await db.transaction(async (tx) => {
       const task = await lockTask(tx, run.task_id);
-      return runs.endRun(tx, run.id, "running", { ...result, closes: result.state === "ok" && task?.close_session }, clock.now());
+      return { ended: await runs.endRun(tx, run.id, "running", { ...result, closes: result.state === "ok" && task?.close_session }, clock.now()), report: task?.report };
     });
     for (const [session, following] of this.#following) if (following.delete(run.id) && following.size === 0) this.#following.delete(session);
     if (!ended) return;
     await publish([run.task_id], [run.id]);
-    if (!result.told && result.state !== "stopped") await notify({ task: run.task_id, run: ended });
+    await this.#tell(ended, result.told === true, report);
     await this.drain(run.task_id);
+  }
+
+  /** What the person interrupted needs no telling; what went well is told if the task says so. */
+  async #tell(run: runs.RunRow, told: boolean, report: boolean | undefined): Promise<void> {
+    if (told || run.state === "stopped" || (run.state === "ok" && report === false)) return;
+    await this.#deps.notify({ task: run.task_id, run });
   }
 
   async cleanup(limit: number): Promise<number> {

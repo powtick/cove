@@ -22,6 +22,7 @@ A **task** is stored in the hub's Postgres, table `tasks`, with these fields:
 - **`when_full`**: what becomes of a due time while that many go on: `queue`, the default, or `skip`.
 - **`close_session`**: whether the hub closes the session a run opened once the run succeeded. Off by default. Only for a task that opens sessions with an agent: a terminal ends with its command.
 - **`same_session`**: whether all runs work in one session (§3). `session_id` is the one it goes on in. Needs `max_running` 1 and an agent: a terminal ends with its command.
+- **`report`**: whether a run that went well is told. On by default. A run that failed always is.
 - **State**: running on its schedule, or paused and why: by the user, a one-time task that is over, or after a restore.
 - **Who created it, who changed it**: which client or which session's agent. Used only for display and bookkeeping: a domain has one user, and all tasks are visible and editable on every client.
 - **`version`**: an optimistic lock for edits, see [database.md](database.md#3-writing-performance-transactions-deadlocks). The schedule moving on does not change it.
@@ -67,7 +68,7 @@ Reasons (`TASK_RUN_REASONS`): `hub_offline`, `still_running`, `hub_restarted`, `
 - It leaves the session open for good once the user wrote in it after the run's own message, or a later run did. What other agents write does not count.
 - A run that failed or was stopped keeps its session. A command's terminal closes itself.
 
-**Notifications**: every success and every failure is told about, not merged, under each client's own switches for completed and error. A run that ends with a turn is told about by the session's ordinary notification. A command, and a run that failed without a turn, is told about by the task itself ([push.md](push.md#triggers-and-filtering)). Stopped and skipped runs are silent.
+**Notifications**: every failure is told about, and every success unless `report` is off, not merged, under each client's own switches for completed and error. A success is told about by the task itself, a failed turn by its session's ordinary notification, any other failure by the task. Once the user joined in the run's turn, its session tells how that ended ([push.md](push.md#triggers-and-filtering)). The [inbox](inbox.md) gets the same as an entry of its own; neither it nor the notification waits for the other. Stopped and skipped runs are silent.
 
 **Unseen failure** (`unseen_failure`, the red dot): the last failed run ended after the task was last opened on any client, and no run that ended later succeeded.
 

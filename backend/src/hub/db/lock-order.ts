@@ -29,6 +29,7 @@ export const LOCK_ORDER = [
   "notifications",
   "notification_deliveries",
   "notification_receipts",
+  "inbox_entries",
   "device_agents",
   "device_workspaces",
   "requests",

@@ -1,9 +1,7 @@
-import { MessagesSquare } from "lucide-react";
-import { Beside } from "../detail/Beside";
+import { Beside, ToSessions } from "../detail/Beside";
 import { useT } from "../i18n";
 import type { NewTask } from "../state";
 import { useStore } from "../store";
-import { IconButton } from "../ui/IconButton";
 import { Examples } from "./Examples";
 import { PAGE, TaskBar } from "./TaskBar";
 import { TaskForm } from "./TaskForm";
@@ -12,13 +10,12 @@ import { useCurrentTask, useTaskGroups } from "./use-tasks";
 
 /** Automations (modules §2), listed in the sidebar: one's own page, a new one, or with none yet the examples; and next to it the session of a run. */
 export function TasksPage() {
-  const t = useT();
   const start = useStore((s) => s.newTask);
   const task = useCurrentTask();
   return (
     <div className="relative flex h-full min-w-0 flex-1">
       {start ? <NewPage key={start.domain} start={start} /> : task ? <TaskPage key={task.id} task={task} /> : <Nothing />}
-      <Beside action={({ id, face }) => <IconButton icon={MessagesSquare} label={t("tasks.toSessions")} onClick={() => useStore.getState().openSession(id, face)} />} />
+      <Beside action={(pane) => <ToSessions pane={pane} />} />
     </div>
   );
 }

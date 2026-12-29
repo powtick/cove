@@ -4,13 +4,25 @@
 // the hub cannot replay (`reset`: it restarted, or the gap is too old) the list is read again.
 
 import type { Cursor } from "@agent-bridge/protocol";
-import { type CoveSession, type CoveTask, type CoveWorkspace, type Device, type Domain, hasTopic, type Plugin, type Provider, type Resources, type SessionTopic } from "@cove/backend/ops";
+import {
+  type CoveSession,
+  type CoveTask,
+  type CoveWorkspace,
+  type Device,
+  type Domain,
+  hasTopic,
+  type InboxEntry,
+  type Plugin,
+  type Provider,
+  type Resources,
+  type SessionTopic,
+} from "@cove/backend/ops";
 import { runDetached } from "../../../shared/detached";
 import { type ChangedParams, call, PAGE_LIMIT, type Requester, type Watched, watch } from "./cove";
 import { CoveError } from "./link";
 
 /** Provider configurations, plugins and their cursors stay in memory. Resource samples are never replayed. */
-export const CACHED = ["sessions", "devices", "worktrees", "tasks", "session_topics", "domain"] as const;
+export const CACHED = ["sessions", "devices", "worktrees", "tasks", "session_topics", "inbox", "domain"] as const;
 export type CachedTopic = (typeof CACHED)[number];
 export const SYNCED = [...CACHED, "services", "plugins"] as const;
 export type Synced = (typeof SYNCED)[number];
@@ -25,6 +37,8 @@ export interface DomainData {
   readonly plugins: Readonly<Record<string, Plugin>>;
   /** Topics of sessions; which sessions are in one, the sessions say. */
   readonly topics: Readonly<Record<string, SessionTopic>>;
+  /** What waits for the person, put off or not. */
+  readonly inbox: Readonly<Record<string, InboxEntry>>;
   readonly domain: Domain | undefined;
   /** The latest sample per device; only while connected. */
   readonly resources: Readonly<Record<string, Resources>>;
@@ -32,7 +46,7 @@ export interface DomainData {
   readonly cursors: Readonly<Partial<Record<Synced, Cursor>>>;
 }
 
-export const EMPTY: DomainData = { sessions: {}, devices: {}, workspaces: {}, providers: {}, tasks: {}, plugins: {}, topics: {}, domain: undefined, resources: {}, cursors: {} };
+export const EMPTY: DomainData = { sessions: {}, devices: {}, workspaces: {}, providers: {}, tasks: {}, plugins: {}, topics: {}, inbox: {}, domain: undefined, resources: {}, cursors: {} };
 
 /** What changed in one step, for the cache to write: everything of a topic, or these keys. */
 export type Change = { readonly topic: Synced; readonly replace: true } | { readonly topic: Synced; readonly upserts: readonly string[]; readonly removes: readonly string[] };
@@ -42,6 +56,7 @@ const providerKey = (p: Provider) => p.id;
 const taskKey = (t: CoveTask) => t.id;
 const pluginKey = (p: Plugin) => p.id;
 const topicKey = (t: SessionTopic) => t.id;
+const entryKey = (e: InboxEntry) => e.id;
 const deviceKey = (d: Device) => d.id;
 const workspaceKey = (w: CoveWorkspace) => w.id;
 
@@ -80,6 +95,8 @@ export function withoutTopic(data: DomainData, topic: Synced): DomainData {
       return { ...data, plugins: {}, cursors };
     case "session_topics":
       return { ...data, topics: {}, cursors };
+    case "inbox":
+      return { ...data, inbox: {}, cursors };
     case "domain":
       return { ...data, domain: undefined, cursors };
     case "sessions":
@@ -122,6 +139,13 @@ export function applyChange(data: DomainData, change: ChangedParams & { topic: S
       return [
         { ...data, topics, cursors },
         { ...written, topic: "session_topics" },
+      ];
+    }
+    case "inbox": {
+      const [inbox, written] = merged(data.inbox, entryKey, change.upserts, change.removes);
+      return [
+        { ...data, inbox, cursors },
+        { ...written, topic: "inbox" },
       ];
     }
     case "domain":
@@ -187,13 +211,23 @@ export class DomainSync {
   readonly #host: SyncHost;
   /** Bumped by every link; work begun on an older one stops. */
   #gen = 0;
-  readonly #phase: Record<Synced, SyncPhase> = { sessions: "idle", devices: "idle", worktrees: "idle", services: "idle", tasks: "idle", plugins: "idle", session_topics: "idle", domain: "idle" };
+  readonly #phase: Record<Synced, SyncPhase> = {
+    sessions: "idle",
+    devices: "idle",
+    worktrees: "idle",
+    services: "idle",
+    tasks: "idle",
+    plugins: "idle",
+    session_topics: "idle",
+    inbox: "idle",
+    domain: "idle",
+  };
   /** Catch-ups in a row from the same cursor, by topic: a change the hub keeps sending that never applies. */
   readonly #stuck: Partial<Record<Synced, { seq: number; times: number }>> = {};
   /** Reads in a row a topic needed because of changes that could not be read. */
   readonly #unreadable: Partial<Record<Synced, number>> = {};
   /** Bumped by every read or catch-up of a topic: the answer of one a later one took over is dropped. */
-  readonly #runs: Record<Synced, number> = { sessions: 0, devices: 0, worktrees: 0, services: 0, tasks: 0, plugins: 0, session_topics: 0, domain: 0 };
+  readonly #runs: Record<Synced, number> = { sessions: 0, devices: 0, worktrees: 0, services: 0, tasks: 0, plugins: 0, session_topics: 0, inbox: 0, domain: 0 };
   /** Whether `device_resources` is watched in 5 s live mode (device screen open) or 60 s background mode. */
   #resourcesLive = false;
   #ready = false;
@@ -382,6 +416,10 @@ export class DomainSync {
       case "session_topics": {
         const { items, cursor } = await this.#pages((page) => call(link, "topic/list", page));
         return { data: { topics: keyed(items, topicKey) }, cursor };
+      }
+      case "inbox": {
+        const { items, cursor } = await this.#pages((page) => call(link, "inbox/list", page));
+        return { data: { inbox: keyed(items, entryKey) }, cursor };
       }
       case "domain": {
         const { domain, cursor } = await call(link, "domain/get", {});

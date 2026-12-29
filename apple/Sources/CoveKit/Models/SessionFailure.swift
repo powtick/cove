@@ -131,6 +131,20 @@ public struct SessionFailure: Hashable, Sendable {
         rpcError(error)?.isRetryable == false
     }
 
+    /// What went wrong with a turn, or with a message that never arrived (`request` names which), as the hub reports it;
+    /// nil when it gave no reason.
+    static func reported(_ reason: String?, request: String?) -> String? {
+        let exited = reason == "the agent exited"
+        // An agent exit can reject a message before it reaches any turn.
+        if let request, request.hasPrefix("input:"), request.count == "input:".count + 64,
+            request.dropFirst("input:".count).allSatisfy(\.isHexDigit), reason == nil || exited
+        {
+            return NSLocalizedString("Couldn't send", comment: "Notification")
+        }
+        return exited
+            ? NSLocalizedString("Couldn't continue: the process quit unexpectedly", comment: "Notification") : reason
+    }
+
     static func rpcError(_ error: any Error) -> CoveRPCError? {
         switch error {
         case CoveCallError.rpc(let rpc): rpc

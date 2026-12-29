@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { besideRoom, canDock, docksIn, type Layout, roomFor, sessionRoom, sidebarOf, toggledSidebar } from "../src/renderer/src/room";
 import { SIZE } from "../src/renderer/src/shared";
-import { type SidebarMode, TASKS, tierOf } from "../src/renderer/src/state";
+import { INBOX, type SidebarMode, TASKS, tierOf } from "../src/renderer/src/state";
 
 function layout(frameWidth: number, sidebarWidth: number = SIZE.sidebar, sidebar: SidebarMode = "docked"): Layout {
   return { ...NOTHING_OPEN, frameWidth, tier: tierOf(frameWidth), sidebar, sidebarWidth };
@@ -81,6 +81,8 @@ describe("right panel docking and detail room", () => {
   });
 });
 
+const IN_INBOX = { module: "inbox", topicViews: { [INBOX]: { face: "chat", beside: { id: "b", face: "chat" } } } } as const;
+
 describe("two sessions side by side", () => {
   const beside = (width: number, change: Partial<Layout> = {}): Layout => ({ ...layout(width), module: "topics", ...change });
 
@@ -110,6 +112,16 @@ describe("two sessions side by side", () => {
     const small = beside(820);
     expect(besideRoom(small)).toEqual({ width: 400, max: 768, over: true });
     expect(roomFor(small, "m")).toBe(768);
+  });
+
+  test("the inbox has no sidebar to make room, and shares the window with its drawer", () => {
+    const inbox = beside(1440, IN_INBOX);
+    expect(sidebarOf(inbox)).toBe("docked");
+    expect(sessionRoom(inbox)).toBe(1388);
+    expect(besideRoom(inbox)).toEqual({ width: 694, max: 988, over: false });
+    expect(roomFor(inbox, "b")).toBe(694);
+    expect(docksIn(inbox)).toBe(false);
+    expect(besideRoom(beside(840, IN_INBOX)).over).toBe(true);
   });
 
   test("next to another session a right panel never docks: it would be a third column", () => {

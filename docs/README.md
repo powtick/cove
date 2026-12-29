@@ -63,6 +63,7 @@ Every fact is written down in one place and linked from everywhere else. This pa
 | [architecture/plugin-protocol.md](architecture/plugin-protocol.md) | Writing a plugin: manifest, events, protocol, signing in |
 | [architecture/schedules.md](architecture/schedules.md) | Scheduled tasks: model, scheduling, edge cases, operations |
 | [architecture/topics.md](architecture/topics.md) | Topics: what is in one, another main session, operations, table |
+| [architecture/inbox.md](architecture/inbox.md) | Inbox: what is in it, reading the sessions, operations, table |
 | [architecture/development.md](architecture/development.md) | The version table, directory layout and module boundaries, local database, mock hub, common commands |
 | [architecture/conventions.md](architecture/conventions.md) | Code conventions: layering, capabilities not special cases, shared constants, defense, performance, security, tests |
 | [architecture/checks.md](architecture/checks.md) | Every automated check, its threshold and how to mark an exception |

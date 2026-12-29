@@ -170,7 +170,17 @@ describe("a whole start", () => {
     await expect(stat(outdated)).rejects.toMatchObject({ code: "ENOENT" });
     const jobs = await harness.db.query("select kind, run_at > $1 as later from jobs order by kind", [new Date(NOW).toISOString()]);
     expect(jobs.rows).toEqual(
-      ["cleanup_audit", "cleanup_migration_backups", "cleanup_notifications", "cleanup_requests", "cleanup_task_runs", "cleanup_terminal_log", "cleanup_tokens", "cleanup_uploads"].map((kind) => ({
+      [
+        "cleanup_audit",
+        "cleanup_inbox",
+        "cleanup_migration_backups",
+        "cleanup_notifications",
+        "cleanup_requests",
+        "cleanup_task_runs",
+        "cleanup_terminal_log",
+        "cleanup_tokens",
+        "cleanup_uploads",
+      ].map((kind) => ({
         kind,
         later: true,
       })),

@@ -156,7 +156,7 @@ ModelFields = MenuModel + { context_window: int, other?: string }
 ProviderModel = ModelFields + { id, provider, version }
 
 Task    = { id, name, triggers: TaskTrigger[], paused: boolean, paused_reason?: "user" | "once_done" | "restored",
-            action: TaskAction, max_running: 1..10, when_full?: "queue" | "skip", close_session?: boolean, same_session?: boolean, created_at, updated_at, created_by: Actor, updated_by: Actor, next_at?,
+            action: TaskAction, max_running: 1..10, when_full?: "queue" | "skip", close_session?: boolean, same_session?: boolean, report?: boolean, created_at, updated_at, created_by: Actor, updated_by: Actor, next_at?,
             last_run?: TaskRun, recent_runs: TaskRun[], queued: int, unseen_failure: boolean, version: int }   // last_run: the latest that started. recent_runs: up to 12, newest first, without the queued ones
 TaskTrigger = { kind: "schedule", rule: Rule, timezone }   // a task has one; kinds a client does not know are kept
 Rule    = { kind: "daily" | "weekdays", time }         // time = "HH:MM"
@@ -376,8 +376,8 @@ When the `automations` module is off, all task operations return `module_disable
 |---|---|---|---|---|---|
 | `task/list` | `{ after?, limit? }` → `{ items: Task[], next?, cursor }` | — | C·CLI | Paginated | Scheduled tasks (list, sidebar rows, red dot) |
 | `task/get` | `{ task }` → `{ task, next_runs: timestamp[] }` (the next 3 computed by the hub) | — | C·CLI | — | Scheduled tasks (task page) |
-| `task/create` | `{ request_id, name, triggers, action, max_running?, when_full?, close_session?, same_session?, paused?: boolean }` → `{ task }` (`max_running` defaults to 1, and stays 1 for a task that writes to a session; `when_full` to `queue`; `close_session` and `same_session` to false: only a task that opens sessions with an agent can set them, and one session needs `max_running` 1) | `invalid_rule { reason }`, `device_not_usable`, `archived`, `attachment_unavailable` | C·CLI | — | Scheduled tasks (create) |
-| `task/update` | `{ task, changes: Partial<{ name, triggers, action, max_running, when_full, close_session, same_session }>, version }` → `{ task }` | `invalid_rule`, `device_not_usable`, `archived`, `attachment_unavailable` | C·CLI | — | Scheduled tasks (edit) |
+| `task/create` | `{ request_id, name, triggers, action, max_running?, when_full?, close_session?, same_session?, report?, paused?: boolean }` → `{ task }` (`max_running` defaults to 1, and stays 1 for a task that writes to a session; `when_full` to `queue`; `close_session` and `same_session` to false: only a task that opens sessions with an agent can set them, and one session needs `max_running` 1) | `invalid_rule { reason }`, `device_not_usable`, `archived`, `attachment_unavailable` | C·CLI | — | Scheduled tasks (create) |
+| `task/update` | `{ task, changes: Partial<{ name, triggers, action, max_running, when_full, close_session, same_session, report }>, version }` → `{ task }` | `invalid_rule`, `device_not_usable`, `archived`, `attachment_unavailable` | C·CLI | — | Scheduled tasks (edit) |
 | `task/delete` | `{ task }` → `{}` (deletes run records too) | — | C·CLI | — | Scheduled tasks |
 | `task/duplicate` | `{ request_id, task }` → `{ task }` (a paused copy) | — | C | — | Scheduled tasks |
 | `task/pause` | `{ task }` → `{ task }` (stops immediately) | — | C·CLI | — | Scheduled tasks |
@@ -398,11 +398,11 @@ When the `automations` module is off, all task operations return `module_disable
 | `push/unregister` | `{}` → `{}` | C (iOS); `self` | Logout |
 | `client/notify_prefs` (M1) | `{}` → `{ prefs }` | C; `self` | Settings (notifications) |
 | `client/set_notify_prefs` (M1) | `{ prefs: { pending, done, error, sound } }` → `{ prefs }` (all on by default per client, the sound switch independent of categories) | C; `self` | Settings (notifications) |
-| `presence/report` | `{ active: boolean, foreground_session?: id \| null }` → `{}` (reported by the app on foreground/background transitions and session changes, and by the desktop when whole-machine idle crosses the threshold; `active: false` is reported immediately on backgrounding) | C; `self` | Both clients, no UI |
+| `presence/report` | `{ active: boolean, foreground_session?: id \| null, foreground_sessions?: id[] }` → `{}` (core: works with push off; `foreground_sessions` names every session on screen when there are several, up to 8; reported by the app on foreground/background transitions and session changes, and by the desktop when whole-machine idle crosses the threshold; `active: false` is reported immediately on backgrounding) | C; `self` | Both clients, no UI |
 
 ### 3.9 Plugins, topics and the CLI
 
-- The operations, topics and errors of plugins (`_cove/plugin/*`, M5) are in [plugins.md §5](plugins.md#5-operations-topics-and-errors), those of session topics (`_cove/topic/*`, M8) in [topics.md §4](topics.md#4-operations-topic-and-error).
+- The operations, topics and errors of plugins (`_cove/plugin/*`, M5) are in [plugins.md §5](plugins.md#5-operations-topics-and-errors), those of session topics (`_cove/topic/*`, M8) in [topics.md §4](topics.md#4-operations-topic-and-error), those of the inbox (`_cove/inbox/*`, M9) in [inbox.md §4](inbox.md#4-operations-and-topic).
 - Descriptions of CLI subcommands (`cove ls`, `cove create`, `cove send` …) are generated from `ops/`, and each call is issued as the operation of the same name or per the whitelist in `ops/abp-policy.ts`; commands such as `cove wait` and `cove close <session>...` combine existing read operations and multiple write calls in the CLI, without a separate interface.
 
 ## 4. Subscriptions and events

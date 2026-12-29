@@ -6,6 +6,7 @@ import { HOOK_MAX_BODY_BYTES, SECOND_MS } from "../shared/constants.js";
 import type { readHookEnvironment } from "../shared/env.js";
 
 import { CliSocketClient } from "./client.js";
+import { sessionHint } from "./session-hint.js";
 
 type Session = NonNullable<ReturnType<typeof readHookEnvironment>>;
 export interface HookIo {
@@ -49,7 +50,10 @@ export async function forwardHook(name: string, env: ReturnType<typeof readHookE
     const rule = hookRule(agent, body);
     if (!rule) return;
     const reply = await io.relay(env, agent, body, Math.max(1, rule.timeout_s - 1) * SECOND_MS);
-    if (rule.blocking && reply && reply.status >= 200 && reply.status < 300 && reply.body.length) io.write(reply.body);
+    if (!reply || reply.status < 200 || reply.status >= 300) return;
+    // An agent the node only found in a terminal has no session number: what it would send out would not be its own.
+    const answer = rule.blocking ? reply.body : env.session === undefined ? undefined : sessionHint(agent, rule.event, body);
+    if (answer) io.write(answer);
   } catch {
     // The agent continues locally on a refused connection, expired deadline, or failed pipe.
   }

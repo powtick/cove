@@ -3,7 +3,7 @@
 
 import { describe, expect, test } from "bun:test";
 import { scoped } from "../src/renderer/src/data/view";
-import { agentDraftKey, attached, drafts, dropDrafts, keptPlaces, newDraftKey, putBack, selectOnMount } from "../src/renderer/src/detail/drafts";
+import { agentDraftKey, attached, drafts, dropDrafts, keptPlaces, moveDraft, newDraftKey, putBack, selectOnMount } from "../src/renderer/src/detail/drafts";
 
 describe("leaving a domain", () => {
   test("drops what was written in it, on the new-session page too; another domain's stays", () => {
@@ -23,4 +23,14 @@ describe("leaving a domain", () => {
     expect(left(scoped("hub-b", "session-1"))).toEqual([true, true, true, false]);
     expect(left(newDraftKey("hub-b"))).toEqual([true, true, true, true]);
   });
+});
+
+test("a topic started on a device of another domain takes the text there and leaves the files", () => {
+  const [from, to] = ["hub-c", "hub-d"].map((hub) => `${newDraftKey(hub)}:topic`) as [string, string];
+  putBack(from, "export the bills", [{ name: "shot.png", size: 3 }]);
+  moveDraft(from, to);
+  expect([drafts.get(to), attached.has(to)]).toEqual(["export the bills", false]);
+  expect([drafts.has(from), attached.has(from)]).toEqual([false, false]);
+  moveDraft(from, to);
+  expect(drafts.get(to)).toBe("export the bills");
 });

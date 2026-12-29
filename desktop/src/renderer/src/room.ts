@@ -14,7 +14,7 @@ const LEAST_GRAPH = SIZE["graph-min"];
 /** And the least an automation does: its form keeps its lines, so nothing in it moves down as the drawer opens. */
 const LEAST_TASK = SIZE["content-min"];
 
-/** A session is in the drawer of the topics or the automations page. */
+/** A session is in the drawer of the page on screen. */
 export const hasBeside = (s: Panes): boolean => besideOf(s) !== undefined && panesOf(s).length > 0;
 
 /** What the drawer leaves the page under it at least. */

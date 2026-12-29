@@ -86,6 +86,8 @@ public final class DomainModel: Identifiable {
     public let plugins = DomainPlugins()
     /// Its topics by id, empty while the hub has the module off (docs/architecture/topics.md).
     public internal(set) var topics: [String: SessionTopic] = [:]
+    /// What waits for the user, put off or not, by id (docs/architecture/inbox.md).
+    var inbox: [String: InboxEntry] = [:]
     @ObservationIgnored private var cachedTaskNames: [String: String]?
     var taskNames: [String: String] {
         if let cachedTaskNames { return cachedTaskNames }
@@ -173,6 +175,7 @@ public final class DomainModel: Identifiable {
         tasks = decodeItems(partition.topicItems[TopicKey(topic: .tasks)] ?? [])
         plugins.items = decodeItems(partition.topicItems[TopicKey(topic: .plugins)] ?? [])
         topics = decodeItems(partition.topicItems[TopicKey(topic: .sessionTopics)] ?? [])
+        inbox = decodeItems(partition.topicItems[TopicKey(topic: .inbox)] ?? [])
     }
 
     /// Replaces the session list from a fresh `_cove/session/list` response.
@@ -290,6 +293,7 @@ public final class DomainModel: Identifiable {
         case .tasks: tasks.removeAll()
         case .plugins: plugins.clear()
         case .sessionTopics: topics.removeAll()
+        case .inbox: inbox.removeAll()
         case .deviceResources, .taskRuns, .pluginEvents:
             break
         }
@@ -310,6 +314,7 @@ public final class DomainModel: Identifiable {
         plugins.clear()
         plugins.libraries = nil
         topics.removeAll()
+        inbox.removeAll()
         cursors.removeAll()
     }
 
@@ -425,6 +430,7 @@ public final class DomainModel: Identifiable {
         case .sessionTopics(let payload):
             for item in payload.upserts ?? [] { topics[item.id] = item }
             for removedID in payload.removes ?? [] { topics.removeValue(forKey: removedID) }
+        case .inbox(let payload): apply(inbox: payload.upserts, removes: payload.removes)
         case .taskRuns, .pluginEvents, .unknown:
             break
         }

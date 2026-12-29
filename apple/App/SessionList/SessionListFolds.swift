@@ -173,7 +173,7 @@ struct RepoFilterRow: View {
 }
 
 /// The filter's capsule: `chip` high, on `fill`, in a full touch target.
-private struct FilterFace: ViewModifier {
+struct FilterFace: ViewModifier {
     let strong: Bool
 
     func body(content: Content) -> some View {

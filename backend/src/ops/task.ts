@@ -11,6 +11,7 @@ import {
   Id,
   MaxRunning,
   pageParams,
+  Report,
   RequestId,
   RuleSchema,
   SameSession,
@@ -54,6 +55,7 @@ export const TASK_OPS = {
       when_full: WhenFull.optional(),
       close_session: CloseSession.optional(),
       same_session: SameSession.optional(),
+      report: Report.optional(),
       paused: z.boolean().optional(),
     }),
     result: TaskResult,
@@ -74,6 +76,7 @@ export const TASK_OPS = {
           when_full: WhenFull,
           close_session: CloseSession,
           same_session: SameSession,
+          report: Report,
         })
         .partial(),
       version: Version,

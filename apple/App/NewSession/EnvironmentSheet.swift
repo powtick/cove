@@ -135,6 +135,17 @@ struct EnvironmentSheet: View {
     }
 
     @ViewBuilder private var browser: some View {
+        let domains = model.topicDomains
+        if domains.count > 1 {
+            Section {
+                Picker(
+                    "Domain",
+                    selection: Binding(get: { model.domainID }, set: { if let id = $0 { model.chooseDomain(id) } })
+                ) {
+                    ForEach(domains) { Text(verbatim: $0.record.name).tag(String?.some($0.id)) }
+                }
+            }
+        }
         Section {
             devicePills
                 .listRowInsets(EdgeInsets())

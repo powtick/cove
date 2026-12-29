@@ -6,6 +6,7 @@ import type { CoveSession } from "@cove/backend/ops";
 import { runDetached } from "../../../shared/detached";
 import { APP_VERSION } from "../../../shared/version";
 import { useDevices } from "../devices/store";
+import { showInbox } from "../inbox/store";
 import { firstTopic } from "../panes";
 import { readDomain, readTopic, saveDomain, saveTopic } from "../settings/preferences";
 import { setThisDevices, useSettings } from "../settings/store";
@@ -117,6 +118,7 @@ function show(hub: HubData, timeZone: string, seen: Set<string>): void {
   setThisDevices(localDevices(hub));
   useSettings.setState((s) => ({ data: settingsOf(hub, s.data, APP_VERSION) }));
   showTasks(hub);
+  showInbox(hub);
 }
 
 const same = <T>(a: readonly T[], b: readonly T[]) => a.length === b.length && a.every((x, i) => x === b[i]);

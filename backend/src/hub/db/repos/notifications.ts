@@ -1,3 +1,4 @@
+import type { Turn } from "@agent-bridge/protocol";
 import type { Posted } from "../../../ops/index.js";
 import type { SqlRow, SqlRunner } from "../../../platform/db.js";
 import { NOTIFY_PREVIEW_MAX_CHARS } from "../../../shared/constants.js";
@@ -23,13 +24,15 @@ export interface SessionInfo {
   device: string;
   agent: string;
   seenAt?: string | undefined;
+  /** The main session of a topic. */
+  main?: boolean;
 }
 
 export async function notificationSession(db: SqlRunner, session: string): Promise<SessionInfo | undefined> {
   const r = (
     await db.query(
       `select s.seen_at,d.name as device,coalesce(abp_projection(su.summary)->>'title', s.name, s.id) as title,
-    abp_projection(su.summary)->'agent'->>'id' as agent
+    abp_projection(su.summary)->'agent'->>'id' as agent, exists (select 1 from session_topics t where t.main_session=s.id) as main
     from sessions s join devices d on d.id=s.node_device_id join abp_summaries su on su.session=s.id where s.id=$1 and s.purpose is null`,
       [session],
     )
@@ -40,6 +43,7 @@ export async function notificationSession(db: SqlRunner, session: string): Promi
       title: text(r, "title"),
       agent: text(r, "agent"),
       seenAt: r.seen_at ? iso(r, "seen_at") : undefined,
+      main: flag(r, "main"),
     }
   );
 }
@@ -123,6 +127,19 @@ export async function rememberOccurrences(tx: SqlRunner, changes: NoticeDelivery
 export async function retiredKeys(db: SqlRunner, keys: readonly string[]) {
   const { rows } = await db.query(`select key from notification_receipts where key in ${IDS}`, [idList(keys)]);
   return new Set(rows.map((r) => text(r, "key")));
+}
+
+/** Keeps what these would tell from being told, now or on a replay. */
+export async function retire(tx: SqlRunner, session: string, keys: readonly string[]) {
+  if (keys.length === 0) return;
+  await tx.query(`insert into notification_receipts(key,session_id) select value,$2 from jsonb_array_elements_text($1::text::jsonb) order by value on conflict do nothing`, [idList(keys), session]);
+}
+
+/** Turns as the store has them now. */
+export async function storedTurns(db: SqlRunner, session: string, epoch: number, turns: readonly string[]): Promise<Turn[]> {
+  if (turns.length === 0) return [];
+  const { rows } = await db.query(`select turn from abp_turns where session=$2 and epoch=$3 and id in ${IDS} order by pos,seq_id`, [idList(turns), session, epoch]);
+  return rows.map((r) => JSON.parse(text(r, "turn")));
 }
 
 export async function activeNotices(db: SqlRunner, domain: string, session: string, through: string): Promise<Notice[]> {

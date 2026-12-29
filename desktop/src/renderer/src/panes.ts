@@ -2,7 +2,7 @@
 // at, whose files are watched) asks here rather than reading a page's own state.
 
 import { isOver, type Snapshot, topicOf, topicOfSession } from "./shared";
-import { GRAPH, type Pane, type State, TASKS, type TopicPage, type TopicView } from "./state";
+import { GRAPH, INBOX, type Module, type Pane, type State, TASKS, type TopicPage, type TopicView } from "./state";
 
 export type { Pane } from "./state";
 
@@ -25,16 +25,22 @@ export function topicPanes(s: Topics): { readonly main: Pane | undefined; readon
   return { main, beside: beside && beside.id !== main?.id ? beside : undefined };
 }
 
-/** The key the page on screen keeps its drawer under: the automations page has one of its own. */
-export const drawerKey = (s: Page): string | undefined => (s.module === "tasks" ? TASKS : viewKey(s.topicPage));
+/** The pages with a drawer and no session in the middle, each with its own key among the views: its module's name. */
+const LISTS = [INBOX, TASKS] as const;
+const listKey = (module: Module) => LISTS.find((key) => key === module);
+const listPane = (s: Topics, key: (typeof LISTS)[number]): Pane | undefined => s.topicViews[key]?.beside ?? undefined;
 
-const runPane = (s: Topics): Pane | undefined => s.topicViews[TASKS]?.beside ?? undefined;
+/** The key the page on screen keeps its drawer under. */
+export const drawerKey = (s: Page): string | undefined => listKey(s.module) ?? viewKey(s.topicPage);
 
-/** As `topicPanes`, of the page on screen: the automations page has a drawer, and no session in the middle. */
-export const pagePanes = (s: Page): ReturnType<typeof topicPanes> => (s.module === "tasks" ? { main: undefined, beside: runPane(s) } : topicPanes(s));
+/** As `topicPanes`, of the page on screen. */
+export function pagePanes(s: Page): ReturnType<typeof topicPanes> {
+  const key = listKey(s.module);
+  return key ? { main: undefined, beside: listPane(s, key) } : topicPanes(s);
+}
 
 /** The session in the drawer of the page on screen. */
-export const besideOf = (s: Page): Pane | undefined => (s.module === "topics" || s.module === "tasks" ? pagePanes(s).beside : undefined);
+export const besideOf = (s: Page): Pane | undefined => (s.module === "topics" || listKey(s.module) ? pagePanes(s).beside : undefined);
 
 const listed = (panes: readonly (Pane | undefined)[]): Pane[] => panes.filter((pane) => pane !== undefined);
 
@@ -45,11 +51,11 @@ function topicList(s: Topics): Pane[] {
 
 /**
  * The sessions the pages hold, whether their page is the one showing or not: they stay subscribed, so coming back to
- * them is instant. One held by two pages is here once, with its terminal when either has it up.
+ * them is instant. One held by several pages is here once, with its terminal when either has it up.
  */
 export function heldPanes(s: Topics & Pick<State, "detail">): readonly Pane[] {
   const held = new Map<string, Pane>();
-  for (const pane of [...topicList(s), ...listed([runPane(s)]), ...(s.detail.kind === "session" ? [s.detail] : [])]) {
+  for (const pane of [...topicList(s), ...listed(LISTS.map((key) => listPane(s, key))), ...(s.detail.kind === "session" ? [s.detail] : [])]) {
     const known = held.get(pane.id);
     held.set(pane.id, known && known.face === "terminal" ? known : pane);
   }
@@ -62,8 +68,10 @@ export const samePlace = (a: View, b: View): boolean =>
 
 /** The sessions on screen, the main one first (in the narrow tier only while the session page shows). */
 export function panesOf(s: View): readonly Pane[] {
+  // The inbox has no page over its list: in the narrow tier its session covers it.
+  if (s.module === "inbox") return listed([besideOf(s)]);
   if (s.tier === "narrow" && s.page !== "detail") return [];
-  if (s.module === "tasks") return listed([runPane(s)]);
+  if (s.module === "tasks") return listed([besideOf(s)]);
   if (s.module === "topics") return topicList(s);
   return s.module === "sessions" && s.detail.kind === "session" ? [s.detail] : [];
 }
@@ -73,11 +81,11 @@ export const isShown = (s: View, id: string): boolean => panesOf(s).some((pane) 
 /**
  * Where a session goes that is opened from the page on screen (named in a conversation, resumed or forked there): it is
  * on the topics page already (`main`, `beside`); its place is next to what that page shows (`next`); on its own topic or
- * the sessions page (`called`); or, off the topics page, on the sessions page (`alone`). The automations page opens
- * every session in its drawer.
+ * the sessions page (`called`); or, off the topics page, on the sessions page (`alone`). The inbox and the
+ * automations page open every session in their drawer.
  */
 export function placeFrom(s: Page, id: string): "main" | "beside" | "next" | "called" | "alone" {
-  if (s.module === "tasks") return besideOf(s)?.id === id ? "beside" : "next";
+  if (listKey(s.module)) return besideOf(s)?.id === id ? "beside" : "next";
   if (s.module !== "topics") return "alone";
   const { main, beside } = topicPanes(s);
   if (id === main?.id) return "main";

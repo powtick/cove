@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test";
 import { placeFrom } from "../src/renderer/src/panes";
 import type { Session } from "../src/renderer/src/shared";
-import { type Module, TASKS, type TopicPage } from "../src/renderer/src/state";
+import type { Module, TopicPage } from "../src/renderer/src/state";
 
 const session = (id: string, topic?: string): Session => ({
   id,
@@ -23,7 +23,7 @@ const from = (id: string, module: Module, page: TopicPage = { kind: "topic", id:
     {
       module,
       topicPage: page,
-      topicViews: { [module === "tasks" ? TASKS : "t"]: { face: "chat", beside: beside ? { id: beside, face: "chat" } : null } },
+      topicViews: { [module === "tasks" || module === "inbox" ? module : "t"]: { face: "chat", beside: beside ? { id: beside, face: "chat" } : null } },
       snap: {
         now: "",
         time_zone: "UTC",
@@ -60,6 +60,12 @@ test("a session of another topic opens that topic, one of none the sessions page
   expect(from("other", "topics")).toBe("called");
   expect(from("alone", "topics")).toBe("called");
   expect(from("sent", "topics", { kind: "replace", id: "t", seq: 1 })).toBe("called");
+});
+
+test("from the inbox a session opens in its drawer, whatever topic it is in", () => {
+  expect(from("sent", "inbox")).toBe("next");
+  expect(from("alone", "inbox", undefined, "sent")).toBe("next");
+  expect(from("sent", "inbox", undefined, "sent")).toBe("beside");
 });
 
 test("beside the graph every session of a topic opens there", () => {

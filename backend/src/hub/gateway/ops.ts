@@ -3,7 +3,7 @@
 // are in the table of `ops/` but not here yet; the gateway answers them `method_not_found`.
 import type { JsonValue } from "@agent-bridge/protocol";
 import type * as z from "zod";
-import { type CoveActor, type HubModule, OPS, type OpName } from "../../ops/index.js";
+import { type CoveActor, type HubModule, OPS, type OpName, type OpParams, type OpResult } from "../../ops/index.js";
 import type { SecretBox } from "../../platform/crypto.js";
 import type { SessionFactsRow } from "../db/repos/sessions.js";
 import { type AgentSetupRegistry, agentInstall, agentLogin, agentUpdate } from "../handlers/agent-setup.js";
@@ -24,6 +24,7 @@ import { sessionList, sessionMarkSeen } from "../handlers/sessions.js";
 import { sessionSwitchHistory, sessionSwitchService } from "../handlers/switch-service.js";
 import { type UpdateHandlerDeps, updateRetry, updateStart } from "../handlers/updates.js";
 import { fsSearch, repoBranches, repoMove, repoRemove, requestGet, worktreeCreate, worktreeList, worktreeRemove } from "../handlers/worktrees.js";
+import type { Inbox } from "../modules/inbox/service.js";
 import type { PluginModule } from "../modules/plugins/module.js";
 import {
   type PluginOpDeps,
@@ -54,6 +55,7 @@ import {
 } from "../modules/plugins/ops.js";
 import type { PushCoordinator } from "../modules/push/coordinator.js";
 import { type Outcome, ok, refuse } from "../outcome.js";
+import type { Presence } from "../presence.js";
 import {
   type TaskDeps,
   taskCancelRun,
@@ -91,7 +93,9 @@ export interface SessionPorts {
 export type OpDeps = UpdateHandlerDeps &
   NodeDeps &
   SessionPorts & {
+    readonly presence: Presence;
     readonly push: PushCoordinator | undefined;
+    readonly inbox: Inbox | undefined;
     /** Absent while the module `automations` is off; its operations are refused before they get here. */
     readonly schedules: Schedules | undefined;
     /** Absent while the module `plugins` is off; its operations are refused before they get here. */
@@ -161,6 +165,28 @@ function onPushClient<R>(ctx: OpContext, run: (push: PushCoordinator, client: st
   const { push } = ctx.deps;
   if (!push) return refuse("internal");
   return ctx.caller.client ? run(push, ctx.caller.client) : refuse("forbidden");
+}
+
+/** The hub keeps where the person is for whoever needs it; what they have on screen is seen. */
+async function presenceReport(ctx: OpContext, p: OpParams<"presence/report">): Promise<Outcome<Handled<OpResult<"presence/report">>>> {
+  const { connection, caller, deps } = ctx;
+  if (caller.client === undefined || !connection?.isOpen()) return refuse("forbidden");
+  const sessions = [...new Set([...(p.foreground_session ? [p.foreground_session] : []), ...(p.foreground_sessions ?? [])])];
+  deps.presence.report(connection.id, caller.client, { active: p.active, sessions }, deps.clock.now().getTime());
+  if (p.active) await deps.push?.attended(caller.client, sessions);
+  return ok({ result: {} });
+}
+
+function onInbox<R>(ctx: OpContext, run: (inbox: Inbox) => Promise<Outcome<Handled<R>>>): Promise<Outcome<Handled<R>>> {
+  const { inbox } = ctx.deps;
+  return inbox ? run(inbox) : Promise.resolve(refuse("internal"));
+}
+
+async function inboxList(ctx: OpContext, inbox: Inbox, p: OpParams<"inbox/list">): Promise<Outcome<Handled<OpResult<"inbox/list">>>> {
+  // Taken before reading: what changes meanwhile comes again.
+  const cursor = ctx.deps.cursor("inbox");
+  const page = await inbox.list(p);
+  return page.ok ? ok({ result: { ...page.value, cursor } }) : page;
 }
 
 function onTasks<R>(ctx: OpContext, run: (deps: TaskDeps) => Promise<Outcome<Handled<R>>>): Promise<Outcome<Handled<R>>> {
@@ -244,15 +270,13 @@ export const OP_HANDLERS: ReadonlyMap<OpName, OpRun> = new Map([
   entry("node/remove", OPS["node/remove"].params, (c, p) => nodeRemove(c.deps, c.caller, p)),
   entry("client/create_pairing", OPS["client/create_pairing"].params, (c, p) => clientCreatePairing(c.deps, c.caller, p)),
   entry("client/revoke", OPS["client/revoke"].params, (c, p) => clientRevoke(c.deps, c.caller, p)),
+  entry("inbox/list", OPS["inbox/list"].params, (c, p) => onInbox(c, (inbox) => inboxList(c, inbox, p))),
+  entry("inbox/done", OPS["inbox/done"].params, (c, p) => onInbox(c, (inbox) => inbox.mark("inbox/done", p))),
+  entry("inbox/later", OPS["inbox/later"].params, (c, p) => onInbox(c, (inbox) => inbox.mark("inbox/later", p))),
+  entry("inbox/restore", OPS["inbox/restore"].params, (c, p) => onInbox(c, (inbox) => inbox.mark("inbox/restore", p))),
   entry("push/register", OPS["push/register"].params, (c, p) => onPushClient(c, (push, client) => push.register(client, p))),
   entry("push/unregister", OPS["push/unregister"].params, (c) => onPushClient(c, (push, client) => push.unregister(client))),
-  entry("presence/report", OPS["presence/report"].params, (c, p) =>
-    onPushClient(c, (push, client) => {
-      const connection = c.connection;
-      if (!connection?.isOpen()) return refuse("forbidden");
-      return push.report(connection.id, client, p);
-    }),
-  ),
+  entry("presence/report", OPS["presence/report"].params, (c, p) => presenceReport(c, p)),
   entry("client/notify_prefs", OPS["client/notify_prefs"].params, (c) => clientNotifyPrefs(c.deps, c.caller)),
   entry("client/set_notify_prefs", OPS["client/set_notify_prefs"].params, (c, p) => onPushClient(c, (push, client) => push.prefs(client, p.prefs))),
   entry("doctor/run", OPS["doctor/run"].params, (c, p) => doctorRun(c.deps, c.caller, p.device ?? c.device ?? c.deps.hub.id, p.fix ?? false)),

@@ -17,6 +17,7 @@ import {
   SETTING_DEFAULTS,
   type TaskRun,
 } from "@cove/backend/ops";
+import { syncInbox } from "./inbox.js";
 import { loadPersistedAuth, savePersistedAuth } from "./persist.js";
 import { seedPlugins } from "./plugins.js";
 import { isoAt, TopicLog, toJson } from "./protocol.js";
@@ -1106,6 +1107,7 @@ export function createSeedState(options: SeedOptions = {}): MockState {
     removedServices: new Set(),
     models: new Map([[model.id, model]]),
     topics: new Map(),
+    inbox: new Map(),
     tasks: new Map([[task1.id, task1]]),
     plugins: seedPlugins(t0),
     taskRuns: new Map([[task1.id, [task1Run]]]),
@@ -1132,6 +1134,8 @@ export function createSeedState(options: SeedOptions = {}): MockState {
   for (const name of options.scenarios ?? []) {
     applyScenario(state, name);
   }
+  // The inbox begins with what waits.
+  for (const rec of state.sessions.values()) syncInbox(state, undefined, rec, true);
   return state;
 }
 

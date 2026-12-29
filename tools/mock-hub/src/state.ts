@@ -21,7 +21,7 @@ import type {
 } from "@cove/backend/ops";
 import { agentsInPickerOrder, agentUnavailableReasons, backgroundSummary } from "@cove/backend/ops";
 import type * as z from "zod";
-
+import { type MockInboxEntry, syncInbox } from "./inbox.js";
 import type { MockPlugins } from "./plugins.js";
 import { isoAt, MockError, type TopicLog, toJson } from "./protocol.js";
 
@@ -201,6 +201,7 @@ export interface MockState {
   removedServices: Set<string>;
   models: Map<string, ProviderModel>;
   topics: Map<string, MockTopic>;
+  inbox: Map<string, MockInboxEntry>;
   tasks: Map<string, CoveTask>;
   taskRuns: Map<string, TaskRun[]>;
   plugins: MockPlugins;
@@ -271,6 +272,7 @@ export function broadcastSession(state: MockState, listeners: HubListeners, rec:
   }
   const change = state.topicLog.append({ upserts: [coveSessionView(rec)] }, "sessions");
   listeners.onTopicChange("sessions", undefined, change);
+  if (state.modules.includes("inbox")) syncInbox(state, listeners, rec);
   const topic = rec.topic === undefined ? undefined : state.topics.get(rec.topic);
   if (topic && topic.pushed !== countsOf(state, topic)) broadcastTopic(state, listeners, topic);
 }

@@ -19,7 +19,7 @@ export type Scope = "self";
 /** Who may call: `client` (desktop, iOS), `cli` (agents in sessions, the CLI on a device), `task` (scheduled tasks). */
 export type Caller = "client" | "cli" | "task";
 
-export type Milestone = "M1" | "M2" | "M3" | "M4" | "M5" | "M6" | "M7" | "M8";
+export type Milestone = "M1" | "M2" | "M3" | "M4" | "M5" | "M6" | "M7" | "M8" | "M9";
 
 export interface OpSpec<P extends z.ZodType = z.ZodType, R extends z.ZodType = z.ZodType> {
   readonly module: HubModule | null;
@@ -45,7 +45,7 @@ export interface OpSpec<P extends z.ZodType = z.ZodType, R extends z.ZodType = z
 }
 
 /** Topics of `_cove/watch` (docs/architecture/api.md §4.2). */
-export const TOPIC_NAMES = ["sessions", "devices", "device_resources", "domain", "worktrees", "services", "tasks", "task_runs", "plugins", "plugin_events", "session_topics"] as const;
+export const TOPIC_NAMES = ["sessions", "devices", "device_resources", "domain", "worktrees", "services", "tasks", "task_runs", "plugins", "plugin_events", "session_topics", "inbox"] as const;
 export type Topic = (typeof TOPIC_NAMES)[number];
 
 type Defaulted = "module" | "errors" | "scope" | "paged" | "secret_result" | "provisional";

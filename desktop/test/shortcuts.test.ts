@@ -17,6 +17,7 @@ describe("shortcut table", () => {
     expect(shortcutLabel("forward", { host: "browser", os: "mac" })).toBe("⌥→");
     expect(accelerator("topicsModule")).toBe("CmdOrCtrl+1");
     expect(accelerator("sessionsModule")).toBe("CmdOrCtrl+2");
+    expect(accelerator("inboxModule")).toBe("CmdOrCtrl+3");
     expect(accelerator("tasksModule")).toBe("CmdOrCtrl+4");
     expect(accelerator("pluginsModule")).toBe("CmdOrCtrl+5");
     expect(accelerator("devicesModule")).toBe("CmdOrCtrl+6");

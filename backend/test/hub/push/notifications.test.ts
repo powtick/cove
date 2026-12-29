@@ -1,161 +1,16 @@
 import { expect, test } from "bun:test";
-import type { Event, EventEnvelope, Interaction, JsonValue, KnownEvent, SessionState } from "@agent-bridge/protocol";
-import type { HubApp } from "../../../src/hub/app.js";
+import type { Event, Interaction, KnownEvent, SessionState } from "@agent-bridge/protocol";
 import { PostgresAbpStore } from "../../../src/hub/db/abp-store/store.js";
-import { JobRunner } from "../../../src/hub/jobs/runner.js";
-import { inputRequest, notificationIdentity } from "../../../src/hub/modules/push/identity.js";
-import { pushJobHandlers } from "../../../src/hub/modules/push/jobs.js";
-import { noticeOf, relevant } from "../../../src/hub/modules/push/policy.js";
+import { inputRequest, notificationIdentity } from "../../../src/hub/notices/identity.js";
+import { noticeOf } from "../../../src/hub/notices/notice.js";
 import { replyTurn } from "../../../src/hub/sessions/reply.js";
 import { COVE_EXT } from "../../../src/hub/stamp.js";
 import * as ops from "../../../src/ops/index.js";
-import { type OpName, PostedSchema, PushBodySchema } from "../../../src/ops/index.js";
-import { type ApnsDelivery, type ApnsRegistration, ApnsRejected, type ApnsResult } from "../../../src/platform/apns.js";
+import { PostedSchema, PushBodySchema } from "../../../src/ops/index.js";
+import { ApnsRejected } from "../../../src/platform/apns.js";
 import { JOB_RETRY_FIRST_MS, PUSH_ESCALATE_MS } from "../../../src/shared/constants.js";
 import { agent, defaults, ids, now } from "../../contract/fixtures.js";
-import { hubDatabaseTemplate } from "../../contract/hub-database.js";
-import { clientSecret } from "../../contract/hub-fixture.js";
-import { useDatabaseTemplate } from "../../db/database.js";
-import { runTestApp } from "../support/app.js";
-import { FakeScheduler } from "../support/fakes.js";
-
-const openDatabase = useDatabaseTemplate(hubDatabaseTemplate);
-const session = ids.session;
-const registration = { token: "deadbeef", environment: "sandbox", public_key: "NYBy1jZYgNGu6jKa35EhODhR7SGijjt16WXQ0s0WYlQ=", key_id: "test" };
-function card(id: string, rev = 1, state = "pending", occurrence = "one"): KnownEvent {
-  const interaction: Interaction = {
-    id,
-    rev,
-    state,
-    occurrence,
-    kind: "question",
-    turn: "turn",
-    title: "A question",
-    prompt: "Choose one",
-    options: [],
-    questions: [{ id: "q", mode: "single", text: "Choose one", options: [{ id: "y", label: "Yes" }] }],
-    answerable: ["client"],
-    created_at: now,
-    source: { decoder: "fixture", decoder_version: "1", channel: "hook" },
-  };
-  return rev === 1 ? { type: "interaction_opened", interaction } : { type: "interaction_updated", interaction };
-}
-function turn(id: string, status: string): Event {
-  return {
-    type: "turn_updated",
-    turn: { id, pos: 1, initiator: { kind: "user" }, status, started_at: now, ended_at: now, ...(status === "failed" && { error: { name: "failed", message: "Task failed" } }) },
-  };
-}
-
-async function fixture(cleanup: AsyncDisposableStack) {
-  const { db } = cleanup.use(await openDatabase());
-  let time = Date.parse(now);
-  let next = 0;
-  const clock = { now: () => new Date(time) };
-  const scheduler = new FakeScheduler(() => time);
-  const sent: ApnsDelivery[] = [];
-  let answer: (r: ApnsRegistration, d: ApnsDelivery) => Promise<ApnsResult> = async () => ({ invalid: false });
-  const errors: string[] = [];
-  let worker: JobRunner | undefined;
-  const options = {
-    clock,
-    scheduler,
-    newId: () => `push-id-${++next}`,
-    wakeJobs: () => worker?.wake(),
-    mobilePush: {
-      send: (r: ApnsRegistration, d: ApnsDelivery) => {
-        sent.push(d);
-        return answer(r, d);
-      },
-    },
-  };
-  let app = await runTestApp(db, options);
-  const makeRunner = (a: HubApp) =>
-    new JobRunner({
-      db,
-      clock,
-      scheduler,
-      handlers: a.push ? pushJobHandlers(a.push) : {},
-      onError: (task) => {
-        errors.push(task);
-      },
-    });
-  worker = makeRunner(app);
-  const stop = async () => {
-    await worker?.stop();
-    await app.close();
-  };
-  cleanup.defer(stop);
-  const store = new PostgresAbpStore(db);
-  let seq = 0;
-  let epoch = 1;
-  async function append(event: Event, wake = true) {
-    const env: EventEnvelope = { session, seq: ++seq, epoch, event };
-    await store.appendEvent(session, env);
-    if (wake && relevant(env)) {
-      app.pushTimeline.written(session);
-      await app.pushTimeline.idle();
-      await idle();
-    }
-  }
-  async function idle() {
-    await worker?.idle();
-  }
-  const call = (client: string, op: OpName, params: JsonValue = {}) =>
-    app.gateway.calls.call({ kind: "client", client, device: ids.personalDevice }, op, params, { connection: { id: client, isOpen: () => true } });
-  async function http(path: string, actor: "owner" | "phone" | "owner_second" = "owner", body?: object) {
-    const r = await app.http.handle(
-      new Request("https://hub.test" + path, { method: body ? "POST" : "GET", headers: { authorization: `Bearer ${clientSecret(actor)}` }, ...(body && { body: JSON.stringify(body) }) }),
-      "local",
-    );
-    if (r.kind !== "response") throw new Error("expected response");
-    return r.response;
-  }
-  async function stream(actor: "owner" | "owner_second" = "owner") {
-    const r = await http("/notify", actor);
-    expect(r.status).toBe(200);
-    const reader = r.body!.getReader();
-    cleanup.defer(() => reader.cancel());
-    return async () => {
-      const { value } = await reader.read();
-      const data = new TextDecoder().decode(value);
-      const lines = data.split("\n");
-      return { event: lines[0]?.slice(7), data: JSON.parse(lines[1]!.slice(6)) };
-    };
-  }
-  return {
-    db,
-    errors,
-    sent,
-    call,
-    http,
-    stream,
-    append,
-    register: async () => expect((await call(ids.phoneClient, "push/register", registration)).outcome).toMatchObject({ ok: true }),
-    advance: async (ms: number) => {
-      time += ms;
-      scheduler.runDue();
-      await idle();
-    },
-    setAnswer: (fn: typeof answer) => {
-      answer = fn;
-    },
-    newEpoch: async () => {
-      await store.beginEpoch(session, ++epoch, "fixture");
-      seq = 0;
-    },
-    restart: async (enabled = true) => {
-      await stop();
-      app = await runTestApp(db, enabled ? options : { ...options, modules: [] });
-      worker = makeRunner(app);
-      worker.wake();
-      await idle();
-    },
-    get app() {
-      return app;
-    },
-  };
-}
+import { card, fixture, registration, session, turn } from "./push-hub.js";
 
 test("notification answers have no HTTP route", async () => {
   await using cleanup = new AsyncDisposableStack();
@@ -424,6 +279,34 @@ test("per-client category and sound preferences, global foreground suppression a
   await f.append(turn("phone", "failed"));
   expect(f.sent.at(-1)?.message.request).toBe("phone");
   expect((await (await f.stream("owner_second"))()).data.items).toEqual([]);
+});
+
+test("a phone without notifications does not keep a reminder from the others", async () => {
+  await using cleanup = new AsyncDisposableStack();
+  const f = await fixture(cleanup);
+  const desktop = await f.stream();
+  await desktop();
+  await f.call(ids.phoneClient, "presence/report", { active: true });
+  await f.append(card("question"));
+  expect((await desktop()).data).toMatchObject({ kind: "pending" });
+});
+
+test("every session a client has on screen is seen; the hub knows it with push off as well", async () => {
+  await using cleanup = new AsyncDisposableStack();
+  const f = await fixture(cleanup);
+  await f.register();
+  await f.append(card("beside"));
+  expect((await (await f.stream())()).data.items).toHaveLength(1);
+  const both = { active: true, foreground_session: ids.secondSession, foreground_sessions: [ids.secondSession, session] };
+  expect((await f.call(ids.ownerClient, "presence/report", both)).outcome).toEqual({ ok: true, value: {} });
+  expect([session, ids.secondSession].map((id) => f.app.presence.viewing(id))).toEqual([true, true]);
+  expect((await (await f.stream())()).data.items).toEqual([]);
+  await f.call(ids.ownerClient, "presence/report", { active: false, foreground_sessions: [session] });
+  expect(f.app.presence.viewing(session)).toBe(false);
+
+  await f.restart(false);
+  expect((await f.call(ids.ownerClient, "presence/report", both)).outcome).toEqual({ ok: true, value: {} });
+  expect(f.app.presence.viewing(session)).toBe(true);
 });
 
 test("turning off pending alerts withdraws an existing desktop notification and clears it from the next sync", async () => {

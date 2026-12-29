@@ -37,13 +37,18 @@ Top to bottom, in the module's sidebar ([modules.md §1](modules.md#1-navigation
 
 ## 4. Making a topic
 
-One dialog (`dialog-browse` wide), from “New Topic” or from the menu of a conversation that is in no topic (“Make a Topic”).
+**“New Topic” asks first what leads it**, in a dialog (`dialog-browse` wide): the name, and under “Main session” two rows, “New Session ›” and “Existing Session”, which is faded while no conversation could lead one.
 
-- **Topic name**, with the focus in it. Nothing is created without one.
-- **Main session**: “New” is the new session page's own choices (device, repository, worktree, agent, model, permission mode) without a first message; with several domains the devices are grouped by domain, and only domains that have topics are there. “Existing” is a list of the open conversations in no topic, the last active first, with a search field; a row says where the session works, or how many sessions come along with it (“With 3 it sent out”).
-- From a session's menu the name and the main session are filled in already, and only the name can be changed.
+**“New Session”** goes on to the new session page ([components §11](components.md#11-new-session)) in the middle, “New Topic” the current row: the same question, target bar and box, the cursor in the prompt. The first message starts the main session and makes the topic, in one step, and the page turns to it. A session that couldn't be started makes no topic; the reason is on the page, which stays as it was filled in.
+
+- **The name** is a field in the title bar (`list` wide); one written in the dialog is in it already. Left empty the topic takes the first words of the message, by the rule for an automation's name ([modules.md §2](modules.md#2-automations)), shown in the field as they are written. Enter goes on to the prompt.
+- It starts at the place of the session on screen, else of the last one looked at. The menu of devices has those of every shown domain with topics, under each domain's name while there are several; one of another domain takes the text there, not the files. A terminal can't be picked.
+- Its draft is its own, apart from the new session page's: left with something written, it is there again with its name and place.
+
+**“Existing Session”** opens a menu of the open conversations in no topic: the last active first as the dialog opened, and no row moves after that. A row says where the session works, or how many sessions come along with it (“With 3 it sent out”). Picking one puts its title in as the name, there to be changed; picking another puts that one's in its place, but a name that was written or changed stays. The row shows the one picked, and “Create Topic” waits for it; with the name emptied the topic takes the session's title. The page turns to it with the focus in the composer. Going on to “New Session” after all leaves a title that was put in behind.
+
+- **From a session's menu** (“Make a Topic”, while it is in no topic) the same dialog, with that session in place of the two rows and its title filled in already; only the name can be changed.
 - What a session sent out earlier comes along, closed ones too, except what is in another topic already.
-- On “Create Topic” the page turns to the topic with the focus in the composer. A session that couldn't be started makes no topic; the reason is in the dialog, which stays as it was filled in.
 
 **No topics yet**: “No topics yet”, one “New Topic” button, and up to five open conversations that sent work out, with how many each sent. Pressing one opens the dialog on it.
 
@@ -73,7 +78,7 @@ Every topic that goes on, as dots and lines: each session with a line to the one
 | A notification of another session in a topic | Its topic, the drawer on that session |
 | A notification of a session in no topic | The sessions page |
 | The session list, search, a mail's sender | The sessions page, that session alone |
-| An automation's run | It stays on the automations page, in a drawer like this one ([modules.md §2](modules.md#2-automations)) |
+| The inbox, an automation's run | It stays on that page, in a drawer like this one ([inbox.md §4](inbox.md#4-desktop), [modules.md §2](modules.md#2-automations)) |
 
 On iPhone and iPad see §8.
 
@@ -85,6 +90,9 @@ The same topics and the same actions, laid out for one session at a time: no dra
 - **Tapping a card goes right to the main session.** Holding it brings the topic's menu (§2). A card has no reordering, so nothing else wants the long press.
 - **The tree is a page of its own**, behind one round button at the top right of every session in a topic, left of “Files” (SF Symbol `list.bullet.indent`), with an amber or red dot while another session of the topic waits or failed. It is §2's tree with rows for a finger: the title (body) with the number that folds what it sent out, the place under it (footnote, cut in the middle), the session it was opened from filled `sel`, the closed ones under “Closed N”. Tapping a row opens the session, swiping an open one left reveals “Close Session”; the topic's menu is “…” at the top right.
 - **One step back is the main session.** Any other session of a topic lies over the main one, whichever way it was opened: from the tree, or from a notification. From the session list, a search, a mail or an automation's run it is alone, and back leads where it was opened.
-- **Making one** (§4) is a sheet, half the screen or all of it, the focus in the name, “Create” at the top right. “New” has the domain (while several have topics), “Choose Environment” and the new session page's box without its text; “Existing” is the list with its search field. A refusal is said right under the name. From a conversation it is “Make a Topic” in the title's menu.
+- **Making one** (§4): “+” brings up a sheet, half the screen or all of it, like the desktop's dialog: the topic's name on top, “Main session” under it, “Create” at the top right. With no conversation outside a topic it comes up too, for the name, with “Existing Session” faded.
+  - The first row under “Main session” is “New Session”: the sheet goes and the new session page is pushed (on iPad it takes the main area), the name in a field right under the navigation bar, the keyboard's Next going on to the prompt. A name written on the sheet comes along, a session's title doesn't. “Choose Environment” has the domain on top while several have topics.
+  - Under it “Existing Session”, a row that opens the system menu with the conversations to choose from, as the desktop's: its mark and title, where it works or how many come along under it, a check on the one picked, whose title the row then shows. “Create” waits for one, and a refusal is said right under the name.
+  - From a conversation the same sheet is “Make a Topic” in the title's menu, on that session alone, the focus in the name.
 - **Replace Main Session** (§5) is the new session page, pushed, its message written already; also at the bottom of a closed main session, beside “Resume Session”. Rename and Dissolve are system alerts, and so is an error of any of these.
-- **iPad with its sidebar**: a segmented control at the sidebar's top, “Topics” and “Sessions” (not there while no hub has topics), instead of the first two tabs; a notification turns it to the side its session is on. The card of the topic on screen is filled `sel`, “New Topic” floats at the bottom right as “New Session” does. A session opens in the main area, in place of the one before, and the tree comes down from its button as a popover, at least `topic-tree` wide.
+- **iPad with its sidebar**: a segmented control at the sidebar's top, “Topics”, “Sessions” and “Inbox” (each only while some hub has it; none while there is only one), instead of the first three tabs; a notification turns it to the side its session is on. The card of the topic on screen is filled `sel`, “New Topic” floats at the bottom right as “New Session” does. A session opens in the main area, in place of the one before, and the tree comes down from its button as a popover, at least `topic-tree` wide.

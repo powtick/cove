@@ -119,7 +119,7 @@ export function withoutDomain(state: Pick<State, "readers" | "receipts" | "expan
     receipts: keep(state.receipts),
     expanded: keep(state.expanded),
     closing: keep(state.closing),
-    topicViews: keep(state.topicViews),
+    topicViews: withoutPanes(keep(state.topicViews), (id) => id.startsWith(prefix)),
     trail: state.trail.filter(keptJump),
     retraced: state.retraced && keptJump(state.retraced) ? state.retraced : null,
     backTo: state.backTo?.id.startsWith(prefix) ? null : state.backTo,

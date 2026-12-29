@@ -1,0 +1,286 @@
+// The inbox on a running hub (docs/architecture/inbox.md): what comes in from a session's events, what the person does
+// with it, and what survives a restart.
+import { expect, test } from "bun:test";
+import type { Event, EventEnvelope, Ext, Interaction, Item, JsonValue, Turn } from "@agent-bridge/protocol";
+
+import type { HubApp } from "../../../src/hub/app.js";
+import { PostgresAbpStore } from "../../../src/hub/db/abp-store/store.js";
+import { concernsInbox } from "../../../src/hub/modules/inbox/fold.js";
+import { relevant } from "../../../src/hub/notices/notice.js";
+import { DEFAULT_MODULES, type HubModule, type InboxEntry, InboxEntrySchema, type OpName } from "../../../src/ops/index.js";
+import { ids, now } from "../../contract/fixtures.js";
+import { hubDatabaseTemplate } from "../../contract/hub-database.js";
+import { useDatabaseTemplate } from "../../db/database.js";
+import { runTestApp } from "../support/app.js";
+import { FakeScheduler } from "../support/fakes.js";
+
+const openDatabase = useDatabaseTemplate(hubDatabaseTemplate);
+const session = ids.session;
+const source = { decoder: "fixture", decoder_version: "1", channel: "transcript" };
+const COVE = "_cove";
+const by = (kind: string): Ext => ({ [COVE]: { from: { kind } } });
+
+async function start(cleanup: AsyncDisposableStack) {
+  const { db } = cleanup.use(await openDatabase());
+  // The seed's own entry is about another session.
+  await db.query("delete from inbox_entries");
+  let time = Date.parse(now);
+  let next = 0;
+  let modules: readonly HubModule[] = DEFAULT_MODULES;
+  const clock = { now: () => new Date(time) };
+  const options = () => ({ clock, scheduler: new FakeScheduler(() => time), newId: () => `entry-${String(++next).padStart(4, "0")}`, modules });
+  let app: HubApp = await runTestApp(db, options());
+  cleanup.defer(() => app.close());
+  const store = new PostgresAbpStore(db);
+  let epoch = 1;
+  let seq = 0;
+  const at = () => clock.now().toISOString();
+
+  /** The bridge's write: the event, and what the store makes of it. */
+  async function append(event: Event, read = true) {
+    if ("turn" in event && typeof event.turn === "object") await store.putTurn(session, epoch, event.turn as Turn);
+    if ("item" in event) await store.putItem(session, epoch, event.item as Item);
+    if ("interaction" in event) await store.putInteraction(session, epoch, event.interaction as Interaction);
+    const env: EventEnvelope = { session, seq: ++seq, epoch, event };
+    await store.appendEvent(session, env);
+    time += 1000;
+    if (!read) return;
+    if (relevant(env)) app.pushTimeline.written(session);
+    if (concernsInbox(env)) app.inboxTimeline?.written(session);
+    await app.pushTimeline.idle();
+    await app.inboxTimeline?.idle();
+  }
+  const card = (id: string, rev = 1, state = "pending", occurrence = "one") =>
+    append({
+      type: rev === 1 ? "interaction_opened" : "interaction_updated",
+      interaction: {
+        ...{ id, rev, state, occurrence, kind: "question", turn: "turn", title: "A question", prompt: "Which one?", options: [], questions: [], answerable: ["client"] },
+        created_at: at(),
+        source: { ...source, channel: "hook" },
+      },
+    });
+  const turn = (id: string, status: string, ext: Ext | undefined, over: object = {}) =>
+    append({
+      type: status === "running" ? "turn_started" : "turn_updated",
+      turn: { id, pos: seq + 1, initiator: { kind: "user" }, status, started_at: at(), ...(status !== "running" && { ended_at: at() }), ...(ext && { ext }), ...over },
+    });
+  const says = (id: string, body: Item["body"], ext?: Ext, read = true) =>
+    append(
+      {
+        type: "item_added",
+        item: { id, turn: id, pos: seq + 1, rev: 1, created_at: at(), final: true, fallback: "", source, body, actor: { kind: body.type === "user_message" ? "user" : "agent" }, ...(ext && { ext }) },
+      },
+      read,
+    );
+  const call = async (op: OpName, params: JsonValue = {}) =>
+    (await app.gateway.calls.call({ kind: "client", client: ids.ownerClient, device: ids.personalDevice }, op, params, { connection: { id: "window", isOpen: () => true } })).outcome;
+  async function list(): Promise<InboxEntry[]> {
+    const outcome = await call("inbox/list");
+    if (!outcome.ok) throw new Error(outcome.error);
+    return InboxEntrySchema.array().parse((outcome.value as { items: unknown }).items);
+  }
+  const shown = async () => (await list()).map((entry) => `${entry.kind}:${entry.request}:${entry.state}`);
+  const restart = async (on: readonly HubModule[] = modules) => {
+    modules = on;
+    await app.close();
+    app = await runTestApp(db, options());
+  };
+  return {
+    db,
+    append,
+    card,
+    turn,
+    says,
+    call,
+    list,
+    shown,
+    restart,
+    at,
+    newEpoch: async () => {
+      await store.beginEpoch(session, ++epoch, "fixture");
+      seq = 0;
+    },
+    get app() {
+      return app;
+    },
+  };
+}
+
+test("requests, errors and ends come in, and go as they are dealt with", async () => {
+  await using cleanup = new AsyncDisposableStack();
+  const hub = await start(cleanup);
+  await hub.card("card");
+  const [entry] = await hub.list();
+  expect(entry).toMatchObject({ kind: "pending", state: "open", version: 1, session, request: "card", interaction_kind: "question", waits: true, preview: "Which one?", seen: false });
+  expect(entry?.title).not.toBe("");
+  expect(entry?.device).not.toBeUndefined();
+  await hub.card("card", 2, "resolved");
+  expect(await hub.shown()).toEqual([]);
+
+  await hub.turn("mine", "completed", by("device"));
+  await hub.says("mine", { type: "agent_message", text: "All green. More below." });
+  expect(await hub.list()).toMatchObject([{ kind: "done", request: "mine", preview: "All green.", waits: false }]);
+  // The next message to that session is the person's answer to it.
+  await hub.says("next", { type: "user_message", text: "Now merge it", origin: "client" }, by("device"));
+  expect(await hub.shown()).toEqual([]);
+
+  await hub.turn("failing", "failed", by("agent"), { error: { name: "api", message: "Rate limited" } });
+  expect(await hub.list()).toMatchObject([{ kind: "error", request: "failing", preview: "Rate limited" }]);
+  await hub.turn("again", "running", by("agent"));
+  expect(await hub.shown()).toEqual([]);
+  // What another session asked for is that session's to read.
+  await hub.turn("again", "completed", by("agent"));
+  expect(await hub.shown()).toEqual([]);
+});
+
+test("a topic's main session is in it once it has something to say, woken by a background task too", async () => {
+  await using cleanup = new AsyncDisposableStack();
+  const hub = await start(cleanup);
+  await hub.db.query("insert into session_topics (id, name, main_session, created_at, updated_at) values ('topic', 'Payments', $1, $2, $2)", [session, now]);
+  await hub.db.query("update sessions set topic_id = 'topic' where id = $1", [session]);
+  const wake = { initiator: { kind: "system" }, wake: { kind: "shell", task: "build" } };
+  await hub.turn("silent", "completed", undefined, wake);
+  expect(await hub.shown()).toEqual([]);
+  await hub.says("silent", { type: "agent_message", text: "The build is done." });
+  expect(await hub.list()).toMatchObject([{ kind: "done", request: "silent", topic: "topic", preview: "The build is done." }]);
+});
+
+test("a question the agent did not stop for can be ticked off, one it waits for cannot", async () => {
+  await using cleanup = new AsyncDisposableStack();
+  const hub = await start(cleanup);
+  await hub.says("ask", { type: "agent_message", text: "By the way", delivery: "async", questions: [{ title: "Keep the old name?" }] });
+  await hub.card("card");
+  const [card, asked] = await hub.list();
+  expect([card?.waits, asked?.waits, asked?.preview]).toEqual([true, false, "Keep the old name?"]);
+  expect(await hub.call("inbox/done", { entry: card!.id, version: card!.version })).toMatchObject({ ok: false, error: "forbidden" });
+  expect(await hub.call("inbox/done", { entry: asked!.id, version: asked!.version })).toMatchObject({ ok: true, value: { entry: { state: "done" } } });
+  expect(await hub.shown()).toEqual(["pending:card:open"]);
+  // An answer sent from anywhere takes it away as well.
+  await hub.says("second", { type: "agent_message", text: "One more", delivery: "async", questions: [{ title: "And the logo?" }] });
+  await hub.says("answer", { type: "user_message", text: "Yes", origin: "client" }, { ...by("device"), ["_cove_async"]: { reply_to: "second" } });
+  expect(await hub.shown()).toEqual(["pending:card:open"]);
+});
+
+test("put off, ticked off and taken back; what changed meanwhile is never ticked off unseen", async () => {
+  await using cleanup = new AsyncDisposableStack();
+  const hub = await start(cleanup);
+  await hub.turn("first", "completed", by("device"));
+  const [entry] = await hub.list();
+  const { id, version } = entry!;
+  expect(await hub.call("inbox/later", { entry: id, version })).toMatchObject({ ok: true, value: { entry: { state: "later", version: version + 1 } } });
+  expect(await hub.shown()).toEqual(["done:first:later"]);
+  // The same press from another device, on what it saw before.
+  expect(await hub.call("inbox/done", { entry: id, version })).toMatchObject({ ok: false, error: "conflict", data: { current: { id, state: "later", version: version + 1 } } });
+  await hub.turn("second", "completed", by("device"));
+  expect(await hub.shown()).toEqual(["done:second:open"]);
+  const [newer] = await hub.list();
+  expect(newer?.id).toBe(id);
+  expect(await hub.call("inbox/done", { entry: id, version: version + 1 })).toMatchObject({ ok: false, error: "conflict" });
+  expect(await hub.call("inbox/done", { entry: id, version: newer!.version })).toMatchObject({ ok: true });
+  expect(await hub.shown()).toEqual([]);
+  expect(await hub.call("inbox/restore", { entry: id, version: newer!.version + 1 })).toMatchObject({ ok: true, value: { entry: { state: "open" } } });
+  expect(await hub.shown()).toEqual(["done:second:open"]);
+
+  // Dealt with, it is over: nothing brings it back.
+  await hub.card("card");
+  const card = (await hub.list()).find((e) => e.kind === "pending")!;
+  await hub.card("card", 2, "resolved");
+  expect(await hub.call("inbox/later", { entry: card.id, version: card.version + 1 })).toMatchObject({ ok: false, error: "conflict" });
+  expect(await hub.call("inbox/done", { entry: "nobody", version: 1 })).toMatchObject({ ok: false, error: "not_found" });
+});
+
+test("what the person has in front of them is nothing new to them; looking at an entry leaves it there", async () => {
+  await using cleanup = new AsyncDisposableStack();
+  const hub = await start(cleanup);
+  await hub.call("presence/report", { active: true, foreground_sessions: [ids.secondSession, session] });
+  await hub.turn("watched", "completed", by("device"));
+  await hub.card("card");
+  expect(await hub.shown()).toEqual(["pending:card:open"]);
+  await hub.card("card", 2, "resolved");
+  await hub.call("presence/report", { active: false });
+  await hub.turn("away", "completed", by("device"));
+  expect(await hub.list()).toMatchObject([{ request: "away", seen: false }]);
+  await hub.call("session/mark_seen", { session, seen_at: hub.at() });
+  expect(await hub.list()).toMatchObject([{ request: "away", seen: true }]);
+});
+
+test("a restart loses nothing and repeats nothing, a second reading of the session neither", async () => {
+  await using cleanup = new AsyncDisposableStack();
+  const hub = await start(cleanup);
+  await hub.card("card");
+  await hub.turn("done", "completed", by("device"));
+  const [end] = await hub.list();
+  await hub.call("inbox/done", { entry: end!.id, version: end!.version });
+  // Written while nobody read.
+  await hub.append(
+    { type: "turn_updated", turn: { id: "late", pos: 90, initiator: { kind: "user" }, status: "failed", started_at: hub.at(), ended_at: hub.at(), error: { name: "x", message: "Broken" } } },
+    false,
+  );
+  await hub.restart();
+  expect(await hub.shown()).toEqual(["error:late:open", "pending:card:open"]);
+  await hub.newEpoch();
+  await hub.append({ type: "turn_updated", turn: { id: "done", pos: 1, initiator: { kind: "user" }, status: "completed", started_at: now, ended_at: now, ext: by("device") } });
+  expect(await hub.shown()).toEqual(["error:late:open", "pending:card:open"]);
+});
+
+test("it begins with what waits now, and history stays out", async () => {
+  await using cleanup = new AsyncDisposableStack();
+  const hub = await start(cleanup);
+  const others = DEFAULT_MODULES.filter((module) => module !== "inbox");
+  await hub.restart(others);
+  expect(await hub.call("inbox/list")).toMatchObject({ ok: false, error: "module_disabled" });
+  await hub.turn("old", "completed", by("device"));
+  await hub.card("answered");
+  await hub.card("answered", 2, "resolved");
+  await hub.card("waiting");
+  await hub.says("asked", { type: "agent_message", text: "", delivery: "async", questions: [{ title: "Which colour?" }] });
+  await hub.says("settled", { type: "agent_message", text: "", delivery: "async", questions: [{ title: "Which font?" }] });
+  await hub.says("reply", { type: "user_message", text: "Any", origin: "client" }, { ["_cove_async"]: { reply_to: "settled" } });
+
+  await hub.restart([...others, "inbox"]);
+  expect((await hub.list()).map((entry) => entry.request).sort()).toEqual(["asked", "waiting"]);
+  // The bridge reads the whole session again: its past is no news.
+  await hub.newEpoch();
+  await hub.append({ type: "turn_updated", turn: { id: "old", pos: 1, initiator: { kind: "user" }, status: "completed", started_at: now, ended_at: now, ext: by("device") } });
+  expect((await hub.list()).map((entry) => entry.kind)).toEqual(["pending", "pending"]);
+  await hub.turn("new", "completed", by("device"));
+  expect((await hub.list())[0]).toMatchObject({ kind: "done", request: "new" });
+});
+
+test("notifications off or the inbox off: the other goes on", async () => {
+  await using cleanup = new AsyncDisposableStack();
+  const hub = await start(cleanup);
+  await hub.restart(DEFAULT_MODULES.filter((module) => module !== "push"));
+  await hub.card("quiet");
+  expect(await hub.shown()).toEqual(["pending:quiet:open"]);
+  await hub.restart(DEFAULT_MODULES.filter((module) => module !== "inbox"));
+  await hub.card("loud");
+  expect((await hub.db.query("select request_id from notifications where session_id = $1", [session])).rows).toEqual([{ request_id: "loud" }]);
+});
+
+test("a run tells its end once; a late answer fills it in without bringing it back", async () => {
+  await using cleanup = new AsyncDisposableStack();
+  const hub = await start(cleanup);
+  const run = { task: ids.task, run: "run", ok: true, at: now };
+  await hub.app.inbox?.taskRun(run);
+  await hub.app.inbox?.taskRun({ ...run, preview: "42 passed" });
+  const [entry] = await hub.list();
+  expect(entry).toMatchObject({ kind: "done", task: ids.task, request: "run", preview: "42 passed", title: "Existing fixture task" });
+  await hub.call("inbox/done", { entry: entry!.id, version: entry!.version });
+  await hub.app.inbox?.taskRun({ ...run, preview: "43 passed" });
+  expect(await hub.shown()).toEqual([]);
+  await hub.app.inbox?.taskRun({ ...run, run: "broken", ok: false, reason: "command_failed", preview: "2 failed" });
+  expect(await hub.list()).toMatchObject([{ kind: "error", reason: "command_failed", waits: false }]);
+});
+
+test("the list is paged, newest first", async () => {
+  await using cleanup = new AsyncDisposableStack();
+  const hub = await start(cleanup);
+  for (const id of ["a", "b", "c"]) await hub.card(id);
+  const first = await hub.call("inbox/list", { limit: 2 });
+  if (!first.ok) throw new Error(first.error);
+  const page = first.value as { items: InboxEntry[]; next: string };
+  expect(page.items.map((entry) => entry.request)).toEqual(["c", "b"]);
+  expect(await hub.call("inbox/list", { limit: 2, after: page.next })).toMatchObject({ ok: true, value: { items: [{ request: "a" }] } });
+  expect(await hub.call("inbox/list", { after: "nonsense" })).toMatchObject({ ok: false, error: "invalid_params" });
+});

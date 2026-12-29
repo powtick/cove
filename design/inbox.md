@@ -1,0 +1,48 @@
+# Inbox
+
+The inbox holds what waits for the user, one row for each matter: a request, something that failed, work that ended. It is where they see across every session, topic and automation what is theirs to do, and it empties as they do it. What gets in, and when, is the hub's rule ([docs/architecture/inbox.md](../docs/architecture/inbox.md)); this page is what the two clients show. §1–§3 hold for both, §4 is the desktop, §5 iPhone and iPad. Colors, type, sizes only reference names in [foundations.md](foundations.md) and `design/tokens`.
+
+The rules both clients share (tabs, groups, counts, a row that can be taken back) are in `design/fixtures/inbox.js`, checked by `design/usecases/inbox.json`.
+
+## 1. Tabs and groups
+
+- **Needs Action**: permissions, plans, questions, forms and screen confirmations that wait, a question an agent asked while it went on, and errors, a failed automation's among them. A row goes when it is dealt with, wherever that was. Errors and questions asked in passing can also be ticked off; one an agent stands still for cannot.
+- **Unread**: a turn the user started that ended, a topic's main session that ended, an automation's run (unless “Put the result in the inbox” is off for it, [modules.md §2](modules.md#2-automations)). What they watched end is not in it. One row for each session: a newer end takes the place of the one before. It goes with ✓, or by writing in that session.
+- **Later**: what the user put there, from either tab. “Move Back” returns it; something new on the same matter brings it back by itself.
+- **Groups** in a fixed order: Sessions, Topics, Automations; the newest first in each. A session in a topic is under its topic, each topic one line with its name and how many it has, folded to begin with, the number red while something in it failed. A session an automation opened is under Automations. A group with nothing is not there.
+- **One type alone**: a menu beside the tabs, “All Types”, then each type with how many this tab has of it. The tabs then count that type only.
+- **The domain filter** ([modules.md §1](modules.md#1-navigation)) narrows the page like any other. When something waits in a domain it hides, “N more in other domains” stands at the end of Needs Action; pressing it shows every domain again.
+- **Nothing there** is one sentence: “Nothing needs action”, “Nothing unread”, “Nothing put off”.
+
+## 2. The number on the icon
+
+How many rows Needs Action has in every domain, whatever the filter or the type shows. With none of those but something unread it is only marked: a green dot on the desktop, the full tray in place of the empty one on iPhone, whose system badge has one look. Unread is never counted.
+
+The icons of Topics and Sessions carry no mark of their own for domains whose hub has the inbox: the inbox is the one place that says it. For a domain without it (an older hub, or the module off) they go on as before. Marks inside the pages, on rows, topics and what is folded, stay.
+
+## 3. A row
+
+- **What it says** comes first, at most two lines, in the words it came in: the question; “Approval requested:” and the command or file; the plan's or form's title; the start of the reply; what went wrong, in red. Nothing is summed up. Unlike a notification it names the command: it is read inside the app.
+- **Whose it is** under it, one line: the session's title, or the automation's name. This second line is needed: the first says nothing about where. The agent's mark is at the start, a clock for a run without one.
+- **When**, at the end: the time alone for today, else as an automation's times.
+- **Opening one** only marks it as looked at: its text goes to `text2` and the agent mark fades, as a seen session's does. It stays until it is dealt with or ticked off. The session opens at the card, or at its end; a run that never got a session opens its automation.
+- **✓ and Later** act at once, on every device. For five seconds the row stays where it was, faded, with “Undo” at its end; it counts nowhere any more. Undo brings it back as it was. After that it is gone without a trace on the page. Answers and replies are sent as anywhere and cannot be undone.
+- If the entry changed while the finger was on its way (asked again, a newer end), nothing is ticked off: the row shows what is new.
+- An error of ✓ or Later is one line at the top of the page. While a domain's hub is out of reach its rows stay as they were last known, and ✓ and Later are off.
+
+## 4. Desktop
+
+- **A module without a sidebar**, third on the icon rail, ⌘3 ([modules.md §1](modules.md#1-navigation)). One column at most `content` wide on `canvas`; the page's name at its head, the type menu and the tabs at the end of that line. In a page of 480 or less the tabs go under the name.
+- A group is a card, a row in it at least two lines high; a topic's rows step in under its name.
+- **Under the pointer, or with the focus on it**, Later and ✓ take the place of the time. Return opens the row, ↑ ↓ go through the rows and the topics' lines; Undo gets the focus the pressed button had.
+- **A row opens its session in the drawer at the right**, the same as beside a topic ([topics.md §3](topics.md#3-the-main-session-and-the-drawer)): all a session's page has, half the room until dragged, both sides at least `content-drag-min`; where that does not fit the drawer covers the list. The list stays, so the next row is one press away. The row whose session is open is filled `sel`.
+- The drawer stays open when its row goes, and is there again when the module is come back to. Esc, × and Back close it. A session named in it opens in its place; before its × one button leads to the session's topic, or for a session in none to the sessions page (“Open in Sessions”).
+
+## 5. iPhone and iPad
+
+- **The third tab**, between “Sessions” and “Manage”, with the system's badge. Large title “Inbox”, the domain filter at the top left as on every tab. Under the title the type menu, a pill as the session list's repositories, then a system segmented control with the three tabs and their counts. In a sidebar too narrow for the counts the tabs go without them.
+- A system `List`, inset grouped, a section for each group. A topic's line unfolds its rows in place.
+- **Tapping a row pushes its session**, over the topic's main one when it is in a topic ([topics.md §8](topics.md#8-iphone-and-ipad)); one step back from a session in no topic is the inbox.
+- **Swiping a row left** shows “Later” (`text3` ground) and “Done” (`ok`), a full swipe does the one at the edge: “Done”, or “Later” for one an agent stands still for. Under Later the first is “Move Back”. The row then stays faded with “Undo” for five seconds, as in §3. VoiceOver has the same as actions of the row.
+- **iPad with its sidebar**: the segmented control at the sidebar's top has “Topics”, “Sessions” and “Inbox”, and the list is in the sidebar; a session opens in the main area.
+- A hub without the inbox in every domain: no tab, no side.

@@ -72,17 +72,26 @@ export function putBack(key: string, text: string, files: Picked[] = []) {
   selectOnMount.set(key, text.length);
 }
 
+function dropFiles(key: string) {
+  for (const f of attached.get(key) ?? []) if (f.url) URL.revokeObjectURL(f.url);
+  setAttachments(key, []);
+}
+
+/** What is being written goes on in another domain: the text; the files are on the first one's hub. */
+export function moveDraft(from: string, to: string) {
+  const text = drafts.get(from);
+  if (text) drafts.set(to, text);
+  drafts.delete(from);
+  dropFiles(from);
+}
+
 /** Drops what is being written in a domain (its cache was dropped: signed out for good, or left), new session too. */
 export function dropDrafts(hubId: string) {
   const prefix = scoped(hubId, "");
   useRestoredDraft.setState((s) => Object.fromEntries(Object.entries(s).filter(([key]) => !key.startsWith(prefix))), true);
   for (const key of [...drafts.keys()]) if (key.startsWith(prefix)) drafts.delete(key);
   for (const key of [...keptPlaces.keys()]) if (key.startsWith(prefix)) keptPlaces.delete(key);
-  for (const [key, files] of [...attached]) {
-    if (!key.startsWith(prefix)) continue;
-    for (const f of files) if (f.url) URL.revokeObjectURL(f.url);
-    setAttachments(key, []);
-  }
+  for (const key of [...attached.keys()]) if (key.startsWith(prefix)) dropFiles(key);
   for (const key of draftSelections.keys()) if (key.startsWith(prefix)) draftSelections.delete(key);
   for (const key of [...selectOnMount.keys()]) if (key.startsWith(prefix)) selectOnMount.delete(key);
 }

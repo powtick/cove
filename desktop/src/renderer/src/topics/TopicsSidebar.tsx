@@ -10,8 +10,9 @@ import { SidebarHead, type SidebarVariant } from "../sidebar/SidebarHead";
 import { useStore } from "../store";
 import { ContextMenu } from "../ui/ContextMenu";
 import { Icon } from "../ui/Icon";
+import { walkRows } from "../ui/rows";
 import { DispatchTree, treeMenu } from "./DispatchTree";
-import { askNewTopic, renameTopic } from "./edit";
+import { askTopic, renameTopic } from "./edit";
 import { TopicMark } from "./TopicMark";
 import { TopicMenu } from "./TopicMenu";
 import { Fold, RowActions, RowEnd } from "./TopicRows";
@@ -55,7 +56,7 @@ export function TopicsSidebar({ variant }: { variant: SidebarVariant }) {
         <h1 className="m-0 flex h-hit min-w-0 flex-1 items-center truncate px-1 text-title text-text">{t("nav.topics")}</h1>
       </SidebarHead>
       <div className="flex shrink-0 flex-col pb-1">
-        <NavRow icon={Plus} label={t("topics.new")} selected={false} onClick={askNewTopic} />
+        <NavRow icon={Plus} label={t("topics.new")} selected={page.kind === "new"} onClick={askTopic} />
         {!none && variant !== "page" && <NavRow icon={Waypoints} label={t("topics.graph")} selected={page.kind === "graph"} onClick={openGraph} />}
       </div>
       <ContextMenu
@@ -111,12 +112,7 @@ function walk(e: KeyboardEvent, area: HTMLElement | null) {
     if (fold) e.preventDefault();
     return fold?.click();
   }
-  if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
-  const rows = [...(area?.querySelectorAll<HTMLElement>("[data-row]") ?? [])];
-  const next = rows[rows.indexOf(e.target) + (e.key === "ArrowDown" ? 1 : -1)];
-  if (!next) return;
-  e.preventDefault();
-  next.focus();
+  walkRows(e, area);
 }
 
 /** A topic: its domain's logo while several domains are shown, its name, and what in it needs the user. */

@@ -309,7 +309,7 @@ struct TopicTreeButton: View {
                         replaceMain: { topic in
                             shows = false
                             routes.replaceMain(topic)
-                        }, make: routes.make),
+                        }, start: routes.start, make: routes.make),
                     onDissolved: { shows = false })
             }
             .frame(minWidth: CoveTheme.Size.topicTree, minHeight: CoveTheme.Size.topicTree)

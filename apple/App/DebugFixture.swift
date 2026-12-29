@@ -14,6 +14,11 @@
         /// With topics: without it the domains' hubs are older ones that have none.
         static let topicsFlag = "-cove-ui-topics"
         static var hasTopics: Bool { ProcessInfo.processInfo.arguments.contains(topicsFlag) }
+        /// With topics, and no conversation that is in none.
+        static let allInTopicsFlag = "-cove-ui-all-in-topics"
+        /// With topics and an inbox, which keeps the marks itself: there is no hub.
+        static let inboxFlag = "-cove-ui-inbox"
+        static var hasInbox: Bool { ProcessInfo.processInfo.arguments.contains(inboxFlag) }
 
         private struct Fixture: Decodable {
             let sessions: [CoveSession]
@@ -44,6 +49,39 @@
 
         static let sentOutTwice = id("201")
 
+        /// What waits in Workshop, and one thing in Lab.
+        private static func inbox(_ domain: Int) -> [InboxEntry] {
+            func entry(
+                _ name: String, _ kind: InboxEntry.Kind, _ session: String?, _ preview: String?, minute: Int,
+                card: String? = nil, later: Bool = false, task: String? = nil, seen: Bool = false
+            ) -> InboxEntry {
+                InboxEntry(
+                    id: name, kind: kind, state: later ? .later : .open, version: 1, session: session.map(id),
+                    task: task, request: name, occurrence: "", interactionKind: card,
+                    waits: card != nil && name != "asked", reason: task == nil ? nil : "host_unreachable",
+                    preview: preview, title: task == nil ? "Session" : "Nightly tests", agent: "claude-code",
+                    at: .init(Date(timeIntervalSinceNow: Double(-60 * minute))), seen: seen)
+            }
+            guard domain == 0 else {
+                return [entry("lab", .pending, "203", "Keep the old name?", minute: 3, card: "question")]
+            }
+            return [
+                entry("push", .pending, "203", "git push -u origin fix/retry-backoff", minute: 5, card: "permission"),
+                entry(
+                    "asked", .pending, "206", "Accept the old signature for another month?", minute: 18,
+                    card: "question"),
+                entry("plan", .pending, "205", "Plugin interface v0", minute: 8, card: "plan_approval"),
+                entry("failed", .error, "201", "14 tests failed: the database can't be reached", minute: 12),
+                entry("launch", .error, nil, nil, minute: 90, task: "nightly"),
+                entry(
+                    "ended", .done, "206", "Paging uses a cursor now, and ten thousand rows export in one go.",
+                    minute: 9),
+                entry("read", .done, "203", "The toolchain is upgraded.", minute: 40, seen: true),
+                entry("main", .done, "204", "The interface is settled.", minute: 16),
+                entry("put-off", .done, "206", "Chapter two is written.", minute: 2_000, later: true, seen: true),
+            ]
+        }
+
         private static func id(_ last: String) -> String { "0190a8f0-0000-7000-8000-000000000\(last)" }
 
         private static func inTopics(_ sessions: [CoveSession]) -> [CoveSession] {
@@ -60,6 +98,24 @@
                 // One in no topic sent out another too.
                 if session.summary.id == id("206") { session.createdBy = .agent(session: id("203")) }
                 return session
+            }
+        }
+
+        /// What a hub would do with a mark: the entry changes its place, and one that is done is no longer listed.
+        private static func keepMarks(_ coordinator: AppCoordinator, _ domains: [DomainModel]) {
+            var entries = Dictionary(uniqueKeysWithValues: domains.enumerated().map { ($1.id, inbox($0)) })
+            coordinator.inbox.sample = { item, target in
+                guard let index = entries[item.id.domainID]?.firstIndex(where: { $0.id == item.id.entryID }) else {
+                    return
+                }
+                entries[item.id.domainID]?[index].state =
+                    switch target {
+                    case .open: .open
+                    case .later: .later
+                    case .done: .done
+                    }
+                domains.first { $0.id == item.id.domainID }?
+                    .replaceInbox((entries[item.id.domainID] ?? []).filter { $0.state != .done }, cursor: nil)
             }
         }
 
@@ -80,7 +136,7 @@
                 var hello = fixture.hello
                 hello.hub.name = name
                 // Push would ask for permission.
-                hello.modules = [.automations, .plugins] + (hasTopics ? [.topics] : [])
+                hello.modules = [.automations, .plugins] + (hasTopics ? [.topics] : []) + (hasInbox ? [.inbox] : [])
                 domain.apply(.connected(hello))
                 domain.apply(.stateChanged(.connected))
                 domain.replaceDevices(fixture.devices, cursor: nil)
@@ -90,8 +146,11 @@
                     index == 0
                     ? fixture.sessions
                     : fixture.sessions.filter { $0.device == primaryDevice && $0.archivedAt == nil }
-                domain.replaceSessions(index == 0 && hasTopics ? inTopics(sessions) : sessions, cursor: nil)
+                let placed = index == 0 && hasTopics ? inTopics(sessions) : sessions
+                let onlyTopics = ProcessInfo.processInfo.arguments.contains(allInTopicsFlag)
+                domain.replaceSessions(onlyTopics ? placed.filter { $0.topic != nil } : placed, cursor: nil)
                 domain.replaceTopics(index == 0 && hasTopics ? topics : [], cursor: nil)
+                domain.replaceInbox(hasInbox ? inbox(index) : [], cursor: nil)
                 let tasks = fixture.tasks.map { task in
                     var task = task
                     // Lab's failed and nobody has looked.
@@ -111,6 +170,7 @@
                 configStore: .inMemory(),
                 wsTransport: URLSessionWebSocketTransport()
             )
+            if hasInbox { keepMarks(coordinator, domains) }
             if hasTopics {
                 // Session pages with their bars, empty: there is no hub to read a conversation from.
                 Task {

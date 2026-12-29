@@ -6,13 +6,13 @@ import type { RunResult } from "../db/repos/task-runs.js";
 import { preview } from "../sessions/reply.js";
 
 export interface Settled extends RunResult {
-  /** The session's own notification tells how this turn ended; anything else the run has to tell itself. */
+  /** The session's own notification tells how this turn ended; anything else the run tells itself. */
   readonly told?: boolean;
 }
 
 /** How the run's turn ended; `undefined` while it goes on. `superseded`: the agent is on a later turn. */
 export function turnResult(turn: Turn, superseded: boolean): Settled | undefined {
-  if (turn.status === "completed") return { state: "ok", told: true };
+  if (turn.status === "completed") return { state: "ok" };
   if (turn.stop_reason === "cancelled") return { state: "stopped", reason: "interrupted" };
   if (turn.status === "failed" || (turn.status === "interrupted" && (turn.error || turn.stop_reason === "error"))) {
     return { state: "failed", reason: "session_error", summary: preview(turn.error?.message), told: true };

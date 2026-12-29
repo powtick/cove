@@ -196,10 +196,15 @@ const prefs: Part<Pick<Actions, "setTheme" | "setLang" | "setMarks" | "setPopup"
   setArchiveOpen: (archiveOpen) => set({ archiveOpen }),
 });
 
-/** A session: opening it, starting one, sending to it, answering what it waits on. */
+/** An archived session past the archive's pages goes into the archive list, so it can open. */
+function fetched({ snap }: Pick<State, "snap">, id: string): void {
+  if (live && !snap.archived.some((x) => x.id === id) && !snap.sessions.some((x) => x.id === id)) keep(id);
+}
+
 /** How many times the new-session page has been opened: each opening starts it over. */
 let newSeq = 0;
 
+/** A session: opening it, starting one, sending to it, answering what it waits on. */
 const sessions: Part<Pick<Actions, "openSession" | "jump" | "arrived" | "send" | "answer" | "openReader" | "closeReader" | "queue" | "steer" | "interrupt" | "setFace">> = (set, get) => {
   const record = recorder(set);
   return {
@@ -218,11 +223,11 @@ const sessions: Part<Pick<Actions, "openSession" | "jump" | "arrived" | "send" |
       // The session just come from (a created session's first letter names its creator): that is going back.
       if (top?.from === to) return get().back();
       // An archived session past the archive's pages: into the archive list first, so it can open there.
-      if (live && !s.snap.archived.some((x) => x.id === to) && !s.snap.sessions.some((x) => x.id === to)) keep(to);
+      fetched(s, to);
       const now = get();
-      // A session of the topic on screen opens next to its main one; so does any session named beside the graph or an automation.
+      // A session of the topic on screen opens next to its main one; so does any session named beside the graph, the inbox or an automation.
       const topic = s.module === "topics" && s.topicPage.kind === "topic" ? s.topicPage.id : undefined;
-      if (s.module === "tasks" || (s.module === "topics" && (topic === undefined || topicOfSession(now.snap, to)?.id === topic))) return s.openBeside(to);
+      if (s.module === "inbox" || s.module === "tasks" || (s.module === "topics" && (topic === undefined || topicOfSession(now.snap, to)?.id === topic))) return s.openBeside(to);
       const next = opening(now, to, "chat");
       if (!next) return;
       set({ ...next, trail: [...(top ? now.trail : []), { from, to, anchor, topic }], retraced: null, backTo: null });

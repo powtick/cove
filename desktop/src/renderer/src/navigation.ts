@@ -20,6 +20,7 @@ export function canGoBack(s: Store): boolean {
   if (s.module === "devices") return !!s.drawer;
   if (s.module === "plugins") return usePluginPages.getState().page !== null;
   if (s.module === "settings") return s.tier === "narrow" && s.settingsPage === "group";
+  if (s.module === "inbox") return hasBeside(s);
   if (s.tier === "narrow") return s.page === "detail";
   if (hasBeside(s)) return true;
   const jump = activeJump(s);
@@ -77,6 +78,7 @@ function changed(prev: Store, next: Store) {
   if (prev.module === "tasks" && (prev.task !== next.task || prev.newTask !== next.newTask || prev.topicViews !== next.topicViews)) return true;
   if (prev.module === "settings") return prev.settingsPage !== next.settingsPage || prev.settingsGroup !== next.settingsGroup;
   if (prev.module === "topics" && (prev.topicPage !== next.topicPage || prev.topicViews !== next.topicViews)) return true;
+  if (prev.module === "inbox") return prev.topicViews !== next.topicViews;
   return prev.page !== next.page || prev.detail !== next.detail || prev.trail !== next.trail;
 }
 

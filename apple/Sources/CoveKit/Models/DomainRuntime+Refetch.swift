@@ -134,6 +134,20 @@ extension DomainRuntime {
             try await persistReplacedItems(items, idOf: { $0.id }, cursor: cursor, for: key)
             return cursor
 
+        case .inbox:
+            let (rawItems, cursor) = try await fetchAllPages { after in
+                let res = try await client.call(
+                    CoveOps.inboxList,
+                    InboxListParams(after: after, limit: 200),
+                    timeoutMs: refetchTimeoutMs
+                )
+                return (res.items, res.next, res.cursor)
+            }
+            let items = deduplicatedKeepingLatest(rawItems, idOf: { $0.id })
+            model.replaceInbox(items, cursor: cursor)
+            try await persistReplacedItems(items, idOf: { $0.id }, cursor: cursor, for: key)
+            return cursor
+
         case .pluginEvents:
             // The detail page reads its events itself, a page at a time.
             return nil

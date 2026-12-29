@@ -1,5 +1,5 @@
 // Read only the current epoch's projection. All payloads were checked on entry to the hosted store.
-import { type Item, SessionStateSchema, type SessionSummary } from "@agent-bridge/protocol";
+import { type EventEnvelope, type Item, SessionStateSchema, type SessionSummary } from "@agent-bridge/protocol";
 import type { SqlRunner } from "../../../platform/db.js";
 import { IDS, idList, int, text } from "../repos/row.js";
 
@@ -55,4 +55,11 @@ export async function priorBackground(db: SqlRunner, session: string, epoch: num
   // Unknown event types are retained by ABP, including ones with an unrelated patch.
   const state = row?.state ? SessionStateSchema.safeParse(JSON.parse(text(row, "state"))).data : undefined;
   return { state, screenOnly: row?.source === "screen_only" };
+}
+
+/** What a page with cards needs to know from before it. */
+export function priorToPage(db: SqlRunner, session: string, epoch: number, events: readonly EventEnvelope[]) {
+  const first = events[0]?.seq ?? 1;
+  const withCards = events.some((e) => e.event.type === "interaction_opened" || e.event.type === "interaction_updated");
+  return withCards && first > 1 ? priorBackground(db, session, epoch, first) : Promise.resolve(undefined);
 }

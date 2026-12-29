@@ -93,7 +93,7 @@ export function openingTopic(s: State, id: string, beside?: string, face: Face =
   };
 }
 
-/** A session next to what the topics or the automations page shows; the one in the middle stays there alone. */
+/** A session next to what the page on screen shows; the one in the middle stays there alone. */
 export function openingBeside(s: State, id: string, face: Face): Partial<State> | undefined {
   const key = drawerKey(s);
   if (key === undefined || !sessionIn(s, id)) return undefined;
@@ -101,7 +101,7 @@ export function openingBeside(s: State, id: string, face: Face): Partial<State> 
   const middle = main?.id === id;
   return {
     ...workingIn(s, domainOf(s, id)),
-    ...afterOpen(s),
+    ...(s.module === "inbox" ? {} : afterOpen(s)),
     topicViews: { ...s.topicViews, [key]: { face: main?.face ?? "chat", beside: middle ? null : { id, face } } },
     besideFocus: !middle,
     snap: looked(s, id),

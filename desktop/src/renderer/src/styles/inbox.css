@@ -1,0 +1,100 @@
+/* The inbox (inbox/, design/inbox.md): a row for each matter, and a topic's line over its own. */
+
+/* Next to an open session the page can be too narrow for its name, the types and the tabs in one line. */
+@container page (max-width: 480px) {
+  [data-inbox] .page-head {
+    height: auto;
+    padding-block: calc((var(--spacing-bar) - var(--spacing-hit)) / 2);
+  }
+
+  [data-inbox] .page-head > .page-column {
+    flex-wrap: wrap;
+  }
+
+  .inbox-tabs {
+    flex-basis: 100%;
+  }
+}
+
+.inbox-row {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--spacing);
+  padding: calc(var(--spacing) + var(--spacing-tight) / 2) calc(var(--spacing) * 1.5);
+}
+
+.inbox-row[data-inside] {
+  padding-inline-start: calc(var(--spacing) * 2.5 + var(--spacing-mark));
+}
+
+.inbox-row:hover:not([data-moved]) {
+  background: var(--color-fill);
+}
+
+.inbox-row[data-on] {
+  background: var(--color-sel);
+}
+
+/* The whole row is one button under its words; only the actions take the pointer themselves. */
+.inbox-row > span {
+  position: relative;
+  pointer-events: none;
+}
+
+.inbox-row > .inbox-acts,
+.inbox-row > span:has(> button) {
+  pointer-events: auto;
+}
+
+/* On the first line, whatever the text's height. */
+.inbox-mark {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--spacing-mark);
+  height: var(--text-base--line-height);
+}
+
+.inbox-time {
+  flex: none;
+  color: var(--color-text3);
+  font-size: var(--text-small);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--text-base--line-height);
+}
+
+/* On a filled row the faint text goes up a step, as in the session list. */
+.inbox-row:is(:hover, [data-on]) {
+  --color-text3: var(--color-text2);
+}
+
+/* What can be done at once takes the time's place while the row is pointed at or has the focus. */
+.inbox-row > .inbox-acts {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: var(--spacing);
+  display: flex;
+  align-items: center;
+}
+
+.inbox-row:not(:hover, :focus-within) > .inbox-acts {
+  opacity: 0;
+}
+
+.inbox-row:is(:hover, :focus-within) > .inbox-time {
+  visibility: hidden;
+}
+
+.inbox-topic {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing);
+  width: 100%;
+  min-height: calc(var(--spacing) * 5);
+  padding-inline: calc(var(--spacing) * 1.5);
+  font-size: var(--text-base);
+  line-height: var(--text-base--line-height);
+  text-align: start;
+}

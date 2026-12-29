@@ -14,10 +14,11 @@ export interface Draft {
   readonly full: Task["full"];
   readonly closes: boolean;
   readonly same: boolean;
+  readonly quiet: boolean;
   readonly action: TaskAction;
 }
 
-export const draftOf = ({ name, rule, tz, parallel, full, closes, same, action }: Task): Draft => ({ name, rule, tz, parallel, full, closes, same, action });
+export const draftOf = ({ name, rule, tz, parallel, full, closes, same, quiet, action }: Task): Draft => ({ name, rule, tz, parallel, full, closes, same, quiet: quiet === true, action });
 
 /** Where a form keeps its text, its files and what went wrong: under the domain's prefix, so it goes with the domain. */
 export const formKey = (domain: string, task?: string): string => scoped(domain, task === undefined ? "task" : `task:${unscoped(task)?.id ?? task}`);

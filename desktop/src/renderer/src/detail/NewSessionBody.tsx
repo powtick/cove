@@ -25,6 +25,7 @@ import {
 } from "../shared";
 import type { NewFrom } from "../state";
 import { useStore } from "../store";
+import type { StartingTopic } from "../topics/NewTopic";
 import { Button } from "../ui/Form";
 import { Presence } from "../ui/Presence";
 import { syncSpinElement } from "../ui/spinSync";
@@ -51,13 +52,13 @@ import { FirstMessage } from "./YourMessage";
  * The page's domain, where the session goes and with which agent: from where it was opened, or as it was left. Until
  * something is picked on the page, the start is taken again while it is not settled (new-from.ts: a hub's devices,
  * projects and sessions arrive one after another, and what was left may be gone); an agent picked stays either way.
- * `draft`: writes in a draft of its own, not the domain's.
+ * `draft`: writes in a draft of its own, not the domain's. `starting`: a topic, on any of several domains' devices.
  */
-export function useNewSession(from: NewFrom | null, domain: string | null, draft?: string) {
+export function useNewSession(from: NewFrom | null, domain: string | null, draft?: string, starting?: StartingTopic) {
   const all = useStore((s) => s.snap);
   const snap = useMemo(() => (domain ? onlyDomain(all, domain) : all), [all, domain]);
-  const draftKey = draft ?? (domain ? newDraftKey(domain) : "new");
-  const [last] = useState(() => lastLooked(useStore.getState().cursor));
+  const draftKey = draft ?? starting?.draft ?? (domain ? newDraftKey(domain) : "new");
+  const [last] = useState(() => starting?.last ?? lastLooked(useStore.getState().cursor));
   const [start] = useState(() => startOf(snap, from, last, draftKey));
   const [target, setTarget] = useState<Target>(start.target);
   const [agent, setAgent] = useState<Agent>(start.agent);
@@ -81,6 +82,7 @@ export function useNewSession(from: NewFrom | null, domain: string | null, draft
     snap,
     domain,
     draftKey,
+    starting,
     target,
     setTarget: (next: Target) => {
       setPicked((p) => ({ ...p, target: true }));
@@ -149,7 +151,7 @@ export function NewSessionBody({
   onSend: (text: string, files: Picked[]) => void;
 }) {
   const t = useT();
-  const { snap, domain, draftKey, target, setTarget, agent } = page;
+  const { snap, domain, draftKey, starting, target, setTarget, agent } = page;
   const installed = useAgentsOn(target.machine);
   const agents = chatOnly ? installed.filter(hasChat) : installed;
   const machine = snap.machines.find((m) => m.id === target.machine);
@@ -185,12 +187,13 @@ export function NewSessionBody({
         {!submitted && progress && <WorkingLine work={progress} />}
         {!submitted && (
           <TargetChips
-            snap={snap}
+            snap={starting?.snap ?? snap}
             target={target}
             locked={problem !== null || !reachable}
             prompt={prompt}
             onDevice={(id) => {
               if (id === target.machine) return;
+              if (!snap.machines.some((m) => m.id === id)) return starting?.onElsewhere(id);
               setTarget(deviceTarget(snap, id));
               onAgent(startAgent(id));
             }}
@@ -224,6 +227,7 @@ export function NewSessionBody({
               {model}
             </>
           }
+          onText={starting?.onText}
           onSend={onSend}
         />
         <Presence className="error-in [--error-gap:var(--spacing)]">
@@ -293,7 +297,7 @@ function useWorktreeForm(snap: Snapshot, target: Target, withBranches: (p: Proje
 }
 
 /** Why a session cannot start there: no project, or its agent is not installed. */
-export function useStartReason(target: Target, agent: Agent, agents: readonly Agent[], machineName: string) {
+function useStartReason(target: Target, agent: Agent, agents: readonly Agent[], machineName: string) {
   const t = useT();
   if (!target.repo) return t("newSession.noProject", { machine: machineName });
   if (!agents.includes(agent)) return t("newSession.notInstalled", { machine: machineName, agent: t(`agent.${agent}`) });

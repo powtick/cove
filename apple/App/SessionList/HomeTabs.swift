@@ -3,15 +3,16 @@ import SwiftUI
 
 /// The tabs of a narrow window (modules §1). Every tab keeps its own way back.
 enum HomeTab: Hashable {
-    case topics, sessions, manage
+    case topics, sessions, inbox, manage
 }
 
 /// The system tab bar.
-struct HomeTabs<Topics: View, Sessions: View, Manage: View>: View {
+struct HomeTabs<Topics: View, Sessions: View, Inbox: View, Manage: View>: View {
     let coordinator: AppCoordinator
     @Binding var tab: HomeTab
     @ViewBuilder let topics: Topics
     @ViewBuilder let sessions: Sessions
+    @ViewBuilder let inbox: Inbox
     @ViewBuilder let manage: Manage
 
     var body: some View {
@@ -28,6 +29,15 @@ struct HomeTabs<Topics: View, Sessions: View, Manage: View>: View {
                 sessions.tint(nil)
             }
             .badge(calls.sessions)
+            if coordinator.appStore.hasInbox {
+                // The system's badge has one look: something to read fills the tray instead.
+                let mark = coordinator.inbox.mark
+                Tab("Inbox", systemImage: mark.unread ? "tray.full" : "tray", value: HomeTab.inbox) {
+                    inbox.tint(nil)
+                }
+                .badge(mark.todo)
+                .accessibilityHint(mark.unread ? Text("Something to read") : Text(verbatim: ""))
+            }
             Tab("Manage", systemImage: "square.grid.2x2", value: HomeTab.manage) {
                 manage.tint(nil)
             }
@@ -40,20 +50,25 @@ struct HomeTabs<Topics: View, Sessions: View, Manage: View>: View {
     }
 }
 
-/// A wide window's sidebar has the topics or the sessions, chosen at its top.
-struct WideSidebar<Topics: View, Sessions: View>: View {
+/// A wide window's sidebar has the topics, the sessions or the inbox, chosen at its top.
+struct WideSidebar<Topics: View, Sessions: View, Inbox: View>: View {
     let coordinator: AppCoordinator
     @Binding var tab: HomeTab
     @ViewBuilder let topics: Topics
     @ViewBuilder let sessions: Sessions
+    @ViewBuilder let inbox: Inbox
+
+    /// Manage is no side of its own here: its pages open from More.
+    private var side: Binding<HomeTab> { Binding(get: { tab == .manage ? .sessions : tab }, set: { tab = $0 }) }
 
     var body: some View {
         VStack(spacing: 0) {
-            if coordinator.appStore.hasTopics {
-                Picker("Sessions", selection: Binding(get: { tab == .topics }, set: { tab = $0 ? .topics : .sessions }))
-                {
-                    Text("Topics").tag(true)
-                    Text("Sessions").tag(false)
+            let store = coordinator.appStore
+            if store.hasTopics || store.hasInbox {
+                Picker("Sessions", selection: side) {
+                    if store.hasTopics { Text("Topics").tag(HomeTab.topics) }
+                    Text("Sessions").tag(HomeTab.sessions)
+                    if store.hasInbox { Text(verbatim: inboxName).tag(HomeTab.inbox) }
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
@@ -61,9 +76,20 @@ struct WideSidebar<Topics: View, Sessions: View>: View {
                 .padding(.bottom, CoveTheme.Space.s1)
                 .accessibilityIdentifier("home-sides")
             }
-            if tab == .topics { topics } else { sessions }
+            switch side.wrappedValue {
+            case .topics: topics
+            case .inbox: inbox
+            default: sessions
+            }
         }
         .background(CoveTheme.Colors.win)
+    }
+
+    /// With how many wait for the user in every domain.
+    private var inboxName: String {
+        let name = String(localized: "Inbox")
+        let waiting = coordinator.inbox.mark.todo
+        return waiting > 0 ? "\(name) \(waiting)" : name
     }
 }
 
@@ -99,12 +125,12 @@ struct WideFilterButton: View {
 
 /// A wide window's main area before anything is opened.
 struct NothingOpen: View {
-    let topics: Bool
+    let tab: HomeTab
 
     var body: some View {
         VStack(spacing: CoveTheme.Space.s1Half) {
             CoveLogoView(size: CoveTheme.Size.hero)
-            Text(topics ? "Topics" : "Sessions")
+            Text(tab == .topics ? "Topics" : tab == .inbox ? "Inbox" : "Sessions")
                 .font(CoveTheme.Typography.title2)
                 .foregroundStyle(CoveTheme.Colors.text2)
         }

@@ -187,7 +187,9 @@ test("a peer creates a session, sends it a letter, waits, and reads its reply an
   ).toBe(true);
   expect(readResult(await desk.call(opMethod("session/ops"), { session }), OPS["session/ops"].result).items).toContainEqual(expect.objectContaining({ actor, method: "_cove/session/create" }));
   await f.hub.pushTimeline.idle();
-  expect((await f.db.query("select kind from notifications where session_id=$1 and kind='done'", [session])).count).toBeGreaterThan(0);
+  // The sender reads the result itself: the end of its work is settled without telling the person.
+  expect((await f.db.query("select kind from notifications where session_id=$1 and kind='done'", [session])).count).toBe(0);
+  expect((await f.db.query("select key from notification_receipts where session_id=$1", [session])).count).toBeGreaterThan(0);
 
   const followUp = "Inspect the file.";
   await hook("UserPromptSubmit", { prompt: followUp });

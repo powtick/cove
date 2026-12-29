@@ -42,7 +42,7 @@ final class SessionDetailHeaderTests: XCTestCase {
                         onOpenTask: { _ in },
                         topics: TopicRoutes(
                             open: { _ in }, openSession: { _, _ in }, openTree: { _ in }, replaceMain: { _ in },
-                            make: { _ in }),
+                            start: {}, make: { _ in }),
                         wide: false
                     )
                 }

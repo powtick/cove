@@ -1,0 +1,1290 @@
+{
+  "version": 1,
+  "topic": "inbox",
+  "description": "What the inbox page shows (design/inbox.md): the tab each entry is under, the groups and their order, the counts, and the row of an entry just ticked off or put off while it can be undone. A group is [type, rows]; a row is [entry id, just moved]; a topic is [topic id, entry ids, count]. `mark`: the number on the icon, and whether there is something to read.",
+  "cases": [
+    {
+      "id": "by-type-newest-first",
+      "description": "What waits and what failed are to do, ends are unread, what was put off is under Later whatever it is. Groups in a fixed order, the newest first in each. A topic's session is under its topic, one an automation opened under automations.",
+      "input": {
+        "topics": ["t", "u"],
+        "sessions": [
+          {
+            "id": "alone"
+          },
+          {
+            "id": "main",
+            "topic": "t"
+          },
+          {
+            "id": "sent",
+            "topic": "t"
+          },
+          {
+            "id": "other",
+            "topic": "u"
+          },
+          {
+            "id": "nightly",
+            "task": "job"
+          }
+        ],
+        "entries": [
+          {
+            "id": "ask",
+            "domain": "home",
+            "kind": "pending",
+            "state": "open",
+            "version": 1,
+            "at": "2026-12-07T01:10:00.000Z",
+            "session": "alone"
+          },
+          {
+            "id": "fail",
+            "domain": "home",
+            "kind": "error",
+            "state": "open",
+            "version": 1,
+            "at": "2026-12-07T01:20:00.000Z",
+            "session": "sent"
+          },
+          {
+            "id": "plan",
+            "domain": "home",
+            "kind": "pending",
+            "state": "open",
+            "version": 1,
+            "at": "2026-12-07T01:05:00.000Z",
+            "session": "main"
+          },
+          {
+            "id": "end",
+            "domain": "home",
+            "kind": "done",
+            "state": "open",
+            "version": 1,
+            "at": "2026-12-07T01:30:00.000Z",
+            "session": "alone"
+          },
+          {
+            "id": "run",
+            "domain": "home",
+            "kind": "done",
+            "state": "open",
+            "version": 1,
+            "at": "2026-12-07T01:25:00.000Z",
+            "session": "nightly"
+          },
+          {
+            "id": "launch",
+            "domain": "home",
+            "kind": "error",
+            "state": "open",
+            "version": 1,
+            "at": "2026-12-07T01:15:00.000Z",
+            "task": "job"
+          },
+          {
+            "id": "put-off",
+            "domain": "home",
+            "kind": "done",
+            "state": "later",
+            "version": 1,
+            "at": "2026-12-07T01:01:00.000Z",
+            "session": "alone"
+          },
+          {
+            "id": "away",
+            "domain": "work",
+            "kind": "pending",
+            "state": "open",
+            "version": 1,
+            "at": "2026-12-07T01:40:00.000Z",
+            "session": "far"
+          },
+          {
+            "id": "u-card",
+            "domain": "home",
+            "kind": "pending",
+            "state": "open",
+            "version": 1,
+            "at": "2026-12-07T01:12:00.000Z",
+            "session": "other"
+          }
+        ],
+        "at": {
+          "tab": "todo",
+          "type": null,
+          "scope": null
+        },
+        "moves": {}
+      },
+      "expected": {
+        "groups": [["sessions", [["away", false], ["ask", false]]], ["topics", [["fail", false], ["u-card", false], ["plan", false]]], ["tasks", [["launch", false]]]],
+        "topics": [["t", ["fail", "plan"], 2], ["u", ["u-card"], 1]],
+        "tabs": {
+          "todo": 6,
+          "unread": 2,
+          "later": 1
+        },
+        "types": {
+          "sessions": 2,
+          "topics": 3,
+          "tasks": 1
+        },
+        "elsewhere": 0,
+        "mark": {
+          "todo": 6,
+          "unread": true
+        }
+      }
+    },
+    {
+      "id": "unread-tab",
+      "description": "The run that went well and the end.",
+      "input": {
+        "topics": ["t", "u"],
+        "sessions": [
+          {
+            "id": "alone"
+          },
+          {
+            "id": "main",
+            "topic": "t"
+          },
+          {
+            "id": "sent",
+            "topic": "t"
+          },
+          {
+            "id": "other",
+            "topic": "u"
+          },
+          {
+            "id": "nightly",
+            "task": "job"
+          }
+        ],
+        "entries": [
+          {
+            "id": "ask",
+            "domain": "home",
+            "kind": "pending",
+            "state": "open",
+            "version": 1,
+            "at": "2026-12-07T01:10:00.000Z",
+            "session": "alone"
+          },
+          {
+            "id": "fail",
+            "domain": "home",
+            "kind": "error",
+            "state": "open",
+            "version": 1,
+            "at": "2026-12-07T01:20:00.000Z",
+            "session": "sent"
+          },
+          {
+            "id": "plan",
+            "domain": "home",
+            "kind": "pending",
+            "state": "open",
+            "version": 1,
+            "at": "2026-12-07T01:05:00.000Z",
+            "session": "main"
+          },
+          {
+            "id": "end",
+            "domain": "home",
+            "kind": "done",
+            "state": "open",
+            "version": 1,
+            "at": "2026-12-07T01:30:00.000Z",
+            "session": "alone"
+          },
+          {
+            "id": "run",
+            "domain": "home",
+            "kind": "done",
+            "state": "open",
+            "version": 1,
+            "at": "2026-12-07T01:25:00.000Z",
+            "session": "nightly"
+          },
+          {
+            "id": "launch",
+            "domain": "home",
+            "kind": "error",
+            "state": "open",
+            "version": 1,
+            "at": "2026-12-07T01:15:00.000Z",
+            "task": "job"
+          },
+          {
+            "id": "put-off",
+            "domain": "home",
+            "kind": "done",
+            "state": "later",
+            "version": 1,
+            "at": "2026-12-07T01:01:00.000Z",
+            "session": "alone"
+          },
+          {
+            "id": "away",
+            "domain": "work",
+            "kind": "pending",
+            "state": "open",
+            "version": 1,
+            "at": "2026-12-07T01:40:00.000Z",
+            "session": "far"
+          },
+          {
+            "id": "u-card",
+            "domain": "home",
+            "kind": "pending",
+            "state": "open",
+            "version": 1,
+            "at": "2026-12-07T01:12:00.000Z",
+            "session": "other"
+          }
+        ],
+        "at": {
+          "tab": "unread",
+          "type": null,
+          "scope": null
+        },
+        "moves": {}
+      },
+      "expected": {
+        "groups": [["sessions", [["end", false]]], ["tasks", [["run", false]]]],
+        "topics": [],
+        "tabs": {
+          "todo": 6,
+          "unread": 2,
+          "later": 1
+        },
+        "types": {
+          "sessions": 1,
+          "topics": 0,
+          "tasks": 1
+        },
+        "elsewhere": 0,
+        "mark": {
+          "todo": 6,
+          "unread": true
+        }
+      }
+    },
+    {
+      "id": "one-type",
+      "description": "Narrowed to one type, the tabs count only that; the types go on counting the tab.",
+      "input": {
+        "topics": ["t", "u"],
+        "sessions": [
+          {
+            "id": "alone"
+          },
+          {
+            "id": "main",
+            "topic": "t"
+          },
+          {
+            "id": "sent",
+            "topic": "t"
+          },
+          {
+            "id": "other",
+            "topic": "u"
+          },
+          {
+            "id": "nightly",
+            "task": "job"
+          }
+        ],
+        "entries": [
+          {
+            "id": "ask",
+            "domain": "home",
+            "kind": "pending",
+            "state": "open",
+            "version": 1,
+            "at": "2026-12-07T01:10:00.000Z",
+            "session": "alone"
+          },
+          {
+            "id": "fail",
+            "domain": "home",
+            "kind": "error",
+            "state": "open",
+            "version": 1,
+            "at": "2026-12-07T01:20:00.000Z",
+            "session": "sent"
+          },
+          {
+            "id": "plan",
+            "domain": "home",
+            "kind": "pending",
+            "state": "open",
+            "version": 1,
+            "at": "2026-12-07T01:05:00.000Z",
+            "session": "main"
+          },
+          {
+            "id": "end",
+            "domain": "home",
+            "kind": "done",
+            "state": "open",
+            "version": 1,
+            "at": "2026-12-07T01:30:00.000Z",
+            "session": "alone"
+          },
+          {
+            "id": "run",
+            "domain": "home",
+            "kind": "done",
+            "state": "open",
+            "version": 1,
+            "at": "2026-12-07T01:25:00.000Z",
+            "session": "nightly"
+          },
+          {
+            "id": "launch",
+            "domain": "home",
+            "kind": "error",
+            "state": "open",
+            "version": 1,
+            "at": "2026-12-07T01:15:00.000Z",
+            "task": "job"
+          },
+          {
+            "id": "put-off",
+            "domain": "home",
+            "kind": "done",
+            "state": "later",
+            "version": 1,
+            "at": "2026-12-07T01:01:00.000Z",
+            "session": "alone"
+          },
+          {
+            "id": "away",
+            "domain": "work",
+            "kind": "pending",
+            "state": "open",
+            "version": 1,
+            "at": "2026-12-07T01:40:00.000Z",
+            "session": "far"
+          },
+          {
+            "id": "u-card",
+            "domain": "home",
+            "kind": "pending",
+            "state": "open",
+            "version": 1,
+            "at": "2026-12-07T01:12:00.000Z",
+            "session": "other"
+          }
+        ],
+        "at": {
+          "tab": "todo",
+          "type": "topics",
+          "scope": null
+        },
+        "moves": {}
+      },
+      "expected": {
+        "groups": [["topics", [["fail", false], ["u-card", false], ["plan", false]]]],
+        "topics": [["t", ["fail", "plan"], 2], ["u", ["u-card"], 1]],
+        "tabs": {
+          "todo": 3,
+          "unread": 0,
+          "later": 0
+        },
+        "types": {
+          "sessions": 2,
+          "topics": 3,
+          "tasks": 1
+        },
+        "elsewhere": 0,
+        "mark": {
+          "todo": 6,
+          "unread": true
+        }
+      }
+    },
+    {
+      "id": "one-domain",
+      "description": "The domain filter narrows the page. What waits elsewhere is one number, and the icon counts every domain.",
+      "input": {
+        "topics": ["t", "u"],
+        "sessions": [
+          {
+            "id": "alone"
+          },
+          {
+            "id": "main",
+            "topic": "t"
+          },
+          {
+            "id": "sent",
+            "topic": "t"
+          },
+          {
+            "id": "other",
+            "topic": "u"
+          },
+          {
+            "id": "nightly",
+            "task": "job"
+          }
+        ],
+        "entries": [
+          {
+            "id": "ask",
+            "domain": "home",
+            "kind": "pending",
+            "state": "open",
+            "version": 1,
+            "at": "2026-12-07T01:10:00.000Z",
+            "session": "alone"
+          },
+          {
+            "id": "fail",
+            "domain": "home",
+            "kind": "error",
+            "state": "open",
+            "version": 1,
+            "at": "2026-12-07T01:20:00.000Z",
+            "session": "sent"
+          },
+          {
+            "id": "plan",
+            "domain": "home",
+            "kind": "pending",
+            "state": "open",
+            "version": 1,
+            "at": "2026-12-07T01:05:00.000Z",
+            "session": "main"
+          },
+          {
+            "id": "end",
+            "domain": "home",
+            "kind": "done",
+            "state": "open",
+            "version": 1,
+            "at": "2026-12-07T01:30:00.000Z",
+            "session": "alone"
+          },
+          {
+            "id": "run",
+            "domain": "home",
+            "kind": "done",
+            "state": "open",
+            "version": 1,
+            "at": "2026-12-07T01:25:00.000Z",
+            "session": "nightly"
+          },
+          {
+            "id": "launch",
+            "domain": "home",
+            "kind": "error",
+            "state": "open",
+            "version": 1,
+            "at": "2026-12-07T01:15:00.000Z",
+            "task": "job"
+          },
+          {
+            "id": "put-off",
+            "domain": "home",
+            "kind": "done",
+            "state": "later",
+            "version": 1,
+            "at": "2026-12-07T01:01:00.000Z",
+            "session": "alone"
+          },
+          {
+            "id": "away",
+            "domain": "work",
+            "kind": "pending",
+            "state": "open",
+            "version": 1,
+            "at": "2026-12-07T01:40:00.000Z",
+            "session": "far"
+          },
+          {
+            "id": "u-card",
+            "domain": "home",
+            "kind": "pending",
+            "state": "open",
+            "version": 1,
+            "at": "2026-12-07T01:12:00.000Z",
+            "session": "other"
+          }
+        ],
+        "at": {
+          "tab": "todo",
+          "type": null,
+          "scope": "home"
+        },
+        "moves": {}
+      },
+      "expected": {
+        "groups": [["sessions", [["ask", false]]], ["topics", [["fail", false], ["u-card", false], ["plan", false]]], ["tasks", [["launch", false]]]],
+        "topics": [["t", ["fail", "plan"], 2], ["u", ["u-card"], 1]],
+        "tabs": {
+          "todo": 5,
+          "unread": 2,
+          "later": 1
+        },
+        "types": {
+          "sessions": 1,
+          "topics": 3,
+          "tasks": 1
+        },
+        "elsewhere": 1,
+        "mark": {
+          "todo": 6,
+          "unread": true
+        }
+      }
+    },
+    {
+      "id": "elsewhere-only-to-do",
+      "description": "The other tabs say nothing of other domains.",
+      "input": {
+        "topics": ["t", "u"],
+        "sessions": [
+          {
+            "id": "alone"
+          },
+          {
+            "id": "main",
+            "topic": "t"
+          },
+          {
+            "id": "sent",
+            "topic": "t"
+          },
+          {
+            "id": "other",
+            "topic": "u"
+          },
+          {
+            "id": "nightly",
+            "task": "job"
+          }
+        ],
+        "entries": [
+          {
+            "id": "ask",
+            "domain": "home",
+            "kind": "pending",
+            "state": "open",
+            "version": 1,
+            "at": "2026-12-07T01:10:00.000Z",
+            "session": "alone"
+          },
+          {
+            "id": "fail",
+            "domain": "home",
+            "kind": "error",
+            "state": "open",
+            "version": 1,
+            "at": "2026-12-07T01:20:00.000Z",
+            "session": "sent"
+          },
+          {
+            "id": "plan",
+            "domain": "home",
+            "kind": "pending",
+            "state": "open",
+            "version": 1,
+            "at": "2026-12-07T01:05:00.000Z",
+            "session": "main"
+          },
+          {
+            "id": "end",
+            "domain": "home",
+            "kind": "done",
+            "state": "open",
+            "version": 1,
+            "at": "2026-12-07T01:30:00.000Z",
+            "session": "alone"
+          },
+          {
+            "id": "run",
+            "domain": "home",
+            "kind": "done",
+            "state": "open",
+            "version": 1,
+            "at": "2026-12-07T01:25:00.000Z",
+            "session": "nightly"
+          },
+          {
+            "id": "launch",
+            "domain": "home",
+            "kind": "error",
+            "state": "open",
+            "version": 1,
+            "at": "2026-12-07T01:15:00.000Z",
+            "task": "job"
+          },
+          {
+            "id": "put-off",
+            "domain": "home",
+            "kind": "done",
+            "state": "later",
+            "version": 1,
+            "at": "2026-12-07T01:01:00.000Z",
+            "session": "alone"
+          },
+          {
+            "id": "away",
+            "domain": "work",
+            "kind": "pending",
+            "state": "open",
+            "version": 1,
+            "at": "2026-12-07T01:40:00.000Z",
+            "session": "far"
+          },
+          {
+            "id": "u-card",
+            "domain": "home",
+            "kind": "pending",
+            "state": "open",
+            "version": 1,
+            "at": "2026-12-07T01:12:00.000Z",
+            "session": "other"
+          }
+        ],
+        "at": {
+          "tab": "later",
+          "type": null,
+          "scope": "work"
+        },
+        "moves": {}
+      },
+      "expected": {
+        "groups": [],
+        "topics": [],
+        "tabs": {
+          "todo": 1,
+          "unread": 0,
+          "later": 0
+        },
+        "types": {
+          "sessions": 0,
+          "topics": 0,
+          "tasks": 0
+        },
+        "elsewhere": 0,
+        "mark": {
+          "todo": 6,
+          "unread": true
+        }
+      }
+    },
+    {
+      "id": "ticked-off-stays-for-undo",
+      "description": "Ticked off, an entry leaves every count at once; its row stays where it was, also once the hub no longer lists it.",
+      "input": {
+        "topics": ["t", "u"],
+        "sessions": [
+          {
+            "id": "alone"
+          },
+          {
+            "id": "main",
+            "topic": "t"
+          },
+          {
+            "id": "sent",
+            "topic": "t"
+          },
+          {
+            "id": "other",
+            "topic": "u"
+          },
+          {
+            "id": "nightly",
+            "task": "job"
+          }
+        ],
+        "entries": [
+          {
+            "id": "fail",
+            "domain": "home",
+            "kind": "error",
+            "state": "open",
+            "version": 1,
+            "at": "2026-12-07T01:20:00.000Z",
+            "session": "sent"
+          },
+          {
+            "id": "plan",
+            "domain": "home",
+            "kind": "pending",
+            "state": "open",
+            "version": 1,
+            "at": "2026-12-07T01:05:00.000Z",
+            "session": "main"
+          },
+          {
+            "id": "end",
+            "domain": "home",
+            "kind": "done",
+            "state": "open",
+            "version": 1,
+            "at": "2026-12-07T01:30:00.000Z",
+            "session": "alone"
+          },
+          {
+            "id": "run",
+            "domain": "home",
+            "kind": "done",
+            "state": "open",
+            "version": 1,
+            "at": "2026-12-07T01:25:00.000Z",
+            "session": "nightly"
+          },
+          {
+            "id": "launch",
+            "domain": "home",
+            "kind": "error",
+            "state": "open",
+            "version": 1,
+            "at": "2026-12-07T01:15:00.000Z",
+            "task": "job"
+          },
+          {
+            "id": "put-off",
+            "domain": "home",
+            "kind": "done",
+            "state": "later",
+            "version": 1,
+            "at": "2026-12-07T01:01:00.000Z",
+            "session": "alone"
+          },
+          {
+            "id": "away",
+            "domain": "work",
+            "kind": "pending",
+            "state": "open",
+            "version": 1,
+            "at": "2026-12-07T01:40:00.000Z",
+            "session": "far"
+          },
+          {
+            "id": "u-card",
+            "domain": "home",
+            "kind": "pending",
+            "state": "open",
+            "version": 1,
+            "at": "2026-12-07T01:12:00.000Z",
+            "session": "other"
+          }
+        ],
+        "at": {
+          "tab": "todo",
+          "type": null,
+          "scope": null
+        },
+        "moves": {
+          "ask": {
+            "entry": {
+              "id": "ask",
+              "domain": "home",
+              "kind": "pending",
+              "state": "open",
+              "version": 1,
+              "at": "2026-12-07T01:10:00.000Z",
+              "session": "alone"
+            },
+            "to": "done"
+          }
+        }
+      },
+      "expected": {
+        "groups": [["sessions", [["away", false], ["ask", true]]], ["topics", [["fail", false], ["u-card", false], ["plan", false]]], ["tasks", [["launch", false]]]],
+        "topics": [["t", ["fail", "plan"], 2], ["u", ["u-card"], 1]],
+        "tabs": {
+          "todo": 5,
+          "unread": 2,
+          "later": 1
+        },
+        "types": {
+          "sessions": 1,
+          "topics": 3,
+          "tasks": 1
+        },
+        "elsewhere": 0,
+        "mark": {
+          "todo": 5,
+          "unread": true
+        }
+      }
+    },
+    {
+      "id": "put-off-counts-under-later",
+      "description": "Put off, it is under Later at once, before the hub says so.",
+      "input": {
+        "topics": ["t", "u"],
+        "sessions": [
+          {
+            "id": "alone"
+          },
+          {
+            "id": "main",
+            "topic": "t"
+          },
+          {
+            "id": "sent",
+            "topic": "t"
+          },
+          {
+            "id": "other",
+            "topic": "u"
+          },
+          {
+            "id": "nightly",
+            "task": "job"
+          }
+        ],
+        "entries": [
+          {
+            "id": "ask",
+            "domain": "home",
+            "kind": "pending",
+            "state": "open",
+            "version": 1,
+            "at": "2026-12-07T01:10:00.000Z",
+            "session": "alone"
+          },
+          {
+            "id": "fail",
+            "domain": "home",
+            "kind": "error",
+            "state": "open",
+            "version": 1,
+            "at": "2026-12-07T01:20:00.000Z",
+            "session": "sent"
+          }
+        ],
+        "at": {
+          "tab": "todo",
+          "type": null,
+          "scope": null
+        },
+        "moves": {
+          "ask": {
+            "entry": {
+              "id": "ask",
+              "domain": "home",
+              "kind": "pending",
+              "state": "open",
+              "version": 1,
+              "at": "2026-12-07T01:10:00.000Z",
+              "session": "alone"
+            },
+            "to": "later"
+          }
+        }
+      },
+      "expected": {
+        "groups": [["sessions", [["ask", true]]], ["topics", [["fail", false]]]],
+        "topics": [["t", ["fail"], 1]],
+        "tabs": {
+          "todo": 1,
+          "unread": 0,
+          "later": 1
+        },
+        "types": {
+          "sessions": 0,
+          "topics": 1,
+          "tasks": 0
+        },
+        "elsewhere": 0,
+        "mark": {
+          "todo": 1,
+          "unread": false
+        }
+      }
+    },
+    {
+      "id": "a-topic-of-moved-rows",
+      "description": "A topic whose last entry was just moved stays with its row, and counts nothing.",
+      "input": {
+        "topics": ["t", "u"],
+        "sessions": [
+          {
+            "id": "alone"
+          },
+          {
+            "id": "main",
+            "topic": "t"
+          },
+          {
+            "id": "sent",
+            "topic": "t"
+          },
+          {
+            "id": "other",
+            "topic": "u"
+          },
+          {
+            "id": "nightly",
+            "task": "job"
+          }
+        ],
+        "entries": [
+          {
+            "id": "fail",
+            "domain": "home",
+            "kind": "error",
+            "state": "open",
+            "version": 1,
+            "at": "2026-12-07T01:20:00.000Z",
+            "session": "sent"
+          }
+        ],
+        "at": {
+          "tab": "todo",
+          "type": null,
+          "scope": null
+        },
+        "moves": {
+          "fail": {
+            "entry": {
+              "id": "fail",
+              "domain": "home",
+              "kind": "error",
+              "state": "open",
+              "version": 1,
+              "at": "2026-12-07T01:20:00.000Z",
+              "session": "sent"
+            },
+            "to": "done"
+          }
+        }
+      },
+      "expected": {
+        "groups": [["topics", [["fail", true]]]],
+        "topics": [["t", ["fail"], 0]],
+        "tabs": {
+          "todo": 0,
+          "unread": 0,
+          "later": 0
+        },
+        "types": {
+          "sessions": 0,
+          "topics": 0,
+          "tasks": 0
+        },
+        "elsewhere": 0,
+        "mark": {
+          "todo": 0,
+          "unread": false
+        }
+      }
+    },
+    {
+      "id": "something-new-ends-the-undo",
+      "description": "Something new on the same matter brings it back by itself: there is nothing to undo.",
+      "input": {
+        "topics": ["t", "u"],
+        "sessions": [
+          {
+            "id": "alone"
+          },
+          {
+            "id": "main",
+            "topic": "t"
+          },
+          {
+            "id": "sent",
+            "topic": "t"
+          },
+          {
+            "id": "other",
+            "topic": "u"
+          },
+          {
+            "id": "nightly",
+            "task": "job"
+          }
+        ],
+        "entries": [
+          {
+            "id": "ask",
+            "domain": "home",
+            "kind": "pending",
+            "state": "open",
+            "version": 3,
+            "at": "2026-12-07T01:10:00.000Z",
+            "session": "alone"
+          }
+        ],
+        "at": {
+          "tab": "todo",
+          "type": null,
+          "scope": null
+        },
+        "moves": {
+          "ask": {
+            "entry": {
+              "id": "ask",
+              "domain": "home",
+              "kind": "pending",
+              "state": "open",
+              "version": 1,
+              "at": "2026-12-07T01:10:00.000Z",
+              "session": "alone"
+            },
+            "to": "later"
+          }
+        }
+      },
+      "expected": {
+        "groups": [["sessions", [["ask", false]]]],
+        "topics": [],
+        "tabs": {
+          "todo": 1,
+          "unread": 0,
+          "later": 0
+        },
+        "types": {
+          "sessions": 1,
+          "topics": 0,
+          "tasks": 0
+        },
+        "elsewhere": 0,
+        "mark": {
+          "todo": 1,
+          "unread": false
+        }
+      }
+    },
+    {
+      "id": "taken-back",
+      "description": "Taken back, it is there again at once, before the hub lists it.",
+      "input": {
+        "topics": ["t", "u"],
+        "sessions": [
+          {
+            "id": "alone"
+          },
+          {
+            "id": "main",
+            "topic": "t"
+          },
+          {
+            "id": "sent",
+            "topic": "t"
+          },
+          {
+            "id": "other",
+            "topic": "u"
+          },
+          {
+            "id": "nightly",
+            "task": "job"
+          }
+        ],
+        "entries": [],
+        "at": {
+          "tab": "todo",
+          "type": null,
+          "scope": null
+        },
+        "moves": {
+          "ask": {
+            "entry": {
+              "id": "ask",
+              "domain": "home",
+              "kind": "pending",
+              "state": "open",
+              "version": 1,
+              "at": "2026-12-07T01:10:00.000Z",
+              "session": "alone"
+            },
+            "to": "done",
+            "back": true
+          }
+        }
+      },
+      "expected": {
+        "groups": [["sessions", [["ask", false]]]],
+        "topics": [],
+        "tabs": {
+          "todo": 1,
+          "unread": 0,
+          "later": 0
+        },
+        "types": {
+          "sessions": 1,
+          "topics": 0,
+          "tasks": 0
+        },
+        "elsewhere": 0,
+        "mark": {
+          "todo": 1,
+          "unread": false
+        }
+      }
+    },
+    {
+      "id": "taken-back-and-told",
+      "description": "Once the hub has it back it is the hub's again.",
+      "input": {
+        "topics": ["t", "u"],
+        "sessions": [
+          {
+            "id": "alone"
+          },
+          {
+            "id": "main",
+            "topic": "t"
+          },
+          {
+            "id": "sent",
+            "topic": "t"
+          },
+          {
+            "id": "other",
+            "topic": "u"
+          },
+          {
+            "id": "nightly",
+            "task": "job"
+          }
+        ],
+        "entries": [
+          {
+            "id": "ask",
+            "domain": "home",
+            "kind": "pending",
+            "state": "open",
+            "version": 3,
+            "at": "2026-12-07T01:11:00.000Z",
+            "session": "alone"
+          }
+        ],
+        "at": {
+          "tab": "todo",
+          "type": null,
+          "scope": null
+        },
+        "moves": {
+          "ask": {
+            "entry": {
+              "id": "ask",
+              "domain": "home",
+              "kind": "pending",
+              "state": "open",
+              "version": 1,
+              "at": "2026-12-07T01:10:00.000Z",
+              "session": "alone"
+            },
+            "to": "done",
+            "back": true
+          }
+        }
+      },
+      "expected": {
+        "groups": [["sessions", [["ask", false]]]],
+        "topics": [],
+        "tabs": {
+          "todo": 1,
+          "unread": 0,
+          "later": 0
+        },
+        "types": {
+          "sessions": 1,
+          "topics": 0,
+          "tasks": 0
+        },
+        "elsewhere": 0,
+        "mark": {
+          "todo": 1,
+          "unread": false
+        }
+      }
+    },
+    {
+      "id": "put-off-and-dealt-with",
+      "description": "Put off and then answered somewhere: it is over, and its row goes at once.",
+      "input": {
+        "topics": ["t", "u"],
+        "sessions": [
+          {
+            "id": "alone"
+          },
+          {
+            "id": "main",
+            "topic": "t"
+          },
+          {
+            "id": "sent",
+            "topic": "t"
+          },
+          {
+            "id": "other",
+            "topic": "u"
+          },
+          {
+            "id": "nightly",
+            "task": "job"
+          }
+        ],
+        "entries": [
+          {
+            "id": "fail",
+            "domain": "home",
+            "kind": "error",
+            "state": "open",
+            "version": 1,
+            "at": "2026-12-07T01:20:00.000Z",
+            "session": "sent"
+          }
+        ],
+        "at": {
+          "tab": "todo",
+          "type": null,
+          "scope": null
+        },
+        "moves": {
+          "ask": {
+            "entry": {
+              "id": "ask",
+              "domain": "home",
+              "kind": "pending",
+              "state": "open",
+              "version": 1,
+              "at": "2026-12-07T01:10:00.000Z",
+              "session": "alone"
+            },
+            "to": "later"
+          }
+        }
+      },
+      "expected": {
+        "groups": [["topics", [["fail", false]]]],
+        "topics": [["t", ["fail"], 1]],
+        "tabs": {
+          "todo": 1,
+          "unread": 0,
+          "later": 0
+        },
+        "types": {
+          "sessions": 0,
+          "topics": 1,
+          "tasks": 0
+        },
+        "elsewhere": 0,
+        "mark": {
+          "todo": 1,
+          "unread": false
+        }
+      }
+    }
+  ]
+}

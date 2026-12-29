@@ -2,16 +2,16 @@
 // changing topics is edit.ts.
 
 import { openingBeside, openingTopic } from "../opening";
-import { drawerKey, pagePanes, placeFrom, topicPanes } from "../panes";
+import { currentPane, drawerKey, pagePanes, placeFrom, topicPanes } from "../panes";
 import { recorder } from "../record";
 import { uncalled } from "../room";
 import { machineOf } from "../scenarios";
 import { hasChat, topicOf, topicOfSession } from "../shared";
 import { type Actions, type Face, GRAPH, type Store } from "../state";
 
-type TopicActions = Pick<Actions, "openTopic" | "openGraph" | "openBeside" | "closeBeside" | "openCalled" | "openFrom" | "replaceMain" | "focusPane" | "setBesideWidth" | "renameTopic">;
+type TopicActions = Pick<Actions, "openTopic" | "openGraph" | "openBeside" | "closeBeside" | "openCalled" | "openFrom" | "replaceMain" | "startTopic" | "focusPane" | "setBesideWidth" | "renameTopic">;
 
-/** How many times the page for another main session was opened: each opening starts it over. */
+/** How many times a page that starts a main session was opened: each opening starts it over. */
 let seq = 0;
 
 export function topicActions(set: (change: Partial<Store> | ((s: Store) => Partial<Store>)) => void, get: () => Store): TopicActions {
@@ -63,6 +63,10 @@ export function topicActions(set: (change: Partial<Store> | ((s: Store) => Parti
       if (!topicOf(get().snap, id)) return;
       seq += 1;
       set((s) => ({ module: "topics", topicPage: { kind: "replace", id, seq }, page: "detail", ...uncalled(s), railOpen: false }));
+    },
+    startTopic: () => {
+      seq += 1;
+      set((s) => ({ module: "topics", topicPage: { kind: "new", last: currentPane(s)?.id ?? null, seq }, page: "detail", ...uncalled(s), railOpen: false }));
     },
     focusPane: (besideFocus) => set((s) => (s.besideFocus === besideFocus ? {} : { besideFocus })),
     setBesideWidth: (besideWidth) => set({ besideWidth }),

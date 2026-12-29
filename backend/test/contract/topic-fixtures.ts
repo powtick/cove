@@ -133,6 +133,14 @@ export const topicFixtures: Readonly<Record<Topic, TopicFixture>> = {
       step("topic/dissolve", { topic: ids.topic, close_sessions: false }, { removes: [ids.topic] }),
     ],
   },
+  inbox: {
+    block: "B4",
+    initial: { items: [{ id: ids.inboxEntry, state: "open" }] },
+    steps: [
+      step("inbox/later", { entry: ids.inboxEntry, version }, { upserts: [{ id: ids.inboxEntry, state: "later" }] }),
+      step("inbox/done", { entry: ids.inboxEntry, version: version + 1 }, { removes: [ids.inboxEntry] }),
+    ],
+  },
   plugins: {
     block: "B10",
     initial: { items: [{ id: ids.plugin, state: "running" }] },

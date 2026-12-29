@@ -199,6 +199,8 @@ export const REQUEST_KEEP_MS = DAY_MS;
 /** Audit entries and withdrawn notifications are kept this long. */
 export const AUDIT_KEEP_DAYS = 180;
 export const NOTIFICATIONS_KEEP_DAYS = 7;
+/** Inbox entries that are over are remembered this long, so that reading a session again does not bring them back. */
+export const INBOX_KEEP_DAYS = 90;
 /** Cleanup jobs delete at most this many rows per transaction, so no run holds locks for long. */
 export const CLEANUP_BATCH = 500;
 /** How often each cleanup job runs when its last run left nothing behind. */
@@ -225,6 +227,8 @@ export const TAILSCALE_STATUS_TIMEOUT_MS = 2 * SECOND_MS;
 export const NOTIFY_PREVIEW_MAX_CHARS = 140;
 /** Interval between SSE heartbeat comments on a notification stream. */
 export const NOTIFY_HEARTBEAT_MS = 30 * SECOND_MS;
+/** How many sessions a client can say are on screen at once. */
+export const PRESENCE_SESSIONS_MAX = 8;
 /** Interval for coalescing presence reports during continuous activity. */
 export const PRESENCE_REPORT_INTERVAL_MS = 30 * SECOND_MS;
 /** A phone is notified when the desktop alert was not acted on for this long. */

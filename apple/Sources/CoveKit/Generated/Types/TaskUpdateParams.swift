@@ -56,6 +56,9 @@ public struct TaskUpdateParams: Codable, Hashable, Sendable {
         /// it when it is archived. One that cannot be resumed is replaced by a new one, as after a
         /// change of what the session is started with. Needs `max_running` 1.
         public var sameSession: Bool?
+        /// A run that went well is told: a notification, and an entry in the inbox. A run that
+        /// failed always is. Absent: on.
+        public var report: Bool?
 
         public init(
             name: String? = nil,
@@ -64,7 +67,8 @@ public struct TaskUpdateParams: Codable, Hashable, Sendable {
             maxRunning: Int? = nil,
             whenFull: TaskUpdateParams.Changes.WhenFull? = nil,
             closeSession: Bool? = nil,
-            sameSession: Bool? = nil
+            sameSession: Bool? = nil,
+            report: Bool? = nil
         ) {
             self.name = name
             self.triggers = triggers
@@ -73,6 +77,7 @@ public struct TaskUpdateParams: Codable, Hashable, Sendable {
             self.whenFull = whenFull
             self.closeSession = closeSession
             self.sameSession = sameSession
+            self.report = report
         }
 
         private enum CodingKeys: String, CodingKey {
@@ -83,6 +88,7 @@ public struct TaskUpdateParams: Codable, Hashable, Sendable {
             case whenFull = "when_full"
             case closeSession = "close_session"
             case sameSession = "same_session"
+            case report
         }
 
         public init(from decoder: any Decoder) throws {
@@ -94,6 +100,7 @@ public struct TaskUpdateParams: Codable, Hashable, Sendable {
             self.whenFull = try c.decodeIfPresent(TaskUpdateParams.Changes.WhenFull.self, forKey: .whenFull)
             self.closeSession = try c.decodeIfPresent(Bool.self, forKey: .closeSession)
             self.sameSession = try c.decodeIfPresent(Bool.self, forKey: .sameSession)
+            self.report = try c.decodeIfPresent(Bool.self, forKey: .report)
             if let v = self.name {
                 if v.utf16.count < 1 { throw schemaViolation("name must have at least 1 characters", at: c.codingPath + [CodingKeys.name]) }
             }
@@ -112,6 +119,7 @@ public struct TaskUpdateParams: Codable, Hashable, Sendable {
             try c.encodeIfPresent(self.whenFull, forKey: .whenFull)
             try c.encodeIfPresent(self.closeSession, forKey: .closeSession)
             try c.encodeIfPresent(self.sameSession, forKey: .sameSession)
+            try c.encodeIfPresent(self.report, forKey: .report)
         }
 
         /// What becomes of a due time while `max_running` runs go on: `queue` starts it once there

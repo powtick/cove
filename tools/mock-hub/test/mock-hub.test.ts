@@ -660,7 +660,8 @@ describe("mock hub /notify (api.md §4.3, §4.4, §5.1)", () => {
     const off = open(hub).res;
     expect(off.status).toBe(409);
     expect(((await off.json()) as { error: { name: string; module?: string } }).error).toMatchObject({ name: "module_disabled", module: "push" });
-    expect(hub.callOp("presence/report", { active: true })).toMatchObject({ ok: false, error: { name: "module_disabled" } });
+    // Where the person is belongs to the hub itself, whatever is told about it.
+    expect(hub.callOp("presence/report", { active: true })).toMatchObject({ ok: true });
   });
 
   test("notification answers have no HTTP route", async () => {

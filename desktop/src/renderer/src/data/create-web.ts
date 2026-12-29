@@ -18,17 +18,13 @@ export function idIn(result: JsonValue | undefined, key: "session" | "topic" | "
   return typeof id === "string" && id.length > 0 ? id : undefined;
 }
 
-/** App-mode wrapper: creates a session on the hub, opens it on success, or surfaces inline error / `result_unknown` under `key`. */
-export async function createSessionOnHub(
-  input: Omit<CreateSessionInput, "ids">,
-  beforeOpen?: (created: Extract<CreateSessionOutcome, { ok: true }>) => void,
-  key = "new",
-): Promise<CreateSessionOutcome> {
+/** App-mode wrapper: creates a session on the hub, opens it on success, or surfaces inline error / `result_unknown`. */
+export async function createSessionOnHub(input: Omit<CreateSessionInput, "ids">, beforeOpen?: (created: Extract<CreateSessionOutcome, { ok: true }>) => void): Promise<CreateSessionOutcome> {
   if (!live) return { ok: false, kind: "failed", error: new CoveError("not_connected"), requestId: "" };
-  useOpsState.getState().clearError(key);
+  useOpsState.getState().clearError("new");
   const outcome = await createSessionOp(live, input);
   if (outcome.ok) {
-    useOpsState.getState().clearUnknown(key);
+    useOpsState.getState().clearUnknown("new");
     beforeOpen?.(outcome);
     useOpsState.getState().expectOpen(outcome.scopedId, outcome.face, outcome.topic);
     return outcome;
@@ -41,7 +37,7 @@ export async function createSessionOnHub(
       return outcome;
     }
     const face = input.form === "terminal" ? "terminal" : "chat";
-    recordWriteFailure(key, {
+    recordWriteFailure("new", {
       hubId: input.hubId,
       op: "_cove/session/create",
       error: outcome.error,

@@ -122,8 +122,11 @@ private struct AutomationActionFields: View {
             if !model.writes, let unavailable = box.unavailableReason { Text(verbatim: unavailable.sentence) }
         }
         .task(id: writes == .launch ? box.modelTarget : nil) { if writes == .launch { await box.loadModelMenu() } }
-        if model.canCloseSession {
-            Section("After a success") { Toggle("Close the session", isOn: $model.closesSession) }
+        if model.canCloseSession || model.hasInbox {
+            Section("After a success") {
+                if model.hasInbox { Toggle("Put the result in the inbox", isOn: $model.reports) }
+                if model.canCloseSession { Toggle("Close the session", isOn: $model.closesSession) }
+            }
         }
     }
 }

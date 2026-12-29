@@ -18,7 +18,7 @@ public final class NewSessionModel: AttachmentComposer {
     @ObservationIgnored weak var coordinator: AppCoordinator?
     private let store: AppStore
 
-    /// What the session it makes is for: a topic's form and its next main session have models of their own.
+    /// What the session it makes is for: a topic's first and its next main session have models of their own.
     var purpose = SessionPurpose.itself
     var entry: NewSessionEntry = .home
     public internal(set) var domainID: String?
@@ -251,7 +251,7 @@ public final class NewSessionModel: AttachmentComposer {
             }
         }
         if attachments.contains(where: \.isUploading) { return false }
-        return !purpose.needsMessage || !draftText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        return !draftText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             || attachments.contains(where: \.isReadyToSend)
     }
 
@@ -380,10 +380,11 @@ public final class NewSessionModel: AttachmentComposer {
                     attachments: modelAttachments,
                     modelSelection: selectedModel,
                     config: settings.isEmpty ? nil : settings,
-                    purpose: purpose
+                    purpose: settledPurpose
                 )
             else { return nil }
             await coordinator.rememberLastAgent(agent.id)
+            topicName = ""
             reset()
             return created
         } catch {

@@ -1,0 +1,216 @@
+"""The inbox (design/inbox.md): what waits by type and tab, a session opened beside it, ticking off, putting off and undo."""
+
+from harness import ST, open_desktop, settled, still
+
+INBOX = "data=topics&module=inbox"
+# Every row: its entry, its words, its session or automation, and what its end says.
+ROWS = """[...document.querySelectorAll('[data-inbox] section')].map((s) => [s.querySelector('h2').innerText,
+  [...s.querySelectorAll('[data-entry], [data-inbox-topic]')].map((e) => e.innerText.trim().split('\\n').filter(Boolean))])"""
+TABS = "[...document.querySelectorAll('[data-inbox] [role=radio]')].map((e) => e.innerText.replace(/\\s+/g, ' ').trim())"
+RAIL = "[...document.querySelectorAll('.rail-item')].slice(0, 6).map((e) => [e.title, e.querySelector('.rail-count')?.innerText ?? e.querySelector('.rail-dot')?.dataset.attention ?? null])"
+PANES = "[...document.querySelectorAll('[data-pane]')].map((e) => { const r = e.getBoundingClientRect(); return [e.dataset.pane, Math.round(r.left), Math.round(r.width)]; })"
+LOG = f"{ST}.log.filter((r) => r.action.startsWith('inbox/') || r.action === 'answer').map((r) => [r.action, r.entry ?? r.session])"
+
+
+async def opened(browser, base, query=INBOX, width=1440, height=900):
+    pg = await open_desktop(browser, base, query, width, height)
+    pg.set_default_timeout(5_000)
+    return pg
+
+
+async def tab(pg, name):
+    await pg.get_by_role("radio", name=name).click()
+    await still(pg)
+
+
+async def act(pg, entry, name):
+    row = pg.locator(f"[data-entry='{entry}']")
+    await row.hover()
+    await row.get_by_role("button", name=name, exact=True).click()
+    await settled(pg)
+
+
+async def page(browser, base):
+    pg = await opened(browser, base)
+    try:
+        # One number for every domain; what the sessions and the topics wait for is said here alone.
+        rail = await pg.evaluate(RAIL)
+        assert rail == [["话题", None], ["会话", None], ["收件箱", "8"], ["自动化", "error"], ["插件", "error"], ["设备", "error"]], rail
+        assert await pg.evaluate(TABS) == ["待处理 8", "未读 5", "稍后 1"]
+        rows = await pg.evaluate(ROWS)
+        assert rows == [
+            ["会话", [["请求确认：部署预览环境", "部署预览环境", "10:27"], ["新手指南发布到哪里？", "发布新手指南", "10:22"], ["旧的签名要不要再兼容一个月？", "梳理 webhook 签名校验", "10:12"]]],
+            ["话题", [["实", "长列表性能", "1"], ["工", "插件系统", "1"], ["工", "账单导出", "2"]]],
+            ["自动化", [["设备离线", "依赖巡检", "09:00"]]],
+        ], rows
+        # A topic's own are behind its number; it is red while one of them failed.
+        colors = await pg.evaluate("[...document.querySelectorAll('[data-inbox-topic]')].map((e) => getComputedStyle(e.querySelector('.tabular-nums')).color)")
+        assert colors[0] == colors[1] != colors[2], colors
+        await pg.click("[data-inbox-topic=t-export]")
+        await still(pg)
+        assert (await pg.evaluate(ROWS))[1][1][2:] == [["工", "账单导出", "2"], ["请求批准：git push -u origin fix/retry-backoff", "重试退避加上抖动", "10:24"], ["本轮执行失败", "本地跑通集成测试", "10:18"]]
+
+        # One type alone, and how many the others have.
+        await pg.click("[data-inbox-type] button")
+        await still(pg)
+        assert await pg.evaluate("[...document.querySelectorAll('[role=menuitem]')].map((e) => e.innerText.replace(/\\s+/g, ' ').trim())") == ["全部类型", "会话 3", "话题 4", "自动化 1"]
+        await pg.get_by_role("menuitem", name="自动化").click()
+        await still(pg)
+        assert [g[0] for g in await pg.evaluate(ROWS)] == ["自动化"] and await pg.evaluate(TABS) == ["待处理 1", "未读", "稍后"]
+        await tab(pg, "稍后")
+        assert "自动化里没有放到稍后的事" in await pg.locator("[data-inbox]").inner_text()
+        await pg.click("[data-inbox-type] button")
+        await pg.get_by_role("menuitem", name="全部类型").click()
+        await tab(pg, "待处理")
+
+        # The domain filter narrows the page, not the number; one line leads to the rest.
+        await pg.evaluate(f"{ST}.setScope('lab')")
+        await still(pg)
+        assert await pg.evaluate(RAIL) == rail
+        first = int((await pg.evaluate(TABS))[0].split()[1])
+        await pg.get_by_role("button", name=f"其他域还有 {8 - first} 项待处理").click()
+        await still(pg)
+        assert await pg.evaluate(f"{ST}.scope") is None and await pg.evaluate(TABS) == ["待处理 8", "未读 5", "稍后 1"]
+        assert not pg.errors, pg.errors
+    finally:
+        await pg.context.close()
+
+
+async def moving(browser, base):
+    pg = await opened(browser, base)
+    try:
+        # What an agent stands still for can be put off, never ticked off.
+        waits = pg.locator("[data-entry='s14/card']")
+        await waits.hover()
+        assert [await waits.get_by_role("button", name=n, exact=True).count() for n in ("稍后", "已处理")] == [1, 0]
+        # Ticked off it leaves every number at once; its row stays where it was, faded, with one way back.
+        await act(pg, "i1", "已处理")
+        row = pg.locator("[data-entry=i1]")
+        assert await pg.evaluate(TABS) == ["待处理 7", "未读 5", "稍后 1"] and (await pg.evaluate(RAIL))[2][1] == "7"
+        assert await row.get_attribute("data-moved") == "" and await row.get_by_role("button").all_inner_texts() == ["", "撤销"]
+        assert [r[1] for r in (await pg.evaluate(ROWS))[0][1]] == ["部署预览环境", "发布新手指南", "梳理 webhook 签名校验"]
+        await row.get_by_role("button", name="撤销").click()
+        await still(pg)
+        assert await row.get_attribute("data-moved") is None and await pg.evaluate(TABS) == ["待处理 8", "未读 5", "稍后 1"]
+        # Left alone, the row goes by itself a few seconds later.
+        await act(pg, "i1", "已处理")
+        await act(pg, "s14/card", "稍后")
+        assert await pg.evaluate(TABS) == ["待处理 6", "未读 5", "稍后 2"]
+        await pg.wait_for_function("() => !document.querySelector('[data-moved]')", timeout=8_000)
+        assert [r[1] for r in (await pg.evaluate(ROWS))[0][1]] == ["部署预览环境"]
+        # Under Later it can go back among the others, or away.
+        await tab(pg, "稍后")
+        await act(pg, "s14/card", "移回")
+        await act(pg, "i7", "已处理")
+        assert await pg.evaluate(TABS) == ["待处理 7", "未读 5", "稍后"]
+        assert await pg.evaluate(LOG) == [["inbox/done", "i1"], ["inbox/restore", "i1"], ["inbox/done", "i1"], ["inbox/later", "s14/card"], ["inbox/restore", "s14/card"], ["inbox/done", "i7"]]
+
+        # With the keyboard: ↑ ↓ go through the rows, and Undo has the focus the pressed button had.
+        await tab(pg, "未读")
+        await pg.locator("[data-row]").first.focus()
+        await pg.keyboard.press("ArrowDown")
+        at = "document.activeElement.closest('[data-entry]')?.dataset.entry ?? document.activeElement.dataset.inboxTopic"
+        assert await pg.evaluate(at) == await pg.evaluate("[...document.querySelectorAll('[data-row]')].map((e) => e.closest('[data-entry]')?.dataset.entry ?? e.dataset.inboxTopic)[1]")
+        await pg.locator("[data-entry=i5] [aria-label=已处理]").focus()
+        await pg.keyboard.press("Enter")
+        await settled(pg)
+        assert await pg.evaluate("[document.activeElement.innerText, document.activeElement.closest('[data-entry]')?.dataset.entry]") == ["撤销", "i5"]
+        # Nothing left to do, but something to read: a green dot, no number.
+        await pg.evaluate("(() => { const s = window.coveDebug.state(); for (const x of s.snap.sessions) if (['asking', 'failed'].includes(x.phase)) s.simulate(x.id, 'running'); })()")
+        await tab(pg, "待处理")
+        await act(pg, "i2", "已处理")
+        assert (await pg.evaluate(RAIL))[2] == ["收件箱", "done"], (await pg.evaluate(RAIL), await pg.evaluate(ROWS))
+        await pg.wait_for_function("() => !document.querySelector('[data-moved]')", timeout=8_000)
+        assert "没有待处理的事" in await pg.locator("[data-inbox]").inner_text()
+        assert not pg.errors, pg.errors
+    finally:
+        await pg.context.close()
+
+
+async def beside(browser, base):
+    pg = await opened(browser, base)
+    try:
+        await pg.click("[data-entry='s14/card'] > button")
+        await still(pg)
+        # The session opens next to the list, which stays; the row keeps its place and is only looked at.
+        assert await pg.evaluate(PANES) == [["s14", 747, 693]], await pg.evaluate(PANES)
+        row = pg.locator("[data-entry='s14/card']")
+        assert await row.get_attribute("data-seen") == "" and await row.get_attribute("data-on") == "" and await pg.evaluate(f"{ST}.module") == "inbox"
+        assert await pg.evaluate(TABS) == ["待处理 8", "未读 5", "稍后 1"]
+        # Answered there, it leaves by itself, and the session goes on beside the list.
+        await pg.evaluate(f"{ST}.answer('s14', 'x', 'done', 'running')")
+        await still(pg)
+        assert await row.count() == 0 and await pg.evaluate(TABS) == ["待处理 7", "未读 5", "稍后 1"]
+        assert [p[0] for p in await pg.evaluate(PANES)] == ["s14"]
+        # The drawer stays with the page; Esc closes it, Forward opens it again.
+        await pg.keyboard.press("Meta+Digit2")
+        await still(pg)
+        assert await pg.evaluate(f"{ST}.module") == "sessions"
+        await pg.keyboard.press("Meta+Digit3")
+        await still(pg)
+        assert [p[0] for p in await pg.evaluate(PANES)] == ["s14"]
+        await pg.evaluate("document.activeElement?.blur()")
+        await pg.keyboard.press("Escape")
+        await still(pg)
+        assert await pg.evaluate(PANES) == []
+        await pg.keyboard.press("Meta+BracketRight")
+        await still(pg)
+        assert [p[0] for p in await pg.evaluate(PANES)] == ["s14"]
+        # Another takes its place; one in a topic says so in its bar, and leads there.
+        await pg.click("[data-inbox-topic=t-export]")
+        await pg.click("[data-entry='s01/card'] > button")
+        await still(pg)
+        assert [p[0] for p in await pg.evaluate(PANES)] == ["s01"]
+        await pg.get_by_role("button", name="打开话题「账单导出」").click()
+        await still(pg)
+        assert await pg.evaluate(f"[{ST}.module, {ST}.topicPage.id]") == ["topics", "t-export"]
+        # One in no topic leads to the sessions page.
+        await pg.keyboard.press("Meta+Digit3")
+        await pg.evaluate(f"{ST}.openBeside('s14')")
+        await still(pg)
+        await pg.get_by_role("button", name="在会话页打开").click()
+        await still(pg)
+        assert await pg.evaluate(f"[{ST}.module, {ST}.detail.id]") == ["sessions", "s14"]
+        # A run that never got a session leads to its automation.
+        await pg.keyboard.press("Meta+Digit3")
+        await pg.click("[data-entry=i2] > button")
+        await still(pg)
+        assert await pg.evaluate(f"[{ST}.module, {ST}.task]") == ["tasks", "t1"]
+        assert not pg.errors, pg.errors
+    finally:
+        await pg.context.close()
+
+
+async def widths(browser, base):
+    """Wide the list and the session share the window, below 852 the session covers the list; no text runs out of its row."""
+    pg = await opened(browser, base, "data=worst&module=inbox&lang=en", 1440, 800)
+    try:
+        over = "[...document.querySelectorAll('[data-inbox] *')].filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX === 'visible' && e.clientWidth > 0).map((e) => e.className)"
+        for width in (1440, 1100, 852, 851, 720, 500):
+            await pg.set_viewport_size({"width": width, "height": 800})
+            await still(pg)
+            assert await pg.evaluate(over) == [], (width, await pg.evaluate(over))
+            await pg.locator("[data-entry] > button[data-row]").first.click()
+            await still(pg)
+            [[_, left, wide]] = await pg.evaluate(PANES)
+            covers = width < 852
+            assert (await pg.locator("[data-beside][data-over]").count() == 1) == covers, width
+            assert wide >= 399 or width < 720, (width, wide)
+            if not covers:
+                assert await pg.evaluate(over) == [], (width, "beside", await pg.evaluate(over))
+                assert await pg.locator(".inbox-tabs").evaluate("(e) => e.getBoundingClientRect().top > e.closest('header').querySelector('h1').getBoundingClientRect().bottom") == (width == 852)
+                head = await pg.evaluate("[...document.querySelectorAll('.page-head > .page-column > *')].map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right)]; })")
+                assert all(b <= left for _, b in head), (width, head, left)
+            await pg.evaluate(f"{ST}.closeBeside()")
+            await still(pg)
+        assert not pg.errors, pg.errors
+    finally:
+        await pg.context.close()
+
+
+CASES = {
+    "D270": ("the inbox by type and tab: a topic's rows behind its number, one type alone, the domain filter with what waits elsewhere, and one number on the rail for every domain", page),
+    "D271": ("ticking off and putting off: counts change at once, the row stays for Undo and goes by itself; what an agent waits for cannot be ticked off; only a green dot once nothing waits", moving),
+    "D272": ("an entry opens its session beside the list, which stays; answered it leaves by itself; Esc, Back, ⌘3 and the way to the topic", beside),
+    "D273": ("the inbox and its drawer share the window down to 852, below that the drawer covers the list; nothing overflows with the worst data", widths),
+}

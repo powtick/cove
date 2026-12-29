@@ -6,6 +6,7 @@ import type * as z from "zod";
 import { DEVICE_OPS } from "./device.js";
 import { DOMAIN_OPS } from "./domain.js";
 import { FS_OPS } from "./fs.js";
+import { INBOX_OPS } from "./inbox.js";
 import { PLUGIN_OPS } from "./plugin.js";
 import { PROVIDER_OPS } from "./provider.js";
 import { PUSH_OPS } from "./push.js";
@@ -27,6 +28,7 @@ export const OPS = {
   ...PROVIDER_OPS,
   ...TASK_OPS,
   ...TOPIC_OPS,
+  ...INBOX_OPS,
   ...PLUGIN_OPS,
   ...PUSH_OPS,
 } as const;
@@ -45,11 +47,13 @@ export {
   NOTIFY_HEARTBEAT_MS,
   PAIRING_CODE_TTL_MS,
   PRESENCE_REPORT_INTERVAL_MS,
+  PRESENCE_SESSIONS_MAX,
   PUSH_ESCALATE_MS,
   READ_TURNS_DEFAULT,
   TASK_PREVIEW_DEFAULT,
   TASK_RECENT_RUNS,
   TASK_RUNNING_MAX,
+  TOPIC_NAME_MAX_CHARS,
 } from "../shared/constants.js";
 export { DESKTOP_TARGET, DESKTOP_ZIP, releaseUrlPath } from "../shared/release-path.js";
 export { agentUnavailableReasons } from "../shared/schemas/device.js";

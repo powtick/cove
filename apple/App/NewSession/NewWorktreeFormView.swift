@@ -158,35 +158,18 @@ struct NewWorktreeFormView: View {
         .errorMotion(error != nil)
     }
 
-    /// The whole row opens the native menu. Busy branches can be bases but cannot be checked out twice.
+    /// Busy branches can be bases but cannot be checked out twice.
     private func branchRow(
         _ title: String, value: String?, busyCheckedOut: Bool, onPick: @escaping (String) -> Void
     ) -> some View {
-        Menu {
+        MenuRow(title: title, value: value) {
             branchItems(local, value: value, busyCheckedOut: busyCheckedOut, onPick: onPick)
             if !remote.isEmpty {
                 Section("Remote") {
                     branchItems(remote, value: value, busyCheckedOut: busyCheckedOut, onPick: onPick)
                 }
             }
-        } label: {
-            HStack(spacing: CoveTheme.Space.s1) {
-                Text(title).foregroundStyle(CoveTheme.Colors.text)
-                Spacer(minLength: CoveTheme.Space.s1)
-                Text(value ?? "")
-                    .foregroundStyle(CoveTheme.Colors.text2)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                Image(systemName: "chevron.up.chevron.down")
-                    .font(CoveTheme.Typography.footnote)
-                    .foregroundStyle(CoveTheme.Colors.text3)
-            }
-            .frame(minHeight: CoveTheme.Size.hit)
-            .contentShape(Rectangle())
         }
-        .listRowInsets(.vertical, 0)
-        .accessibilityLabel(title)
-        .accessibilityValue(value ?? "")
     }
 
     private func branchItems(

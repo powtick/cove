@@ -3,8 +3,8 @@
 // of the item it triggers (states.md §7), from the same row for the host they run in. The renderer
 // matches key presses against the same rows.
 //
-// ⌘1 … ⌘6 switch modules, numbered by their place on the rail (topics, sessions, the inbox to come at 3, automations,
-// plugins, devices), as the macOS convention for the sections of a window's sidebar; the session's two faces (chat, terminal) take ⌥⌘1 / ⌥⌘2 (feedback 6). The file panel is
+// ⌘1 … ⌘6 switch modules, numbered by their place on the rail (topics, sessions, the inbox, automations, plugins,
+// devices), as the macOS convention for the sections of a window's sidebar; the session's two faces (chat, terminal) take ⌥⌘1 / ⌥⌘2 (feedback 6). The file panel is
 // ⌥⌘B, as the editors' side bars are; ⌘S saves the file open in it.
 //
 // The browser column is a proposal: ⌘N, ⌘W and ⌘T belong to the browser and never reach a page, so
@@ -25,6 +25,7 @@ export type Command =
   | "forward"
   | "topicsModule"
   | "sessionsModule"
+  | "inboxModule"
   | "tasksModule"
   | "pluginsModule"
   | "devicesModule"
@@ -55,6 +56,7 @@ export const SHORTCUTS: Record<Command, Record<Host, Combo | null>> = {
   back: { electron: { mod: true, code: "BracketLeft" }, browser: { alt: true, code: "ArrowLeft" } },
   topicsModule: { electron: { mod: true, code: "Digit1" }, browser: { alt: true, shift: true, code: "Digit1" } },
   sessionsModule: { electron: { mod: true, code: "Digit2" }, browser: { alt: true, shift: true, code: "Digit2" } },
+  inboxModule: { electron: { mod: true, code: "Digit3" }, browser: { alt: true, shift: true, code: "Digit3" } },
   tasksModule: { electron: { mod: true, code: "Digit4" }, browser: { alt: true, shift: true, code: "Digit4" } },
   pluginsModule: { electron: { mod: true, code: "Digit5" }, browser: { alt: true, shift: true, code: "Digit5" } },
   devicesModule: { electron: { mod: true, code: "Digit6" }, browser: { alt: true, shift: true, code: "Digit6" } },

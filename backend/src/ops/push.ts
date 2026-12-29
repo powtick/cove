@@ -1,6 +1,7 @@
 // Per-client notification registration, preferences and presence (api.md §3.8).
 import * as z from "zod";
 
+import { PRESENCE_SESSIONS_MAX } from "../shared/constants.js";
 import { defineOp } from "./define.js";
 import { Empty, Id } from "./types/index.js";
 
@@ -57,10 +58,15 @@ export const PUSH_OPS = {
     audit: true,
   }),
   "presence/report": defineOp({
-    description: "Where the person is: app foreground or background, which session is open, the desktop idle across the threshold. Going to the background reports `active: false` at once.",
-    params: z.object({ ...DesktopPresenceSchema.shape, foreground_session: Id.nullable().optional() }),
+    description: "Where the person is: app foreground or background, which sessions are open, the desktop idle across the threshold. Going to the background reports `active: false` at once.",
+    params: z.object({
+      ...DesktopPresenceSchema.shape,
+      foreground_session: Id.nullable().optional(),
+      foreground_sessions: z.array(Id).max(PRESENCE_SESSIONS_MAX).optional().describe("Every session on screen, when there are several. Taken together with `foreground_session`."),
+    }),
     result: Empty,
-    ...self,
+    scope: ["self"],
+    callers: ["client"],
     milestone: "M2",
     audit: false,
   }),

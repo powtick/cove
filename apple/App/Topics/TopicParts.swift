@@ -11,8 +11,10 @@ struct TopicRoutes {
     let openTree: (TopicEntry) -> Void
     /// The page its next main session is started on.
     let replaceMain: (TopicEntry) -> Void
-    /// The form that makes one, on a session that is there or not.
-    let make: (ScopedSessionID?) -> Void
+    /// Starts one: with a new session, or one that is there.
+    let start: () -> Void
+    /// The form that makes one of a session.
+    let make: (ScopedSessionID) -> Void
 }
 
 /// What a topic's row ends with (topics §1): how many of its sessions wait for the user, else its most urgent state.
