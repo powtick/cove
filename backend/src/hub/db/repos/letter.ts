@@ -7,12 +7,13 @@ export async function letterDelivery(db: SqlRunner, session: string, id: string)
   const { rows } = await db.query(
     `with latest as (
  select epoch,abp_projection(envelope)#>'{event,input}' as input from abp_events
- where session=$1 and abp_projection(envelope)#>>'{event,input,id}'=$2
+ where session=$1 and case when strpos(envelope,$3)>0
+ then abp_projection(envelope)#>>'{event,input,id}'=$2 else false end
  order by epoch desc,seq desc limit 1)
  select latest.epoch,latest.input::text as input,t.turn from latest
  left join abp_items i on i.session=$1 and i.epoch=latest.epoch and i.id=latest.input->>'item'
  left join abp_turns t on t.session=i.session and t.epoch=i.epoch and t.id=i.turn`,
-    [session, id],
+    [session, id, JSON.stringify(id)],
   );
   const row = rows[0];
   if (!row) return undefined;

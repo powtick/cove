@@ -167,3 +167,15 @@ test("letter status observes cards, exit and archive before the first input even
   expect(await readLetter(db, "s", "early", false)).toMatchObject({ value: { result: { wait_state: "exited" } } });
   expect(await readLetter(db, "s", "early", true)).toMatchObject({ value: { result: { wait_state: "archived" } } });
 });
+
+test("letter polling decodes only candidates and verifies the exact ID after a text match", async () => {
+  await using database = await openSchemaDatabase();
+  const db = database.db;
+  // An invalid non-candidate makes an accidental full JSON scan observable without timing assertions.
+  await db.script("create temporary table abp_events (session text, epoch integer, seq bigint, envelope text)");
+  const id = 's:one"two';
+  const event = (input: string) => JSON.stringify({ event: { type: "input_updated", input: { id: input, state: "queued", parts: [{ type: "text", text: id }] } } });
+  await db.query("insert into abp_events values ('s',1,1,$1),('s',1,2,$2),('s',1,3,'irrelevant')", [event(id), event("other")]);
+  expect(await readLetter(db, "s", id, false)).toMatchObject({ value: { result: { delivery: { state: "queued" } } } });
+  expect(await readLetter(db, "s", "absent", false)).toMatchObject({ value: { result: { turns: [] } } });
+});
