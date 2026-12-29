@@ -28,7 +28,9 @@ import { navigation } from "./navigation";
 import { currentPlatform, inElectron } from "./platform";
 import { previewUpdate } from "./platform/browser";
 import { useStore } from "./store";
+import { taskActions } from "./tasks/actions";
 import { openTask, startTask, useTasks } from "./tasks/store";
+import { dropDomainWritten } from "./tasks/written";
 import { useNotice } from "./ui/SystemNotice";
 import { installSpinSync } from "./ui/spinSync";
 // Geist (Latin and figures) and Geist Mono ship with the app; Chinese falls back to the system's PingFang SC.
@@ -52,7 +54,7 @@ if (!inElectron) {
         const session = useStore.getState().snap.sessions.find((x) => x.id === id);
         if (session) useExtras.getState().send(session, text, []);
       },
-      tasks: () => ({ ...useTasks.getState(), openTask, startTask }),
+      tasks: () => ({ ...useTasks.getState(), openTask, startTask, remove: taskActions.remove }),
       notify: (id: string) => useNotice.getState().show(id),
       // An interrupt pressed on a session (flows §4), and the sample hub's answer to it (events.md E5).
       interrupt: (id: string) => {
@@ -74,6 +76,7 @@ if (!inElectron) {
 if (live) {
   live.onDropped((hubId) => {
     dropDrafts(hubId);
+    dropDomainWritten(hubId);
     dropReadingPlaces(hubId);
     useOpsState.getState().clearDomain(hubId);
     useListsState.getState().clearDomain(hubId);

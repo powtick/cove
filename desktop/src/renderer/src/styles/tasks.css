@@ -67,7 +67,7 @@
 }
 
 .task-row > .mark {
-  margin-top: 3px;
+  margin-top: calc((var(--text-base--line-height) - var(--spacing-mark)) / 2);
 }
 
 .task-domain-acts {

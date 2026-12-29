@@ -39,12 +39,13 @@ export const sampleActions: TaskActions = {
   },
   remove: (id) => useTasks.setState((s) => ({ tasks: s.tasks.filter((x) => x.id !== id) })),
   see: (id) => change(id, { failed: false }),
-  save: ({ was, domain, files, at: _at, ...set }) => {
+  save: ({ was, domain, files, at: _at, ...set }, done) => {
     const id = was?.id ?? newId();
     const before = was ?? { paused: false, runs: [], queued: 0 };
     const action = { ...set.action, attachments: files.map((f) => ({ name: f.name })) };
     useTasks.setState((s) => ({ tasks: saveTask([...s.tasks], { ...before, ...set, action, id, domain }) }));
     change(id, {});
-    return Promise.resolve(id);
+    done(id);
+    return Promise.resolve();
   },
 };

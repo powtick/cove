@@ -10,7 +10,7 @@ import { TOPICS_OPS, useOpsState } from "./ops-state";
 import { scoped } from "./view";
 
 /** The id of what a stored result has under `key`. */
-function idIn(result: JsonValue | undefined, key: "session" | "topic"): string | undefined {
+export function idIn(result: JsonValue | undefined, key: "session" | "topic" | "task"): string | undefined {
   if (typeof result !== "object" || result === null || Array.isArray(result)) return undefined;
   const made: unknown = Reflect.get(result, key);
   if (typeof made !== "object" || made === null || Array.isArray(made)) return undefined;

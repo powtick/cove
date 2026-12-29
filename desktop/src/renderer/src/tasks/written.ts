@@ -22,7 +22,7 @@ export const draftOf = ({ name, rule, tz, parallel, full, closes, same, action }
 /** Where a form keeps its text, its files and what went wrong: under the domain's prefix, so it goes with the domain. */
 export const formKey = (domain: string, task?: string): string => scoped(domain, task === undefined ? "task" : `task:${unscoped(task)?.id ?? task}`);
 
-/** What was changed and not saved, by form, while the app runs: only the fields that differ, so the others go on following the automation. */
+/** What was changed and not saved, by form, while the app runs: only the fields that differ (what it does is one of them), so the others go on following the automation. */
 const useChanges = create<Readonly<Record<string, Partial<Draft>>>>()(() => ({}));
 
 function setChanges(key: string, to: Partial<Draft> | undefined): void {
@@ -36,6 +36,12 @@ function setChanges(key: string, to: Partial<Draft> | undefined): void {
 export function dropWritten(key: string): void {
   setChanges(key, undefined);
   put.delete(key);
+}
+
+/** The same for a domain that was left, with its boxes (detail/drafts.ts). */
+export function dropDomainWritten(hubId: string): void {
+  const prefix = scoped(hubId, "");
+  for (const key of [...Object.keys(useChanges.getState()), ...put.keys()]) if (key.startsWith(prefix)) dropWritten(key);
 }
 
 /** The files each form's box was given: any others were picked or taken out here. */
@@ -65,13 +71,30 @@ function fill(key: string, action: TaskAction, domain: string): void {
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
+/** The changes that are any: somebody else may have made the same one since. */
+function differing(changes: Partial<Draft> | undefined, saved: Draft): Partial<Draft> | undefined {
+  const left = Object.entries(changes ?? {}).filter(([field, value]) => !same(value, saved[field as keyof Draft]));
+  return left.length > 0 ? Object.fromEntries(left) : undefined;
+}
+
+const isPicked = (key: string, files: readonly Picked[]) => put.has(key) && filesKey(files) !== filesKey(put.get(key));
+
+/** Whether an automation's form has something to save. */
+export function useUnsaved(task: Task): boolean {
+  const key = formKey(task.domain, task.id);
+  const changes = useChanges((s) => s[key]);
+  const files = useSyncExternalStore(watchAttachments, () => attached.get(key)) ?? NONE;
+  return isPicked(key, files) || differing(changes, draftOf(task)) !== undefined;
+}
+
 /**
  * The form `key` over `saved`, the automation as it is now (or what a new one starts with). What was changed here lies
  * over it and stays until it is saved or given up; everything else follows `saved`, whoever changes it. `box` changes
  * when the message has to be read again. After a save, `keep` holds what was written until the automation says the same.
  */
 export function useWritten(key: string, domain: string, saved: Draft, version: number | undefined) {
-  const changes = useChanges((s) => s[key]);
+  const made = useChanges((s) => s[key]);
+  const changes = differing(made, saved);
   const files = useSyncExternalStore(watchAttachments, () => attached.get(key)) ?? NONE;
   useState(() => {
     if (!put.has(key)) fill(key, saved.action, domain);
@@ -79,7 +102,7 @@ export function useWritten(key: string, domain: string, saved: Draft, version: n
   const [box, setBox] = useState(0);
   const [kept, setKept] = useState<string | null>(null);
   const now = JSON.stringify([version, saved]);
-  const picked = filesKey(files) !== filesKey(put.get(key));
+  const picked = isPicked(key, files);
   const refill = () => {
     const text = drafts.get(key);
     fill(key, saved.action, domain);
@@ -100,11 +123,10 @@ export function useWritten(key: string, domain: string, saved: Draft, version: n
   }, [now, kept]);
   return {
     draft: changes ? { ...saved, ...changes } : saved,
-    changed: kept === null && (picked || (changes !== undefined && Object.keys(changes).length > 0)),
+    changed: kept === null && (picked || changes !== undefined),
     change: (to: Partial<Draft>) => {
       setKept(null);
-      const next = Object.fromEntries(Object.entries({ ...changes, ...to }).filter(([field, value]) => !same(value, saved[field as keyof Draft])));
-      setChanges(key, Object.keys(next).length > 0 ? next : undefined);
+      setChanges(key, differing({ ...changes, ...to }, saved));
     },
     files,
     box,

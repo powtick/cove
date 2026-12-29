@@ -60,8 +60,8 @@ export function TaskForm({ task, start, actions, menu, over, children }: { task?
   const starts = action.kind === "new" ? action : fresh;
   const launch = keptModel(useTaskLaunch(starts), starts, task?.action);
   const times = useNextRuns(domain, draft.rule, draft.tz);
-  const still = useStore((s) => task?.paused === true || !isUsable(s.snap, domain));
   const out = useStore((s) => !isUsable(s.snap, domain));
+  const still = out || task?.paused === true;
   const act = (next: TaskAction) => {
     if (action.kind === "new") setFresh(action);
     // A session it writes to is one already: “the same one” is said of those it opens.
@@ -70,12 +70,12 @@ export function TaskForm({ task, start, actions, menu, over, children }: { task?
   const ready = !out && isRule(draft.rule) && !times.invalid && canRun(action, snap) && (launch.ready || task !== undefined) && !files.some((f) => f.upload !== undefined || f.tooBig);
   const save = async () => {
     setSaving(true);
-    const id = await taskActions.save({ ...toSave({ draft, was: task, domain, files, launch, unnamed: t("tasks.untitled") }), at: key });
+    await taskActions.save({ ...toSave({ draft, was: task, domain, files, launch, unnamed: t("tasks.untitled") }), at: key }, (id) => {
+      if (task) return keep();
+      forget();
+      openTask(id);
+    });
     setSaving(false);
-    if (id === null) return;
-    if (task) return keep();
-    forget();
-    openTask(id);
   };
   const cancel = () => {
     forget();

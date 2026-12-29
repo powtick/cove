@@ -128,6 +128,14 @@ async def pages(browser, base):
         await pg.get_by_role("button", name="新建自动化").click()
         await still(pg)
         assert await pg.evaluate(f"{ST}.newTask.domain") == "lab", "a new one goes to the filtered domain"
+        # Its domain hidden, it gives its page away and is as it was when it is begun there again.
+        await pg.get_by_role("textbox", name="名称").fill("半截")
+        await choose(pg, "工坊")
+        assert await pg.evaluate(f"{ST}.newTask") is None
+        await choose(pg, "实验室")
+        await pg.get_by_role("button", name="新建自动化").click()
+        await still(pg)
+        assert await pg.get_by_role("textbox", name="名称").input_value() == "半截"
         await pg.get_by_role("main").get_by_role("button", name="取消", exact=True).click()
         await still(pg)
 

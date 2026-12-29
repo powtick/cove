@@ -5,6 +5,7 @@ import { useStore } from "../store";
 import { useConfirm } from "../ui/Confirm";
 import { MenuItem, MenuSeparator } from "../ui/ContextMenu";
 import { taskActions } from "./actions";
+import { useUnsaved } from "./written";
 
 /** Deleted cannot be undone: the window's confirmation says its records go with it (states.md §6). */
 function askDelete(t: Translate, task: Task): void {
@@ -36,9 +37,11 @@ export function CopyAndDelete({ task }: { task: Task }) {
 export function TaskMenu({ task }: { task: Task }) {
   const t = useT();
   const out = useStore((s) => !isUsable(s.snap, task.domain));
+  // A run takes what is saved: with something changed it waits for that, as on the page.
+  const unsaved = useUnsaved(task);
   return (
     <>
-      <MenuItem icon={Play} disabled={out} onClick={() => taskActions.run(task.id)}>
+      <MenuItem icon={Play} disabled={out || unsaved} onClick={() => taskActions.run(task.id)}>
         {t("tasks.runNow")}
       </MenuItem>
       <MenuItem icon={task.paused ? CirclePlay : Pause} disabled={out} onClick={() => taskActions.pause(task.id, !task.paused)}>

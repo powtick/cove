@@ -5,7 +5,7 @@ import { useOpsState } from "../data/ops-state";
 import { keep, lookUp, peerOf, usePeers } from "../data/peers";
 import { unscoped } from "../data/view";
 import { besideOf } from "../panes";
-import { loadTasks, scopeOf, type Task } from "../shared";
+import { isUsable, loadTasks, scopeOf, type Task } from "../shared";
 import type { NewTask } from "../state";
 import { useStore } from "../store";
 import { timed } from "./timed";
@@ -34,8 +34,10 @@ if (!live) {
   });
 }
 
-/** Its page gives way to the first one listed (in a single column: to the list). */
-const leave = () => useStore.setState({ task: null, page: "list" });
+/** Its page gives way to the first one listed (in a single column: to the list); one being written stays. */
+const leave = () => useStore.setState((s) => ({ task: null, ...(s.newTask ? {} : { page: "list" as const }) }));
+/** How long one that is not listed yet may be on its way, before the first one listed takes its page. */
+const ON_ITS_WAY = 3000;
 
 // One that is gone, deleted here or anywhere.
 useTasks.subscribe(({ tasks }, prev) => {
@@ -44,19 +46,26 @@ useTasks.subscribe(({ tasks }, prev) => {
   if (task !== null && has(prev.tasks) && !has(tasks)) leave();
 });
 
-// The domain filter hides the open one (modules §1 “Domain filter”).
+// The domain filter hides the open one (modules §1 “Domain filter”), or the one being written, which is as it was when it is begun again.
 useStore.subscribe((s, prev) => {
   const scope = s.scope === prev.scope ? null : scopeOf(s.snap.domains, s.scope);
-  if (scope === null || s.task === null) return;
+  if (scope === null) return;
+  if (s.newTask && s.newTask.domain !== scope) leaveNew();
   const open = useTasks.getState().tasks.find((x) => x.id === s.task);
   if (open && open.domain !== scope) leave();
 });
 
 /** Opens an automation's page from anywhere (a session's title bar, its message in a conversation, a notification). */
 export function openTask(id: string) {
-  const task = useTasks.getState().tasks.find((x) => x.id === id);
-  // One the hub has just made, or that a notification names as the window opens, is on its way here.
-  useStore.getState().openTask(id, task?.domain ?? unscoped(id)?.hub);
+  const listed = () => useTasks.getState().tasks.find((x) => x.id === id);
+  const domain = listed()?.domain ?? unscoped(id)?.hub;
+  useStore.getState().openTask(id, domain);
+  if (listed()) return;
+  // One the hub has just made, or that a notification names as the window opens, is on its way here; one deleted since never comes.
+  setTimeout(() => {
+    const s = useStore.getState();
+    if (s.task === id && !listed() && (domain === undefined || isUsable(s.snap, domain))) leave();
+  }, ON_ITS_WAY);
 }
 
 /** The page a new one is written on, as it was left; from an example it starts over. */

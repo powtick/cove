@@ -56,7 +56,7 @@ export function RuleFields({ rule, tz, onChange, onZone }: { rule: Rule; tz: str
                     key={d}
                     type="button"
                     aria-pressed={on}
-                    onClick={() => onChange({ ...rule, days: on ? rule.days.filter((x) => x !== d) : [...rule.days, d] })}
+                    onClick={() => onChange({ ...rule, days: on ? rule.days.filter((x) => x !== d) : [...rule.days, d].sort((a, b) => a - b) })}
                     className={`flex size-hit items-center justify-center rounded-pill text-caption outline-none focus-visible:inset-ring focus-visible:inset-ring-ring ${on ? "bg-accent text-on-accent" : "bg-fill text-text2 hover:text-text"}`}
                   >
                     {t(`tasks.day.${d}`)}

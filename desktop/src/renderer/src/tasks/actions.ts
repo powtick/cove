@@ -5,7 +5,7 @@ import type { Picked } from "../detail/drafts";
 import type { Task } from "../shared";
 import { sampleActions } from "./sample";
 
-/** What the dialog saves. */
+/** What the form saves. */
 export interface TaskDraft extends SavedTask {
   readonly was?: Task | undefined;
   readonly domain: string;
@@ -27,8 +27,8 @@ export interface TaskActions {
   remove(id: string): void;
   /** Its latest failure has been looked at. */
   see(id: string): void;
-  /** Its id once it is saved, null when it was not. */
-  save(draft: TaskDraft): Promise<string | null>;
+  /** Ends once it is saved or refused; `done` gets its id, also when a new one whose answer never came is found later. */
+  save(draft: TaskDraft, done: (id: string) => void): Promise<void>;
 }
 
 export const taskActions: TaskActions = live ? hubActions(live) : sampleActions;

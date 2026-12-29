@@ -384,6 +384,10 @@ async def saving(browser, base):
 
         await name.fill("依赖和许可证")
         await text.fill("先看许可证")
+        await p.locator("[data-task-row=t1]").click(button="right")
+        menu = p.get_by_role("menuitem", name="立即运行")
+        assert await menu.get_attribute("aria-disabled") == "true", "the row's menu waits for Save too"
+        await p.keyboard.press("Escape")
         await go("t2")
         assert await foot.count() == 0 and await name.input_value() == "每小时汇报进度"
         await go("t1")

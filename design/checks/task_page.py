@@ -167,6 +167,12 @@ async def listed(browser, base):
         await still(p)
         assert await here.get_attribute("data-task-row") == "t1" and await rows.count() == 6
 
+        # One that is no longer there gives its page to the first one listed.
+        await p.evaluate(f"{ST}.setModule('sessions')")
+        await p.evaluate("window.coveDebug.tasks().openTask('gone')")
+        await here.wait_for()
+        assert await here.get_attribute("data-task-row") == "t1"
+
         # Another domain's “New”: only under the pointer, and the form is of that domain.
         lab = p.locator("[data-task-domain=lab]")
         acts = "document.querySelector('[data-task-domain=lab] .task-domain-acts').checkVisibility({ opacityProperty: true })"
@@ -196,6 +202,18 @@ async def listed(browser, base):
         await page.get_by_role("button", name="取消", exact=True).click()
         await still(p)
         assert await rows_there(p) == 6 and await page.count() == 0, "Cancel leads back to the list"
+        # What holds a whole domain is said on the page too, where the list is not next to it.
+        await p.locator("[data-task-domain=studio]").get_by_role("button", name="全部暂停").click()
+        await p.locator("[data-confirm]").get_by_role("button", name="全部暂停").click()
+        await p.locator("[data-task-row=t2] > button").click(position={"x": 60, "y": 10})
+        await still(p)
+        assert await page.get_by_role("status").get_by_role("button", name="恢复", exact=True).count() == 1
+        # The one looked at before is deleted meanwhile: what is being written stays.
+        await p.evaluate("window.coveDebug.tasks().startTask({ domain: 'studio' })")
+        await still(p)
+        await p.evaluate("window.coveDebug.tasks().remove('t2')")
+        await still(p)
+        assert await page.get_by_role("button", name="创建", exact=True).count() == 1 and await rows_there(p) == 0
         assert not p.errors, p.errors
     finally:
         await p.close()

@@ -23,7 +23,8 @@ import { useRuns } from "./use-times";
 /** One automation: its form, with what can be done to it next to its name, and every time it ran under it. */
 export function TaskPage({ task }: { task: Task }) {
   const out = useStore((s) => !isUsable(s.snap, task.domain));
-  const listed = useStore((s) => sidebarOf(s) === "docked");
+  // The list next to it says so there.
+  const listed = useStore((s) => s.tier !== "narrow" && sidebarOf(s) === "docked");
   const { id, failed } = task;
   // On screen is seen: the rail's red dot for this failure goes out (modules §1).
   useEffect(() => {

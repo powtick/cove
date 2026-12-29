@@ -33,7 +33,7 @@ export function TasksSidebar({ variant }: { variant: SidebarVariant }) {
   const opened = useStore((s) => s.task) ?? undefined;
   const first = useCurrentTask()?.id;
   // Alone in the window, the list has nothing open yet until a row is pressed.
-  const current = variant === "page" ? opened : start ? undefined : first;
+  const current = start ? undefined : variant === "page" ? opened : first;
   const [menuAt, setMenuAt] = useState<string>();
   const asked = useTasks((s) => s.tasks.find((x) => x.id === menuAt));
   const area = useRef<HTMLDivElement>(null);
