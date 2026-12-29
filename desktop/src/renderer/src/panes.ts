@@ -62,8 +62,8 @@ export const samePlace = (a: View, b: View): boolean =>
 
 /** The sessions on screen, the main one first (in the narrow tier only while the session page shows). */
 export function panesOf(s: View): readonly Pane[] {
-  if (s.module === "tasks") return listed([runPane(s)]);
   if (s.tier === "narrow" && s.page !== "detail") return [];
+  if (s.module === "tasks") return listed([runPane(s)]);
   if (s.module === "topics") return topicList(s);
   return s.module === "sessions" && s.detail.kind === "session" ? [s.detail] : [];
 }

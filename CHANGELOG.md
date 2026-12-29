@@ -12,6 +12,7 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ### Changed
 
+- On the computer, automations are listed in the sidebar, each with its last runs, and the one you open is changed right there: “Save” and “Cancel” come up once something is different, and what you have not saved waits while you look at others. The edit window is gone, and “Run Now”, “Pause” and the rest stand next to the name.
 - On the computer, a run of an automation opens its session next to the automations instead of leaving the page, with its own terminal and files. A button in its bar opens it on the sessions page.
 
 ### Fixed

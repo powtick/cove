@@ -1,8 +1,7 @@
 // The automations page's actions in the App (tasks/actions.ts): one request each, what it met said where it was asked.
 import { runDetached } from "../../../shared/detached";
-import { useStore } from "../store";
 import type { TaskActions } from "../tasks/actions";
-import { openTask, showTaskList } from "../tasks/store";
+import { openTask } from "../tasks/store";
 import { recordWriteFailure } from "./actions";
 import { uploadAttachmentsOnHub } from "./attachments-web";
 import type { HubDataRuntime } from "./hub";
@@ -10,8 +9,6 @@ import { useOpsState } from "./ops-state";
 import { cancelRunOp, deleteTaskOp, duplicateTaskOp, holdDomainOp, pauseTaskOp, runTaskOp, saveTaskOp, seeTaskOp } from "./task-ops";
 import { unscoped } from "./view";
 
-/** Where a refused save is said. */
-export const SAVE_KEY = "task";
 /** Where a refused “Pause All” is said. */
 export const holdKey = (domain: string) => `tasks:${domain}`;
 
@@ -46,24 +43,22 @@ export function hubActions(runtime: HubDataRuntime): TaskActions {
       ),
     cancel: (task, run) => act(task, "task/cancel_run", () => cancelRunOp(runtime, run)),
     duplicate: (id) => make(id, "task/duplicate", async (requestId) => openTask(await duplicateTaskOp(runtime, id, requestId))),
-    remove: (id) =>
-      act(id, "task/delete", async () => {
-        await deleteTaskOp(runtime, id);
-        if (useStore.getState().task === id) showTaskList();
-      }),
+    remove: (id) => act(id, "task/delete", () => deleteTaskOp(runtime, id)),
     // Only a mark: when it cannot be told now, the next look tells it.
     see: (id) =>
       runDetached(
         "task.mark_seen",
         seeTaskOp(runtime, id).catch(() => undefined),
       ),
-    save: ({ domain, files, ...set }) => {
+    save: async ({ domain, files, at, ...set }) => {
       const requestId = crypto.randomUUID();
-      return send({ key: SAVE_KEY, hubId: domain, op: set.was ? "task/update" : "task/create", requestId }, async () => {
+      let id: string | null = null;
+      await send({ key: at, hubId: domain, op: set.was ? "task/update" : "task/create", requestId }, async () => {
         const parts = await uploadAttachmentsOnHub(domain, files);
         const refs = parts.flatMap((part) => (part.type === "image" || part.type === "attachment" ? [{ name: part.name ?? "", ref: part.ref, as: part.type }] : []));
-        await saveTaskOp(runtime, domain, set, refs, requestId);
+        id = await saveTaskOp(runtime, domain, set, refs, requestId);
       });
+      return id;
     },
   };
 }

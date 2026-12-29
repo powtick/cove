@@ -1,5 +1,5 @@
 import type { Attachment } from "./conversation";
-import type { Agent, Dataset, Lang, MarkStyle, Fresh as NewWorktree, Phase, Snapshot, Target, Theme } from "./shared";
+import type { Agent, Dataset, Lang, MarkStyle, Fresh as NewWorktree, Phase, Rule, Snapshot, Target, Theme } from "./shared";
 import { BREAKPOINT } from "./shared";
 
 /*
@@ -50,6 +50,12 @@ export interface TopicView {
 export const GRAPH = "graph";
 /** The automations page's: no session stands in its middle, one can be in its drawer. */
 export const TASKS = "tasks";
+
+/** Where a new automation goes, and what it starts from, picked among the examples. */
+export interface NewTask {
+  readonly domain: string;
+  readonly example?: { readonly name: string; readonly rule: Rule; readonly prompt: string };
+}
 
 /** A place in a conversation to come back to: the row clicked (its `data-anchor`) and how far below the top of the view it was. */
 export interface Anchor {
@@ -182,12 +188,12 @@ export type SidebarMode = "docked" | "rail" | "overlay";
 /**
  * The window shows one module at a time; the icon rail at the far left switches them (feedback 6):
  * topics, sessions, automations, plugins and devices at the top, settings at the bottom. The sidebar's content
- * follows; automations, plugins and devices have none (modules §1).
+ * follows; plugins and devices have none (modules §1).
  */
 export type Module = "topics" | "sessions" | "tasks" | "plugins" | "devices" | "settings";
 
-/** The automations, the plugins and the devices take the whole area right of the rail. */
-export const hasSidebar = (module: Module): boolean => module === "topics" || module === "sessions" || module === "settings";
+/** The plugins and the devices take the whole area right of the rail. */
+export const hasSidebar = (module: Module): boolean => module === "topics" || module === "sessions" || module === "tasks" || module === "settings";
 
 /** Settings: three groups, all about this app (modules §3). */
 export const SETTINGS_GROUPS = ["general", "notifications", "about"] as const;
@@ -248,8 +254,10 @@ export interface State {
   settingsGroup: SettingsGroup;
   /** The device module's drawer; closed when the window goes over to another domain. */
   drawer: Drawer | null;
-  /** The automation whose page is open (modules §2); null: the list. */
+  /** The automation whose page is open (modules §2); null: the first one listed. */
   task: string | null;
+  /** A new automation is being written instead. */
+  newTask: NewTask | null;
   /** Narrow tier, settings: the group list or a group's page. */
   settingsPage: "nav" | "group";
   /** First launch: no domain yet, the window is the pairing page. */
@@ -267,7 +275,7 @@ export interface State {
   railOpen: boolean;
   /** The sessions sidebar's search field is out (its icon was pressed, or ⌘F). */
   searchOpen: boolean;
-  /** Narrow tier: which of the two pages is showing (topics and sessions modules). */
+  /** Narrow tier: which of the two pages is showing (topics, sessions and automations modules). */
   page: "list" | "detail";
   /** Narrow tier: where the list was scrolled when it gave way to the session page. */
   listOffset: number;
@@ -332,8 +340,10 @@ export interface Actions {
   setSettingsGroup(group: SettingsGroup): void;
   /** The device module, with its drawer showing `drawer` (null: closed); `domain`: the card's, the window then works in it. */
   openDrawer(drawer: Drawer | null, domain?: string): void;
-  /** The automations module, with that one's page open (null: the list); the window then works in its domain. */
+  /** The automations module, with that one's page open (null: the first one listed); the window then works in its domain. */
   openTask(id: string | null, domain?: string): void;
+  /** The automations module, with the page a new one is written on. */
+  startTask(start: NewTask): void;
   /** The domain the window works in changes (a session, task or device of another domain opened); a device drawer of the one it leaves closes. */
   setDomain(domain: string): void;
   /** The domain filter: the pages list only this domain, or all of them (null). Kept on this computer; every window follows. */
@@ -445,6 +455,7 @@ export type Fresh = Pick<
   | "domain"
   | "drawer"
   | "task"
+  | "newTask"
 >;
 
 export type Store = State & Actions;

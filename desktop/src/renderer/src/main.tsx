@@ -28,7 +28,7 @@ import { navigation } from "./navigation";
 import { currentPlatform, inElectron } from "./platform";
 import { previewUpdate } from "./platform/browser";
 import { useStore } from "./store";
-import { openEditor, openTask, useTasks } from "./tasks/store";
+import { openTask, startTask, useTasks } from "./tasks/store";
 import { useNotice } from "./ui/SystemNotice";
 import { installSpinSync } from "./ui/spinSync";
 // Geist (Latin and figures) and Geist Mono ship with the app; Chinese falls back to the system's PingFang SC.
@@ -52,7 +52,7 @@ if (!inElectron) {
         const session = useStore.getState().snap.sessions.find((x) => x.id === id);
         if (session) useExtras.getState().send(session, text, []);
       },
-      tasks: () => ({ ...useTasks.getState(), openTask, openEditor }),
+      tasks: () => ({ ...useTasks.getState(), openTask, startTask }),
       notify: (id: string) => useNotice.getState().show(id),
       // An interrupt pressed on a session (flows §4), and the sample hub's answer to it (events.md E5).
       interrupt: (id: string) => {

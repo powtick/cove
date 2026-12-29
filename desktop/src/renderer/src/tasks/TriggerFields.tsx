@@ -7,9 +7,9 @@ import { Select } from "../ui/Form";
 import { Icon } from "../ui/Icon";
 import { Card, Field, RuleFields } from "./RuleFields";
 import { isRule, KINDS, switchKind } from "./rule";
-import type { Draft } from "./TaskEditor";
 import { useNearTime } from "./TaskParts";
 import type { Times } from "./use-times";
+import type { Draft } from "./written";
 
 /** What becomes of a time that comes while a run goes on: it waits, is left out, or runs next to it, up to that many. */
 type WhileRunning = Draft["full"] | number;

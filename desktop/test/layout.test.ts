@@ -117,12 +117,10 @@ describe("two sessions side by side", () => {
     expect(docksIn(beside(1900, { topicViews: {} }))).toBe(true);
   });
 
-  test("next to the automations a session has all the room right of the rail, though the sidebar is docked elsewhere", () => {
+  test("next to the automations it is as on the topics page: their list is a sidebar too", () => {
     const run = (width: number) => beside(width, { module: "tasks", topicViews: { [TASKS]: { face: "chat", beside: { id: "b", face: "chat" } } } });
-    expect(besideRoom(run(1440))).toEqual({ width: 694, max: 988, over: false });
-    expect(roomFor(run(1440), "b")).toBe(694);
-    expect(besideRoom(run(852)).over).toBe(false);
-    expect(besideRoom(run(851)).over).toBe(true);
+    for (const width of [1900, 1440, 1115, 820]) expect(besideRoom(run(width))).toEqual(besideRoom(beside(width)));
+    expect(roomFor(run(1440), "b")).toBe(562);
     // What the topics page has in its drawer is not on the automations page.
     expect(docksIn(beside(1900, { module: "tasks" }))).toBe(true);
   });

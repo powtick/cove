@@ -1466,10 +1466,10 @@ async def desktop(browser, base: str) -> None:
     nums = await pg.evaluate("[...document.querySelector(\"[data-detail='s01/0/4'] .diff-scroll\").children].slice(0, 6).map(r => r.children[0].textContent)")
     ok("D28 an edit's diff has line numbers: counting from 8 after @@ -8 +8, deleted lines use the old numbers", nums[:4] == ["", "8", "9", "10"] and nums[4] == "11" and nums[5] == "12", nums)
 
-    # D29 automations: nothing to do can't be saved; a mistyped time turns red and doesn't take effect; saving adds one row; deleting pops a confirmation once (states §6) with focus on “Cancel”
+    # D29 automations: nothing to do can't be created; a mistyped time turns red and doesn't take effect; creating adds one row and opens it; deleting pops a confirmation once (states §6) with focus on “Cancel”
     await fresh("module=tasks")
     listed = lambda: pg.locator("[data-task-row]", has_text="每晚备份检查").count()  # noqa: E731
-    await pg.get_by_role("button", name="新建", exact=True).first.click()
+    await pg.get_by_role("button", name="新建自动化").click()
     save = pg.get_by_role("button", name="创建", exact=True)
     await pg.get_by_label("名称", exact=True).fill("每晚备份检查")
     empty = await save.is_disabled()
@@ -1483,9 +1483,8 @@ async def desktop(browser, base: str) -> None:
     if await save.is_enabled():
         await save.click()
         await still(pg)
-        saved = await listed() == 1
-    await pg.get_by_role("button", name="每晚备份检查").click()
-    await pg.get_by_role("button", name="更多").click()
+        saved = await listed() == 1 and await pg.get_by_role("main", name="每晚备份检查").count() == 1
+    await pg.get_by_role("main").get_by_role("button", name="更多").click()
     await pg.get_by_role("menuitem", name="删除").click()
     confirm = pg.locator("[data-confirm]")
     await confirm.wait_for()
@@ -1494,8 +1493,8 @@ async def desktop(browser, base: str) -> None:
     await confirm.get_by_role("button", name="删除", exact=True).click()
     await still(pg)
     ok(
-        "D29 automations: nothing to do can't be saved, 25:00 turns red and doesn't take effect, filled in it saves and adds one row; deleting pops the confirmation “Delete automation “每晚备份检查”?” “This can't be undone”, focus on “Cancel”, deleting only on “Delete”, back at the list",
-        empty and bad == ("true", True) and good and saved and "删除自动化「每晚备份检查」？" in asked[0] and "删除后无法恢复" in asked[0] and asked[1] == "取消" and await listed() == 0 and await pg.locator("[data-task-row]").count() == 6,
+        "D29 automations: nothing to do can't be created, 25:00 turns red and doesn't take effect, filled in it adds one row and opens its page; deleting pops the confirmation “Delete automation “每晚备份检查”?” “This can't be undone”, focus on “Cancel”, deleting only on “Delete”, the first one listed on the page after it",
+        empty and bad == ("true", True) and good and saved and "删除自动化「每晚备份检查」？" in asked[0] and "删除后无法恢复" in asked[0] and asked[1] == "取消" and await listed() == 0 and await pg.locator("[data-task-row]").count() == 6 and await pg.locator("main h1, main [aria-label=名称]").first.input_value() == "依赖巡检",
         (empty, bad, good, saved, asked),
     )
 
@@ -1518,29 +1517,31 @@ async def desktop(browser, base: str) -> None:
         (before, after),
     )
 
-    # D29c a run over the limit queues and is counted on the row; cancelled, it was skipped
+    # D29c a run over the limit, started from the row's menu, queues; cancelled, it was skipped
     await fresh("module=tasks")
     row = pg.locator("[data-task-row=t2]")
-    await row.hover()
-    await row.get_by_role("button", name="立即运行").click()
-    await settled(pg)
-    queued = await row.inner_text()
     await row.locator("> button").click()
     await settled(pg)
     runs = pg.get_by_role("region", name="运行记录").locator("li")
+    before = await runs.count()
+    await row.click(button="right")
+    await pg.get_by_role("menuitem", name="立即运行").click()
+    await settled(pg)
+    more = await runs.count() - before
     first = await runs.first.inner_text()
     await runs.first.get_by_role("button", name="取消排队").click()
     await settled(pg)
     cancelled = await runs.first.inner_text()
     ok(
-        "D29c Run Now while the last run is under way: the row counts one more queued, the page lists it first; cancelled it reads “Skipped · cancelled”",
-        "排队 3" in queued and "排队中" in first and "已跳过 · 已取消" in cancelled,
-        (queued, first, cancelled),
+        "D29c Run Now from the row's menu while the last run is under way: the page lists it first, queued; cancelled it reads “Skipped · cancelled”",
+        more == 1 and "排队中" in first and "已跳过 · 已取消" in cancelled,
+        (more, first, cancelled),
     )
 
     # D29d “Pause All” holds one domain after a confirmation, says so once over its rows, and gives each its own pause back
     await fresh("module=tasks")
     domain = pg.locator("[data-task-domain=studio]")
+    await domain.locator("h2").hover()
     await domain.get_by_role("button", name="全部暂停").click()
     await still(pg)
     asked = await pg.locator("[data-confirm]").inner_text()
@@ -1740,7 +1741,7 @@ async def desktop(browser, base: str) -> None:
     await settled(pg)
     tasks_rail = await pg.evaluate(RAIL)
     task_rows = await pg.locator("[data-task-row]").count()
-    task_main = await pg.locator("main h1").first.inner_text()
+    task_main = await pg.locator("main").get_by_label("名称", exact=True).input_value()
     await rail_nav().get_by_role("button", name="设置").click()
     await settled(pg)
     settings_rail = await pg.evaluate(RAIL)
@@ -1751,7 +1752,7 @@ async def desktop(browser, base: str) -> None:
     after = await pg.evaluate(f"{st}.detail")
     names = [x["title"] for x in home["items"]]
     ok(
-        "D38 the icon rail is 52 wide at the far left: topics, sessions, automations, plugins, devices, and at the bottom the domain filter (the one menu) and settings (a gear); 36 square, icons 18, tooltips only names; the current module filled sel; the sidebar follows with sessions / settings' three groups, settings having no “Back”, and the automations take the whole area with every domain's six; the selected session unchanged after switching back",
+        "D38 the icon rail is 52 wide at the far left: topics, sessions, automations, plugins, devices, and at the bottom the domain filter (the one menu) and settings (a gear); 36 square, icons 18, tooltips only names; the current module filled sel; the sidebar follows with sessions / settings' three groups, settings having no “Back”, and the automations with every domain's six, the first one on the page; the selected session unchanged after switching back",
         home["rail"] == {"left": 0, "width": 52}
         and home["menus"] == 1
         and names == ["话题", "会话", "自动化", "插件", "设备", "设置"]
@@ -1762,7 +1763,7 @@ async def desktop(browser, base: str) -> None:
         and home["sidebar"] == ["会话"] and session_side["tree"]
         and "搜索" in session_side["buttons"] and "新会话" in session_side["buttons"]
         and not any(b in session_side["buttons"] for b in ("自动化", "设置"))
-        and tasks_rail["sidebar"] == [] and [x["current"] for x in tasks_rail["items"]] == [None, None, "page", None, None, None] and task_rows == 6 and task_main == "自动化"
+        and tasks_rail["sidebar"] == ["自动化"] and [x["current"] for x in tasks_rail["items"]] == [None, None, "page", None, None, None] and task_rows == 6 and task_main == "依赖巡检"
         and settings_rail["sidebar"] == ["设置"] and [x["current"] for x in settings_rail["items"]] == [None, None, None, None, None, "page"] and [g.split("\n")[-1] for g in groups] == ["通用", "通知", "关于"] and backs == 0
         and after == before,
         (home, session_side, tasks_rail["sidebar"], task_rows, task_main, settings_rail["sidebar"], groups, backs, before, after),
@@ -2207,9 +2208,7 @@ async def desktop(browser, base: str) -> None:
         await rows.nth(i).click()
         await settled(pg)
         await scan(f"自动化 {i + 1}")
-        await pg.get_by_role("button", name="返回").click()
-        await settled(pg)
-    await pg.get_by_role("button", name="新建", exact=True).first.click()
+    await pg.get_by_role("button", name="新建自动化").click()
     await still(pg)
     await scan("新建自动化")
     await fresh("module=settings")
@@ -2902,7 +2901,7 @@ async def check_d66(browser, base):
     # A missing control fails in a few seconds, not the default 30 (this page closes after this check).
     pg.set_default_timeout(5000)
     walked = None
-    general = in_session = sonnet = haiku = on_new = codex = created = in_created = task_detail = task_form = None
+    general = in_session = sonnet = haiku = on_new = codex = created = in_created = task_form = None
     try:
         await pg.evaluate(f"{st}.openSettings('general')")
         await settled(pg)
@@ -2932,23 +2931,16 @@ async def check_d66(browser, base):
         in_created = await pg.evaluate(row)
         await pg.evaluate(f"{tasks}.openTask('t1')")
         await settled(pg)
-        task_detail = "Opus 5.5 high · Bypass Permissions" in await pg.locator("main").inner_text()
-        await pg.evaluate(f"{tasks}.openEditor({{ id: null, domain: 'studio' }})")
+        task_form = (await pg.locator('main [aria-label="模型"]').inner_text(), await pg.locator('main [aria-label="权限"]').inner_text())
+        await pg.evaluate(f"{tasks}.startTask({{ domain: 'studio' }})")
         await still(pg)
-        initial = await pg.locator('[role=dialog] [aria-label="agent"]').inner_text()
-        task_model = await pg.locator('[role=dialog] [aria-label="模型"]').inner_text()
+        initial = await pg.locator('main [aria-label="agent"]').inner_text()
+        task_model = await pg.locator('main [aria-label="模型"]').inner_text()
         calls = await pg.evaluate("window.coveDebug.log().filter(x => x.action === 'create')")
         ok("D66 one creation carries the original name and effort, a new automation continuing the same choice",
            initial == "Codex" and task_model == "GPT-6.2 Sol xhigh"
            and [(c.get("machine"), c.get("model"), c.get("effort"), c.get("service")) for c in calls]
            == [("mini", "gpt-6.2-sol", "xhigh", None)], (initial, task_model, calls))
-        await pg.keyboard.press("Escape")
-        await still(pg)
-        await pg.evaluate(f"{tasks}.openEditor({{ id: 't1', domain: 'studio' }})")
-        await still(pg)
-        task_form = await pg.locator('[role=dialog] [aria-label="权限"]').count()
-        await pg.keyboard.press("Escape")
-        await still(pg)
         await pg.evaluate(f"{st}.setModule('sessions')")
         await settled(pg)
     except Exception as err:  # a control the layout should have is missing: noted, the check fails instead of hanging
@@ -2957,7 +2949,7 @@ async def check_d66(browser, base):
     ok(
         "D66 the composer follows Codex: settings' “General” has no switches and no “Default permission mode”; s01's bottom left reads “Manual”, the bottom right before sending “Opus 5.5 high” (the agent's default, the effort its raw value in a secondary color), no agent;"
         "the model menu lists Claude's four subscription models first, then the two DeepSeek models registered in 工坊 (grouping see D98), picking Sonnet 5.5 → high yields “Sonnet 5.5 high”, picking Haiku 5.5 writes only the name; the new session page has only device and project, above the composer, outside it,"
-        "the agent at the bottom right left of the model, permissions defaulting to “Bypass Permissions”; switching to Codex lists two GPT-6.2 Sol and one DeepSeek, picking xhigh and permissions Read Only, the created session carrying them with no agent; the task details and form carry permissions",
+        "the agent at the bottom right left of the model, permissions defaulting to “Bypass Permissions”; switching to Codex lists two GPT-6.2 Sol and one DeepSeek, picking xhigh and permissions Read Only, the created session carrying them with no agent; an automation's page carries its model and permissions",
         walked is None
         and general == (0, 0)
         and in_session == {"order": session_row, "text": {"权限": "Manual", "模型": "Opus 5.5 high"}, "quiet": ["high"]}
@@ -2969,8 +2961,8 @@ async def check_d66(browser, base):
         and codex[1]["text"]["权限"] == "Full Access" and codex[0] == ["GPT-6.2 Sol", "GPT-6.2 Sol mini", "deepseek-flash"] and codex[1]["text"]["模型"] == "GPT-6.2 Sol xhigh"
         and in_created is not None and in_created["order"][:2] == ["权限", "模型"] and "agent" not in in_created["order"]
         and in_created["text"]["权限"] == "Read Only" and in_created["text"]["模型"] == "GPT-6.2 Sol xhigh"
-        and (task_detail, task_form) == (True, 1),
-        walked or (general, in_session, sonnet, haiku, on_new, codex, created, in_created, task_detail, task_form),
+        and task_form == ("Opus 5.5 high", "Bypass Permissions"),
+        walked or (general, in_session, sonnet, haiku, on_new, codex, created, in_created, task_form),
     )
     ok("D66 no page errors", not pg.errors, pg.errors)
     await pg.close()
@@ -3103,10 +3095,12 @@ LOCAL_CASES = {
     "D157": ("a new task prefers the installed default agent, lists installed agents and the terminal per device with marks, selectable while signed out", task_form.agents),
     "D157e": ("Antigravity's login state matches the task model menu, allowing login while signed out", task_form.agent_login),
     "D157d": ("long model names in a narrow window are fully readable on the new session page and the task form, not pushing out the send button", task_form.desktop_model_size),
-    "D159": ("the automation dialog in a narrow window keeps every choice's full name", task_form.narrow),
-    "D159b": ("in the automation dialog the text stays through every choice of session, at 15/25; one session queues or skips; a terminal has none to go on in", task_form.sessions),
+    "D159": ("an automation's form in a narrow window keeps every choice's full name", task_form.narrow),
+    "D159b": ("in an automation's form the text stays through every choice of session, at 15/25; one session queues or skips; a terminal has none to go on in", task_form.sessions),
     "D159f": ("an automation that writes to a session offers that one next to the two choices, and can come back to it", task_form.written),
-    "D159c": ("closing the automation dialog asks only while this opening has changes, a file alone included; a single time starts tomorrow and needs its date", task_form.leaving),
+    "D159c": ("a new automation is still written after another page, a file alone included, until Cancel; a single time starts tomorrow and needs its date", task_form.leaving),
+    "D268": ("an automation changes where it stands: Save and Cancel come up with the first change, what was not saved waits through other pages, and Run Now waits for it", task_form.saving),
+    "D269": ("the automations' list: ↑ ↓ and Return, the row's menu, a new one in a domain, and in a single column the list and then its page", task_page.listed),
     "D159d": ("a queued run that writes to a session is cancelled without opening it, and its row opens the session next to it", task_page.runs),
     "D267": ("a run's session opens next to the automations from its row or its bar, goes on to the sessions page from one button, and Esc and Back close it first", task_page.beside),
     "D159e": ("another domain's automation closes the device drawer; with its hub out of reach, Resume and the examples are unavailable", task_page.domains),

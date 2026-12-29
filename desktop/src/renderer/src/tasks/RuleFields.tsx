@@ -11,7 +11,7 @@ const WEEK = [1, 2, 3, 4, 5, 6, 0];
 
 const everyName = (t: Translate) => (minutes: number) => describeRule({ kind: "every", minutes }, "UTC", t);
 
-/** The rows of one of the dialog's steps. */
+/** The rows of one of the form's steps. */
 export function Card({ children }: { children: ReactNode }) {
   return <div className="flex flex-col divide-y divide-hair2 overflow-hidden rounded-card bg-surface shadow-raised">{children}</div>;
 }

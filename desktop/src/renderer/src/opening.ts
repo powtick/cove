@@ -101,7 +101,7 @@ export function openingBeside(s: State, id: string, face: Face): Partial<State> 
   const middle = main?.id === id;
   return {
     ...workingIn(s, domainOf(s, id)),
-    ...(s.module === "tasks" ? {} : afterOpen(s)),
+    ...afterOpen(s),
     topicViews: { ...s.topicViews, [key]: { face: main?.face ?? "chat", beside: middle ? null : { id, face } } },
     besideFocus: !middle,
     snap: looked(s, id),

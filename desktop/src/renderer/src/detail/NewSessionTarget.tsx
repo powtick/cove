@@ -21,6 +21,7 @@ export function TargetChips({
   snap,
   target,
   locked,
+  gone,
   prompt,
   onDevice,
   onTarget,
@@ -31,6 +32,8 @@ export function TargetChips({
   target: Target;
   /** The device is out of reach: the project is seen, not changed. */
   locked: boolean;
+  /** Said in red in the project's place: the one it was made for is no longer there. */
+  gone?: string | undefined;
   /** Where the focus goes after a pick. */
   prompt: () => HTMLElement | null;
   onDevice: (id: string) => void;
@@ -64,7 +67,7 @@ export function TargetChips({
     open();
   };
   const where = !target.repo
-    ? t("detail.folder")
+    ? (gone ?? t("detail.folder"))
     : [target.repo, target.fresh ? t("newSession.fresh", { name: target.fresh.name }) : isMain(snap, target) ? null : target.branch].filter(Boolean).join(" · ");
 
   const device = (m: Snapshot["machines"][number]) => {
@@ -114,7 +117,7 @@ export function TargetChips({
         actions={projectMenu}
         finalFocus={finalFocus}
         onOpen={onOpen}
-        trigger={<Chip icon={Folder} text={where} muted={locked} />}
+        trigger={<Chip icon={Folder} text={where} muted={locked} missing={!target.repo && gone !== undefined} />}
         menu={
           <ProjectFilter
             snap={snap}

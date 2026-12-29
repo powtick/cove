@@ -9,10 +9,12 @@ import { sampleActions } from "./sample";
 export interface TaskDraft extends SavedTask {
   readonly was?: Task | undefined;
   readonly domain: string;
+  /** Where a refusal is said. */
+  readonly at: string;
   readonly files: readonly Picked[];
 }
 
-/** What is done to an automation. A refusal is said on its row or page (the key is its id), a save's in the dialog. */
+/** What is done to an automation. A refusal is said on its row and page (the key is its id), a save's in the form. */
 export interface TaskActions {
   run(id: string): void;
   pause(id: string, paused: boolean): void;
@@ -25,8 +27,8 @@ export interface TaskActions {
   remove(id: string): void;
   /** Its latest failure has been looked at. */
   see(id: string): void;
-  /** Whether it was saved. */
-  save(draft: TaskDraft): Promise<boolean>;
+  /** Its id once it is saved, null when it was not. */
+  save(draft: TaskDraft): Promise<string | null>;
 }
 
 export const taskActions: TaskActions = live ? hubActions(live) : sampleActions;

@@ -5,27 +5,17 @@ import { useOpsState } from "../data/ops-state";
 import { keep, lookUp, peerOf, usePeers } from "../data/peers";
 import { unscoped } from "../data/view";
 import { besideOf } from "../panes";
-import { loadTasks, type Rule, scopeOf, type Task } from "../shared";
+import { loadTasks, scopeOf, type Task } from "../shared";
+import type { NewTask } from "../state";
 import { useStore } from "../store";
 import { timed } from "./timed";
-
-/** The one dialog that makes or changes an automation. */
-export interface Editing {
-  /** The one being changed; null: a new one. */
-  readonly id: string | null;
-  readonly domain: string;
-  /** Which part of its page was pressed: the dialog opens on it. */
-  readonly part?: "trigger" | "action";
-  /** What a new one starts from, picked among the examples. */
-  readonly example?: { readonly name: string; readonly rule: Rule; readonly prompt: string };
-}
+import { dropWritten, formKey } from "./written";
 
 interface TasksState {
   /** Every domain's, in the order they were made (modules §2). */
   readonly tasks: readonly Task[];
   /** The domains whose tasks are all paused. */
   readonly held: readonly string[];
-  readonly editing: Editing | null;
   /** The run pressed last: its session is in the drawer, while that one shows it. */
   readonly pressed: { readonly run: string; readonly session: string } | null;
 }
@@ -33,7 +23,7 @@ interface TasksState {
 /** The hub's tasks come from data/screens.ts; a browser tab shows the samples. */
 const fresh = (): TasksState => {
   const { dataset, lang, snap } = useStore.getState();
-  return { tasks: live ? [] : loadTasks(dataset, lang).map((task) => timed(task, snap.now)), held: [], editing: null, pressed: null };
+  return { tasks: live ? [] : loadTasks(dataset, lang).map((task) => timed(task, snap.now)), held: [], pressed: null };
 };
 
 export const useTasks = create<TasksState>()(fresh);
@@ -44,12 +34,22 @@ if (!live) {
   });
 }
 
-// The domain filter hides the open automation: its page gives way to the list (modules §1 “Domain filter”).
+/** Its page gives way to the first one listed (in a single column: to the list). */
+const leave = () => useStore.setState({ task: null, page: "list" });
+
+// One that is gone, deleted here or anywhere.
+useTasks.subscribe(({ tasks }, prev) => {
+  const { task } = useStore.getState();
+  const has = (list: readonly Task[]) => list.some((x) => x.id === task);
+  if (task !== null && has(prev.tasks) && !has(tasks)) leave();
+});
+
+// The domain filter hides the open one (modules §1 “Domain filter”).
 useStore.subscribe((s, prev) => {
   const scope = s.scope === prev.scope ? null : scopeOf(s.snap.domains, s.scope);
   if (scope === null || s.task === null) return;
   const open = useTasks.getState().tasks.find((x) => x.id === s.task);
-  if (open && open.domain !== scope) useStore.setState({ task: null });
+  if (open && open.domain !== scope) leave();
 });
 
 /** Opens an automation's page from anywhere (a session's title bar, its message in a conversation, a notification). */
@@ -59,9 +59,14 @@ export function openTask(id: string) {
   useStore.getState().openTask(id, task?.domain ?? unscoped(id)?.hub);
 }
 
-export const showTaskList = () => useStore.getState().openTask(null);
-export const openEditor = (editing: Editing) => useTasks.setState({ editing });
-export const closeEditor = () => useTasks.setState({ editing: null });
+/** The page a new one is written on, as it was left; from an example it starts over. */
+export function startTask(start: NewTask) {
+  if (start.example) dropWritten(formKey(start.domain));
+  useStore.getState().startTask(start);
+}
+
+/** Away from the page of a new one, to the automation looked at before (in a single column: the list). */
+export const leaveNew = () => useStore.setState({ newTask: null, page: "list" });
 
 /** Opens the session of `run` in the drawer; one that is there already keeps its face. One archived long ago is not in the lists: it is read by its id first. */
 export function openRun(run: string, session: string) {

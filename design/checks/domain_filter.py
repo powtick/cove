@@ -12,7 +12,6 @@ DOTS = "[...document.querySelectorAll('.rail-item')].map((b) => b.querySelector(
 MENU = """[...document.querySelectorAll('[role=menu] [role^=menuitem]')].map((e) => [e.textContent.trim().replace(/^.*(?=工坊|实验室)/, ''), !!e.querySelector('.lucide-check'),
   Math.round(e.querySelector('[data-domain-mark]')?.getBoundingClientRect().width ?? 0)])"""
 FRAMES = "[...document.querySelectorAll('[data-domain-frame]')].map((e) => e.dataset.domainFrame)"
-TASKS = "window.coveDebug.tasks()"
 STORE = "cove.desktop.domain-filter"
 # Tall enough for every row of the sample to be drawn (the list is virtual).
 TALL = 1500
@@ -124,15 +123,15 @@ async def pages(browser, base):
 
         await pg.evaluate(f"{ST}.setModule('tasks')")
         await still(pg)
-        listed = "[...document.querySelectorAll('[data-task-domain]')].map((e) => [e.dataset.taskDomain, e.querySelectorAll('li').length, !!e.querySelector('h2')])"
+        listed = "[...document.querySelectorAll('[data-task-domain]')].map((e) => [e.dataset.taskDomain, e.querySelectorAll('[data-task-row]').length, !!e.querySelector('h2')])"
         assert await pg.evaluate(listed) == [["lab", 2, False]], "the filtered domain's automations, without its caption"
-        await pg.get_by_role("main", name="自动化").get_by_role("button", name="新建", exact=True).click()
-        await pg.locator("[role=dialog]").wait_for()
-        assert await pg.evaluate(f"{TASKS}.editing.domain") == "lab", "a new one goes to the filtered domain"
-        await pg.keyboard.press("Escape")
-        await pg.locator("[role=dialog]").wait_for(state="detached")
+        await pg.get_by_role("button", name="新建自动化").click()
+        await still(pg)
+        assert await pg.evaluate(f"{ST}.newTask.domain") == "lab", "a new one goes to the filtered domain"
+        await pg.get_by_role("main").get_by_role("button", name="取消", exact=True).click()
+        await still(pg)
 
-        # An automation opened from elsewhere leaves the filter alone; filtering its domain away closes it.
+        # An automation opened from elsewhere leaves the filter alone; filtering its domain away leads to the first one listed.
         await pg.evaluate(f"{ST}.openTask('t1', 'studio')")
         await still(pg)
         assert await pg.evaluate(f"[{ST}.scope, {ST}.task]") == ["lab", "t1"]
