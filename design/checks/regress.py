@@ -3099,7 +3099,7 @@ LOCAL_CASES = {
     "D159b": ("in an automation's form the text stays through every choice of session, at 15/25; one session queues or skips; a terminal has none to go on in", task_form.sessions),
     "D159f": ("an automation that writes to a session offers that one next to the two choices, and can come back to it", task_form.written),
     "D159c": ("a new automation is still written after another page, a file alone included, until Cancel; a single time starts tomorrow and needs its date", task_form.leaving),
-    "D268": ("an automation changes where it stands: Save and Cancel come up with the first change, what was not saved waits through other pages, and Run Now waits for it", task_form.saving),
+    "D268": ("an automation changes where it stands: Cancel and Save take the place of Run Now and Pause with the first change, stay while the steps scroll, and what was not saved waits through other pages", task_form.saving),
     "D269": ("the automations' list: ↑ ↓ and Return, the row's menu, a new one in a domain, and in a single column the list and then its page", task_page.listed),
     "D159d": ("a queued run that writes to a session is cancelled without opening it, and its row opens the session next to it", task_page.runs),
     "D267": ("a run's session opens next to the automations from its row or its bar, goes on to the sessions page from one button, and Esc and Back close it first", task_page.beside),

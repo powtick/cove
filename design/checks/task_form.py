@@ -6,7 +6,7 @@ from harness import ST, open_desktop, still
 
 TASKS = "window.coveDebug.tasks()"
 BOX = "main"
-FOOT = ".task-save"
+FOOT = "[data-task-save]"
 
 
 async def open_new(p):
@@ -340,7 +340,7 @@ async def leaving(browser, base):
 
 
 async def saving(browser, base):
-    """Save and Cancel come up with the first change and go with the last; what was not saved waits through other pages and what others change; Run Now waits for it."""
+    """Cancel and Save take the place of Run Now and Pause with the first change and give it back with the last; what was not saved waits through other pages and what others change."""
     p = await open_desktop(browser, base, "module=tasks&still=1")
     try:
         p.set_default_timeout(3500)
@@ -358,10 +358,27 @@ async def saving(browser, base):
 
         said = await text.input_value()
         assert await foot.count() == 0 and await run.is_enabled(), "nothing was changed yet"
+        # Whatever the page's width, also with a session next to it, nothing under the name moves as they come up.
+        step = "Math.round(document.querySelector('.task-scroll').getBoundingClientRect().top)"
+        for width, beside in ((400, False), (840, False), (1280, True), (1440, True), (1440, False)):
+            await p.set_viewport_size({"width": width, "height": 900})
+            await p.evaluate(f"{ST}.openBeside('a01')" if beside else f"{ST}.closeBeside()")
+            await go("t1")
+            before = await p.evaluate(step)
+            await close.click()
+            await still(p)
+            assert await foot.count() == 1 and await p.evaluate(step) == before, (width, beside, before, await p.evaluate(step))
+            await close.click()
         await close.click()
-        assert await foot.count() == 1 and await run.is_disabled()
-        ends = await p.evaluate("['.task-save button:last-child', '.task-title', '.composer-block'].map((s) => Math.round(document.querySelector('main ' + s).getBoundingClientRect().right))")
+        assert await foot.count() == 1 and await run.count() == 0
+        ends = await p.evaluate("['.task-title [aria-label=更多]', '.task-title', '.composer-block'].map((s) => Math.round(document.querySelector('main ' + s).getBoundingClientRect().right))")
         assert len(set(ends)) == 1, ("the buttons end where the column does", ends)
+        # They stay while the steps scroll.
+        at = "Math.round(document.querySelector('[data-task-save]').getBoundingClientRect().top)"
+        top = await p.evaluate(at)
+        moved = await p.evaluate("(() => { const e = document.querySelector('.task-scroll'); e.scrollTop = 400; return e.scrollTop; })()")
+        assert moved > 0 and await p.evaluate(at) == top, (moved, top)
+        await p.evaluate("document.querySelector('.task-scroll').scrollTop = 0")
         await close.click()
         assert await foot.count() == 0 and await run.is_enabled(), "put back by hand, there is nothing to save"
 
@@ -372,7 +389,8 @@ async def saving(browser, base):
         await go("t1")
         assert [await name.input_value(), await text.input_value(), await foot.count()] == ["依赖和许可证", "先看许可证", 1]
         # Paused meanwhile, it follows that and keeps what was written.
-        await p.get_by_role("main").get_by_role("button", name="暂停", exact=True).click()
+        await p.locator("[data-task-row=t1]").click(button="right")
+        await p.get_by_role("menuitem", name="暂停").click()
         await still(p)
         assert await p.evaluate(f"{TASKS}.tasks[0].paused") and [await name.input_value(), await text.input_value()] == ["依赖和许可证", "先看许可证"]
         await act("取消")
@@ -382,7 +400,9 @@ async def saving(browser, base):
         await text.fill("先看许可证")
         await p.evaluate(PICK_FILE)
         await still(p)
-        await act("保存")
+        # Pressed twice: the second press finds Pause or Resume in its place and leaves it alone.
+        await foot.get_by_role("button", name="保存", exact=True).dblclick()
+        await still(p)
         saved = await p.evaluate(f"(({{ name, paused, action }}) => [name, paused, action.prompt, action.attachments.map((a) => a.name)])({TASKS}.tasks[0])")
         assert saved == ["依赖和许可证", True, "先看许可证", ["deps-policy.md", "notes.txt"]], saved
         assert await foot.count() == 0 and await run.is_enabled() and await text.input_value() == "先看许可证"

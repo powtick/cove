@@ -1,9 +1,10 @@
 import { Clock, Flag, Play } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { runDetached } from "../../../shared/detached";
 import type { Picked } from "../detail/drafts";
 import { defaultAgent, startAgent } from "../detail/new-session";
 import { OpsBanner } from "../detail/OpsBanner";
+import { edgeFades } from "../detail/scroll";
 import { useT } from "../i18n";
 import { canAttachFiles, connectionOf, deviceTarget, folderAt, forModel, isUsable, type NewAction, type Snapshot, type Task, type TaskAction, writesCommands } from "../shared";
 import type { NewTask } from "../state";
@@ -37,11 +38,11 @@ function startWith({ domain, example }: NewTask, snap: Snapshot): Draft {
 
 /**
  * An automation as a page (modules §2): its name, when it runs, what it does, what follows a success; every part is
- * changed where it stands. Once something was, “Save” and “Cancel” come up at the foot; a new one has “Create” there.
- * What was changed and not saved is still there after another page. `actions`: at the end of the name's row, `over`:
- * under it, `children`: after the steps.
+ * changed where it stands. Once something was, “Cancel” and “Save” take the place of `actions` at the end of the name's
+ * row, which stays while the steps scroll; a new one has “Cancel” and “Create” there. What was changed and not saved is
+ * still there after another page. `menu`: at the very end of that row, `over`: under it, `children`: after the steps.
  */
-export function TaskForm({ task, start, actions, over, children }: { task?: Task; start: NewTask; actions?: (changed: boolean) => ReactNode; over?: ReactNode; children?: ReactNode }) {
+export function TaskForm({ task, start, actions, menu, over, children }: { task?: Task; start: NewTask; actions?: ReactNode; menu?: ReactNode; over?: ReactNode; children?: ReactNode }) {
   const t = useT();
   const snap = useStore((s) => s.snap);
   const { domain } = start;
@@ -49,6 +50,8 @@ export function TaskForm({ task, start, actions, over, children }: { task?: Task
   const key = formKey(domain, task?.id);
   const { draft, changed, change, files, box, forget, keep } = useWritten(key, domain, task ? draftOf(task) : first, task?.version);
   const [saving, setSaving] = useState(false);
+  const steps = useRef<HTMLDivElement>(null);
+  useEffect(() => edgeFades(steps.current), []);
   const { action } = draft;
   // A command's terminal closes itself, and a session it only writes to is not its own to close.
   const opens = action.kind === "new" && !writesCommands(action.agent);
@@ -80,9 +83,9 @@ export function TaskForm({ task, start, actions, over, children }: { task?: Task
   };
   return (
     <>
-      <div className="task-scroll min-h-0 flex-1 overflow-y-auto">
+      <header className="task-head">
         <div className="task-column flex flex-col">
-          <header className="task-title">
+          <div className="task-title">
             <input
               value={draft.name}
               aria-label={t("tasks.name")}
@@ -94,9 +97,30 @@ export function TaskForm({ task, start, actions, over, children }: { task?: Task
               onChange={(e) => change({ name: e.target.value })}
               className="h-field min-w-0 text-ellipsis bg-transparent text-h1 text-text outline-none placeholder:text-text3"
             />
-            {actions?.(changed)}
-          </header>
-          {over}
+            <div className="flex shrink-0 items-center gap-1">
+              {changed || !task ? (
+                <div data-task-save="" className="flex gap-1">
+                  <Button tone="ghost" onClick={cancel}>
+                    {t("tasks.cancel")}
+                  </Button>
+                  <Button tone="primary" disabled={!ready || saving} onClick={() => runDetached("task.save", save())}>
+                    {t(task ? "tasks.save" : "tasks.create")}
+                  </Button>
+                </div>
+              ) : (
+                actions
+              )}
+              {menu}
+            </div>
+          </div>
+          <div className="flex flex-col gap-1 not-empty:pb-2">
+            <OpsBanner opKey={key} />
+            {over}
+          </div>
+        </div>
+      </header>
+      <div ref={steps} className="task-scroll tree-scroll min-h-0 flex-1 overflow-y-auto">
+        <div className="task-column flex flex-col">
           <Stage icon={<Icon icon={Clock} />} title={t("tasks.trigger")}>
             <TriggerFields draft={draft} times={still ? { ...times, at: [] } : times} onChange={change} />
           </Stage>
@@ -127,21 +151,6 @@ export function TaskForm({ task, start, actions, over, children }: { task?: Task
           {children}
         </div>
       </div>
-      {(changed || !task) && (
-        <footer className="task-save">
-          <div className="task-column flex flex-col gap-1">
-            <OpsBanner opKey={key} />
-            <div className="flex justify-end gap-1">
-              <Button tone="ghost" onClick={cancel}>
-                {t("tasks.cancel")}
-              </Button>
-              <Button tone="primary" disabled={!ready || saving} onClick={() => runDetached("task.save", save())}>
-                {t(task ? "tasks.save" : "tasks.create")}
-              </Button>
-            </div>
-          </div>
-        </footer>
-      )}
     </>
   );
 }

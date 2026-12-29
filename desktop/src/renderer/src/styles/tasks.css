@@ -17,12 +17,12 @@
 
 /* The column stands in the middle of the page; at its narrowest its edge stays clear of the window controls over the rail. */
 .task-scroll,
-.task-save {
+.task-head {
   padding-inline: max(calc(var(--spacing) * 4), calc((100cqw - var(--column)) / 2));
 }
 
 [data-tier="narrow"] .task-scroll,
-[data-tier="narrow"] .task-save {
+[data-tier="narrow"] .task-head {
   padding-inline: calc(var(--spacing) * 2);
 }
 
@@ -31,26 +31,34 @@
   padding-block: 0 calc(var(--spacing) * 6);
 }
 
-/* Its name, and what can be done to it at the column's end: on a line of their own where the name leaves no room. */
+/* It stays while the steps under it scroll; with the same gutter as they have, both columns end at one edge. */
+.task-head {
+  flex: none;
+  overflow: hidden;
+  scrollbar-gutter: stable both-edges;
+}
+
+/* Its name, and what can be done to it at the column's end. Only the page's width puts the buttons on a line of their
+   own, not which ones are there: the steps never move as “Save” comes up. */
 .task-title {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: var(--spacing) calc(var(--spacing) * 2);
   padding-bottom: calc(var(--spacing) * 2);
 }
 
 .task-title > input {
-  flex: 1 1 calc(var(--spacing) * 30);
+  flex: 1 1 0;
 }
 
-/* What was changed is not saved yet. The same gutter as the page over it: the buttons end where the cards do. */
-.task-save {
-  flex: none;
-  overflow: hidden;
-  scrollbar-gutter: stable both-edges;
-  padding-block: var(--spacing);
-  border-top: 1px solid var(--color-hair);
+@container task-page (max-width: 480px) {
+  .task-title {
+    flex-wrap: wrap;
+  }
+
+  .task-title > input {
+    flex-basis: 100%;
+  }
 }
 
 /* A row of the sidebar: two lines, the mark on the first. */

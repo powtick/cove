@@ -1,5 +1,5 @@
 import { ChevronRight, CirclePlay, Ellipsis, History, Pause, Play, X } from "lucide-react";
-import { useEffect } from "react";
+import { type MouseEvent, useEffect } from "react";
 import { holdKey } from "../data/tasks-web";
 import { OpsBanner } from "../detail/OpsBanner";
 import { useT } from "../i18n";
@@ -35,13 +35,14 @@ export function TaskPage({ task }: { task: Task }) {
       <TaskForm
         task={task}
         start={{ domain: task.domain }}
-        actions={(changed) => <Actions task={task} out={out} changed={changed} />}
+        actions={<Actions task={task} out={out} />}
+        menu={<More task={task} out={out} />}
         over={
-          <div className="flex flex-col gap-1 not-empty:pb-2">
+          <>
             <OpsBanner opKey={id} />
             {!listed && <OpsBanner opKey={holdKey(task.domain)} />}
             {!listed && <Held domain={task.domain} />}
-          </div>
+          </>
         }
       >
         <Runs task={task} out={out} />
@@ -50,28 +51,38 @@ export function TaskPage({ task }: { task: Task }) {
   );
 }
 
-/** It runs as it is saved: with something changed it waits for that. */
-function Actions({ task, out, changed }: { task: Task; out: boolean; changed: boolean }) {
+/** Pressed twice, “Save” or “Cancel” has given its place to these by the second time: that one is not meant for them. */
+const once = (run: () => void) => (e: MouseEvent) => {
+  if (e.detail < 2) run();
+};
+
+function Actions({ task, out }: { task: Task; out: boolean }) {
   const t = useT();
   const { id, paused } = task;
   return (
-    <div className="flex shrink-0 items-center gap-1">
+    <>
       {paused && <span className="text-small text-text3">{t("tasks.paused")}</span>}
-      <Button icon={Play} disabled={out || changed} onClick={() => taskActions.run(id)}>
+      <Button icon={Play} disabled={out} onClick={once(() => taskActions.run(id))}>
         {t("tasks.runNow")}
       </Button>
-      <Button icon={paused ? CirclePlay : Pause} disabled={out} onClick={() => taskActions.pause(id, !paused)}>
+      <Button icon={paused ? CirclePlay : Pause} disabled={out} onClick={once(() => taskActions.pause(id, !paused))}>
         {t(paused ? "tasks.resume" : "tasks.pause")}
       </Button>
-      <DropMenu
-        label={t("detail.more")}
-        align="end"
-        disabled={out}
-        className="flex size-hit shrink-0 items-center justify-center rounded-item text-text2 hover:bg-fill hover:text-text"
-        trigger={<Icon icon={Ellipsis} />}
-        menu={<CopyAndDelete task={task} />}
-      />
-    </div>
+    </>
+  );
+}
+
+function More({ task, out }: { task: Task; out: boolean }) {
+  const t = useT();
+  return (
+    <DropMenu
+      label={t("detail.more")}
+      align="end"
+      disabled={out}
+      className="flex size-hit shrink-0 items-center justify-center rounded-item text-text2 hover:bg-fill hover:text-text"
+      trigger={<Icon icon={Ellipsis} />}
+      menu={<CopyAndDelete task={task} />}
+    />
   );
 }
 
