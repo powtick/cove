@@ -22,7 +22,11 @@ struct SessionListView: View {
     @State private var reorder = ListReorder()
     @State private var actions = ProjectActions()
     @State private var place: PlaceDetails?
-    @State private var visibleRows = Set<String>()
+    /// The rows on screen. They change with every row that scrolls by, so nothing drawn reads them: the list would be
+    /// put together again each time.
+    @State private var visible = VisibleRows()
+    /// The wide window's first row has scrolled away, and its buttons are in the bar.
+    @State private var underHead = false
     @State private var scrolling: Task<Void, Never>?
     /// The one repository the list is narrowed to (components §3), until the app closes.
     @State private var repo: String?
@@ -43,8 +47,7 @@ struct SessionListView: View {
                 }
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    // A restored list can start below its lazy header without ever creating that row.
-                    if !visibleRows.isEmpty, !visibleRows.contains(HomeListRow.header.id) {
+                    if underHead {
                         if coordinator.appStore.hasDomainFilter {
                             ToolbarItem(placement: .topBarTrailing) { WideFilterButton(coordinator: coordinator) }
                                 .sharedBackgroundVisibility(.hidden)
@@ -173,10 +176,8 @@ struct SessionListView: View {
                     // Track the row's background instead, leaving swipe actions on the content.
                     .listRowBackground(
                         CoveTheme.Colors.win
-                            .onScrollVisibilityChange(threshold: 0.5) { visible in
-                                if visible { visibleRows.insert(row.id) } else { visibleRows.remove(row.id) }
-                            }
-                            .onDisappear { visibleRows.remove(row.id) }
+                            .onScrollVisibilityChange(threshold: 0.5) { show(row.id, $0, among: rows) }
+                            .onDisappear { show(row.id, false, among: rows) }
                     )
             }
             .coordinateSpace(.named(ListReorder.space))
@@ -187,10 +188,6 @@ struct SessionListView: View {
                 guard !placed else { return }
                 placed = true
                 if let saved = store.homeTopRow { proxy.scrollTo(saved, anchor: .top) }
-            }
-            .onChange(of: visibleRows) { _, visible in
-                guard !search.isSearching, let first = rows.first(where: { visible.contains($0.id) }) else { return }
-                store.homeTopRow = first.id
             }
             .onChange(of: canScroll ? search.result : nil, initial: true) { _, result in
                 guard let result else { return }
@@ -238,6 +235,16 @@ struct SessionListView: View {
         .contentMargins(.bottom, CoveTheme.Size.fade, for: .scrollContent)
         .scrollContentBackground(.hidden)
         .background(CoveTheme.Colors.win)
+    }
+
+    /// A row came on screen or left it: the first one is where the list opens next time.
+    private func show(_ id: String, _ shown: Bool, among rows: [HomeListRow]) {
+        guard shown ? visible.ids.insert(id).inserted : visible.ids.remove(id) != nil else { return }
+        // A restored list can start below its lazy header without ever creating that row.
+        let under = wide && !visible.ids.isEmpty && !visible.ids.contains(HomeListRow.header.id)
+        if underHead != under { underHead = under }
+        guard !search.isSearching, let first = rows.first(where: { visible.ids.contains($0.id) }) else { return }
+        coordinator.appStore.homeTopRow = first.id
     }
 
     private func insets(for row: HomeListRow) -> EdgeInsets {
@@ -460,7 +467,7 @@ struct SessionListView: View {
         guard up || down else { return }
         scrolling = Task {
             while !Task.isCancelled, reorder.lift != nil {
-                let shown = rows.filter { visibleRows.contains($0.id) }
+                let shown = rows.filter { visible.ids.contains($0.id) }
                 let target =
                     up
                     ? shown.first.flatMap { first in rows.firstIndex { $0.id == first.id } }.map { $0 - 1 }
@@ -477,6 +484,11 @@ struct SessionListView: View {
     }
 
     private var visibleHeight: CGFloat? {
-        reorder.frames.filter { visibleRows.contains($0.key) }.values.map(\.maxY).max()
+        reorder.frames.filter { visible.ids.contains($0.key) }.values.map(\.maxY).max()
     }
+}
+
+@MainActor
+private final class VisibleRows {
+    var ids = Set<String>()
 }
