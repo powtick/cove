@@ -331,7 +331,7 @@ extension SessionProjector {
             result.append(
                 SendingMessageProjection(
                     id: input.id,
-                    text: extractText(from: input.parts),
+                    text: letterText(extractText(from: input.parts), ext: input.ext),
                     attachments: extractTimelineAttachments(from: input.parts, inputID: input.id),
                     timestampISO: input.createdAt.rawValue,
                     retryRevision: retryRevision(for: input, pause: snapshot?.session.queuePaused),
@@ -354,23 +354,28 @@ extension SessionProjector {
         turnsEmpty: Bool
     ) -> [QueuedInputProjection] {
         var result: [QueuedInputProjection] = []
-        for input in snapshot?.inputs ?? [] where !input.isFinal && input.kind == .prompt {
+        let pending = (snapshot?.inputs ?? []).filter { !$0.isFinal && ($0.kind == .prompt || $0.state == .queued) }
+            .sorted { ($0.position ?? 0) < ($1.position ?? 0) }
+        let last = pending.last { $0.native == true && $0.state == .queued }?.id
+        for input in pending {
             if isInConversationSending(input, snapshot: snapshot, turnsEmpty: turnsEmpty) {
                 continue
             }
             result.append(
                 QueuedInputProjection(
                     id: input.id,
-                    text: extractText(from: input.parts),
+                    text: letterText(extractText(from: input.parts), ext: input.ext),
                     attachmentCount: countAttachments(in: input.parts),
-                    canSteer: canSteer && input.state == .queued
+                    canSteer: canSteer && input.state == .queued && (input.native != true || input.id == last),
+                    editable: input.native != true || input.id == last,
+                    input: input
                 )
             )
         }
         return result
     }
 
-    private static func extractTimelineAttachments(from parts: [InputPart], inputID: String) -> [TimelineAttachment] {
+    static func extractTimelineAttachments(from parts: [InputPart], inputID: String) -> [TimelineAttachment] {
         var list: [TimelineAttachment] = []
         for (idx, part) in parts.enumerated() {
             switch part {
@@ -416,7 +421,7 @@ extension SessionProjector {
         return nil
     }
 
-    private static func extractText(from parts: [InputPart]) -> String {
+    static func extractText(from parts: [InputPart]) -> String {
         parts.compactMap { part in
             if case .text(let text) = part { return text }
             return nil

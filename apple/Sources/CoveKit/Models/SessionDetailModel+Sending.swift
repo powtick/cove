@@ -308,7 +308,7 @@ extension SessionDetailModel {
     }
 
     /// Sends a non-blocking reply or answer to an async agent message (`delivery == "async"`) without touching
-    /// the main composer draft (`draftText`). Uses `session/steer` when working + steering-capable (falling back
+    /// the main composer draft (`draftText`). Queues when the agent joins at a tool boundary, otherwise steers (falling back
     /// to `session/prompt`), tagged with `ext._cove_async.reply_to` for cross-client receipt deduplication.
     @discardableResult
     public func sendAsyncReply(to itemID: String, text: String) async -> Bool {
@@ -329,7 +329,9 @@ extension SessionDetailModel {
 
         do {
             let receipt: InputReceipt
-            if header.isWorking && header.capabilities.canSteer && header.queuePause == nil {
+            if header.isWorking && header.capabilities.canSteer && !header.capabilities.queueJoinsTurn
+                && pendingCard == nil && header.queuePause == nil
+            {
                 do {
                     receipt = try await client.callABP(steerCommand)
                 } catch {

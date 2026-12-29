@@ -81,7 +81,7 @@ struct ComposerTopRows: View {
                     .font(CoveTheme.Typography.footnote)
                     .foregroundStyle(CoveTheme.Colors.text3)
             }
-            if canManageQueue {
+            if canManageQueue && item.editable {
                 if model.canResumeFirstQueuedInput && item.id == model.queuedInputs.first?.id && !model.awaitingResend {
                     smallButton("Send") {
                         Task {
@@ -110,7 +110,7 @@ struct ComposerTopRows: View {
         .font(CoveTheme.Typography.subheadline)
         .foregroundStyle(CoveTheme.Colors.text2)
         .padding(.leading, CoveTheme.Space.s2)
-        .padding(.trailing, canManageQueue ? 0 : CoveTheme.Space.tight)
+        .padding(.trailing, canManageQueue && item.editable ? 0 : CoveTheme.Space.tight)
         .frame(minHeight: CoveTheme.Size.hit)
     }
 

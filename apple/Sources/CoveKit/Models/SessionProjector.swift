@@ -219,6 +219,8 @@ public enum SessionProjector {
             promptRestriction: promptRestriction,
             canResumeQueue: caps["session.queue@1"] != nil,
             canEditQueue: caps["session.queue_edit@1"] != nil,
+            recallAll: caps["session.queue@1"]?["recall"]?.stringValue == "all",
+            queueJoinsTurn: caps["session.queue@1"]?["joins"]?.stringValue == "tool_boundary",
             canSteer: caps["session.steering@1"] != nil,
             canRewind: caps["session.rewind@1"] != nil,
             canFork: caps["session.fork@1"] != nil,
