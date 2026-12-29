@@ -262,13 +262,13 @@ describe("closeRemoved", () => {
 
   test.each([true, false])("only queued native rows can resume after removal (has queued row: %s)", (queued) => {
     const rows = [input("promoted", "sending"), ...(queued ? [input("pending", "queued")] : [])];
-    const events = rows.map((row, i): EventEnvelope => ({session: SESSION, epoch: 1, seq: i + 1, event: { type: "input_updated", input: { ...row, native: true } }}));
-    const changes = closeRemoved(stored, events, later)!.writes.flatMap((w) => w.type === "store_event" ? [w.envelope.event] : []);
-    expect(changes).toContainEqual(expect.objectContaining({input: expect.objectContaining({id: "promoted", state:"unknown", error: expect.objectContaining({name:"agent_unreachable"})})}));
+    const events = rows.map((row, i): EventEnvelope => ({ session: SESSION, epoch: 1, seq: i + 1, event: { type: "input_updated", input: { ...row, native: true } } }));
+    const changes = closeRemoved(stored, events, later)!.writes.flatMap((w) => (w.type === "store_event" ? [w.envelope.event] : []));
+    expect(changes).toContainEqual(expect.objectContaining({ input: expect.objectContaining({ id: "promoted", state: "unknown", error: expect.objectContaining({ name: "agent_unreachable" }) }) }));
     for (const change of changes) if ("input" in change) expect(change.input).not.toHaveProperty("native");
     if (queued) {
-      expect(changes).toContainEqual(expect.objectContaining({input:expect.objectContaining({id:"pending", state:"queued",position:1})}));
-      expect(changes.at(-1)).toMatchObject({ patch: { queue_paused: {reason:"exited"} } });
+      expect(changes).toContainEqual(expect.objectContaining({ input: expect.objectContaining({ id: "pending", state: "queued", position: 1 }) }));
+      expect(changes.at(-1)).toMatchObject({ patch: { queue_paused: { reason: "exited" } } });
     } else expect(changes.at(-1)).not.toHaveProperty("patch.queue_paused");
   });
 
