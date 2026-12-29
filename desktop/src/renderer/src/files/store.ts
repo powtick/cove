@@ -3,6 +3,7 @@ import { runDetached } from "../../../shared/detached";
 import { live as hubLive } from "../data/live";
 import { locationOf, sessionFiles } from "../data/session-file";
 import { problemOf } from "../detail/connection";
+import { panesOf, samePlace } from "../panes";
 import { bridge } from "../platform/electron";
 import {
   copyPath,
@@ -133,7 +134,7 @@ function listAndWatch(id: string, path: string) {
 
 /** The chat panel gives way: the panel shows one thing at a time (files.md §1). */
 export function makeRoom(id: string) {
-  if (useStore.getState().reader?.id === id) useStore.getState().closeReader();
+  useStore.getState().closeReader(id);
 }
 
 /** Restore the tree independently of the file: a link can name a different file, or a folder (`show`). */
@@ -180,11 +181,11 @@ export function closePanel(id: string) {
 
 // Opening a plan or agent in a session puts its file panel away (unsaved text stays, as when switching away).
 useStore.subscribe((s, prev) => {
-  if (s.reader && s.reader !== prev.reader) closePanel(s.reader.id);
+  if (s.readers !== prev.readers) for (const [id, reader] of Object.entries(s.readers)) if (reader !== prev.readers[id]) closePanel(id);
   const availabilityChanged = s.snap.machines !== prev.snap.machines || s.snap.domains !== prev.snap.domains;
-  if (remote && (availabilityChanged || s.snap.sessions !== prev.snap.sessions || s.module !== prev.module || s.detail !== prev.detail || s.tier !== prev.tier || s.page !== prev.page)) {
-    const id = s.module === "sessions" && s.detail.kind === "session" && (s.tier !== "narrow" || s.page === "detail") ? s.detail.id : null;
-    remote.show(id && reachable(id) ? id : null);
+  if (remote && (availabilityChanged || s.snap.sessions !== prev.snap.sessions || !samePlace(s, prev))) {
+    const shown = panesOf(s).map((pane) => pane.id);
+    remote.show(shown.filter(reachable));
   }
   if (availabilityChanged) {
     for (const [id, panel] of Object.entries(useFiles.getState().panels)) {

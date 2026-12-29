@@ -78,6 +78,7 @@ import type { InFlightLaunches } from "../sessions/launches.js";
 import { authoredInput } from "../sessions/letter.js";
 import { sessionResume, sessionResumePreview } from "../sessions/resume.js";
 import type { SwitchCoordinator } from "../sessions/switch-coordinator.js";
+import { topicCreate, topicDissolve, topicGet, topicList, topicRename, topicReplace, topicStart } from "../topics/ops.js";
 import type { PeerEvents } from "../watch/peer-events.js";
 import type { HubSelf } from "./self.js";
 
@@ -105,6 +106,8 @@ export type OpDeps = UpdateHandlerDeps &
     readonly reads: SessionReads;
     readonly peerEvents: PeerEvents;
     readonly peer: Pick<HubSelf, "scoped">;
+    /** Lets the background worker look for work now. */
+    readonly wakeJobs?: (() => void) | undefined;
   };
 
 export interface OpConnection {
@@ -271,6 +274,13 @@ export const OP_HANDLERS: ReadonlyMap<OpName, OpRun> = new Map([
   entry("task/runs", OPS["task/runs"].params, (c, p) => onTasks(c, (deps) => taskRuns(deps, p))),
   entry("task/preview", OPS["task/preview"].params, (c, p) => onTasks(c, (deps) => taskPreview(deps, p))),
   entry("task/mark_seen", OPS["task/mark_seen"].params, (c, p) => onTasks(c, (deps) => taskMarkSeen(deps, p))),
+  entry("topic/list", OPS["topic/list"].params, (c, p) => topicList(c.deps, p)),
+  entry("topic/get", OPS["topic/get"].params, (c, p) => topicGet(c.deps, p)),
+  entry("topic/start", OPS["topic/start"].params, (c, p) => topicStart(sessionDeps(c), sessionCaller(c), p, c.request)),
+  entry("topic/create", OPS["topic/create"].params, (c, p) => topicCreate(c.deps, p)),
+  entry("topic/replace", OPS["topic/replace"].params, (c, p) => topicReplace(sessionDeps(c), sessionCaller(c), p, c.request)),
+  entry("topic/rename", OPS["topic/rename"].params, (c, p) => topicRename(c.deps, p)),
+  entry("topic/dissolve", OPS["topic/dissolve"].params, (c, p) => topicDissolve(c.deps, p)),
   entry("backup/run", OPS["backup/run"].params, (c) => backupRun(c.deps)),
   entry("plugin/list", OPS["plugin/list"].params, (c, p) => onPlugins(c, (deps) => pluginList(deps, p))),
   entry("plugin/get", OPS["plugin/get"].params, (c, p) => onPlugins(c, (deps) => pluginGet(deps, p))),

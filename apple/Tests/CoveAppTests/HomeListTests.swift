@@ -13,13 +13,12 @@ final class HomeListTests: XCTestCase {
     }
 
     private struct RowFrames {
-        let domain, device, repo, branch, session: CGRect
+        let device, repo, branch, session: CGRect
     }
 
     func testRowGeometryWithoutSeparators() throws {
         try withList(typeSize: .large) { list, frames in
             let row = CoveTheme.Size.row
-            XCTAssertEqual(frames.domain.height, CoveTheme.Size.heading, accuracy: 1)
             XCTAssertEqual(frames.device.height, CoveTheme.Size.device, accuracy: 1)
             XCTAssertEqual(frames.repo.height, row, accuracy: 1)
             XCTAssertEqual(frames.branch.height, row, accuracy: 1)
@@ -28,7 +27,7 @@ final class HomeListTests: XCTestCase {
             let pixels = try snapshot(list)
             // Plain list separators span most of the width, starting at the first text label.
             let width = Int(list.bounds.width)
-            for frame in [frames.domain, frames.device, frames.repo, frames.branch] {
+            for frame in [frames.device, frames.repo, frames.branch] {
                 let boundary = Int(frame.maxY)
                 let separator = (boundary - 1...boundary + 1).contains { y in
                     pixels.indices.contains(y) && pixels[y].filter { $0 < 254 }.count > width * 3 / 4
@@ -52,10 +51,11 @@ final class HomeListTests: XCTestCase {
 
     func testAccessibilitySizeGrowsTheRows() throws {
         try withList(typeSize: .accessibility3) { _, frames in
-            XCTAssertGreaterThan(frames.device.height, CoveTheme.Size.device)
             XCTAssertGreaterThan(frames.repo.height, CoveTheme.Size.row)
             // A cell's frame moved by a fraction of a point carries a rounding error.
             XCTAssertGreaterThanOrEqual(frames.branch.height, CoveTheme.Size.hit - 0.01)
+            // A caption's line still fits the room over a device.
+            XCTAssertGreaterThanOrEqual(frames.device.height, CoveTheme.Size.device - 0.01)
             XCTAssertGreaterThan(frames.session.height, CoveTheme.Size.row)
         }
     }
@@ -102,7 +102,7 @@ final class HomeListTests: XCTestCase {
                 return $0.archivedAt == nil && !branch.isEmpty && domain.devices[$0.device]?.nodeOnline == true
             }, "The layout test needs an active session on a named branch of an online device")
         domain.replaceSessions([session], cursor: nil)
-        // A second domain, or the first one's caption would not be there.
+        // A second domain, or the devices would not have their domain's logo.
         let other = DomainModel(
             record: DomainRecord(id: "other", name: "Other", addresses: [], fingerprint: fingerprint),
             now: { Date(timeIntervalSince1970: 0) })
@@ -124,11 +124,9 @@ final class HomeListTests: XCTestCase {
         let list = try XCTUnwrap(collection(in: host.view))
         list.layoutIfNeeded()
         let store = coordinator.appStore
-        let nav = SessionNavigation.build(
-            sources: store.navigationSources, tree: store.mergedSessionTree(), layout: NavigationLayout())
+        let nav = store.navigation(layout: NavigationLayout())
         let rows = HomeListRow.build(
-            nav, expanded: nav.revealing(target, in: [:]).values, archiveOpen: false, searching: false, single: false,
-            titled: false)
+            nav, folds: NavigationFolds(expanded: nav.revealing(target, in: [:]).values), titled: false)
         let visible = expectation(
             for: NSPredicate { _, _ in MainActor.assumeIsolated { store.homeTopRow == rows.first?.id } },
             evaluatedWith: nil)
@@ -140,7 +138,6 @@ final class HomeListTests: XCTestCase {
             return cell.convert(cell.bounds, to: list).offsetBy(dx: 0, dy: -list.bounds.minY)
         }
         let frames = try RowFrames(
-            domain: frame("domain") { if case .row(.domain) = $0 { true } else { false } },
             device: frame("device") { if case .row(.device) = $0 { true } else { false } },
             repo: frame("repository") { if case .row(.repo) = $0 { true } else { false } },
             branch: frame("worktree") { if case .row(.branch) = $0 { true } else { false } },

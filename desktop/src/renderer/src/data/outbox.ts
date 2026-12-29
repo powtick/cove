@@ -6,7 +6,7 @@ import { runDetached } from "../../../shared/detached";
 import type { Transcript, Turn } from "../conversation";
 import { type Picked, putBack } from "../detail/drafts";
 import type { UploadableAttachment } from "./attachments-ops";
-import type { SessionFeed } from "./feed";
+import type { SessionFeeds } from "./feeds";
 import type { HubDataRuntime } from "./hub";
 import { CoveError } from "./link";
 import { isConfirmedLocalSendFailure } from "./local-send-notice";
@@ -130,7 +130,7 @@ export function dismissInput(key: string, id: string, rev: number): void {
 }
 
 /** Only the bridge can distinguish a safe retry from an uncertain write. Never replay an accepted prompt. */
-export async function retryInput(runtime: HubDataRuntime, feed: SessionFeed | null, key: string, id: string, rev: number): Promise<void> {
+export async function retryInput(runtime: HubDataRuntime, feeds: Pick<SessionFeeds, "refresh"> | null, key: string, id: string, rev: number): Promise<void> {
   const target = unscoped(key);
   if (!target) return;
   const current = useOutbox.getState().actions[key]?.[id];
@@ -144,8 +144,7 @@ export async function retryInput(runtime: HubDataRuntime, feed: SessionFeed | nu
     if (useOutbox.getState().actions[key]?.[id] !== action) return;
     const code = error instanceof CoveError ? error.name : "internal";
     setAction(key, id, { rev, error: code });
-    const open = feed?.store.getState().open;
-    if (code === "stale_request" && open?.hubId === target.hub && open.id === target.id) feed?.resubscribe();
+    if (code === "stale_request") feeds?.refresh(target.hub, target.id);
   }
 }
 

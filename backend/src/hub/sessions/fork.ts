@@ -6,7 +6,7 @@ import { type FirstInput, type JsonValue, SessionResultSchema } from "@agent-bri
 
 import { recordUses } from "../db/repos/files.js";
 import { sessionLocation } from "../db/repos/session-location.js";
-import { insertSession } from "../db/repos/session-writes.js";
+import { insertSession, topicOfSession } from "../db/repos/session-writes.js";
 import { checkAttachments } from "../files/access.js";
 import type { Handled } from "../handlers/context.js";
 import { type Outcome, ok, refuse } from "../outcome.js";
@@ -83,7 +83,16 @@ export async function recordFork(deps: SessionDeps, caller: SessionCaller, plan:
   await commitOf(deps)(async (tx) => {
     await insertSession(
       tx,
-      { id: session, device: plan.device, created_by: caller.actor, workspace_id: plan.workspace, worktree_id: plan.worktree ?? undefined, subdir: plan.subdir ?? undefined, ...plan.selection },
+      {
+        id: session,
+        device: plan.device,
+        created_by: caller.actor,
+        workspace_id: plan.workspace,
+        worktree_id: plan.worktree ?? undefined,
+        subdir: plan.subdir ?? undefined,
+        topic_id: await topicOfSession(tx, plan.parent),
+        ...plan.selection,
+      },
       now,
     );
     await recordUses(tx, { session, refs: plan.refs, newId: deps.newId }, now);

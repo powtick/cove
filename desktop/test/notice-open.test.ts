@@ -13,7 +13,7 @@ describe("a clicked system notification (components §13)", () => {
 
   test("opens its session in its own domain once the window knows it, and remembers the card it is about", () => {
     openNotice({ hub_id: "hub-b", session: "s1", interaction: "card-7" });
-    expect(useOpsState.getState().pendingOpen).toEqual({ id: scoped("hub-b", "s1"), face: "chat" });
+    expect(useOpsState.getState().pendingOpen).toEqual({ id: scoped("hub-b", "s1"), face: "chat", called: true });
     expect(useNoticeCard.getState().card).toEqual({ session: scoped("hub-b", "s1"), interaction: "card-7" });
   });
 
@@ -39,7 +39,7 @@ describe("a clicked system notification (components §13)", () => {
   test("one about a finished turn has no card: an earlier click's card is let go", () => {
     openNotice({ hub_id: "hub-a", session: "s1", interaction: "card-7" });
     openNotice({ hub_id: "hub-a", session: "s2" });
-    expect(useOpsState.getState().pendingOpen).toEqual({ id: scoped("hub-a", "s2"), face: "chat" });
+    expect(useOpsState.getState().pendingOpen).toEqual({ id: scoped("hub-a", "s2"), face: "chat", called: true });
     expect(useNoticeCard.getState().card).toBeNull();
   });
 });

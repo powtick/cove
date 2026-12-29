@@ -5,8 +5,9 @@ import { isCliAbpMethod, OPS } from "../../ops/index.js";
 import type { SqlRunner } from "../../platform/db.js";
 import { cliLaunchMode } from "../../shared/agent-modes.js";
 import { resolveSessionRef } from "../db/repos/session-names.js";
+import { topicsNamed } from "../db/repos/topics.js";
 import { jsonObject, type NodeDeps } from "../handlers/context.js";
-import { type Outcome, ok } from "../outcome.js";
+import { type Outcome, ok, refuse } from "../outcome.js";
 import { resolveProviderRef } from "../services/repo.js";
 import { sessionSummary } from "../sessions/model.js";
 import { isOpName } from "./calls.js";
@@ -40,6 +41,12 @@ export async function cliParams(deps: NodeDeps & { db: SqlRunner }, principal: P
 
 async function resolveCliRefs(db: SqlRunner, method: string, params: JsonObject): Promise<Outcome<JsonObject>> {
   let addressed = params;
+  const topic = method === "topic/get" ? stringOf(params, "topic") : undefined;
+  if (topic !== undefined) {
+    const [named, another] = await topicsNamed(db, topic);
+    if (named && another && named.id !== topic) return refuse("conflict", { message: "several topics have this name; use a topic id" });
+    return ok({ ...params, topic: named?.id ?? topic });
+  }
   const session = stringOf(params, "session");
   if (session !== undefined) {
     const id = await resolveSessionRef(db, session);

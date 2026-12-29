@@ -36,7 +36,7 @@ export function DialogCard({ card, done, error }: { card: Dialog; done: Done; er
         if (e.key === "Escape") {
           e.preventDefault();
           e.stopPropagation();
-          document.querySelector<HTMLElement>('[data-scroll="conversation"]')?.focus({ preventScroll: true });
+          e.currentTarget.closest("[data-pane]")?.querySelector<HTMLElement>('[data-scroll="conversation"]')?.focus({ preventScroll: true });
           return;
         }
         if (!confirm)
@@ -89,7 +89,7 @@ function DialogText({ card }: { card: Pick<Dialog, "title" | "prompt"> }) {
 const icons = { dialog: MessageSquareWarning, permission: Shield, question: CircleHelp, plan: FileText, form: ClipboardList };
 
 /** No client answer route. Show the question and the existing terminal switch, without any answer controls. */
-export function TerminalCard({ card }: { card: Extract<Card, { kind: "terminal" }> }) {
+export function TerminalCard({ session, card }: { session: string; card: Extract<Card, { kind: "terminal" }> }) {
   const t = useT();
   const setFace = useStore((s) => s.setFace);
   const heading = card.subject === "dialog" ? t("detail.confirm") : t(`card.${card.subject}`);
@@ -98,7 +98,7 @@ export function TerminalCard({ card }: { card: Extract<Card, { kind: "terminal" 
       <DialogText card={card} />
       <div className="flex items-center gap-button-gap">
         <span className="min-w-0 flex-1 text-small text-text2">{t("card.answerInTerminal")}</span>
-        <Button onClick={() => setFace("terminal")}>{t("detail.openTerminal")}</Button>
+        <Button onClick={() => setFace(session, "terminal")}>{t("detail.openTerminal")}</Button>
       </div>
     </Shell>
   );

@@ -71,7 +71,7 @@ export function DevPanel() {
         </button>
       </div>
       <Choice label={t("dev.theme")} value={s.theme} options={["dark", "light"]} name={(v) => t(`dev.${v}`)} onChange={s.setTheme} />
-      <Choice label={t("dev.data")} value={s.dataset} options={["demo", "worst", "empty"]} name={(v) => t(`dev.${v}`)} onChange={s.setDataset} />
+      <Choice label={t("dev.data")} value={s.dataset} options={["demo", "topics", "worst", "empty"]} name={(v) => t(`dev.${v}`)} onChange={s.setDataset} />
       <Choice label={t("dev.lang")} value={s.lang} options={["zh", "en"]} name={(v) => t(`dev.${v}`)} onChange={s.setLang} />
       <Choice label={t("dev.marks")} value={s.marks} options={["mono", "brand"]} name={(v) => t(`dev.${v}`)} onChange={s.setMarks} />
       <Choice label={t("dev.popup")} value={s.popup} options={["solid", "blur"]} name={(v) => t(`dev.${v}`)} onChange={s.setPopup} />

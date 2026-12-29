@@ -7,5 +7,7 @@ export const generalErrors: ReadonlySet<string> = new Set(GENERAL_ERRORS);
 const worktreeLookup = [...WORKTREE_LOOKUP_ERRORS, "host_unreachable"] as const;
 export const explicitErrors: ReadonlyMap<string, readonly ErrorName[]> = new Map<OpName, readonly ErrorName[]>([
   ["session/create", worktreeLookup],
+  ["topic/start", worktreeLookup],
+  ["topic/replace", worktreeLookup],
   ["worktree/remove", worktreeLookup],
 ]);

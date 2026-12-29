@@ -61,6 +61,7 @@
     { "path": "backend/src/cli/parse.ts", "why": "CLI argument parser dispatcher with injected request id generator" },
     { "path": "backend/src/cli/parse-worktrees.ts", "why": "CLI repository and worktree subcommand parsers with injected request id generator and directory" },
     { "path": "backend/src/cli/parse-tasks.ts", "why": "scheduled-task subcommands of the CLI parser" },
+    { "path": "backend/src/cli/parse-topics.ts", "why": "topic subcommands of the CLI parser" },
     { "path": "backend/src/cli/validate.ts", "why": "validates parsed calls against the ops table and CLI ABP whitelist" },
     { "path": "backend/src/cli/wait.ts", "why": "wait state machine over the session list, with time and calls injected" }
   ],

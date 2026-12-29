@@ -56,21 +56,21 @@ async def sessions(browser, base):
         assert (box["width"], box["height"], box["x"]) == (36, 36, gear["x"]) and box["y"] + 36 == gear["y"], (box, gear)
         assert await button.get_attribute("aria-label") == "域，所有域"
         assert await pg.evaluate(MARKS) == [["studio", 18], ["lab", 18]], "both logos, overlapping"
-        before, dots = await pg.evaluate(KEYS), await pg.evaluate(DOTS)
+        dots = await pg.evaluate(DOTS)
         await button.click()
         await still(pg)
         assert await pg.evaluate(MENU) == [["所有域", True, 0], ["工坊", False, 18], ["实验室", False, 18]]
         await pg.keyboard.press("Escape")
 
-        # A domain folded in the full list still lists its rows once it is the only one shown.
-        await pg.evaluate(f"{ST}.setExpanded('d:lab', false)")
+        # A device folded in the full list is folded in its domain's too.
+        await pg.evaluate(f"{ST}.setExpanded('n:build-01', false)")
         await still(pg)
         folded = await pg.evaluate(KEYS)
         opened = await pg.evaluate(f"{ST}.detail")
         await choose(pg, "实验室")
         shown = await pg.evaluate(KEYS)
-        start = before.index("d:lab") + 1
-        assert shown and shown == before[start:], (shown, before)
+        assert shown and shown == folded[folded.index("n:studio") :], (shown, folded)
+        assert await pg.locator("#session-tree [data-domain-mark]").count() == 0, "one domain: its devices need no logo"
         assert await pg.evaluate(MARKS) == [["lab", 22]]
         assert await button.get_attribute("aria-label") == "域，实验室"
         assert await pg.evaluate(DOTS) == dots, "the rail's dots still count every domain"
@@ -155,7 +155,7 @@ async def pages(browser, base):
         assert await pg.locator(BUTTON).count() == 0, "nothing to filter with one domain"
         await pg.evaluate(f"{ST}.setModule('sessions')")
         await still(pg)
-        assert not [k for k in await pg.evaluate(KEYS) if k.startswith("d:")], "one domain: no caption"
+        assert await pg.locator("#session-tree [data-domain-mark]").count() == 0, "one domain: no logos"
         assert not pg.errors, pg.errors
     finally:
         await pg.context.close()
@@ -231,7 +231,7 @@ async def logo(browser, base):
 
 
 CASES = {
-    "D230": ("the domain filter lists one domain's sessions without its caption or fold, directs New Session, survives a restart, and follows in other windows", sessions),
+    "D230": ("the domain filter lists one domain's sessions without its logo, directs New Session, survives a restart, and follows in other windows", sessions),
     "D231": ("the domain filter narrows devices and automations, takes a new automation, closes a hidden domain's drawer or automation, and ends when its domain is left or another is joined", pages),
     "D232": ("a domain's logo is cut to a square, shown round and removable, and a name wider than 16 is refused in place", logo),
 }

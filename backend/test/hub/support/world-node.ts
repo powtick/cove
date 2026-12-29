@@ -23,8 +23,8 @@ class LinkClient extends WorldClient {
 
 export interface WorldNodeOptions {
   readonly now: () => number;
-  /** How launches end (default: they start). */
-  readonly launch?: (session: string) => { ok: boolean; reason?: string };
+  /** How a launch ends; undefined: it starts. */
+  readonly launch?: (session: string) => { ok: boolean; reason?: string } | undefined;
 }
 
 /** Serves the links the hub asks `node` for from a world of its own. */
@@ -33,7 +33,7 @@ export function serveLinks(app: () => HubApp, node: FakeNode, host: string, opti
     adapters: [echoScript.agent],
     stores: shippedStores({ host, clock: { now: options.now } }),
     config: { host: { id: host, name: `Host ${host}` }, lifecycle: { agents: [{ id: "echo", version: "1.0.0" }] } },
-    ...(options.launch === undefined ? {} : { launch: options.launch }),
+    launch: (session) => options.launch?.(session) ?? { ok: true, run: `run-${session}`, terminal: { writable: true, cols: 80, rows: 24 } },
   });
   const chains = new Map<string, Promise<void>>();
   const toHub = (link: string, bytes: Uint8Array) => {

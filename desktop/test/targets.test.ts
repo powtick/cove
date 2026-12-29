@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { WORKTREE_NAME_RE as OPS_NAME_RE } from "@cove/backend/ops";
 import { buildTree, createSession, type Snapshot } from "../../design/fixtures/attention.js";
-import { emptyLayout, navigation, navRows } from "../../design/fixtures/navigation.js";
+import { navRows } from "../../design/fixtures/nav-rows.js";
+import { emptyLayout, navigation } from "../../design/fixtures/navigation.js";
 import sampleJson from "../../design/fixtures/sample.json";
 import {
   branchesOf,

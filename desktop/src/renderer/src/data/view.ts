@@ -5,7 +5,7 @@
 import type { SessionState } from "@agent-bridge/protocol";
 import { type CoveSession, type CoveWorkspace, compareWorkspaceOrder, type Device, type Domain, type Resources, SETTING_DEFAULTS, sessionName, shellSession, type Worktree } from "@cove/backend/ops";
 import { AGENTS, agentOf } from "../../../shared/agents";
-import { displayNameFor, type Phase, type Project, type Session, type SettingsData, type Snapshot, type Target } from "../shared";
+import { displayNameFor, type Phase, type Project, type Session, type SettingsData, type Snapshot, type Target, type Topic } from "../shared";
 import type { DomainEntry, HubData } from "./hub";
 import { domainNoticeOf } from "./settings-ops";
 
@@ -66,7 +66,17 @@ export function sessionOf(hubId: string, session: CoveSession, workspaces: reado
     ...(session.archived_at ? { closed_at: session.archived_at } : {}),
     ...(session.origin ? { task: scoped(hubId, session.origin.task) } : {}),
     ...(session.branch_gone ? { branch_gone: true } : {}),
+    ...(session.topic === undefined ? {} : { topic: scoped(hubId, session.topic) }),
+    ...(session.created_by.kind === "agent" ? { by: scoped(hubId, session.created_by.session) } : {}),
+    ...(session.replaced_by === undefined ? {} : { replaced_by: scoped(hubId, session.replaced_by) }),
   };
+}
+
+/** A domain's topics, the oldest first: their ids are made in the order of time. */
+function topicsOf(hubId: string, topics: DomainEntry["data"]["topics"]): Topic[] {
+  return Object.values(topics)
+    .sort((a, b) => a.id.localeCompare(b.id))
+    .map(({ id, name, main_session, open, closed, version }) => ({ id: scoped(hubId, id), domain: hubId, name, main: scoped(hubId, main_session), open, closed, version }));
 }
 
 function domainName(entry: DomainEntry): string {
@@ -133,7 +143,8 @@ function machinesOf(hubId: string, devices: readonly Device[]): Snapshot["machin
  */
 export function snapshotOf(hub: HubData, now: string, timeZone: string, extraArchived?: Readonly<Record<string, readonly CoveSession[]>>): Snapshot {
   const projects: Project[] = [];
-  const snap: Snapshot = { now, time_zone: timeZone, domains: [], machines: [], worktrees: [], projects, sessions: [], archived: [] };
+  const topics: Topic[] = [];
+  const snap: Snapshot = { now, time_zone: timeZone, domains: [], machines: [], worktrees: [], projects, sessions: [], archived: [], topics };
   for (const hubId of hub.order) {
     const entry = hub.domains[hubId];
     if (!entry) continue;
@@ -144,6 +155,7 @@ export function snapshotOf(hub: HubData, now: string, timeZone: string, extraArc
     const workspaces = Object.values(entry.data.workspaces).sort(compareWorkspaceOrder);
     snap.worktrees.push(...worktreesOf(hubId, workspaces, entry.data.devices));
     projects.push(...projectsOf(hubId, workspaces));
+    topics.push(...topicsOf(hubId, entry.data.topics));
     const liveIds = new Set<string>();
     const archivedById = new Map<string, CoveSession>();
     for (const s of Object.values(entry.data.sessions)) {

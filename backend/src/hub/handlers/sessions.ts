@@ -46,6 +46,8 @@ function sessionView(row: SessionListRow, workspaces: readonly ReportedWorkspace
   if (row.created_by.kind === "task") view.origin = { task: row.created_by.task, run: row.created_by.run };
   if (row.archived_at !== null) view.archived_at = row.archived_at;
   if (row.seen_at !== null) view.seen_at = row.seen_at;
+  if (row.topic_id !== null) view.topic = row.topic_id;
+  if (row.replaced_by !== null) view.replaced_by = row.replaced_by;
   if (row.worktree_id !== null) {
     const worktree = workspaces.flatMap((w) => w.worktrees).find((w) => w.id === row.worktree_id);
     const original = recordedCheckout(row.summary);
@@ -78,6 +80,7 @@ export async function sessionList(deps: HandlerDeps, params: OpParams<"session/l
     by,
     query: params.query,
     device: params.device,
+    topic: params.topic,
     after: after === undefined ? undefined : { at: after[0] ?? "", id: after[1] ?? "" },
     limit: limit + 1,
   });

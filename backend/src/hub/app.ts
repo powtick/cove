@@ -28,7 +28,7 @@ import { Gateway } from "./gateway/gateway.js";
 import { HubSelf } from "./gateway/self.js";
 import type { Upstream } from "./gateway/transport.js";
 import { AgentSetupRegistry } from "./handlers/agent-setup.js";
-import type { BackupStarter, HubIdentity } from "./handlers/context.js";
+import type { BackupStarter, Effects, HubIdentity } from "./handlers/context.js";
 import { FsDownloadRegistry } from "./handlers/fs-downloads.js";
 import { FsWatchHub } from "./handlers/fs-watch.js";
 import type { SessionReads } from "./handlers/read.js";
@@ -46,8 +46,10 @@ import { closeSessionsOf, type RetirementPorts, retireNodes } from "./nodes/reti
 import type { Schedules } from "./schedules/service.js";
 import { wireSchedules } from "./schedules/wire.js";
 import { archiveEnded, hasEnded } from "./sessions/archive.js";
+import type { SessionDeps } from "./sessions/deps.js";
 import { InFlightLaunches } from "./sessions/launches.js";
 import { SwitchCoordinator } from "./sessions/switch-coordinator.js";
+import { topicEffects } from "./topics/started.js";
 import { PeerEvents } from "./watch/peer-events.js";
 
 export interface HubAppOptions {
@@ -190,6 +192,7 @@ export class HubApp {
         fsDownloads: this.fsDownloads,
         fsWatches: this.fsWatches,
         reads: sessionReads(store),
+        wakeJobs: wake,
       },
       upstream: options.wrapUpstream?.(upstream) ?? upstream,
       cliAbp: this.self,
@@ -406,6 +409,16 @@ export class HubApp {
     return this.aggregator.engine.hosts().find((info) => info.host.id === host)?.capabilities;
   }
 
+  /** What the hub's own work on sessions needs. */
+  get sessions(): SessionDeps {
+    const { db, clock, newId } = this.#options;
+    return { db, clock, newId, nodes: this.registry, abp: this.self, launches: this.launches };
+  }
+
+  #publish(task: string, effects: Effects): void {
+    runDetached(task, this.gateway.applyEffects(effects), (event) => this.#log.error(event, {}));
+  }
+
   #watchStore(db: SqlDatabase, peerEvents: PeerEvents) {
     return new WatchedStore(
       db,
@@ -415,7 +428,7 @@ export class HubApp {
         if (events.some(relevant)) this.pushTimeline.written(session);
         this.schedules?.written(session, events);
       },
-      { launches: this.launches, clock: this.#options.clock, newId: this.#options.newId },
+      { launches: this.launches, clock: this.#options.clock, newId: this.#options.newId, topicStarted: (intent) => this.#publish("topic_started", topicEffects(intent)) },
       (id) => this.aggregator.engine.hostOf(id),
     );
   }
@@ -434,8 +447,7 @@ export class HubApp {
     this.#summaries = this.#summaries
       .then(async () => {
         if (this.#switchCoordinator.isSwitching(summary.id)) return;
-        const { db, clock, newId } = this.#options;
-        const archived = ended ? await archiveEnded({ db, clock, newId, nodes: this.registry, abp: this.self, launches: this.launches }, summary.id) : undefined;
+        const archived = ended ? await archiveEnded(this.sessions, summary.id) : undefined;
         if (archived?.result.archived_at !== undefined) {
           runDetached("fs_watch_archive", this.fsWatches.onSessionArchived(summary.id), (event) => this.#log.error(event, { session: summary.id }));
         }

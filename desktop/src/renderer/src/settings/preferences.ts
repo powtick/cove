@@ -52,6 +52,25 @@ export function readDomain(storage: Pick<Storage, "getItem">) {
   }
 }
 
+const TOPIC_KEY = "cove.desktop.topic";
+
+/** The topic last on the topics page: the App opens on it. */
+export function readTopic(storage: Pick<Storage, "getItem">): string | null {
+  try {
+    return storage.getItem(TOPIC_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function saveTopic(storage: Pick<Storage, "setItem">, topic: string): void {
+  try {
+    storage.setItem(TOPIC_KEY, topic);
+  } catch {
+    // The page still works in this window.
+  }
+}
+
 export const SCOPE_KEY = "cove.desktop.domain-filter";
 
 /** The domain filter's choice on this computer; null shows every domain. */

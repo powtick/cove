@@ -15,6 +15,7 @@ import {
   freshName,
   freshTarget,
   groupRowKey,
+  hasChat,
   onlyDomain,
   type Project,
   placeOf,
@@ -50,11 +51,12 @@ import { FirstMessage } from "./YourMessage";
  * The page's domain, where the session goes and with which agent: from where it was opened, or as it was left. Until
  * something is picked on the page, the start is taken again while it is not settled (new-from.ts: a hub's devices,
  * projects and sessions arrive one after another, and what was left may be gone); an agent picked stays either way.
+ * `draft`: writes in a draft of its own, not the domain's.
  */
-export function useNewSession(from: NewFrom | null, domain: string | null) {
+export function useNewSession(from: NewFrom | null, domain: string | null, draft?: string) {
   const all = useStore((s) => s.snap);
   const snap = useMemo(() => (domain ? onlyDomain(all, domain) : all), [all, domain]);
-  const draftKey = domain ? newDraftKey(domain) : "new";
+  const draftKey = draft ?? (domain ? newDraftKey(domain) : "new");
   const [last] = useState(() => lastLooked(useStore.getState().cursor));
   const [start] = useState(() => startOf(snap, from, last, draftKey));
   const [target, setTarget] = useState<Target>(start.target);
@@ -116,6 +118,7 @@ export function NewSessionBody({
   submitted,
   progress,
   boxKey,
+  chatOnly = false,
   onSend,
 }: {
   page: NewSession;
@@ -141,11 +144,14 @@ export function NewSessionBody({
   progress?: Transcript["working"];
   /** Changing it mounts the box again (a draft put back into it). */
   boxKey?: number;
+  /** A terminal cannot be what is made (a topic's main session). */
+  chatOnly?: boolean;
   onSend: (text: string, files: Picked[]) => void;
 }) {
   const t = useT();
   const { snap, domain, draftKey, target, setTarget, agent } = page;
-  const agents = useAgentsOn(target.machine);
+  const installed = useAgentsOn(target.machine);
+  const agents = chatOnly ? installed.filter(hasChat) : installed;
   const machine = snap.machines.find((m) => m.id === target.machine);
   const limit = useAttachLimit(machine?.domain);
   // A domain with no device yet says what its hub says, not an offline device without a name.
@@ -286,7 +292,8 @@ function useWorktreeForm(snap: Snapshot, target: Target, withBranches: (p: Proje
   };
 }
 
-function useStartReason(target: Target, agent: Agent, agents: readonly Agent[], machineName: string) {
+/** Why a session cannot start there: no project, or its agent is not installed. */
+export function useStartReason(target: Target, agent: Agent, agents: readonly Agent[], machineName: string) {
   const t = useT();
   if (!target.repo) return t("newSession.noProject", { machine: machineName });
   if (!agents.includes(agent)) return t("newSession.notInstalled", { machine: machineName, agent: t(`agent.${agent}`) });

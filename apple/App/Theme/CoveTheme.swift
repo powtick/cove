@@ -170,7 +170,6 @@ enum CoveTheme {
         static let cardBottom: CGFloat = 10
         static let codeX: CGFloat = 12
         static let buttonGap: CGFloat = 8
-        static let indent: CGFloat = 16
         static let spine: CGFloat = 24
     }
 
@@ -180,11 +179,11 @@ enum CoveTheme {
         static let row: CGFloat = 44
         static let branch: CGFloat = 44
         static let group: CGFloat = 40
-        /// A domain caption's slot in the session list, the text at its bottom (`heading`, components §2).
-        static let heading: CGFloat = 52
         /// A device's slot in the session list, the row at its bottom (`device`).
         static let device: CGFloat = 52
         static let mark: CGFloat = 20
+        /// The least a topic's tree takes where it comes down over a wide window (`topic-tree`).
+        static let topicTree: CGFloat = 360
         /// The domain filter's logo, the square several share, and the one before a name in its menu (`domain`,
         /// `domain-group`, `domain-item`).
         static let domain: CGFloat = 44

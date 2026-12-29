@@ -19,16 +19,24 @@ export interface NewSession {
   readonly model_id?: string | undefined;
   readonly effort?: string | undefined;
   readonly service?: string | null | undefined;
+  /** The topic it is in from the start. Without one it joins its creator's, when an agent's session made it. */
+  readonly topic_id?: string | undefined;
   /** Temporary setup terminal (`agent/install`, `agent/update`, `agent/login`): excluded from lists, archives and pushes. */
   readonly purpose?: "agent_setup" | undefined;
+}
+
+/** The topic a session is in. Its row stays as it is until the transaction ends, so a session joining by it joins one that is there. */
+export async function topicOfSession(tx: SqlRunner, session: string): Promise<string | undefined> {
+  const row = first((await tx.query("select topic_id from sessions where id = $1 for share", [session])).rows);
+  return row && (textOrNull(row, "topic_id") ?? undefined);
 }
 
 /** Inserts the row; a second insert of the same session (a retry that got the same answer) changes nothing. */
 export async function insertSession(tx: SqlRunner, s: NewSession, now: Date): Promise<boolean> {
   const at = now.toISOString();
   const result = await tx.query(
-    `insert into sessions (id, node_device_id, created_by, request_id, workspace_id, worktree_id, subdir, purpose, service_id, opened_at, created_at, updated_at, name, model_id, model_effort)
-     values ($1, $2, $3::text::jsonb, $4, $5, $6, $7, $8, $9, $10, $10, $10, $11, $12, $13)
+    `insert into sessions (id, node_device_id, created_by, request_id, workspace_id, worktree_id, subdir, purpose, service_id, opened_at, created_at, updated_at, name, model_id, model_effort, topic_id)
+     values ($1, $2, $3::text::jsonb, $4, $5, $6, $7, $8, $9, $10, $10, $10, $11, $12, $13, $14)
      on conflict (id) do nothing`,
     [
       s.id,
@@ -44,6 +52,7 @@ export async function insertSession(tx: SqlRunner, s: NewSession, now: Date): Pr
       s.name ?? null,
       s.model_id ?? null,
       s.effort ?? null,
+      s.topic_id ?? (s.created_by.kind === "agent" ? await topicOfSession(tx, s.created_by.session) : undefined) ?? null,
     ],
   );
   return result.count === 1;

@@ -1,0 +1,96 @@
+{
+  "topics": [
+    { "id": "t-export", "domain": "studio", "name": "账单导出", "main": "m01", "version": 1 },
+    { "id": "t-plugins", "domain": "studio", "name": "插件系统", "main": "m02", "version": 1 },
+    { "id": "t-lists", "domain": "lab", "name": "长列表性能", "main": "s08", "version": 1 },
+    { "id": "t-deps", "domain": "studio", "name": "依赖升级", "main": "a01", "version": 1 }
+  ],
+  "inside": {
+    "m01": { "topic": "t-export" },
+    "m02": { "topic": "t-plugins" },
+    "s01": { "topic": "t-export", "by": "m01" },
+    "s04": { "topic": "t-export", "by": "m01" },
+    "s05": { "topic": "t-export", "by": "s04" },
+    "s07": { "topic": "t-plugins", "by": "m02" },
+    "s06": { "topic": "t-plugins", "by": "m02" },
+    "s08": { "topic": "t-lists" },
+    "s10": { "topic": "t-lists", "by": "s08" },
+    "s11": { "topic": "t-lists", "by": "s10" },
+    "a01": { "topic": "t-deps" },
+    "a04": { "topic": "t-deps", "by": "a01" },
+    "s15": { "by": "s03" },
+    "s14": { "by": "s12" }
+  },
+  "sessions": [
+    {
+      "id": "m01",
+      "machine": "mini",
+      "repo": "harbor",
+      "branch": "main",
+      "agent": "claude",
+      "title": "账单导出：拆任务和验收",
+      "opened_at": "2026-12-05T09:40:00Z",
+      "phase": "running",
+      "since": "2026-12-05T10:22:00Z",
+      "seen_at": "2026-12-05T10:22:00Z"
+    },
+    {
+      "id": "m02",
+      "machine": "mbp",
+      "repo": "lantern",
+      "branch": "main",
+      "agent": "claude",
+      "title": "插件系统：定接口，分头实现",
+      "opened_at": "2026-12-05T09:58:00Z",
+      "phase": "stopped",
+      "since": "2026-12-05T10:14:00Z",
+      "seen_at": "2026-12-05T10:15:00Z"
+    },
+    {
+      "id": "r01",
+      "machine": "mbp",
+      "repo": "harbor",
+      "branch": "main",
+      "agent": "codex",
+      "title": "评审导出分页",
+      "opened_at": "2026-12-05T10:08:00Z",
+      "phase": "running",
+      "since": "2026-12-05T10:25:00Z",
+      "seen_at": "2026-12-05T10:25:00Z",
+      "topic": "t-export",
+      "by": "s04"
+    }
+  ],
+  "archived": [
+    {
+      "id": "c01",
+      "machine": "mini",
+      "repo": "harbor",
+      "branch": "main",
+      "agent": "claude",
+      "title": "账单导出：第一轮",
+      "opened_at": "2026-12-04T09:00:00Z",
+      "phase": "stopped",
+      "since": "2026-12-05T09:39:00Z",
+      "seen_at": "2026-12-05T09:39:00Z",
+      "closed_at": "2026-12-05T09:40:00Z",
+      "topic": "t-export",
+      "replaced_by": "m01"
+    },
+    {
+      "id": "c02",
+      "machine": "mini",
+      "repo": "harbor",
+      "branch": "feat/export-csv",
+      "agent": "codex",
+      "title": "调研导出格式",
+      "opened_at": "2026-12-05T09:41:00Z",
+      "phase": "stopped",
+      "since": "2026-12-05T09:52:00Z",
+      "seen_at": "2026-12-05T09:53:00Z",
+      "closed_at": "2026-12-05T09:53:00Z",
+      "topic": "t-export",
+      "by": "m01"
+    }
+  ]
+}

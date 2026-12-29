@@ -1,11 +1,9 @@
 import { CircleAlert } from "lucide-react";
 import { type ClipboardEvent, createRef, type DragEvent, type KeyboardEvent, type ReactNode, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
-import { useStore as useZustand } from "zustand";
-import { createStore } from "zustand/vanilla";
 import { runDetached } from "../../../shared/detached";
-import { EMPTY_FEED, type FeedState } from "../data/feed";
-import { feed } from "../data/live";
-import { scoped, unscoped } from "../data/view";
+import { feeds } from "../data/live";
+import { useFeedOf } from "../data/page";
+import { unscoped } from "../data/view";
 import { useT } from "../i18n";
 import { bridge } from "../platform/electron";
 import { forModel } from "../shared";
@@ -20,16 +18,14 @@ import { stageFiles } from "./draft-uploads";
 import { attached, draftSelections, drafts, MAX_FILES, type Picked, selectOnMount, setAttachments, watchAttachments } from "./drafts";
 import { useStripHeight } from "./useStripHeight";
 
-const NO_FEED = createStore<FeedState>()(() => EMPTY_FEED);
-
 /** What a box takes as attachments: the size limit, max count; `faded` when the agent takes none. Null: no ＋. */
 type Attach = { limit: number; maxFiles?: number; allowFiles?: boolean; faded?: boolean; asFiles?: boolean } | null;
 
 function useCommands(draftKey: string, plain: boolean) {
   const lang = useStore((s) => s.lang);
-  // Subscribe to the active hub session's command list so slash commands appear as soon as the snapshot arrives.
-  const hubCommands = useZustand(feed?.store ?? NO_FEED, (s) => (s.open && scoped(s.open.hubId, s.open.id) === draftKey ? s.snapshot?.session.commands : undefined));
-  return plain ? [] : feed ? (hubCommands ?? []).map((c) => ({ name: `/${c.name}`, desc: c.description ?? "", interactive: c.interactive })) : commandsOf(lang);
+  // Subscribe to the hub session's command list so slash commands appear as soon as the snapshot arrives.
+  const hubCommands = useFeedOf(draftKey, (s) => s.snapshot?.session.commands);
+  return plain ? [] : feeds ? (hubCommands ?? []).map((c) => ({ name: `/${c.name}`, desc: c.description ?? "", interactive: c.interactive })) : commandsOf(lang);
 }
 
 interface BoxProps {

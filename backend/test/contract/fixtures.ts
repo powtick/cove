@@ -59,6 +59,8 @@ export const ids = {
   pluginEvent: id(64),
   secondPluginEvent: id(65),
   pluginLogin: id(66),
+  topic: id(67),
+  secondTopic: id(68),
   missing: id(99),
 } as const;
 

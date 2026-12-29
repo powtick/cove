@@ -128,14 +128,16 @@ export function setTree(id: string, change: Partial<RemoteTree>) {
 
 /** The choices of what the panels show, a link's while it is looked up too: a late answer to an older one changes nothing. */
 export class Choices {
-  #latest = 0;
+  /** By session: a choice made in one leaves another's alone. */
+  readonly #latest = new Map<string, number>();
 
   /** The newest choice. It holds until the next one, or until the file open now changes. */
   make(id: string, platform: string | undefined) {
-    const request = ++this.#latest;
+    const request = (this.#latest.get(id) ?? 0) + 1;
+    this.#latest.set(id, request);
     const prev = panelOf(id)?.file;
     if (panelOf(id)?.reading != null) setPanel(id, { reading: null });
-    const latest = () => request === this.#latest;
+    const latest = () => request === this.#latest.get(id);
     const current = () => {
       const f = panelOf(id)?.file;
       const sameFile = prev?.path === undefined || f?.path === undefined ? prev?.path === f?.path : samePathFor(platform, prev.path, f.path);

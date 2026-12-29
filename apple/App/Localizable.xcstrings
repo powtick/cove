@@ -1695,6 +1695,282 @@
         }
       }
     },
+    "All Repositories": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "所有仓库"
+          }
+        }
+      }
+    },
+    "Repository": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仓库"
+          }
+        }
+      }
+    },
+    "sessions.others %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld more"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "另外 %lld 个"
+          }
+        }
+      }
+    },
+    "Sessions in Topics": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "话题里的会话"
+          }
+        }
+      }
+    },
+    "Sent out %lld": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "派出去 %lld 个"
+          }
+        }
+      }
+    },
+    "Topics": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "话题"
+          }
+        }
+      }
+    },
+    "New Topic": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新话题"
+          }
+        }
+      }
+    },
+    "Ended": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已结束"
+          }
+        }
+      }
+    },
+    "No topics yet": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还没有话题"
+          }
+        }
+      }
+    },
+    "Make a Topic": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设为话题"
+          }
+        }
+      }
+    },
+    "Topic name": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "话题名"
+          }
+        }
+      }
+    },
+    "Main session": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主会话"
+          }
+        }
+      }
+    },
+    "New": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新建"
+          }
+        }
+      }
+    },
+    "Existing": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已有会话"
+          }
+        }
+      }
+    },
+    "With %lld it sent out": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "连同派出去的 %lld 个"
+          }
+        }
+      }
+    },
+    "Replace Main Session": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "换主会话"
+          }
+        }
+      }
+    },
+    "Dissolve Topic": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "解散话题"
+          }
+        }
+      }
+    },
+    "Dissolve topic “%@”?": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "解散话题「%@」？"
+          }
+        }
+      }
+    },
+    "%lld sessions are still open. Close them too?": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 个会话还开着，要一起关闭吗？"
+          }
+        }
+      }
+    },
+    "%lld sessions are still open. Close them too? %lld of them are on a device out of reach and close once it is back": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld 个会话还开着，要一起关闭吗？其中 %2$lld 个的设备无法连接，恢复连接后关闭"
+          }
+        }
+      }
+    },
+    "All its sessions are closed and stay in the archive": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "里面的会话都已关闭，仍在归档里"
+          }
+        }
+      }
+    },
+    "Dissolve Only": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只解散"
+          }
+        }
+      }
+    },
+    "Dissolve and Close Sessions": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "解散并关闭会话"
+          }
+        }
+      }
+    },
+    "Sessions in the topic": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "话题里的会话"
+          }
+        }
+      }
+    },
+    "Take over from the session “%1$@” (%2$@). First see how far it and the sessions it sent out have come.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接替会话「%1$@」（%2$@），先看它和它派出去的会话做到哪了。"
+          }
+        }
+      }
+    },
+    "The main session was replaced on another device": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主会话已在另一台设备上换过"
+          }
+        }
+      }
+    },
+    "The main session was replaced on another device. The session just opened stays in the topic": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主会话已在另一台设备上换过，刚开的会话留在话题里"
+          }
+        }
+      }
+    },
     "%lld more": {
       "localizations": {
         "zh-Hans": {

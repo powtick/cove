@@ -21,7 +21,8 @@
               "tasks",
               "task_runs",
               "plugins",
-              "plugin_events"
+              "plugin_events",
+              "session_topics"
             ]
           },
           "key": {

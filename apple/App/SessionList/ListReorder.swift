@@ -24,6 +24,13 @@ final class ListReorder {
         var slot: Int
     }
 
+    /// A row that moved: the order it makes, and where it is now among the siblings shown.
+    struct Move {
+        let layout: NavigationLayout
+        let slot: Int
+        let count: Int
+    }
+
     /// The coordinate space rows report their frames in: the list's own.
     nonisolated static let space = "home-list"
     /// How close to the list's top or bottom edge the finger scrolls it: one touch target.
@@ -46,7 +53,7 @@ final class ListReorder {
     func begin(_ row: NavigationRow, rows: [NavigationRow], nav: SessionNavigation, layout: NavigationLayout)
         -> Bool
     {
-        guard lift == nil, let place = row.place(in: nav, layout: layout),
+        guard lift == nil, let place = row.place(in: nav, layout: layout, rows: rows),
             let from = place.visible.firstIndex(of: place.id)
         else { return false }
         let spans = place.visible.map { id in
@@ -89,8 +96,8 @@ final class ListReorder {
         withAnimation(reduced ? nil : .easeOut(duration: CoveTheme.Motion.fast)) { shifts = next }
     }
 
-    /// The finger lifted (`commit`) or the touch was cancelled: the layout with the move, or nil when nothing moves.
-    func end(commit: Bool, layout: NavigationLayout, reduced: Bool) -> NavigationLayout? {
+    /// The finger lifted (`commit`) or the touch was cancelled: the move, or nil when nothing moves.
+    func end(commit: Bool, layout: NavigationLayout, reduced: Bool) -> Move? {
         guard let current = lift else { return nil }
         let moved = commit ? layout.moving(current.place, to: current.slot) : nil
         // motion: Reordering the session list (iPhone, iPad)
@@ -99,16 +106,19 @@ final class ListReorder {
             shifts = [:]
             finger = nil
         }
-        return moved
+        return moved.map { Move(layout: $0, slot: current.slot, count: current.spans.count) }
     }
 
     /// A row's VoiceOver Move Up / Move Down: one slot, said aloud.
     static func step(
-        _ row: NavigationRow, by delta: Int, nav: SessionNavigation, layout: NavigationLayout
-    ) -> NavigationLayout? {
-        guard let place = row.place(in: nav, layout: layout), let from = place.visible.firstIndex(of: place.id)
+        _ row: NavigationRow, by delta: Int, in rows: [NavigationRow], nav: SessionNavigation, layout: NavigationLayout
+    ) -> Move? {
+        guard let place = row.place(in: nav, layout: layout, rows: rows),
+            let from = place.visible.firstIndex(of: place.id)
         else { return nil }
-        return layout.moving(place, to: from + delta)
+        return layout.moving(place, to: from + delta).map {
+            Move(layout: $0, slot: from + delta, count: place.visible.count)
+        }
     }
 
     private func block(_ ids: [String]) -> ListSlots.Block? {

@@ -16,4 +16,5 @@ export * from "./provider.js";
 export * from "./session.js";
 export * from "./switch-reason.js";
 export * from "./task.js";
+export * from "./topic.js";
 export * from "./worktree.js";

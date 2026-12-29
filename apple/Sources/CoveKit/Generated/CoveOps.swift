@@ -207,6 +207,20 @@ public enum CoveOps {
     public static let taskPreview = CoveMethod<TaskPreviewParams, TaskPreviewResult>(name: "_cove/task/preview")
     /// Clears the task's unseen-failure mark.
     public static let taskMarkSeen = CoveMethod<TaskMarkSeenParams, TaskCreateResult>(name: "_cove/task/mark_seen")
+    /// The domain's topics, the oldest first.
+    public static let topicList = CoveMethod<TopicListParams, TopicListResult>(name: "_cove/topic/list")
+    /// One topic with all its sessions, closed ones included: each followed by the ones it sent out, the main session first.
+    public static let topicGet = CoveMethod<TopicGetParams, TopicGetResult>(name: "_cove/topic/get")
+    /// Opens a session as `session/create` does and makes a topic of it. Without a session there is no topic.
+    public static let topicStart = CoveMethod<TopicStartParams, TopicStartResult>(name: "_cove/topic/start")
+    /// Makes a topic of a session, open or closed, together with every session it sent out before and those it took over from. One that already is in a topic answers `conflict` with that topic; what it sent out into other topics stays there.
+    public static let topicCreate = CoveMethod<TopicCreateParams, TopicCreateResult>(name: "_cove/topic/create")
+    /// Opens a session as `session/create` does and puts it in the place of the main one, which is closed and stays in the topic. When `replaces` is not the main session any more nothing is opened: `conflict` with the topic as it is. When another device was faster while it opened, the same, and the new session stays in the topic as an ordinary one.
+    public static let topicReplace = CoveMethod<TopicReplaceParams, TopicStartResult>(name: "_cove/topic/replace")
+    /// Renames a topic.
+    public static let topicRename = CoveMethod<TopicRenameParams, TopicCreateResult>(name: "_cove/topic/rename")
+    /// Takes a topic away. Its sessions stay as they are, or with `close_sessions` the hub closes them one after the other, the main one first; one on a device out of reach is closed once it is back.
+    public static let topicDissolve = CoveMethod<TopicDissolveParams, Empty>(name: "_cove/topic/dissolve")
     /// The domain's plugins.
     public static let pluginList = CoveMethod<PluginListParams, PluginListResult>(name: "_cove/plugin/list")
     /// One plugin, its manifest and its settings.
@@ -336,6 +350,7 @@ extension CoveErrorName {
     public static let worktreeCreatedSessionFailed = CoveErrorName(rawValue: "worktree_created_session_failed", code: -32009, retryable: true)
     public static let locationRequired = CoveErrorName(rawValue: "location_required", code: -32004, retryable: false)
     public static let archived = CoveErrorName(rawValue: "archived", code: -32004, retryable: false)
+    public static let sessionReplaced = CoveErrorName(rawValue: "session_replaced", code: -32004, retryable: false)
     public static let branchExists = CoveErrorName(rawValue: "branch_exists", code: -32004, retryable: false)
     public static let branchCheckedOut = CoveErrorName(rawValue: "branch_checked_out", code: -32004, retryable: false)
     public static let isMainWorktree = CoveErrorName(rawValue: "is_main_worktree", code: -32004, retryable: false)

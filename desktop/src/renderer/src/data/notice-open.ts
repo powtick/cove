@@ -1,5 +1,5 @@
 // A system notification clicked in the App (design/components.md §13; main/notices.ts shows them): its
-// session opens, in its own domain, as soon as the window knows it (screens.ts). One about a card that has been
+// session opens, on its topic when it is in one, in its own domain, as soon as the window knows it (screens.ts). One about a card that has been
 // settled since goes on to that card's receipt (SessionPage); one still waiting is in the bottom area anyway.
 
 import { create } from "zustand";
@@ -16,7 +16,7 @@ export const useNoticeCard = create<{ readonly panel: { session: string; root: s
 export function openNotice(target: NoticeTarget): void {
   const session = scoped(target.hub_id, target.session);
   useNoticeCard.setState({ panel: { session, root: target.root_agent }, card: target.interaction === undefined ? null : { session, interaction: target.interaction } });
-  useOpsState.getState().expectOpen(session);
+  useOpsState.getState().expectCalled(session);
 }
 
 /** Consume once the matching subscription is here. A missing or stale id opens only the conversation. */

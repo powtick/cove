@@ -205,6 +205,7 @@ export class Gateway {
     if (effects?.remove_nodes !== undefined) await this.#retireNodes(effects.remove_nodes);
     await this.publisher.effects(effects);
     if (effects?.automations) await this.deps.schedules?.drainAll();
+    if (effects?.jobs) this.deps.wakeJobs?.();
     if (effects?.upgrade_hub) this.#upgrading = upgradeHubForRound(this.deps, effects.upgrade_hub, (then) => this.applyEffects(then));
     if (effects?.restart_hub) this.deps.restartHub?.();
   }

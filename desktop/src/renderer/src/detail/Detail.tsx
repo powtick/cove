@@ -1,15 +1,17 @@
 import { ArchiveRestore, CalendarClock, ChevronDown, ChevronLeft, Copy, Ellipsis, Folder, MessageSquare, PencilLine, SquarePen, SquareTerminal, X } from "lucide-react";
-import { useRef } from "react";
+import { type ReactNode, useRef } from "react";
 import { togglePanel, useFiles } from "../files/store";
 import { useT } from "../i18n";
 import { AgentMark } from "../marks/AgentMark";
 import { LightsSpacer } from "../nav/lights";
 import { currentPlatform } from "../platform";
+import { docksIn, sidebarOf } from "../room";
 import { attentionOf, connectionOf, hasChat, type Session, type Snapshot, sessionTitle } from "../shared";
 import { shortcutLabel } from "../shortcuts";
-import { canDock } from "../state";
+import { type Face, type Pane, readerOf } from "../state";
 import { useStore } from "../store";
 import { openTask, useTasks } from "../tasks/store";
+import { TopicItems } from "../topics/TopicItems";
 import { DropMenu, MenuItem, MenuSeparator } from "../ui/ContextMenu";
 import { Icon } from "../ui/Icon";
 import { IconButton } from "../ui/IconButton";
@@ -37,41 +39,58 @@ function findSession(snap: Snapshot, id: string): Found | null {
   return archived ? { session: archived, live: false } : null;
 }
 
-/**
- * The right side: a title bar, then a session (chat or terminal face, the bottom area under the
- * chat) or, when there is no session to show, the new-session page (components §11, §12).
- */
+/** The sessions page: a session, or with none to show the new-session page (components §11, §12). */
 export function Detail() {
   const detail = useStore((s) => s.detail);
-  const snap = useStore((s) => s.snap);
-  const found = detail.kind === "session" ? findSession(snap, detail.id) : null;
-  // Below the wide width the reader and the file panel take the whole page, their own bar included: one ‹ at the top left.
-  const readerOver = useStore((s) => !canDock(s) && found !== null && s.reader?.id === found.session.id && (detail.kind !== "session" || detail.face === "chat"));
-  const wide = useStore(canDock);
-  const filesOpen = useFiles((s) => found?.live && s.panels[found.session.id]?.open === true);
-  const filesOver = filesOpen && !wide;
-  const face = detail.kind === "session" && found?.live ? (hasChat(found.session.agent) ? detail.face : "terminal") : "chat";
-  // An enlarged panel covers this bar as well; it stays where it is, so nothing under it moves.
-  const enlarged = useEnlarged(found, face);
+  const found = useFound(detail.kind === "session" ? detail.id : undefined);
+  if (detail.kind === "session" && found) return <SessionPane found={found} pane={detail} />;
   return (
-    <main className="flex h-full min-w-0 flex-1 flex-col bg-win">
-      {!readerOver && !filesOver && <TitleBar found={found} covered={enlarged} />}
-      {found && detail.kind === "session" ? (
-        closedTerminal(found) ? (
-          <div className="conversation-column mt-auto pb-3">
-            <ClosedBar session={found.session} />
-          </div>
-        ) : (
-          <SessionPage key={found.session.id} found={found} face={face} />
-        )
-      ) : (
-        <NewSessionPage key={detail.kind === "new" ? detail.seq : 0} from={detail.kind === "new" ? detail.from : null} />
-      )}
+    <main data-pane="" className={PANE}>
+      <TitleBar />
+      <NewSessionPage key={detail.kind === "new" ? detail.seq : 0} from={detail.kind === "new" ? detail.from : null} />
     </main>
   );
 }
 
-function TitleBar({ found, covered }: { found: Found | null; covered: boolean }) {
+const PANE = "flex h-full min-w-0 flex-1 flex-col bg-win";
+
+/** A session the list or the archive has; null for any other. */
+export function useFound(id: string | undefined): Found | null {
+  const snap = useStore((s) => s.snap);
+  return id === undefined ? null : findSession(snap, id);
+}
+
+/**
+ * A session in its place in the window: a title bar, then the chat or terminal face, the bottom area under the chat.
+ * `end`: more at the end of the bar. `aside`: next to another session, so the window's controls do not run into its
+ * bar. Whichever of two the pointer or the focus goes to, the keyboard works on.
+ */
+export function SessionPane({ found, pane, end, aside = false }: { found: Found; pane: Pane; end?: ReactNode; aside?: boolean }) {
+  const { id } = found.session;
+  // Without the width for both, the reader and the file panel take the whole page, their own bar included: one ‹ at the top left.
+  const wide = useStore(docksIn);
+  const readerOver = useStore((s) => !wide && readerOf(s, id) !== null && pane.face === "chat");
+  const filesOver = useFiles((s) => found.live && !wide && s.panels[id]?.open === true);
+  const face = found.live ? (hasChat(found.session.agent) ? pane.face : "terminal") : "chat";
+  // An enlarged panel covers this bar as well; it stays where it is, so nothing under it moves.
+  const enlarged = useEnlarged(found, face);
+  const focusPane = useStore((s) => s.focusPane);
+  const Place = aside ? "section" : "main";
+  return (
+    <Place data-pane={id} className={PANE} onPointerDownCapture={() => focusPane(aside)} onFocusCapture={() => focusPane(aside)}>
+      {!readerOver && !filesOver && <TitleBar found={found} face={face} covered={enlarged} aside={aside} end={end} />}
+      {closedTerminal(found) ? (
+        <div className="conversation-column mt-auto pb-3">
+          <ClosedBar session={found.session} />
+        </div>
+      ) : (
+        <SessionPage key={id} found={found} face={face} />
+      )}
+    </Place>
+  );
+}
+
+export function TitleBar({ found = null, face = "chat", covered = false, aside = false, end }: { found?: Found | null; face?: Face; covered?: boolean; aside?: boolean; end?: ReactNode }) {
   const t = useT();
   const tier = useStore((s) => s.tier);
   const back = useStore((s) => s.back);
@@ -79,12 +98,13 @@ function TitleBar({ found, covered }: { found: Found | null; covered: boolean })
   return (
     <header className={`title-bar relative z-10 flex h-bar shrink-0 items-center gap-1 px-2 ${covered ? "invisible" : "drag"}`} inert={covered}>
       {/* With the sidebar folded the window controls and the fold button run into this bar: start after them. */}
-      <LightsSpacer />
-      {tier === "narrow" && <IconButton icon={ChevronLeft} label={t("detail.back")} onClick={back} />}
+      {!aside && <LightsSpacer />}
+      {tier === "narrow" && !aside && <IconButton icon={ChevronLeft} label={t("detail.back")} onClick={back} />}
       {found ? <SessionTitle found={found} /> : <span className="flex-1" />}
-      {faces && <FaceSwitch />}
+      {faces && <FaceSwitch session={found.session.id} face={face} />}
       {found?.live && <FilesButton session={found.session} />}
       {found && !closedTerminal(found) && <MoreMenu found={found} />}
+      {end}
     </header>
   );
 }
@@ -101,7 +121,7 @@ function SessionTitle({ found }: { found: Found }) {
   const title = <span className="min-w-0 truncate">{sessionTitle(session, t)}</span>;
   const machine = snap.machines.find((m) => m.id === session.machine)?.name ?? session.machine;
   const conn = connectionOf(snap, session.machine);
-  const afterClose = useRef<(() => void) | null>(null);
+  const menu = useAfterClose();
   return (
     <div className="flex min-w-0 flex-1 items-center gap-1">
       <AgentMark agent={session.agent} attention={live && conn === "online" ? attentionOf(session) : "idle"} />
@@ -111,7 +131,7 @@ function SessionTitle({ found }: { found: Found }) {
         ) : (
           <DropMenu
             label={t("detail.sessionMenu")}
-            finalFocus={() => (afterClose.current ? false : undefined)}
+            finalFocus={menu.finalFocus}
             className="-mx-tight flex max-w-full items-center gap-tight rounded-item px-tight text-base font-semibold text-text hover:bg-fill"
             trigger={
               <>
@@ -119,12 +139,8 @@ function SessionTitle({ found }: { found: Found }) {
                 <Icon icon={ChevronDown} className="size-icon-sm text-text3" />
               </>
             }
-            onClosed={() => {
-              const next = afterClose.current;
-              afterClose.current = null;
-              next?.();
-            }}
-            menu={<SessionMenu found={found} later={(fn) => (afterClose.current = fn)} />}
+            onClosed={menu.closed}
+            menu={<SessionMenu found={found} later={menu.later} />}
           />
         )}
         <div className="flex max-w-full min-w-0 items-center gap-tight text-caption text-text2" data-subline="">
@@ -155,29 +171,43 @@ function FilesButton({ session }: { session: Session }) {
 /** ⋯ at the end of the bar: the same session menu as the title, for whoever looks right first. */
 function MoreMenu({ found }: { found: Found }) {
   const t = useT();
-  const afterClose = useRef<(() => void) | null>(null);
+  const menu = useAfterClose();
   return (
     <DropMenu
       label={t("detail.more")}
-      finalFocus={() => (afterClose.current ? false : undefined)}
+      finalFocus={menu.finalFocus}
       align="end"
       className="flex size-hit shrink-0 items-center justify-center rounded-item text-text2 hover:bg-fill hover:text-text"
       trigger={<Icon icon={Ellipsis} />}
-      onClosed={() => {
-        const next = afterClose.current;
-        afterClose.current = null;
-        next?.();
-      }}
-      menu={<SessionMenu found={found} later={(fn) => (afterClose.current = fn)} />}
+      onClosed={menu.closed}
+      menu={<SessionMenu found={found} later={menu.later} />}
     />
   );
 }
 
-/** The session menu (title, and the same choices as the row's context menu). */
-function SessionMenu({ found, later }: { found: Found; later: (fn: () => void) => void }) {
+/** What a menu's item starts once the menu has closed: a field or a dialog that takes the focus, which the menu then leaves alone. */
+function useAfterClose() {
+  const next = useRef<(() => void) | null>(null);
+  return {
+    later: (run: () => void) => {
+      next.current = run;
+    },
+    finalFocus: () => (next.current ? false : undefined),
+    // The menu asks where its focus goes only after it says it has closed.
+    closed: () =>
+      setTimeout(() => {
+        const run = next.current;
+        next.current = null;
+        run?.();
+      }, 0),
+  };
+}
+
+/** The session menu (title, and the same choices as the row's context menu). `later`: once the menu has closed. */
+export function SessionMenu({ found, later }: { found: Found; later: (fn: () => void) => void }) {
   const t = useT();
   const s = useStore.getState();
-  const listShows = useStore((st) => st.sidebar === "docked");
+  const listShows = useStore((st) => sidebarOf(st) === "docked");
   const { session } = found;
   const closing = useStore((st) => !!st.closing[session.id]);
   const taskName = useTasks((st) => (session.task ? st.tasks.find((x) => x.id === session.task)?.name : undefined));
@@ -199,6 +229,7 @@ function SessionMenu({ found, later }: { found: Found; later: (fn: () => void) =
           {t("menu.rename")}
         </MenuItem>
       )}
+      <TopicItems session={session} later={later} />
       {session.task && taskName && (
         <MenuItem icon={CalendarClock} onClick={() => openTask(session.task ?? "")}>
           {t("tasks.fromTask", { name: taskName })}
@@ -219,10 +250,10 @@ function SessionMenu({ found, later }: { found: Found; later: (fn: () => void) =
  * Chat / terminal: two icons in one pill; the tooltips carry the names and shortcuts. One column: one
  * button showing the other face, to leave the title its room.
  */
-function FaceSwitch() {
+function FaceSwitch({ session, face }: { session: string; face: Face }) {
   const t = useT();
-  const face = useStore((s) => (s.detail.kind === "session" ? s.detail.face : "chat"));
-  const setFace = useStore((s) => s.setFace);
+  const turn = useStore((s) => s.setFace);
+  const setFace = (to: Face) => turn(session, to);
   const narrow = useStore((s) => s.tier === "narrow");
   if (narrow)
     return face === "chat" ? (

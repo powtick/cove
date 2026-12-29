@@ -20,6 +20,7 @@ import {
   type Plugin,
   type Provider,
   type Resources,
+  type SessionTopic,
   SHARED_CONSTANTS,
   type Topic,
   UnwatchParamsSchema,
@@ -68,9 +69,14 @@ export type ChangedParams =
   | { readonly topic: "services"; readonly cursor: Cursor; readonly upserts?: readonly Provider[]; readonly removes?: readonly string[] }
   | { readonly topic: "plugins"; readonly cursor: Cursor; readonly upserts?: readonly Plugin[]; readonly removes?: readonly string[] }
   | { readonly topic: "tasks"; readonly cursor: Cursor; readonly upserts?: readonly CoveTask[]; readonly removes?: readonly string[] }
+  | { readonly topic: "session_topics"; readonly cursor: Cursor; readonly upserts?: readonly SessionTopic[]; readonly removes?: readonly string[] }
   | { readonly topic: "domain"; readonly cursor: Cursor; readonly value: Domain }
   | { readonly topic: "device_resources"; readonly cursor: Cursor; readonly value: Readonly<Record<string, Resources>> }
-  | { readonly topic: Exclude<Topic, "sessions" | "devices" | "worktrees" | "services" | "tasks" | "plugins" | "domain" | "device_resources">; readonly cursor: Cursor; readonly key?: string };
+  | {
+      readonly topic: Exclude<Topic, "sessions" | "devices" | "worktrees" | "services" | "tasks" | "plugins" | "session_topics" | "domain" | "device_resources">;
+      readonly cursor: Cursor;
+      readonly key?: string;
+    };
 export type WatchEntry = { topic: Topic; key?: string | undefined; after?: Cursor | undefined; live?: boolean | undefined };
 export type Watched = z.output<typeof WatchResultSchema>["subscriptions"][number];
 

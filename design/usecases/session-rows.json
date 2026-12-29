@@ -1,0 +1,611 @@
+{
+  "version": 1,
+  "topic": "session-rows",
+  "description": "The rows of the session list: which sessions a repository lists, sessions under the one that sent them out, the ones in topics, and the list narrowed to one repository. One device `mac` in domain `home`, and `box`; every repository's primary checkout is on `main`. An expected row is its key; indented two spaces for each sender it is under; the number under it or left out in parentheses; `⌄` unfolded; `!id` the session its mark at the end is about.",
+  "cases": [
+    {
+      "id": "recent-and-going-on",
+      "description": "A repository lists the five opened last and whatever is going on, in the list's own order; the rest are one row that says how many, green when one of them has something new.",
+      "input": {
+        "sessions": [
+          {
+            "id": "s1",
+            "device": "mac",
+            "repo": "harbor",
+            "branch": "main",
+            "opened_at": "2026-12-07T01:00:00.000Z",
+            "attention": "working"
+          },
+          {
+            "id": "s2",
+            "device": "mac",
+            "repo": "harbor",
+            "branch": "main",
+            "opened_at": "2026-12-07T02:00:00.000Z",
+            "attention": "done"
+          },
+          {
+            "id": "s3",
+            "device": "mac",
+            "repo": "harbor",
+            "branch": "main",
+            "opened_at": "2026-12-07T03:00:00.000Z",
+            "attention": "idle"
+          },
+          {
+            "id": "s4",
+            "device": "mac",
+            "repo": "harbor",
+            "branch": "main",
+            "opened_at": "2026-12-07T04:00:00.000Z",
+            "attention": "idle"
+          },
+          {
+            "id": "s5",
+            "device": "mac",
+            "repo": "harbor",
+            "branch": "main",
+            "opened_at": "2026-12-07T05:00:00.000Z",
+            "attention": "idle"
+          },
+          {
+            "id": "s6",
+            "device": "mac",
+            "repo": "harbor",
+            "branch": "main",
+            "opened_at": "2026-12-07T06:00:00.000Z",
+            "attention": "idle"
+          },
+          {
+            "id": "s7",
+            "device": "mac",
+            "repo": "harbor",
+            "branch": "main",
+            "opened_at": "2026-12-07T07:00:00.000Z",
+            "attention": "idle"
+          },
+          {
+            "id": "s8",
+            "device": "mac",
+            "repo": "harbor",
+            "branch": "main",
+            "opened_at": "2026-12-07T08:00:00.000Z",
+            "attention": "idle"
+          }
+        ],
+        "open": "s8"
+      },
+      "expected": ["n:mac", "g:mac/harbor", "s:s1", "s:s4", "s:s5", "s:s6", "s:s7", "s:s8", "more:mac/harbor (2) !s2"]
+    },
+    {
+      "id": "open-one-stays",
+      "description": "The session on screen is listed however old it is. A single one left over is simply listed.",
+      "input": {
+        "sessions": [
+          {
+            "id": "s1",
+            "device": "mac",
+            "repo": "harbor",
+            "branch": "main",
+            "opened_at": "2026-12-07T01:00:00.000Z",
+            "attention": "idle"
+          },
+          {
+            "id": "s2",
+            "device": "mac",
+            "repo": "harbor",
+            "branch": "main",
+            "opened_at": "2026-12-07T02:00:00.000Z",
+            "attention": "idle"
+          },
+          {
+            "id": "s3",
+            "device": "mac",
+            "repo": "harbor",
+            "branch": "main",
+            "opened_at": "2026-12-07T03:00:00.000Z",
+            "attention": "idle"
+          },
+          {
+            "id": "s4",
+            "device": "mac",
+            "repo": "harbor",
+            "branch": "main",
+            "opened_at": "2026-12-07T04:00:00.000Z",
+            "attention": "idle"
+          },
+          {
+            "id": "s5",
+            "device": "mac",
+            "repo": "harbor",
+            "branch": "main",
+            "opened_at": "2026-12-07T05:00:00.000Z",
+            "attention": "idle"
+          },
+          {
+            "id": "s6",
+            "device": "mac",
+            "repo": "harbor",
+            "branch": "main",
+            "opened_at": "2026-12-07T06:00:00.000Z",
+            "attention": "idle"
+          },
+          {
+            "id": "s7",
+            "device": "mac",
+            "repo": "harbor",
+            "branch": "main",
+            "opened_at": "2026-12-07T07:00:00.000Z",
+            "attention": "idle"
+          }
+        ],
+        "open": "s1"
+      },
+      "expected": ["n:mac", "g:mac/harbor", "s:s1", "s:s2", "s:s3", "s:s4", "s:s5", "s:s6", "s:s7"]
+    },
+    {
+      "id": "branches-share-the-five",
+      "description": "The five are the repository's, not each branch's; a worktree none of whose sessions is listed has no row.",
+      "input": {
+        "sessions": [
+          {
+            "id": "old1",
+            "device": "mac",
+            "repo": "harbor",
+            "branch": "feat/old",
+            "opened_at": "2026-12-07T00:10:00.000Z",
+            "attention": "idle"
+          },
+          {
+            "id": "old2",
+            "device": "mac",
+            "repo": "harbor",
+            "branch": "feat/old",
+            "opened_at": "2026-12-07T00:20:00.000Z",
+            "attention": "idle"
+          },
+          {
+            "id": "s1",
+            "device": "mac",
+            "repo": "harbor",
+            "branch": "main",
+            "opened_at": "2026-12-07T01:00:00.000Z",
+            "attention": "idle"
+          },
+          {
+            "id": "s2",
+            "device": "mac",
+            "repo": "harbor",
+            "branch": "main",
+            "opened_at": "2026-12-07T02:00:00.000Z",
+            "attention": "idle"
+          },
+          {
+            "id": "s3",
+            "device": "mac",
+            "repo": "harbor",
+            "branch": "main",
+            "opened_at": "2026-12-07T03:00:00.000Z",
+            "attention": "idle"
+          },
+          {
+            "id": "w1",
+            "device": "mac",
+            "repo": "harbor",
+            "branch": "feat/new",
+            "opened_at": "2026-12-07T05:00:00.000Z",
+            "attention": "idle"
+          },
+          {
+            "id": "w2",
+            "device": "mac",
+            "repo": "harbor",
+            "branch": "feat/new",
+            "opened_at": "2026-12-07T06:00:00.000Z",
+            "attention": "idle"
+          }
+        ],
+        "open": null
+      },
+      "expected": ["n:mac", "g:mac/harbor", "s:s1", "s:s2", "s:s3", "b:mac/harbor/feat/new", "s:w1", "s:w2", "more:mac/harbor (2)"]
+    },
+    {
+      "id": "sent-out-folds-under-its-sender",
+      "description": "A session another one sent out is under that one, folded, wherever it works; the row says how many are under it, all the way down, and which of them waits.",
+      "input": {
+        "sessions": [
+          {
+            "id": "lead",
+            "device": "mac",
+            "repo": "harbor",
+            "branch": "main",
+            "opened_at": "2026-12-07T01:00:00.000Z",
+            "attention": "idle"
+          },
+          {
+            "id": "kid",
+            "device": "mac",
+            "repo": "lantern",
+            "branch": "main",
+            "opened_at": "2026-12-07T02:00:00.000Z",
+            "attention": "idle",
+            "by": "lead"
+          },
+          {
+            "id": "grandkid",
+            "device": "box",
+            "repo": "tide",
+            "branch": "main",
+            "opened_at": "2026-12-07T03:00:00.000Z",
+            "attention": "needs_you",
+            "by": "kid"
+          },
+          {
+            "id": "other",
+            "device": "mac",
+            "repo": "lantern",
+            "branch": "main",
+            "opened_at": "2026-12-07T04:00:00.000Z",
+            "attention": "idle"
+          }
+        ],
+        "open": null
+      },
+      "expected": ["n:mac", "g:mac/harbor", "s:lead (2) !grandkid", "g:mac/lantern", "s:other", "n:box", "g:box/tide"]
+    },
+    {
+      "id": "sent-out-unfolded",
+      "description": "Unfolded it shows the ones it sent out, each with its own under it. The session on screen unfolds what it is under.",
+      "input": {
+        "sessions": [
+          {
+            "id": "lead",
+            "device": "mac",
+            "repo": "harbor",
+            "branch": "main",
+            "opened_at": "2026-12-07T01:00:00.000Z",
+            "attention": "idle"
+          },
+          {
+            "id": "kid",
+            "device": "mac",
+            "repo": "harbor",
+            "branch": "main",
+            "opened_at": "2026-12-07T02:00:00.000Z",
+            "attention": "idle",
+            "by": "lead"
+          },
+          {
+            "id": "grandkid",
+            "device": "mac",
+            "repo": "harbor",
+            "branch": "main",
+            "opened_at": "2026-12-07T03:00:00.000Z",
+            "attention": "idle",
+            "by": "kid"
+          },
+          {
+            "id": "kid2",
+            "device": "mac",
+            "repo": "harbor",
+            "branch": "main",
+            "opened_at": "2026-12-07T04:00:00.000Z",
+            "attention": "idle",
+            "by": "lead"
+          }
+        ],
+        "open": "grandkid"
+      },
+      "expected": ["n:mac", "g:mac/harbor", "s:lead (3) ⌄", "  s:kid (1) ⌄", "    s:grandkid", "  s:kid2"]
+    },
+    {
+      "id": "folded-by-hand",
+      "description": "What the user folded stays folded, also around the session on screen.",
+      "input": {
+        "sessions": [
+          {
+            "id": "lead",
+            "device": "mac",
+            "repo": "harbor",
+            "branch": "main",
+            "opened_at": "2026-12-07T01:00:00.000Z",
+            "attention": "idle"
+          },
+          {
+            "id": "kid",
+            "device": "mac",
+            "repo": "harbor",
+            "branch": "main",
+            "opened_at": "2026-12-07T02:00:00.000Z",
+            "attention": "error",
+            "by": "lead"
+          }
+        ],
+        "open": "kid",
+        "expanded": {
+          "s:lead": false
+        }
+      },
+      "expected": ["n:mac", "g:mac/harbor", "s:lead (1) !kid"]
+    },
+    {
+      "id": "sender-gone",
+      "description": "Its sender closed or gone, a session stands where it works; two that sent each other out both do.",
+      "input": {
+        "sessions": [
+          {
+            "id": "a",
+            "device": "mac",
+            "repo": "harbor",
+            "branch": "main",
+            "opened_at": "2026-12-07T01:00:00.000Z",
+            "attention": "idle",
+            "by": "closed"
+          },
+          {
+            "id": "b",
+            "device": "mac",
+            "repo": "harbor",
+            "branch": "main",
+            "opened_at": "2026-12-07T02:00:00.000Z",
+            "attention": "idle",
+            "by": "c"
+          },
+          {
+            "id": "c",
+            "device": "mac",
+            "repo": "harbor",
+            "branch": "main",
+            "opened_at": "2026-12-07T03:00:00.000Z",
+            "attention": "idle",
+            "by": "b"
+          }
+        ],
+        "open": null
+      },
+      "expected": ["n:mac", "g:mac/harbor", "s:a", "s:b", "s:c"]
+    },
+    {
+      "id": "in-topics-at-the-end",
+      "description": "Sessions in a topic are one row at the end, folded, amber or red when one of them waits or failed, not for something new; their repository doesn't list or count them.",
+      "input": {
+        "sessions": [
+          {
+            "id": "own",
+            "device": "mac",
+            "repo": "harbor",
+            "branch": "main",
+            "opened_at": "2026-12-07T01:00:00.000Z",
+            "attention": "idle"
+          },
+          {
+            "id": "t1",
+            "device": "mac",
+            "repo": "harbor",
+            "branch": "main",
+            "opened_at": "2026-12-07T02:00:00.000Z",
+            "attention": "done",
+            "topic": "t"
+          },
+          {
+            "id": "t2",
+            "device": "mac",
+            "repo": "lantern",
+            "branch": "main",
+            "opened_at": "2026-12-07T03:00:00.000Z",
+            "attention": "idle",
+            "topic": "t",
+            "by": "t1"
+          },
+          {
+            "id": "u1",
+            "device": "mac",
+            "repo": "harbor",
+            "branch": "main",
+            "opened_at": "2026-12-07T04:00:00.000Z",
+            "attention": "error",
+            "topic": "u"
+          }
+        ],
+        "topics": ["u", "t"],
+        "open": "own"
+      },
+      "expected": ["n:mac", "g:mac/harbor", "s:own", "g:mac/lantern", "topics (3) !u1"]
+    },
+    {
+      "id": "in-topics-unfolded",
+      "description": "Unfolded, topic by topic, each in the order they were opened.",
+      "input": {
+        "sessions": [
+          {
+            "id": "own",
+            "device": "mac",
+            "repo": "harbor",
+            "branch": "main",
+            "opened_at": "2026-12-07T01:00:00.000Z",
+            "attention": "idle"
+          },
+          {
+            "id": "t1",
+            "device": "mac",
+            "repo": "harbor",
+            "branch": "main",
+            "opened_at": "2026-12-07T02:00:00.000Z",
+            "attention": "idle",
+            "topic": "t"
+          },
+          {
+            "id": "t2",
+            "device": "mac",
+            "repo": "harbor",
+            "branch": "main",
+            "opened_at": "2026-12-07T03:00:00.000Z",
+            "attention": "idle",
+            "topic": "t",
+            "by": "t1"
+          },
+          {
+            "id": "u1",
+            "device": "mac",
+            "repo": "harbor",
+            "branch": "main",
+            "opened_at": "2026-12-07T04:00:00.000Z",
+            "attention": "idle",
+            "topic": "u"
+          }
+        ],
+        "topics": ["u", "t"],
+        "open": "t2"
+      },
+      "expected": ["n:mac", "g:mac/harbor", "s:own", "topics (3) ⌄", "s:u1", "s:t1", "s:t2"]
+    },
+    {
+      "id": "topic-unknown",
+      "description": "A session whose topic the client does not know is listed where it works.",
+      "input": {
+        "sessions": [
+          {
+            "id": "own",
+            "device": "mac",
+            "repo": "harbor",
+            "branch": "main",
+            "opened_at": "2026-12-07T01:00:00.000Z",
+            "attention": "idle",
+            "topic": "gone"
+          }
+        ],
+        "topics": ["t"],
+        "open": null
+      },
+      "expected": ["n:mac", "g:mac/harbor", "s:own"]
+    },
+    {
+      "id": "one-repository",
+      "description": "Narrowed to one repository: its device, a row for every branch, every session, and the ones of its own in topics. What was sent out from elsewhere stands where it works.",
+      "input": {
+        "sessions": [
+          {
+            "id": "s1",
+            "device": "mac",
+            "repo": "harbor",
+            "branch": "main",
+            "opened_at": "2026-12-07T01:00:00.000Z",
+            "attention": "idle"
+          },
+          {
+            "id": "s2",
+            "device": "mac",
+            "repo": "harbor",
+            "branch": "main",
+            "opened_at": "2026-12-07T02:00:00.000Z",
+            "attention": "idle"
+          },
+          {
+            "id": "s3",
+            "device": "mac",
+            "repo": "harbor",
+            "branch": "main",
+            "opened_at": "2026-12-07T03:00:00.000Z",
+            "attention": "idle"
+          },
+          {
+            "id": "s4",
+            "device": "mac",
+            "repo": "harbor",
+            "branch": "main",
+            "opened_at": "2026-12-07T04:00:00.000Z",
+            "attention": "idle"
+          },
+          {
+            "id": "s5",
+            "device": "mac",
+            "repo": "harbor",
+            "branch": "main",
+            "opened_at": "2026-12-07T05:00:00.000Z",
+            "attention": "idle"
+          },
+          {
+            "id": "s6",
+            "device": "mac",
+            "repo": "harbor",
+            "branch": "main",
+            "opened_at": "2026-12-07T06:00:00.000Z",
+            "attention": "idle"
+          },
+          {
+            "id": "s7",
+            "device": "mac",
+            "repo": "harbor",
+            "branch": "main",
+            "opened_at": "2026-12-07T07:00:00.000Z",
+            "attention": "idle"
+          },
+          {
+            "id": "s8",
+            "device": "mac",
+            "repo": "harbor",
+            "branch": "main",
+            "opened_at": "2026-12-07T08:00:00.000Z",
+            "attention": "idle"
+          },
+          {
+            "id": "w",
+            "device": "mac",
+            "repo": "harbor",
+            "branch": "feat/new",
+            "opened_at": "2026-12-07T09:00:00.000Z",
+            "attention": "idle"
+          },
+          {
+            "id": "far",
+            "device": "mac",
+            "repo": "lantern",
+            "branch": "main",
+            "opened_at": "2026-12-07T09:30:00.000Z",
+            "attention": "idle"
+          },
+          {
+            "id": "kid",
+            "device": "mac",
+            "repo": "harbor",
+            "branch": "main",
+            "opened_at": "2026-12-07T09:40:00.000Z",
+            "attention": "idle",
+            "by": "far"
+          },
+          {
+            "id": "away",
+            "device": "mac",
+            "repo": "lantern",
+            "branch": "main",
+            "opened_at": "2026-12-07T09:50:00.000Z",
+            "attention": "idle",
+            "by": "w"
+          },
+          {
+            "id": "t1",
+            "device": "mac",
+            "repo": "harbor",
+            "branch": "main",
+            "opened_at": "2026-12-07T10:00:00.000Z",
+            "attention": "idle",
+            "topic": "t"
+          },
+          {
+            "id": "t2",
+            "device": "mac",
+            "repo": "lantern",
+            "branch": "main",
+            "opened_at": "2026-12-07T10:10:00.000Z",
+            "attention": "idle",
+            "topic": "t"
+          }
+        ],
+        "topics": ["t"],
+        "only": "mac/harbor",
+        "open": null
+      },
+      "expected": ["n:mac", "b:mac/harbor/main", "s:s1", "s:s2", "s:s3", "s:s4", "s:s5", "s:s6", "s:s7", "s:s8", "s:kid", "b:mac/harbor/feat/new", "s:w (1)", "topics (1)"]
+    }
+  ]
+}

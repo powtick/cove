@@ -58,7 +58,7 @@ The composer in principle has no placeholder (foundations §Copy). Only in the f
 | Non-blocking async reply & question fields (`delivery=async`) | “Write a reply”, “Or write your own” (components §7) |
 | The box in an automation's dialog | “Describe the task”, for a terminal “Run a command”: the new session page's own box |
 | An automation's name | The name it gets when none is written (the first words of its message), before that “Name”; the field has no other label |
-| Search fields (sidebar, home screen search, the `.searchable` on iPhone's “Choose Environment” projects page) | “Search” |
+| Search fields (sidebar, home screen search, the sessions to make a topic of on iPhone, the `.searchable` on iPhone's “Choose Environment” projects page) | “Search” |
 | The field for pasting a pairing link on first launch and in “Join Domain” | `cove://connect?…` (what a link looks like, not an explanation; the question is on the row above the field, modules §5) |
 | The field for the code a sign-in page hands back (modules §4 “Signing in”) | “Paste authorization code”; the field has no other label |
 | A plugin repository's address (modules §6) | `https://github.com/you/my-plugins` |
@@ -77,6 +77,7 @@ The composer in principle has no placeholder (foundations §Copy). Only in the f
 **Irreversible actions are confirmed once in a dialog; recoverable ones are done directly.**
 
 - Confirmed: leaving a domain (deleting this device's data for the domain), removing a node, revoking a client pairing, deleting an automation, pausing every automation of a domain (the rows look as before, so it is asked), removing a project (it can be re-imported, but the folder has to be found again and it goes to the end; the maintainer decided on 12-12 to confirm), deleting a provider, deleting a model, discarding unsaved changes.
+- **Dissolve Topic** asks because there are two ways: “Dissolve Only” (a normal button, the default one) and, at the lower left, “Dissolve and Close Sessions”; the body says how many are still open, and how many of those are on a device out of reach. Every session can be resumed, so nothing is red, on iPhone and iPad neither ([topics.md §5](topics.md#5-changing-a-topic)).
 - Not confirmed: closing (archiving) a session, interrupting, stopping, pausing one automation, renaming, copying; a mistake is fixed by restoring from “Archive” or changing it back.
 - **Desktop**: a small centered confirmation box (`dialog` wide): the first row names what will happen (e.g. “Delete automation “Nightly tests”?”), `small` 600, the second row one consequence (“Its runs will be deleted too”, `small` `text2`), with “Cancel” and a red “Delete” at the bottom-right (the action name follows the operation: “Remove”, “Revoke Pairing”, “Leave”). The focus is on “Cancel”, Return doesn't trigger the delete, Esc equals Cancel.
 - **iPhone**: the centered system dialog `.alert`, not `.confirmationDialog` (on iOS 26 it becomes a bubble pointing at the trigger, and popped from a list row or menu it lands on the capsule at the bottom of the screen without showing whose it is). The title asks what will happen as in the desktop's first row, the body is the consequence sentence, with a red destructive button and “Cancel”.

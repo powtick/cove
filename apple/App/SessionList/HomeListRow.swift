@@ -2,10 +2,11 @@ import CoveKit
 import Foundation
 
 /// Flat list item for `SessionListView` so `List` diffs one level without nested `ForEach` churn: the large title of a
-/// wide window, the empty state, a row of the session list across the shown domains (`NavigationRow`, components §1),
+/// wide window, the repository filter, the empty state, a row of the session list across the shown domains (`NavigationRow`, components §1),
 /// or what a search finds in a domain the filter hides.
 enum HomeListRow: Identifiable {
     case header
+    case filter
     case empty
     case row(NavigationRow)
     case elsewhere(DomainHits)
@@ -18,6 +19,7 @@ enum HomeListRow: Identifiable {
     var id: String {
         switch self {
         case .header: "home-header"
+        case .filter: "home-filter"
         case .empty: "home-empty"
         case .row(let row): row.id
         case .elsewhere(let hits): "elsewhere:\(hits.id)"
@@ -29,15 +31,14 @@ enum HomeListRow: Identifiable {
         return nil
     }
 
-    /// `titled`: the list draws its own title, on a wide window. `single`: one domain is shown, so without its caption.
+    /// `titled`: the list draws its own title, on a wide window. The repository filter is there with something to pick,
+    /// and not over what a search finds, which is in all of them.
     static func build(
-        _ nav: SessionNavigation, expanded: [String: Bool], archiveOpen: Bool, searching: Bool, single: Bool,
-        titled: Bool, elsewhere: [DomainHits] = []
+        _ nav: SessionNavigation, folds: NavigationFolds, titled: Bool, elsewhere: [DomainHits] = []
     ) -> [HomeListRow] {
-        let rows = NavigationRow.rows(
-            nav, expanded: expanded, archiveOpen: archiveOpen, searching: searching, single: single)
-        return (titled ? [.header] : []) + (rows.isEmpty ? [.empty] : rows.map { .row($0) })
-            + elsewhere.map { .elsewhere($0) }
+        let rows = NavigationRow.rows(nav, folds)
+        return (titled ? [.header] : []) + (nav.choices.count > 1 && !folds.searching ? [.filter] : [])
+            + (rows.isEmpty ? [.empty] : rows.map { .row($0) }) + elsewhere.map { .elsewhere($0) }
     }
 }
 

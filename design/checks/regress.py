@@ -28,6 +28,7 @@ import navigation
 import agent_name
 import task_form
 import task_page
+import topics
 import windows_paths
 import desktop_commands
 import desktop_layout
@@ -45,6 +46,7 @@ import desktop_rows
 import desktop_terminal
 import project_import
 import session_list
+import session_rows
 import models
 import quality
 import row_contrast
@@ -231,8 +233,8 @@ CARD_LOOK = """(() => {
 })()"""
 
 
-# The domains the session list shows, in order (components §1).
-DOMAIN_ROWS = "[...document.querySelectorAll('#session-tree [data-row-key^=\"d:\"]')].map((e) => e.dataset.rowKey)"
+# The devices the session list shows, in order (components §1).
+DEVICE_ROWS = "[...document.querySelectorAll('#session-tree [data-device]')].map((e) => e.dataset.device)"
 
 
 async def notice_domain(browser, base):
@@ -248,7 +250,7 @@ async def notice_domain(browser, base):
         assert await pg.locator("#session-tree [data-row-key='s:s14'][aria-selected=true]").count() == 1
         await pg.evaluate("document.getElementById('session-tree').scrollTop = 0")
         await still(pg)
-        assert (await pg.evaluate(DOMAIN_ROWS))[:1] == ["d:studio"], "the list still starts with 工坊"
+        assert (await pg.evaluate(DEVICE_ROWS))[:1] == ["mini"], "the list still starts with 工坊's devices"
         assert (await pg.evaluate("window.coveDebug.log()"))[sent:] == [{"action": "open", "session": "s14", "machine": "build-01", "face": "chat"}]
 
 
@@ -379,7 +381,7 @@ async def desktop(browser, base: str) -> None:
     await still(pg)
     await pg.evaluate(f"{st}.openSession('s07')")
     await settled(pg)
-    reader = await pg.evaluate(f"{st}.reader")
+    reader = await pg.evaluate(f"{st}.readers.s07")
     ok("D10 a plan awaiting approval opens in the right panel automatically", reader and reader["kind"] == "plan", reader)
 
     await pg.set_viewport_size({"width": 1280, "height": 800})
@@ -737,7 +739,7 @@ async def desktop(browser, base: str) -> None:
         escaped[label] = await pg.evaluate("document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.tagName")
     ok("D80 the title and ⋯ menus both list New Session Here first and Close Session last, focus returns to the original button after Esc",
        escaped == {"会话菜单": "会话菜单", "更多": "更多"} and
-       all(items == ["在此处新建会话", "重命名", "复制会话 id", "关闭会话"] for items in header_menus.values()),
+       all(items == ["在此处新建会话", "重命名", "设为话题", "复制会话 id", "关闭会话"] for items in header_menus.values()),
        (escaped, header_menus))
 
     # New session page (components §11). During menu fade-out, read only the layers that are staying open.
@@ -1689,7 +1691,7 @@ async def desktop(browser, base: str) -> None:
     end_card = await pg.locator("main").get_by_text("查看改动").count() + await pg.locator("main").get_by_text("修改了").count()
     ok(
         "D32 an edit only expands in place: no “Open in right panel” or “View full text”, no changes card at the turn's end; the right panel isn't open",
-        "src/retry.ts" in edit_text and "在右侧打开" not in edit_text and "查看全文" not in edit_text and end_card == 0 and await pg.evaluate(f"{st}.reader") is None,
+        "src/retry.ts" in edit_text and "在右侧打开" not in edit_text and "查看全文" not in edit_text and end_card == 0 and await pg.evaluate(f"{st}.readers.s01") is None,
         (edit_text[:80], end_card),
     )
 
@@ -1749,26 +1751,26 @@ async def desktop(browser, base: str) -> None:
     after = await pg.evaluate(f"{st}.detail")
     names = [x["title"] for x in home["items"]]
     ok(
-        "D38 the icon rail is 52 wide at the far left: sessions, automations, plugins, devices, and at the bottom the domain filter (the one menu) and settings (a gear); 36 square, icons 18, tooltips only names; the current module filled sel; the sidebar follows with sessions / settings' three groups, settings having no “Back”, and the automations take the whole area with every domain's six; the selected session unchanged after switching back",
+        "D38 the icon rail is 52 wide at the far left: topics, sessions, automations, plugins, devices, and at the bottom the domain filter (the one menu) and settings (a gear); 36 square, icons 18, tooltips only names; the current module filled sel; the sidebar follows with sessions / settings' three groups, settings having no “Back”, and the automations take the whole area with every domain's six; the selected session unchanged after switching back",
         home["rail"] == {"left": 0, "width": 52}
         and home["menus"] == 1
-        and names == ["会话", "自动化", "插件", "设备", "设置"]
+        and names == ["话题", "会话", "自动化", "插件", "设备", "设置"]
         and all(x["w"] == x["h"] == 36 for x in home["items"])
-        and [x["icon"] for x in home["items"]] == [18] * 5
-        and [x["current"] for x in home["items"]] == ["page", None, None, None, None]
-        and home["items"][0]["bg"] == sel and home["items"][1]["bg"] == "rgba(0, 0, 0, 0)"
+        and [x["icon"] for x in home["items"]] == [18] * 6
+        and [x["current"] for x in home["items"]] == [None, "page", None, None, None, None]
+        and home["items"][1]["bg"] == sel and home["items"][0]["bg"] == "rgba(0, 0, 0, 0)"
         and home["sidebar"] == ["会话"] and session_side["tree"]
         and "搜索" in session_side["buttons"] and "新会话" in session_side["buttons"]
         and not any(b in session_side["buttons"] for b in ("自动化", "设置"))
-        and tasks_rail["sidebar"] == [] and [x["current"] for x in tasks_rail["items"]] == [None, "page", None, None, None] and task_rows == 6 and task_main == "自动化"
-        and settings_rail["sidebar"] == ["设置"] and [x["current"] for x in settings_rail["items"]] == [None, None, None, None, "page"] and [g.split("\n")[-1] for g in groups] == ["通用", "通知", "关于"] and backs == 0
+        and tasks_rail["sidebar"] == [] and [x["current"] for x in tasks_rail["items"]] == [None, None, "page", None, None, None] and task_rows == 6 and task_main == "自动化"
+        and settings_rail["sidebar"] == ["设置"] and [x["current"] for x in settings_rail["items"]] == [None, None, None, None, None, "page"] and [g.split("\n")[-1] for g in groups] == ["通用", "通知", "关于"] and backs == 0
         and after == before,
         (home, session_side, tasks_rail["sidebar"], task_rows, task_main, settings_rail["sidebar"], groups, backs, before, after),
     )
 
     # D40 collapsing the sidebar (button or ⌘\): only the icon rail remains, and under the hairline in the sessions module are the marks of sessions needing action or errored, at most 4, more writing “+N”; clicking a mark opens that session
     await fresh()
-    urgent = int(re.search(r"(\d+) 个会话", (await pg.evaluate(RAIL))["items"][0]["label"]).group(1))
+    urgent = int(re.search(r"(\d+) 个会话", (await pg.evaluate(RAIL))["items"][1]["label"]).group(1))
     await pg.get_by_role("button", name="收起侧栏").click()
     await settled(pg)
     folded = await pg.evaluate(RAIL)
@@ -2150,33 +2152,27 @@ async def desktop(browser, base: str) -> None:
         (folded_state, edges),
     )
 
-    # D48 Feedback 9: the actions at the top of the sessions sidebar (search, New Session) stay put above a hairline; the tree scrolls under it.
-    tree_rule = """(() => {
+    # D48 Feedback 9: what is at the top of the sessions sidebar (search, New Session, the repository filter) stays put; the tree scrolls under it.
+    tree_top = """(() => {
       const tree = document.getElementById('session-tree'), side = tree.closest('nav');
-      const probe = document.createElement('i'); probe.style.color = 'var(--color-hair)'; document.body.append(probe);
-      const hair = getComputedStyle(probe).color; probe.remove();
       const add = [...side.querySelectorAll('button')].find((b) => b.textContent.trim() === '新会话').getBoundingClientRect();
-      const t = tree.getBoundingClientRect(), w = side.getBoundingClientRect().width;
-      const rules = [...side.querySelectorAll('hr')].map((h) => { const b = h.getBoundingClientRect(); return { top: b.top, bottom: b.bottom }; })
-        .filter((b) => b.top >= add.bottom && b.bottom <= t.top);
-      const hr = [...side.querySelectorAll('hr')].find((h) => { const b = h.getBoundingClientRect(); return b.top >= add.bottom && b.bottom <= t.top; });
-      const look = hr ? { h: hr.getBoundingClientRect().height, wide: hr.getBoundingClientRect().width >= 0.8 * w, hair: getComputedStyle(hr).backgroundColor === hair } : null;
-      return { n: rules.length, look, above: rules.length ? Math.round(rules[0].top - add.bottom) : null, below: rules.length ? Math.round(t.top - rules[0].bottom) : null,
-        addTop: Math.round(add.top), ruleTop: rules.length ? Math.round(rules[0].top) : null, scroll: tree.scrollTop, scrolls: tree.scrollHeight > tree.clientHeight };
+      const filter = side.querySelector('[data-repo-filter]').getBoundingClientRect(), t = tree.getBoundingClientRect(), w = side.getBoundingClientRect().width;
+      return { rules: side.querySelectorAll('hr').length, wide: filter.width >= 0.9 * w, height: filter.height, order: add.bottom <= filter.top && filter.bottom <= t.top,
+        addTop: Math.round(add.top), filterTop: Math.round(filter.top), scroll: tree.scrollTop, scrolls: tree.scrollHeight > tree.clientHeight };
     })()"""
     await fresh("")
     await pg.set_viewport_size({"width": 1280, "height": 520})
     await settled(pg)
     await pg.evaluate("document.getElementById('session-tree').scrollTop = 0")
     await settled(pg)
-    top_state = await pg.evaluate(tree_rule)
+    top_state = await pg.evaluate(tree_top)
     await pg.evaluate("document.getElementById('session-tree').scrollTop = 400")
     await settled(pg)
-    scrolled = await pg.evaluate(tree_rule)
+    scrolled = await pg.evaluate(tree_top)
     ok(
-        "D48 one hair horizontal line (full width, 1px) below “New Session” in the sessions sidebar, separating it from the tree; the tree scrolls under the line, “New Session” and the line stay put",
-        top_state["n"] == 1 and top_state["look"] == {"h": 1, "wide": True, "hair": True} and top_state["above"] >= 4 and top_state["below"] >= 4
-        and scrolled["scrolls"] and scrolled["scroll"] > 0 and scrolled["addTop"] == top_state["addTop"] and scrolled["ruleTop"] == top_state["ruleTop"],
+        "D48 the repository filter is one row below “New Session” in the sessions sidebar, above the tree, in place of a line; the tree scrolls under it, “New Session” and the filter stay put",
+        top_state["rules"] == 0 and top_state["wide"] and top_state["height"] == 30 and top_state["order"]
+        and scrolled["scrolls"] and scrolled["scroll"] > 0 and scrolled["addTop"] == top_state["addTop"] and scrolled["filterTop"] == top_state["filterTop"],
         (top_state, scrolled),
     )
 
@@ -2611,7 +2607,7 @@ async def desktop(browser, base: str) -> None:
     await pg.get_by_role("button", name="打开终端").click()
     await settled(pg)
     terminal = await pg.evaluate(f"{st}.detail.face")
-    await pg.evaluate(f"window.coveDebug.simulate('s03','stopped'); {st}.setFace('chat')")
+    await pg.evaluate(f"window.coveDebug.simulate('s03','stopped'); {st}.setFace('s03', 'chat')")
     await settled(pg)
     restored = [await pg.locator(".bottom-area textarea").input_value(), await pg.locator(".bottom-area .relative[title='note.txt']").count()]
     ok("D109 an unknown startup screen writes once, the button switches to the terminal, and after recovering the draft and attachments are still there", "Codex 停在一个画面上" in strip and hidden == 0 and terminal == "terminal" and restored == ["这是一条草稿", 1], (strip, hidden, terminal, restored))
@@ -2984,8 +2980,9 @@ async def check_d39(browser, base):
     # D39 the icon rail's dots (every joined domain): sessions take the most urgent (needs-action amber before error red, nothing if neither); scheduled tasks show a red dot when the latest run failed and hasn't been seen, gone once opened
     pg = await open_desktop(browser, base)
     st = ST
+    # The rail from the top: topics, sessions, automations.
     dot = lambda i: pg.evaluate(f"({RAIL}).items[{i}].dot")  # noqa: E731
-    first = await dot(0)
+    first = await dot(1)
     ids = await pg.evaluate(f"{st}.snap.sessions.filter((x) => x.agent !== 'shell').map((x) => x.id)")
     for sid in await pg.evaluate(f"{st}.snap.sessions.map((x) => x.id)"):
         await pg.evaluate(f"window.coveDebug.simulate('{sid}', 'running')")
@@ -2993,21 +2990,21 @@ async def check_d39(browser, base):
     await pg.evaluate("window.coveDebug.simulate('s02', 'asking')")
     await settled(pg)
     marked = await pg.locator("[data-row-key='s:s02'] .dot[data-attention=needs_you]").is_visible()
-    calm = await dot(0)
+    calm = await dot(1)
     await pg.evaluate("window.coveDebug.simulate('s02', 'failed')")
     await settled(pg)
-    terminal_error = await dot(0)
+    terminal_error = await dot(1)
     await pg.evaluate("window.coveDebug.simulate('s02', 'asking')")
     await pg.evaluate(f"window.coveDebug.simulate('{ids[0]}', 'failed')")
-    failed = await dot(0)
+    failed = await dot(1)
     await pg.evaluate(f"window.coveDebug.simulate('{ids[1]}', 'asking')")
-    asking = await dot(0)
-    tasks_dot = [await dot(1)]
+    asking = await dot(1)
+    tasks_dot = [await dot(2)]
     await pg.get_by_role("navigation", name="模块").get_by_role("button", name="自动化").click()
     for name in ("每周集成测试", "夜间基准测试", "依赖巡检"):
         await pg.get_by_role("button", name=name).click()
         await settled(pg)
-        tasks_dot.append(await dot(1))
+        tasks_dot.append(await dot(2))
         await pg.keyboard.press("Escape")
         await settled(pg)
     ok(
@@ -3084,7 +3081,7 @@ async def check_d79(browser, base):
         and branch_new[:2] == (["MacBook Pro", "lantern · feat/plugin-api"], "提示词") and branch_new[2].get("branch") == "mbp/lantern/feat/plugin-api" and branch_new[3] == 0
         and group_new == (["MacBook Pro", "harbor"], "提示词")
         and offline_menus == {"g:mini/harbor": [*away, ("置顶仓库", False), ("移除项目", True)], "b:mini/harbor/feat/export-csv": away}
-        and here == (["在此处新建会话", "在终端面打开", "重命名", "复制会话 id", "关闭会话"], ["MacBook Pro", "lantern · feat/plugin-api"], "Codex", "提示词"),
+        and here == (["在此处新建会话", "在终端面打开", "重命名", "设为话题", "复制会话 id", "关闭会话"], ["MacBook Pro", "lantern · feat/plugin-api"], "Codex", "提示词"),
         walked or (hovered, via_right, via_more, branch_new, group_new, offline_menus, here),
     )
     await pg.close()
@@ -3154,6 +3151,7 @@ def collect_cases(*groups):
 CASES = collect_cases(
     LOCAL_CASES,
     session_list.CASES,
+    session_rows.CASES,
     pairing.CASES,
     plugins.CASES,
     app_update.CASES,
@@ -3171,6 +3169,7 @@ CASES = collect_cases(
     windows_paths.CASES,
     devices.CASES,
     domain_filter.CASES,
+    topics.CASES,
 )
 
 

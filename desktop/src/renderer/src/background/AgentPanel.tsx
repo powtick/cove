@@ -33,7 +33,7 @@ function Earlier({ session }: { session: Session }) {
   return (
     <div className="flex items-center justify-center gap-1 text-small text-text2">
       {older === "failed" && <span role="status">{t("detail.historyFailed")}</span>}
-      <button data-agent-older="" type="button" disabled={older === true} onClick={readOlder} className="rounded-item px-1 py-tight hover:bg-fill">
+      <button data-agent-older="" type="button" disabled={older === true} onClick={() => readOlder(session.id)} className="rounded-item px-1 py-tight hover:bg-fill">
         {t(older === "failed" ? "conn.retry" : older ? "sidebar.loading" : "sidebar.loadMore")}
       </button>
     </div>
@@ -42,12 +42,12 @@ function Earlier({ session }: { session: Session }) {
 
 function Assignment({ turn, session }: { turn: Turn; session: Session }) {
   const zone = useStore((s) => s.snap.time_zone);
-  const close = useStore((s) => s.closeReader);
+  const closeReader = useStore((s) => s.closeReader);
   return (
     <div data-letter="" data-prompt="" className="flex flex-col gap-tight">
       <div className="flex items-center gap-tight text-caption text-text3">
         <Icon icon={CornerDownRight} className="size-icon-sm" />
-        <button type="button" data-agent-letter="" className="min-w-0 truncate text-text2 hover:text-text focus-visible:underline" onClick={close}>
+        <button type="button" data-agent-letter="" className="min-w-0 truncate text-text2 hover:text-text focus-visible:underline" onClick={() => closeReader(session.id)}>
           {session.title}
         </button>
         <time className="shrink-0">{clockTime(turn.from.at, zone)}</time>
@@ -140,7 +140,8 @@ export function AgentPanel({
   interaction: Timeline["card"];
 }) {
   const t = useT();
-  const close = useStore((s) => s.closeReader);
+  const closeReader = useStore((s) => s.closeReader);
+  const close = () => closeReader(session.id);
   const width = usePanelWidth(room);
   const mode = work.composer(agent);
   const key = agentDraftKey(session.id, agent.id);

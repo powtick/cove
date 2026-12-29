@@ -63,7 +63,7 @@ export function useListDrag({
     if (e.target.closest("[data-row-actions], input, button:not([tabindex='-1'])")) return;
     const key = e.target.closest<HTMLElement>("[data-row-key]")?.dataset.rowKey;
     const row = key ? rows.find((r) => r.key === key) : undefined;
-    const place = row && sortableOf(nav, layout, row);
+    const place = row && sortableOf(nav, layout, row, rows);
     if (!row || !place) return;
     const spans = place.visible.map((id) => spanOf(rows, place.key, id));
     if (spans.some((span) => span === null)) return;

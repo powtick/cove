@@ -100,6 +100,16 @@
     },
     "pending_switch": {
       "$ref": "PendingSwitch.json"
+    },
+    "topic": {
+      "description": "The topic it is in. One that is not in `topic/list` any more counts as none.",
+      "type": "string",
+      "minLength": 1
+    },
+    "replaced_by": {
+      "description": "The session that took over from it as the main one of its topic.",
+      "type": "string",
+      "minLength": 1
     }
   },
   "required": [

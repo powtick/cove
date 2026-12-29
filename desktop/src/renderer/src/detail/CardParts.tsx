@@ -49,12 +49,14 @@ export function Shell({
   );
 }
 
-/** Focus goes to the card when it appears, unless the keyboard is busy in the sidebar (↑↓ open sessions there). */
+/** Focus goes to the card when it appears, unless the keyboard is busy in the sidebar (↑↓ open sessions there) or with another session beside this one. */
 export function useFocusOnAppear<T extends HTMLElement>(key: unknown, inside?: string) {
   const ref = useRef<T>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: refocus when the question or the session changes
   useEffect(() => {
-    const busy = document.activeElement?.closest("#session-tree, #search-input, [role=menu], [data-bg-pop], [data-agent-panel] textarea");
+    const at = document.activeElement;
+    const pane = at?.closest("[data-pane]");
+    const busy = at?.closest("#session-tree, #search-input, [role=menu], [data-bg-pop], [data-agent-panel] textarea") || (pane && !pane.contains(ref.current));
     const target = inside ? ref.current?.querySelector<HTMLElement>(inside) : ref.current;
     if (!busy) target?.focus({ preventScroll: true });
   }, [key]);

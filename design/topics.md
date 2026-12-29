@@ -1,0 +1,89 @@
+# Topics
+
+A topic is one thing the user is working on: a **main session** they talk to, and every session it sent out. Topics are where the user stays; the session list ([components.md §1](components.md#1-session-list-device--repository--worktree--session)) is where a session is looked up. A session's page is the same one in both ([components.md §5](components.md#5-title-bar)–[§10](components.md#10-terminal-surface-desktop)). How the hub keeps topics is in [docs/architecture/topics.md](../docs/architecture/topics.md); §1 holds for both clients, §2–§7 are the desktop, §8 is iPhone and iPad. Colors, type, sizes only reference names in [foundations.md](foundations.md) and `design/tokens`.
+
+The rules both clients share (the dispatch tree, what a topic's row shows, what it takes along) are in `design/fixtures/topics.js`, checked by `design/usecases/topics.json`.
+
+## 1. What is in a topic
+
+- **One main session**, open or closed. The others came in by themselves: what a session of the topic sent out, and so on down, and what was forked from one. No session is moved in or out on its own; an automation's sessions are in no topic.
+- **Only the user makes and changes topics.** Agents can look at them (`cove topic ls`, `cove topic get`).
+- **The mark of a topic** (at the end of its row): while sessions in it wait for the user, their number on an amber disc; else its most urgent state, as one mark ([components.md §1](components.md#1-session-list-device--repository--worktree--session) “Folded rows”). Waiting, errors and running count every session in it. The green dot counts only the main session: each one it sent out ends with something new to read. Plain terminals never count.
+- **Ended**: a topic none of whose sessions is open. It folds away under “Ended N” and comes back when one of them is resumed.
+- The page is there while some joined domain's hub has the `topics` module on ([modules.md](modules.md) “Hub features can be switched on and off”). Without it the app opens on the sessions, as before.
+
+## 2. The sidebar
+
+Top to bottom, in the module's sidebar ([modules.md §1](modules.md#1-navigation)):
+
+- “Topics”, then the rows **New Topic** and **Graph** (not there while there is no topic, nor in a single column).
+- **The topics** of the shown domains, in the order they were made, `row` high: the domain's round logo while several domains are shown (a topic glyph otherwise), the name, the mark. The ended ones after them under “Ended N”, folded.
+- A line that can be dragged up and down (↑ ↓ with the focus on it, double-click for the default). The list of topics takes at most 45% of the height until then; both parts scroll on their own.
+- **The dispatch tree** of the topic on screen: who sent out whom, thin lines down the side, each level indented a step. In the order the sessions were opened, never by state. The main session comes first; what nobody in the topic sent out (a fork, a former main session) stands on the outermost level after it.
+  - A row has two lines: the agent mark and the title with the status mark, and under it where the session works, “device · repository · branch” (`caption`, `text3`). This is the one second line in a list: these sessions are often on other devices and branches, and nothing above them says so. Short of room the device and the repository give way first, then the branch is cut in the middle.
+  - What a session sent out folds under it: the number at the end of its title folds and opens it (there while folded, with the dot of one that needs you or failed, otherwise on hover), and so do ← and → on its row. The main session's do not fold. Everything starts open; opening a session from anywhere unfolds its way there.
+  - A closed session stays in the tree, faded and with one line, while something under it is open. The other closed ones are at the end under “Closed N”, folded, the last closed first.
+  - Pressing the main session leaves it alone in the middle. Pressing any other opens it in the drawer (§3). The row of the session last opened is the current one.
+- A topic's menu (right-click, or “…” on hover): Rename, Replace Main Session, Dissolve Topic. A session's menu is the one its title has. ↑ ↓ go through all rows; renaming works in place as for a session.
+
+## 3. The main session and the drawer
+
+- **The middle is always the main session.** Nothing takes its place, and no menu offers to.
+- **Any other session of the topic opens in a drawer at the right**, with all a session's page has: composer, cards, terminal, files, plan, background work. Its bar ends with ×. The drawer is remembered per topic: leaving and coming back finds it as it was. Esc closes it when nothing in front of it takes the key first; Back returns to what was there before.
+- **Widths.** The drawer is half of the room until dragged, by its left edge; both keep at least `content-drag-min` (400), and beside the graph the graph keeps `graph-min`. When the window is too narrow for the docked sidebar and both sessions, the sidebar folds away while the drawer is open and comes back when it closes; ⊟ then calls it over the page. When even both sessions do not fit, the drawer covers the main one.
+- **Never a third column.** With the drawer open, a file panel, a plan or Agent details opens inside its own session's pane and covers it, with ‹ at its top left to go back; “Enlarge Preview” still takes the whole window.
+- **The focus decides.** Session-level shortcuts ([flows.md](flows.md) Key handling) act on the pane the focus is in; opening the drawer puts it there, closing it gives it back to the main session. Answers, drafts and sends belong to their own session, wherever the focus is.
+- **The main session closed**: its history stays in the middle, and the bar at the bottom has “Replace Main Session” and “Resume Session”.
+
+## 4. Making a topic
+
+One dialog (`dialog-browse` wide), from “New Topic” or from the menu of a conversation that is in no topic (“Make a Topic”).
+
+- **Topic name**, with the focus in it. Nothing is created without one.
+- **Main session**: “New” is the new session page's own choices (device, repository, worktree, agent, model, permission mode) without a first message; with several domains the devices are grouped by domain, and only domains that have topics are there. “Existing” is a list of the open conversations in no topic, the last active first, with a search field; a row says where the session works, or how many sessions come along with it (“With 3 it sent out”).
+- From a session's menu the name and the main session are filled in already, and only the name can be changed.
+- What a session sent out earlier comes along, closed ones too, except what is in another topic already.
+- On “Create Topic” the page turns to the topic with the focus in the composer. A session that couldn't be started makes no topic; the reason is in the dialog, which stays as it was filled in.
+
+**No topics yet**: “No topics yet”, one “New Topic” button, and up to five open conversations that sent work out, with how many each sent. Pressing one opens the dialog on it.
+
+## 5. Changing a topic
+
+- **Replace Main Session** opens the new session page in the middle at the main session's own place (device, directory, branch, agent), its first message written already: “Take over from the session “…” (id). First see how far it and the sessions it sent out have come.” It can be changed or deleted; Cove adds nothing else. Once sent, the new session is the main one, and the old one is closed and stays in the tree. If it couldn't be started nothing changes. × goes back.
+  - Replaced on another device at the same time: “The main session was replaced on another device”; when the new session had started by then, it stays in the topic as an ordinary one and the sentence says so.
+- **Dissolve Topic** asks first ([states.md §6](states.md#6-confirmation)): “Dissolve Only” leaves every session as it is, in the session list; “Dissolve and Close Sessions” closes the open ones too. When some are on a device out of reach the dialog says how many, and that they close once it is back. With every session closed already there is one button.
+- An error of any of these is one line at the bottom of the page.
+
+## 6. Graph
+
+Every topic that goes on, as dots and lines: each session with a line to the one that sent it out, each topic a small tree around its main session, the trees close together. Sessions in no topic are not in it. Desktop only.
+
+- **A dot** is the agent's mark with the title under it (over it where its lines go down). The main session stands on a light grey disc and has its topic's name. The status sits at the disc's lower right; running is a turning ring around it; an idle or unreachable session is faded. A closed one is a small grey dot without a name.
+- **Pressing** the main session goes to its topic; any other opens in the drawer beside the graph, whose bar then has a button to its topic. Resting on a dot shows the title, where it works and its state, and lights the line of sessions it belongs to, the rest dimmed; so does the keyboard focus.
+- **At the top** the states that occur, each with its number: pressing one leaves only those bright, pressing it again brings the rest back. “Closed N” brings the closed ones in.
+- **Moving**: dragging the ground moves the whole; two fingers scroll, pinch or ⌘ with the wheel zooms; at the lower right zoom out, zoom in, show all. A dot can be dragged; what hangs on it follows and it stays there until the page is left. Names never get smaller than `caption` on screen: far out only the main sessions keep theirs.
+- The layout is worked out from the tree alone, so the same topics always lie the same way, and news in a session moves nothing.
+
+## 7. Getting there
+
+| From | To |
+|---|---|
+| Starting the app | Topics, on the topic it was left on, else the first that goes on |
+| A notification of a main session | Its topic |
+| A notification of another session in a topic | Its topic, the drawer on that session |
+| A notification of a session in no topic | The sessions page |
+| The session list, search, a mail's sender, an automation's run | The sessions page, that session alone |
+
+On iPhone and iPad see §8.
+
+## 8. iPhone and iPad
+
+The same topics and the same actions, laid out for one session at a time: no drawer, no graph, no line to drag. One step from the list to the main session, one more to any other.
+
+- **The first tab** is “Topics”, and the app opens there ([modules.md §1](modules.md#1-navigation)). Under the large title a card for each topic, in the order they were made: its name (headline; the domain's round logo before it while several domains are shown) with the mark at its end; the agents of its open conversations side by side, the main session's first and on a `fill2` disc (8 at most, then “+N”); and, when a session that is not the main one waits or failed, that session's title. The ended ones are under “Ended N”, folded. “+” at the top right makes one.
+- **Tapping a card goes right to the main session.** Holding it brings the topic's menu (§2). A card has no reordering, so nothing else wants the long press.
+- **The tree is a page of its own**, behind one round button at the top right of every session in a topic, left of “Files” (SF Symbol `list.bullet.indent`), with an amber or red dot while another session of the topic waits or failed. It is §2's tree with rows for a finger: the title (body) with the number that folds what it sent out, the place under it (footnote, cut in the middle), the session it was opened from filled `sel`, the closed ones under “Closed N”. Tapping a row opens the session, swiping an open one left reveals “Close Session”; the topic's menu is “…” at the top right.
+- **One step back is the main session.** Any other session of a topic lies over the main one, whichever way it was opened: from the tree, or from a notification. From the session list, a search, a mail or an automation's run it is alone, and back leads where it was opened.
+- **Making one** (§4) is a sheet, half the screen or all of it, the focus in the name, “Create” at the top right. “New” has the domain (while several have topics), “Choose Environment” and the new session page's box without its text; “Existing” is the list with its search field. A refusal is said right under the name. From a conversation it is “Make a Topic” in the title's menu.
+- **Replace Main Session** (§5) is the new session page, pushed, its message written already; also at the bottom of a closed main session, beside “Resume Session”. Rename and Dissolve are system alerts, and so is an error of any of these.
+- **iPad with its sidebar**: a segmented control at the sidebar's top, “Topics” and “Sessions” (not there while no hub has topics), instead of the first two tabs; a notification turns it to the side its session is on. The card of the topic on screen is filled `sel`, “New Topic” floats at the bottom right as “New Session” does. A session opens in the main area, in place of the one before, and the tree comes down from its button as a popover, at least `topic-tree` wide.

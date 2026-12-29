@@ -132,8 +132,9 @@ public enum SessionWorkspaceService {
         attachments: [DraftAttachmentItem] = [],
         modelSelection: ModelSelection? = nil,
         config: [String: String]? = nil,
-        requestID: String = UUIDv7.generate()
-    ) async throws -> String {
+        requestID: String = UUIDv7.generate(),
+        purpose: SessionPurpose = .itself
+    ) async throws -> (session: String, topic: SessionTopic?) {
         var parts: [InputPart] = []
         let trimmed = promptText.trimmingCharacters(in: .whitespacesAndNewlines)
         if !trimmed.isEmpty {
@@ -151,17 +152,31 @@ public enum SessionWorkspaceService {
         }
 
         let firstInput = parts.isEmpty ? nil : FirstInput(inputID: UUIDv7.generate(), parts: parts)
-        let params = SessionCreateParams(
-            requestID: requestID,
-            device: deviceID,
-            agent: agentID,
-            place: place,
-            config: modelSelection?.applying(to: config) ?? config,
-            service: modelSelection?.service,
-            firstInput: firstInput
-        )
-        let result = try await client.call(CoveOps.sessionCreate, params)
-        return result.session.id
+        let settings = modelSelection?.applying(to: config) ?? config
+        let service = modelSelection?.service
+        switch purpose {
+        case .itself:
+            let result = try await client.call(
+                CoveOps.sessionCreate,
+                SessionCreateParams(
+                    requestID: requestID, device: deviceID, agent: agentID, place: place, config: settings,
+                    service: service, firstInput: firstInput))
+            return (result.session.id, nil)
+        case .topic(let name):
+            let result = try await client.call(
+                CoveOps.topicStart,
+                TopicStartParams(
+                    requestID: requestID, device: deviceID, agent: agentID, place: place, config: settings,
+                    service: service, firstInput: firstInput, topicName: name))
+            return (result.session.id, result.topic)
+        case .replace(let topic, let main):
+            let result = try await client.call(
+                CoveOps.topicReplace,
+                TopicReplaceParams(
+                    requestID: requestID, device: deviceID, agent: agentID, place: place, config: settings,
+                    service: service, firstInput: firstInput, topic: topic, replaces: main))
+            return (result.session.id, result.topic)
+        }
     }
 
     /// Lists subdirectories on a device via `_cove/fs/browse` for Import Project.

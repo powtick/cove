@@ -66,6 +66,7 @@ public struct UnwatchParams: Codable, Hashable, Sendable {
             case taskRuns = "task_runs"
             case plugins
             case pluginEvents = "plugin_events"
+            case sessionTopics = "session_topics"
         }
     }
 }

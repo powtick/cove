@@ -43,6 +43,7 @@ public final class AppCoordinator {
     internal var liveResourceDomainIDs = Set<String>()
     public var deviceResourcesLive: Bool { !liveResourceDomainIDs.isEmpty }
     public var lastActionError: String?
+    public var topicFailure: SessionFailure?
     /// What could not be done to an automation, or to all of a domain's, by its key.
     var automationFailures: [String: SessionFailure] = [:]
     #if canImport(CryptoKit)
@@ -349,16 +350,6 @@ public final class AppCoordinator {
         }
     }
 
-    /// Remembers the agent a new session started with: the new-session page's next default.
-    public func rememberLastAgent(_ agent: String) async {
-        applySavedPreferences(await configStore.update { $0.lastAgent = agent })
-    }
-
-    /// Updates and persists the local appearance preference (`system`, `light`, or `dark`).
-    public func setAppearance(_ appearance: AppearancePreference) async {
-        applySavedPreferences(await configStore.update { $0.appearance = appearance })
-    }
-
     /// Whether any joined domain has a device or hub error (`design/modules.md` §1, §4).
     public var hasDeviceModuleError: Bool {
         appStore.domains.contains(where: \.hasError)
@@ -457,8 +448,11 @@ public final class AppCoordinator {
         runtime.startRefetch(for: TopicKey(topic: .domain))
         // The hub refuses a whole subscription for one topic it does not have. A module can be switched on later: its
         // topics are new on the connection that says so.
-        let topics = [CoveTopic.domain, .devices, .worktrees, .sessions, .services, .tasks, .plugins, .deviceResources]
-            .filter { $0.module.map(runtime.model.hasModule) ?? true }
+        let topics = [
+            CoveTopic.domain, .devices, .worktrees, .sessions, .services, .tasks, .plugins, .sessionTopics,
+            .deviceResources,
+        ]
+        .filter { $0.module.map(runtime.model.hasModule) ?? true }
         let known = bootstrappedTopics[domainID] ?? []
         bootstrappedTopics[domainID] = Set(topics)
         let new = topics.filter { !known.contains($0) }.map { TopicKey(topic: $0) }

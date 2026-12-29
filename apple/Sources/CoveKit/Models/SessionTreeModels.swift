@@ -34,6 +34,12 @@ public struct SessionListEntry: Identifiable, Hashable, Sendable {
     public let agentName: String
     /// The plain terminal this agent shares while active, in its own domain.
     public let shellSession: ScopedSessionID?
+    /// The session that sent it out (`created_by`), nil for one a person or an automation opened.
+    public let sender: ScopedSessionID?
+    /// The topic it is in. One the domain does not list any more counts as none.
+    public let topic: ScopedTopicID?
+    /// The session that took over from it as the main one of its topic.
+    public let replacedBy: ScopedSessionID?
     public var displayTitle: String { title.isEmpty ? agentName : title }
     public let dotState: SessionDotState
     /// The state is unknown because the device's node is offline while the hub answers (`dotState` is
@@ -59,6 +65,9 @@ public struct SessionListEntry: Identifiable, Hashable, Sendable {
         agent: String,
         agentName: String? = nil,
         shellSession: String? = nil,
+        sender: String? = nil,
+        topic: String? = nil,
+        replacedBy: String? = nil,
         dotState: SessionDotState,
         deviceOffline: Bool = false,
         openedAt: String,
@@ -76,7 +85,11 @@ public struct SessionListEntry: Identifiable, Hashable, Sendable {
         self.title = title
         self.agent = agent
         self.agentName = AgentDisplay.name(for: agent, reported: agentName)
-        self.shellSession = shellSession.map { ScopedSessionID(domainID: scopedID.domainID, sessionID: $0) }
+        let beside = { ScopedSessionID(domainID: scopedID.domainID, sessionID: $0) }
+        self.shellSession = shellSession.map(beside)
+        self.sender = sender.map(beside)
+        self.topic = topic.map { ScopedTopicID(domainID: scopedID.domainID, topicID: $0) }
+        self.replacedBy = replacedBy.map(beside)
         self.dotState = dotState
         self.deviceOffline = deviceOffline
         self.openedAt = openedAt
@@ -95,6 +108,8 @@ public struct SessionListEntry: Identifiable, Hashable, Sendable {
         matchedWorktree: WorktreeListEntry? = nil
     ) {
         let location = session.location(matchedProjectID: matchedWorktree?.workspaceID)
+        var sender: String?
+        if case .agent(let session) = session.createdBy { sender = session }
         let workspace = session.summary.workspace
         let branch = session.worktree?.branch ?? matchedWorktree?.branch ?? workspace?.branch ?? ""
         let dotState = SessionStatusRules.dotState(
@@ -114,6 +129,9 @@ public struct SessionListEntry: Identifiable, Hashable, Sendable {
             agent: session.summary.agent.id,
             agentName: session.summary.agent.name ?? session.summary.agent.id,
             shellSession: session.summary.ext?["_cove"]?["shell_session"]?.stringValue,
+            sender: sender,
+            topic: session.topic,
+            replacedBy: session.replacedBy,
             dotState: dotState,
             deviceOffline: dotState == .offline && domainReachable,
             openedAt: session.openedAt.rawValue,
@@ -148,6 +166,9 @@ public struct SessionListEntry: Identifiable, Hashable, Sendable {
 extension SessionListEntry {
     /// Only conversations contribute to the status of a folded row (components §1).
     public var hasChat: Bool { !SessionWorkspaceService.legacyTerminalAgent(agent) }
+
+    /// The repository it is in, as ``RepositoryGroup/id``.
+    var repositoryID: String { "\(scopedID.domainID)::\(deviceID)::\(workspaceID)" }
 }
 
 extension Array where Element == SessionListEntry {

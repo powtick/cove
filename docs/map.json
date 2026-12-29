@@ -91,6 +91,7 @@
         "design/README.md",
         "design/components.md",
         "design/modules.md",
+        "design/topics.md",
         "design/files.md",
         "design/background.md",
         "design/flows.md"
@@ -143,6 +144,10 @@
     {
       "code": ["backend/src/hub/schedules/**"],
       "docs": ["docs/architecture/schedules.md"]
+    },
+    {
+      "code": ["backend/src/hub/topics/**"],
+      "docs": ["docs/architecture/topics.md"]
     },
     {
       "code": ["backend/src/hub/backup/**"],

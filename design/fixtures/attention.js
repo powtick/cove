@@ -41,6 +41,9 @@ export const UI_AGENTS = /** @type {const} */ (["claude", "codex", "agy", "shell
  * @property {string} [task]     the scheduled task that opened it (its title bar names the task)
  * @property {boolean} [branch_gone] archived: its worktree was deleted and the branch is gone too
  * @property {string} [project]  the id of the project it runs in (unique sample names can serve as their own id)
+ * @property {string} [topic]    the topic it is in (topics.js)
+ * @property {string} [by]       the session that sent it out
+ * @property {string} [replaced_by] the session that took over from it as the main one of its topic
  */
 
 /**
@@ -71,6 +74,7 @@ export const UI_AGENTS = /** @type {const} */ (["claude", "codex", "agy", "shell
  * @property {import("./targets.js").Project[]} [projects]  each device's imported projects, the samples' and a hub's
  *   (targets.js)
  * @property {RemovedProject[]} [removedProjects]  sample checkouts retained for reimport and archive restore
+ * @property {import("./topics.js").Topic[]} [topics]
  * @property {{ machine: string, path: string, drives?: string[], folders: { name: string, git?: boolean }[] }[]} [folders]  the samples'
  *   folders a project can be imported from, one level per entry
  */
@@ -221,6 +225,9 @@ function compareKeys(a, b) {
  */
 const node = (s, offline = false) => (offline ? { session: s, attention: "idle", offline: true } : { session: s, attention: attentionOf(s) });
 
+/** A session with its state as a list shows it. @param {Snapshot} snap @param {Session} session */
+export const nodeOf = (snap, session) => node(session, connectionOf(snap, session.machine) !== "online");
+
 /** @typedef {{ machine: string, repo: string, project?: string | undefined } | { machine: string, name: string, id?: string }} ProjectPlace */
 
 /** A checkout or its imported project. Only sample projects without an id use the name. @param {ProjectPlace} place */
@@ -288,7 +295,7 @@ export function buildTree(snap) {
     if (!inScope(s.machine)) continue;
     const bk = branchKey(s);
     const branch = branches.get(bk) ?? ensureBranch(checkout(s));
-    branch.sessions.push(node(s, connectionOf(snap, s.machine) !== "online"));
+    branch.sessions.push(nodeOf(snap, s));
   }
 
   for (const b of branches.values()) {
@@ -315,7 +322,7 @@ export function buildTree(snap) {
  * @returns {Session | null}
  */
 export function mostUrgent(snap) {
-  const nodes = snap.sessions.map((s) => node(s, connectionOf(snap, s.machine) !== "online"));
+  const nodes = snap.sessions.map((s) => nodeOf(snap, s));
   return leadOf(nodes)?.session ?? null;
 }
 
@@ -479,7 +486,7 @@ export function withConnection(snap, which, machineId) {
  * A session started from the new-session page: it is working on its first message and already
  * seen. A branch the snapshot has not met yet gets its worktree.
  * @param {Snapshot} snap
- * @param {{ id: string, machine: string, repo: string, project?: string, branch: string, agent: Agent, title: string, task?: string }} init
+ * @param {{ id: string, machine: string, repo: string, project?: string, branch: string, agent: Agent, title: string, task?: string, topic?: string }} init
  * @returns {Snapshot}
  */
 export function createSession(snap, init) {

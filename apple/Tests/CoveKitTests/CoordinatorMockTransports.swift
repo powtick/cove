@@ -392,6 +392,7 @@ actor PairingHTTPTransport: HTTPTransport {
     private var pairRetryAfter: Int?
     private var sent: [String] = []
     private var pairBodies: [PostAuthPairRequest] = []
+    private var paired: (@Sendable () -> Void)?
 
     init(hello: HelloResult, domainName: String, credential: String) {
         self.hubID = hello.hub.id
@@ -425,6 +426,9 @@ actor PairingHTTPTransport: HTTPTransport {
         pairBodies = []
     }
 
+    /// Runs as the code is exchanged, before the client has the answer.
+    func onPair(_ action: @escaping @Sendable () -> Void) { paired = action }
+
     func requests() -> [String] { sent }
 
     func lastPairBody() -> PostAuthPairRequest? { pairBodies.last }
@@ -456,6 +460,7 @@ actor PairingHTTPTransport: HTTPTransport {
                     error: PairErrorBody.Detail(name: pairErrorName, retryable: false, retryAfterS: pairRetryAfter))
                 return HTTPResponse(statusCode: pairStatus, body: try JSONEncoder().encode(body))
             }
+            paired?()
             return HTTPResponse(statusCode: 200, body: try JSONEncoder().encode(pairing))
         default:
             return HTTPResponse(statusCode: 404, body: Data())

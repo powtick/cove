@@ -1,5 +1,5 @@
 import { Goal } from "lucide-react";
-import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type RefObject, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AgentPanel } from "../background/AgentPanel";
 import { BackgroundEntry } from "../background/Rows";
 import { useSample } from "../background/sample";
@@ -29,6 +29,7 @@ import { putBack } from "./drafts";
 import { type Preview, useExtras, useTranscript } from "./extras";
 import { Loading } from "./Loading";
 import { OpsBanner } from "./OpsBanner";
+import { PageSession } from "./page-session";
 import { Reader } from "./Reader";
 import { fullPage, usePanels } from "./SessionPanels";
 import { StepChecklist } from "./StepChecklist";
@@ -58,9 +59,11 @@ export function SessionPage(props: PageProps) {
   const timeline = useTimeline(props.found.session, props.found.live && !problem);
   const sample = useSample(props.found.session.id);
   return (
-    <CurrentWork value={timeline?.work ?? sample}>
-      <SessionBody {...props} problem={problem} timeline={timeline} />
-    </CurrentWork>
+    <PageSession value={props.found.session.id}>
+      <CurrentWork value={timeline?.work ?? sample}>
+        <SessionBody {...props} problem={problem} timeline={timeline} />
+      </CurrentWork>
+    </PageSession>
   );
 }
 
@@ -87,11 +90,11 @@ function SessionBody({ found, face, timeline, problem }: PageProps & { problem: 
   // biome-ignore lint/correctness/useExhaustiveDependencies: the cleanup is what runs when the session changes.
   useEffect(() => () => showPreview(null), [session.id, showPreview]);
   useEffect(() => {
-    if (preview) document.querySelector(`[data-turn="${preview.kind === "rewind" ? preview.to : preview.turn + 1}"]`)?.scrollIntoView({ block: "center" });
+    if (preview) chat.current?.querySelector(`[data-turn="${preview.kind === "rewind" ? preview.to : preview.turn + 1}"]`)?.scrollIntoView({ block: "center" });
   }, [preview]);
-  useNoticePanel(session.id, timeline);
+  useNoticePanel(session.id, timeline, chat);
   const scroll = useConversationScroll(session.id, feedState);
-  useBackTo(session, transcript, scroll);
+  useBackTo(session, transcript, scroll, chat);
   const online = problem === null;
   const { showNotice, showFailure, interactive, controls } = chatState(feedState.phase, timeline, transcript, live, online);
   const attention: Attention = live && online ? attentionOf(session) : "idle";
@@ -117,9 +120,9 @@ function SessionBody({ found, face, timeline, problem }: PageProps & { problem: 
           <div className={`@container -mt-bar flex min-h-0 min-w-0 flex-1 flex-col ${under.chat.className}`} inert={under.chat.inert}>
             <div ref={scroll.ref} tabIndex={-1} className="conversation-scroll outline-none min-h-0 flex-1 overflow-y-auto pt-bar" data-scroll="conversation">
               <div className="conversation-column">
-                {showFailure && <FeedNotice phase="failed" />}
+                {showFailure && <FeedNotice session={session} phase="failed" />}
                 {showNotice ? (
-                  <FeedNotice phase={feedState.phase} />
+                  <FeedNotice session={session} phase={feedState.phase} />
                 ) : slowSample ? (
                   <Loading key={session.id} label={t("detail.readingSession")} />
                 ) : (
@@ -156,22 +159,22 @@ function SessionBody({ found, face, timeline, problem }: PageProps & { problem: 
  * the view, once it is drawn. Not among the turns read yet, the older pages are read until it is, or there are
  * none left (then the conversation stays at its end).
  */
-function useBackTo(session: Session, transcript: Transcript, scroll: ConversationScroll) {
+function useBackTo(session: Session, transcript: Transcript, scroll: ConversationScroll, page: RefObject<HTMLElement | null>) {
   const backTo = useStore((s) => (s.backTo?.id === session.id ? s.backTo.anchor : null));
   const arrived = useStore((s) => s.arrived);
   const hasOlder = useHasOlder(session);
   const failed = useSessionFeed(session).older === "failed";
   useLayoutEffect(() => {
     if (!backTo || transcript.turns.length === 0) return;
-    const row = document.querySelector(`[data-scroll="conversation"] [data-anchor="${CSS.escape(backTo.key)}"]`);
+    const row = page.current?.querySelector(`[data-scroll="conversation"] [data-anchor="${CSS.escape(backTo.key)}"]`);
     if (row) scroll.place(row, backTo.top);
     else if (hasOlder) {
       if (failed) return;
-      readOlder();
+      readOlder(session.id);
       return;
     }
     arrived();
-  }, [backTo, transcript, hasOlder, failed, scroll, arrived]);
+  }, [session.id, backTo, transcript, hasOlder, failed, scroll, arrived, page]);
 }
 
 function isTurnStopped(transcript: Transcript, session: Session, problem: Problem | null): boolean {
@@ -276,7 +279,7 @@ function StartupBlocked({ session }: { session: Session }) {
         <span role="status" className="min-w-0 flex-1 px-2 text-base text-text3">
           {t("detail.startupBlocked", { agent: t(`agent.${session.agent}`) })}
         </span>
-        <Button onClick={() => setFace("terminal")}>{t("detail.openTerminal")}</Button>
+        <Button onClick={() => setFace(session.id, "terminal")}>{t("detail.openTerminal")}</Button>
       </div>
     </div>
   );
@@ -300,13 +303,13 @@ function needsNotice(phase: ReturnType<typeof useSessionFeed>["phase"], transcri
  * Reading the session (states.md §3): nothing for `delay.load`, then the conversation's still shape where
  * it will be; a failed read says so in the same place with Retry.
  */
-function FeedNotice({ phase }: { phase: ReturnType<typeof useSessionFeed>["phase"] }) {
+function FeedNotice({ session, phase }: { session: Session; phase: ReturnType<typeof useSessionFeed>["phase"] }) {
   const t = useT();
   if (phase === "failed") {
     return (
       <div role="status" className="flex items-center gap-1 pt-3 text-base text-text2 select-text">
         <span>{t("detail.readSessionFailed")}</span>
-        <Button onClick={retrySessionFeed}>{t("conn.retry")}</Button>
+        <Button onClick={() => retrySessionFeed(session)}>{t("conn.retry")}</Button>
       </div>
     );
   }
@@ -393,7 +396,9 @@ function chatLayout(props: Parameters<typeof fullPage>[0] & { work: Work | undef
   );
   // An attachment's file page takes the panel's place the same way (files.md §8).
   const attachment = reader?.kind === "attachment" && !files ? reader.attachment : undefined;
-  const page = panel || (attachment && <AttachmentPage key={`${attachment.hubId ?? ""}/${attachment.ref ?? attachment.name}`} file={attachment} docked={wide} enlarged={enlarged} room={room} />);
+  const page =
+    panel ||
+    (attachment && <AttachmentPage session={session.id} key={`${attachment.hubId ?? ""}/${attachment.ref ?? attachment.name}`} file={attachment} docked={wide} enlarged={enlarged} room={room} />);
   return {
     panel: page,
     page: !wide && (page || fullPage(props)),

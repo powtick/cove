@@ -71,9 +71,13 @@ public struct NavigationLayout: Codable, Equatable, Sendable {
 /// A group of siblings, the only place an item can move within.
 public struct OrderKey: Hashable, Sendable {
     public let rawValue: String
-    public static let domains = OrderKey(rawValue: "domains")
     public static let pins = OrderKey(rawValue: "pins")
-    public static func devices(_ domain: String) -> OrderKey { .init(rawValue: "devices/\(domain)") }
+    /// Every device, whatever its domain.
+    public static let devices = OrderKey(rawValue: "devices")
+    /// Before 2026-12-28 the devices were ordered within their domain, and the domains among themselves: that order is
+    /// where ``devices`` starts from. Only read.
+    static let domains = OrderKey(rawValue: "domains")
+    static func devices(of domain: String) -> OrderKey { .init(rawValue: "devices/\(domain)") }
     public static func repos(_ device: String) -> OrderKey { .init(rawValue: "repos/\(device)") }
     public static func branches(_ repo: String) -> OrderKey { .init(rawValue: "branches/\(repo)") }
     public static func sessions(_ branch: String) -> OrderKey { .init(rawValue: "sessions/\(branch)") }

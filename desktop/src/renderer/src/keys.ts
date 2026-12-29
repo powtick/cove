@@ -11,9 +11,11 @@ import { canCheckOrSave, panelOf, saveFile, togglePanel } from "./files/store";
 import { moduleOn } from "./nav/modules";
 import { canGoBack, forward, watchNavigation } from "./navigation";
 import { activeJump } from "./opening";
+import { currentPane } from "./panes";
 import { currentPlatform } from "./platform";
 import { usePluginPages } from "./plugins/store";
-import { attentionOf, hasChat } from "./shared";
+import { hasBeside, sidebarOf } from "./room";
+import { attentionOf, hasChat, type Session } from "./shared";
 import { type Command, commandOf } from "./shortcuts";
 import { SEARCH_ID } from "./sidebar/SearchRow";
 import { TREE_ID } from "./sidebar/SessionTree";
@@ -53,7 +55,7 @@ function search(s: Store): boolean {
   if (s.module !== "sessions") s.setModule("sessions");
   // Over to the list, not Back: the session on screen stays, so does the way back from it.
   if (s.tier === "narrow" && s.page === "detail") s.showList();
-  if (s.tier !== "narrow" && s.sidebar === "rail") s.expandSidebar();
+  if (s.tier !== "narrow" && sidebarOf(s) === "rail") s.expandSidebar();
   s.setSearchOpen(true);
   focusSoon(SEARCH_ID);
   return true;
@@ -61,9 +63,9 @@ function search(s: Store): boolean {
 
 /** Close Session: only the live session on screen; ignore repeats while its close is in progress. */
 function closeSession(s: Store): boolean {
-  const id = visibleLiveSession(s);
-  if (id === null) return false;
-  if (!s.closing[id]) s.close(id);
+  const session = visibleLiveSession(s);
+  if (!session) return false;
+  if (!s.closing[session.id]) s.close(session.id);
   return true;
 }
 
@@ -72,9 +74,7 @@ function closeSession(s: Store): boolean {
  * reach and the stop button shows. Pressed again while it is being interrupted, nothing more is sent.
  */
 function interrupt(s: Store): boolean {
-  const d = s.detail;
-  if (d.kind !== "session" || (s.tier === "narrow" && s.page !== "detail")) return false;
-  const session = s.snap.sessions.find((x) => x.id === d.id);
+  const session = visibleLiveSession(s);
   if (!session || attentionOf(session) !== "working" || problemOf(s.snap, session.machine)) return false;
   if (!live || !unscoped(session.id)) useExtras.getState().interrupt(session);
   else if (canInterruptOnHub(session.id)) s.interrupt(session.id);
@@ -84,36 +84,33 @@ function interrupt(s: Store): boolean {
 
 /** The conversation or the terminal: only a live session whose agent has a conversation has two faces. */
 function showFace(s: Store, face: "chat" | "terminal"): boolean {
-  const d = s.detail;
-  if (d.kind !== "session") return false;
-  const live = s.snap.sessions.find((x) => x.id === d.id);
-  if (!live || !hasChat(live.agent)) return false;
-  s.setFace(face);
+  const session = visibleLiveSession(s);
+  if (!session || !hasChat(session.agent)) return false;
+  s.setFace(session.id, face);
   return true;
 }
 
-/** The selected session can remain in state behind another module or the narrow list. */
-function visibleLiveSession(s: Store): string | null {
-  const d = s.detail;
-  if (s.first || s.module !== "sessions" || d.kind !== "session" || (s.tier === "narrow" && s.page !== "detail")) return null;
-  return s.snap.sessions.some((x) => x.id === d.id) ? d.id : null;
+/** The session the keyboard works on, while it is live. One behind another module or the narrow list is not on screen. */
+function visibleLiveSession(s: Store): Session | undefined {
+  const pane = s.first ? undefined : currentPane(s);
+  return pane && s.snap.sessions.find((x) => x.id === pane.id);
 }
 
 /** file panel (⌥⌘B): toggle the file panel of the session on screen. */
 function files(s: Store): boolean {
-  const id = visibleLiveSession(s);
-  if (id === null) return false;
-  togglePanel(id);
+  const session = visibleLiveSession(s);
+  if (!session) return false;
+  togglePanel(session.id);
   return true;
 }
 
 /** Save File (⌘S): save changes or check an outstanding receipt in the open panel. */
 function save(s: Store): boolean {
-  const id = visibleLiveSession(s);
-  if (id === null) return false;
-  const p = panelOf(id);
+  const session = visibleLiveSession(s);
+  if (!session) return false;
+  const p = panelOf(session.id);
   if (!p?.open || !canCheckOrSave(p.file)) return false;
-  saveFile(id);
+  saveFile(session.id);
   return true;
 }
 
@@ -161,6 +158,11 @@ const COMMANDS: Record<Command, (s: Store) => boolean> = {
     s.toggleSidebar();
     return true;
   },
+  topicsModule: (s) => {
+    if (!moduleOn("topics")) return false;
+    s.setModule("topics");
+    return true;
+  },
   sessionsModule: (s) => {
     s.setModule("sessions");
     return true;
@@ -198,7 +200,7 @@ function run(command: Command): boolean {
 /** Esc outside a text box: the overlay sidebar goes away first, then the rail, then it is a Back (the device drawer's layers among them). */
 function onEscape(): boolean {
   const s = useStore.getState();
-  if (s.tier === "medium" && s.sidebar === "overlay") {
+  if (sidebarOf(s) === "overlay") {
     s.setSidebar("rail");
     return true;
   }
@@ -206,7 +208,7 @@ function onEscape(): boolean {
     s.setRailOpen(false);
     return true;
   }
-  if (s.module === "settings" || !hasSidebar(s.module) || (s.tier === "narrow" && s.page === "detail")) return run("back");
+  if (s.module === "settings" || !hasSidebar(s.module) || hasBeside(s) || (s.tier === "narrow" && s.page === "detail")) return run("back");
   return false;
 }
 

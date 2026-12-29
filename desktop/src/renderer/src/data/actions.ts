@@ -7,7 +7,7 @@ import { call } from "./cove";
 import { beginInteractionSend, finishInteractionSend } from "./interaction-send";
 import { interruptRunning, interruptTurnOf } from "./interrupts";
 import { CoveError } from "./link";
-import { feed, live } from "./live";
+import { feeds, live } from "./live";
 import { useOpsState } from "./ops-state";
 import {
   cancelPendingInput,
@@ -122,14 +122,13 @@ export async function sendInputNowOnHub(sessionKey: string, inputId: string): Pr
   }
 }
 
-/** The session on screen as its feed has it; undefined for any other. */
+/** A session on screen as its feed has it; undefined for any other. */
 function onScreen(sessionKey: string) {
-  const s = feed?.store.getState();
-  const key = unscoped(sessionKey);
-  return s?.phase === "live" && s.open && key && s.open.hubId === key.hub && s.open.id === key.id ? s.snapshot?.session : undefined;
+  const s = feeds?.of(sessionKey)?.store.getState();
+  return s?.phase === "live" ? s.snapshot?.session : undefined;
 }
 
-/** Whether the session on screen has a turn to interrupt and an agent that can be (the stop button shows, so ⌘. works). */
+/** Whether a session on screen has a turn to interrupt and an agent that can be (the stop button shows, so ⌘. works). */
 export function canInterruptOnHub(sessionKey: string): boolean {
   const session = onScreen(sessionKey);
   return session !== undefined && interruptTurnOf(session) !== undefined && supports(session.capabilities, "session.interrupt", 1);
@@ -218,7 +217,7 @@ export async function confirmRewindOnHub(sessionKey: string, preview: RewindPrev
   useOpsState.getState().clearError(sessionKey);
   const key = crypto.randomUUID();
   try {
-    await confirmRewind(live, sessionKey, preview, files, { idempotencyKey: key, feed });
+    await confirmRewind(live, sessionKey, preview, files, { idempotencyKey: key, feeds });
     return true;
   } catch (error) {
     recordWriteFailure(sessionKey, { hubId: parsed.hub, op: "session/rewind", error, requestId: key });
@@ -248,7 +247,7 @@ export async function confirmForkOnHub(sessionKey: string, preview: ForkPreview)
   useOpsState.getState().clearError(sessionKey);
   const key = crypto.randomUUID();
   try {
-    const { scopedId } = await confirmFork(live, sessionKey, preview, { idempotencyKey: key, feed });
+    const { scopedId } = await confirmFork(live, sessionKey, preview, { idempotencyKey: key, feeds });
     useOpsState.getState().expectOpen(scopedId);
     return scopedId;
   } catch (error) {

@@ -25,7 +25,7 @@ import {
   workspacePageToken,
 } from "@cove/backend/ops";
 import * as z from "zod";
-import { appendEvent, type ConnectionContext, deliverFirstInput } from "./abp.js";
+import { appendEvent, type ConnectionContext, deliverFirstInput, endSession } from "./abp.js";
 import { dispatchExtendedOp } from "./cove-extra.js";
 import { preserveAuthAcrossReset } from "./persist.js";
 import { mockPluginOps } from "./plugins.js";
@@ -47,9 +47,11 @@ import {
   nowIso,
   requireLaunchAgent,
   sessionCapabilities,
+  topicOf,
   withdrawSeen,
 } from "./state.js";
 import { dispatchTaskOp } from "./tasks.js";
+import { dispatchTopicOp } from "./topics.js";
 import { archivePlace, makeWorktree, rememberBranch, restoreArchive } from "./worktrees.js";
 
 export const MockSetParamsSchema = z.object({
@@ -325,6 +327,7 @@ function dispatchOp(state: MockState, listeners: HubListeners, ctx: CoveCallCont
         if (!params.include_archived && archived !== Boolean(rec.archived_at)) continue;
         if (by !== undefined && (rec.created_by.kind !== "agent" || rec.created_by.session !== by)) continue;
         if (deviceFilter && rec.device !== deviceFilter) continue;
+        if (params.topic !== undefined && rec.topic !== params.topic) continue;
         const view = coveSessionView(rec);
         if (query) {
           const devName = state.devices.get(rec.device)?.name ?? "";
@@ -436,6 +439,7 @@ function dispatchOp(state: MockState, listeners: HubListeners, ctx: CoveCallCont
         id,
         device: device.id,
         created_by: actor,
+        ...topicOf(state, actor),
         ...(serviceId ? { service: serviceId } : {}),
         ...(wt ? { worktree: { id: wt.id, path: wt.path, ...(wt.branch ? { branch: wt.branch } : {}) } } : {}),
         ...(typeof params.subdir === "string" ? { subdir: params.subdir } : {}),
@@ -798,6 +802,17 @@ function dispatchOp(state: MockState, listeners: HubListeners, ctx: CoveCallCont
     default: {
       const task = dispatchTaskOp({ state, listeners, ctx }, op, params);
       if (task) return task.result;
+      const topic = dispatchTopicOp(
+        {
+          state,
+          listeners,
+          openSession: (create) => OPS["session/create"].result.parse(dispatchOp(state, listeners, ctx, "session/create", create)),
+          closeSession: (session) => endSession(state, listeners, session),
+        },
+        op,
+        params,
+      );
+      if (topic) return topic.result;
       const extended = dispatchExtendedOp(state, listeners, ctx, op, params);
       if (extended.handled) return extended.result;
       throw new MockError("internal", `unhandled operation ${op}`);

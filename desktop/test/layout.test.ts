@@ -1,10 +1,32 @@
 import { describe, expect, test } from "bun:test";
+import { besideRoom, canDock, docksIn, type Layout, roomFor, sessionRoom, sidebarOf, toggledSidebar } from "../src/renderer/src/room";
 import { SIZE } from "../src/renderer/src/shared";
-import { canDock, type Layout, type SidebarMode, sessionRoom, tierOf } from "../src/renderer/src/state";
+import { type SidebarMode, tierOf } from "../src/renderer/src/state";
 
 function layout(frameWidth: number, sidebarWidth: number = SIZE.sidebar, sidebar: SidebarMode = "docked"): Layout {
-  return { frameWidth, tier: tierOf(frameWidth), sidebar, sidebarWidth };
+  return { ...NOTHING_OPEN, frameWidth, tier: tierOf(frameWidth), sidebar, sidebarWidth };
 }
+
+const NOTHING_OPEN = {
+  module: "sessions",
+  page: "detail",
+  detail: { kind: "empty" },
+  snap: {
+    now: "",
+    time_zone: "UTC",
+    domains: [],
+    machines: [],
+    worktrees: [],
+    sessions: [],
+    archived: [],
+    topics: [{ id: "t", domain: "d", name: "Topic", main: "m", open: 2, closed: 0, version: 1 }],
+  },
+  topicPage: { kind: "topic", id: "t" },
+  topicViews: { t: { face: "chat", beside: { id: "b", face: "chat" } }, graph: { face: "chat", beside: { id: "b", face: "chat" } } },
+  sidebarCalled: false,
+  besideWidth: null,
+  besideFocus: false,
+} satisfies Omit<Layout, "frameWidth" | "tier" | "sidebar" | "sidebarWidth">;
 
 describe("right panel docking and detail room", () => {
   test("1440 wide docks at default sidebar and stays docked when the sidebar is dragged wider", () => {
@@ -56,5 +78,42 @@ describe("right panel docking and detail room", () => {
     expect(canDock(layout(900, SIZE.sidebar, "overlay"))).toBe(false);
     expect(canDock(layout(600, SIZE.sidebar, "docked"))).toBe(false);
     expect(sessionRoom(layout(600, SIZE.sidebar, "docked"))).toBe(600);
+  });
+});
+
+describe("two sessions side by side", () => {
+  const beside = (width: number, change: Partial<Layout> = {}): Layout => ({ ...layout(width), module: "topics", ...change });
+
+  test("the sidebar, the main session and the drawer share a window from 1116 on, each session at least 400 wide", () => {
+    const least = beside(1116);
+    expect(sidebarOf(least)).toBe("docked");
+    expect(besideRoom(least)).toEqual({ width: 400, max: 400, over: false });
+    expect(roomFor(least, "m")).toBe(400);
+    expect(roomFor(least, "b")).toBe(400);
+    const wide = beside(1640);
+    expect(besideRoom(wide).width).toBe(662);
+    expect(besideRoom({ ...wide, besideWidth: 2000 })).toEqual({ width: 924, max: 924, over: false });
+    expect(besideRoom({ ...wide, besideWidth: 10 }).width).toBe(400);
+  });
+
+  test("under that the sidebar gives way while the drawer is open, and comes over them when it is called", () => {
+    const squeezed = beside(1115);
+    expect(sidebarOf(squeezed)).toBe("rail");
+    expect(sessionRoom(squeezed)).toBe(1063);
+    expect(sidebarOf({ ...squeezed, sidebarCalled: true })).toBe("overlay");
+    expect(toggledSidebar(squeezed)).toEqual({ sidebarCalled: true });
+    // Closed, the sidebar is back as it was.
+    expect(sidebarOf({ ...squeezed, topicViews: {} })).toBe("docked");
+  });
+
+  test("where two do not fit the drawer covers the page under it, which keeps its width", () => {
+    const small = beside(820);
+    expect(besideRoom(small)).toEqual({ width: 400, max: 768, over: true });
+    expect(roomFor(small, "m")).toBe(768);
+  });
+
+  test("next to another session a right panel never docks: it would be a third column", () => {
+    expect(docksIn(beside(1900))).toBe(false);
+    expect(docksIn(beside(1900, { topicViews: {} }))).toBe(true);
   });
 });

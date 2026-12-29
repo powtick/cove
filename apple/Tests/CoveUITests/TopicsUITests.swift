@@ -1,0 +1,226 @@
+import XCTest
+
+/// The topics tab and the pages it leads to (design/topics.md §8), and what the session list says of topics.
+@MainActor
+final class TopicsUITests: XCTestCase {
+    override func setUp() {
+        super.setUp()
+        continueAfterFailure = false
+    }
+
+    private func launch(_ extra: [String] = []) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments =
+            [
+                "-cove-ui-fixture", "-cove-ui-topics", "-ApplePersistenceIgnoreState", "YES", "-AppleLanguages", "(en)",
+                "-AppleLocale", "en_US",
+            ] + extra
+        app.launch()
+        return app
+    }
+
+    private func keep(_ app: XCUIApplication, _ name: String) {
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
+    private func button(_ start: String, in app: XCUIApplication) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", start)).firstMatch
+    }
+
+    private func sessionPage(_ app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any)["session-title"].firstMatch
+    }
+
+    /// The app opens on the topics: a card says how many of its sessions wait and which is the most urgent, the tabs
+    /// how many in topics and in none. Those that ended are put away.
+    func testCardsAndTabs() {
+        let app = launch()
+        let topics = app.tabBars.buttons["Topics"]
+        XCTAssertTrue(topics.waitForExistence(timeout: 10))
+        XCTAssertTrue(topics.isSelected)
+        XCTAssertEqual(app.tabBars.buttons.count, 3)
+        XCTAssertEqual(topics.value as? String, "3 items")
+        let card = app.buttons["Billing export"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        XCTAssertEqual(card.value as? String, "3 needs action, Release getting started guide")
+        XCTAssertFalse(app.buttons["Dark theme"].exists)
+        keep(app, "1-topics")
+        button("Ended", in: app).tap()
+        XCTAssertTrue(app.buttons["Dark theme"].waitForExistence(timeout: 5))
+
+        // Right to its main session, and back.
+        card.tap()
+        XCTAssertTrue(sessionPage(app).waitForExistence(timeout: 5))
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        XCTAssertTrue(topics.isSelected)
+    }
+
+    /// The tree is one tap from any session of the topic, and one step back from another one is the main session.
+    func testTree() throws {
+        try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .pad, "A page of a narrow window")
+        let app = launch()
+        let card = app.buttons["Billing export"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 10))
+        card.tap()
+        let tree = app.buttons["topic-tree"].firstMatch
+        XCTAssertTrue(tree.waitForExistence(timeout: 5))
+        XCTAssertEqual(tree.value as? String, "needs action")
+        XCTAssertFalse(app.buttons["Terminal"].exists)
+        keep(app, "1-main")
+        tree.tap()
+        XCTAssertTrue(app.navigationBars["Billing export"].waitForExistence(timeout: 5))
+        let rows = app.buttons.matching(identifier: "topic-session")
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(rows.firstMatch.isSelected, "The one it was opened from")
+        keep(app, "2-tree")
+        let draft = button("Draft plugin interface", in: app)
+        XCTAssertTrue(draft.label.contains("lantern"), draft.label)
+        draft.tap()
+        XCTAssertTrue(app.navigationBars["Billing export"].waitForNonExistence(timeout: 5))
+        keep(app, "3-other")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertFalse(app.tabBars.buttons["Topics"].waitForExistence(timeout: 2), "The main session is under it")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+    }
+
+    /// A wide window: the topics are one side of the sidebar, the session is beside them, and the tree comes down from
+    /// its button.
+    func testWideWindow() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "Only a wide window")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let app = launch()
+        let sides = app.segmentedControls["home-sides"].firstMatch
+        XCTAssertTrue(sides.waitForExistence(timeout: 10))
+        XCTAssertTrue(sides.buttons["Topics"].isSelected)
+        let card = app.buttons["Billing export"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        keep(app, "1-topics")
+        card.tap()
+        let tree = app.buttons["topic-tree"].firstMatch
+        XCTAssertTrue(tree.waitForExistence(timeout: 5))
+        keep(app, "2-main")
+        tree.tap()
+        let draft = button("Draft plugin interface", in: app)
+        XCTAssertTrue(draft.waitForExistence(timeout: 5))
+        keep(app, "3-tree")
+        draft.tap()
+        XCTAssertTrue(draft.waitForNonExistence(timeout: 5), "The tree goes")
+        XCTAssertTrue(card.isHittable)
+        keep(app, "4-other")
+        sides.buttons["Sessions"].tap()
+        XCTAssertTrue(app.buttons["repo-filter"].firstMatch.waitForExistence(timeout: 5))
+        keep(app, "5-sessions")
+    }
+
+    /// A topic's menu asks before anything goes, and says what becomes of the open sessions.
+    func testCardMenu() {
+        let app = launch()
+        let card = app.buttons["Billing export"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 10))
+        card.press(forDuration: 1)
+        for item in ["Rename", "Replace Main Session", "Dissolve Topic"] {
+            XCTAssertTrue(app.buttons[item].waitForExistence(timeout: 5), item)
+        }
+        keep(app, "1-menu")
+        app.buttons["Rename"].tap()
+        let rename = app.alerts["Rename"]
+        XCTAssertTrue(rename.waitForExistence(timeout: 5))
+        XCTAssertEqual(rename.textFields.firstMatch.value as? String, "Billing export")
+        rename.buttons["Cancel"].tap()
+        card.press(forDuration: 1)
+        app.buttons["Dissolve Topic"].tap()
+        let ask = app.alerts["Dissolve topic “Billing export”?"]
+        XCTAssertTrue(ask.waitForExistence(timeout: 5))
+        XCTAssertTrue(
+            ask.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "4 sessions are still open")).firstMatch
+                .exists)
+        XCTAssertTrue(ask.buttons["Dissolve Only"].exists && ask.buttons["Dissolve and Close Sessions"].exists)
+        keep(app, "2-dissolve")
+        ask.buttons["Cancel"].tap()
+        XCTAssertTrue(card.exists)
+    }
+
+    /// The form takes a name and either a new main session or one that is there, which brings along what it sent out.
+    func testNewTopic() {
+        let app = launch()
+        XCTAssertTrue(app.buttons["new-topic"].waitForExistence(timeout: 10))
+        app.buttons["new-topic"].tap()
+        let form = app.navigationBars["New Topic"]
+        XCTAssertTrue(form.waitForExistence(timeout: 5))
+        let create = app.buttons["create-topic"]
+        XCTAssertFalse(create.isEnabled)
+        app.textFields["Topic name"].typeText("Webhooks")
+        keep(app, "1-new")
+        app.buttons["Existing"].tap()
+        let audit = button("Audit webhook signature check", in: app)
+        XCTAssertTrue(audit.waitForExistence(timeout: 5))
+        XCTAssertTrue(audit.label.contains("With 1 it sent out"), audit.label)
+        XCTAssertFalse(button("Draft plugin interface", in: app).exists, "One in a topic is not offered")
+        XCTAssertFalse(create.isEnabled)
+        audit.tap()
+        XCTAssertTrue(create.isEnabled)
+        keep(app, "2-existing")
+        // Nothing answers in the sample: the form stays as it was, with the reason.
+        create.tap()
+        XCTAssertTrue(
+            app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Couldn’t complete the action"))
+                .firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(form.exists)
+        form.buttons["Close"].tap()
+        XCTAssertTrue(form.waitForNonExistence(timeout: 5))
+    }
+
+    /// In the session list the sessions in topics are one row at the end; what another one sent out is under its number.
+    func testSessionList() {
+        let app = launch()
+        XCTAssertTrue(app.tabBars.buttons["Sessions"].waitForExistence(timeout: 10))
+        app.tabBars.buttons["Sessions"].tap()
+        // Lab has sessions of the same names.
+        app.buttons["domain-filter"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Workshop"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["Workshop"].firstMatch.tap()
+        let audit = button("Audit webhook signature check", in: app)
+        XCTAssertTrue(audit.waitForExistence(timeout: 5))
+        XCTAssertFalse(button("Draft plugin interface", in: app).exists)
+        let suite = button("Run integration suite locally", in: app)
+        XCTAssertFalse(suite.exists)
+        XCTAssertEqual(audit.value as? String, "Collapsed")
+        keep(app, "1-list")
+        // The number is a button of its own next to the title.
+        let number = app.coordinate(withNormalizedOffset: .zero).withOffset(
+            CGVector(dx: audit.frame.maxX - 60, dy: audit.frame.midY))
+        number.tap()
+        XCTAssertTrue(suite.waitForExistence(timeout: 5))
+        XCTAssertEqual(audit.value as? String, "Expanded")
+        XCTAssertTrue(app.tabBars.buttons["Topics"].exists, "Nothing opened")
+        keep(app, "2-unfolded")
+
+        let inTopics = button("Sessions in Topics 4", in: app)
+        for _ in 0..<4 where !inTopics.isHittable { app.swipeUp(velocity: .slow) }
+        XCTAssertEqual(inTopics.value as? String, "Collapsed")
+        inTopics.tap()
+        let draft = button("Draft plugin interface", in: app)
+        XCTAssertTrue(draft.waitForExistence(timeout: 5))
+        XCTAssertTrue(draft.label.hasSuffix("Billing export"), draft.label)
+        keep(app, "3-in-topics")
+    }
+
+    /// Tapping a notification of a session that was sent out opens it; one step back is the topic's main session, then
+    /// the topics.
+    func testNotificationOpensOverTheMainSession() {
+        let app = launch(["-cove-ui-notified-session"])
+        XCTAssertTrue(sessionPage(app).waitForExistence(timeout: 10))
+        let topics = app.tabBars.buttons["Topics"]
+        XCTAssertFalse(topics.exists)
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertFalse(topics.waitForExistence(timeout: 2), "The main session is under it")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(topics.waitForExistence(timeout: 5))
+        XCTAssertTrue(topics.isSelected)
+    }
+}

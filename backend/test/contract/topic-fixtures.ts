@@ -125,6 +125,14 @@ export const topicFixtures: Readonly<Record<Topic, TopicFixture>> = {
       step("task/run", { task: ids.task, request_id: ids.secondRequest }, { upserts: [{ task: ids.task, trigger: "manual" }] }),
     ],
   },
+  session_topics: {
+    block: "B4",
+    initial: { items: [{ id: ids.topic, main_session: ids.secondSession }] },
+    steps: [
+      step("topic/rename", { topic: ids.topic, name: "First topic rename", version }, { upserts: [{ id: ids.topic, name: "First topic rename" }] }),
+      step("topic/dissolve", { topic: ids.topic, close_sessions: false }, { removes: [ids.topic] }),
+    ],
+  },
   plugins: {
     block: "B10",
     initial: { items: [{ id: ids.plugin, state: "running" }] },

@@ -1,7 +1,7 @@
 import { openEnum } from "@agent-bridge/protocol";
 import * as z from "zod";
 
-export const HubModuleValues = z.enum(["push", "automations", "plugins", "im", "backup"]);
+export const HubModuleValues = z.enum(["push", "automations", "plugins", "topics", "im", "backup"]);
 export type HubModule = z.infer<typeof HubModuleValues>;
 export const HubModuleSchema = openEnum(HubModuleValues.options, "Modules enabled on this hub.");
-export const DEFAULT_MODULES: readonly HubModule[] = ["push", "automations", "plugins", "backup"];
+export const DEFAULT_MODULES: readonly HubModule[] = ["push", "automations", "plugins", "topics", "backup"];

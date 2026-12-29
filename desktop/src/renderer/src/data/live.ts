@@ -7,7 +7,7 @@ import { bridge } from "../platform/electron";
 import { uploadAttachmentsOnHub } from "./attachments-web";
 import { BackgroundActions } from "./background-actions";
 import { cacheName, idbBackend } from "./cache-idb";
-import { SessionFeed } from "./feed";
+import { SessionFeeds } from "./feeds";
 import { type HubDataRuntime, startHubData } from "./hub";
 import { clearAnswers } from "./interaction-send";
 import { type OutboxDeps, watchOutgoing } from "./outbox";
@@ -33,11 +33,11 @@ export const live: HubDataRuntime | null = (() => {
 
 export const background = live ? new BackgroundActions(live) : null;
 
-/** The session on screen, over its domain's link (the session page); null in a browser tab. */
-export const feed: SessionFeed | null = (() => {
+/** The sessions on screen, over their domains' links (the session pages); null in a browser tab. */
+export const feeds: SessionFeeds | null = (() => {
   if (!live) return null;
   live.onDropped(clearAnswers);
-  const f = new SessionFeed(live);
+  const f = new SessionFeeds(live);
   live.onEngine((hubId, output) => f.onEngine(hubId, output));
   return f;
 })();

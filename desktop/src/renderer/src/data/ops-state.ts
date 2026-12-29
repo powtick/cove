@@ -15,9 +15,16 @@ export interface UnknownOp {
   readonly onDone?: (result: JsonValue | undefined) => void;
 }
 
+/** The error of a change to a topic: it shows on the topics page, wherever the change was made. */
+export const TOPICS_OPS = "topics";
+
 export interface PendingOpenTarget {
   readonly id: string;
   readonly face: "chat" | "terminal";
+  /** The topic it opens on, once the hub's list has it with this main session. */
+  readonly topic?: string | undefined;
+  /** Come to by a notification: a topic's session opens on its topic. */
+  readonly called?: boolean;
 }
 
 interface OpsState {
@@ -29,7 +36,8 @@ interface OpsState {
   recordUnknown(key: string, op: Omit<UnknownOp, "checking">): void;
   setChecking(key: string, checking: boolean, note?: string): void;
   clearUnknown(key: string): void;
-  expectOpen(id: string, face?: "chat" | "terminal"): void;
+  expectOpen(id: string, face?: "chat" | "terminal", topic?: string): void;
+  expectCalled(id: string): void;
   clearPendingOpen(): void;
   clearDomain(hubId: string): void;
   reset(): void;
@@ -64,7 +72,8 @@ export const useOpsState = create<OpsState>()((set) => ({
       const { [key]: _gone, ...unknowns } = s.unknowns;
       return { unknowns };
     }),
-  expectOpen: (id, face = "chat") => set({ pendingOpen: { id, face } }),
+  expectOpen: (id, face = "chat", topic) => set({ pendingOpen: { id, face, topic } }),
+  expectCalled: (id) => set({ pendingOpen: { id, face: "chat", called: true } }),
   clearPendingOpen: () => set({ pendingOpen: null }),
   clearDomain: (hubId) =>
     set((s) => {

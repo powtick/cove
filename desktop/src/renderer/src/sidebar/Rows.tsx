@@ -1,28 +1,29 @@
-import { Archive, ChevronRight, Ellipsis, Folder, GitBranch, GitFork, Pin, SquarePen } from "lucide-react";
+import { Archive, ChevronRight, Ellipsis, Folder, GitBranch, GitFork, ListTree, Pin, SquarePen } from "lucide-react";
 import { type MouseEvent, type ReactElement, type RefObject, useLayoutEffect, useRef } from "react";
 import { useT } from "../i18n";
-import { AgentMark, StatusMark } from "../marks/AgentMark";
+import { StatusMark } from "../marks/AgentMark";
+import { DomainMark } from "../marks/DomainMark";
 import { HardwareMark } from "../marks/HardwareMark";
 import { useShownDomains } from "../nav/scope";
 import { rowDomId } from "../rows";
-import { type Attention, connectionOf, DELAY, groupKey, hardwareOf, type NavRow, type Session, type SessionNode, type Snapshot, sessionTitle, type Translate } from "../shared";
+import { type Attention, connectionOf, DELAY, type DeviceNode, groupKey, hardwareOf, type NavRow, type SessionNode, type Snapshot } from "../shared";
 import { useStore } from "../store";
 import { HoverHint } from "../ui/Hint";
 import { Icon } from "../ui/Icon";
 import { MiddleText } from "../ui/MiddleText";
 import { foldable } from "./tree-keys";
 
-type RowOf<K extends NavRow["kind"]> = Extract<NavRow, { kind: K }>;
+export type RowOf<K extends NavRow["kind"]> = Extract<NavRow, { kind: K }>;
 
 /*
- * The session list's rows (components §1), all `base` (14) except the domain caption, told apart by weight, colour,
- * marks and indent rather than size or guide lines:
- *   Pinned / domain  a caption in `text3` (the pin's glyph, or a thin rule to the right edge), the chevron only when folded
- *   device           its hardware mark and name, medium `text`; the chevron on hover or when folded; “Offline” at the end
- *   repository       one indent step in: chevron, folder, the name medium `text` and its primary checkout's “· branch”
- *   worktree         chevron in the repository chevron's column, branch glyph in the folder's column, the branch (`small` `text2`)
- *   session          one shared deeper inset: the agent's mark under the worktree's name, the title, its state mark
- * Device and repository rows share size, weight and height.
+ * The session list's rows (components §1), told apart by weight, colour, marks and indent rather than guide lines:
+ *   Pinned / device  a caption (`caption` `text2`): the pin's glyph, or the domain's logo and the device; “Offline” at the end
+ *   repository       from the same edge: chevron, folder, the name medium `text` and its primary checkout's “· branch”
+ *   worktree         chevron and branch glyph in the repository's columns, the branch (`small` `text2`)
+ *   session          one step in: the agent's mark under the repository's and the worktree's names, the title, how many
+ *                    it sent out, its state mark; one another sent out one more step in
+ *   “N more”         the sessions a repository leaves out
+ *   in topics        at the end, a title that opens; its sessions with their topic's name
  */
 
 export interface RowState {
@@ -34,18 +35,20 @@ export interface RowState {
   menu: boolean;
   /** One-column layout: touch sizes, no hover-only controls. */
   narrow: boolean;
+  /** Searching: every session is where it works, a topic's says which topic it is in. */
+  searching: boolean;
   /** Suppress row hover hints while the pointer is pressed, a drag is lifted, a menu is open, or a session is renaming. */
   hintDisabled: boolean;
 }
 
 /** A selectable row: inset from the sidebar edge, rounded highlight. */
-function rowClass(st: RowState, extra = "", hover = true) {
+export function rowClass(st: RowState, extra = "", hover = true) {
   const fill = st.selected ? "bg-sel" : hover ? "hover:bg-fill" : "";
   const ring = st.menu ? "inset-ring inset-ring-ring" : st.cursor ? "group-focus-visible/tree:inset-ring group-focus-visible/tree:inset-ring-ring" : "";
   return `group/row relative mx-1 flex h-row items-center gap-1 rounded-row px-1 ${fill} ${ring} ${extra}`;
 }
 
-function attrs(row: NavRow, st: RowState) {
+export function attrs(row: NavRow, st: RowState) {
   return { id: rowDomId(row.key), "data-row-key": row.key, "data-cursor": st.cursor ? "" : undefined };
 }
 
@@ -55,11 +58,11 @@ function Lead({ lead }: { lead: SessionNode | null }) {
 }
 
 /** The disclosure: points right when folded, down when open. */
-function Chevron({ open, className = "" }: { open: boolean; className?: string }) {
+export function Chevron({ open, className = "" }: { open: boolean; className?: string }) {
   return <Icon icon={ChevronRight} className={`text-text3 ${open ? "rotate-90" : ""} ${className}`} />;
 }
 
-/** “Pinned”: the pin and the word, a caption like the domains'; tapping folds it. */
+/** “Pinned”: the pin and the word, a caption like the devices'; tapping folds it. */
 export function PinsRow({ row, st }: { row: RowOf<"pins">; st: RowState }) {
   const t = useT();
   const name = t("sidebar.pinned");
@@ -69,15 +72,15 @@ export function PinsRow({ row, st }: { row: RowOf<"pins">; st: RowState }) {
       <div
         {...attrs(row, st)}
         role="treeitem"
-        aria-level={1}
+        aria-level={row.level}
         aria-expanded={row.expanded}
         aria-selected="false"
         aria-label={t(row.expanded ? "a11y.expanded" : "a11y.collapsed", { name })}
-        className={rowClass(st, "text-small font-semibold text-text3", false)}
+        className={rowClass(st, "text-caption text-text2")}
       >
-        <Icon icon={Pin} className="rotate-30" />
+        <Icon icon={Pin} className="rotate-30 text-text3" />
         <span className="min-w-0 truncate">{name}</span>
-        <Chevron open={row.expanded} />
+        <Chevron open={row.expanded} className={row.expanded && !st.narrow ? "invisible group-hover/row:visible" : ""} />
         <span className="flex-1" />
         <Lead lead={row.lead} />
       </div>
@@ -85,57 +88,43 @@ export function PinsRow({ row, st }: { row: RowOf<"pins">; st: RowState }) {
   );
 }
 
-/** A domain: its name as a caption with a thin rule to the right edge; folded, a chevron and its most urgent mark. */
-export function DomainRow({ row, st }: { row: RowOf<"domain">; st: RowState }) {
-  const t = useT();
-  const { domain } = row.node;
+/** A device's domain and name, as its row and the line over a scrolled list say them; the hardware mark while one domain is shown. */
+export function PlaceName({ device }: { device: DeviceNode }) {
+  const several = useShownDomains().length > 1;
   return (
-    <div className="flex h-full flex-col justify-end">
-      {/* biome-ignore lint/a11y/useFocusableInteractive: the tree keeps the focus and points at its rows with aria-activedescendant; a row never takes it. */}
-      <div
-        {...attrs(row, st)}
-        data-domain={domain.id}
-        role="treeitem"
-        aria-level={1}
-        aria-expanded={row.expanded}
-        aria-selected="false"
-        aria-label={t(row.expanded ? "a11y.expanded" : "a11y.collapsed", { name: domain.name })}
-        className={rowClass(st, "text-small font-semibold text-text3", false)}
-      >
-        <span className="min-w-0 truncate">{domain.name}</span>
-        {!row.expanded && <Chevron open={false} />}
-        <span aria-hidden="true" className="h-px min-w-1 flex-1 bg-hair" />
-        <Lead lead={row.lead} />
-      </div>
-    </div>
+    <>
+      <span className="flex w-icon shrink-0 items-center justify-center" title={several ? device.domain.name : undefined}>
+        {several ? <DomainMark domain={device.domain} className="size-mark" /> : <HardwareMark hardware={hardwareOf(device.machine)} className="text-text3" />}
+      </span>
+      <MiddleText text={device.machine.name} keep={6} className="min-w-0 shrink" tooltip={false} />
+    </>
   );
 }
 
-/** A device: its hardware mark and name; the chevron shows on hover and while folded; “Offline” when it is. */
+/** A device: its domain's logo and its name; the chevron shows on hover and while folded; “Offline” when it is. */
 export function DeviceRow({ row, st }: { row: RowOf<"device">; st: RowState }) {
   const t = useT();
-  const { machine } = row.node;
-  const foldable = row.node.repos.length > 0;
-  const offline = machine.status === "offline";
-  const name = offline ? t("a11y.detail", { name: machine.name, detail: t("devices.offline") }) : machine.name;
+  const place = usePlace(row.node.machine);
+  const canFold = foldable(row);
+  const offline = row.node.machine.status === "offline";
+  const name = offline ? t("a11y.detail", { name: place, detail: t("devices.offline") }) : place;
   return (
     <div className="flex h-full flex-col justify-end">
       {/* biome-ignore lint/a11y/useFocusableInteractive: the tree keeps the focus and points at its rows with aria-activedescendant; a row never takes it. */}
       <div
         {...attrs(row, st)}
-        data-device={machine.id}
+        data-device={row.node.key}
         role="treeitem"
-        aria-level={2}
-        aria-expanded={foldable ? row.expanded : undefined}
+        aria-level={row.level}
+        aria-expanded={canFold ? row.expanded : undefined}
         aria-selected="false"
-        aria-label={foldable ? t(row.expanded ? "a11y.expanded" : "a11y.collapsed", { name }) : name}
-        className={rowClass(st, "text-base font-medium text-text", foldable)}
+        aria-label={canFold ? t(row.expanded ? "a11y.expanded" : "a11y.collapsed", { name }) : name}
+        className={rowClass(st, "text-caption text-text2", canFold)}
       >
-        <HardwareMark hardware={hardwareOf(machine)} className="text-text2" />
-        <MiddleText text={machine.name} keep={6} className="min-w-0 shrink" tooltip={false} />
-        {foldable && <Chevron open={row.expanded} className={row.expanded && !st.narrow ? "invisible group-hover/row:visible" : ""} />}
+        <PlaceName device={row.node} />
+        {canFold && <Chevron open={row.expanded} className={row.expanded && !st.narrow ? "invisible group-hover/row:visible" : ""} />}
         <span className="flex-1" />
-        {offline && <span className="shrink-0 text-caption font-normal text-text3">{t("devices.offline")}</span>}
+        {offline && <span className="shrink-0 text-text3">{t("devices.offline")}</span>}
         <Lead lead={row.lead} />
       </div>
     </div>
@@ -187,7 +176,7 @@ function openRowMenu(e: MouseEvent<HTMLButtonElement>) {
 }
 
 /** A row's hover buttons (components §1): “…”, the same menu as a right click, and “New Session” there (§11). */
-function HoverActions({ onNew }: { onNew?: (() => void) | undefined }) {
+export function HoverActions({ onNew }: { onNew?: (() => void) | undefined }) {
   const t = useT();
   const button = "flex size-hit shrink-0 items-center justify-center rounded-item text-text3 outline-none hover:text-text";
   return (
@@ -227,7 +216,7 @@ function mainPathOf(snap: Snapshot, key: string): string {
 }
 
 /**
- * A repository, one indent step in: the chevron, the folder, its name and the branch its primary checkout is on
+ * A repository: the chevron, the folder, its name and the branch its primary checkout is on
  * (“harbor · main”); under “Pinned” its domain and device at the end. Folded, its most urgent session's mark. Hover
  * swaps the end for “…” and “New Session”; only “…” while its device is out of reach.
  */
@@ -250,13 +239,12 @@ export function GroupRow({ row, st, onNew }: { row: RowOf<"group">; st: RowState
         data-project-header=""
         data-pinned={row.underPins ? "" : undefined}
         role="treeitem"
-        aria-level={row.underPins ? 2 : 3}
+        aria-level={row.level}
         aria-expanded={foldable ? row.expanded : undefined}
         aria-selected="false"
         aria-label={t("a11y.detail", { name: title, detail: place })}
         className={rowClass(st, "text-base font-medium text-text", false)}
       >
-        <span className="w-indent shrink-0" aria-hidden="true" />
         {foldable ? <Chevron open={row.expanded} /> : <span className="w-icon shrink-0" aria-hidden="true" />}
         <span ref={nameRef} className="flex min-w-0 shrink items-center gap-1">
           <Icon icon={Folder} className="text-text2" />
@@ -302,13 +290,12 @@ export function BranchRow({ row, st, onNew }: { row: RowOf<"branch">; st: RowSta
       <div
         {...attrs(row, st)}
         role="treeitem"
-        aria-level={row.repo.pinned ? 3 : 4}
+        aria-level={row.level}
         aria-expanded={canFold ? row.expanded : undefined}
         aria-selected="false"
         aria-label={`${group.repo} · ${name}`}
         className={rowClass(st, "text-small text-text2", false)}
       >
-        <span className="w-indent shrink-0" aria-hidden="true" />
         {canFold ? <Chevron open={row.expanded} /> : <span className="w-icon shrink-0" aria-hidden="true" />}
         <span ref={nameRef} className="flex min-w-0 flex-1 items-center gap-1">
           <Icon icon={row.primary ? GitBranch : GitFork} className="text-text3" />
@@ -326,7 +313,7 @@ export function BranchRow({ row, st, onNew }: { row: RowOf<"branch">; st: RowSta
 }
 
 /** A row's state mark in a spinner-sized box, so a dot and the spinner share one center at the row's end. */
-function StatusEnd({ attention, offline }: { attention: Attention; offline?: boolean | undefined }) {
+export function StatusEnd({ attention, offline }: { attention: Attention; offline?: boolean | undefined }) {
   return (
     <span className="flex size-spin shrink-0 items-center justify-center">
       <StatusMark attention={attention} offline={offline} />
@@ -334,56 +321,36 @@ function StatusEnd({ attention, offline }: { attention: Attention; offline?: boo
   );
 }
 
-function sessionNames(session: Session, state: string, t: Translate) {
-  const title = sessionTitle(session, t);
-  const agent = t(`agent.${session.agent}`);
-  const label = title === agent ? t("a11y.detail", { name: title, detail: state }) : t("a11y.session", { title, agent, state });
-  return { title, label };
-}
+/** Empty columns before a row's mark, one icon wide each. */
+export const Steps = ({ n }: { n: number }) => <span className="shrink-0" aria-hidden="true" style={{ width: `calc(${n} * var(--spacing-icon) + ${n - 1} * var(--spacing))` }} />;
 
-/**
- * Session: one shared inset, the agent's logo lined up with the worktree's and the repository's names, the title,
- * its state mark at the end (no time, components §1). A seen session's logo fades, keeping its colors, and its title
- * steps back to text2 when unselected. Out of reach the state is unknown: a hollow dot, read as “Device offline” when
- * it is the machine, “State unknown” when the hub.
- */
-export function SessionRow({ row, st }: { row: RowOf<"session">; st: RowState }) {
+/** “N more”: the sessions a repository leaves out; pressing it narrows the list to the repository, which has them all. */
+export function MoreRow({ row, st }: { row: RowOf<"more">; st: RowState }) {
   const t = useT();
-  const renaming = useStore((s) => s.renaming === row.node.session.id);
-  const machineOffline = useStore((s) => connectionOf(s.snap, row.node.session.machine) === "offline");
-  const { session, attention } = row.node;
-  const state = row.node.offline ? t(machineOffline ? "conn.deviceOffline" : "conn.unknown") : t(`state.${attention}`);
-  const { title, label } = sessionNames(session, state, t);
   return (
     // biome-ignore lint/a11y/useFocusableInteractive: the tree keeps the focus and points at its rows with aria-activedescendant; a row never takes it.
-    <div
-      {...attrs(row, st)}
-      data-attention={attention}
-      role="treeitem"
-      aria-level={(row.repo.pinned ? 3 : 4) + (row.headed ? 1 : 0)}
-      aria-selected={st.selected}
-      aria-label={label}
-      className={rowClass(st, "text-base")}
-    >
-      <span className="w-indent shrink-0" aria-hidden="true" />
-      <span className="w-icon shrink-0" aria-hidden="true" />
-      <span className="w-icon shrink-0" aria-hidden="true" />
-      <AgentMark agent={session.agent} attention={attention} />
-      {renaming ? (
-        <RenameField id={session.id} title={session.title} />
-      ) : (
-        <span className={`min-w-0 flex-1 truncate ${!st.selected && attention === "idle" ? "text-text2" : "text-text"}`}>{title}</span>
-      )}
-      <span className="relative flex w-hit shrink-0 items-center justify-end">
-        <span className={`flex ${!st.narrow && !renaming ? "group-hover/row:invisible" : ""}`}>
-          <StatusEnd attention={attention} offline={row.node.offline} />
-        </span>
-        {!st.narrow && !renaming && (
-          <span className="absolute right-0">
-            <HoverActions />
-          </span>
-        )}
-      </span>
+    <div {...attrs(row, st)} role="treeitem" aria-level={row.level} aria-selected="false" className={rowClass(st, "text-small text-text3 hover:text-text")}>
+      <Steps n={2} />
+      <span className="min-w-0 flex-1 truncate">{t("sidebar.others", { n: row.count })}</span>
+      <Lead lead={row.lead} />
+    </div>
+  );
+}
+
+/** “Sessions in Topics N”: at the end of the list, folded; the dot of one that waits for the user or failed. */
+export function TopicsRow({ row, st }: { row: RowOf<"topics">; st: RowState }) {
+  const t = useT();
+  return (
+    <div className="flex h-full flex-col justify-end">
+      {/* biome-ignore lint/a11y/useFocusableInteractive: the tree keeps the focus and points at its rows with aria-activedescendant; a row never takes it. */}
+      <div {...attrs(row, st)} role="treeitem" aria-level={row.level} aria-expanded={row.expanded} aria-selected="false" className={rowClass(st, "text-base text-text2")}>
+        <Icon icon={ListTree} className="text-text3" />
+        <span className="min-w-0 truncate">{t("sidebar.inTopics")}</span>
+        <span className="text-caption text-text3 tabular-nums">{row.count}</span>
+        <Chevron open={row.expanded} />
+        <span className="flex-1" />
+        <Lead lead={row.lead} />
+      </div>
     </div>
   );
 }
@@ -394,7 +361,7 @@ export function ArchiveRow({ row, st }: { row: RowOf<"archive">; st: RowState })
   return (
     <div className="flex h-full flex-col justify-end">
       {/* biome-ignore lint/a11y/useFocusableInteractive: the tree keeps the focus and points at its rows with aria-activedescendant; a row never takes it. */}
-      <div {...attrs(row, st)} role="treeitem" aria-level={1} aria-expanded={row.open} aria-selected="false" className={rowClass(st, "text-base font-semibold text-text")}>
+      <div {...attrs(row, st)} role="treeitem" aria-level={row.level} aria-expanded={row.open} aria-selected="false" className={rowClass(st, "text-base font-semibold text-text")}>
         <span className="relative flex size-icon shrink-0 text-text2">
           <Icon icon={Archive} className={st.narrow ? "" : "group-hover/row:hidden group-data-cursor/row:hidden"} />
           {!st.narrow && <Icon icon={ChevronRight} className={`absolute inset-0 hidden group-hover/row:block group-data-cursor/row:block ${row.open ? "rotate-90" : ""}`} />}
@@ -407,24 +374,8 @@ export function ArchiveRow({ row, st }: { row: RowOf<"archive">; st: RowState })
   );
 }
 
-/** A closed session: a faded logo in its own colors and the title, nothing at the end. */
-export function ArchivedRow({ row, st }: { row: RowOf<"archived">; st: RowState }) {
-  const t = useT();
-  const { session } = row.node;
-  const { title, label } = sessionNames(session, t("state.idle"), t);
-  return (
-    // biome-ignore lint/a11y/useFocusableInteractive: the tree keeps the focus and points at its rows with aria-activedescendant; a row never takes it.
-    <div {...attrs(row, st)} role="treeitem" aria-level={2} aria-selected={st.selected} aria-label={label} className={rowClass(st, "text-base")}>
-      <span className="ml-indent flex shrink-0">
-        <AgentMark agent={session.agent} attention="idle" />
-      </span>
-      <span className={`min-w-0 flex-1 truncate ${st.selected ? "text-text" : "text-text2"}`}>{title}</span>
-    </div>
-  );
-}
-
 /** In-place rename: Enter keeps, Esc drops, leaving the field keeps. */
-function RenameField({ id, title }: { id: string; title: string }) {
+export function RenameField({ id, title }: { id: string; title: string }) {
   const t = useT();
   const ref = useRef<HTMLInputElement>(null);
   const commit = useStore((s) => s.commitRename);
@@ -433,7 +384,8 @@ function RenameField({ id, title }: { id: string; title: string }) {
     ref.current?.focus();
     ref.current?.select();
   }, []);
-  const backToList = () => document.getElementById("session-tree")?.focus();
+  // Back to where it was renamed: the session list, or the row in a topic's tree.
+  const backToList = () => (document.getElementById("session-tree") ?? document.querySelector<HTMLElement>(`[data-session="${CSS.escape(id)}"] [data-row]`))?.focus();
   return (
     <input
       ref={ref}

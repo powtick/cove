@@ -1,46 +1,14 @@
 import CoveKit
 import SwiftUI
 
-/// Navigation destinations pushed on compact layouts (iPhone) or displayed in detail column on iPad.
-enum AppRoute: Hashable {
-    case session(ScopedSessionID)
-    case newSession
-    case join
-    case module(HomeModuleDestination)
-    /// Settings → About, opened by “Update App” too.
-    case about
-    case automation(ScopedTaskID)
-    /// `setsUp`: just installed, so what it still needs from a person follows by itself.
-    case plugin(ScopedPluginID, setsUp: Bool = false)
-    case pluginOffer(ScopedOfferID)
-
-    /// The domain whose page it is.
-    var domainID: String? {
-        switch self {
-        case .session(let id): id.domainID
-        case .automation(let id): id.domainID
-        case .plugin(let id, _): id.domainID
-        case .pluginOffer(let id): id.domainID
-        case .newSession, .join, .module, .about: nil
-        }
-    }
-
-    /// A session and the new session page have the whole screen: they lie over the tabs, bars and all.
-    var coversTabs: Bool {
-        switch self {
-        case .session, .newSession: true
-        case .automation, .plugin, .pluginOffer, .join, .module, .about: false
-        }
-    }
-}
-
 /// Top-level adaptive container (`HomeTabs` on iPhone, `NavigationSplitView` on iPad).
 struct RootView: View {
     @Bindable var coordinator: AppCoordinator
     @ObservedObject var notifications: PushNotifications
     @Environment(\.horizontalSizeClass) private var sizeClass
 
-    @State private var tab = HomeTab.sessions
+    /// The app opens on the topics; with none to show, `shownTab` is the sessions.
+    @State private var tab = HomeTab.topics
     /// The pages over the tabs, and those inside Manage, which keep the tab bar.
     @State private var path: [AppRoute] = []
     @State private var managePath: [AppRoute] = []
@@ -54,11 +22,17 @@ struct RootView: View {
     /// What lies over a module in the split view: About, an automation or a plugin.
     @State private var splitDetailPath: [AppRoute] = []
     @State private var visibleDetails: Set<ScopedSessionID> = []
+    @State private var topicForm: TopicFormModel?
+    /// The new-session page of the topic whose main session is being replaced, kept while it is open.
+    @State private var replacement: NewSessionModel?
+
+    private var shownTab: HomeTab { tab == .topics && !coordinator.appStore.hasTopics ? .sessions : tab }
+    private var tabChoice: Binding<HomeTab> { Binding(get: { shownTab }, set: { tab = $0 }) }
 
     /// The page on screen; nil for a tab's own page.
     private var shownRoute: AppRoute? {
         if sizeClass == .regular { return splitRoute }
-        return path.last ?? (tab == .manage ? managePath.last : nil)
+        return path.last ?? (shownTab == .manage ? managePath.last : nil)
     }
 
     private var selectedSessionID: ScopedSessionID? {
@@ -131,7 +105,7 @@ struct RootView: View {
             if gone(revealSession?.domainID) { revealSession = nil }
             if joined.isEmpty {
                 managePath = []
-                tab = .sessions
+                tab = .topics
             }
         }
         .onChange(of: coordinator.appStore.scopeID) { _, only in
@@ -157,8 +131,9 @@ struct RootView: View {
             }
         }
         .onChange(of: selectedSessionID) { _, selection in
-            // A newly created session may reach the list after its detail page opens or closes.
-            if let selection { revealSession = selection }
+            // A newly created session may reach the list after its detail page opens or closes. From its topic it opens
+            // without unfolding anything there.
+            if let selection, shownTab != .topics { revealSession = selection }
         }
         .onChange(of: activeSessionRoutes) { oldRoutes, newRoutes in
             // A popped destination still participates in the transition until it disappears.
@@ -171,6 +146,9 @@ struct RootView: View {
             .modifier(DebugNotification(coordinator: coordinator, open: openNotification))
         #endif
         .onOpenURL(perform: handleOpenURL)
+        .sheet(item: $topicForm) { form in
+            TopicForm(model: form) { main in showTopicMain(main) }
+        }
         .onChange(of: coordinator.isBootstrapped) { _, bootstrapped in
             guard bootstrapped, let link = pendingLaunchLink else { return }
             pendingLaunchLink = nil
@@ -207,16 +185,22 @@ struct RootView: View {
         Group {
             if sizeClass == .regular {
                 NavigationSplitView(columnVisibility: $columnVisibility) {
-                    sessionListScreen
+                    WideSidebar(coordinator: coordinator, tab: tabChoice) {
+                        topicsScreen
+                    } sessions: {
+                        sessionListScreen
+                    }
                 } detail: {
                     NavigationStack(path: $splitDetailPath) {
-                        splitDetailContent
+                        splitRoot
                             .navigationDestination(for: AppRoute.self) { routeDestinationView($0) }
                     }
                 }
             } else {
                 CoverStack(path: $path) {
-                    HomeTabs(coordinator: coordinator, tab: $tab) {
+                    HomeTabs(coordinator: coordinator, tab: tabChoice) {
+                        NavigationStack { topicsScreen }
+                    } sessions: {
                         NavigationStack { sessionListScreen }
                     } manage: {
                         NavigationStack(path: $managePath) {
@@ -230,6 +214,51 @@ struct RootView: View {
                 .ignoresSafeArea()
             }
         }
+    }
+
+    @ViewBuilder private var splitRoot: some View {
+        if let splitRoute { routeDestinationView(splitRoute) } else { NothingOpen(topics: shownTab == .topics) }
+    }
+
+    private var topicsScreen: some View {
+        TopicsView(
+            coordinator: coordinator, wide: sizeClass == .regular,
+            selected: selectedSessionID.flatMap(coordinator.appStore.topic(of:))?.id, routes: topicRoutes,
+            onOpenModule: { openRoute(.module($0)) }, onOpenSession: { openRoute(.session($0)) })
+    }
+
+    private var topicRoutes: TopicRoutes {
+        TopicRoutes(
+            open: { topic in show(topic.main, in: topic) },
+            openSession: { session, topic in show(session, in: topic) },
+            openTree: { openRoute(.topicTree($0.id)) },
+            replaceMain: { topic in
+                replacement = coordinator.replacement(for: topic)
+                openRoute(.replaceMain(topic.id))
+            },
+            make: { topicForm = TopicFormModel(coordinator: coordinator, from: $0) })
+    }
+
+    /// Opens a session of a topic: on a narrow window over the topic's main one, so one step back leads there.
+    private func show(_ session: ScopedSessionID, in topic: TopicEntry) {
+        Task { await coordinator.selectDomain(topic.id.domainID) }
+        guard sizeClass != .regular else { return openRoute(.session(session)) }
+        var under = path
+        under.cut {
+            switch $0 {
+            case .session(let id): coordinator.appStore.topic(of: id)?.id == topic.id
+            case .topicTree(let id): id == topic.id
+            default: false
+            }
+        }
+        path = under + (session == topic.main ? [] : [.session(topic.main)]) + [.session(session)]
+    }
+
+    /// A topic was made: right to its main session.
+    private func showTopicMain(_ main: ScopedSessionID) {
+        tab = .topics
+        Task { await coordinator.selectDomain(main.domainID) }
+        if sizeClass == .regular { openRoute(.session(main)) } else { path = [.session(main)] }
     }
 
     private var sessionListScreen: some View {
@@ -249,22 +278,6 @@ struct RootView: View {
     }
 
     @ViewBuilder
-    private var splitDetailContent: some View {
-        if let splitRoute {
-            routeDestinationView(splitRoute)
-        } else {
-            VStack(spacing: CoveTheme.Space.s1Half) {
-                CoveLogoView(size: CoveTheme.Size.hero)
-                Text("Sessions")
-                    .font(CoveTheme.Typography.title2)
-                    .foregroundStyle(CoveTheme.Colors.text2)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(CoveTheme.Colors.win)
-        }
-    }
-
-    @ViewBuilder
     private func routeDestinationView(_ route: AppRoute) -> some View {
         switch route {
         case .session(let scopedID):
@@ -278,7 +291,9 @@ struct RootView: View {
                     onNewSessionHere: { openNewSession(from: .session(scopedID)) },
                     onOpenTask: { task in
                         openRoute(.automation(ScopedTaskID(domainID: scopedID.domainID, taskID: task)))
-                    }
+                    },
+                    topics: topicRoutes,
+                    wide: sizeClass == .regular
                 )
                 .id(scopedID)
                 .onAppear { visibleDetails.insert(scopedID) }
@@ -302,7 +317,7 @@ struct RootView: View {
         case .newSession:
             NewSessionView(
                 model: coordinator.newSession,
-                onUpdateApp: coordinator.appUpdate.state.showsAboutAction ? { coordinator.requestAppUpdate() } : nil
+                onUpdateApp: updateApp
             ) { createdID in
                 guard coordinator.appStore.selectedDomainID == createdID.domainID,
                     shownRoute == .newSession
@@ -316,20 +331,19 @@ struct RootView: View {
             }
 
         case .module(let destination):
-            switch destination {
-            case .devices:
-                DevicesView(
-                    coordinator: coordinator,
-                    onJoinDomain: sizeClass == .regular ? nil : { openJoin(keepStack: true) }
-                )
-            case .settings:
-                SettingsView(coordinator: coordinator)
-            case .tasks:
-                AutomationsView(coordinator: coordinator) { openRoute(.automation($0)) }
-            case .plugins:
-                PluginsView(coordinator: coordinator, onOpen: openPluginPage)
-            }
+            ModulePage(
+                coordinator: coordinator, module: destination,
+                onJoinDomain: sizeClass == .regular ? nil : { openJoin(keepStack: true) },
+                onOpen: openRoute, onOpenPlugin: openPluginPage)
 
+        case .topicTree(let id):
+            TopicTreeView(
+                coordinator: coordinator, topicID: id, current: path.lastSession, routes: topicRoutes,
+                onDissolved: { path.removeAll { $0 == .topicTree(id) } })
+        case .replaceMain:
+            if let replacement {
+                NewSessionView(model: replacement, onUpdateApp: updateApp, onCreated: showTopicMain)
+            }
         case .about:
             AboutSettingsView(coordinator: coordinator)
         case .automation(let id):
@@ -345,6 +359,10 @@ struct RootView: View {
                 replace(route, with: $0, new: $1)
             }
         }
+    }
+
+    private var updateApp: (() -> Void)? {
+        coordinator.appUpdate.state.showsAboutAction ? { coordinator.requestAppUpdate() } : nil
     }
 
     /// A plugin's page lies right over the list.
@@ -419,7 +437,8 @@ struct RootView: View {
         }
     }
 
-    /// A session opens in the Sessions tab, an automation in Manage over its list.
+    /// A session in a topic opens in its topic, over the main one; another in the Sessions tab; an automation in Manage
+    /// over its list.
     private func openNotification(_ destination: NotificationDestination) {
         connectLink = nil
         coordinator.wantsPairing = false
@@ -429,9 +448,15 @@ struct RootView: View {
             case .automation(let id): .automation(id)
             }
         if sizeClass == .regular {
+            if case .session(let id) = route { tab = coordinator.appStore.topic(of: id) == nil ? .sessions : .topics }
             openRoute(route)
         } else if case .automation = route {
             showManage([.module(.tasks), route])
+        } else if case .session(let id) = route, let topic = coordinator.appStore.topic(of: id) {
+            tab = .topics
+            path = []
+            show(id, in: topic)
+            return
         } else {
             tab = .sessions
             path = [route]
@@ -469,12 +494,5 @@ struct RootView: View {
             splitDetailPath = []
             splitRoute = route
         }
-    }
-}
-
-extension [AppRoute] {
-    /// Closes the first page that matches and all that lies over it.
-    fileprivate mutating func cut(from first: (AppRoute) -> Bool) {
-        if let at = firstIndex(where: first) { removeSubrange(at...) }
     }
 }

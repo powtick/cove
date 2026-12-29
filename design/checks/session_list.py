@@ -13,6 +13,15 @@ TALL = 1500
 KEYS = "[...document.querySelectorAll('#session-tree [data-row-key]')].map((e) => e.dataset.rowKey)"
 LIFTED = "[...document.querySelectorAll('#session-tree [data-lift]')].map((e) => [e.querySelector('[data-row-key]').dataset.rowKey, e.dataset.lift])"
 REQUESTS = "window.coveDebug.log().length"
+# The sample's rows, by domain: 工坊's devices, then 实验室's.
+STUDIO = [
+    "n:mini", "g:mini/harbor", "s:s02", "s:s03", "s:s15", "b:mini/harbor/feat/export-csv", "s:s04", "b:mini/harbor/fix/retry-backoff", "s:s01",
+    "n:mbp", "g:mbp/lantern", "s:s06", "b:mbp/lantern/feat/plugin-api", "s:s07", "g:mbp/harbor", "s:s05", "g:mbp/notes",
+]
+LAB = [
+    "n:studio", "g:studio/tidepool", "s:s11", "b:studio/tidepool/perf/virtual-list", "s:s09", "s:s08", "b:studio/tidepool/fix/a11y-labels", "s:s10",
+    "n:build-01", "g:build-01/fieldnotes", "s:s12", "s:s14", "b:build-01/fieldnotes/docs/getting-started", "s:s13", "n:build-02", "n:win-pc", "g:win-pc/beacon", "s:s16",
+]
 # Every slide that starts in the list, its row and duration: the siblings' transitions while a block is lifted, and
 # the settling animations after a drop, a cancel or a step.
 SLIDES = """() => {
@@ -81,29 +90,22 @@ async def tall(browser, base, query=""):
 async def outline(browser, base):
     """D33: the levels and their look; D36: the marks each level carries."""
     pg = await tall(browser, base, "theme=light")
-    assert await keys(pg) == [
-        "d:studio", "n:mini", "g:mini/harbor", "s:s02", "s:s03", "s:s15",
-        "b:mini/harbor/feat/export-csv", "s:s04", "b:mini/harbor/fix/retry-backoff", "s:s01",
-        "n:mbp", "g:mbp/lantern", "s:s06", "b:mbp/lantern/feat/plugin-api", "s:s07", "g:mbp/harbor", "s:s05", "g:mbp/notes",
-        "d:lab", "n:studio", "g:studio/tidepool", "s:s11", "b:studio/tidepool/perf/virtual-list", "s:s09", "s:s08",
-        "b:studio/tidepool/fix/a11y-labels", "s:s10", "n:build-01", "g:build-01/fieldnotes", "s:s12", "s:s14", "b:build-01/fieldnotes/docs/getting-started", "s:s13", "n:build-02", "n:win-pc", "g:win-pc/beacon", "s:s16",
-    ]
+    assert await keys(pg) == STUDIO + LAB
     look = await pg.evaluate("""() => {
       const el = (k) => document.querySelector(`#session-tree [data-row-key="${k}"]`);
-      const text = (r) => { const w = document.createTreeWalker(r, NodeFilter.SHOW_TEXT, { acceptNode: (n) => n.textContent.trim() ? 1 : 3 }); const n = w.nextNode(); const g = document.createRange(); g.selectNodeContents(n); return { el: n.parentElement, x: Math.round(g.getBoundingClientRect().left) }; };
+      const text = (r) => { const w = document.createTreeWalker(r, NodeFilter.SHOW_TEXT, { acceptNode: (n) => n.textContent.trim() && !n.parentElement.closest('svg') ? 1 : 3 }); const n = w.nextNode(); const g = document.createRange(); g.selectNodeContents(n); return { el: n.parentElement, x: Math.round(g.getBoundingClientRect().left) }; };
       const font = (r) => { const cs = getComputedStyle(text(r).el); return [parseFloat(cs.fontSize), Number(cs.fontWeight), cs.color]; };
       const left = (r, sel) => Math.round(r.querySelector(sel).getBoundingClientRect().left);
-      const icons = (r) => [...r.querySelectorAll('svg')].map((s) => s.dataset.hardware ? `hardware:${s.dataset.hardware}` : [...s.classList].find((c) => c.startsWith('lucide-') && c !== 'lucide'));
+      const icons = (r) => [...r.querySelectorAll('svg')].map((s) => [...s.classList].find((c) => c.startsWith('lucide-') && c !== 'lucide')).filter(Boolean);
       const h = (r) => Math.round(r.getBoundingClientRect().height);
-      const rule = el('d:studio').querySelector('.bg-hair');
-      const lines = [...document.querySelectorAll('#session-tree *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.width <= 1.5 && r.height >= 16; }).length;
-      const rows = { domain: el('d:studio'), device: el('n:mini'), repo: el('g:mini/harbor'), branch: el('b:mini/harbor/feat/export-csv'), session: el('s:s04'), main: el('s:s03') };
+      const lines = [...document.querySelectorAll('#session-tree *')].filter((e) => { const r = e.getBoundingClientRect(); return !e.closest('.sr-only') && ((r.width > 0 && r.width <= 1.5 && r.height >= 16) || (r.height > 0 && r.height <= 1.5 && r.width >= 16)); }).length;
+      const rows = { device: el('n:mini'), repo: el('g:mini/harbor'), branch: el('b:mini/harbor/feat/export-csv'), session: el('s:s04'), main: el('s:s03') };
       return {
         font: Object.fromEntries(Object.entries(rows).map(([k, r]) => [k, font(r)])),
         height: Object.fromEntries(Object.entries(rows).map(([k, r]) => [k, h(r)])),
-        text: { device: text(rows.device).x, repo: text(rows.repo).x, branch: text(rows.branch).x, session: text(rows.session).x, main: text(rows.main).x },
+        text: Object.fromEntries(Object.entries(rows).map(([k, r]) => [k, text(r).x])),
         marks: {
-          device: left(rows.device, 'svg'),
+          device: left(rows.device, '[data-domain-mark]'),
           repoChevron: left(rows.repo, '.lucide-chevron-right'),
           branchChevron: left(rows.branch, '.lucide-chevron-right'),
           folder: left(rows.repo, '.lucide-folder'),
@@ -111,33 +113,34 @@ async def outline(browser, base):
           session: left(rows.session, '.mark'),
           main: left(rows.main, '.mark'),
         },
-        icons: { domain: icons(rows.domain), device: icons(rows.device), repo: icons(rows.repo), branch: icons(rows.branch) },
-        hardware: ['n:mini', 'n:mbp', 'n:studio', 'n:build-01', 'n:build-02'].map((k) => el(k).querySelector('[data-hardware]')?.dataset.hardware),
+        icons: { repo: icons(rows.repo), branch: icons(rows.branch) },
+        domains: ['n:mini', 'n:mbp', 'n:studio', 'n:build-01', 'n:build-02'].map((k) => el(k).querySelector('[data-domain-mark]')?.dataset.domainMark),
         repoText: rows.repo.innerText.replace(/\\s+/g, ' '), branchText: rows.branch.textContent.trim(),
-        rule: rule ? Math.round(rule.getBoundingClientRect().height) : null,
         lines,
       };
     }""")
-    text = await pg.evaluate("(() => { const p = document.createElement('i'); p.style.color = 'var(--color-text)'; document.body.append(p); const c = getComputedStyle(p).color; p.remove(); return c; })()")
+    color = "((name) => { const p = document.createElement('i'); p.style.color = `var(--color-${name})`; document.body.append(p); const c = getComputedStyle(p).color; p.remove(); return c; })"
+    text, text2 = await pg.evaluate(f"[{color}('text'), {color}('text2')]")
     f = look["font"]
-    assert f["device"][:2] == f["repo"][:2] == [14, 500] and f["device"][2] == f["repo"][2] == text, f
-    assert f["domain"][0] == 13 and f["session"][:2] == [14, 400] and f["branch"][0] == 13, f
-    h = look["height"]
-    assert h["device"] == h["repo"] == h["branch"] == h["session"] == 30, h
+    # A device is a caption over what is on it; a repository is the heaviest row.
+    assert f["device"] == [12, 400, text2] and f["repo"] == [14, 500, text], f
+    assert f["session"][:2] == [14, 400] and f["branch"][0] == 13, f
+    assert set(look["height"].values()) == {30}, look["height"]
     m = look["marks"]
-    # The repository steps in from its device; the worktree's chevron and glyph align with the repository's; every session one deeper.
-    assert m["device"] < m["repoChevron"] == m["branchChevron"] < m["folder"] == m["branch"] < m["session"] == m["main"], m
-    assert look["text"]["session"] == look["text"]["main"], look["text"]
-    assert look["icons"]["domain"] == [] and look["icons"]["device"][0] == "hardware:mini" and look["icons"]["branch"][:2] == ["lucide-chevron-right", "lucide-git-fork"], look["icons"]
+    # Device, repository and worktree start at the same edge; a session is one step in, under the repository's name.
+    assert m["repoChevron"] == m["branchChevron"] and abs(m["device"] - m["repoChevron"]) <= 1, m
+    assert m["repoChevron"] < m["folder"] == m["branch"] < m["session"] == m["main"], m
+    assert look["text"]["session"] == look["text"]["main"] > look["text"]["repo"] == look["text"]["branch"] == m["session"], (look["text"], m)
+    assert look["icons"]["branch"][:2] == ["lucide-chevron-right", "lucide-git-fork"], look["icons"]
     assert "lucide-folder" in look["icons"]["repo"] and "lucide-house" not in look["icons"]["repo"], look["icons"]
     assert await row(pg, "b:mini/harbor/feat/export-csv").get_attribute("aria-expanded") == "true"
-    assert look["hardware"] == ["mini", "laptop", "studio", "server", "server"], look["hardware"]
+    assert look["domains"] == ["studio", "studio", "lab", "lab", "lab"], look["domains"]
     assert look["repoText"] == "harbor · main" and look["branchText"] == "feat/export-csv", (look["repoText"], look["branchText"])
-    assert look["rule"] == 1 and look["lines"] == 0, (look["rule"], look["lines"])
-    labels = await pg.evaluate("['d:studio','n:build-02','g:mini/harbor','b:mini/harbor/feat/export-csv'].map((k) => document.querySelector(`#session-tree [data-row-key=\"${k}\"]`).getAttribute('aria-label'))")
-    assert labels == ["工坊，已展开", "build-02，离线", "harbor · main，工坊 · Mac mini", "harbor · feat/export-csv"], labels
-    levels = await pg.evaluate("['d:studio','n:mini','g:mini/harbor','s:s03','b:mini/harbor/feat/export-csv','s:s04'].map((k) => document.querySelector(`#session-tree [data-row-key=\"${k}\"]`).getAttribute('aria-level'))")
-    assert levels == ["1", "2", "3", "4", "4", "5"], levels
+    assert look["lines"] == 0, look["lines"]
+    labels = await pg.evaluate("['n:mini','n:build-02','g:mini/harbor','b:mini/harbor/feat/export-csv'].map((k) => document.querySelector(`#session-tree [data-row-key=\"${k}\"]`).getAttribute('aria-label'))")
+    assert labels == ["工坊 · Mac mini，已展开", "实验室 · build-02，离线", "harbor · main，工坊 · Mac mini", "harbor · feat/export-csv"], labels
+    levels = await pg.evaluate("['n:mini','g:mini/harbor','s:s03','b:mini/harbor/feat/export-csv','s:s04'].map((k) => document.querySelector(`#session-tree [data-row-key=\"${k}\"]`).getAttribute('aria-level'))")
+    assert levels == ["1", "2", "3", "3", "4"], levels
     # Branch glyphs belong to the list's worktree rows only: none in the title bar's subline or in scheduled tasks.
     glyphs = "document.querySelectorAll('#root :is(.lucide-git-branch, .lucide-git-branch-plus, .lucide-folder-git-2):not(#session-tree *)').length"
     await pg.evaluate(f"{ST}.openSession('s10')")
@@ -151,13 +154,12 @@ async def outline(browser, base):
 
 
 async def desktop_fold(browser, base):
-    """Domains, devices, repositories and worktrees fold on their own; folding asks nothing; search unfolds; opening reveals."""
+    """Devices, repositories and worktrees fold on their own; folding asks nothing; search unfolds; opening reveals."""
     pg = await tall(browser, base)
-    domain, device, repo = row(pg, "d:studio"), row(pg, "n:mbp"), row(pg, "g:mbp/lantern")
+    mini, device, repo = row(pg, "n:mini"), row(pg, "n:mbp"), row(pg, "g:mbp/lantern")
     wt = row(pg, "b:mbp/lantern/feat/plugin-api")
     other_wt = row(pg, "b:mini/harbor/feat/export-csv")
     chevron = ".lucide-chevron-right"
-    assert not await domain.locator(chevron).count()
     assert not await device.locator(chevron).is_visible()
     await device.hover()
     assert await device.locator(chevron).is_visible()
@@ -180,7 +182,7 @@ async def desktop_fold(browser, base):
     # Search unfolds a folded worktree and clearing puts the worktree fold back.
     await pg.evaluate(f"{ST}.setSearchOpen(true); {ST}.setQuery('plugin')")
     await still(pg)
-    assert await keys(pg) == ["d:studio", "n:mbp", "g:mbp/lantern", "b:mbp/lantern/feat/plugin-api", "s:s07"]
+    assert await keys(pg) == ["n:mbp", "g:mbp/lantern", "b:mbp/lantern/feat/plugin-api", "s:s07"]
     assert await wt.get_attribute("aria-expanded") == "true"
     await pg.evaluate(f"{ST}.setQuery(''); {ST}.setSearchOpen(false)")
     await still(pg)
@@ -203,26 +205,27 @@ async def desktop_fold(browser, base):
     await device.click()
     await still(pg)
     assert await repo.get_attribute("aria-expanded") == "false", "a device unfolding keeps its repositories as they were"
-    await domain.click()
+    await mini.click()
     await still(pg)
-    assert await keys(pg) == ["d:studio", "d:lab", "n:studio", "g:studio/tidepool", "s:s11", "b:studio/tidepool/perf/virtual-list", "s:s09", "s:s08", "b:studio/tidepool/fix/a11y-labels", "s:s10", "n:build-01", "g:build-01/fieldnotes", "s:s12", "s:s14", "b:build-01/fieldnotes/docs/getting-started", "s:s13", "n:build-02", "n:win-pc", "g:win-pc/beacon", "s:s16"]
-    assert await domain.locator(chevron).is_visible() and await domain.get_attribute("aria-label") == "工坊，已收起"
+    assert (await keys(pg))[:3] == ["n:mini", "n:mbp", "g:mbp/lantern"], "a folded device keeps its row only"
+    assert await mini.locator(chevron).is_visible() and await mini.get_attribute("aria-label") == "工坊 · Mac mini，已收起"
+    assert await mini.locator(".dot[data-attention='needs_you']").is_visible(), "a folded device shows its most urgent session"
     assert await pg.evaluate(REQUESTS) == 0
     await pg.evaluate(f"{ST}.setSearchOpen(true); {ST}.setQuery('plugin')")
     await still(pg)
-    assert await keys(pg) == ["d:studio", "n:mbp", "g:mbp/lantern", "b:mbp/lantern/feat/plugin-api", "s:s07"]
+    assert await keys(pg) == ["n:mbp", "g:mbp/lantern", "b:mbp/lantern/feat/plugin-api", "s:s07"]
     await pg.evaluate(f"{ST}.setQuery(''); {ST}.setSearchOpen(false)")
     await still(pg)
-    assert (await keys(pg))[:2] == ["d:studio", "d:lab"], "closing search puts the folds back"
+    assert (await keys(pg))[:2] == ["n:mini", "n:mbp"], "closing search puts the folds back"
+    await device.click()
+    await still(pg)
     await pg.evaluate(f"{ST}.openSession('s07')")
     await still(pg)
     assert await row(pg, "s:s07").is_visible()
-    assert [await row(pg, k).get_attribute("aria-expanded") for k in ("d:studio", "n:mbp", "g:mbp/lantern", "b:mbp/lantern/feat/plugin-api")] == ["true"] * 4
-    assert await other_wt.get_attribute("aria-expanded") == "false", "opening s07 unfolds only the rows above it"
+    assert [await row(pg, k).get_attribute("aria-expanded") for k in ("n:mbp", "g:mbp/lantern", "b:mbp/lantern/feat/plugin-api")] == ["true"] * 3
+    assert await mini.get_attribute("aria-expanded") == "false", "opening s07 unfolds only the rows above it"
 
-    # A session created inside a folded worktree (under a folded domain) unfolds the worktree and everything above it.
-    await pg.evaluate(f"{ST}.setExpanded('d:studio', false)")
-    await still(pg)
+    # A session created inside a folded worktree (under a folded device) unfolds the worktree and everything above it.
     made = await pg.evaluate(f"""{ST}.create({{machine: "mini", repo: "harbor", branch: "feat/export-csv", agent: "claude"}}, "看看")""")
     await still(pg)
     assert await row(pg, f"s:{made}").is_visible(), "a session made in a folded worktree is in view"
@@ -255,8 +258,7 @@ async def desktop_fold_keys(browser, base):
         assert await active.get_attribute("data-row-key") == expect, (key, await active.get_attribute("data-row-key"), expect)
         assert await tree.get_attribute("aria-activedescendant") == await active.get_attribute("id")
 
-    await cursor("Home", "d:studio")
-    await cursor("ArrowDown", "n:mini")
+    await cursor("Home", "n:mini")
     await cursor("ArrowDown", "g:mini/harbor")
     await cursor("ArrowRight", "s:s02")
     await cursor("ArrowLeft", "g:mini/harbor")
@@ -265,8 +267,7 @@ async def desktop_fold_keys(browser, base):
     await cursor("ArrowLeft", "n:mini")
     await cursor("ArrowLeft", "n:mini")
     assert await row(pg, "n:mini").get_attribute("aria-expanded") == "false"
-    await cursor("ArrowLeft", "d:studio")
-    await cursor("ArrowDown", "n:mini")
+    await cursor("ArrowLeft", "n:mini")
     await cursor("Enter", "n:mini")
     assert await row(pg, "n:mini").get_attribute("aria-expanded") == "true"
     await cursor("ArrowDown", "g:mini/harbor")
@@ -343,10 +344,10 @@ async def reorder(browser, base):
     assert await tops(pg, mbp) == before and (await saved(pg))["orders"]["repos/mbp"] == ["mbp/notes", "mbp/lantern", "mbp/harbor"]
     await pg.mouse.up()
 
-    # Esc with the button still down, released later back on the same row: that release is no click (the domain
+    # Esc with the button still down, released later back on the same row: that release is no click (the device
     # stays open), and the next press is a click of its own.
     tree = await keys(pg)
-    x, y = await lift(pg, "d:studio")
+    x, y = await lift(pg, "n:mini")
     await pg.keyboard.press("Escape")
     await pg.locator("#session-tree [data-lift]").first.wait_for(state="detached")
     await still(pg)
@@ -354,10 +355,10 @@ async def reorder(browser, base):
     await pg.mouse.up()
     await still(pg)
     assert await keys(pg) == tree, "the release after Esc folded or opened the row under it"
-    await row(pg, "d:studio").click(position={"x": 70, "y": 10})
+    await row(pg, "n:mini").click(position={"x": 70, "y": 10})
     await still(pg)
-    assert "n:mini" not in await keys(pg), "the next click is swallowed"
-    await row(pg, "d:studio").click(position={"x": 70, "y": 10})
+    assert "g:mini/harbor" not in await keys(pg), "the next click is swallowed"
+    await row(pg, "n:mini").click(position={"x": 70, "y": 10})
     await still(pg)
     assert await keys(pg) == tree
 
@@ -414,19 +415,19 @@ async def desktop_order(browser, base):
 
 
 async def levels(browser, base):
-    """D207: domains, devices, branches (the primary checkout among them) and sessions each reorder among their siblings."""
+    """D207: devices (of every domain), branches (the primary checkout among them) and sessions each reorder among their siblings."""
     pg = await tall(browser, base)
-    x, _ = await lift(pg, "d:lab")
-    lifted = await pg.evaluate(LIFTED)
-    assert lifted[0] == ["d:lab", "first"] and lifted[-1] == ["s:s16", "last"] and len(lifted) == 19, lifted
-    await over(pg, x, "d:studio")
-    await drop(pg)
-    assert await keys(pg, "d:") == ["d:lab", "d:studio"]
-
     x, _ = await lift(pg, "n:mbp")
+    lifted = await pg.evaluate(LIFTED)
+    assert lifted[0] == ["n:mbp", "first"] and lifted[-1] == ["g:mbp/notes", "last"] and len(lifted) == 8, lifted
     await over(pg, x, "n:mini")
     await drop(pg)
-    assert await keys(pg, "n:") == ["n:studio", "n:build-01", "n:build-02", "n:win-pc", "n:mbp", "n:mini"]
+    assert await keys(pg, "n:") == ["n:mbp", "n:mini", "n:studio", "n:build-01", "n:build-02", "n:win-pc"]
+    # Another domain's device goes between them.
+    x, _ = await lift(pg, "n:win-pc")
+    await over(pg, x, "n:mini")
+    await drop(pg)
+    assert await keys(pg, "n:") == ["n:mbp", "n:win-pc", "n:mini", "n:studio", "n:build-01", "n:build-02"]
 
     # A worktree moved above the primary checkout: the primary gets its own row, with the branch glyph.
     assert not await row(pg, "b:mini/harbor/main").count()
@@ -456,8 +457,7 @@ async def levels(browser, base):
     assert order[order.index("g:build-01/fieldnotes") + 1 :][:2] == ["s:s14", "s:s12"]
 
     layout = await saved(pg)
-    assert layout["orders"]["domains"] == ["lab", "studio"]
-    assert layout["orders"]["devices/studio"] == ["mbp", "mini"]
+    assert layout["orders"]["devices"] == ["mbp", "win-pc", "mini", "studio", "build-01", "build-02"], layout
     assert layout["orders"]["branches/mini/harbor"][0] == "mini/harbor/fix/retry-backoff"
     assert layout["orders"]["sessions/build-01/fieldnotes/main"] == ["s14", "s12"]
     assert await pg.evaluate(REQUESTS) == 0
@@ -482,7 +482,7 @@ async def desktop_edges(browser, base):
     await pg.wait_for_function("() => document.getElementById('session-tree').scrollTop === 0")
     await over(pg, x, "n:mbp")
     await drop(pg)
-    assert await saved(pg) == {"pins": [], "orders": {"devices/studio": ["mbp", "mini"]}}, await saved(pg)
+    assert await saved(pg) == {"pins": [], "orders": {"devices": ["mbp", "mini", "studio", "build-01", "build-02", "win-pc"]}}, await saved(pg)
     assert (await keys(pg, "n:"))[:2] == ["n:mbp", "n:mini"]
     assert await pg.evaluate(REQUESTS) == 0
     assert not pg.errors, pg.errors
@@ -539,7 +539,7 @@ async def pins(browser, base):
         await still(pg)
 
     await menu("g:mbp/harbor", "置顶仓库")
-    assert (await keys(pg))[:4] == ["pins", "g:mbp/harbor", "s:s05", "d:studio"]
+    assert (await keys(pg))[:4] == ["pins", "g:mbp/harbor", "s:s05", "n:mini"]
     assert await row(pg, "g:mbp/harbor").inner_text() == "harbor\n· main\n工坊 · MacBook Pro"
     assert await keys(pg, "g:mbp/") == ["g:mbp/harbor", "g:mbp/lantern", "g:mbp/notes"], "pinned once, hidden from its device"
     assert await pg.get_by_role("status").filter(has_text="harbor").inner_text() == "harbor，已置顶"
@@ -860,21 +860,22 @@ async def desktop_empty(browser, base):
     await still(pg)
     # Search spans every domain: 实验室's fieldnotes matches too, whole.
     assert await keys(pg) == [
-        "d:studio", "n:mbp", "g:mbp/notes", "d:lab", "n:build-01", "g:build-01/fieldnotes", "s:s12", "s:s14",
-        "b:build-01/fieldnotes/docs/getting-started", "s:s13",
+        "n:mbp", "g:mbp/notes", "n:build-01", "g:build-01/fieldnotes", "s:s12", "s:s14", "b:build-01/fieldnotes/docs/getting-started", "s:s13",
     ], await keys(pg)
     assert not pg.errors, pg.errors
     await pg.close()
 
 
 async def domains(browser, base):
-    """D60: every joined domain in one list, in join order; no switching by keyboard, no caption with a single domain; the rail's dot counts all of them. The domain filter is domain_filter.py's."""
+    """D60: every joined domain's devices in one list, each with its domain's logo; no switching by keyboard, hardware marks with a single domain; the rail's dot counts all of them. The domain filter is domain_filter.py's."""
     pg = await tall(browser, base)
-    assert await keys(pg, "d:") == ["d:studio", "d:lab"]
+    marks = "[...document.querySelectorAll('#session-tree [data-device]')].map((e) => [e.dataset.device, e.querySelector('[data-domain-mark]')?.dataset.domainMark ?? null, e.querySelector('[data-hardware]')?.dataset.hardware ?? null])"
+    listed = [["mini", "studio", None], ["mbp", "studio", None], ["studio", "lab", None], ["build-01", "lab", None], ["build-02", "lab", None], ["win-pc", "lab", None]]
+    assert await pg.evaluate(marks) == listed
     await pg.evaluate(f"{ST}.openSession('s10')")
     await still(pg)
     assert await pg.evaluate(f"[{ST}.domain, {ST}.detail.id]") == ["lab", "s10"], "the window now works in the session's domain"
-    assert await keys(pg, "d:") == ["d:studio", "d:lab"] and await row(pg, "s:s05").is_visible(), "the list stays whole"
+    assert await pg.evaluate(marks) == listed and await row(pg, "s:s05").is_visible(), "the list stays whole"
     assert await row(pg, "s:s10").get_attribute("aria-selected") == "true"
     for sid in await pg.evaluate(f"{ST}.snap.sessions.map((s) => s.id)"):
         await pg.evaluate(f"window.coveDebug.simulate('{sid}', 'running')")
@@ -891,37 +892,32 @@ async def domains(browser, base):
     await pg.close()
 
     pg = await tall(browser, base, "domains=1")
-    assert await keys(pg, "d:") == [] and await keys(pg, "n:"), "one domain needs no caption"
+    assert [[d, h] for d, m, h in await pg.evaluate(marks) if m is None] == [["mini", "mini"], ["mbp", "laptop"]], "one domain needs no logo"
+    assert await row(pg, "n:mini").get_attribute("aria-label") == "Mac mini，已展开"
     assert not pg.errors, pg.errors
     await pg.close()
 
-    # The worst sample: domains with devices, in join order (a domain with none has nothing to list); a long name
-    # stays one caption line, cut at the end, and is read out whole.
+    # The worst sample: a long device name stays one line, cut in its middle, and is read out whole with its domain.
     pg = await open_desktop(browser, base, "data=worst&lang=zh", height=TALL)
     await still(pg)
-    caption = row(pg, "d:cloud")
-    for key in ("d:studio", "d:lab", "d:home", "d:cloud", "d:gpu", "d:pi", "d:edge"):
-        await pg.evaluate(f"{ST}.setExpanded('{key}', false)")
-    await still(pg)
-    assert await keys(pg, "d:") == ["d:studio", "d:lab", "d:home", "d:cloud", "d:gpu", "d:pi", "d:edge"]
-    box = await caption.bounding_box()
-    assert box["height"] == 30 and await caption.get_attribute("aria-label") == "云上的预发布测试环境（只在发版前一周打开），已收起"
-    assert await caption.locator(".truncate").evaluate("(e) => e.scrollWidth > e.clientWidth")
+    cut = await pg.evaluate("""[...document.querySelectorAll('#session-tree [data-device]')].map((e) => [Math.round(e.getBoundingClientRect().height),
+      [...e.querySelectorAll('.truncate, .middle-text > *')].some((x) => x.scrollWidth > x.clientWidth), e.getAttribute('aria-label')])""")
+    assert cut and all(h == 30 for h, _, _ in cut), cut
     assert not pg.errors, pg.errors
     await pg.close()
 
 
 CASES = {
-    "D33": ("one list: domain caption with a thin rule, hardware-marked devices and repositories share size, weight and height, the primary checkout merged as “harbor · main”, worktrees with a branch glyph in the folder's column, every session one deeper", outline),
-    "D60": ("every joined domain in one list in join order, no ⌃⌘ switching, no caption with one domain, opening a session from another domain keeps the list whole, the rail's dot counts every domain", domains),
+    "D33": ("one list: a device is a caption with its domain's logo, the repository the heaviest row, the primary checkout merged as “harbor · main”, worktrees with a branch glyph in the folder's column, all three from one edge, every session one step in, no lines", outline),
+    "D60": ("every joined domain's devices in one list with their domain's logo, no ⌃⌘ switching, hardware marks with one domain, opening a session from another domain keeps the list whole, the rail's dot counts every domain", domains),
     "D111": ("same-name clones on one device split into two repositories, the second's New Session pointing at the second project", desktop_identity),
     "D112": ("the imported empty folder notes sits among its device's repositories, starts a session from its row and is found by name", desktop_empty),
     "D114": ("dragging a repository lifts its whole visible block, siblings of the same device slide by it, Esc and the device's bounds hold it, folded stays folded, saved on this client only", desktop_order),
-    "D116": ("domains, devices, repositories and worktrees fold on their own without requests, search unfolds and folds back, opening a session reveals it", desktop_fold),
+    "D116": ("devices, repositories and worktrees fold on their own without requests, search unfolds and folds back, opening a session reveals it", desktop_fold),
     "D118": ("near the list's top and bottom edges a lifted block scrolls the list, one release one move", desktop_edges),
     "D119": ("the screen reader's Move Up / Move Down and ⌥↑ ⌥↓ step one slot, announced, sliding fast and still with Reduce Motion", desktop_moves),
     "D120": ("← folds then climbs, → unfolds then steps in, Return toggles, Tab leaves the list", desktop_fold_keys),
-    "D207": ("domains, devices, branches with the primary checkout, and sessions reorder among their siblings and persist", levels),
+    "D207": ("devices across domains, branches with the primary checkout, and sessions reorder among their siblings and persist", levels),
     "D208": ("pinning puts a repository under Pinned with its domain and device, hidden where it was, devices emptied by pins leave, unpinning restores the slot", pins),
     "D209b": ("closing a shared terminal sends one close and archives both the agent and shell", close_shared_terminal),
     "D209a": ("the session list opens and closes terminals, hides a shared shell only while its agent runs and searches the archive", terminals),

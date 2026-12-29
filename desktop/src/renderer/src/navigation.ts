@@ -1,11 +1,13 @@
 import { activeJump } from "./opening";
+import { type Pane, topicPanes } from "./panes";
 import { currentPlatform } from "./platform";
 import { usePluginPages } from "./plugins/store";
+import { hasBeside } from "./room";
 import type { Jump } from "./state";
 import { type Drawer, type Store, useStore } from "./store";
 
 /** A step undone in the current module. The path is discarded on a new destination or domain. */
-type Step = { drawer: Drawer } | { task: string } | { jump: Jump } | "settings" | "detail";
+type Step = { drawer: Drawer } | { task: string } | { jump: Jump } | { beside: Pane } | "settings" | "detail";
 const ahead: Step[] = [];
 let restoring = false;
 
@@ -19,8 +21,8 @@ export function canGoBack(s: Store): boolean {
   if (s.module === "tasks") return s.task !== null;
   if (s.module === "plugins") return usePluginPages.getState().page !== null;
   if (s.module === "settings") return s.tier === "narrow" && s.settingsPage === "group";
-  if (s.module !== "sessions") return false;
   if (s.tier === "narrow") return s.page === "detail";
+  if (hasBeside(s)) return true;
   const jump = activeJump(s);
   return !!jump && hasSession(s, jump.from);
 }
@@ -28,7 +30,8 @@ export function canGoBack(s: Store): boolean {
 function forwardStep(s: Store): Step | undefined {
   const step = ahead.at(-1);
   if (s.first || !step) return;
-  if (typeof step !== "string" && "jump" in step && !hasSession(s, step.jump.to)) return;
+  const session = typeof step === "string" ? undefined : "jump" in step ? step.jump.to : "beside" in step ? step.beside.id : undefined;
+  if (session !== undefined && !hasSession(s, session)) return;
   return step;
 }
 
@@ -46,6 +49,7 @@ export function forward(s: Store): boolean {
     else if (step === "settings") s.setSettingsGroup(s.settingsGroup);
     else if ("drawer" in step) s.openDrawer(step.drawer);
     else if ("task" in step) s.openTask(step.task);
+    else if ("beside" in step) s.openBeside(step.beside.id, step.beside.face);
     else s.jump(step.jump.to, step.jump.anchor);
   } finally {
     restoring = false;
@@ -62,7 +66,10 @@ function returned(prev: Store, next: Store): Step | undefined {
   }
   if (prev.module === "tasks" && prev.task !== null && next.task === null) return { task: prev.task };
   if (prev.module === "settings" && prev.tier === "narrow" && prev.settingsPage === "group" && next.settingsPage === "nav") return "settings";
-  if (prev.module !== "sessions") return;
+  if (prev.module === "topics" && prev.topicPage === next.topicPage) {
+    const { beside } = topicPanes(prev);
+    if (beside && !topicPanes(next).beside) return { beside };
+  }
   if (prev.tier === "narrow" && prev.page === "detail" && next.page === "list" && prev.detail === next.detail) return "detail";
   const jump = activeJump(prev);
   if (jump && next.retraced === jump) return { jump };
@@ -72,6 +79,7 @@ function changed(prev: Store, next: Store) {
   if (prev.module === "devices") return prev.drawer !== next.drawer;
   if (prev.module === "tasks") return prev.task !== next.task;
   if (prev.module === "settings") return prev.settingsPage !== next.settingsPage || prev.settingsGroup !== next.settingsGroup;
+  if (prev.module === "topics" && (prev.topicPage !== next.topicPage || prev.topicViews !== next.topicViews)) return true;
   return prev.page !== next.page || prev.detail !== next.detail || prev.trail !== next.trail;
 }
 

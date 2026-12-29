@@ -1,6 +1,6 @@
 import { CalendarClock, Check, Copy, GitFork, RotateCw, Trash2, Undo2 } from "lucide-react";
 import { runDetached } from "../../../shared/detached";
-import { feed, outbox } from "../data/live";
+import { feeds, outbox } from "../data/live";
 import { sendFailure } from "../data/messages";
 import { dismissInput, dropOutgoing, resendOutgoing, retryInput } from "../data/outbox";
 import { useT } from "../i18n";
@@ -136,7 +136,7 @@ function useUnsent(session: Session, turn: Turn) {
   if (outbox && held !== undefined) {
     const deps = outbox;
     const rev = turn.unsent?.revision;
-    const retry = () => (rev === undefined ? resendOutgoing(deps, session.id, held) : retryInput(deps.runtime, feed, session.id, held, rev));
+    const retry = () => (rev === undefined ? resendOutgoing(deps, session.id, held) : retryInput(deps.runtime, feeds, session.id, held, rev));
     return {
       resend: reachable && turn.unsent?.canRetry !== false && !turn.unsent?.retrying ? () => runDetached("session.resend", retry()) : null,
       remove: () => (rev === undefined ? dropOutgoing(session.id, held) : dismissInput(session.id, held, rev)),

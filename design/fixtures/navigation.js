@@ -1,13 +1,15 @@
 // @ts-check
 /**
- * The one session list across every joined domain (components §1): an optional "Pinned" section of repositories,
- * then each domain → its devices → their repositories → the primary checkout and extra worktrees → sessions.
+ * The one session list across every joined domain (components §1): an optional "Pinned" section of repositories, then
+ * each device → its repositories → the primary checkout and extra worktrees → sessions; the ones another session sent
+ * out under that one, the ones in topics apart. The rows drawn from it are nav-rows.js.
  *
  * Pure: no clock, DOM or storage. The order and pins are this client's own (`Layout`), kept on the client and never
  * written to a hub; every id in them is domain-qualified (a domain id, or a device, repository, branch or session key
  * that starts with its device's scoped id), so equal ids on two hubs never meet.
  */
-import { buildTree, groupKey, hasChat, leadOf } from "./attention.js";
+import { buildTree, groupKey, hasChat } from "./attention.js";
+import { topicOf } from "./topics.js";
 
 /** @typedef {import("./attention.js").Snapshot} Snapshot */
 /** @typedef {import("./attention.js").Tree} Tree */
@@ -16,6 +18,8 @@ import { buildTree, groupKey, hasChat, leadOf } from "./attention.js";
 /** @typedef {import("./attention.js").SessionNode} SessionNode */
 /** @typedef {import("./attention.js").Machine} Machine */
 /** @typedef {import("./attention.js").Domain} Domain */
+/** @typedef {import("./attention.js").Session} Session */
+/** @typedef {import("./topics.js").Topic} Topic */
 
 /**
  * This client's order and pins. `orders` maps an order group (`orderKey`) to its item ids, earliest first; ids not in
@@ -50,9 +54,7 @@ export function parseLayout(raw) {
 
 /** The order groups: siblings under one parent, the only places an item can move within. */
 export const orderKey = {
-  domains: () => "domains",
-  /** @param {string} domain */
-  devices: (domain) => `devices/${domain}`,
+  devices: () => "devices",
   /** @param {string} machine */
   repos: (machine) => `repos/${machine}`,
   /** @param {string} group */
@@ -152,29 +154,70 @@ export function hardwareOf(machine) {
 /**
  * A device and its repositories, pinned ones left out. `order`: every repository key on it in this client's order,
  * pinned ones included, so a move among the shown ones keeps the pinned ones' slots.
- * @typedef {{ key: string, machine: Machine, repos: RepoNode[], order: string[] }} DeviceNode
+ * @typedef {{ key: string, machine: Machine, domain: Domain, repos: RepoNode[], order: string[] }} DeviceNode
  */
+/** A session where it belongs. @typedef {{ repo: RepoNode, branch: BranchNode, node: SessionNode }} Placed */
+/** A session of a topic, listed at the end. @typedef {Placed & { topic: Topic }} InTopic */
 /**
- * `order`: every device of the domain in this client's order, those hidden while their repositories are all pinned
- * included, so a move among the others keeps their slots.
- * @typedef {{ key: string, domain: Domain, devices: DeviceNode[], order: string[] }} DomainNode
+ * `order`: every device in this client's order, included those hidden by the domain filter or because their
+ * repositories are all pinned, so a move among the others keeps their slots. `sent`: the sessions listed under the one that sent them out, by its id.
+ * `only`: the repository the list is narrowed to, wherever it is (pinned or not).
+ * @typedef {{ pinned: RepoNode[], devices: DeviceNode[], archived: SessionNode[], order: string[], sent: Map<string, Placed[]>, topics: InTopic[], only: { repo: RepoNode, device: DeviceNode } | null }} Navigation
  */
+
 /**
- * `order`: every domain in this client's order, those with nothing to list included.
- * @typedef {{ pinned: RepoNode[], domains: DomainNode[], archived: SessionNode[], order: string[] }} Navigation
+ * The session a session is listed under: the one that sent it out, while that one has a row of its own or under
+ * another. Two that sent each other out are under neither.
+ * @param {Map<string, Session>} listed
+ * @returns {(session: Session) => string | undefined}
  */
+function senderIn(listed) {
+  /** @param {Session} s */
+  const by = (s) => (s.by === undefined ? undefined : listed.get(s.by));
+  return (session) => {
+    const sender = by(session);
+    const seen = new Set([session.id]);
+    for (let at = sender; at !== undefined; at = by(at)) {
+      if (seen.has(at.id)) return undefined;
+      seen.add(at.id);
+    }
+    return sender?.id;
+  };
+}
+
+/**
+ * The devices in this client's order. Before 2026-12-28 they were ordered within their domain, and the domains among
+ * themselves: that order is where they start from.
+ * @param {Snapshot} snap
+ * @param {Layout} layout
+ * @returns {{ machine: Machine, domain: Domain }[]}
+ */
+function devicesOf(snap, layout) {
+  const domains = inOrder(layout, "domains", snap.domains, (d) => d.id);
+  const natural = domains.flatMap((domain) =>
+    inOrder(
+      layout,
+      `devices/${domain.id}`,
+      snap.machines.filter((m) => m.domain === domain.id),
+      (m) => m.id,
+    ).map((machine) => ({ machine, domain })),
+  );
+  return inOrder(layout, orderKey.devices(), natural, (d) => d.machine.id);
+}
 
 /**
  * The list's tree in this client's order. `tree` is the snapshot's (filtered while searching): every device stays,
  * with or without repositories, except while searching, when only devices with matches do; a device whose every
- * repository is pinned and a domain with no device left are not shown.
+ * repository is pinned is not shown. While searching a session is where it works, whoever sent it out and whatever
+ * topic it is in.
  * @param {Snapshot} snap
  * @param {Tree} tree
  * @param {Layout} layout
- * @param {boolean} [searching]
+ * @param {{ searching?: boolean, only?: string | null, whole?: Snapshot }} [options] `only`: a repository's key;
+ *   searching ignores it. `whole`: the snapshot before the domain filter, whose hidden devices keep their slots
  * @returns {Navigation}
  */
-export function navigationOf(snap, tree, layout, searching = false) {
+export function navigationOf(snap, tree, layout, { searching = false, only = null, whole = snap } = {}) {
   const pinned = new Set(layout.pins);
   /** @type {Map<string, GroupNode[]>} */
   const groupsOn = new Map();
@@ -183,6 +226,18 @@ export function navigationOf(snap, tree, layout, searching = false) {
   const mains = new Map();
   for (const w of snap.worktrees) if (w.main) mains.set(groupKey(w), w.branch);
 
+  const picked = searching ? undefined : tree.groups.find((g) => g.key === only);
+  const all = picked ? [picked] : tree.groups;
+  const sessions = all.flatMap((g) => g.branches.flatMap((b) => b.sessions.map((s) => s.session)));
+  /** @param {Session} s */
+  const topicFor = (s) => (searching || s.topic === undefined ? undefined : topicOf(snap, s.topic));
+  const listed = new Map(searching ? [] : sessions.filter((s) => !topicFor(s)).map((s) => [s.id, s]));
+  const senderOf = senderIn(listed);
+  /** @type {Map<string, Placed[]>} */
+  const sent = new Map();
+  /** @type {InTopic[]} */
+  const topics = [];
+
   /** @param {GroupNode} g @returns {RepoNode} */
   const repo = (g) => {
     const main = mains.get(g.key);
@@ -190,46 +245,60 @@ export function navigationOf(snap, tree, layout, searching = false) {
     const primary = (b) => (main !== undefined && b.worktree.branch === main ? 0 : 1);
     // The primary checkout leads until this client moves it.
     const natural = [...g.branches].sort((a, b) => primary(a) - primary(b));
-    const branches = inOrder(layout, orderKey.branches(g.key), natural, (b) => b.key).map((b) => ({ ...b, sessions: inOrder(layout, orderKey.sessions(b.key), b.sessions, (s) => s.session.id) }));
-    return { key: g.key, group: g, ...(main ? { mainBranch: main } : {}), branches, pinned: pinned.has(g.key) };
+    /** @type {RepoNode} */
+    const node = { key: g.key, group: g, ...(main ? { mainBranch: main } : {}), branches: [], pinned: pinned.has(g.key) };
+    node.branches = inOrder(layout, orderKey.branches(g.key), natural, (b) => b.key).flatMap((b) => {
+      const branch = { ...b, sessions: inOrder(layout, orderKey.sessions(b.key), b.sessions, (s) => s.session.id) };
+      branch.sessions = branch.sessions.filter((session) => {
+        const topic = topicFor(session.session);
+        if (topic && (!picked || g === picked)) topics.push({ repo: node, branch, node: session, topic });
+        const sender = topic ? undefined : senderOf(session.session);
+        if (sender !== undefined) sent.set(sender, [...(sent.get(sender) ?? []), { repo: node, branch, node: session }]);
+        return !topic && sender === undefined;
+      });
+      return branch.sessions.length > 0 ? [branch] : [];
+    });
+    return node;
   };
 
-  /** @type {DomainNode[]} */
-  const domains = [];
-  const domainOrder = inOrder(layout, orderKey.domains(), snap.domains, (d) => d.id);
-  for (const domain of domainOrder) {
-    /** @type {DeviceNode[]} */
-    const devices = [];
-    const machines = inOrder(
-      layout,
-      orderKey.devices(domain.id),
-      snap.machines.filter((m) => m.domain === domain.id),
-      (m) => m.id,
-    );
-    for (const machine of machines) {
-      const all = inOrder(layout, orderKey.repos(machine.id), groupsOn.get(machine.id) ?? [], (g) => g.key);
-      const local = all.filter((g) => !pinned.has(g.key));
-      if ((all.length > 0 || searching) && local.length === 0) continue;
-      devices.push({ key: machine.id, machine, repos: local.map(repo), order: all.map((g) => g.key) });
-    }
-    if (devices.length > 0) domains.push({ key: domain.id, domain, devices, order: machines.map((m) => m.id) });
+  // Every repository is gone through, whichever section it is in: what it sent out can be listed anywhere.
+  const repos = new Map(tree.groups.map((g) => [g.key, repo(g)]));
+  /** @type {DeviceNode[]} */
+  const devices = [];
+  /** @type {Navigation["only"]} */
+  let single = null;
+  const machines = devicesOf(snap, layout);
+  for (const { machine, domain } of machines) {
+    const order = inOrder(layout, orderKey.repos(machine.id), groupsOn.get(machine.id) ?? [], (g) => g.key).map((g) => g.key);
+    const local = order.filter((key) => !pinned.has(key));
+    const device = { key: machine.id, machine, domain, repos: local.flatMap((key) => repos.get(key) ?? []), order };
+    const mine = picked && order.includes(picked.key) ? repos.get(picked.key) : undefined;
+    if (mine) single = { repo: mine, device };
+    if ((order.length > 0 || searching) && local.length === 0) continue;
+    devices.push(device);
   }
-  const byKey = new Map(tree.groups.map((g) => [g.key, g]));
-  const pins = layout.pins.flatMap((key) => {
-    const g = byKey.get(key);
-    return g ? [repo(g)] : [];
-  });
-  return { pinned: pins, domains, archived: tree.archived, order: domainOrder.map((d) => d.id) };
+  const rank = new Map(snap.topics?.map((topic, i) => [topic.id, i]));
+  topics.sort((a, b) => (rank.get(a.topic.id) ?? 0) - (rank.get(b.topic.id) ?? 0) || a.node.session.opened_at.localeCompare(b.node.session.opened_at));
+  return {
+    pinned: layout.pins.flatMap((key) => repos.get(key) ?? []),
+    devices,
+    archived: picked ? tree.archived.filter((n) => groupKey(n.session) === picked.key) : tree.archived,
+    order: (whole === snap ? machines : devicesOf(whole, layout)).map((d) => d.machine.id),
+    sent,
+    topics,
+    only: single,
+  };
 }
 
 /**
  * The full list across all domains, in this client's order.
  * @param {Snapshot} snap
  * @param {Layout} layout
+ * @param {{ only?: string | null, whole?: Snapshot }} [options]
  * @returns {Navigation}
  */
-export function navigation(snap, layout) {
-  return navigationOf(snap, buildTree(listedSnapshot(snap)), layout);
+export function navigation(snap, layout, options) {
+  return navigationOf(snap, buildTree(listedSnapshot(snap)), layout, options);
 }
 
 /**
@@ -261,125 +330,4 @@ export function sessionTitle(session, t) {
  */
 export function conversationsOf(snap) {
   return { ...snap, sessions: snap.sessions.filter((s) => hasChat(s.agent)), archived: snap.archived.filter((s) => hasChat(s.agent)) };
-}
-
-/**
- * One row of the list. Keys: `pins`; `d:<domain>`; `n:<device>`; `g:<group>` (a pinned repository moves under
- * "Pinned" with the same key, `underPins`); `b:<branch>`; `s:<session>`; `archive`; `a:<session>`. `lead`: what a folded row shows at its end,
- * the most urgent conversation inside (null with nothing to show). `primary`: a branch row for the primary checkout, which
- * is otherwise merged into its repository's row. `headed`: a session whose branch has its own row (otherwise it sits
- * right under the repository's row, one level up).
- * @typedef {{ kind: "pins", key: string, expanded: boolean, lead: SessionNode | null }
- *   | { kind: "domain", key: string, node: DomainNode, expanded: boolean, lead: SessionNode | null }
- *   | { kind: "device", key: string, node: DeviceNode, expanded: boolean, lead: SessionNode | null }
- *   | { kind: "group", key: string, group: GroupNode, repo: RepoNode, expanded: boolean, lead: SessionNode | null, underPins: boolean }
- *   | { kind: "branch", key: string, group: GroupNode, repo: RepoNode, branch: BranchNode, primary: boolean, expanded: boolean, lead: SessionNode | null }
- *   | { kind: "session", key: string, group: GroupNode, repo: RepoNode, branch: BranchNode, node: SessionNode, headed: boolean }
- *   | { kind: "archive", key: string, count: number, open: boolean }
- *   | { kind: "archived", key: string, node: SessionNode }} NavRow
- */
-
-/** @param {RepoNode} r */
-const repoSessions = (r) => r.branches.flatMap((b) => b.sessions);
-/** @param {DeviceNode} d */
-const deviceSessions = (d) => d.repos.flatMap(repoSessions);
-
-/** A folded row's end: the most urgent conversation inside, when it is worth a mark (out of reach: the hollow ring). @param {SessionNode[]} nodes */
-function shown(nodes) {
-  const lead = leadOf(nodes);
-  return lead && (lead.attention !== "idle" || lead.offline) ? lead : null;
-}
-
-/**
- * The rows the list shows, top to bottom. `expanded` holds only the user's choices (a missing key is expanded);
- * searching expands everything. The archive's rows follow its own row only while it is open or searching. `single`: only
- * one domain is shown (one joined, or the domain filter): its caption goes, and with it that domain's fold.
- * @param {Navigation} nav
- * @param {{ expanded: Record<string, boolean>, archiveOpen: boolean, searching: boolean, single?: boolean }} state
- * @returns {NavRow[]}
- */
-export function navRows(nav, state) {
-  /** @type {NavRow[]} */
-  const rows = [];
-  /** @param {string} key */
-  const open = (key) => state.searching || state.expanded[key] !== false;
-
-  /** @param {RepoNode} repo @param {boolean} underPins */
-  const repoRows = (repo, underPins) => {
-    const key = `g:${repo.key}`;
-    const expanded = repo.branches.length > 0 && open(key);
-    rows.push({ kind: "group", key, group: repo.group, repo, expanded, lead: expanded ? null : shown(repoSessions(repo)), underPins });
-    if (!expanded) return;
-    for (const [i, branch] of repo.branches.entries()) {
-      const primary = repo.mainBranch !== undefined && branch.worktree.branch === repo.mainBranch;
-      // A plain folder's sessions and the leading primary checkout's sit right under the repository's row.
-      const headed = branch.worktree.branch !== "" && !(primary && i === 0);
-      const bkey = `b:${branch.key}`;
-      const branchOpen = !headed || open(bkey);
-      if (headed) {
-        rows.push({ kind: "branch", key: bkey, group: repo.group, repo, branch, primary, expanded: branchOpen, lead: branchOpen ? null : shown(branch.sessions) });
-      }
-      if (!branchOpen) continue;
-      for (const node of branch.sessions) rows.push({ kind: "session", key: `s:${node.session.id}`, group: repo.group, repo, branch, node, headed });
-    }
-  };
-
-  if (nav.pinned.length > 0) {
-    const expanded = open("pins");
-    rows.push({ kind: "pins", key: "pins", expanded, lead: expanded ? null : shown(nav.pinned.flatMap(repoSessions)) });
-    if (expanded) for (const repo of nav.pinned) repoRows(repo, true);
-  }
-  for (const d of nav.domains) {
-    const key = `d:${d.key}`;
-    const expanded = state.single || open(key);
-    if (!state.single) rows.push({ kind: "domain", key, node: d, expanded, lead: expanded ? null : shown(d.devices.flatMap(deviceSessions)) });
-    if (!expanded) continue;
-    for (const device of d.devices) {
-      const nkey = `n:${device.key}`;
-      const deviceOpen = device.repos.length > 0 && open(nkey);
-      rows.push({ kind: "device", key: nkey, node: device, expanded: deviceOpen, lead: deviceOpen ? null : shown(deviceSessions(device)) });
-      if (deviceOpen) for (const repo of device.repos) repoRows(repo, false);
-    }
-  }
-  if (nav.archived.length > 0) {
-    const archiveOpen = state.searching || state.archiveOpen;
-    rows.push({ kind: "archive", key: "archive", count: nav.archived.length, open: archiveOpen });
-    if (archiveOpen) for (const node of nav.archived) rows.push({ kind: "archived", key: `a:${node.session.id}`, node });
-  }
-  return rows;
-}
-
-/**
- * Where a row sits among its siblings for reordering: its order group, its id there, and the whole group's ids in
- * order (hidden pinned repositories included). Null for a row that cannot move: "Pinned", the archive, a row while
- * searching, or a row alone among its siblings.
- * @param {Navigation} nav
- * @param {Layout} layout
- * @param {NavRow} row
- * @returns {{ key: string, id: string, all: string[], visible: string[] } | null}
- */
-export function sortableOf(nav, layout, row) {
-  /** @type {{ key: string, id: string, all: string[], visible: string[] } | null} */
-  let place = null;
-  if (row.kind === "domain") {
-    place = { key: orderKey.domains(), id: row.node.key, all: nav.order, visible: nav.domains.map((d) => d.key) };
-  } else if (row.kind === "device") {
-    const domain = nav.domains.find((d) => d.devices.some((x) => x.key === row.node.key));
-    if (domain) place = { key: orderKey.devices(domain.key), id: row.node.key, all: domain.order, visible: domain.devices.map((d) => d.key) };
-  } else if (row.kind === "group") {
-    if (row.underPins) {
-      const ids = nav.pinned.map((r) => r.key);
-      place = { key: orderKey.pins(), id: row.repo.key, all: layout.pins, visible: ids };
-    } else {
-      const device = nav.domains.flatMap((d) => d.devices).find((d) => d.repos.some((r) => r.key === row.repo.key));
-      if (device) {
-        place = { key: orderKey.repos(device.key), id: row.repo.key, all: device.order, visible: device.repos.map((r) => r.key) };
-      }
-    }
-  } else if (row.kind === "branch" || row.kind === "session") {
-    const ids = row.kind === "branch" ? row.repo.branches.map((b) => b.key) : row.branch.sessions.map((s) => s.session.id);
-    const key = row.kind === "branch" ? orderKey.branches(row.group.key) : orderKey.sessions(row.branch.key);
-    place = { key, id: row.kind === "branch" ? row.branch.key : row.node.session.id, all: ids, visible: ids };
-  }
-  return place && place.visible.length > 1 ? place : null;
 }

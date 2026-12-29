@@ -1,9 +1,9 @@
 import tokens from "@design/tokens/tokens.json";
 import { ClipboardPaste, Copy, Eraser } from "lucide-react";
-import { type DragEvent, type MouseEvent, useEffect, useRef, useState } from "react";
+import { type DragEvent, type MouseEvent, useCallback, useEffect, useRef, useState } from "react";
 import { runDetached } from "../../../shared/detached";
-import { feed } from "../data/live";
-import { retrySessionFeed, useSessionFeed } from "../data/page";
+import { feeds } from "../data/live";
+import { retrySessionFeed, useFeed, useSessionFeed } from "../data/page";
 import { unscoped } from "../data/view";
 import { useT } from "../i18n";
 import { currentPlatform } from "../platform";
@@ -20,9 +20,6 @@ import { registerFind, TerminalFind } from "./TerminalFind";
 import { droppedPaths } from "./terminal-input";
 import { type Live, type TerminalSourceOf, useXterm } from "./terminal-xterm";
 
-/** The session page's own feed carries the terminal of a session on a hub. */
-const onFeed: TerminalSourceOf = (id) => (feed !== null && unscoped(id) !== null ? feed : null);
-
 /**
  * The terminal face (components §10): the agent's own screen in xterm.js, JetBrains Mono, the theme's
  * terminal palette. In the App it is the session's PTY over the hub, byte for byte, and keys go back
@@ -32,7 +29,10 @@ const onFeed: TerminalSourceOf = (id) => (feed !== null && unscoped(id) !== null
 export function TerminalFace({ session, shown = true }: { session: Session; shown?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const t = useT();
-  const isHub = feed !== null && unscoped(session.id) !== null;
+  const isHub = feeds !== null && unscoped(session.id) !== null;
+  // The session's own feed carries the terminal of a session on a hub.
+  const feed = useFeed(session.id);
+  const source = useCallback<TerminalSourceOf>(() => (isHub ? feed : null), [isHub, feed]);
   const online = useStore((s) => connectionOf(s.snap, session.machine) === "online");
   // Out of reach, the line under the terminal says so (states.md §2); the note over it is for the rest.
   const problem = useProblem(session.machine);
@@ -45,7 +45,7 @@ export function TerminalFace({ session, shown = true }: { session: Session; show
   const cwd = useStore((s) => s.snap.worktrees.find((w) => w.machine === session.machine && w.repo === session.repo && w.branch === session.branch)?.path || "~");
   const shownRef = useRef(shown);
   shownRef.current = shown;
-  const live = useXterm(ref, session.id, onFeed, shownRef);
+  const live = useXterm(ref, session.id, source, shownRef);
   const [finding, setFinding] = useState(0);
   const [selection, setSelection] = useState(false);
   // The sample screen is drawn once per session: later changes to the row (its state, its title) do not redraw it.
@@ -104,7 +104,7 @@ export function TerminalFace({ session, shown = true }: { session: Session; show
       {note && (
         <div role="status" className="absolute inset-x-3 top-2 flex justify-between gap-1 rounded-item bg-surface px-2 py-1 text-base text-text2">
           {t(note)}
-          {unavailable && <Button onClick={retrySessionFeed}>{t("conn.retry")}</Button>}
+          {unavailable && <Button onClick={() => retrySessionFeed(session)}>{t("conn.retry")}</Button>}
         </div>
       )}
       <Presence className="error-in shrink-0">

@@ -10,6 +10,7 @@ export const LOCK_ORDER = [
   "one_time_tokens",
   "providers",
   "provider_models",
+  "session_topics",
   "sessions",
   "session_switches",
   "tasks",

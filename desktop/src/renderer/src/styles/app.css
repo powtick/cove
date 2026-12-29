@@ -168,7 +168,7 @@ input {
   border-bottom: 1px solid transparent;
 }
 
-main[data-scrolled] > .title-bar {
+[data-pane][data-scrolled] > .title-bar {
   border-bottom-color: var(--color-hair);
   background: color-mix(in srgb, var(--color-win) 85%, transparent);
   backdrop-filter: blur(20px) saturate(1.6);
@@ -1300,4 +1300,522 @@ main[data-scrolled] > .title-bar {
   position: absolute;
   top: var(--spacing-tight);
   right: var(--spacing-tight);
+}
+
+/* The session list's own pieces (components §1, §3): the repository filter, the device over a scrolled list, how many a
+   session sent out, and what a row says before its state. */
+.repo-filter {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: var(--spacing-row);
+  margin: 0 var(--spacing) var(--spacing-tight);
+  border-radius: var(--radius-row);
+  background: var(--color-fill);
+  font-size: var(--text-small);
+}
+
+.place-now {
+  position: absolute;
+  z-index: 1;
+  inset: 0 1px auto 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.place-now > button {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing);
+  width: 100%;
+  height: var(--spacing-hit);
+  padding-inline: calc(var(--spacing) * 2);
+  background: var(--color-side);
+  color: var(--color-text2);
+  font-size: var(--text-caption);
+  outline: none;
+  pointer-events: auto;
+}
+
+.place-now > button:hover {
+  color: var(--color-text);
+}
+
+.row-sent {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--spacing-tight);
+  height: var(--spacing-tag);
+  padding-inline: var(--spacing-tight) 0;
+  border-radius: var(--radius-item);
+  background: var(--color-fill2);
+  color: var(--color-text2);
+  font-size: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+  outline: none;
+}
+
+.row-sent:hover {
+  color: var(--color-text);
+}
+
+.row-note {
+  flex: none;
+  max-width: 45%;
+  margin-left: auto;
+  overflow: hidden;
+  color: var(--color-text3);
+  font-size: var(--text-caption);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Topics (design/topics.md). The sidebar's list of topics takes at most a little under half until its line is dragged. */
+.topic-list {
+  flex: none;
+  max-height: 45%;
+}
+
+.topic-divider {
+  position: relative;
+  flex: none;
+  height: 13px;
+  cursor: row-resize;
+  outline: none;
+}
+
+.topic-divider::before {
+  content: "";
+  position: absolute;
+  inset-inline: calc(var(--spacing) * 2);
+  top: 6px;
+  height: 1px;
+  background: var(--color-hair);
+}
+
+.topic-divider:hover::before,
+.topic-divider[data-dragging]::before {
+  background: var(--color-line-strong);
+}
+
+.topic-divider:focus-visible::before {
+  background: var(--color-ring);
+}
+
+/* How many sessions of a topic wait for the user. */
+.topic-waits {
+  display: grid;
+  place-items: center;
+  min-width: var(--spacing-tag);
+  height: var(--spacing-tag);
+  padding-inline: var(--spacing-tight);
+  border-radius: var(--radius-pill);
+  background: var(--color-wait);
+  color: var(--color-win);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The dispatch tree: a line down from each session's mark, a bend to every one it sent out. */
+.topic-tree {
+  --topic-step: calc(var(--spacing-mark) + var(--spacing));
+  --topic-line: color-mix(in srgb, var(--color-text) 20%, var(--color-side));
+}
+
+.topic-session {
+  padding-block: var(--spacing-tight);
+}
+
+.topic-session > .mark {
+  margin-top: 3px;
+}
+
+.topic-branch {
+  position: relative;
+}
+
+.topic-branch[data-under]::before,
+.topic-branch[data-under]:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: calc(var(--spacing) * 2 + var(--spacing-mark) / 2 + (var(--depth) - 1) * var(--topic-step));
+  pointer-events: none;
+}
+
+.topic-branch[data-under]::before {
+  width: calc(var(--spacing-mark) / 2 + var(--spacing-tight));
+  height: calc(var(--spacing-tight) + var(--text-base--line-height) / 2);
+  border: solid var(--topic-line);
+  border-width: 0 0 1px 1px;
+  border-bottom-left-radius: var(--radius-item);
+}
+
+.topic-branch[data-under]:not(:last-child)::after {
+  bottom: 0;
+  width: 1px;
+  background: var(--topic-line);
+}
+
+.topic-acts {
+  position: absolute;
+  top: calc(var(--spacing-tight) + var(--text-base--line-height) / 2 - var(--spacing-icon) / 2);
+  right: 0;
+}
+
+/* The drawer with another session, next to the topic's main one or the graph; over it where both do not fit. */
+.topic-beside {
+  position: relative;
+  display: flex;
+  flex: none;
+  height: 100%;
+  background: var(--color-win);
+  border-left: 1px solid var(--color-hair);
+}
+
+.topic-beside[data-over] {
+  position: absolute;
+  z-index: 15;
+  inset: 0 0 0 auto;
+  box-shadow: var(--elevation-modal);
+}
+
+/* A change to a topic that failed says so over the page, wherever on it the change was made. */
+.topic-error {
+  position: absolute;
+  z-index: 16;
+  top: var(--spacing-bar);
+  left: 50%;
+  width: min(100% - var(--spacing) * 4, var(--spacing-notice));
+  transform: translateX(-50%);
+}
+
+/* A topic's form: the box its main session is chosen in keeps its height between a new one and one that is there. */
+.topic-main {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(var(--spacing) * 10);
+  max-height: calc(var(--spacing) * 36);
+  overflow: hidden;
+  border-radius: var(--radius-card);
+  background: var(--color-fill);
+}
+
+.topic-main[data-one] {
+  min-height: 0;
+  padding-block: var(--spacing-tight);
+}
+
+.topic-choice {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--spacing);
+  min-height: var(--spacing-menu-item);
+  padding-inline: var(--spacing);
+  border-radius: var(--radius-item);
+  font-size: var(--text-base);
+  text-align: left;
+  outline: none;
+}
+
+button.topic-choice:hover,
+button.topic-choice[aria-checked="true"] {
+  background: var(--color-fill2);
+}
+
+button.topic-choice:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--color-ring);
+}
+
+/* The relation graph: names and discs keep a readable size while the view is a little further away, and only the main
+   sessions keep their names when it is far (graph-stage.ts sets --k and data-far). */
+.graph {
+  --graph-line: color-mix(in srgb, var(--color-text) 17%, var(--color-win));
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--color-win);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.graph[data-dragging] {
+  cursor: grabbing;
+}
+
+.graph-world {
+  --k: 1;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+}
+
+.graph-lines {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  stroke: var(--graph-line);
+}
+
+.graph-lines > line {
+  vector-effect: non-scaling-stroke;
+}
+
+.graph-lines > [data-lit] {
+  stroke: color-mix(in srgb, var(--color-text) 42%, var(--color-win));
+}
+
+.graph-lines > [data-dim],
+.graph-dot[data-dim] {
+  opacity: 0.22;
+}
+
+.graph-dot {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.graph-world:not([data-far]) > .graph-dot:not([data-state="closed"]) {
+  --r: max(13px, calc(10.5px / var(--k))) !important;
+}
+
+.graph-world:not([data-far]) > .graph-dot[data-main] {
+  --r: max(20px, calc(16px / var(--k))) !important;
+}
+
+.graph-world[data-far] > .graph-dot:not([data-state="closed"]) {
+  --r: calc(9px / var(--k)) !important;
+}
+
+.graph-world[data-far] > .graph-dot[data-main] {
+  --r: calc(14px / var(--k)) !important;
+}
+
+.graph-dot > button {
+  position: absolute;
+  top: calc(var(--r) * -1);
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  width: max-content;
+  transform: translate(-50%);
+  outline: none;
+  cursor: pointer;
+}
+
+.graph-dot[data-above] > button {
+  top: auto;
+  bottom: calc(var(--r) * -1);
+  flex-direction: column-reverse;
+}
+
+.graph-disc {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--r) * 2);
+  height: calc(var(--r) * 2);
+  border-radius: 50%;
+  background: var(--color-win);
+}
+
+/* A small dot is as easy to hit as a large one. */
+.graph-disc::before {
+  content: "";
+  position: absolute;
+  inset: calc(var(--spacing-tight) * -1.5);
+  border-radius: 50%;
+}
+
+.graph-disc > .mark {
+  width: calc(var(--r) * 1.4);
+  height: calc(var(--r) * 1.4);
+}
+
+/* The main session of a topic. */
+.graph-dot[data-main] .graph-disc {
+  background: color-mix(in srgb, var(--color-text) 7%, var(--color-win));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-text) 20%, var(--color-win));
+}
+
+.graph-dot[data-main] .graph-disc > .mark {
+  width: calc(var(--r) * 1.15);
+  height: calc(var(--r) * 1.15);
+}
+
+.graph-dot[data-state="closed"]:not([data-main]) .graph-disc,
+.graph-closed {
+  background: color-mix(in srgb, var(--color-text) 24%, var(--color-win));
+}
+
+.graph-closed {
+  width: var(--spacing-dot);
+  height: var(--spacing-dot);
+  border-radius: 50%;
+}
+
+.graph-dot[data-state="needs_you"] {
+  --state: var(--color-wait);
+}
+
+.graph-dot[data-state="error"] {
+  --state: var(--color-err);
+}
+
+.graph-dot[data-state="done"] {
+  --state: var(--color-ok);
+}
+
+.graph-dot:is([data-state="needs_you"], [data-state="error"], [data-state="done"], [data-state="offline"]) .graph-disc::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: calc(var(--r) * 0.6);
+  height: calc(var(--r) * 0.6);
+  border-radius: 50%;
+  background: var(--state, var(--color-win));
+  box-shadow: 0 0 0 1.5px var(--color-win);
+}
+
+.graph-dot[data-main]:is([data-state="needs_you"], [data-state="error"], [data-state="done"], [data-state="offline"]) .graph-disc::after {
+  width: calc(var(--r) * 0.46);
+  height: calc(var(--r) * 0.46);
+}
+
+.graph-dot[data-state="offline"] .graph-disc::after {
+  border: 1px solid var(--color-text3);
+}
+
+/* Running: the spinner of the rows, around the disc and in the same phase. */
+.graph-ring {
+  position: absolute;
+  inset: -1px;
+  border: 1.25px solid var(--color-run);
+  border-left-color: transparent;
+  border-radius: 50%;
+  /* motion: Running spinner */
+  animation: spin var(--duration-spin) linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .graph-ring {
+    animation: none;
+  }
+}
+
+.graph-dot[data-on] .graph-disc,
+.graph-dot > button:focus-visible .graph-disc {
+  outline: 1px solid var(--color-text);
+  outline-offset: 2px;
+}
+
+.graph-name {
+  display: -webkit-box;
+  max-width: max(148px, calc(100px / var(--k)));
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--color-text2);
+  font-size: max(var(--text-small), calc(var(--text-caption) / var(--k))); /* design-lint: allow H16 (never under caption on screen, however far) */
+  line-height: 1.42;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  text-shadow:
+    0 0 2px var(--color-win),
+    0 0 3px var(--color-win),
+    0 0 4px var(--color-win);
+}
+
+.graph-dot > button:hover .graph-name {
+  color: var(--color-text);
+}
+
+.graph-dot[data-main] .graph-name {
+  color: var(--color-text);
+  font-size: max(var(--text-base), calc(var(--text-small) / var(--k))); /* design-lint: allow H16 (as above, one step up) */
+  font-weight: 500;
+}
+
+.graph-world[data-far] > .graph-dot:not([data-main]) .graph-name {
+  visibility: hidden;
+}
+
+.graph-world[data-far] > .graph-dot[data-main] .graph-name {
+  max-width: none;
+  white-space: nowrap;
+}
+
+.graph-states,
+.graph-zoom {
+  position: absolute;
+  z-index: 11;
+  display: flex;
+  align-items: center;
+  cursor: default;
+}
+
+.graph-states {
+  top: calc((var(--spacing-bar) - var(--spacing-hit)) / 2);
+  left: var(--spacing);
+  gap: var(--spacing-tight);
+}
+
+/* Right of the window's controls, when they run into this bar. */
+.graph-states[data-lights] {
+  left: calc(var(--spacing) * 8);
+}
+
+.graph-states > button {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-tight);
+  height: var(--spacing-hit);
+  padding-inline: var(--spacing);
+  border-radius: var(--radius-item);
+  color: var(--color-text2);
+  font-size: var(--text-small);
+  outline: none;
+}
+
+.graph-states > button:hover {
+  background: var(--color-fill);
+  color: var(--color-text);
+}
+
+.graph-states > button[aria-pressed="true"] {
+  background: var(--color-sel);
+  color: var(--color-text);
+}
+
+.graph-states > button:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--color-ring);
+}
+
+.graph-key {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--spacing-icon);
+}
+
+.graph-zoom {
+  right: var(--spacing);
+  bottom: var(--spacing);
 }

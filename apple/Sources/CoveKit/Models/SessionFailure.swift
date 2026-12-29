@@ -47,6 +47,9 @@ public struct SessionFailure: Hashable, Sendable {
         case addNode, removeNode, updateDevices
         case setUpAgent(AgentSetupKind)
         case saveAutomation, changeAutomation
+        case changeTopic
+        /// The topic got its next main session from another device: the sentence stands alone.
+        case replaced, replacedKept
     }
 
     /// Why, when it is known; an unknown reason leaves only “Couldn't + action” and the original goes to the details.
@@ -267,7 +270,12 @@ public struct SessionFailure: Hashable, Sendable {
         case .setUpAgent(.update): NSLocalizedString("Update failed", comment: "")
         case .setUpAgent(.login): NSLocalizedString("Sign-in failed", comment: "")
         case .saveAutomation: NSLocalizedString("Couldn’t save", comment: "")
-        case .changeAutomation: NSLocalizedString("Couldn’t complete the action", comment: "")
+        case .changeAutomation, .changeTopic: NSLocalizedString("Couldn’t complete the action", comment: "")
+        case .replaced: NSLocalizedString("The main session was replaced on another device", comment: "")
+        case .replacedKept:
+            NSLocalizedString(
+                "The main session was replaced on another device. The session just opened stays in the topic",
+                comment: "")
         }
     }
 

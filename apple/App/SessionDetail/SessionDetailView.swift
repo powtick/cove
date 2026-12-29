@@ -11,6 +11,9 @@ struct SessionDetailView: View {
     let onOpenSession: (ScopedSessionID) -> Void
     let onNewSessionHere: () -> Void
     let onOpenTask: (String) -> Void
+    let topics: TopicRoutes
+    /// The topic's tree comes down over a wide window, and is a page of a narrow one.
+    let wide: Bool
 
     private struct ToolFileRequest: Equatable {
         let id = UUID()
@@ -106,19 +109,17 @@ struct SessionDetailView: View {
                     sessionActions
                 }
             }
-            if !model.header.isArchived {
+            if topic != nil || !model.header.isArchived {
+                // One item: of two the bar puts the first away into a menu before it shortens the title.
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        files = true
-                    } label: {
-                        Image(systemName: "folder")
-                            .coveIconFrame(CoveTheme.Size.chip)
+                    HStack(spacing: CoveTheme.Space.s1) {
+                        if let topic {
+                            TopicTreeButton(
+                                coordinator: coordinator, topic: topic, session: model.scopedID, wide: wide,
+                                routes: topics)
+                        }
+                        if !model.header.isArchived { filesButton }
                     }
-                    .buttonStyle(.coveCircle)
-                    .glassEffect(.regular, in: Circle())
-                    .accessibilityLabel("Files")
-                    .accessibilityIdentifier("session-files")
-                    .disabled(!model.filesOnline || model.fileRoot == nil)
                 }
                 .sharedBackgroundVisibility(.hidden)
             }
@@ -194,6 +195,20 @@ struct SessionDetailView: View {
         }
     }
 
+    private var filesButton: some View {
+        Button {
+            files = true
+        } label: {
+            Image(systemName: "folder")
+                .coveIconFrame(CoveTheme.Size.chip)
+        }
+        .buttonStyle(.coveCircle)
+        .glassEffect(.regular, in: Circle())
+        .accessibilityLabel("Files")
+        .accessibilityIdentifier("session-files")
+        .disabled(!model.filesOnline || model.fileRoot == nil)
+    }
+
     private func openPeer(_ id: String) {
         if id == model.sessionID {
             background.path = []
@@ -223,6 +238,9 @@ struct SessionDetailView: View {
                 onUpdateApp: coordinator.appUpdate.state.showsAboutAction ? { coordinator.requestAppUpdate() } : nil,
                 onReadPlan: openCurrentPlanReader,
                 onOpenSession: openPeer,
+                onReplaceMain: topic.flatMap { $0.main == model.scopedID ? $0 : nil }.map { topic in
+                    { topics.replaceMain(topic) }
+                },
                 onForked: { forkedID in onOpenSession(forkedID) }
             )
             .environment(\.sessionPageHeights, pageHeights)
@@ -240,14 +258,25 @@ struct SessionDetailView: View {
         !model.header.isArchived || showsRestoreAction
     }
 
-    private var filesButtonWidth: CGFloat {
-        model.header.isArchived ? 0 : NavigationTitleWidth.circleButton(scaledIcon: scaledIcon)
+    /// The topic it is in, whose tree is one tap away.
+    private var topic: TopicEntry? { coordinator.appStore.topic(of: model.scopedID) }
+
+    /// A conversation in no topic, where there are topics.
+    private var canMakeTopic: Bool {
+        topic == nil && model.header.capabilities.hasChat
+            && coordinator.appStore.domain(id: model.domainID)?.hasModule(.topics) == true
+    }
+
+    private var trailingButtonsWidth: CGFloat {
+        let count = CGFloat((topic == nil ? 0 : 1) + (model.header.isArchived ? 0 : 1))
+        return count * NavigationTitleWidth.circleButton(scaledIcon: scaledIcon) + max(0, count - 1)
+            * CoveTheme.Space.s1
     }
 
     private var titleWidthCap: CGFloat {
         NavigationTitleWidth.cap(
             pageWidth: pageWidth,
-            trailing: filesButtonWidth,
+            trailing: trailingButtonsWidth,
             titleMenuChevron: hasTitleMenu ? titleMenuChevron : 0
         )
     }
@@ -255,7 +284,7 @@ struct SessionDetailView: View {
     private var subtitleWidthCap: CGFloat {
         NavigationTitleWidth.cap(
             pageWidth: pageWidth,
-            trailing: filesButtonWidth
+            trailing: trailingButtonsWidth
         )
     }
 
@@ -283,6 +312,14 @@ struct SessionDetailView: View {
                     isRenamingTitle = true
                 } label: {
                     Label("Rename", systemImage: "pencil")
+                }
+            }
+
+            if canMakeTopic {
+                Button {
+                    topics.make(model.scopedID)
+                } label: {
+                    Label("Make a Topic", systemImage: "list.bullet.indent")
                 }
             }
 

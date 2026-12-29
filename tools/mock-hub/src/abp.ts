@@ -854,28 +854,16 @@ function dispatchAbp(state: MockState, listeners: HubListeners, conn: Connection
         fullContent: new Map(rec.fullContent),
         terminal: { ...rec.terminal },
       };
+      delete forked.replaced_by;
       state.sessions.set(forkId, forked);
       broadcastSession(state, listeners, forked);
       const first = deliverFirstInput(state, listeners, forked, params.first_input, actor);
       return { session: forked.session, ...first };
     }
 
-    case "session/close": {
-      const rec = sessionOf(state, String(params.session));
-      const now = nowIso(state);
-      rec.archived_at = now;
-      rec.session = {
-        ...rec.session,
-        state: { presence: "exited", activity: "idle", since: now, fresh: true, evidence: "hook" },
-        archived_at: now,
-        updated_at: now,
-      };
-      delete rec.session.run;
-      appendEvent(listeners, rec, { type: "session_updated", patch: { state: rec.session.state, archived_at: now, run: null, updated_at: now } });
-      broadcastSession(state, listeners, rec);
-      if (rec.purpose === "agent_setup") finishAgentSetup(state, listeners, rec);
+    case "session/close":
+      endSession(state, listeners, String(params.session));
       return {};
-    }
 
     case "interaction/respond":
     case "interaction/approve_edited": {
@@ -1071,4 +1059,21 @@ export function handleTerminalInput(state: MockState, listeners: HubListeners, c
   combined.set(echoed, rec.terminal.scrollback.length);
   rec.terminal.scrollback = combined.subarray(Math.max(0, combined.length - 64 * 1024));
   conn.sendTerminalOutput(channel, echoed);
+}
+
+/** Ends a session and puts it in the archive. */
+export function endSession(state: MockState, listeners: HubListeners, session: string): void {
+  const rec = sessionOf(state, session);
+  const now = nowIso(state);
+  rec.archived_at = now;
+  rec.session = {
+    ...rec.session,
+    state: { presence: "exited", activity: "idle", since: now, fresh: true, evidence: "hook" },
+    archived_at: now,
+    updated_at: now,
+  };
+  delete rec.session.run;
+  appendEvent(listeners, rec, { type: "session_updated", patch: { state: rec.session.state, archived_at: now, run: null, updated_at: now } });
+  broadcastSession(state, listeners, rec);
+  if (rec.purpose === "agent_setup") finishAgentSetup(state, listeners, rec);
 }

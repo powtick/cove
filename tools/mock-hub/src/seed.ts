@@ -23,6 +23,7 @@ import { isoAt, TopicLog, toJson } from "./protocol.js";
 import type { MockFsEntry, MockWorkspace } from "./state.js";
 import { DEFAULT_NOTIFY_PREFS, type MockSessionRecord, type MockState, mockAgentConfig, nextId, nodeHost, sessionCapabilities } from "./state.js";
 import { runFields } from "./tasks.js";
+import { gather } from "./topics.js";
 
 /** The mock answers the operations of every module but the IM channel. */
 export const MOCK_MODULES: readonly HubModule[] = DEFAULT_MODULES;
@@ -46,6 +47,8 @@ export const MOCK_DEFAULTS = {
   commsLeadId: "0190a8f3-0000-7000-8000-000000000301",
   commsReviewerId: "0190a8f3-0000-7000-8000-000000000302",
   commsSpikeId: "0190a8f3-0000-7000-8000-000000000303",
+  /** The `topics` scenario: the topic those three are in. */
+  topicId: "0190a8f3-0000-7000-8000-000000000304",
   fingerprint: "P5ocDl0nuERh8Mmj59JbGEasD5PS51sYxAlvo7HifUI=",
 } as const;
 
@@ -1102,6 +1105,7 @@ export function createSeedState(options: SeedOptions = {}): MockState {
     providers: new Map([[provider.id, provider]]),
     removedServices: new Set(),
     models: new Map([[model.id, model]]),
+    topics: new Map(),
     tasks: new Map([[task1.id, task1]]),
     plugins: seedPlugins(t0),
     taskRuns: new Map([[task1.id, [task1Run]]]),
@@ -1166,6 +1170,7 @@ export function applyScenario(state: MockState, scenario: string): void {
 
     case "empty": {
       state.sessions.clear();
+      state.topics.clear();
       state.tasks.clear();
       state.taskRuns.clear();
       state.notifications.length = 0;
@@ -1453,6 +1458,11 @@ export function applyScenario(state: MockState, scenario: string): void {
       addCommsSessions(state, ts);
       return;
 
+    case "topics":
+      addCommsSessions(state, ts);
+      addTopic(state, ts);
+      return;
+
     default:
       throw new Error(`unknown mock scenario: ${scenario}`);
   }
@@ -1560,4 +1570,16 @@ function addCommsSessions(state: MockState, ts: (offsetMin: number) => string): 
     items: [item("i1", "t1", 2, ts(-46), trial.body, trial.ext), item("i2", "t1", 3, ts(-30), { type: "agent_message", text: "A bucket of five works.", phase: "final" })],
   });
   for (const rec of [leadRec, reviewerRec, spikeRec]) state.sessions.set(rec.id, rec);
+}
+
+/** The `topics` scenario (docs/architecture/topics.md): `comms`' sessions in one topic, together with one that `reviewer` sent out and that waits for the user. */
+function addTopic(state: MockState, ts: (offsetMin: number) => string): void {
+  const lead = state.sessions.get(MOCK_DEFAULTS.commsLeadId);
+  const waiting = [...state.sessions.values()].find((rec) => rec.session.state.activity === "waiting");
+  if (!lead || !waiting) return;
+  waiting.created_by = { kind: "agent", session: MOCK_DEFAULTS.commsReviewerId };
+  waiting.session = { ...waiting.session, ext: { _cove: toJson({ created_by: waiting.created_by }) } };
+  const topic = { id: MOCK_DEFAULTS.topicId, name: "Retry rework", main_session: lead.id, version: 1, created_at: ts(-50), updated_at: ts(-50) };
+  state.topics.set(topic.id, topic);
+  gather(state, topic.id, lead);
 }

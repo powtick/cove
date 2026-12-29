@@ -249,6 +249,34 @@ struct AppCoordinatorTests {
         }
     }
 
+    /// The page that asked goes as soon as the domain is in the list, and takes its task with it.
+    @Test(.timeLimit(.minutes(1)))
+    @MainActor
+    func pairDomainConnectsThoughTheTaskThatAskedWasCancelled() async throws {
+        let fixture = try MockHubFixture.loadDefault()
+        let server = CoordinatorMockServer(fixture: fixture)
+        let record = try fixture.makeDomainRecord()
+        let transport = PairingHTTPTransport(hello: fixture.hello, domainName: "Workshop", credential: "cvc_paired")
+        let coordinator = AppCoordinator(
+            credentialStore: InMemoryCredentialStore(),
+            configStore: LocalConfigStore.inMemory(),
+            wsTransport: CoordinatorMockTransport(server: server),
+            httpTransport: transport
+        )
+        let link = ConnectLink.format(
+            ConnectTarget(
+                hubID: record.id, addrs: record.addresses, fingerprint: record.fingerprint.base64, code: "cvt_one_time")
+        )
+        let asked = Task { try await coordinator.pairDomain(connectLink: link) }
+        await transport.onPair { asked.cancel() }
+        #expect(try await asked.value == .joined(domainID: record.id))
+        while !(await server.watchedTopics.contains("sessions")) {
+            try Task.checkCancellation()
+            await Task.yield()
+        }
+        #expect(coordinator.appStore.domain(id: record.id)?.isReachable == true)
+    }
+
     @Test
     @MainActor
     func pairDomainStopsBeforeTheCodeWhenTheProbeIsNotCompatible() async throws {

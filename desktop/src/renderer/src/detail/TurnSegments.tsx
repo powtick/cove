@@ -277,7 +277,7 @@ function receiptWhere(t: Translate, by: Receipt["by"], agent: Session["agent"]):
 function ReceiptLine({ session, receipt }: { session: Session; receipt: Receipt }) {
   const t = useT();
   const zone = useStore((s) => s.snap.time_zone);
-  const open = useStore((s) => s.openSession);
+  const open = useStore((s) => s.openFrom);
   const by = receipt.by;
   const from = useStore((s) => (by.kind === "session" ? (s.snap.sessions.find((x) => x.id === by.session) ?? s.snap.archived.find((x) => x.id === by.session)) : undefined));
   const what = receiptWhat(t, receipt.what);

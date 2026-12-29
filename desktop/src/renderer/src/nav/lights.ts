@@ -1,5 +1,6 @@
 import { createElement } from "react";
 import { usePlatform } from "../platform";
+import { sidebarOf } from "../room";
 import { hasSidebar, useStore } from "../store";
 
 /**
@@ -9,7 +10,7 @@ import { hasSidebar, useStore } from "../store";
  */
 export function useLightsOverMain(): boolean {
   const platform = usePlatform();
-  const folded = useStore((s) => s.tier !== "narrow" && (s.sidebar !== "docked" || !hasSidebar(s.module)));
+  const folded = useStore((s) => s.tier !== "narrow" && (sidebarOf(s) !== "docked" || !hasSidebar(s.module)));
   return platform.capabilities.insetWindowControls && folded;
 }
 
@@ -21,8 +22,8 @@ export function useLightsOverMain(): boolean {
  * grey block hangs under the row. The rail called over a narrow window stays `side`.
  */
 export function useRailGround(): string {
-  const bare = useStore((s) => s.tier !== "narrow" && (s.sidebar === "rail" || !hasSidebar(s.module)));
-  const page = useStore((s) => s.module !== "sessions");
+  const bare = useStore((s) => s.tier !== "narrow" && (sidebarOf(s) === "rail" || !hasSidebar(s.module)));
+  const page = useStore((s) => s.module !== "sessions" && s.module !== "topics");
   if (!bare) return "side-panel";
   return page ? "bg-canvas" : "bg-win";
 }

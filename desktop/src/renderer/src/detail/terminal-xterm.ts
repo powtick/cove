@@ -44,8 +44,8 @@ export interface Live {
   readonly fit: () => void;
 }
 
-/** Where a session's terminal comes from; null for a bare one (the preview). Give the hook the same function each time. */
-export type TerminalSourceOf = (id: string) => TerminalSource | null;
+/** Where a session's terminal comes from; null for a bare one (the preview), undefined while it is not there yet. Give the hook the same function each time. */
+export type TerminalSourceOf = (id: string) => TerminalSource | null | undefined;
 
 /**
  * The terminal for session `id`, open in `ref` once the mono font is in; null until then. In the App `source`
@@ -58,6 +58,7 @@ export function useXterm(ref: RefObject<HTMLDivElement | null>, id: string, sour
     const el = ref.current;
     if (!el) return;
     const pty = source(id);
+    if (pty === undefined) return;
     const os = currentPlatform().os;
     const term = createTerminal(pty === null, useStore.getState().theme, fontSize);
     const fit = new FitAddon();

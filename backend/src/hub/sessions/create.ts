@@ -26,6 +26,7 @@ import { type CallRequest, type Handled, jsonObject } from "../handlers/context.
 import { nodeOutcome } from "../handlers/worktrees.js";
 import { type Outcome, ok, refuse } from "../outcome.js";
 import { stampExt } from "../stamp.js";
+import type { TopicIntent } from "../topics/started.js";
 import { commitOf, type SessionCaller, type SessionDeps } from "./deps.js";
 import { authoredInput } from "./letter.js";
 import { agentConfig, modelInput, type ServiceSelection, serviceFields, validateLaunch } from "./model.js";
@@ -47,7 +48,8 @@ interface Placed {
 /** The suffix of a step's own id under a request id. */
 const WORKTREE_STEP = "/worktree";
 
-export async function sessionCreate(deps: SessionDeps, caller: SessionCaller, params: Params, request?: CallRequest): Promise<Outcome<Handled<Result>>> {
+/** `topic`: what a topic becomes once the session is there (topics/started.ts). */
+export async function sessionCreate(deps: SessionDeps, caller: SessionCaller, params: Params, request?: CallRequest, topic?: TopicIntent): Promise<Outcome<Handled<Result>>> {
   const { request_id, agent } = params;
   deps.launchProgress?.({ request_id, stage: "creating_session" });
   const node = await getNode(deps.db, params.device);
@@ -76,6 +78,7 @@ export async function sessionCreate(deps: SessionDeps, caller: SessionCaller, pa
     model_id: selection.model_id,
     effort: selection.effort,
     name: params.name,
+    topic,
     ...serviceFields(selection),
   };
   const create = abpCreate(params, { host: node.host_id, where, stamp, selection, title });

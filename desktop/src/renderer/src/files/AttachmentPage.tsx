@@ -1,5 +1,5 @@
 import { ChevronLeft, CodeXml, File, RotateCw, X } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import { MEMORY_DOWNLOAD_BYTES } from "../../../shared/bridge";
 import type { Attachment } from "../conversation";
 import { useT } from "../i18n";
@@ -76,20 +76,22 @@ function useAttachment(file: Attachment, attempt: number): Loaded | null {
   return loaded?.key === key ? loaded.loaded : null;
 }
 
-/** Links in an attachment: a heading scrolls inside it; anything relative has no folder to open from. */
-const NO_FOLDER: FileLinks = {
+/** Links in an attachment: a heading scrolls inside it (`page`); anything relative has no folder to open from. */
+const linksIn = (page: RefObject<HTMLElement | null>): FileLinks => ({
   available: true,
   open: async (link) => {
     if (!link.startsWith("#")) return "detail.fileUnavailable";
-    document.querySelector(`[data-attachment-page] [data-slug="${CSS.escape(link.slice(1).toLowerCase())}"]`)?.scrollIntoView({ block: "start" });
+    page.current?.querySelector(`[data-slug="${CSS.escape(link.slice(1).toLowerCase())}"]`)?.scrollIntoView({ block: "start" });
     return null;
   },
   picture: async () => null,
-};
+});
 
-export function AttachmentPage({ file, docked, enlarged = false, room = 0 }: { file: Attachment; docked: boolean; enlarged?: boolean; room?: number }) {
+/** `session`: the one it was opened in. */
+export function AttachmentPage({ session, file, docked, enlarged = false, room = 0 }: { session: string; file: Attachment; docked: boolean; enlarged?: boolean; room?: number }) {
   const t = useT();
-  const close = useStore((s) => s.closeReader);
+  const closeReader = useStore((s) => s.closeReader);
+  const close = () => closeReader(session);
   const [attempt, setAttempt] = useState(0);
   const loaded = useAttachment(file, attempt);
   const text = loaded && "text" in loaded ? loaded.text : null;
@@ -121,7 +123,7 @@ export function AttachmentPage({ file, docked, enlarged = false, room = 0 }: { f
         <span className="flex-1" />
         {preview && <IconButton icon={CodeXml} label={t("files.source")} pressed={mode === "source"} onClick={() => setMode(mode === "source" ? "preview" : "source")} />}
         <OpenActions target={target} />
-        {docked && <EnlargeButton enlarged={enlarged} onClick={() => setAttachmentEnlarged(!enlarged)} />}
+        {docked && <EnlargeButton enlarged={enlarged} onClick={() => setAttachmentEnlarged(session, !enlarged)} />}
         {docked && <IconButton icon={X} label={t("a11y.close")} onClick={close} />}
       </PanelBar>
       {loaded && "failed" in loaded ? (
@@ -138,6 +140,18 @@ export function AttachmentPage({ file, docked, enlarged = false, room = 0 }: { f
   );
 }
 
+function AttachmentMarkdown({ text }: { text: string }) {
+  const page = useRef<HTMLDivElement>(null);
+  const [links] = useState(() => linksIn(page));
+  return (
+    <div ref={page} className="min-h-0 flex-1 overflow-auto px-3 pt-1 pb-3 select-text" data-file-view="markdown">
+      <LinksContext.Provider value={links}>
+        <Markdown text={text} />
+      </LinksContext.Provider>
+    </div>
+  );
+}
+
 function AttachmentBody({ file, target, loaded, kind, mode, onSource }: { file: Attachment; target: HandOffTarget; loaded: Loaded; kind: FileKind; mode: "preview" | "source"; onSource: () => void }) {
   if ("blob" in loaded) return <AttachmentBinary file={file} target={target} blob={loaded.blob} mime={loaded.mime} kind={kind} tooLarge={loaded.tooLarge} />;
   if (!("text" in loaded)) return <NoView file={file} target={target} tooLarge={"tooLarge" in loaded} />;
@@ -145,14 +159,7 @@ function AttachmentBody({ file, target, loaded, kind, mode, onSource }: { file: 
   if (mode === "preview") {
     // An SVG is drawn as a picture: in an <img>, where it runs nothing and loads nothing.
     if (kind.view === "svg") return <ImageView src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(text)}`} name={file.name} />;
-    if (kind.view === "markdown")
-      return (
-        <div className="min-h-0 flex-1 overflow-auto px-3 pt-1 pb-3 select-text" data-file-view="markdown">
-          <LinksContext.Provider value={NO_FOLDER}>
-            <Markdown text={text} />
-          </LinksContext.Provider>
-        </div>
-      );
+    if (kind.view === "markdown") return <AttachmentMarkdown text={text} />;
     if (kind.view === "csv" || kind.view === "tsv") return <TableView text={text} separator={kind.view === "csv" ? "," : "\t"} />;
     if (kind.view === "json") return <JsonView text={text} onSource={onSource} />;
     if (kind.view === "html") return <HtmlView text={text} name={file.name} neighbor={async () => null} />;

@@ -113,22 +113,24 @@ extension AppCoordinator {
         } catch {
             throw PairingFailure.credentialStorage
         }
-        if let existing {
+        // The page that asked may go once the domain is in the list, and its task is cancelled with it: this part runs in
+        // a task of its own, or the domain would stay in the list without ever connecting.
+        await Task {
+            guard let existing else {
+                await attachDomain(record, credential: credential)
+                // The filter would hide the domain just joined.
+                return setDomainFilter(nil)
+            }
             // Pairing again on a domain already in the list: swap in the new credential and connect with it.
             existing.record = record
             existing.credentialUnreadable = false
-            if let runtime = runtimes[record.id] {
-                await runtime.client.updateDomain(record)
-                await runtime.client.updateCredential(credential)
-                await runtime.client.start()
-            } else {
-                await attachDomain(record, credential: credential)
+            guard let client = runtimes[record.id]?.client else {
+                return await attachDomain(record, credential: credential)
             }
-        } else {
-            await attachDomain(record, credential: credential)
-            // The filter would hide the domain just joined.
-            setDomainFilter(nil)
-        }
+            await client.updateDomain(record)
+            await client.updateCredential(credential)
+            await client.start()
+        }.value
         appUpdate.observe(
             domainID: record.id,
             latestIOSVersion: info.latestClient?.ios?.version,

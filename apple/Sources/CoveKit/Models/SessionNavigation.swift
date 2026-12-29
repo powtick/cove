@@ -1,75 +1,5 @@
 import Foundation
 
-/// A device row's hardware mark (design/tokens/marks.js `HARDWARE_MARKS`).
-public enum Hardware: String, Sendable {
-    case laptop, mini, studio, server, desktop
-
-    /// From the reported model, else the words in the name, else the platform: Linux is a server.
-    public init(name: String, platform: String, model: String?) {
-        if platform == "linux" {
-            self = .server
-            return
-        }
-        let words = "\(model ?? "") \(name)".lowercased().filter { $0.isLetter || $0.isNumber }
-        if words.contains("macbook") || ["laptop", "notebook", "thinkpad"].contains(where: words.contains) {
-            self = .laptop
-        } else if words.contains("macmini") {
-            self = .mini
-        } else if words.contains("macstudio") {
-            self = .studio
-        } else {
-            self = .desktop
-        }
-    }
-}
-
-/// What the list knows about one joined domain, read from its model.
-public struct NavigationSource: Sendable {
-    public struct DeviceInfo: Sendable {
-        public let id: String
-        public let name: String
-        public let hardware: Hardware
-        public let online: Bool
-        public init(id: String, name: String, hardware: Hardware, online: Bool) {
-            self.id = id
-            self.name = name
-            self.hardware = hardware
-            self.online = online
-        }
-    }
-
-    /// A project in the hub's order: its primary checkout's id, branch and path, and its folder.
-    public struct ProjectInfo: Sendable {
-        public let header: RepositoryGroup
-        public let primaryWorktreeID: String?
-        public let primaryBranch: String?
-        public let path: String
-        public let worktreePaths: [String: String]
-        public init(
-            header: RepositoryGroup, primaryWorktreeID: String?, primaryBranch: String?, path: String,
-            worktreePaths: [String: String]
-        ) {
-            self.header = header
-            self.primaryWorktreeID = primaryWorktreeID
-            self.primaryBranch = primaryBranch
-            self.path = path
-            self.worktreePaths = worktreePaths
-        }
-    }
-
-    public let id: String
-    public let name: String
-    public let devices: [DeviceInfo]
-    public let projects: [ProjectInfo]
-
-    public init(id: String, name: String, devices: [DeviceInfo], projects: [ProjectInfo]) {
-        self.id = id
-        self.name = name
-        self.devices = devices
-        self.projects = projects
-    }
-}
-
 public struct NavBranch: Identifiable, Hashable, Sendable {
     public var id: String { group.id }
     public let group: BranchGroup
@@ -78,8 +8,9 @@ public struct NavBranch: Identifiable, Hashable, Sendable {
     public let path: String
     public let sessions: [SessionListEntry]
 
-    /// A folded worktree's end: its lead session's state.
-    public var lead: SessionDotState { NavigationRow.lead(sessions) }
+    func with(_ sessions: [SessionListEntry]) -> NavBranch {
+        NavBranch(group: group, primary: primary, path: path, sessions: sessions)
+    }
 }
 
 public struct NavRepo: Identifiable, Hashable, Sendable {
@@ -92,12 +23,36 @@ public struct NavRepo: Identifiable, Hashable, Sendable {
     public let path: String
     public let branches: [NavBranch]
     public let pinned: Bool
+
+    /// Every session inside, in order.
+    public var sessions: [SessionListEntry] { branches.flatMap(\.sessions) }
+
+    func with(_ branches: [NavBranch]) -> NavRepo {
+        NavRepo(
+            group: group, domainName: domainName, deviceName: deviceName, primaryBranch: primaryBranch, path: path,
+            branches: branches, pinned: pinned)
+    }
+
+    /// This repository as a search shows it: whole when its name or place matches, else only matching sessions.
+    func matching(_ needle: String) -> NavRepo? {
+        guard !needle.isEmpty else { return self }
+        if [group.repoName, domainName, deviceName].contains(where: { $0.localizedCaseInsensitiveContains(needle) }) {
+            return self
+        }
+        let branches = branches.compactMap { branch -> NavBranch? in
+            if branch.group.branch.localizedCaseInsensitiveContains(needle) { return branch }
+            let sessions = branch.sessions.filter { $0.matches(query: needle) }
+            return sessions.isEmpty ? nil : branch.with(sessions)
+        }
+        return branches.isEmpty ? nil : with(branches)
+    }
 }
 
 public struct NavDevice: Identifiable, Hashable, Sendable {
     /// Domain-qualified: `<domain>::<device>`.
     public let id: String
     public let domainID: String
+    public let domainName: String
     public let deviceID: String
     public let name: String
     public let hardware: Hardware
@@ -105,29 +60,102 @@ public struct NavDevice: Identifiable, Hashable, Sendable {
     public let repos: [NavRepo]
     /// Every repository id under it in this layout's order, pinned ones included.
     public let order: [String]
+
+    fileprivate func with(_ repos: [NavRepo]) -> NavDevice {
+        NavDevice(
+            id: id, domainID: domainID, domainName: domainName, deviceID: deviceID, name: name, hardware: hardware,
+            online: online, repos: repos, order: order)
+    }
 }
 
-public struct NavDomain: Identifiable, Hashable, Sendable {
+/// A session where it works.
+public struct PlacedSession: Hashable, Sendable {
+    public let entry: SessionListEntry
+    public let branch: NavBranch
+    public let repo: NavRepo
+}
+
+/// A repository the list can be narrowed to. `call`: the most urgent session in it that waits for the user or failed,
+/// in a topic or not.
+public struct RepoChoice: Identifiable, Hashable, Sendable {
     public let id: String
     public let name: String
-    public let devices: [NavDevice]
-    /// Every device in this client's order, those hidden while their repositories are all pinned included.
-    public let order: [String]
+    public let device: NavDevice
+    public let busy: Bool
+    public let call: SessionListEntry?
 }
 
-/// The session list across every joined domain (design/components.md §1): Pinned, then each domain's devices,
-/// repositories, worktrees and sessions, then the archive.
-public struct SessionNavigation: Hashable, Sendable {
+/// The session list across every shown domain (design/components.md §1): Pinned, then each device's repositories,
+/// worktrees and sessions, the ones another session sent out under that one, the ones in topics apart; then the
+/// archive. The same rules as the desktop's `design/fixtures/navigation.js`.
+public struct SessionNavigation: Sendable {
     public let pinned: [NavRepo]
-    public let domains: [NavDomain]
+    public let devices: [NavDevice]
     public let archived: [SessionListEntry]
-    /// Every domain in this client's order, those with nothing to list included.
+    /// Every device in this client's order, those hidden by the domain filter or because their repositories are all
+    /// pinned included, so a move among the others keeps their slots.
     public let order: [String]
+    /// The sessions listed under the one that sent them out.
+    public let sent: [ScopedSessionID: [PlacedSession]]
+    /// The ones in topics, by topic.
+    public let topics: [(place: PlacedSession, topic: TopicEntry)]
+    /// The repository the list is narrowed to, wherever it is (pinned or not).
+    public let only: (repo: NavRepo, device: NavDevice)?
+    /// The repositories it can be narrowed to, by device in this client's order, the ones with sessions first.
+    public let choices: [RepoChoice]
 
+    /// `only`: a repository's id; searching ignores it, and has a session where it works whoever sent it out and
+    /// whatever topic it is in. `every`: the sources before the domain filter, whose hidden devices keep their slots.
     public static func build(
-        sources: [NavigationSource], tree: MergedSessionTree, layout: NavigationLayout, query: String = ""
+        sources: [NavigationSource], tree: MergedSessionTree, layout: NavigationLayout, query: String = "",
+        only: String? = nil, every: [NavigationSource]? = nil
     ) -> SessionNavigation {
         let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let searching = !needle.isEmpty
+        let pinnedIDs = Set(layout.pins)
+        let devices = wholeDevices(sources, tree: tree, layout: layout)
+        let whole = Dictionary(
+            devices.flatMap(\.repos).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let picked = searching ? nil : only.flatMap { whole[$0] }
+        // In the hubs' order, whatever this client's: what a session sent out is listed in it.
+        let hubOrder = tree.repositories.compactMap { whole[$0.id] }
+        let apart = searching ? nil : Apart(hubOrder, topics: sources.flatMap(\.topics), picked: picked)
+        func listed(_ repo: NavRepo) -> NavRepo? {
+            guard let apart else { return repo.matching(needle) }
+            return repo.with(
+                repo.branches.compactMap { branch in
+                    let sessions = branch.sessions.filter { !apart.ids.contains($0.scopedID) }
+                    return sessions.isEmpty ? nil : branch.with(sessions)
+                })
+        }
+        let shown = devices.compactMap { device -> NavDevice? in
+            let own = device.repos.filter { !pinnedIDs.contains($0.id) }.compactMap(listed)
+            // A device with every repository pinned leaves; searching keeps only devices with matches.
+            return own.isEmpty && (searching || !device.order.isEmpty) ? nil : device.with(own)
+        }
+        let archived = tree.archived.filter { entry in
+            if let picked { return entry.repositoryID == picked.id }
+            // An archived session is found by its domain's name too, as its repository is when listed.
+            return !searching || entry.matches(query: needle)
+                || sources.first { $0.id == entry.scopedID.domainID }?.name.localizedCaseInsensitiveContains(needle)
+                    == true
+        }
+        return SessionNavigation(
+            pinned: layout.pins.compactMap { whole[$0] }.compactMap(listed), devices: shown, archived: archived,
+            order: every.map { deviceOrder($0, layout: layout) } ?? devices.map(\.id),
+            sent: apart?.sent ?? [:], topics: apart?.topics ?? [],
+            only: picked.flatMap { repo in
+                listed(repo).flatMap { listed in
+                    devices.first { $0.order.contains(repo.id) }.map { (listed, $0) }
+                }
+            },
+            choices: choices(devices))
+    }
+
+    /// Every device with all it has, in this client's order.
+    private static func wholeDevices(
+        _ sources: [NavigationSource], tree: MergedSessionTree, layout: NavigationLayout
+    ) -> [NavDevice] {
         let groups = Dictionary(tree.repositories.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         // An agent can have changed directories before starting. Resolve the shared terminal across the
         // whole tree before filtering by place or search, ignoring ended sessions still open on screen.
@@ -136,8 +164,7 @@ public struct SessionNavigation: Hashable, Sendable {
                 $0.archivedAt == nil ? $0.shellSession : nil
             })
         let pinnedIDs = Set(layout.pins)
-        var everyRepo: [String: NavRepo] = [:]
-        let domains = sources.map { source -> NavDomain in
+        let natural = layout.ordered(.domains, sources, id: \.id).flatMap { source -> [NavDevice] in
             // Sessions whose project the hub no longer lists (or hasn't sent yet) keep their repository, after the
             // listed ones, and their device too.
             let listed = Set(source.projects.map(\.header.id))
@@ -165,73 +192,32 @@ public struct SessionNavigation: Hashable, Sendable {
                     )
                 }
                 let ordered = layout.ordered(.repos(key), repos, id: \.id)
-                for repo in ordered { everyRepo[repo.id] = repo }
-                let matching = ordered.compactMap { $0.matching(needle, place: [source.name, device.name]) }
                 return NavDevice(
-                    id: key, domainID: source.id, deviceID: device.id, name: device.name, hardware: device.hardware,
-                    online: device.online, repos: matching.filter { !$0.pinned }, order: ordered.map(\.id))
+                    id: key, domainID: source.id, domainName: source.name, deviceID: device.id, name: device.name,
+                    hardware: device.hardware, online: device.online, repos: ordered, order: ordered.map(\.id))
             }
-            let shown = devices.filter { device in
-                // A device with every repository pinned leaves; searching keeps only devices with matches.
-                needle.isEmpty
-                    ? device.repos.count > 0 || !device.order.contains(where: pinnedIDs.contains)
-                    : !device.repos.isEmpty
-            }
-            return NavDomain(
-                id: source.id, name: source.name, devices: layout.ordered(.devices(source.id), shown, id: \.id),
-                order: layout.ordered(.devices(source.id), devices, id: \.id).map(\.id))
+            return layout.ordered(.devices(of: source.id), devices, id: \.id)
         }
-        let pinned = layout.pins.compactMap { everyRepo[$0] }.compactMap { repo in
-            repo.matching(needle, place: [repo.domainName, repo.deviceName])
-        }
-        // An archived session is found by its domain's name too, as its repository is when listed.
-        let domainNames = Dictionary(sources.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
-        let archived =
-            needle.isEmpty
-            ? tree.archived
-            : tree.archived.filter {
-                $0.matches(query: needle)
-                    || domainNames[$0.scopedID.domainID]?.localizedCaseInsensitiveContains(needle) == true
-            }
-        let ordered = layout.ordered(.domains, domains, id: \.id)
-        return SessionNavigation(
-            pinned: pinned, domains: ordered.filter { !$0.devices.isEmpty }, archived: archived,
-            order: ordered.map(\.id))
+        return layout.ordered(.devices, natural, id: \.id)
     }
 
-    /// The folds with the rows above a session unfolded (Pinned or its domain and device, its repository, and its
-    /// worktree when headed), so a session opened from a notification, mail, creation or search is in view; `revealed`
-    /// once it was found.
-    public func revealing(_ id: ScopedSessionID?, in expanded: [String: Bool]) -> (
-        values: [String: Bool], revealed: Bool
-    ) {
-        guard let id else { return (expanded, false) }
-        func holds(_ repo: NavRepo) -> Bool { repo.sessions.contains { $0.scopedID == id } }
-        func unfoldBranch(in repo: NavRepo, values: inout [String: Bool]) {
-            for (index, branch) in repo.branches.enumerated()
-            where branch.sessions.contains(where: { $0.scopedID == id }) {
-                if NavigationRow.isHeaded(branch, at: index) { values["b:\(branch.id)"] = true }
-                return
+    /// The devices' order alone, for the ones the domain filter hides.
+    private static func deviceOrder(_ sources: [NavigationSource], layout: NavigationLayout) -> [String] {
+        let natural = layout.ordered(.domains, sources, id: \.id).flatMap { source in
+            layout.ordered(.devices(of: source.id), source.devices.map { "\(source.id)::\($0.id)" }, id: \.self)
+        }
+        return layout.ordered(.devices, natural, id: \.self)
+    }
+
+    private static func choices(_ devices: [NavDevice]) -> [RepoChoice] {
+        devices.flatMap { device in
+            let all = device.repos.map { repo in
+                RepoChoice(
+                    id: repo.id, name: repo.group.repoName, device: device, busy: !repo.sessions.isEmpty,
+                    call: NavigationRow.call(repo.sessions))
             }
+            return all.filter(\.busy) + all.filter { !$0.busy }
         }
-        var values = expanded
-        if let repo = pinned.first(where: holds) {
-            values["pins"] = true
-            values["g:\(repo.id)"] = true
-            unfoldBranch(in: repo, values: &values)
-            return (values, true)
-        }
-        for domain in domains {
-            for device in domain.devices {
-                guard let repo = device.repos.first(where: holds) else { continue }
-                values["d:\(domain.id)"] = true
-                values["n:\(device.id)"] = true
-                values["g:\(repo.id)"] = true
-                unfoldBranch(in: repo, values: &values)
-                return (values, true)
-            }
-        }
-        return (expanded, false)
     }
 
     private static func repo(
@@ -255,196 +241,88 @@ public struct SessionNavigation: Hashable, Sendable {
     }
 }
 
-extension NavRepo {
-    /// This repository as a search shows it: whole when its name or place matches, else only matching sessions.
-    func matching(_ needle: String, place: [String]) -> NavRepo? {
-        guard !needle.isEmpty else { return self }
-        if ([group.repoName] + place).contains(where: { $0.localizedCaseInsensitiveContains(needle) }) { return self }
-        let branches = self.branches.compactMap { branch -> NavBranch? in
-            let named = branch.group.branch.localizedCaseInsensitiveContains(needle)
-            let sessions = named ? branch.sessions : branch.sessions.filter { $0.matches(query: needle) }
-            return sessions.isEmpty
-                ? nil
-                : NavBranch(
-                    group: branch.group, primary: branch.primary, path: branch.path, sessions: sessions)
+/// The sessions that are not listed where they work: the ones another session sent out, and the ones in topics.
+private struct Apart {
+    var sent: [ScopedSessionID: [PlacedSession]] = [:]
+    var topics: [(place: PlacedSession, topic: TopicEntry)] = []
+    var ids = Set<ScopedSessionID>()
+
+    init(_ repos: [NavRepo], topics known: [TopicEntry], picked: NavRepo?) {
+        let topic = Dictionary(known.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let rank = Dictionary(known.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
+        // Under a session only while that one has a row of its own or under another.
+        let own = (picked.map { [$0] } ?? repos).flatMap(\.sessions).filter { $0.topic.flatMap { topic[$0] } == nil }
+        let listed = Dictionary(own.map { ($0.scopedID, $0) }, uniquingKeysWith: { first, _ in first })
+        for repo in repos {
+            for branch in repo.branches {
+                for entry in branch.sessions {
+                    let place = PlacedSession(entry: entry, branch: branch, repo: repo)
+                    if let topic = entry.topic.flatMap({ topic[$0] }) {
+                        ids.insert(entry.scopedID)
+                        if picked == nil || picked?.id == repo.id { topics.append((place, topic)) }
+                    } else if let sender = Self.sender(of: entry, in: listed) {
+                        ids.insert(entry.scopedID)
+                        sent[sender, default: []].append(place)
+                    }
+                }
+            }
         }
-        guard !branches.isEmpty else { return nil }
-        return NavRepo(
-            group: group, domainName: domainName, deviceName: deviceName, primaryBranch: primaryBranch, path: path,
-            branches: branches, pinned: pinned)
+        topics.sort { a, b in
+            let (left, right) = (rank[a.topic.id] ?? 0, rank[b.topic.id] ?? 0)
+            if left != right { return left < right }
+            return SessionStatusRules.compareTimestamps(a.place.entry.openedAt, b.place.entry.openedAt) < 0
+        }
     }
 
-    /// Every session inside, in order.
-    public var sessions: [SessionListEntry] { branches.flatMap(\.sessions) }
-
-    /// A folded repository's end: its lead session's state.
-    public var lead: SessionDotState { NavigationRow.lead(sessions) }
+    /// The listed session that sent it out. Two that sent each other out are under neither.
+    private static func sender(
+        of entry: SessionListEntry, in listed: [ScopedSessionID: SessionListEntry]
+    ) -> ScopedSessionID? {
+        guard let sender = entry.sender.flatMap({ listed[$0] }) else { return nil }
+        var seen: Set<ScopedSessionID> = [entry.scopedID]
+        var at: SessionListEntry? = sender
+        while let next = at {
+            guard seen.insert(next.scopedID).inserted else { return nil }
+            at = next.sender.flatMap { listed[$0] }
+        }
+        return sender.scopedID
+    }
 }
 
-/// One row of the list. Keys: `pins`, `d:<domain>`, `n:<device>`, `g:<repo>`, `b:<branch>`, `s:<session>`,
-/// `archive`, `a:<session>`.
-public enum NavigationRow: Identifiable, Hashable, Sendable {
-    case pins(expanded: Bool, lead: SessionDotState)
-    case domain(NavDomain, expanded: Bool, lead: SessionDotState)
-    case device(NavDevice, expanded: Bool, lead: SessionDotState)
-    case repo(NavRepo, expanded: Bool, underPins: Bool)
-    case branch(NavBranch, repo: NavRepo, expanded: Bool)
-    /// `headed`: under its own worktree row; otherwise right under the repository's row.
-    case session(SessionListEntry, branch: NavBranch, repo: NavRepo, headed: Bool)
-    case archive(count: Int, open: Bool)
-    case archived(SessionListEntry)
-
-    public var id: String {
-        switch self {
-        case .pins: "pins"
-        case .domain(let domain, _, _): "d:\(domain.id)"
-        case .device(let device, _, _): "n:\(device.id)"
-        case .repo(let repo, _, _): "g:\(repo.id)"
-        case .branch(let branch, _, _): "b:\(branch.id)"
-        case .session(let entry, _, _, _): "s:\(entry.scopedID.storageKey)"
-        case .archive: "archive"
-        case .archived(let entry): "a:\(entry.scopedID.storageKey)"
+extension SessionNavigation {
+    /// The rows a session is under, all to be open when it is opened: its worktree, repository and device (or Pinned),
+    /// the sessions that sent it out, or the ones in topics. Nil when it is not in the list.
+    public func rowsAbove(_ id: ScopedSessionID) -> [String]? {
+        if topics.contains(where: { $0.place.entry.scopedID == id }) { return ["topics"] }
+        var above: [String] = []
+        var at = id
+        while let sender = sent.first(where: { $0.value.contains { $0.entry.scopedID == at } })?.key {
+            let key = "s:\(sender.storageKey)"
+            if above.contains(key) { break }
+            above.append(key)
+            at = sender
         }
-    }
-
-    /// Depth in the tree: domain and Pinned 1, device 2, repository 3 (2 under Pinned), worktree 4, session one under
-    /// its parent row.
-    public var level: Int {
-        switch self {
-        case .pins, .domain, .archive: 1
-        case .device, .archived: 2
-        case .repo(_, _, let underPins): underPins ? 2 : 3
-        case .branch(_, let repo, _): repo.pinned ? 3 : 4
-        case .session(_, _, let repo, let headed): (repo.pinned ? 3 : 4) + (headed ? 1 : 0)
-        }
-    }
-
-    public var sessionID: ScopedSessionID? {
-        switch self {
-        case .session(let entry, _, _, _), .archived(let entry): entry.scopedID
-        default: nil
-        }
-    }
-
-    /// Whether a checkout has its own worktree row: extra worktrees always do, and the primary checkout does once moved
-    /// below another worktree.
-    static func isHeaded(_ branch: NavBranch, at index: Int) -> Bool {
-        !branch.group.branch.isEmpty && !(branch.primary && index == 0)
-    }
-
-    /// The rows shown under the folds: a missing key is expanded; searching expands everything.
-    public static func rows(
-        _ nav: SessionNavigation, expanded: [String: Bool], archiveOpen: Bool, searching: Bool, single: Bool = false
-    ) -> [NavigationRow] {
-        var rows: [NavigationRow] = []
-        func open(_ key: String) -> Bool { searching || expanded[key] != false }
-        func repoRows(_ repo: NavRepo, underPins: Bool) {
-            let isOpen = !repo.branches.isEmpty && open("g:\(repo.id)")
-            rows.append(.repo(repo, expanded: isOpen, underPins: underPins))
-            guard isOpen else { return }
-            for (index, branch) in repo.branches.enumerated() {
-                let headed = isHeaded(branch, at: index)
-                if headed {
-                    // Listed worktrees always hold at least one session (`SessionNavigation.repo`).
-                    let branchOpen = open("b:\(branch.id)")
-                    rows.append(.branch(branch, repo: repo, expanded: branchOpen))
-                    if branchOpen {
-                        rows += branch.sessions.map { .session($0, branch: branch, repo: repo, headed: true) }
-                    }
-                } else {
-                    rows += branch.sessions.map { .session($0, branch: branch, repo: repo, headed: false) }
+        func inside(_ repos: [NavRepo]) -> [String]? {
+            for repo in repos {
+                for branch in repo.branches where branch.sessions.contains(where: { $0.scopedID == at }) {
+                    return ["b:\(branch.id)", "g:\(repo.id)"]
                 }
             }
+            return nil
         }
-        if !nav.pinned.isEmpty {
-            let isOpen = open("pins")
-            rows.append(.pins(expanded: isOpen, lead: isOpen ? .none : lead(nav.pinned.flatMap(\.sessions))))
-            if isOpen { for repo in nav.pinned { repoRows(repo, underPins: true) } }
+        if let keys = inside(pinned) { return above + keys + ["pins"] }
+        for device in devices {
+            if let keys = inside(device.repos) { return above + keys + ["n:\(device.id)"] }
         }
-        for domain in nav.domains {
-            let isOpen = single || open("d:\(domain.id)")
-            if !single {
-                let inside = domain.devices.flatMap(\.repos).flatMap(\.sessions)
-                rows.append(.domain(domain, expanded: isOpen, lead: isOpen ? .none : lead(inside)))
-            }
-            guard isOpen else { continue }
-            for device in domain.devices {
-                let deviceOpen = !device.repos.isEmpty && open("n:\(device.id)")
-                rows.append(
-                    .device(
-                        device, expanded: deviceOpen, lead: deviceOpen ? .none : lead(device.repos.flatMap(\.sessions)))
-                )
-                if deviceOpen { for repo in device.repos { repoRows(repo, underPins: false) } }
-            }
-        }
-        if !nav.archived.isEmpty {
-            let isOpen = searching || archiveOpen
-            rows.append(.archive(count: nav.archived.count, open: isOpen))
-            if isOpen { rows += nav.archived.map { .archived($0) } }
-        }
-        return rows
+        return nil
     }
 
-    /// A folded row's end: its lead session's state (an unreachable one a hollow ring, a seen one nothing).
-    static func lead(_ sessions: [SessionListEntry]) -> SessionDotState {
-        sessions.leadSession?.dotState ?? .none
-    }
-
-    /// Where this row sits among its siblings for reordering; nil when it has none to move among.
-    public func place(in nav: SessionNavigation, layout: NavigationLayout) -> NavigationPlace? {
-        let place: NavigationPlace?
-        switch self {
-        case .domain(let domain, _, _):
-            place = NavigationPlace(key: .domains, id: domain.id, all: nav.order, visible: nav.domains.map(\.id))
-        case .device(let device, _, _):
-            place = nav.domains.first { $0.id == device.domainID }.map {
-                NavigationPlace(
-                    key: .devices(device.domainID), id: device.id, all: $0.order, visible: $0.devices.map(\.id))
-            }
-        case .repo(let repo, _, let underPins):
-            if underPins {
-                place = NavigationPlace(key: .pins, id: repo.id, all: layout.pins, visible: nav.pinned.map(\.id))
-            } else {
-                let device = nav.domains.flatMap(\.devices).first { $0.repos.contains { $0.id == repo.id } }
-                place = device.map {
-                    NavigationPlace(key: .repos($0.id), id: repo.id, all: $0.order, visible: $0.repos.map(\.id))
-                }
-            }
-        case .branch(let branch, let repo, _):
-            let ids = repo.branches.map(\.id)
-            place = NavigationPlace(key: .branches(repo.id), id: branch.id, all: ids, visible: ids)
-        case .session(let entry, let branch, _, _):
-            let ids = branch.sessions.map(\.scopedID.storageKey)
-            place = NavigationPlace(key: .sessions(branch.id), id: entry.scopedID.storageKey, all: ids, visible: ids)
-        case .pins, .archive, .archived:
-            place = nil
-        }
-        return place.flatMap { $0.visible.count > 1 ? $0 : nil }
-    }
-
-    /// The rows a sibling spans in `rows`: its own row and every row under it (a worktree: its row, if shown, and its
-    /// sessions).
-    public static func span(of place: NavigationPlace, id: String, in rows: [NavigationRow]) -> ClosedRange<Int>? {
-        if place.key.rawValue.hasPrefix("branches/") {
-            let indices = rows.indices.filter { index in
-                switch rows[index] {
-                case .branch(let branch, _, _), .session(_, let branch, _, _): branch.id == id
-                default: false
-                }
-            }
-            guard let first = indices.first, let last = indices.last else { return nil }
-            return first...last
-        }
-        let head: String =
-            switch place.key {
-            case .domains: "d:\(id)"
-            case _ where place.key.rawValue.hasPrefix("devices/"): "n:\(id)"
-            case _ where place.key.rawValue.hasPrefix("sessions/"): "s:\(id)"
-            default: "g:\(id)"
-            }
-        guard let first = rows.firstIndex(where: { $0.id == head }) else { return nil }
-        var last = first
-        while rows.indices.contains(last + 1), rows[last + 1].level > rows[first].level { last += 1 }
-        return first...last
+    /// The folds with the rows above a session unfolded, so one opened from a notification, mail, creation or search
+    /// is in view; `revealed` once it was found.
+    public func revealing(_ id: ScopedSessionID?, in expanded: [String: Bool]) -> (
+        values: [String: Bool], revealed: Bool
+    ) {
+        guard let above = id.flatMap(rowsAbove) else { return (expanded, false) }
+        return (expanded.merging(above.map { ($0, true) }, uniquingKeysWith: { $1 }), true)
     }
 }

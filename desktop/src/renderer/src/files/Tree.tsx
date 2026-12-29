@@ -58,7 +58,7 @@ function above(path: string, dir: string, platform?: string): string[] {
   return up;
 }
 
-const domId = (path: string) => `file-row-${encodeURIComponent(path)}`;
+const domId = (session: string, path: string) => `file-row-${session}-${encodeURIComponent(path)}`;
 
 export function Tree({ session, panel, disk, only }: { session: Session; panel: Panel; disk: Disk | undefined; only: boolean }) {
   const t = useT();
@@ -77,15 +77,15 @@ export function Tree({ session, panel, disk, only }: { session: Session; panel: 
   }, [copied]);
   // The cursor's row stays in view as it moves.
   useEffect(() => {
-    if (panel.cursor) document.getElementById(domId(panel.cursor))?.scrollIntoView({ block: "nearest" });
-  }, [panel.cursor]);
+    if (panel.cursor) document.getElementById(domId(id, panel.cursor))?.scrollIntoView({ block: "nearest" });
+  }, [id, panel.cursor]);
 
   // The folder a link opened, once its row is drawn (its parents may still be loading): in the middle, so what is in it
   // shows below. Only once, so scrolling stays the reader's.
   const revealed = panel.reveal ? rows.find((r) => samePathFor(platform, r.entry.path, panel.reveal ?? ""))?.entry.path : undefined;
   useEffect(() => {
     if (!revealed) return;
-    document.getElementById(domId(revealed))?.scrollIntoView({ block: "center" });
+    document.getElementById(domId(id, revealed))?.scrollIntoView({ block: "center" });
     setPanel(id, { reveal: null });
   }, [revealed, id]);
 
@@ -175,7 +175,7 @@ export function Tree({ session, panel, disk, only }: { session: Session; panel: 
         role="tree"
         aria-label={t("files.title")}
         tabIndex={0}
-        aria-activedescendant={at >= 0 ? domId(rows[at]?.entry.path ?? "") : undefined}
+        aria-activedescendant={at >= 0 ? domId(id, rows[at]?.entry.path ?? "") : undefined}
         onKeyDown={keys}
         className="group/tree min-h-0 flex-1 overflow-y-auto pb-2 outline-none"
         data-file-tree=""
@@ -184,6 +184,7 @@ export function Tree({ session, panel, disk, only }: { session: Session; panel: 
         {rows.map((row, i) => (
           <TreeRow
             key={row.entry.path}
+            domId={domId(id, row.entry.path)}
             row={row}
             cursor={i === at}
             selected={!!panel.file && samePathFor(platform, panel.file.path, row.entry.path)}
@@ -204,7 +205,7 @@ function rowRing(menu: boolean, cursor: boolean) {
   return cursor ? "group-focus-visible/tree:inset-ring group-focus-visible/tree:inset-ring-ring" : "";
 }
 
-function TreeRow({ row, cursor, selected, menu, onClick }: { row: Row; cursor: boolean; selected: boolean; menu: boolean; onClick: () => void }) {
+function TreeRow({ domId, row, cursor, selected, menu, onClick }: { domId: string; row: Row; cursor: boolean; selected: boolean; menu: boolean; onClick: () => void }) {
   const t = useT();
   const { entry, depth, open } = row;
   const dir = entry.kind === "dir";
@@ -215,7 +216,7 @@ function TreeRow({ row, cursor, selected, menu, onClick }: { row: Row; cursor: b
     // biome-ignore lint/a11y/useFocusableInteractive: the tree keeps the focus and points at its rows with aria-activedescendant; a row never takes it.
     // biome-ignore lint/a11y/useKeyWithClickEvents: the tree takes the keys for every row.
     <div
-      id={domId(entry.path)}
+      id={domId}
       role="treeitem"
       aria-level={depth + 1}
       aria-selected={selected}

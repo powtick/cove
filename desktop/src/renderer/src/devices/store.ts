@@ -6,8 +6,9 @@ import { live } from "../data/live";
 import { createPairingOp, type PairingRequest, samePairingRequest } from "../data/settings-ops";
 import { leaveDomainOnHub } from "../data/settings-web";
 import type { Round } from "../data/update-rounds";
+import { firstTopic } from "../panes";
 import { THIS_DEVICE, useSettings } from "../settings/store";
-import { closeSession, currentDomain, installCommand, type SettingsData } from "../shared";
+import { closeSession, currentDomain, installCommand, type SettingsData, topicOf } from "../shared";
 import { recordAction, useStore } from "../store";
 import { hubsOf } from "./model";
 import { type SetupsState, setupActions, watchSetups } from "./setup-actions";
@@ -119,11 +120,21 @@ function leavePreviewDomain(domain: string): void {
     worktrees: main.snap.worktrees.filter((w) => !gone.has(w.machine)),
     sessions: main.snap.sessions.filter((x) => !gone.has(x.machine)),
     archived: main.snap.archived.filter((x) => !gone.has(x.machine)),
+    ...(main.snap.topics ? { topics: main.snap.topics.filter((topic) => topic.domain !== domain) } : {}),
   };
   const next = currentDomain(snap, main.domain === domain ? null : main.domain);
   const { detail } = main;
   const gonePage = detail.kind === "session" && ![...snap.sessions, ...snap.archived].some((x) => x.id === detail.id);
-  useStore.setState({ snap, drawer: null, first: snap.domains.length === 0, domain: next, ...(gonePage || !next ? { detail: { kind: "empty" as const } } : {}) });
+  const { topicPage: page } = main;
+  const goneTopic = (page.kind === "topic" || page.kind === "replace") && !topicOf(snap, page.id);
+  useStore.setState({
+    snap,
+    drawer: null,
+    first: snap.domains.length === 0,
+    domain: next,
+    ...(gonePage || !next ? { detail: { kind: "empty" as const } } : {}),
+    ...(goneTopic ? { topicPage: firstTopic(snap, null, null) } : {}),
+  });
   if (main.scope === domain) main.setScope(null);
 }
 

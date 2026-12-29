@@ -1,0 +1,379 @@
+"""The topics page (design/topics.md): the list and the dispatch tree, two sessions side by side, making and changing a topic, and the relation graph."""
+
+import os
+
+from harness import ST, open_desktop, settled, still
+from send import FADE
+
+TOPICS = "data=topics&module=topics"
+# A topic's name and its number, without its domain's logo.
+ROWS = "[...document.querySelectorAll('[data-topic]')].map((e) => e.innerText.trim().split('\\n').slice(1))"
+TREE = "[...document.querySelectorAll('.topic-tree [data-session]')].map((e) => [e.dataset.session, Number(getComputedStyle(e.closest('.topic-branch')).getPropertyValue('--depth')), !!e.querySelector('[aria-current]')])"
+PANES = "[...document.querySelectorAll('[data-pane]')].map((e) => { const r = e.getBoundingClientRect(); return [e.dataset.pane, Math.round(r.left), Math.round(r.width)]; })"
+SHOTS = os.environ.get("SHOTS")
+
+
+# The graph's dots are moved frame by frame, not by an animation the browser knows of.
+AT_REST = "() => !document.querySelector('.graph[data-moving]')"
+
+
+async def shot(pg, name):
+    if SHOTS:
+        await pg.screenshot(path=f"{SHOTS}/{name}.png")
+
+
+async def tree(pg, session):
+    await pg.click(f".topic-tree [data-session={session}] button[data-row]")
+    await still(pg)
+
+
+async def menu(pg, name):
+    await pg.get_by_role("menuitem", name=name, exact=True).click()
+    await still(pg)
+
+
+async def topic_menu(pg, topic, name):
+    await pg.locator(f"[data-topic={topic}]").click(button="right")
+    await menu(pg, name)
+
+
+async def opened(browser, base, width=1440, height=900):
+    pg = await open_desktop(browser, base, TOPICS, width, height)
+    pg.set_default_timeout(10_000)
+    return pg
+
+
+async def side_by_side(browser, base):
+    pg = await opened(browser, base)
+    try:
+        assert await pg.evaluate("[...document.querySelectorAll('.rail-item')].slice(0, 5).map((e) => e.title)") == ["话题", "会话", "自动化", "插件", "设备"]
+        # A topic says how many of its sessions wait; one with nothing open is folded away.
+        rows = await pg.evaluate(ROWS)
+        assert rows == [["账单导出", "1"], ["插件系统", "1"], ["长列表性能", "1"]], rows
+        await pg.get_by_role("button", name="已结束 1").click()
+        assert await pg.locator("[data-topic=t-deps]").count() == 1
+
+        # Who sent out whom, in the order they were opened, whatever their state.
+        assert await pg.evaluate(TREE) == [["m01", 0, True], ["s04", 1, False], ["s05", 2, False], ["r01", 2, False], ["s01", 1, False]]
+        assert await pg.evaluate(PANES) == [["m01", 316, 1124]]
+        await pg.get_by_role("button", name="已关闭 2").click()
+        assert await pg.locator(".topic-tree [data-session=c02]").count() == 1
+
+        # Another session opens next to the main one with all a session has, and the main one stays in the middle.
+        await tree(pg, "s01")
+        assert await pg.evaluate(PANES) == [["m01", 316, 562], ["s01", 879, 561]], await pg.evaluate(PANES)
+        assert await pg.locator("main textarea").count() == 1 and await pg.locator("[data-beside] textarea").count() >= 1
+        await pg.click("[data-beside] [aria-label=终端]")
+        await settled(pg)
+        assert await pg.evaluate(f"{ST}.topicViews['t-export']") == {"face": "chat", "beside": {"id": "s01", "face": "terminal"}}
+        await pg.click("[data-beside] [aria-label=对话]")
+        await shot(pg, "drawer")
+
+        # Files open inside the pane they belong to: never a third column.
+        await pg.click("[data-beside] [aria-label=文件]")
+        await still(pg)
+        assert [p[0] for p in await pg.evaluate(PANES)] == ["m01", "s01"] and (await pg.evaluate(PANES))[0][2] == 562
+        await shot(pg, "drawer-files")
+        await pg.click("[data-beside] [aria-label=返回]")
+        await still(pg)
+
+        # The drawer stays with its topic; Esc and Back close it, Forward opens it again; the main session's row too.
+        await pg.click("[data-topic=t-lists] button")
+        await still(pg)
+        assert [p[0] for p in await pg.evaluate(PANES)] == ["s08"]
+        await pg.click("[data-topic=t-export] button")
+        await still(pg)
+        assert [p[0] for p in await pg.evaluate(PANES)] == ["m01", "s01"]
+        await pg.evaluate("document.activeElement?.blur()")
+        await pg.keyboard.press("Escape")
+        await still(pg)
+        assert [p[0] for p in await pg.evaluate(PANES)] == ["m01"]
+        await pg.keyboard.press("Meta+BracketRight")
+        await still(pg)
+        assert [p[0] for p in await pg.evaluate(PANES)] == ["m01", "s01"], "forward opens it again"
+        await tree(pg, "m01")
+        assert [p[0] for p in await pg.evaluate(PANES)] == ["m01"]
+
+        # Closing the one at the side leaves the topic as it was.
+        await tree(pg, "r01")
+        await pg.evaluate(f"{ST}.close('r01')")
+        await still(pg)
+        assert [p[0] for p in await pg.evaluate(PANES)] == ["m01"]
+        assert not pg.errors, pg.errors
+    finally:
+        await pg.context.close()
+
+
+async def widths(browser, base):
+    pg = await opened(browser, base, 1440, 800)
+    try:
+        await tree(pg, "s01")
+        edge = await pg.locator("[data-beside] [data-resize-edge]").bounding_box()
+        await pg.mouse.move(edge["x"] + edge["width"] / 2, 400)
+        await pg.mouse.down()
+        await pg.mouse.move(100, 400, steps=4)
+        await pg.mouse.up()
+        await settled(pg)
+        assert await pg.evaluate(PANES) == [["m01", 316, 400], ["s01", 717, 723]], await pg.evaluate(PANES)
+        await pg.dblclick("[data-beside] [data-resize-edge]")
+        # Two sessions of at least 400 next to the sidebar, down to 1116; below that the sidebar gives way.
+        for width, docked in ((1116, True), (1115, False), (900, False)):
+            await pg.set_viewport_size({"width": width, "height": 800})
+            await still(pg)
+            panes = await pg.evaluate(PANES)
+            assert (await pg.locator(".topic-tree").count() == 1) == docked, (width, panes)
+            assert all(p[2] >= 399 for p in panes) and len(panes) == 2, (width, panes)
+            assert panes[0][1] == (316 if docked else 52)
+        await pg.click("[aria-label=展开侧栏]")
+        await still(pg)
+        assert await pg.locator(".sidebar-overlay .topic-tree").count() == 1
+        await shot(pg, "called")
+        await tree(pg, "s04")
+        assert await pg.locator(".topic-tree").count() == 0, "a pick puts it away again"
+        # Where two do not fit the drawer covers the main one.
+        await pg.set_viewport_size({"width": 800, "height": 800})
+        await still(pg)
+        assert await pg.locator("[data-beside][data-over]").count() == 1
+        await shot(pg, "over")
+        await pg.click("[data-beside] [aria-label=关闭侧边的会话]")
+        await pg.set_viewport_size({"width": 1115, "height": 800})
+        await still(pg)
+        assert await pg.locator(".topic-tree").count() == 1, "with the drawer closed the sidebar is back"
+        # One page at a time: the list, then the topic's main session.
+        await pg.set_viewport_size({"width": 600, "height": 800})
+        await still(pg)
+        await shot(pg, "narrow")
+        assert not pg.errors, pg.errors
+    finally:
+        await pg.context.close()
+
+
+async def reading(browser, base):
+    """The drawer reads like a page of its own: at the start of a final answer once, then where it was left (components §6)."""
+    pg = await opened(browser, base, 1300, 420)
+    view = pg.locator('[data-beside] [data-scroll="conversation"]')
+    try:
+        # The first code on screen fetches its type, which moves what stands below it by a pixel or two.
+        await pg.evaluate("Promise.all([...document.fonts].map((f) => f.load())).then(() => {})")
+        await tree(pg, "s04")
+        answer = await view.evaluate("""v => {
+            const edge = v.getBoundingClientRect().top + parseFloat(getComputedStyle(v).paddingTop);
+            return Math.round([...v.querySelectorAll('[data-answer]')].at(-1).getBoundingClientRect().top - edge);
+        }""")
+        assert abs(answer - FADE) <= 1, answer
+        assert await view.evaluate("v => v.scrollHeight - v.scrollTop - v.clientHeight") > 420
+        await view.evaluate("v => v.scrollTop = 300")
+        await still(pg)
+        await tree(pg, "s01")
+        await tree(pg, "s04")
+        assert abs(await view.evaluate("v => v.scrollTop") - 300) <= 1, await view.evaluate("v => v.scrollTop")
+        assert not pg.errors, pg.errors
+    finally:
+        await pg.context.close()
+
+
+async def making(browser, base):
+    pg = await opened(browser, base, 1280, 800)
+    try:
+        create = pg.get_by_role("button", name="创建话题")
+        await pg.get_by_role("button", name="新话题").click()
+        await still(pg)
+        assert await pg.evaluate("document.activeElement.getAttribute('aria-label')") == "话题名"
+        assert await create.is_disabled(), "a topic needs a name"
+        await pg.keyboard.type("发布说明")
+        await pg.get_by_role("dialog").get_by_label("设备").click()
+        await still(pg)
+        groups = await pg.evaluate("[...document.querySelectorAll('[role=menu] [role=group]')].map((e) => e.firstElementChild.textContent)")
+        assert groups == ["工坊", "实验室"], groups
+        await shot(pg, "form-devices")
+        await pg.get_by_role("menuitem", name="Mac Studio").click()
+        await still(pg)
+        await create.click()
+        await still(pg)
+        state = await pg.evaluate(f"(() => {{ const s = {ST}; const topic = s.snap.topics.at(-1); return [s.topicPage.id === topic.id, topic.name, topic.domain, s.detail.id]; }})()")
+        assert state[:3] == [True, "发布说明", "lab"], state
+        assert await pg.evaluate(f"{ST}.snap.topics.at(-1).main") != state[3], "the sessions page stays where it was"
+        assert await pg.locator("[role=dialog]").count() == 0
+        assert await pg.evaluate("document.activeElement.tagName") == "TEXTAREA", "straight into the conversation"
+
+        # One that is there comes with all it sent out; those of another topic are not offered.
+        await pg.get_by_role("button", name="新话题").click()
+        await pg.keyboard.type("签名")
+        await pg.get_by_role("radio", name="已有会话").click()
+        await still(pg)
+        picks = await pg.evaluate("[...document.querySelectorAll('[data-pick]')].map((e) => e.dataset.pick)")
+        assert "s03" in picks and not {"s01", "m01", "s02"} & set(picks), picks
+        await shot(pg, "form-there")
+        await pg.get_by_label("搜索会话").fill("webhook")
+        assert await pg.evaluate("[...document.querySelectorAll('[data-pick]')].map((e) => e.innerText.split('\\n'))") == [["梳理 webhook 签名校验", "连同派出去的 1 个"]]
+        await pg.click("[data-pick=s03]")
+        await create.click()
+        await still(pg)
+        assert [row[0] for row in await pg.evaluate(TREE)] == ["s03", "s15"]
+
+        # The same form on a session, both filled in.
+        await pg.evaluate(f"{ST}.openSession('s12')")
+        await still(pg)
+        await pg.click("main [aria-label=会话菜单]")
+        await menu(pg, "设为话题")
+        assert await pg.get_by_label("话题名").input_value() == "新手指南第二章"
+        await shot(pg, "form-make")
+        await pg.keyboard.press("Enter")
+        await still(pg)
+        assert [row[0] for row in await pg.evaluate(TREE)] == ["s12", "s14"]
+        # In the topic the menu no longer offers it, and from the sessions page it leads there.
+        await pg.evaluate(f"{ST}.openSession('s14')")
+        await still(pg)
+        await pg.click("main [aria-label=会话菜单]")
+        await menu(pg, "打开话题「新手指南第二章」")
+        assert [p[0] for p in await pg.evaluate(PANES)] == ["s12", "s14"]
+        assert not pg.errors, pg.errors
+    finally:
+        await pg.context.close()
+
+
+async def changing(browser, base):
+    pg = await opened(browser, base)
+    try:
+        await topic_menu(pg, "t-export", "重命名")
+        await pg.keyboard.type("导出")
+        await pg.keyboard.press("Enter")
+        await still(pg)
+        assert (await pg.evaluate(ROWS))[0] == ["导出", "1"]
+
+        # Another main session: the message that hands over is there to be changed; the old one closes and stays in the tree.
+        await topic_menu(pg, "t-export", "换主会话")
+        text = "接替会话「账单导出：拆任务和验收」（m01），先看它和它派出去的会话做到哪了。"
+        assert await pg.locator("main textarea").input_value() == text
+        assert await pg.evaluate("[document.activeElement.tagName, document.activeElement.selectionStart]") == ["TEXTAREA", len(text)]
+        await pg.click("main [aria-label=agent]")
+        await still(pg)
+        assert "终端" not in await pg.evaluate("[...document.querySelectorAll('[role=menuitem]')].map((e) => e.textContent.trim())")
+        await pg.keyboard.press("Escape")
+        await shot(pg, "replace")
+        await pg.click("main [aria-label=返回]")
+        await still(pg)
+        assert await pg.evaluate(f"{ST}.topicPage") == {"kind": "topic", "id": "t-export"}, "nothing has changed"
+        await topic_menu(pg, "t-export", "换主会话")
+        await pg.locator("main textarea").press("Enter")
+        await still(pg)
+        main = await pg.evaluate(f"{ST}.snap.topics.find((x) => x.id === 't-export').main")
+        assert main not in ("m01", None) and [p[0] for p in await pg.evaluate(PANES)] == [main]
+        assert (await pg.evaluate(TREE))[0][0] == main
+        await shot(pg, "replaced")
+
+        # The main session closed: its record, and the two ways on.
+        await pg.evaluate(f"{ST}.close('m02')")
+        await pg.click("[data-topic=t-plugins] button")
+        await still(pg)
+        bar = pg.locator("main .bottom-area")
+        assert await bar.get_by_role("button").all_inner_texts() == ["换主会话", "恢复会话"], await bar.get_by_role("button").all_inner_texts()
+        await shot(pg, "main-closed")
+        await bar.get_by_role("button", name="恢复会话").click()
+        await still(pg)
+        assert await pg.locator("main textarea").count() == 1
+
+        # Dissolving asks first; closing its sessions is a choice of its own.
+        await topic_menu(pg, "t-plugins", "解散话题")
+        dialog = pg.get_by_role("alertdialog")
+        assert "3 个会话还开着，要一起关闭吗？" in await dialog.inner_text()
+        await shot(pg, "dissolve")
+        await dialog.get_by_role("button", name="取消").click()
+        await still(pg)
+        await topic_menu(pg, "t-plugins", "解散话题")
+        await dialog.get_by_role("button", name="只解散").click()
+        await still(pg)
+        assert await pg.evaluate(f"{ST}.snap.sessions.filter((x) => ['m02', 's06', 's07'].includes(x.id) && x.topic === undefined).length") == 3
+        await topic_menu(pg, "t-lists", "解散话题")
+        await dialog.get_by_role("button", name="解散并关闭会话").click()
+        await still(pg)
+        assert await pg.evaluate(f"{ST}.snap.sessions.some((x) => ['s08', 's10', 's11'].includes(x.id))") is False
+
+        # With no topic left: a button, and the sessions that sent others out.
+        await topic_menu(pg, "t-export", "解散话题")
+        await dialog.get_by_role("button", name="只解散").click()
+        await still(pg)
+        await pg.get_by_role("button", name="已结束 1").click()
+        await topic_menu(pg, "t-deps", "解散话题")
+        assert "里面的会话都已关闭" in await dialog.inner_text(), "nothing is open: there is nothing to close"
+        await dialog.get_by_role("button", name="解散话题").click()
+        await still(pg)
+        offers = await pg.evaluate("[...document.querySelectorAll('main [data-offer]')].map((e) => e.innerText.split('\\n'))")
+        assert "还没有话题" in await pg.locator("main").inner_text() and 0 < len(offers) <= 5, offers
+        assert await pg.get_by_role("button", name="关系图谱").count() == 0
+        await shot(pg, "none")
+        await pg.locator("main [data-offer]").first.click()
+        await still(pg)
+        assert await pg.get_by_role("dialog", name="设为话题").count() == 1
+        assert not pg.errors, pg.errors
+    finally:
+        await pg.context.close()
+
+
+async def graph(browser, base):
+    pg = await opened(browser, base)
+    try:
+        await pg.get_by_role("button", name="关系图谱").click()
+        await still(pg)
+        dots = await pg.evaluate("[...document.querySelectorAll('[data-dot]')].map((e) => [e.dataset.dot, e.dataset.state, e.hasAttribute('data-main')])")
+        assert len(dots) == 11 and [d[0] for d in dots if d[2]] == ["m01", "m02", "s08"], dots
+        assert await pg.locator("[data-line]").count() == 8
+        outside = "[...document.querySelectorAll('[data-dot]')].map((e) => e.querySelector('button').getBoundingClientRect()).filter((r) => r.left < 316 || r.right > 1440 || r.top < 48 || r.bottom > 900).length"
+        assert await pg.evaluate(outside) == 0, "all of it is in sight"
+
+        # One state alone; the closed ones only when asked for.
+        await pg.click(".graph-states button:has([data-attention=error])")
+        assert await pg.evaluate("[...document.querySelectorAll('[data-dot]:not([data-dim])')].map((e) => e.dataset.dot)") == ["s05"]
+        await pg.click(".graph-states button:has([data-attention=error])")
+        await pg.click(".graph-states button:has-text('已关闭')")
+        assert await pg.locator("[data-state=closed]").count() == 2
+        await pg.wait_for_function(AT_REST)
+
+        # A dot dragged takes what hangs on it along, and is not opened; a click opens it next to the graph.
+        where = "(id) => { const r = document.querySelector(`[data-dot=${id}] .graph-disc`).getBoundingClientRect(); return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)]; }"
+        start, kid = await pg.evaluate(where, "s04"), await pg.evaluate(where, "s05")
+        await pg.mouse.move(*start)
+        await pg.mouse.down()
+        await pg.mouse.move(start[0] + 60, start[1] + 40, steps=5)
+        await pg.mouse.up()
+        await pg.wait_for_function(f"([id, x]) => Math.abs(({where})(id)[0] - x) <= 2", arg=["s05", kid[0] + 60])
+        assert await pg.evaluate(f"{ST}.topicViews.graph.beside") is None
+        await pg.click("[data-dot=s07] button")
+        await still(pg)
+        assert await pg.locator("[data-beside=s07]").count() == 1 and await pg.locator("main.graph").count() == 1
+        box = await pg.locator("[data-dot=s07] .graph-disc").bounding_box()
+        beside = await pg.locator("[data-beside]").bounding_box()
+        assert box["x"] + box["width"] < beside["x"], "the drawer does not cover the dot it is about"
+        await shot(pg, "graph")
+
+        # The buttons zoom around the middle and bring all of it back; far away only the topics have names.
+        for _ in range(3):
+            await pg.click("[aria-label=缩小]")
+        await pg.wait_for_selector(".graph-world[data-far]", state="attached")
+        await shot(pg, "graph-far")
+        await pg.click("[aria-label=显示全部]")
+        await pg.wait_for_selector(".graph-world:not([data-far])", state="attached")
+
+        # From the drawer to its topic, and a main session's dot leads to it as well.
+        await pg.click("[data-beside] [aria-label='打开话题「插件系统」']")
+        await still(pg)
+        assert [p[0] for p in await pg.evaluate(PANES)] == ["m02", "s07"]
+        await pg.get_by_role("button", name="关系图谱").click()
+        await still(pg)
+        assert await pg.locator("[data-beside]").count() == 0
+        await pg.click("[data-dot=s08] button")
+        await still(pg)
+        assert [p[0] for p in await pg.evaluate(PANES)] == ["s08"]
+        assert not pg.errors, pg.errors
+    finally:
+        await pg.context.close()
+
+
+CASES = {
+    "D250": ("a topic's list, its dispatch tree and two sessions side by side: files stay in their pane, the drawer stays with its topic, Back and Esc close it", side_by_side),
+    "D251": ("two sessions share the window from 1116 on, below that the sidebar gives way, and where two do not fit the drawer covers the main one", widths),
+    "D252": ("a topic is made with a new main session, one that is there, or from a session's menu, and opens straight into the conversation", making),
+    "D253": ("renaming, replacing or losing the main session, dissolving with and without its sessions, and the page with no topics", changing),
+    "D254": ("the relation graph shows every topic, lights one state, drags with what hangs on it, and opens a session next to it", graph),
+    "D255": ("a finished session opens in the drawer at the start of its final answer once, then where it was left", reading),
+}

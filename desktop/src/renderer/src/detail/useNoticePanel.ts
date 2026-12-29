@@ -1,11 +1,11 @@
-import { useEffect, useLayoutEffect } from "react";
+import { type RefObject, useEffect, useLayoutEffect } from "react";
 import { takeNoticePanel, useNoticeCard } from "../data/notice-open";
 import type { Timeline } from "../data/timeline";
 import { closePanel } from "../files/store";
 import { useStore } from "../store";
 
 /** Apply a notification's panel selection before looking for its card receipt. */
-export function useNoticePanel(session: string, timeline: Timeline | undefined) {
+export function useNoticePanel(session: string, timeline: Timeline | undefined, page: RefObject<HTMLElement | null>) {
   const panelTarget = useNoticeCard((s) => (s.panel?.session === session ? s.panel : null));
   useLayoutEffect(() => {
     if (!panelTarget) return;
@@ -14,7 +14,7 @@ export function useNoticePanel(session: string, timeline: Timeline | undefined) 
     const ui = useStore.getState();
     if (agent) ui.openReader({ kind: "agent", id: session, agent });
     else {
-      ui.closeReader();
+      ui.closeReader(session);
       closePanel(session);
     }
   }, [panelTarget, session, timeline]);
@@ -26,6 +26,6 @@ export function useNoticePanel(session: string, timeline: Timeline | undefined) 
   useEffect(() => {
     if (!noticeCard || !turnsIn) return;
     useNoticeCard.setState({ card: null });
-    document.querySelector(`[data-receipt="${CSS.escape(noticeCard)}"]`)?.scrollIntoView({ block: "center" });
-  }, [noticeCard, turnsIn]);
+    page.current?.querySelector(`[data-receipt="${CSS.escape(noticeCard)}"]`)?.scrollIntoView({ block: "center" });
+  }, [noticeCard, turnsIn, page]);
 }

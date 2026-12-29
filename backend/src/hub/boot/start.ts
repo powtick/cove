@@ -37,6 +37,7 @@ import { refuse } from "../outcome.js";
 import { taskJobHandlers } from "../schedules/jobs.js";
 import type { Listen } from "../server.js";
 import { serveHub } from "../server.js";
+import { topicJobHandlers } from "../topics/closing.js";
 import { activeExecutable, prepareTrial } from "../updates/activation.js";
 import { ReleaseCatalog } from "../updates/catalog.js";
 import { ReleasePull } from "../updates/pull.js";
@@ -133,6 +134,7 @@ function enabledJobHandlers(app: HubApp, deps: Omit<Parameters<typeof jobHandler
     ...(app.push && pushJobHandlers(app.push)),
     ...(app.schedules && taskJobHandlers(app.schedules, deps.clock)),
     ...(app.plugins && pluginJobHandlers(app.plugins, deps)),
+    ...topicJobHandlers({ sessions: app.sessions, clock: deps.clock, applyEffects: (effects) => app.gateway.applyEffects(effects) }),
   };
 }
 

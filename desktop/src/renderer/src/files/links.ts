@@ -1,4 +1,5 @@
 // What a link in the conversation or a document names on the session's device, opened or read (design/files.md §2, §6).
+import { isShown } from "../panes";
 import { list } from "../shared";
 import { useStore } from "../store";
 import { openSampleLink, readRemoteResource, readSampleResource } from "./link-lookup";
@@ -31,8 +32,7 @@ export async function followLink(id: string, link: string, base?: string, prose 
   if (remote) {
     const target = await remote.resolveLink(id, link, base, prose);
     if (typeof target === "string") return target;
-    const detail = useStore.getState().detail;
-    if (detail.kind !== "session" || detail.id !== id) return "detail.fileUnavailable";
+    if (!isShown(useStore.getState(), id)) return "detail.fileUnavailable";
     const { path, line, anchor, suffix, folder, orFolder } = target;
     const opening = { at: line, anchor, linked: true };
     if (!folder && !orFolder) return openFile(id, path, { ...opening, suffix });

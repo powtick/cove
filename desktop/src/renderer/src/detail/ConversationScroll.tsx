@@ -58,7 +58,7 @@ export function useConversationScroll(id: string, feed: FeedState): Conversation
 
 /** The wrapper lives through loading, history prepends and streaming output. Rebind only on a new viewport. */
 function bindConversation(id: string, node: HTMLElement, content: HTMLElement, setAway: (away: boolean) => void, setFresh: (fresh: boolean) => void) {
-  const main = node.closest("main");
+  const pane = node.closest("[data-pane]");
   let saved = readingPlaces.get(id);
   // Where it opens is settled once, with the first turns there.
   let opening = true;
@@ -89,7 +89,7 @@ function bindConversation(id: string, node: HTMLElement, content: HTMLElement, s
     hasNew = news && away;
     setAway(away);
     setFresh(hasNew);
-    main?.toggleAttribute("data-scrolled", node.scrollTop > 0);
+    pane?.toggleAttribute("data-scrolled", node.scrollTop > 0);
   };
   const move = (top: number, news = hasNew) => {
     node.scrollTop = top;
@@ -137,7 +137,7 @@ function bindConversation(id: string, node: HTMLElement, content: HTMLElement, s
     const target = readingTarget(content, saved, feed);
     if (target === "older") {
       content.style.visibility = "hidden";
-      if (!feed.older && feed.phase === "live") readOlder();
+      if (!feed.older && feed.phase === "live") readOlder(id);
       return;
     }
     const sameLast = key === saved.last;
@@ -182,7 +182,7 @@ function bindConversation(id: string, node: HTMLElement, content: HTMLElement, s
     release();
     watch.disconnect();
     fades?.();
-    main?.removeAttribute("data-scrolled");
+    pane?.removeAttribute("data-scrolled");
     node.removeEventListener("scroll", onScroll);
     node.removeEventListener("click", onToggle, { capture: true });
   };

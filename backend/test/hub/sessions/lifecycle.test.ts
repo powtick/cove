@@ -13,7 +13,8 @@ import { insertNode } from "../../../src/hub/db/repos/nodes.js";
 import { claimRequest, getRequest, markDispatched, markUnknown, settleRequest } from "../../../src/hub/db/repos/requests.js";
 import { sessionLocation } from "../../../src/hub/db/repos/session-location.js";
 import { reserveSessionName, resolveSessionRef } from "../../../src/hub/db/repos/session-names.js";
-import { archiveSession, insertSession } from "../../../src/hub/db/repos/session-writes.js";
+import { archiveSession, insertSession, topicOfSession } from "../../../src/hub/db/repos/session-writes.js";
+import { deleteTopic, gatherTopic, insertTopic } from "../../../src/hub/db/repos/topics.js";
 import { replaceWorkspaces } from "../../../src/hub/db/repos/workspaces.js";
 import { nodeDownload } from "../../../src/hub/files/access.js";
 import { LocalAttachmentStore } from "../../../src/hub/files/store.js";
@@ -736,6 +737,21 @@ describe("session/fork", () => {
       purpose: null,
     });
     expect(launches.find(plan.value.launch)).toBeUndefined();
+  });
+
+  test("it is in the topic its parent is in by then", async () => {
+    const topic = { id: "t-fork", name: "Payments", main_session: "s-existing" };
+    const forkOf = async (id: string, meanwhile: () => Promise<unknown>) => {
+      const d = deps(new ScriptedNode(), new ScriptedAbp(), new InFlightLaunches(clock));
+      const plan = await prepareFork(d, caller, { parent: "s-existing" });
+      if (!plan.ok || plan.value === undefined) throw new Error("no plan");
+      await meanwhile();
+      await recordFork(d, caller, plan.value, { result: jsonObject({ session: session(id) }) });
+      return topicOfSession(db, id);
+    };
+    await insertTopic(db, topic, clock.now());
+    expect(await forkOf("s-fork-in", () => gatherTopic(db, topic.id, "s-existing", clock.now()))).toBe(topic.id);
+    expect(await forkOf("s-fork-out", () => deleteTopic(db, topic.id))).toBeUndefined();
   });
 
   test("a failed fork only drops its launch", async () => {
