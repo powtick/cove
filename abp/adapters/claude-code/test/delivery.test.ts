@@ -48,13 +48,37 @@ async function workingSession(version: string) {
   return { world, client, session, path, hook };
 }
 
+function queuedScreen(...rows: string[]): ScreenSnapshot {
+  const lines = [...ready.lines];
+  const top = lines.findIndex((line) => line.startsWith("─"));
+  lines.splice(top - rows.length - 1, rows.length + 1, ...rows.map((row) => "❯ " + row), "  ⎿  Queued · ctrl+x ctrl+s to send now");
+  return { ...ready, lines };
+}
+
+test("two native prompts wait across a long tool, cancel is fenced and promotion sends the chord once", async () => {
+  const { world, client, session } = await workingSession("2.1.353");
+  for (const id of ["A", "B"]) await client.call("session/prompt", { session, input_id: id, parts: [{ type: "text", text: id }] });
+  expect(world.typed(session)).toBe("A\rB\r");
+  await world.screen(session, queuedScreen("A", "B"));
+  await world.advance(700_000);
+  expect(client.snapshot(session).inputs).toMatchObject([
+    { native: true, state: "queued", position: 1 },
+    { native: true, state: "queued", position: 2 },
+  ]);
+  expect(await client.fails("input/cancel", { session, input_id: "B" })).toBe("input_not_editable");
+  await client.call("input/send_now", { session, input_id: "B" });
+  expect(world.typed(session)).toBe("A\rB\r\x18\x13");
+  expect(client.snapshot(session).inputs.map((i) => i.state)).toEqual(["sending", "sending"]);
+});
+
 test("send_now delivers a framed steer three and a half minutes after enqueue without pausing the queue", async () => {
   const { world, client, session, path, hook } = await workingSession("2.1.353");
   const text = '<atrium from="phone">Include the final result.</atrium>';
   const input = { session, input_id: "note", parts: [{ type: "text" as const, text }] };
   expect(await client.call("session/prompt", input)).toMatchObject({ state: "queued" });
+  await world.screen(session, queuedScreen(text));
   await client.call("input/send_now", { session, input_id: input.input_id });
-  expect(world.typed(session)).toEndWith(`${text}\r`);
+  expect(world.typed(session)).toEndWith(`${text}\r\x18\x13`);
   const content = `<pasted_content id="6fde">\n${text}\n</pasted_content id="6fde">`;
   await world.hook(claudeCode.id, { ...hook, hook_event_name: "UserPromptSubmit", prompt_id: "turn", prompt: content }, session);
   await world.advance(2_000);
@@ -72,13 +96,12 @@ test("send_now delivers a framed steer three and a half minutes after enqueue wi
   expect(client.snapshot(session).session.queue_paused).toBeUndefined();
 });
 
-test.each(["observed", "missed"])("send_now delivers an image steer at a tool boundary and releases the queue with enqueue %s", async (enqueue) => {
+test.each(["observed", "missed"])("the native queue delivers an image at a tool boundary and releases the queue with enqueue %s", async (enqueue) => {
   const { world, client, session, path, hook } = await workingSession("2.1.346");
   const text = "这个 agent 的消息为什么一直在排队";
   const image = { type: "image" as const, ref: "screen.png", mime: "image/png" };
   const input = { session, input_id: "photo", parts: [{ type: "text" as const, text }, image] };
   expect(await client.call("session/prompt", input)).toMatchObject({ state: "queued" });
-  await client.call("input/send_now", { session, input_id: input.input_id });
   expect(world.typed(session)).toContain(`${world.stagingDir}/${image.ref}`);
   const content = `${text} [Image #4]`;
   await world.screen(session, { ...ready, lines: ready.lines.map((line) => (line.startsWith("❯") ? `❯ ${content}` : line)) });
@@ -86,15 +109,10 @@ test.each(["observed", "missed"])("send_now delivers an image steer at a tool bo
   await world.screen(session, ready);
   if (enqueue === "observed") await world.append(path, { type: "queue-operation", operation: "enqueue", content });
   await world.advance(210_000);
-  if (enqueue === "observed") {
-    expect(client.snapshot(session).inputs).toMatchObject([{ id: "photo", state: "sending" }]);
-    expect(client.snapshot(session).session.queue_paused).toBeUndefined();
-  } else {
-    expect(client.snapshot(session).inputs).toMatchObject([{ id: "photo", state: "unknown", error: { name: "timed_out" } }]);
-    expect(client.snapshot(session).session.queue_paused).toEqual({ reason: "delivery_unknown", input_id: "photo" });
-  }
+  expect(client.snapshot(session).inputs).toMatchObject([{ id: "photo", state: "queued", native: true }]);
+  expect(client.snapshot(session).session.queue_paused).toBeUndefined();
   await client.call("session/prompt", { session, input_id: "next", parts: [{ type: "text", text: "Continue" }] });
-  expect(world.typed(session)).not.toContain("Continue");
+  expect(world.typed(session)).toContain("Continue");
 
   const prompt = [
     { type: "text", text: content },

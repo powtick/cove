@@ -828,7 +828,7 @@ describe("in the bridge", () => {
     await world.bridge.onLocalInput(session);
     await world.settle();
     const receipt = (await phone.call("session/prompt", { session, input_id: "in-1", parts: [{ type: "text", text: "from the phone" }] })) as { state: string };
-    expect(receipt.state).toBe("sending");
+    expect(receipt.state).toBe("queued");
     expect(world.typed(session)).not.toContain("from the phone");
     await world.advance(2_000);
     expect(world.typed(session)).toContain("from the phone");
@@ -860,7 +860,7 @@ describe("in the bridge", () => {
     expect([settled.state, settled.resolution?.by.route]).toEqual(["resolved", "terminal"]);
   });
 
-  test("keys never wait forever: a local user who keeps typing makes the input give up with local_input", async () => {
+  test("local typing keeps a prompt queued until the composer becomes free", async () => {
     const world = new World({ adapters: [claudeCode] });
     const session = await world.open({ id: "00000000-0000-7000-8000-000000000002", agent: "claude-code", agent_version: "2.1.322", terminal: { writable: true, cols: 100, rows: 30, screen: true } });
     await world.output(session, "\x1b]7501;state=idle:app=claude-code\x07");
@@ -874,8 +874,9 @@ describe("in the bridge", () => {
       await world.advance(1_000);
     }
     expect(world.typed(session)).not.toContain("never typed");
-    expect(phone.snapshot(session).inputs).toMatchObject([{ id: "in-1", state: "failed", retryable: true, error: { name: "local_input" } }]);
-    expect(phone.snapshot(session).session.queue_paused?.input_id).toBe("in-1");
-    expect(world.diagnostics()).toContain("step_aborted");
+    expect(phone.snapshot(session).inputs).toMatchObject([{ id: "in-1", state: "queued" }]);
+    expect(phone.snapshot(session).session.queue_paused).toBeUndefined();
+    await world.advance(2000);
+    expect(world.typed(session)).toContain("never typed");
   });
 });

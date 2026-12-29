@@ -578,3 +578,5 @@ When resuming, adopting or forking a session, the bridge supplies the known perm
 ## Native input queues
 
 A terminal parser reports visible queue rows and steering hints in `ScreenState.queue`. Use the queue submit key for `TextInputRequest.queue`. The edit factory promotes queued rows, or verifies the draft recalled by an edit key or interrupt before clearing it. The product supplies selected settings as facts. The ledger reserves native candidates until the transcript confirms them or an edit withdraws them.
+
+For a recorded enqueue the native pending state is `queued`, including when the agent was already working before its first transcript line arrived.

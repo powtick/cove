@@ -485,9 +485,6 @@
       "id": "01a28c20-f674-7ccb-8dae-686329c8be14",
       "confidence": "confirmed"
     },
-    "queue_paused": {
-      "reason": "interrupted"
-    },
     "context": {
       "used_tokens": 13799,
       "window_tokens": 1000000,
@@ -498,7 +495,7 @@
   },
   "cursor": {
     "epoch": 1,
-    "seq": 31
+    "seq": 30
   },
   "turns": [
     {
@@ -554,7 +551,7 @@
     {
       "id": "f9ae0509-eb41-4598-b13b-fb58db7eb059",
       "turn": "21c42af8-571b-444b-9864-90a50720f2c5",
-      "pos": 23,
+      "pos": 22,
       "rev": 1,
       "actor": {
         "kind": "agent"
@@ -580,7 +577,7 @@
     {
       "id": "call_00_MWy06CBwoXa8rogiXqYz1248",
       "turn": "21c42af8-571b-444b-9864-90a50720f2c5",
-      "pos": 25,
+      "pos": 24,
       "rev": 2,
       "actor": {
         "kind": "agent"

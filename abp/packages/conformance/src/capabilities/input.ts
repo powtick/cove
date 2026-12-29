@@ -87,7 +87,7 @@ export const inputCases: CapabilityCase[] = [
       await script.take!(world, session);
       await world.advance(20_000);
       const input = phone.snapshot(session).inputs.find((i) => i.id === "in-1");
-      equal([input?.state, phone.snapshot(session).session.queue_paused], ["sending", undefined], "still sending, the queue not paused");
+      equal([input?.state, phone.snapshot(session).session.queue_paused], [input?.native ? "queued" : "sending", undefined], "accepted, the queue not paused");
       await script.deliver!(world, session);
       const receipt = (await phone.call("session/prompt", prompt)) as InputReceipt;
       equal([receipt.state, receipt.replayed], ["delivered", true], "delivered receipt");

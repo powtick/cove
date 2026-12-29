@@ -14,6 +14,7 @@ import {
   type DialogOption,
   fingerprint,
   optionId,
+  queueShortcut,
   type ScreenLine,
   type ScreenObservation,
   type ScreenParser,
@@ -305,7 +306,7 @@ function findInput(lines: readonly ScreenLine[], rules: readonly number[]): Scre
   const startCol = first.text.length - match[1]!.length;
   // Dim text in an empty box is a placeholder (`Try "…"`) or a suggested next prompt, not typed text.
   const dim = dimAt(first, startCol) || dimAt(first, startCol + 1);
-  const typedFirst = dim ? "" : match[1]!;
+  const typedFirst = dim || /Press up to edit queued messages/i.test(match[1]!) ? "" : match[1]!;
   const rest = lines.slice(top + 2, bottom).map((l) => (dimAt(l, 0) ? "" : l.text.replace(/^ {2}/, "")));
   const text = [typedFirst, ...rest].join("\n").replace(/\s+$/u, "");
   const shown = dim ? match[1]!.trim() : "";
@@ -350,7 +351,8 @@ export function parseScreen(screen: ScreenSnapshot): ScreenState {
   if (found) return { dialog: found.dialog, input: { ready: false }, ...(found.blocker ? { blocker: found.blocker } : {}) };
   const rules = ruleRows(lines);
   const input = findInput(lines, rules);
-  return { ...(input ? { input } : { input: { ready: false } }), ...observe(lines, rules) };
+  const queue = input && nativeQueue(screen.lines, rules.at(-2)!);
+  return { ...(input ? { input } : { input: { ready: false } }), ...(queue ? { queue } : {}), ...observe(lines, rules) };
 }
 
 /** Claude Code's screen rules. */
@@ -359,3 +361,22 @@ export const screen: ScreenSource = {
   rules: SCREEN_RULES,
   parser: (): ScreenParser => ({ parse: parseScreen }),
 };
+
+function nativeQueue(lines: readonly string[], top: number): ScreenState["queue"] {
+  let end = top - 1;
+  while (end >= 0 && !/^\s*⎿\s+Queued(?:\s*·|\s*$)/.test(lines[end]!)) end--;
+  if (end < 0 || (!lines.slice(top).some((line) => /Press up to edit queued messages/i.test(line)) && top - end > 4)) return;
+  const chord = /Queued\s*·\s*(.+?) to send now/i.exec(lines[end]!)?.[1];
+  const promote = chord?.split(/\s+/).map((key) => queueShortcut(key, ""));
+  const rows: string[] = [];
+  let continuation = "";
+  for (let i = end - 1; i >= 0; i--) {
+    const line = lines[i]!;
+    if (/^❯\s/.test(line)) {
+      rows.unshift(line.slice(2) + continuation);
+      continuation = "";
+    } else if (/^  (?!⎿)/.test(line)) continuation = "\n" + line.slice(2) + continuation;
+    else break;
+  }
+  if (rows.length) return { rows, edit: "up", ...(promote ? { promote: promote.every(Boolean) ? promote : ["ctrl+x", "ctrl+s"] } : {}) };
+}
