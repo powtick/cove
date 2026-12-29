@@ -21,6 +21,7 @@ import {
   numberedRow,
   numberedRows,
   optionId,
+  queueShortcut,
   rowKeys,
   type ScreenObservation,
   type ScreenParser,
@@ -295,7 +296,8 @@ export function parseScreen(screen: ScreenSnapshot): ScreenState {
     return { input: { ready: false }, ...(observed ? { observed } : {}), ...(busy ? { busy } : {}) };
   }
   const observed = observe(texts, input.status);
-  return { input: view ? { ...input.box, ready: false } : input.box, ...(observed ? { observed } : {}), busy };
+  const queue = nativeQueue(texts);
+  return { ...(queue ? { queue } : {}), input: view ? { ...input.box, ready: false } : input.box, ...(observed ? { observed } : {}), busy };
 }
 
 /** agy's screen rules. */
@@ -349,3 +351,17 @@ export function forkedFrom(screen: ScreenSnapshot | undefined): string | undefin
 
 /** Whether the screen says the turn was interrupted. */
 export const interrupted = (screen: ScreenSnapshot | undefined): boolean => (screen?.lines ?? []).some((t) => /Interrupted · What should/.test(t));
+
+function nativeQueue(lines: readonly string[]): ScreenState["queue"] {
+  const end = lastIndex(lines, (l) => /\(\S+ to send immediately\)\s*$|^\s*⎿\s+Sending to agent\.\.\./i.test(l));
+  if (end < 0) return;
+  const hint = / \((\S+) to send immediately\)\s*$/i.exec(lines[end]!);
+  const rows: string[] = [];
+  for (let i = hint ? end : end - 1; i >= 0 && /^▸ /.test(lines[i]!); i--)
+    rows.unshift(
+      lines[i]!.slice(2)
+        .replace(/ \(\S+ to send immediately\)\s*$/i, "")
+        .trimEnd(),
+    );
+  if (rows.length) return hint ? { rows, edit: "up", promote: [queueShortcut(hint[1]!, "alt+m")] } : { rows: [], steering: rows };
+}

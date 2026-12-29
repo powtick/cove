@@ -506,14 +506,11 @@
       "id": "8e2f52eb-fab3-4d92-ab66-b89e7620d375",
       "confidence": "confirmed"
     },
-    "queue_paused": {
-      "reason": "interrupted"
-    },
     "resumable": true
   },
   "cursor": {
     "epoch": 1,
-    "seq": 28
+    "seq": 27
   },
   "turns": [
     {

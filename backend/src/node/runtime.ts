@@ -10,6 +10,7 @@ import { HOOK_HOLD_MAX_MS, NODE_TICK_INTERVAL_MS, PAGE_MAX_LIMIT, TERMINAL_FOREG
 import { runDetached } from "../shared/detached.js";
 import { errorCodeForLog, type Logger, noopLogger } from "../shared/log.js";
 import type { AgentFileStatus } from "../shared/schemas/device.js";
+import { adapterPathFacts } from "./adapter-facts.js";
 import type { AgentProber } from "./agents/prober.js";
 import type { AgentSetupManager } from "./agents/setup.js";
 import { CliSocketServer } from "./cli-socket/server.js";
@@ -27,7 +28,6 @@ import type { NodeLauncher } from "./launcher/launcher.js";
 import type { RequestLedger } from "./requests/ledger.js";
 import type { ResourceSampler } from "./resources/sampler.js";
 import {
-  adapterPathFacts,
   buildAgentProber,
   buildAttachments,
   buildBridge,
@@ -211,7 +211,7 @@ export class NodeRuntime {
     const fsOps = buildFsOps({ pathPolicy, runner, http: httpClient, identity, launcher, options, refs, makeId, log });
 
     await agents.probeNow();
-    const adapterFacts = await adapterPathFacts(options);
+    const adapterFacts = await adapterPathFacts(options, options.adapters ?? DEFAULT_AGENT_ADAPTERS);
     const host: Host = { id: loadedIdentity.host_id };
     const bridge = buildBridge({ options, adapterFacts, defaultAdapters: DEFAULT_AGENT_ADAPTERS, host, store, agentFs, terminals, links, launcher, attachments, agents, refs, makeId });
     refs.bridge = bridge;

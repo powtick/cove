@@ -594,7 +594,7 @@ describe("in the bridge", () => {
     await world.bridge.onLocalInput(session);
     await world.settle();
     const receipt = (await phone.call("session/prompt", { session, input_id: "in-1", parts: [{ type: "text", text: "from the phone" }] })) as { state: string };
-    expect(receipt.state).toBe("sending");
+    expect(receipt.state).toBe("queued");
     expect(world.typed(session)).not.toContain("from the phone");
     await world.advance(2_000);
     expect(world.typed(session)).toContain("from the phone");
@@ -637,4 +637,18 @@ test("a changed list invalidates the native position before a stop", () => {
   const duplicate = structuredClone(context);
   duplicate.session.state.background!.tasks!.push({ ...task });
   expect(input.background_stop!(duplicate, { task }).step(obs(ready)).type).toBe("abort");
+});
+
+test("the queue setting swaps Enter and Alt+M, and the footer identifies the whole group", () => {
+  const settings = agy.settings!;
+  const facts = settings.facts('{"queuedMessages":"send-immediately"}');
+  const context = { ...ctx(), facts };
+  const snapshot = screen("working");
+  expect(run(input.prompt!(context, { ...text("A"), queue: true }), [snapshot]).done).toEqual(["paste:A", "keys:alt+m"]);
+  expect(run(input.steer!(context, text("B")), [snapshot]).done).toEqual(["paste:B", "keys:enter"]);
+  expect(run(input.prompt!(context, text("idle")), [snapshot]).done).toEqual(["paste:idle", "keys:enter"]);
+  const lines = [...snapshot.lines];
+  lines.splice(lines.findIndex((l) => /^>($| )/.test(l) && !l.includes("Run")) - 1, 0, "▸ A", "▸ B (alt+m to send immediately)");
+  expect(parseScreen({ ...snapshot, lines }).queue).toMatchObject({ rows: ["A", "B"], promote: ["alt+m"] });
+  expect(settings.facts("invalid")).toEqual({ agy_submit: "queue" });
 });

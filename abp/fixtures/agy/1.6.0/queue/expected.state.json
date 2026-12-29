@@ -531,7 +531,7 @@
   },
   "cursor": {
     "epoch": 1,
-    "seq": 45
+    "seq": 46
   },
   "turns": [
     {
@@ -553,7 +553,7 @@
     },
     {
       "id": "t2",
-      "pos": 34,
+      "pos": 35,
       "initiator": {
         "kind": "user"
       },
@@ -646,15 +646,15 @@
         "records": [
           14,
           15,
-          17,
-          19
+          19,
+          21
         ]
       }
     },
     {
       "id": "step-04b6d54e-dfae-4bba-9ebb-e3637512f2a6-3-thinking",
       "turn": "t1",
-      "pos": 26,
+      "pos": 28,
       "rev": 1,
       "actor": {
         "kind": "agent"
@@ -672,14 +672,14 @@
         "decoder_version": "1.1.7",
         "channel": "transcript",
         "records": [
-          21
+          23
         ]
       }
     },
     {
       "id": "step-04b6d54e-dfae-4bba-9ebb-e3637512f2a6-3",
       "turn": "t1",
-      "pos": 27,
+      "pos": 29,
       "rev": 1,
       "actor": {
         "kind": "agent"
@@ -696,14 +696,14 @@
         "decoder_version": "1.1.7",
         "channel": "transcript",
         "records": [
-          21
+          23
         ]
       }
     },
     {
       "id": "step-04b6d54e-dfae-4bba-9ebb-e3637512f2a6-4",
       "turn": "t1",
-      "pos": 28,
+      "pos": 30,
       "rev": 1,
       "actor": {
         "kind": "system"
@@ -722,14 +722,14 @@
         "decoder_version": "1.1.7",
         "channel": "transcript",
         "records": [
-          23
+          25
         ]
       }
     },
     {
       "id": "step-04b6d54e-dfae-4bba-9ebb-e3637512f2a6-5",
       "turn": "t1",
-      "pos": 29,
+      "pos": 31,
       "rev": 1,
       "actor": {
         "kind": "agent"
@@ -746,14 +746,14 @@
         "decoder_version": "1.1.7",
         "channel": "transcript",
         "records": [
-          25
+          27
         ]
       }
     },
     {
       "id": "step-04b6d54e-dfae-4bba-9ebb-e3637512f2a6-6",
       "turn": "t2",
-      "pos": 37,
+      "pos": 38,
       "rev": 1,
       "actor": {
         "kind": "user"
@@ -773,14 +773,14 @@
         "decoder_version": "1.1.7",
         "channel": "transcript",
         "records": [
-          29
+          30
         ]
       }
     },
     {
       "id": "step-04b6d54e-dfae-4bba-9ebb-e3637512f2a6-7",
       "turn": "t2",
-      "pos": 39,
+      "pos": 40,
       "rev": 1,
       "actor": {
         "kind": "agent"
@@ -797,7 +797,7 @@
         "decoder_version": "1.1.7",
         "channel": "transcript",
         "records": [
-          31
+          32
         ]
       }
     }

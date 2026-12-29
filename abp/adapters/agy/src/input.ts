@@ -46,8 +46,10 @@ import {
   noDialog,
   type Observation,
   type RewindTurn,
+  recalledDraft,
   refuse,
   type Step,
+  sendKeys,
   sentAsMessage,
   sequence,
   strategy,
@@ -514,9 +516,10 @@ function actionText(kind: string): string | undefined {
 /** agy's step machines. */
 export const input: InputFactories = {
   background_stop: stopTask,
-  prompt: (_ctx, request) => typeInput(request, typing()),
-  // Alt+M sends the text into the running turn (Enter would queue it for after the turn).
-  steer: (_ctx, request) => typeInput(request, typing(["alt+m"])),
+  prompt: (ctx, request) => typeInput(request, typing(request.queue && ctx.facts?.agy_submit === "steer" ? ["alt+m"] : ["enter"])),
+  steer: (ctx, request) => typeInput(request, typing(ctx.screen_state?.queue?.promote ?? [ctx.facts?.agy_submit === "steer" ? "enter" : "alt+m"])),
+  editQueue: (ctx, { action, texts }) =>
+    action === "promote" ? sendKeys(ctx.screen_state?.queue?.promote ?? [ctx.facts?.agy_submit === "steer" ? "enter" : "alt+m"]) : recalledDraft(texts, action === "cancel" ? { edit: "up" } : {}),
   // Esc, only while agy works (idle, Esc twice opens the rewind view).
   interrupt: () => interruptSafely({ keys: ["escape"], working }),
   respond,

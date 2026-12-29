@@ -765,7 +765,8 @@ class AgyDecoder implements Decoder {
     const review = reviewAnswer(input.text);
     if (review) this.#planReviewed(review.approved, at);
     // A client's input, or feedback a client's answer sent after rejecting a plan.
-    const delivered = this.#replaying || review ? {} : this.#ledger.clientMessage(input.text);
+    const batch = this.#replaying || review ? [input.text] : this.#ledger.batch(input.text);
+    const delivered = this.#replaying || review ? {} : this.#ledger.clientMessage(batch[0]!);
     const matched = delivered.input;
     let current = this.#tracker.current;
     let rec = current ? this.#turns.get(current.id) : undefined;
@@ -804,16 +805,29 @@ class AgyDecoder implements Decoder {
       name: image.path.split(/[\\/]/).at(-1) ?? "image",
       ref: `raw:${record.seq}:${i}`,
     }));
-    const body = {
-      type: "user_message",
-      text: input.text,
-      ...(attachments.length > 0 ? { attachments } : {}),
-      ...(matched ? { input_id: matched.input_id } : {}),
-      delivery: steer ? "steer" : "prompt",
-      origin: review ? "system" : matched || delivered.answer ? "client" : "terminal",
-    } as ItemBody;
-    const item = this.#core.newItem(`step-${conversation}-${index}`, turn, review ? { kind: "system" } : { kind: "user" }, body, input.text, record, at, matched?.ext ? { ext: matched.ext } : {});
-    this.#core.put(item);
+    for (const [n, text] of batch.entries()) {
+      const delivery = n === 0 ? delivered : this.#ledger.clientMessage(text);
+      const part = delivery.input;
+      const body = {
+        type: "user_message",
+        text: text,
+        ...(n === 0 && attachments.length > 0 ? { attachments } : {}),
+        ...(part ? { input_id: part.input_id } : {}),
+        delivery: steer ? "steer" : "prompt",
+        origin: review ? "system" : part || delivery.answer ? "client" : "terminal",
+      } as ItemBody;
+      const item = this.#core.newItem(
+        `step-${conversation}-${index}${n ? `-part-${n}` : ""}`,
+        turn,
+        review ? { kind: "system" } : { kind: "user" },
+        body,
+        text,
+        record,
+        at,
+        part?.ext ? { ext: part.ext } : {},
+      );
+      this.#core.put(item);
+    }
     this.#working("transcript");
   }
 

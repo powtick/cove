@@ -56,6 +56,7 @@ interface Candidate {
   readonly message: ClientMessage;
   /** Actions type adapter-specific keys and have no text to compare. */
   readonly text: string | undefined;
+  readonly original: string | undefined;
   readonly lateWindowMs: number;
   expiresAt: number;
   state: "written" | "taken" | "unknown" | "native" | "steering";
@@ -112,7 +113,7 @@ export class InputLedger {
     if (typeof data.interaction === "string" && data.input_id === undefined) {
       if (ext) this.#answers.set(data.interaction, ext);
       if (data.action === "answered" && typeof data.text === "string") {
-        this.#add({ answer: data.interaction }, this.normalize(data.text), now, timeoutMs);
+        this.#add({ answer: data.interaction }, data.text, now, timeoutMs);
       }
       return;
     }
@@ -120,7 +121,7 @@ export class InputLedger {
     if (typeof data.input_id !== "string" || typeof data.text !== "string") return;
     if (this.#pending.some((p) => p.message.input?.input_id === data.input_id)) return;
     const input = { input_id: data.input_id, ...(ext ? { ext } : {}) };
-    this.#add({ input }, data.kind === "action" ? undefined : this.normalize(data.text), now, timeoutMs);
+    this.#add({ input }, data.kind === "action" ? undefined : data.text, now, timeoutMs);
   }
 
   #add(message: ClientMessage, text: string | undefined, now: number | undefined, timeoutMs: number): void {
@@ -129,7 +130,7 @@ export class InputLedger {
       if (this.#pending[i]!.state === "unknown") this.#pending.splice(i, 1);
     }
     const expiresAt = now === undefined ? Infinity : now + Math.max(MATCH_WINDOW_MS, timeoutMs);
-    this.#pending.push({ message, text, expiresAt, lateWindowMs: Math.max(TAKEN_TIMEOUT_MS, timeoutMs), state: "written" });
+    this.#pending.push({ message, original: text, text: text === undefined ? undefined : this.normalize(text), expiresAt, lateWindowMs: Math.max(TAKEN_TIMEOUT_MS, timeoutMs), state: "written" });
   }
 
   /** Queue evidence can precede earlier user lines. Reserve one input per enqueue without consuming its user message. */
@@ -167,8 +168,8 @@ export class InputLedger {
     const rows = this.#pending.filter((p) => p.state === "native" || p.state === "steering");
     const parts: string[] = [];
     for (const row of rows) {
-      if (row.text === undefined) break;
-      parts.push(row.text);
+      if (row.original === undefined) break;
+      parts.push(row.original);
       const joined = this.normalize(parts.join(" "));
       if (joined === target && parts.length > 1) return parts;
       if (!target.startsWith(joined)) break;
