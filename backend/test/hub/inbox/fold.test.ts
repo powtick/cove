@@ -43,6 +43,14 @@ describe("what waits for the person", () => {
     expect(read(told(notice("pending", "card", 1)))).toBe(0);
   });
 
+  test("a permission says what it is asked for, not the words every request has", () => {
+    const { read, entries } = inbox();
+    const asked = { preview: "Would you like to run the following command?", interaction_kind: "permission", subject: "git push -u origin main" };
+    read(told(notice("pending", "card", 1, asked)));
+    expect(entries.get("pending/card")).toMatchObject({ preview: "git push -u origin main" });
+    expect(read(told(notice("pending", "card", 1, asked)))).toBe(0);
+  });
+
   test("put off, it stays there while its title fills in, and comes back when it is asked again", () => {
     const { read, mark, listed } = inbox();
     read(told(notice("pending", "card", 1)));

@@ -32,7 +32,8 @@ public struct InboxEntry: Codable, Hashable, Sendable {
     public var background: InboxEntry.Background?
     /// Why a run failed (`TaskRun.reason`).
     public var reason: String?
-    /// The question, the first sentence of the reply, or what went wrong, as written.
+    /// The question, what a permission is asked for, the first sentence of the reply, or what went
+    /// wrong, as written.
     public var preview: String?
     /// The session's title, or the task's name.
     public var title: String

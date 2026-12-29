@@ -52,7 +52,7 @@ The columns are those of [api.md §3](api.md#3-operations) and [§4.2](api.md#42
 ```ts
 InboxEntry = { id, kind: "pending" | "error" | "done", state: "open" | "later" | "done", version: int, session?, task?, topic?, request, occurrence,
                interaction_kind?, waits: boolean, background?, reason?, preview?, title, device?, agent?, at, seen: boolean }
-             // request and occurrence as in a notification (§1 there), so a client finds the card or the turn. Texts are as written, never summed up.
+             // request and occurrence as in a notification (§1 there), so a client finds the card or the turn. Texts are as written, never summed up; a permission's is its command or file.
              // title: the session's title, or the task's name. device: its name. seen: looked at since. done only in the answer that says so
 ```
 

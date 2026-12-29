@@ -20,7 +20,7 @@ export const InboxEntrySchema = z
     waits: z.boolean().describe("The agent stands still until it is answered, so it cannot be ticked off."),
     background: PushBodySchema.shape.background,
     reason: z.string().optional().describe("Why a run failed (`TaskRun.reason`)."),
-    preview: z.string().optional().describe("The question, the first sentence of the reply, or what went wrong, as written."),
+    preview: z.string().optional().describe("The question, what a permission is asked for, the first sentence of the reply, or what went wrong, as written."),
     title: z.string().describe("The session's title, or the task's name."),
     device: z.string().optional().describe("The name of the device it is on."),
     agent: z.string().optional().describe("The agent's id."),

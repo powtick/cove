@@ -48,7 +48,7 @@ function waiting(rec: MockSessionRecord): Map<string, Found> {
   return new Map(
     cards.map((card) => [
       `${rec.id}/${card.id}`,
-      { kind: "pending", request: card.id, occurrence: card.occurrence, interaction_kind: card.kind, waits: true, preview: card.prompt || card.title, at: card.created_at },
+      { kind: "pending", request: card.id, occurrence: card.occurrence, interaction_kind: card.kind, waits: true, preview: card.subject?.summary || card.prompt || card.title, at: card.created_at },
     ]),
   );
 }

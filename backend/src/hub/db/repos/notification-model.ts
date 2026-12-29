@@ -10,6 +10,8 @@ export interface Notice extends PushLocation {
   event_at: string;
   interaction_kind?: string | undefined;
   preview?: string | undefined;
+  /** What a permission request is for (the command, the file). Notifications never say it; the inbox does. */
+  subject?: string | undefined;
   background?: PushBody["background"];
   /** A scheduled task's run tells this itself; `session` is the task when the run has none. */
   task?: PushBody["task"];

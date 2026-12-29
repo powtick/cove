@@ -77,6 +77,7 @@ export function noticeOf(
     closed: card.state !== "pending",
     event_at: card.created_at,
     preview: cardPreview(card),
+    ...(card.kind === "permission" && { subject: preview(card.subject?.summary) }),
     interaction_kind: card.kind,
     ...(card.subagent && { background: { task: card.subagent.id, kind: "subagent" } }),
   };

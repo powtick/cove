@@ -91,7 +91,7 @@
       "type": "string"
     },
     "preview": {
-      "description": "The question, the first sentence of the reply, or what went wrong, as written.",
+      "description": "The question, what a permission is asked for, the first sentence of the reply, or what went wrong, as written.",
       "type": "string"
     },
     "title": {

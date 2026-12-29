@@ -87,9 +87,12 @@ function gone(entry: Entry | undefined): Entry[] {
   return listed(entry) ? [{ ...entry, state: "gone" }] : [];
 }
 
+/** What the entry says. A permission request names what it is for: its own words are often the same for every one. */
+const textOf = (notice: Notice): string | undefined => notice.subject ?? notice.preview;
+
 function entryOf(notice: Notice, state: EntryState, key = notice.key): Entry {
   const { kind, session, request, occurrence, revision, interaction_kind, background, event_at } = notice;
-  return { key, kind, session, request, occurrence, revision, interaction_kind, waits: kind === "pending", background, preview: notice.preview, state, event_at };
+  return { key, kind, session, request, occurrence, revision, interaction_kind, waits: kind === "pending", background, preview: textOf(notice), state, event_at };
 }
 
 /** A card. Shown again, it is something new on the same matter and comes back by itself. */
@@ -97,7 +100,7 @@ function waiting(old: Entry | undefined, notice: Notice): Entry[] {
   if (old && notice.revision < old.revision) return [];
   if (notice.closed) return gone(old);
   if (!old || old.occurrence !== notice.occurrence) return [entryOf(notice, "open")];
-  if (!listed(old) || (old.preview === notice.preview && old.interaction_kind === notice.interaction_kind)) return [];
+  if (!listed(old) || (old.preview === textOf(notice) && old.interaction_kind === notice.interaction_kind)) return [];
   return [entryOf(notice, old.state)];
 }
 
