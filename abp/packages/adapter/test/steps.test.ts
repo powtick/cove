@@ -250,6 +250,21 @@ describe("decoder helpers", () => {
     expect(ledger.clientMessage("same")).toEqual({});
   });
 
+  test("native prompts survive unrelated input, long turns and a steer overtaking them", () => {
+    const ledger = new InputLedger();
+    for (const [i, id] of ["a", "b", "c"].entries()) {
+      ledger.note(input(2 * i + 1, { input_id: id, text: id }));
+      ledger.note(input(2 * i + 2, { input_id: id, action: id === "c" ? "steering" : "native" }, "delivery"));
+    }
+    ledger.note(input(7, {}, "local_input"));
+    expect(ledger.userMessage("other")).toBeUndefined();
+    expect(ledger.userMessage("c")?.input_id).toBe("c");
+    expect(ledger.batch("a\nb")).toEqual(["a", "b"]);
+    expect(ledger.userMessage("a")?.input_id).toBe("a");
+    expect(ledger.userMessage("b")?.input_id).toBe("b");
+    expect(ledger.userMessage("c")).toBeUndefined();
+  });
+
   test("a mismatch consumes just the head, a local keystroke clears every remaining candidate", () => {
     const ledger = new InputLedger();
     for (const [i, id] of ["a", "b", "c", "d"].entries()) ledger.note(input(i + 1, { input_id: id, text: id }));

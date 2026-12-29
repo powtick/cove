@@ -63,7 +63,7 @@ conformance:
     - "session.interrupt@1 (input.ts): not working: not_working and no keys; working: the turn ends interrupted, open interactions are cancelled, the queue stays active"
     - "session.prompt@1 (input.ts): typed but never confirmed: unknown after the delivery timeout, never typed again; a late match still delivers"
     - "session.queue_edit@1 (input.ts): positions agree across clients and cancel withdraws"
-    - "session.queue@1 (restart.ts): after a restart queued inputs stay queued and the queue pauses (restarted while the terminal lives, exited when it is gone); input/resume sends each once"
+    - "session.queue@1 (restart.ts): a live terminal keeps its queue on restart and a lost process pauses it with exited"
     - "session.queue@1 (races.ts): two clients prompt at once: one input is typed, the other queued and typed after that turn; each once, and both clients see the same inputs"
   missing:
     - The queue pauses after a failed send and the process exiting.

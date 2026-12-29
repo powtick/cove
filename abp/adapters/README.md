@@ -121,3 +121,5 @@ The agy recorder waits for background results in the parent transcript and the f
 ### Acceptance rule
 
 Adding an agent changes only `adapters/<agent>/` and `fixtures/<agent>/`, plus new capability cards in `spec/capabilities/` if the agent brings a capability no card describes yet (and the lockfile update `bun install` makes). If an agent needs a change anywhere else (the bridge, the contract, another package), the contract is missing something: stop and raise it separately, with the agent's notes as evidence.
+
+Echo can exercise a native queue by declaring recall scope in the queue card. Its test terminal shows one `queued: ` line per input and uses Tab to enqueue.

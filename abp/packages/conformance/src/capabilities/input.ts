@@ -165,6 +165,16 @@ export const inputCases: CapabilityCase[] = [
         ],
         "positions",
       );
+      if (phone.snapshot(session).inputs.some((i) => i.native)) {
+        check(world.typed(session).includes("second") && world.typed(session).includes("third"), "both native prompts typed");
+        await world.advance(700_000);
+        equal(
+          phone.snapshot(session).inputs.map((i) => i.state),
+          ["queued", "queued"],
+          "no timeout while queued",
+        );
+        return;
+      }
       check(!world.typed(session).includes("second"), "nothing typed yet");
       await script.endTurn!(world, session);
       check(world.typed(session).includes("second") && !world.typed(session).includes("third"), "the first queued input is sent");
@@ -228,7 +238,7 @@ export const inputCases: CapabilityCase[] = [
 
   define({
     card: "session.interrupt@1",
-    title: "not working: not_working and no keys; working: the turn ends interrupted, open interactions are cancelled, the queue pauses",
+    title: "not working: not_working and no keys; working: the turn ends interrupted, open interactions are cancelled, the queue stays active",
     needs: ["deliver", "endTurn", "permission"],
     run: async (ctx) => {
       const { world, script } = ctx;
@@ -248,10 +258,7 @@ export const inputCases: CapabilityCase[] = [
       equal(snapshot.turns.at(-1)?.status, "interrupted", "turn interrupted");
       equal(snapshot.interactions.find((i) => i.id === interaction)?.state, "cancelled", "interaction cancelled");
       equal(snapshot.interactions.find((i) => i.id === interaction)?.resolution?.cancel_reason, "interrupted", "interaction cancellation reason");
-      equal(snapshot.session.queue_paused?.reason, "interrupted", "queue paused");
-      check(!world.typed(session).includes("later"), "the queued input waits");
-      await phone.call("input/resume", { session });
-      check(world.typed(session).includes("later"), "sent after resuming");
+      equal(snapshot.session.queue_paused, undefined, "queue stays active");
     },
   }),
 

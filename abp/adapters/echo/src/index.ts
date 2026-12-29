@@ -22,6 +22,7 @@ import {
   type InputStrategy,
   interruptSafely,
   pasteAndSubmit,
+  recalledDraft,
   refuse,
   sequence,
   underHome,
@@ -139,8 +140,10 @@ export const echo = defineAgent({
                 }
               }
               const last = screen.lines.filter((l) => l !== "").at(-1) ?? "";
+              const rows = screen.lines.flatMap((line) => (line.startsWith("queued: ") ? [line.slice(8)] : []));
               const typed = last.startsWith(">") ? last.slice(1).trim() : undefined;
               return {
+                ...(rows.length ? { queue: { rows } } : {}),
                 ...(typed === undefined ? {} : { input: { ready: true, empty: typed === "", ...(typed === "" ? {} : { text: typed }) } }),
                 busy: last.includes("working"),
               };
@@ -151,7 +154,8 @@ export const echo = defineAgent({
       decoder: ({ name }) => echoDecoder(name),
       input: {
         // The bridge writes file references and staged attachments into the text as `@path`.
-        prompt: (_ctx, { text }) => pasteAndSubmit(text),
+        prompt: (_ctx, { text, queue }) => pasteAndSubmit(text, queue ? { submit: ["tab"] } : {}),
+        editQueue: (_ctx, { texts, action }) => recalledDraft(texts, { ...(action === "return" ? {} : { edit: "up" }), submit: action === "promote" }),
         steer: (_ctx, { text }) => typeLine(text),
         interrupt: () => interruptSafely({ keys: ["escape"] }),
         respond: (_ctx, request) => {

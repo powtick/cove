@@ -574,3 +574,7 @@ When resuming, adopting or forking a session, the bridge supplies the known perm
 - Its session has a presence as usual (`live` while the process runs, `exited` after it). Its activity has no evidence and stays `unknown`. It has no turns, items, interactions or pending inputs.
 - It is not resumable: when the shell exits the session ends, and a new shell is a new session.
 - It is tested like echo, with scripts: the terminal plane rules (the initial picture, backpressure, the local user first, sizes, `typing`).
+
+## Native input queues
+
+A terminal parser reports visible queue rows and steering hints in `ScreenState.queue`. Use the queue submit key for `TextInputRequest.queue`. The edit factory promotes queued rows, or verifies the draft recalled by an edit key or interrupt before clearing it. The product supplies selected settings as facts. The ledger reserves native candidates until the transcript confirms them or an edit withdraws them.

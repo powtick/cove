@@ -259,7 +259,7 @@ conversationTest("busy prompts can be cancelled and sent into the running turn",
   await hc.waitForInput(session, "\x1b");
   await hook("Stop", { interrupted: true });
   await notice(phone, "session/event", { session, event: { type: "turn_updated", turn: { status: "interrupted" } } });
-  expect((await snapshot(phone, session)).session.queue_paused?.reason).toBe("interrupted");
+  expect((await snapshot(phone, session)).session.queue_paused).toBeUndefined();
   await screen("> ");
   readResult(await desk.call("input/resume", { session }), METHODS["input/resume"].result);
   await hc.waitForInput(session, "one\r");

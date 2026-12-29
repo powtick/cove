@@ -91,7 +91,7 @@ export const restartCases: CapabilityCase[] = [
   define({
     reopens: true,
     card: "session.queue@1",
-    title: "after a restart queued inputs stay queued and the queue pauses (restarted while the terminal lives, exited when it is gone); input/resume sends each once",
+    title: "a live terminal keeps its queue on restart and a lost process pauses it with exited",
     needs: ["deliver", "endTurn"],
     run: async (ctx) => {
       const { world, script } = ctx;
@@ -121,7 +121,7 @@ export const restartCases: CapabilityCase[] = [
             [`${live}-q1`, "queued", undefined],
             [`${live}-q2`, "queued", undefined],
           ],
-          "restarted",
+          undefined,
         ],
         "the live one's queue",
       );
@@ -136,10 +136,7 @@ export const restartCases: CapabilityCase[] = [
         ],
         "the other one's queue",
       );
-      // The turn that ran before the restart ends; nothing is sent until a client resumes the queue.
       await script.endTurn!(second, live);
-      equal(second.typed(live), "", "paused: nothing typed");
-      await tablet.call("input/resume", { session: live });
       check(second.typed(live).includes("queued q1") && !second.typed(live).includes("queued q2"), "the first one is typed");
       await script.deliver!(second, live);
       await script.endTurn!(second, live);

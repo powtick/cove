@@ -60,6 +60,16 @@ export const ScreenStateSchema = z
   .object({
     reattached: z.literal(true).optional().describe("The bridge saw this dialog on the first screen of a reattached terminal."),
     dialog: DialogSchema.optional(),
+    queue: z
+      .object({
+        rows: z.array(z.string()),
+        steering: z.array(z.string()).optional(),
+        edit: z.string().optional(),
+        promote: z.array(z.string()).optional(),
+        submit: z.string().optional(),
+      })
+      .optional()
+      .describe("Native queued rows, pending steers and shortcuts as shown by the terminal."),
     input: z
       .object({
         ready: z.boolean().describe("The input box takes text."),

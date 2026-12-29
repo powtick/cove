@@ -92,6 +92,39 @@
       ],
       "description": "A dialog on screen waiting for an answer."
     },
+    "queue": {
+      "description": "Native queued rows, pending steers and shortcuts as shown by the terminal.",
+      "type": "object",
+      "properties": {
+        "rows": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "steering": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "edit": {
+          "type": "string"
+        },
+        "promote": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "submit": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "rows"
+      ]
+    },
     "input": {
       "type": "object",
       "properties": {

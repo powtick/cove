@@ -53,6 +53,7 @@ export type InputKind = (typeof INPUT_KINDS)[number];
 
 /** What an input factory gets besides the request. */
 export interface InputContext {
+  readonly facts?: Readonly<Record<string, string>>;
   /** The session's resolved profile. */
   readonly profile: Profile;
   /** The session object as the bridge sees it now. */
@@ -82,6 +83,7 @@ export type RewindTurn = Turn & { readonly prompt?: string };
 
 /** A request to type text: a prompt or steering. */
 export interface TextInputRequest {
+  readonly queue?: boolean;
   readonly input_id: string;
   readonly parts: readonly InputPart[];
   /** The text parts joined, with file references and staged attachments written the adapter's way by the bridge's helper. */
@@ -95,6 +97,8 @@ export interface TextInputRequest {
  * capability that requires `input:<kind>` is withheld automatically.
  */
 export interface InputFactories {
+  /** Native edit or promotion. A return uses the draft restored by interrupt. */
+  readonly editQueue?: (ctx: InputContext, request: { action: "cancel" | "promote" | "return"; texts: string[] }) => InputStrategy;
   readonly prompt?: (ctx: InputContext, request: TextInputRequest) => InputStrategy;
   readonly steer?: (ctx: InputContext, request: TextInputRequest & { readonly turn?: string }) => InputStrategy;
   readonly interrupt?: (ctx: InputContext, request: { readonly turn?: string }) => InputStrategy;
@@ -279,6 +283,8 @@ export interface CapabilityDeclaration {
 
 /** Everything one agent needs to be bridged, declared in one place. */
 export interface AgentDefinition {
+  /** The product reads these files and supplies only the adapter-selected facts. */
+  readonly settings?: { path(home: string): string; facts(contents: string): Record<string, string> };
   /** Lowercase letters, digits and `-` (`claude-code`). Clients only display it. */
   readonly id: string;
   readonly name: string;

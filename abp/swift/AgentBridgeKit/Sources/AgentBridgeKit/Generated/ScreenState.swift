@@ -9,6 +9,8 @@ public struct ScreenState: Codable, Hashable, Sendable {
     public var reattached: Bool?
     /// A dialog on screen waiting for an answer.
     public var dialog: ScreenState.Dialog?
+    /// Native queued rows, pending steers and shortcuts as shown by the terminal.
+    public var queue: ScreenState.Queue?
     public var input: ScreenState.Input?
     /// Looks busy; absent when unknown.
     public var busy: Bool?
@@ -20,6 +22,7 @@ public struct ScreenState: Codable, Hashable, Sendable {
     public init(
         reattached: Bool? = nil,
         dialog: ScreenState.Dialog? = nil,
+        queue: ScreenState.Queue? = nil,
         input: ScreenState.Input? = nil,
         busy: Bool? = nil,
         blocker: ScreenState.Blocker? = nil,
@@ -27,6 +30,7 @@ public struct ScreenState: Codable, Hashable, Sendable {
     ) {
         self.reattached = reattached
         self.dialog = dialog
+        self.queue = queue
         self.input = input
         self.busy = busy
         self.blocker = blocker
@@ -36,6 +40,7 @@ public struct ScreenState: Codable, Hashable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case reattached
         case dialog
+        case queue
         case input
         case busy
         case blocker
@@ -46,6 +51,7 @@ public struct ScreenState: Codable, Hashable, Sendable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.reattached = try c.decodeIfPresent(Bool.self, forKey: .reattached)
         self.dialog = try c.decodeIfPresent(ScreenState.Dialog.self, forKey: .dialog)
+        self.queue = try c.decodeIfPresent(ScreenState.Queue.self, forKey: .queue)
         self.input = try c.decodeIfPresent(ScreenState.Input.self, forKey: .input)
         self.busy = try c.decodeIfPresent(Bool.self, forKey: .busy)
         self.blocker = try c.decodeIfPresent(ScreenState.Blocker.self, forKey: .blocker)
@@ -59,6 +65,7 @@ public struct ScreenState: Codable, Hashable, Sendable {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encodeIfPresent(self.reattached, forKey: .reattached)
         try c.encodeIfPresent(self.dialog, forKey: .dialog)
+        try c.encodeIfPresent(self.queue, forKey: .queue)
         try c.encodeIfPresent(self.input, forKey: .input)
         try c.encodeIfPresent(self.busy, forKey: .busy)
         try c.encodeIfPresent(self.blocker, forKey: .blocker)
@@ -193,6 +200,55 @@ public struct ScreenState: Codable, Hashable, Sendable {
                 try c.encodeIfPresent(self.kind, forKey: .kind)
                 try c.encodeIfPresent(self.persists, forKey: .persists)
             }
+        }
+    }
+
+    /// Native queued rows, pending steers and shortcuts as shown by the terminal.
+    public struct Queue: Codable, Hashable, Sendable {
+        public var rows: [String]
+        public var steering: [String]?
+        public var edit: String?
+        public var promote: [String]?
+        public var submit: String?
+
+        public init(
+            rows: [String],
+            steering: [String]? = nil,
+            edit: String? = nil,
+            promote: [String]? = nil,
+            submit: String? = nil
+        ) {
+            self.rows = rows
+            self.steering = steering
+            self.edit = edit
+            self.promote = promote
+            self.submit = submit
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case rows
+            case steering
+            case edit
+            case promote
+            case submit
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            self.rows = try c.decode([String].self, forKey: .rows)
+            self.steering = try c.decodeIfPresent([String].self, forKey: .steering)
+            self.edit = try c.decodeIfPresent(String.self, forKey: .edit)
+            self.promote = try c.decodeIfPresent([String].self, forKey: .promote)
+            self.submit = try c.decodeIfPresent(String.self, forKey: .submit)
+        }
+
+        public func encode(to encoder: any Encoder) throws {
+            var c = encoder.container(keyedBy: CodingKeys.self)
+            try c.encode(self.rows, forKey: .rows)
+            try c.encodeIfPresent(self.steering, forKey: .steering)
+            try c.encodeIfPresent(self.edit, forKey: .edit)
+            try c.encodeIfPresent(self.promote, forKey: .promote)
+            try c.encodeIfPresent(self.submit, forKey: .submit)
         }
     }
 

@@ -58,7 +58,7 @@ interface Candidate {
   readonly text: string | undefined;
   readonly lateWindowMs: number;
   expiresAt: number;
-  state: "written" | "taken" | "unknown";
+  state: "written" | "taken" | "unknown" | "native" | "steering";
 }
 
 /** Delivery matching in terminal write order (6.3), including steering before the prompt was recorded. */
@@ -77,8 +77,11 @@ export class InputLedger {
   note(record: RawRecord): void {
     if (record.channel !== "input" && this.#pending.length === 0) return;
     if (record.channel === "input" && record.label === "local_input") {
-      for (const pending of this.#pending) this.#recordUnmatched(pending);
-      this.#pending.length = 0;
+      for (const [i, pending] of [...this.#pending.entries()].reverse()) {
+        if (pending.state === "native" || pending.state === "steering") continue;
+        this.#recordUnmatched(pending);
+        this.#pending.splice(i, 1);
+      }
       return;
     }
     const now = record.observed_at === undefined ? undefined : Date.parse(record.observed_at);
@@ -89,7 +92,10 @@ export class InputLedger {
       const index = this.#pending.findIndex((p) => p.message.input?.input_id === data.input_id);
       const pending = this.#pending[index];
       if (pending && data.action === "cancelled") this.#pending.splice(index, 1);
-      else if (pending && data.action === "unknown" && pending.state !== "unknown") {
+      else if (pending && (data.action === "native" || data.action === "steering")) {
+        pending.state = data.action;
+        pending.expiresAt = Infinity;
+      } else if (pending && data.action === "unknown" && pending.state !== "unknown") {
         pending.state = "unknown";
         if (now !== undefined) pending.expiresAt = now + pending.lateWindowMs;
       }
@@ -140,15 +146,34 @@ export class InputLedger {
     return this.clientMessage(text).input;
   }
 
-  /** Each user message consumes exactly the oldest candidate, even on a mismatch. */
+  /** A native follow-up may be overtaken by a steer or by terminal input. */
   clientMessage(text: string): ClientMessage {
-    const pending = this.#pending.shift();
-    if (!pending) return {};
-    if (pending.text !== undefined && pending.text !== this.normalizeRecorded(text)) {
-      this.#recordUnmatched(pending);
-      return {};
+    const recorded = this.normalizeRecorded(text);
+    const matches = (p: Candidate) => p.text === undefined || p.text === recorded;
+    let index = this.#pending.findIndex(matches);
+    if (this.#pending[index]?.state === "native") {
+      const steer = this.#pending.findIndex((p) => p.state === "steering" && matches(p));
+      if (steer >= 0) index = steer;
     }
-    return pending.message;
+    if (index >= 0) return this.#pending.splice(index, 1)[0]!.message;
+    const first = this.#pending[0];
+    if (first && first.state !== "native" && first.state !== "steering") this.#recordUnmatched(this.#pending.shift()!);
+    return {};
+  }
+
+  /** A transcript may contain one joined user step for a batch of queued prompts. */
+  batch(text: string): string[] {
+    const target = this.normalizeRecorded(text);
+    const rows = this.#pending.filter((p) => p.state === "native" || p.state === "steering");
+    const parts: string[] = [];
+    for (const row of rows) {
+      if (row.text === undefined) break;
+      parts.push(row.text);
+      const joined = this.normalize(parts.join(" "));
+      if (joined === target && parts.length > 1) return parts;
+      if (!target.startsWith(joined)) break;
+    }
+    return [text];
   }
 
   #recordUnmatched(pending: Candidate): void {
