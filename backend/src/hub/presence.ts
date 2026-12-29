@@ -28,8 +28,8 @@ export class Presence {
     return [...this.#reports.values()].some((report) => report.active && report.sessions.includes(session));
   }
 
-  /** The client the person used last, if that was after `since`. */
-  latest(since: number): string | undefined {
-    return [...this.#reports.values()].filter((report) => report.active && report.at > since).sort((a, b) => b.at - a.at || a.client.localeCompare(b.client))[0]?.client;
+  /** Which of these clients the person used last, if that was after `since`. */
+  latest(since: number, clients: ReadonlySet<string>): string | undefined {
+    return [...this.#reports.values()].filter((report) => report.active && report.at > since && clients.has(report.client)).sort((a, b) => b.at - a.at || a.client.localeCompare(b.client))[0]?.client;
   }
 }

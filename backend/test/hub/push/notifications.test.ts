@@ -281,6 +281,16 @@ test("per-client category and sound preferences, global foreground suppression a
   expect((await (await f.stream("owner_second"))()).data.items).toEqual([]);
 });
 
+test("a phone without notifications does not keep a reminder from the others", async () => {
+  await using cleanup = new AsyncDisposableStack();
+  const f = await fixture(cleanup);
+  const desktop = await f.stream();
+  await desktop();
+  await f.call(ids.phoneClient, "presence/report", { active: true });
+  await f.append(card("question"));
+  expect((await desktop()).data).toMatchObject({ kind: "pending" });
+});
+
 test("every session a client has on screen is seen; the hub knows it with push off as well", async () => {
   await using cleanup = new AsyncDisposableStack();
   const f = await fixture(cleanup);

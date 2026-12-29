@@ -13,10 +13,11 @@ export function newestNotices(notices: Notice[], retired: Set<string>): Notice[]
   return [...latest.values()].sort((a, b) => a.key.localeCompare(b.key));
 }
 
-/** Where a first reminder goes: to the client the person is at, else to all that want this kind. */
+/** Where a first reminder goes: to the client the person is at, else to all that want this kind. One that can't be
+ * reached, such as a phone that does not allow notifications, is passed over. */
 function receivers(presence: Presence, kind: PushKind, targets: readonly Target[], now: number): { clients: Target[]; desktop?: string } {
   const eligible = targets.filter((t) => t.prefs[kind]);
-  const recent = presence.latest(now - PUSH_ESCALATE_MS);
+  const recent = presence.latest(now - PUSH_ESCALATE_MS, new Set(targets.map((t) => t.id)));
   if (recent === undefined) return { clients: eligible };
   const chosen = eligible.find((t) => t.id === recent);
   if (!chosen) return { clients: [] };
