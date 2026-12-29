@@ -104,7 +104,7 @@ struct LiveRegressionModelTests {
         #expect(project(snapshot).sendingMessages.first?.retryRevision == nil)
         snapshot.session.queuePaused = .init(reason: .deliveryUnknown)
         #expect(project(snapshot).sendingMessages.first?.retryRevision == nil)
-        for reason: QueuePaused.Reason in [.interrupted, .restarted, .exited, .sendFailed, "_other"] {
+        for reason: QueuePaused.Reason in [.exited, .sendFailed, "_other"] {
             snapshot.session.queuePaused = .init(inputID: pending.id, reason: reason)
             #expect(project(snapshot).sendingMessages.first?.retryRevision == nil)
         }
@@ -124,7 +124,7 @@ struct LiveRegressionModelTests {
         #expect(project(snapshot).sendingMessages.isEmpty)
         pending.retryable = true
         snapshot.inputs = [pending]
-        for reason: QueuePaused.Reason in [.interrupted, .restarted, .exited, .deliveryUnknown, "_other"] {
+        for reason: QueuePaused.Reason in [.exited, .deliveryUnknown, "_other"] {
             snapshot.session.queuePaused = .init(inputID: pending.id, reason: reason)
             #expect(project(snapshot).sendingMessages.first?.retryRevision == nil)
         }
@@ -187,13 +187,11 @@ struct LiveRegressionModelTests {
         #expect(project(snapshot).header.capabilities.promptRestriction == .readOnly)
     }
 
-    /// Walked on a real hub: interrupting a turn whose queued message had already been steered in left
-    /// “The message queue is paused · Resume sending the queue” above an empty queue.
     @Test func aPausedQueueIsShownOnlyWhileItHoldsSomething() throws {
         let fixture = try MockHubFixture.loadDefault()
         var snapshot = try firstSnapshot(fixture)
         let at = snapshot.session.createdAt
-        snapshot.session.queuePaused = QueuePaused(reason: .interrupted)
+        snapshot.session.queuePaused = QueuePaused(reason: .exited)
         snapshot.inputs = []
         let empty = project(snapshot)
         #expect(empty.header.queuePause == .paused)
@@ -208,7 +206,7 @@ struct LiveRegressionModelTests {
 
         // A final failure with no retryable input leaves the queue itself available to resume.
         let reasons: [(QueuePaused.Reason, SessionQueuePause)] = [
-            (.sendFailed, .paused), (.deliveryUnknown, .awaitsResend), (.restarted, .paused),
+            (.sendFailed, .paused), (.deliveryUnknown, .awaitsResend),
             (.exited, .paused), (.init(rawValue: "_later"), .paused),
         ]
         for (reason, said) in reasons {

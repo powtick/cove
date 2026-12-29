@@ -272,12 +272,12 @@ export const TodoListSchema = z
 export type TodoList = z.infer<typeof TodoListSchema>;
 
 /** Why the bridge's input queue is paused. */
-export const QUEUE_PAUSE_REASONS = ["interrupted", "send_failed", "delivery_unknown", "restarted", "exited"] as const;
+export const QUEUE_PAUSE_REASONS = ["send_failed", "delivery_unknown", "exited"] as const;
 
 export const QueuePausedSchema = z
   .object({
     input_id: z.string().optional().describe("Input holding the queue after a failed or unconfirmed send. Match its id and revision to retry."),
-    reason: openEnum(QUEUE_PAUSE_REASONS, "`interrupted`, `send_failed`, `delivery_unknown`, `restarted` (the bridge restarted), `exited` (the process ended)."),
+    reason: openEnum(QUEUE_PAUSE_REASONS, "`send_failed`, `delivery_unknown`, `exited` (the process ended)."),
   })
   .describe("The input queue is paused. A late delivery can clear an uncertain send. Use input/resume to resume explicitly.");
 
