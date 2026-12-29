@@ -85,6 +85,7 @@ import {
   type InputReceipt,
   type Interaction,
   type Item,
+  inputFinal,
   inputText,
   interactionOpen,
   isJsonObject,
@@ -261,8 +262,8 @@ const RECORDING_RETRY_MS = 1_000;
 const RECORDING_RETRY_MAX_MS = 10_000;
 
 /** Only replaceable fields. Metadata that merges by namespace comes from raw records. */
-const UPGRADE_FIELDS = ["origin", "agent", "run", "native", "workspace", "host", "title", "title_source", "config", "state"] as const;
-type UpgradeFacts = Pick<SessionPatch, (typeof UPGRADE_FIELDS)[number]>;
+const UPGRADE_FIELDS = ["origin", "agent", "run", "native", "workspace", "host", "title", "title_source", "config", "state", "queue_paused"] as const;
+type UpgradeFacts = Pick<SessionPatch, (typeof UPGRADE_FIELDS)[number]> & { inputs?: Map<string, PendingInput>; incomplete?: boolean };
 
 interface FileState extends TranscriptFile {
   cursor: FileCursor;
@@ -1211,7 +1212,8 @@ export class BridgeEngine {
 
   /** A fork's origin is in event one. A live run can start or change version later in the epoch. */
   #readUpgrade(s: S, head: SessionHead, saved: UpgradeFacts = {}, from = 1): void {
-    const last = s.spec.reattach ? head.event_seq : Math.min(1, head.event_seq);
+    // Held prompts have no terminal record. Only the event stream knows their current disposition.
+    const last = head.event_seq;
     if (from <= last) {
       const to = Math.min(last, from + this.#historyPage() - 1);
       const request = this.#request({ kind: "upgrade_events", session: s.id, epoch: head.epoch, from, to, saved });
@@ -1239,6 +1241,7 @@ export class BridgeEngine {
     const { withheld: _withheld, ...opened } = s.opened;
     const session = { ...opened, created_at: created, last_activity_at: created };
     if (saved.origin) session.origin = saved.origin;
+    if (!saved.incomplete && saved.queue_paused && ["send_failed", "delivery_unknown", "exited"].includes(saved.queue_paused.reason)) session.queue_paused = saved.queue_paused;
     const run = this.#restoreRun(s, saved);
     if (run) {
       if (session.run) session.run = { ...session.run, started_at: run.started_at };
@@ -1263,6 +1266,7 @@ export class BridgeEngine {
     if (s.undecoded > 0) s.catchUpFrom = s.undecoded;
     this.#beginEpoch(s, epoch + 1, "epoch_changed");
     this.#emitFullSession(s);
+    if (!saved.incomplete) for (const input of saved.inputs?.values() ?? []) this.#emit(s, { type: "input_updated", input });
     s.recoverAfterRedecode = true;
     this.#redecode(s);
   }
@@ -1384,6 +1388,11 @@ export class BridgeEngine {
     patch.state = this.#normalizeState({ ...s.tl.session.state, presence, fresh: false, ...(s.startupDeadline === undefined ? { startup_blocked: undefined } : {}) }, s.tl.session.state, at);
     this.#patch(s, patch);
     this.#syncCapabilities(s);
+    s.queue = s.tl
+      .openInputs()
+      .filter((i) => i.state === "queued")
+      .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
+      .map((i) => i.id);
     // The surviving terminal owns its queue. Reconstruct pending plans without retyping them.
     for (const input of s.tl.openInputs()) {
       if (input.native && live) {
@@ -1393,11 +1402,6 @@ export class BridgeEngine {
       if (input.native) this.#releaseNative(s, input);
       else if (input.state === "sending") this.#inputError(s, input.id, "unknown", { name: "restarted", message: "the bridge restarted while it was sent" });
     }
-    s.queue = s.tl
-      .openInputs()
-      .filter((i) => i.state === "queued")
-      .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
-      .map((i) => i.id);
     // What each queued input types was in memory: it comes back from the input itself, and from the `queued` record of a command or action.
     for (const input of s.tl.openInputs()) if ((input.state === "queued" || input.native) && !s.inputPlans.has(input.id)) s.inputPlans.set(input.id, this.#storedPlan(s, input));
     if (s.queue.length > 0 && !live) this.#pauseQueue(s, "exited");
@@ -2398,15 +2402,29 @@ export class BridgeEngine {
     }
     if (pending.kind === "upgrade_events" && s.head) {
       const { saved } = pending;
+      let expected = pending.from;
       for (const e of events) {
-        if (e.session !== session || e.epoch !== pending.epoch || e.seq < pending.from || e.seq > pending.to || e.event.type !== "session_updated") continue;
+        if (e.session !== session || e.epoch !== pending.epoch || e.seq < pending.from || e.seq > pending.to) continue;
+        if (e.seq !== expected) saved.incomplete = true;
+        expected = e.seq + 1;
+        if (e.event.type !== "session_updated" && e.event.type !== "input_updated") continue;
         const update = knownEvent(e.event);
+        if (update?.type === "input_updated") {
+          const { input } = update;
+          if (inputFinal(input.state, input.retryable)) saved.inputs?.delete(input.id);
+          else {
+            saved.inputs ??= new Map();
+            saved.inputs.set(input.id, input);
+          }
+          continue;
+        }
         if (update?.type !== "session_updated") continue;
         for (const key of UPGRADE_FIELDS) {
           const value = update.patch[key];
           if (value !== undefined) Object.assign(saved, { [key]: value });
         }
       }
+      if (expected <= pending.to) saved.incomplete = true;
       return this.#readUpgrade(s, s.head, saved, pending.to + 1);
     }
     if (pending.kind !== "hydrate_events") return;
@@ -2468,6 +2486,8 @@ export class BridgeEngine {
     }
     switch (pending.kind) {
       case "upgrade_events":
+        // A later unreadable page could contain a delivery or cancellation.
+        pending.saved.incomplete = true;
         if (s.head) this.#upgradeSummary(s, s.head, pending.saved);
         return;
       case "hydrate_raw":

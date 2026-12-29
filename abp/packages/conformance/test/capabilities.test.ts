@@ -72,6 +72,34 @@ test("native queue survives a long tool and reattachment without a second write"
   expect(desk.snapshot(session).inputs.map((i) => i.id)).toEqual(["B"]);
 });
 
+test.each(["live", "exited"])("a decoder upgrade preserves native and held inputs (%s)", async (presence) => {
+  const live = presence === "live";
+  const { world, session, phone, screen, prompt } = await nativeSession();
+  await screen("queued: A\nqueued: B\n> draft");
+  await prompt("C");
+  const run = phone.snapshot(session).session.run!.id;
+  const next = world.restart({ config: { history_page: 2 } });
+  const head = next.store.head.bind(next.store);
+  next.store.head = async (id) => ({ ...(await head(id)), decoder: "echo/terminal@0" });
+  await next.open(live ? { ...world.specs.get(session)!, reattach: { run } } : { id: session, agent: "echo" });
+  const client = await next.connect("upgraded");
+  const state = await client.subscribe(session);
+  expect(state.cursor.epoch).toBe(2);
+  expect([...state.inputs].sort((a, b) => a.position! - b.position!).map((i) => [i.id, i.state, !!i.native])).toEqual([
+    ["A", "queued", live],
+    ["B", "queued", live],
+    ["C", "queued", false],
+  ]);
+  expect(state.session.queue_paused?.reason).toBe(live ? undefined : "exited");
+  expect(next.typed(session)).toBe("");
+  if (live) {
+    await next.screen(session, screenFromText(80, 24, "queued: A\nqueued: B\n>"));
+    expect(next.typed(session)).toBe("C\t");
+    await echoScript.deliver!(next, session, "A");
+    expect(client.snapshot(session).inputs.map((i) => i.id)).toEqual(["B", "C"]);
+  }
+});
+
 test("group edit needs explicit consent and a verified draft", async () => {
   const { world, session, phone, screen } = await nativeSession();
   const params = { session, input_id: "B" };

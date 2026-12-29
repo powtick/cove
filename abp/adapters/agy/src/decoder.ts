@@ -90,7 +90,7 @@ import {
 } from "./records.js";
 
 /** Version of the terminal decoder, stamped into item sources. */
-export const DECODER_VERSION = "1.1.7";
+export const DECODER_VERSION = "1.1.8";
 
 /** What `ask_question` records for a question skipped with Escape (`A1: User Skipped`). */
 const SKIPPED_ANSWER = "User Skipped";

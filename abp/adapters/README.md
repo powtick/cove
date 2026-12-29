@@ -132,4 +132,4 @@ agy selects Enter or Alt+M from its queue preference. A single recorded message 
 
 Use the fixture generator with explicit scenarios to refresh the keystrokes expected from a changed input strategy.
 
-Terminal queue observations carry a local origin through delivery. A matching ledger ID alone does not imply that a client typed the message.
+Decoder upgrades preserve the open inputs in the new epoch so a live terminal can deliver them under their original IDs. Terminal queue observations carry a local origin through delivery. A matching ledger ID alone does not imply that a client typed the message.
