@@ -878,6 +878,11 @@ test("a composer scrolled beyond the first line clears only its matching visible
   const snapshot = { lines, cols: 100, rows: lines.length, cursor: { row: lines.length - 2, col: 56 } };
   const draft = obs(snapshot);
   const full = "MSG60: remember nothing, just keep this text." + Array.from({ length: 59 }, (_, i) => `\n- MSG60 item ${i + 1}: keep this exact text, it is number ${i + 1}`).join("");
-  expect(recalledDraft([full], {}).step(draft).type).toBe("do");
+  const edit = recalledDraft([full], {});
+  expect(edit.step(draft).type).toBe("do");
+  // A live 200-line stop briefly mixed two repaints, skipping a number mid-line.
+  const partial = { ...snapshot, lines: lines.map((line) => line.replace("is number 52", "is number 53")) };
+  expect(edit.step(obs(partial)).type).toBe("wait");
+  expect(edit.step({ ...draft, screen_state: { input: { ready: true, empty: true } }, screen_changed: true }).type).toBe("done");
   expect(recalledDraft(["wrong"], {}).step(draft).type).toBe("abort");
 });

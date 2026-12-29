@@ -64,7 +64,13 @@ export function recalledDraft(texts: readonly string[], options: { edit?: string
     const input = state?.input;
     if (!input?.ready) return wait;
     if (input.empty === true) return previous === undefined ? wait : { type: "done" };
-    if (!queueDraftMatches(input, expected, previous === undefined ? "verify" : "clear")) return reject;
+    if (!queueDraftMatches(input, expected, previous === undefined ? "verify" : "clear")) {
+      // A repaint can momentarily splice two lines while earlier deletions
+      // drain. Never write into that frame. Require a fresh verified view.
+      if (lastChange === undefined) return reject;
+      const remaining = REDRAW_MS - (obs.now_ms - lastChange);
+      return remaining > 0 ? { ...wait, timeout_ms: remaining } : reject;
+    }
     if (options.submit) {
       previous = input.text;
       return sendKeys(["enter"]).step(obs);
