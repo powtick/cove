@@ -434,7 +434,7 @@ function nativeQueue(lines: readonly string[], top: number): ScreenState["queue"
       edit = queueShortcut(key, "shift+left");
       group = undefined;
     } else if (/^\s*↳ /.test(line)) group.push(line.replace(/^\s*↳ /, "").trimEnd());
-    else if (/^    \S/.test(line) && group.length) group[group.length - 1] += "\n" + line.slice(4).trimEnd();
+    else if (/^ {4}\S/.test(line) && group.length) group[group.length - 1] += "\n" + line.slice(4).trimEnd();
     else if (line.trim()) group = undefined;
   }
   if (!rows.length && !steering.length && (!hint || hint === "tab")) return;

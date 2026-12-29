@@ -471,7 +471,7 @@ export const SCENARIOS: readonly Scenario[] = [
         await r.toolRunning(mark, hooks);
       }
       if (viaClient(r, "session.queue@1")) {
-        // The bridge holds it while the agent works (as the bridge sees it) and sends it once the turn ended.
+        // Drive the queue through the client while the terminal is busy.
         await r.rec.until("the bridge to see the agent work", () => r.rec.engine.session(r.main)?.state.activity === "working", 30_000);
         const queued = (await r.client("session/prompt", { session: r.main, input_id: "queued-1", parts: [{ type: "text", text: "Reply with the word SECOND." }], when_busy: "queue" })) as {
           state?: string;

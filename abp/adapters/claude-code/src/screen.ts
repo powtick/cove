@@ -375,7 +375,7 @@ function nativeQueue(lines: readonly string[], top: number): ScreenState["queue"
     if (/^❯\s/.test(line)) {
       rows.unshift(line.slice(2) + continuation);
       continuation = "";
-    } else if (/^  (?!⎿)/.test(line)) continuation = "\n" + line.slice(2) + continuation;
+    } else if (/^ {2}(?!⎿)/.test(line)) continuation = "\n" + line.slice(2) + continuation;
     else break;
   }
   if (rows.length) return { rows, edit: "up", ...(promote ? { promote: promote.every(Boolean) ? promote : ["ctrl+x", "ctrl+s"] } : {}) };
