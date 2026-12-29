@@ -184,3 +184,35 @@ test("process exit releases the native queue behind an explicit resume", async (
   ]);
   expect(world.typed(session)).toBe("A\tB\t");
 });
+
+test("a direct terminal steer stays distinct from an identical queued follow-up across redraws", async () => {
+  const { world, session, phone, screen } = await nativeSession();
+  const combined = "queued: A\nqueued: B\nsteering: A\n>";
+  await screen(combined);
+  const steer = phone.snapshot(session).inputs.find((i) => i.kind === "steer");
+  expect(steer).toMatchObject({ state: "sending", native: true });
+  await world.advance(700_000);
+  await screen(combined);
+  expect(phone.snapshot(session).inputs).toHaveLength(3);
+  await echoScript.deliver!(world, session, "A");
+  await screen(combined);
+  expect(phone.snapshot(session).items.at(-1)?.body).toMatchObject({ type: "user_message", input_id: steer!.id, origin: "terminal" });
+  expect(phone.snapshot(session).inputs.map((i) => i.id)).toEqual(["A", "B"]);
+  expect(world.typed(session)).toBe("A\tB\t");
+});
+
+test("a terminal promotion during a restart keeps the queued IDs on the first redraw", async () => {
+  const { world, session, phone } = await nativeSession();
+  const run = phone.snapshot(session).session.run!.id;
+  const next = world.restart();
+  await next.open({ ...world.specs.get(session)!, reattach: { run } });
+  await next.screen(session, screenFromText(80, 24, "steering: A\nsteering: B\n>"));
+  await next.advance(700_000);
+  const desk = await next.connect("desk");
+  const state = await desk.subscribe(session);
+  expect(state.inputs.map((i) => [i.id, i.state])).toEqual([
+    ["A", "sending"],
+    ["B", "sending"],
+  ]);
+  expect(next.typed(session)).toBe("");
+});

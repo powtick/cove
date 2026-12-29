@@ -141,9 +141,10 @@ export const echo = defineAgent({
               }
               const last = screen.lines.filter((l) => l !== "").at(-1) ?? "";
               const rows = screen.lines.flatMap((line) => (line.startsWith("queued: ") ? [line.slice(8)] : []));
+              const steering = screen.lines.flatMap((line) => (line.startsWith("steering: ") ? [line.slice(10)] : []));
               const typed = last.startsWith(">") ? last.slice(1).trim() : undefined;
               return {
-                ...(rows.length ? { queue: { rows } } : {}),
+                ...(rows.length || steering.length ? { queue: { rows, steering } } : {}),
                 ...(typed === undefined ? {} : { input: { ready: true, empty: typed === "", ...(typed === "" ? {} : { text: typed }) } }),
                 busy: last.includes("working"),
               };

@@ -462,6 +462,7 @@ interface S {
   queue: string[];
   /** Native rows already attributed on the previous screen, including rows awaiting redraw after delivery. */
   visibleQueue?: { id: string; text: string }[];
+  visibleSteering?: { id: string; text: string }[];
   editingQueue?: boolean;
   /** What each input types, by id (kept while it is not over). */
   readonly inputPlans: Map<string, InputPlan>;
@@ -1685,6 +1686,8 @@ export class BridgeEngine {
   /** The agent process ended. */
   #processEnded(s: S, reason?: string, exit?: SessionExit): void {
     this.#endStartupWait(s);
+    delete s.visibleQueue;
+    delete s.visibleSteering;
     for (const input of s.tl.openInputs()) if (input.native) this.#releaseNative(s, input);
     if (s.queue.length) this.#pauseQueue(s, "exited");
     for (const run of [...s.runs]) this.#finishRun(s, run, { type: "abort", abort: { reason: "unexpected", message: "the agent exited" } });
@@ -3005,6 +3008,18 @@ export class BridgeEngine {
     return queueTextMatches(text, this.#rowText(s, input)) || (input.parts.some((part) => part.type === "image") && queueTextMatches(text, inputText(input.parts)));
   }
 
+  #terminalRow(s: S, text: string, index: number, kind: "prompt" | "steer"): string {
+    const id = `terminal-${s.rawSeq}-${index}`;
+    if (!s.tl.inputs.has(id)) {
+      const at = this.#at();
+      const parts: InputPart[] = [{ type: "text", text }];
+      this.#emit(s, { type: "input_updated", input: { id, parts, kind, state: "sending", created_at: at, updated_at: at, rev: 1 } });
+      s.inputPlans.set(id, { text, parts, kind });
+      this.#appendRaw(s, "input", { text: JSON.stringify({ kind: "terminal_queue", input_id: id, text }) }, { label: "terminal_queue" });
+    }
+    return id;
+  }
+
   /** Attribute each visible row once. A redraw can lag the transcript. */
   #observeQueue(s: S): void {
     const screen = s.screenState;
@@ -3021,17 +3036,7 @@ export class BridgeEngine {
       let id = same ? old.id : match?.id;
       if (!id) {
         const sent = s.tl.openInputs().find((i) => !used.has(i.id) && i.state === "sending" && this.#rowMatches(s, i, text));
-        if (sent) id = sent.id;
-        else {
-          id = `terminal-${s.rawSeq}-${index}`;
-          if (!s.tl.inputs.has(id)) {
-            const at = this.#at();
-            const parts: InputPart[] = [{ type: "text", text }];
-            this.#emit(s, { type: "input_updated", input: { id, parts, kind: "prompt", state: "sending", created_at: at, updated_at: at, rev: 1 } });
-            s.inputPlans.set(id, { text, parts, kind: "prompt" });
-            this.#appendRaw(s, "input", { text: JSON.stringify({ kind: "terminal_queue", input_id: id, text }) }, { label: "terminal_queue" });
-          }
-        }
+        id = sent?.id ?? this.#terminalRow(s, text, index, "prompt");
         if (!sent?.native) this.#native(s, id, false);
       }
       used.add(id);
@@ -3044,14 +3049,23 @@ export class BridgeEngine {
       for (const i of missing) this.#setInput(s, i.id, { state: "cancelled" });
       this.#renumber(s);
     } else for (const i of missing) this.#native(s, i.id, true);
+    const steering = screen.queue?.steering ?? [];
+    s.visibleSteering = steering.map((text, index) => {
+      const old = s.visibleSteering?.[index];
+      const same = old && old.text === text && !used.has(old.id) && (s.visibleSteering?.length === steering.length || s.tl.inputs.get(old.id)?.state === "sending");
+      // The first screen after reattaching may already show a promotion.
+      const matches = (i: PendingInput) => !used.has(i.id) && this.#rowMatches(s, i, text);
+      const open = s.tl.openInputs();
+      const match = open.find((i) => i.state === "sending" && matches(i)) ?? open.find((i) => i.native && i.state === "queued" && matches(i));
+      const id = same ? old.id : (match?.id ?? this.#terminalRow(s, text, index, "steer"));
+      this.#native(s, id, true);
+      used.add(id);
+      return { id, text };
+    });
     for (const i of s.tl.openInputs()) {
       if (!i.native) continue;
-      if (used.has(i.id)) {
-        s.deliveryDeadlines.delete(i.id);
-      } else if (screen.queue?.steering?.some((text) => this.#rowMatches(s, i, text))) {
-        this.#native(s, i.id, true);
-        s.deliveryDeadlines.delete(i.id);
-      } else if (i.state === "sending" && !s.deliveryDeadlines.has(i.id)) this.#awaitDelivery(s, i.id, "taken");
+      if (used.has(i.id)) s.deliveryDeadlines.delete(i.id);
+      else if (i.state === "sending" && !s.deliveryDeadlines.has(i.id)) this.#awaitDelivery(s, i.id, "taken");
     }
   }
 
