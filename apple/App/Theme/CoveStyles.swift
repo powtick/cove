@@ -41,6 +41,11 @@ extension ButtonStyle where Self == CovePressStyle<RoundedRectangle> {
     }
 }
 
+extension ButtonStyle where Self == CovePressStyle<Rectangle> {
+    /// A whole cell of a card, which cuts it to its corners.
+    static var coveCell: Self { .init(shape: Rectangle()) }
+}
+
 extension ButtonStyle where Self == CovePressStyle<Capsule> {
     static var covePill: Self { .init(shape: Capsule(), minimumHit: CoveTheme.Size.hit) }
     static var coveInsetPill: Self {

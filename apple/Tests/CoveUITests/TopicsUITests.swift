@@ -34,6 +34,27 @@ final class TopicsUITests: XCTestCase {
         app.descendants(matching: .any)["session-title"].firstMatch
     }
 
+    /// Whether the page looks the same at the window's edge on the height of two of its rows.
+    private func sameColor(beside one: XCUIElement, and other: XCUIElement) -> Bool {
+        guard let image = XCUIScreen.main.screenshot().image.cgImage else { return false }
+        let scale = CGFloat(image.width) / XCUIApplication().frame.width
+        func color(_ element: XCUIElement) -> [UInt8] {
+            var pixel = [UInt8](repeating: 0, count: 4)
+            let at = CGPoint(x: 4 * scale, y: element.frame.midY * scale)
+            pixel.withUnsafeMutableBytes { bytes in
+                let context = CGContext(
+                    data: bytes.baseAddress, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                    space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+                let place = CGRect(
+                    x: -at.x, y: at.y - CGFloat(image.height) + 1, width: CGFloat(image.width),
+                    height: CGFloat(image.height))
+                context?.draw(image, in: place)
+            }
+            return pixel
+        }
+        return color(one) == color(other)
+    }
+
     /// The app opens on the topics: a card says how many of its sessions wait and which is the most urgent, the tabs
     /// how many in topics and in none. Those that ended are put away.
     func testCardsAndTabs() {
@@ -77,6 +98,13 @@ final class TopicsUITests: XCTestCase {
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 5))
         XCTAssertTrue(rows.firstMatch.isSelected, "The one it was opened from")
         keep(app, "2-tree")
+        let closed = button("Closed", in: app)
+        XCTAssertTrue(
+            sameColor(beside: closed, and: rows.firstMatch), "One page behind the cards and what is between them")
+        closed.tap()
+        XCTAssertTrue(rows.matching(NSPredicate(format: "label CONTAINS %@", "Closed")).firstMatch.exists)
+        keep(app, "2-tree-closed")
+        closed.tap()
         let draft = button("Draft plugin interface", in: app)
         XCTAssertTrue(draft.label.contains("lantern"), draft.label)
         draft.tap()

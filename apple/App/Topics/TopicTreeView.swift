@@ -21,16 +21,18 @@ struct TopicTreeView: View {
         let found = topic.map { TopicRules.tree(of: $0, in: sessions) } ?? (tree: [], closed: [])
         List {
             if let topic {
-                ForEach(rows(found.tree)) { row in
-                    TopicTreeRow(row: row, current: row.node.id == current) {
-                        routes.openSession(row.node.id, topic)
-                    } toggle: {
-                        fold(row.node.id)
-                    }
-                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                        if row.node.open {
-                            HomeSwipeAction.closeSession.button {
-                                Task { await coordinator.closeSession(row.node.id) }
+                Section {
+                    ForEach(rows(found.tree)) { row in
+                        TopicTreeRow(row: row, current: row.node.id == current) {
+                            routes.openSession(row.node.id, topic)
+                        } toggle: {
+                            fold(row.node.id)
+                        }
+                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                            if row.node.open {
+                                HomeSwipeAction.closeSession.button {
+                                    Task { await coordinator.closeSession(row.node.id) }
+                                }
                             }
                         }
                     }
@@ -38,7 +40,9 @@ struct TopicTreeView: View {
                 if !found.closed.isEmpty { closed(found.closed, in: topic) }
             }
         }
-        .listStyle(.plain)
+        .listStyle(.insetGrouped)
+        .listSectionSpacing(CoveTheme.Space.s1Half)
+        .contentMargins(.top, CoveTheme.Space.s1Half, for: .scrollContent)
         .environment(\.defaultMinListRowHeight, CoveTheme.Size.row)
         .navigationTitle(topic?.name ?? "")
         .navigationBarTitleDisplayMode(.inline)
@@ -60,7 +64,6 @@ struct TopicTreeView: View {
             // Dissolved, here or on another client.
             if gone { onDissolved() }
         }
-        .background(CoveTheme.Colors.win)
     }
 
     private func fold(_ id: ScopedSessionID) {
@@ -80,39 +83,44 @@ struct TopicTreeView: View {
         }
     }
 
+    /// Put away as the topics that ended are on the page before: a line between the cards, and theirs under it.
     @ViewBuilder private func closed(_ entries: [SessionListEntry], in topic: TopicEntry) -> some View {
-        Button {
-            showsClosed.toggle()
-        } label: {
-            HStack(spacing: CoveTheme.Space.s1) {
-                Text("Closed")
-                Text(verbatim: "\(entries.count)").foregroundStyle(CoveTheme.Colors.text3).monospacedDigit()
-                ListChevron(open: showsClosed)
+        Section {
+            Button {
+                showsClosed.toggle()
+            } label: {
+                HStack(spacing: CoveTheme.Space.s1) {
+                    Text("Closed")
+                    Text(verbatim: "\(entries.count)").foregroundStyle(CoveTheme.Colors.text3).monospacedDigit()
+                    ListChevron(open: showsClosed)
+                }
+                .font(CoveTheme.Typography.subheadline)
+                .foregroundStyle(CoveTheme.Colors.text2)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .font(CoveTheme.Typography.subheadline)
-            .foregroundStyle(CoveTheme.Colors.text2)
-            .frame(maxWidth: .infinity, minHeight: CoveTheme.Size.hit, alignment: .leading)
+            .accessibilityValue(showsClosed ? String(localized: "Expanded") : String(localized: "Collapsed"))
+            .listRowBackground(Color.clear)
         }
-        .listRowSeparator(.hidden)
-        .accessibilityValue(showsClosed ? String(localized: "Expanded") : String(localized: "Collapsed"))
         if showsClosed {
-            ForEach(entries) { entry in
-                TopicTreeRow(
-                    row: .init(
-                        node: TopicNode(entry: entry, open: false, main: false, kids: []), depth: 0, above: [],
-                        last: true, sent: 0, unfolded: true),
-                    current: entry.scopedID == current
-                ) {
-                    routes.openSession(entry.scopedID, topic)
-                } toggle: {
+            Section {
+                ForEach(entries) { entry in
+                    TopicTreeRow(
+                        row: .init(
+                            node: TopicNode(entry: entry, open: false, main: false, kids: []), depth: 0, above: [],
+                            last: true, sent: 0, unfolded: true),
+                        current: entry.scopedID == current
+                    ) {
+                        routes.openSession(entry.scopedID, topic)
+                    } toggle: {
+                    }
                 }
             }
         }
     }
 }
 
-/// A session of the tree: the agent's mark and the title with its state, and under it where it works. A closed one is
-/// faded and has one line.
+/// A session of the tree: the agent's mark, the main session's on a disc as on its topic's card; the title and under it
+/// where it works; the number that folds what it sent out, and its state. A closed one is faded and has one line.
 struct TopicTreeRow: View {
     struct Row: Identifiable {
         let node: TopicNode
@@ -134,12 +142,13 @@ struct TopicTreeRow: View {
     let toggle: () -> Void
 
     @ScaledMetric(relativeTo: .body) private var mark = CoveTheme.Size.mark
+    @ScaledMetric(relativeTo: .body) private var disc = CoveTheme.Size.send
 
     private var entry: SessionListEntry { row.node.entry }
-    private var step: CGFloat { mark + CoveTheme.Space.s1 }
-    private var place: String {
-        [entry.deviceName, entry.repoName, entry.branch].filter { !$0.isEmpty }.joined(separator: " · ")
-    }
+    /// How far each level steps in: past the line down from the mark above, and its bend.
+    private var step: CGFloat { mark / 2 + CoveTheme.Radius.item + CoveTheme.Space.s1 }
+    private var place: String { [entry.deviceName, branch].filter { !$0.isEmpty }.joined(separator: " · ") }
+    private var branch: String { [entry.repoName, entry.branch].filter { !$0.isEmpty }.joined(separator: " · ") }
 
     private var call: SessionDotState? {
         row.node.kids.flatMap(\.everyEntry).filter { $0.dotState == .waiting || $0.dotState == .error }
@@ -148,53 +157,43 @@ struct TopicTreeRow: View {
 
     var body: some View {
         // As in the session list, the number is a button of its own: the row's lies under the words.
-        HStack(alignment: .top, spacing: CoveTheme.Space.s1) {
+        HStack(spacing: CoveTheme.Space.s1) {
             AgentMarkView(
                 agentID: entry.agent, state: row.node.open ? entry.dotState : SessionDotState.none, size: mark
             )
+            .frame(width: disc, height: disc)
+            .background { if row.node.main { Circle().fill(CoveTheme.Colors.fill2) } }
             .allowsHitTesting(false)
             VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: CoveTheme.Space.s1) {
-                    SessionRowLabel(
-                        title: entry.displayTitle, color: titleColor, font: CoveTheme.Typography.body, fills: false
-                    )
-                    .allowsHitTesting(false)
-                    if row.sent > 0, !row.node.main {
-                        SentOutButton(
-                            sent: .init(
-                                count: row.sent, open: row.unfolded, call: row.unfolded ? nil : call, toggle: toggle)
-                        )
-                        // As high as its line: a taller one would push the second line away.
-                        .frame(maxHeight: mark)
-                    }
-                    Spacer(minLength: 0)
-                    if row.node.open { RowStatusMark(state: entry.dotState) }
-                }
+                SessionRowLabel(title: entry.displayTitle, color: titleColor, font: CoveTheme.Typography.body)
                 if row.node.open {
-                    Text(verbatim: place)
-                        .font(CoveTheme.Typography.footnote)
-                        .foregroundStyle(CoveTheme.Colors.text3)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                        .allowsHitTesting(false)
+                    // Short of room the device goes first: the branch says most.
+                    ViewThatFits(in: .horizontal) {
+                        Text(verbatim: place)
+                        Text(verbatim: branch).truncationMode(.middle)
+                    }
+                    .font(CoveTheme.Typography.footnote)
+                    .foregroundStyle(CoveTheme.Colors.text3)
+                    .lineLimit(1)
                 }
             }
-        }
-        .padding(.vertical, CoveTheme.Space.s1Half)
-        .padding(.leading, CGFloat(row.depth) * step)
-        .background { TreeLines(row: row, mark: mark, step: step, top: CoveTheme.Space.s1Half) }
-        .background {
-            Button(action: open) {
-                RoundedRectangle(cornerRadius: CoveTheme.Radius.row)
-                    .fill(current ? CoveTheme.Colors.sel : .clear)
-                    .padding(.horizontal, -CoveTheme.Space.s1)
-                    .contentShape(Rectangle())
+            .allowsHitTesting(false)
+            if row.sent > 0, !row.node.main {
+                SentOutButton(
+                    sent: .init(count: row.sent, open: row.unfolded, call: row.unfolded ? nil : call, toggle: toggle))
             }
-            .buttonStyle(.coveListRow)
+            if row.node.open { RowStatusMark(state: entry.dotState).allowsHitTesting(false) }
         }
-        .listRowInsets(EdgeInsets(top: 0, leading: CoveTheme.Space.s2, bottom: 0, trailing: CoveTheme.Space.s2))
+        .frame(minHeight: CoveTheme.Size.hit)
+        .padding(.vertical, row.node.open ? CoveTheme.Space.s1 : 0)
+        .padding(.leading, CGFloat(row.depth) * step)
+        .background { TreeLines(row: row, mark: mark, disc: disc, step: step) }
+        .padding(.horizontal, CoveTheme.Space.s2)
+        .background {
+            Button(action: open) { current ? CoveTheme.Colors.sel : Color.clear }.buttonStyle(.coveCell)
+        }
+        .listRowInsets(EdgeInsets())
         .listRowSeparator(.hidden)
-        .listRowBackground(CoveTheme.Colors.win)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: spoken))
         .accessibilityAddTraits(current ? [.isButton, .isSelected] : .isButton)
@@ -223,15 +222,15 @@ struct TopicTreeRow: View {
 private struct TreeLines: View {
     let row: TopicTreeRow.Row
     let mark: CGFloat
+    /// The width every mark stands in the middle of.
+    let disc: CGFloat
     let step: CGFloat
-    /// From the row's top to its mark's.
-    let top: CGFloat
 
     var body: some View {
         Canvas { context, size in
-            let middle = top + mark / 2
+            let middle = size.height / 2
             var path = Path()
-            func x(_ level: Int) -> CGFloat { CGFloat(level) * step + mark / 2 }
+            func x(_ level: Int) -> CGFloat { CGFloat(level) * step + disc / 2 }
             for (level, goesOn) in row.above.enumerated() where goesOn {
                 path.move(to: CGPoint(x: x(level), y: 0))
                 path.addLine(to: CGPoint(x: x(level), y: size.height))
@@ -250,10 +249,11 @@ private struct TreeLines: View {
                 }
             }
             if row.unfolded, !row.node.kids.isEmpty {
-                path.move(to: CGPoint(x: x(row.depth), y: top + mark + CoveTheme.Space.tight))
+                let below = row.node.main ? disc / 2 : mark / 2 + CoveTheme.Space.tight
+                path.move(to: CGPoint(x: x(row.depth), y: middle + below))
                 path.addLine(to: CGPoint(x: x(row.depth), y: size.height))
             }
-            context.stroke(path, with: .color(CoveTheme.Colors.hair), lineWidth: CoveTheme.Size.stroke)
+            context.stroke(path, with: .color(CoveTheme.Colors.lineStrong), lineWidth: CoveTheme.Size.stroke)
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
@@ -312,7 +312,8 @@ struct TopicTreeButton: View {
                         }, start: routes.start, make: routes.make),
                     onDissolved: { shows = false })
             }
-            .frame(minWidth: CoveTheme.Size.topicTree, minHeight: CoveTheme.Size.topicTree)
+            .frame(
+                minWidth: CoveTheme.Size.topicTree, minHeight: CoveTheme.Size.topicTree + 2 * CoveTheme.Size.row)
         }
     }
 }
