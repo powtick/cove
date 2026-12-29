@@ -39,6 +39,8 @@ export class Publisher {
   readonly #watchers: Watchers;
   /** What each session in a topic counted as when it was last pushed: a topic is pushed when its counts change. */
   readonly #counted = new Map<string, string>();
+  /** The domain update being read and sent; the next one waits for it. */
+  #domainSent: Promise<unknown> = Promise.resolve();
 
   constructor(
     deps: HandlerDeps,
@@ -143,8 +145,11 @@ export class Publisher {
     this.#watchers.publish({ topic: "plugin_events", key: event.plugin, upserts: [jsonObject(event)] });
   }
 
-  async domain(): Promise<void> {
-    this.#watchers.publish(await domainChange(this.#deps));
+  /** One after the other: what was read first never goes out last, as a check that is over would still say it runs. */
+  domain(): Promise<void> {
+    const sent = this.#domainSent.then(async () => this.#watchers.publish(await domainChange(this.#deps)));
+    this.#domainSent = sent.catch(() => undefined);
+    return sent;
   }
 
   /** A session's list entry, or a remove when it no longer is one. Setup terminals are never listed, so they are never pushed. */

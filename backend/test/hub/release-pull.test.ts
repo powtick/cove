@@ -10,6 +10,7 @@ import { ReleaseCatalog } from "../../src/hub/updates/catalog.js";
 import { ReleasePull } from "../../src/hub/updates/pull.js";
 import { type ReleaseHttp, releaseSource } from "../../src/hub/updates/source.js";
 import { ED25519_SIG_BYTES, generateEd25519KeyPair, SecretBox, sha256Hex, signEd25519 } from "../../src/platform/crypto.js";
+import type { SqlDatabase } from "../../src/platform/db.js";
 import type { HubListenOptions } from "../../src/platform/hub-server.js";
 import {
   HUB_IDLE_TIMEOUT_S,
@@ -415,10 +416,13 @@ test("Devices and domain/get do not check; update/check runs a check now and sub
     const started = await calls.call(who, "update/check", {});
     expect(started.outcome.ok).toBe(true);
     await f.pull.check();
+    // The check can be over a moment before its result is sent.
+    const told = () => messages.some((m) => JSON.stringify(m).includes('"check_error"'));
+    for (let round = 0; round < 200 && !told(); round++) await db.db.query("select 1");
     const checkError = { name: "release_check_failed", reason: "unauthorized" } as const;
     expect(f.pull.status).toEqual({ checking: false, check_error: checkError });
     expect(messages.some((m) => JSON.stringify(m).includes('"checking":true'))).toBe(true);
-    expect(messages.some((m) => JSON.stringify(m).includes('"check_error"'))).toBe(true);
+    expect(told()).toBe(true);
     expect(f.requests).toHaveLength(1);
     f.remote.status = 200;
     await f.pull.checkNow();
@@ -427,6 +431,41 @@ test("Devices and domain/get do not check; update/check runs a check now and sub
     expect(last).not.toContain("check_error");
     expect(last).toContain("available");
     expect(JSON.stringify(messages)).not.toContain(token);
+  } finally {
+    await app.close();
+  }
+});
+
+test("a domain update that was read first is not overtaken by a later one", async () => {
+  await using database = await openSchemaDatabase();
+  const { db } = database;
+  let slow = false;
+  const query: SqlDatabase["query"] = async (text, params) => {
+    if (slow && text.includes("state <> 'running'")) {
+      slow = false;
+      for (let round = 0; round < 50; round++) await db.query("select 1");
+    }
+    return db.query(text, params);
+  };
+  let version = 0;
+  const laggard: SqlDatabase = { query, script: (text) => db.script(text), transaction: (run) => db.transaction(run), connection: (run) => db.connection(run), close: () => db.close() };
+  const app = await startTestApp(laggard, { update: { availableUpdate: () => ({ version: `9.0.${++version}` }) } });
+  try {
+    const sent: string[] = [];
+    app.gateway.watchers.attach({
+      id: "phone",
+      push: (bytes) => {
+        const frame = new FrameDecoder().push(bytes).frames[0];
+        const found = frame && /"version":"(9\.0\.\d+)"/.exec(JSON.stringify(parsePacket(frame.payload)));
+        if (found?.[1]) sent.push(found[1]);
+      },
+    });
+    await app.gateway.watchers.watch("phone", [{ topic: "domain" }]);
+    sent.length = 0;
+    version = 0;
+    slow = true;
+    await Promise.all([app.gateway.publisher.domain(), app.gateway.publisher.domain()]);
+    expect(sent).toEqual(["9.0.1", "9.0.2"]);
   } finally {
     await app.close();
   }
