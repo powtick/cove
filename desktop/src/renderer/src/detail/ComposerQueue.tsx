@@ -31,10 +31,12 @@ export function HubQueueList({
 }) {
   const t = useT();
   if (items.length === 0) return null;
+  const last = items.findLast((item) => "raw" in item && item.raw.native);
   return (
     <ul className="m-0 flex flex-col border-b border-hair px-2 py-1">
       {items.map((q, index) => {
-        const canSendNow = "raw" in q && (steerable || canQueueEdit);
+        const editable = "raw" in q && (!q.raw.native || q === last);
+        const canSendNow = editable && (steerable || canQueueEdit);
         const retry = index === 0 ? resume : undefined;
         return (
           <li key={q.id} data-pending-input={q.id} className="flex h-row items-center gap-1 text-base text-text2">
@@ -55,7 +57,7 @@ export function HubQueueList({
                 {t(retry ? "detail.send" : working ? "detail.steer" : "detail.sendNow")}
               </button>
             )}
-            {("local" in q ? !q.local.accepted && !q.local.inFlight : canCancel) && (
+            {("local" in q ? !q.local.accepted && !q.local.inFlight : editable && canCancel) && (
               <button
                 type="button"
                 aria-label={t("detail.withdraw")}
@@ -74,6 +76,7 @@ export function HubQueueList({
 }
 
 export function PreviewQueueList({
+  native,
   items,
   steerable,
   onSteer,
@@ -81,6 +84,7 @@ export function PreviewQueueList({
   resume,
 }: {
   resume: ((item: Queued) => void) | undefined;
+  native: boolean;
   items: readonly Queued[];
   steerable: boolean;
   onSteer: (q: Queued) => void;
@@ -100,7 +104,7 @@ export function PreviewQueueList({
               {q.files.length}
             </span>
           )}
-          {(steerable || (resume && i === 0)) && (
+          {((steerable && i === items.length - 1) || (resume && i === 0)) && (
             <button
               type="button"
               onClick={() => (resume ?? onSteer)(q)}
@@ -109,15 +113,17 @@ export function PreviewQueueList({
               {t(resume ? "detail.send" : "detail.steer")}
             </button>
           )}
-          <button
-            type="button"
-            aria-label={t("detail.withdraw")}
-            title={t("detail.withdraw")}
-            onClick={() => onWithdraw(q)}
-            className="flex rounded-item text-text3 outline-none hover:text-text focus-visible:inset-ring focus-visible:inset-ring-ring"
-          >
-            <Icon icon={X} className="size-icon-sm" />
-          </button>
+          {(!native || i === items.length - 1) && (
+            <button
+              type="button"
+              aria-label={t("detail.withdraw")}
+              title={t("detail.withdraw")}
+              onClick={() => onWithdraw(q)}
+              className="flex rounded-item text-text3 outline-none hover:text-text focus-visible:inset-ring focus-visible:inset-ring-ring"
+            >
+              <Icon icon={X} className="size-icon-sm" />
+            </button>
+          )}
         </li>
       ))}
     </ul>

@@ -531,7 +531,7 @@
   },
   "cursor": {
     "epoch": 1,
-    "seq": 46
+    "seq": 47
   },
   "turns": [
     {
@@ -553,7 +553,7 @@
     },
     {
       "id": "t2",
-      "pos": 35,
+      "pos": 36,
       "initiator": {
         "kind": "system"
       },
@@ -594,7 +594,7 @@
       },
       "source": {
         "decoder": "agy/terminal",
-        "decoder_version": "1.1.7",
+        "decoder_version": "1.1.8",
         "channel": "transcript",
         "records": [
           10
@@ -646,20 +646,20 @@
       },
       "source": {
         "decoder": "agy/terminal",
-        "decoder_version": "1.1.7",
+        "decoder_version": "1.1.8",
         "channel": "transcript",
         "records": [
           15,
           14,
-          18,
-          27
+          19,
+          28
         ]
       }
     },
     {
       "id": "step-8481772c-efcf-4315-ad97-43515453d03b-3",
       "turn": "t1",
-      "pos": 24,
+      "pos": 25,
       "rev": 1,
       "actor": {
         "kind": "user"
@@ -676,17 +676,17 @@
       },
       "source": {
         "decoder": "agy/terminal",
-        "decoder_version": "1.1.7",
+        "decoder_version": "1.1.8",
         "channel": "transcript",
         "records": [
-          21
+          22
         ]
       }
     },
     {
       "id": "step-8481772c-efcf-4315-ad97-43515453d03b-4",
       "turn": "t1",
-      "pos": 28,
+      "pos": 29,
       "rev": 1,
       "actor": {
         "kind": "agent"
@@ -700,17 +700,17 @@
       },
       "source": {
         "decoder": "agy/terminal",
-        "decoder_version": "1.1.7",
+        "decoder_version": "1.1.8",
         "channel": "transcript",
         "records": [
-          23
+          24
         ]
       }
     },
     {
       "id": "step-8481772c-efcf-4315-ad97-43515453d03b-5",
       "turn": "t2",
-      "pos": 38,
+      "pos": 39,
       "rev": 1,
       "actor": {
         "kind": "system"
@@ -726,17 +726,17 @@
       },
       "source": {
         "decoder": "agy/terminal",
-        "decoder_version": "1.1.7",
+        "decoder_version": "1.1.8",
         "channel": "transcript",
         "records": [
-          29
+          30
         ]
       }
     },
     {
       "id": "step-8481772c-efcf-4315-ad97-43515453d03b-6",
       "turn": "t2",
-      "pos": 40,
+      "pos": 41,
       "rev": 1,
       "actor": {
         "kind": "agent"
@@ -750,10 +750,10 @@
       },
       "source": {
         "decoder": "agy/terminal",
-        "decoder_version": "1.1.7",
+        "decoder_version": "1.1.8",
         "channel": "transcript",
         "records": [
-          31
+          32
         ]
       }
     }

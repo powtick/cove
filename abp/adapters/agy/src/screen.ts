@@ -21,6 +21,7 @@ import {
   numberedRow,
   numberedRows,
   optionId,
+  queueShortcut,
   rowKeys,
   type ScreenObservation,
   type ScreenParser,
@@ -235,9 +236,17 @@ function findInput(texts: readonly string[], cols: number): { box: NonNullable<S
     if (bottom - top < 2 || !/^>(\s|$)/.test(first)) continue;
     const rest = texts.slice(top + 2, bottom).map((t) => t.replace(/^ {2}/, ""));
     let text = [first.replace(/^>\s?/, ""), ...rest].join("\n").replace(/\s+$/u, "");
+    const clipped = /^↑ \d+ more lines?\s*\n/.test(text);
+    if (clipped) text = text.slice(text.indexOf("\n") + 1);
     if (PLACEHOLDER.test(text)) text = "";
     const last = rules.at(-1)!;
-    return { box: { ready: true, empty: text.trim() === "", ...(text.trim() === "" ? {} : { text: text.replace(/^\s+/, "") }) }, ...(last + 1 < texts.length ? { status: last + 1 } : {}) };
+    const media =
+      texts.slice(Math.max(0, top - 2), top).some((line) => /📎 \d+ media(?:\(s\))? attached/i.test(line)) ||
+      (/ctrl\+o to collapse/i.test(texts[top - 1] ?? "") && texts.slice(0, top).some((line) => /📎 \d+ Media\(s\) attached/.test(line)));
+    return {
+      box: { ready: true, ...(clipped && { clipped: true as const }), empty: !media && text.trim() === "", ...(text.trim() === "" ? {} : { text: text.replace(/^\s+/, "") }) },
+      ...(last + 1 < texts.length ? { status: last + 1 } : {}),
+    };
   }
   return undefined;
 }
@@ -295,7 +304,8 @@ export function parseScreen(screen: ScreenSnapshot): ScreenState {
     return { input: { ready: false }, ...(observed ? { observed } : {}), ...(busy ? { busy } : {}) };
   }
   const observed = observe(texts, input.status);
-  return { input: view ? { ...input.box, ready: false } : input.box, ...(observed ? { observed } : {}), busy };
+  const queue = nativeQueue(texts);
+  return { ...(queue ? { queue } : {}), input: view ? { ...input.box, ready: false } : input.box, ...(observed ? { observed } : {}), busy };
 }
 
 /** agy's screen rules. */
@@ -349,3 +359,18 @@ export function forkedFrom(screen: ScreenSnapshot | undefined): string | undefin
 
 /** Whether the screen says the turn was interrupted. */
 export const interrupted = (screen: ScreenSnapshot | undefined): boolean => (screen?.lines ?? []).some((t) => /Interrupted · What should/.test(t));
+
+function nativeQueue(lines: readonly string[]): ScreenState["queue"] {
+  const end = lastIndex(lines, (l) => /\(\S+ to send immediately\)\s*$|^\s*⎿\s+Sending to agent\.\.\./i.test(l));
+  if (end < 0) return;
+  const hint = / \((\S+) to send immediately\)\s*$/i.exec(lines[end]!);
+  const rows: string[] = [];
+  for (let i = hint ? end : end - 1; i >= 0 && /^▸ /.test(lines[i]!); i--)
+    rows.unshift(
+      lines[i]!.slice(2)
+        .replace(/ \(\S+ to send immediately\)\s*$/i, "")
+        .trimEnd()
+        .replace(/\.\.\.$/, "…"),
+    );
+  if (rows.length) return hint ? { rows, edit: "up", promote: [queueShortcut(hint[1]!, "alt+m")] } : { rows: [], steering: rows };
+}

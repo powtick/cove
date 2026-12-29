@@ -1,5 +1,6 @@
 // Pending inputs and optimistic local messages, reconciled with the actual turns in the subscription.
 import { inputFinal, inputText, knownItemBody, type PendingInput, type SessionSnapshot, type SessionStatus } from "@agent-bridge/protocol";
+import { letterText } from "@cove/backend/ops";
 import type { Turn } from "../conversation";
 import { awaitingPrompt } from "./launch";
 import { outgoingTranscript } from "./outbox";
@@ -8,7 +9,7 @@ import type { QueuedItem, TimelineContext } from "./timeline";
 function queuedItemOf(p: PendingInput): QueuedItem {
   return {
     id: p.id,
-    text: inputText(p.parts),
+    text: letterText(inputText(p.parts), p.ext),
     fileCount: p.parts.filter((part) => part.type === "image" || part.type === "attachment").length,
     raw: p,
   };
@@ -52,7 +53,7 @@ function sendingTurnOf(input: PendingInput, ctx: TimelineContext, pause: Session
   return {
     key: `input:${input.id}`,
     from: { kind: "you", device: "", at: input.created_at },
-    text: inputText(input.parts),
+    text: letterText(inputText(input.parts), input.ext),
     ...(attachments.length > 0 ? { attachments } : {}),
     ...(input.state === "unknown" || input.state === "failed" ? { unsent: inputFailure(input, ctx, pause) } : { sending: true }),
   };

@@ -43,7 +43,7 @@ export const INPUT_STATES = ["queued", "sending", "delivered", "failed", "unknow
 export type InputState = OpenEnum<(typeof INPUT_STATES)[number]>;
 export const InputStateSchema = openEnum(
   INPUT_STATES,
-  "`queued` (held by the bridge until the agent is free), `sending` (being typed, or typed and waiting for the agent's record), `delivered` (the agent recorded it; final), `failed` (before anything reached the terminal; kept pending when retryable), `unknown` (typed but never confirmed; never sent again automatically), `cancelled` (withdrawn from the queue, or no longer tracked; final).",
+  "`queued` (waiting in the agent or held by the bridge), `sending` (being typed, or typed and waiting for the agent's record), `delivered` (the agent recorded it; final), `failed` (before anything reached the terminal; kept pending when retryable), `unknown` (typed but never confirmed; never sent again automatically), `cancelled` (withdrawn from the queue, or no longer tracked; final).",
   "unknown",
 );
 
@@ -63,12 +63,14 @@ export const PendingInputSchema = z
     parts: z.array(InputPartSchema).describe("What is typed. A slash command is the text `/name args`."),
     state: InputStateSchema,
     retryable: z.boolean().optional().describe("This failed prompt can be put back at the head of the queue with input/resume. Nothing reached the terminal."),
-    position: CounterSchema.optional().describe("Place in the bridge's queue, from 1; only while `queued`."),
+    position: CounterSchema.optional().describe("Place in the combined queue, from 1; only while `queued`."),
+    native: z.boolean().optional().describe("The agent owns this input. Never type it again while the process lives."),
+    returned: z.boolean().optional().describe("An interrupt returned this cancelled input to the composer."),
     item: z.string().optional().describe("The user message it became, once delivered."),
     error: z.object({ name: z.string(), message: z.string() }).optional().describe("For `failed` and `unknown`: why."),
     created_at: TimestampSchema,
     updated_at: TimestampSchema,
-    ext: ExtSchema.optional().describe("Extension data of the request that sent it, verbatim; `input/update` keeps it."),
+    ext: ExtSchema.optional().describe("Extension data of the request that sent it, verbatim."),
   })
   .describe("An input the bridge accepted, until it is over. Only the bridge changes it.");
 export type PendingInput = z.infer<typeof PendingInputSchema>;
@@ -78,6 +80,7 @@ export const InputReceiptSchema = z
     input_id: z.string(),
     state: InputStateSchema.describe("`queued` or `sending` when newly accepted; for a repeated `input_id`, the current state."),
     item: z.string().optional().describe("The user message, once delivered."),
+    now_refused: z.object({ name: z.string(), message: z.string() }).optional().describe("The input was queued because immediate steering was unavailable."),
     replayed: z.boolean().describe("True when the same `input_id` was sent before; this is the existing receipt and nothing was typed."),
     ext: ExtSchema.optional().describe("Extension data of the input, verbatim."),
   })

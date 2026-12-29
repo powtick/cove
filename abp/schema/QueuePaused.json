@@ -9,12 +9,10 @@
     },
     "reason": {
       "type": "string",
-      "description": "`interrupted`, `send_failed`, `delivery_unknown`, `restarted` (the bridge restarted), `exited` (the process ended). Open enum: unknown values must be accepted and kept. Values starting with `_` are reserved for extensions.",
+      "description": "`send_failed`, `delivery_unknown`, `exited` (the process ended). Open enum: unknown values must be accepted and kept. Values starting with `_` are reserved for extensions.",
       "examples": [
-        "interrupted",
         "send_failed",
         "delivery_unknown",
-        "restarted",
         "exited"
       ]
     }

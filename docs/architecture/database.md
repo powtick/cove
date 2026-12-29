@@ -8,6 +8,7 @@ What data is stored is in [storage.md](storage.md), each table's columns and the
 
 - **Two kinds of tables**:
   - **ABP hosted tables**: store sessions, raw records, events, etc.; the structure is fixed by ABP's `Store` interface and must pass `@agent-bridge/conformance`'s store suite. Table names carry the `abp_` prefix, are read and written only through the `Store` interface, and never join a transaction with business tables.
+    - Letter status reads events newest first. The query checks for the JSON-encoded input ID in each envelope before parsing candidate events and comparing the exact input ID.
     - Payload columns (raw records, events, projections, summaries) use `text`, not `jsonb`: the store suite requires an exact round trip, while `jsonb` reorders keys and rewrites numbers; `last_activity_at` is also stored as `text`, because ABP's pagination token carries this string and compares it as is.
     - Ordering at the same position uses a `bigserial` `seq_id` (replacing SQLite's `rowid`), which is not changed when a row is updated.
   - **Cove business tables**: devices and roles, credentials, pairing codes, push, letters, operation audit, scheduled tasks, domain settings, to-dos.

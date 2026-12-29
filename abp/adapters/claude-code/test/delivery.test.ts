@@ -4,10 +4,12 @@ import { join } from "node:path";
 
 import { recordObject } from "@agent-bridge/adapter";
 import { loadFixture, replayBridge, replaySettingsOf, scriptKit, World } from "@agent-bridge/conformance";
+import { knownEvent } from "@agent-bridge/protocol";
 import type { ScreenSnapshot } from "@agent-bridge/term";
 
 import { nodeFs, ROOT } from "../../../tools/fixtures/node-fs.js";
 import { claudeCode } from "../src/index.js";
+import { composer, wrappedChinese } from "./recall.js";
 
 const ready: ScreenSnapshot = JSON.parse(readFileSync(join(import.meta.dir, "screens", "ready.json"), "utf8"));
 
@@ -48,13 +50,40 @@ async function workingSession(version: string) {
   return { world, client, session, path, hook };
 }
 
+// Claude Code 2.1.357 shows the queued rows and chord immediately above the composer.
+function queuedScreen(...rows: string[]): ScreenSnapshot {
+  const lines = [...ready.lines];
+  const top = lines.findIndex((line) => line.startsWith("─"));
+  lines.splice(top - rows.length - 1, rows.length + 1, ...rows.map((row) => "❯ " + row), "  ⎿  Queued · ctrl+x ctrl+s to send now");
+  return { ...ready, lines };
+}
+
+test("two native prompts wait across a long tool, cancel is fenced and promotion sends the chord once", async () => {
+  const { world, client, session } = await workingSession("2.1.353");
+  for (const id of ["A", "B"]) await client.call("session/prompt", { session, input_id: id, parts: [{ type: "text", text: id }] });
+  expect(world.typed(session)).toBe("A\r");
+  await world.screen(session, queuedScreen("A"));
+  expect(world.typed(session)).toBe("A\rB\r");
+  await world.screen(session, queuedScreen("A", "B"));
+  await world.advance(700_000);
+  expect(client.snapshot(session).inputs).toMatchObject([
+    { native: true, state: "queued", position: 1 },
+    { native: true, state: "queued", position: 2 },
+  ]);
+  expect(await client.fails("input/cancel", { session, input_id: "B" })).toBe("input_not_editable");
+  await client.call("input/send_now", { session, input_id: "B" });
+  expect(world.typed(session)).toBe("A\rB\r\x18\x13");
+  expect(client.snapshot(session).inputs.map((i) => i.state)).toEqual(["sending", "sending"]);
+});
+
 test("send_now delivers a framed steer three and a half minutes after enqueue without pausing the queue", async () => {
   const { world, client, session, path, hook } = await workingSession("2.1.353");
   const text = '<atrium from="phone">Include the final result.</atrium>';
   const input = { session, input_id: "note", parts: [{ type: "text" as const, text }] };
   expect(await client.call("session/prompt", input)).toMatchObject({ state: "queued" });
+  await world.screen(session, queuedScreen(text));
   await client.call("input/send_now", { session, input_id: input.input_id });
-  expect(world.typed(session)).toEndWith(`${text}\r`);
+  expect(world.typed(session)).toEndWith(`${text}\r\x18\x13`);
   const content = `<pasted_content id="6fde">\n${text}\n</pasted_content id="6fde">`;
   await world.hook(claudeCode.id, { ...hook, hook_event_name: "UserPromptSubmit", prompt_id: "turn", prompt: content }, session);
   await world.advance(2_000);
@@ -72,29 +101,24 @@ test("send_now delivers a framed steer three and a half minutes after enqueue wi
   expect(client.snapshot(session).session.queue_paused).toBeUndefined();
 });
 
-test.each(["observed", "missed"])("send_now delivers an image steer at a tool boundary and releases the queue with enqueue %s", async (enqueue) => {
+test.each(["observed", "missed"])("the native queue delivers an image at a tool boundary and releases the queue with enqueue %s", async (enqueue) => {
   const { world, client, session, path, hook } = await workingSession("2.1.346");
   const text = "这个 agent 的消息为什么一直在排队";
   const image = { type: "image" as const, ref: "screen.png", mime: "image/png" };
   const input = { session, input_id: "photo", parts: [{ type: "text" as const, text }, image] };
   expect(await client.call("session/prompt", input)).toMatchObject({ state: "queued" });
-  await client.call("input/send_now", { session, input_id: input.input_id });
   expect(world.typed(session)).toContain(`${world.stagingDir}/${image.ref}`);
   const content = `${text} [Image #4]`;
   await world.screen(session, { ...ready, lines: ready.lines.map((line) => (line.startsWith("❯") ? `❯ ${content}` : line)) });
   expect(world.typed(session)).toEndWith("\r");
   await world.screen(session, ready);
   if (enqueue === "observed") await world.append(path, { type: "queue-operation", operation: "enqueue", content });
+  else await world.screen(session, queuedScreen(content));
   await world.advance(210_000);
-  if (enqueue === "observed") {
-    expect(client.snapshot(session).inputs).toMatchObject([{ id: "photo", state: "sending" }]);
-    expect(client.snapshot(session).session.queue_paused).toBeUndefined();
-  } else {
-    expect(client.snapshot(session).inputs).toMatchObject([{ id: "photo", state: "unknown", error: { name: "timed_out" } }]);
-    expect(client.snapshot(session).session.queue_paused).toEqual({ reason: "delivery_unknown", input_id: "photo" });
-  }
+  expect(client.snapshot(session).inputs).toMatchObject([{ id: "photo", state: "queued", native: true }]);
+  expect(client.snapshot(session).session.queue_paused).toBeUndefined();
   await client.call("session/prompt", { session, input_id: "next", parts: [{ type: "text", text: "Continue" }] });
-  expect(world.typed(session)).not.toContain("Continue");
+  expect(world.typed(session)).toContain("Continue");
 
   const prompt = [
     { type: "text", text: content },
@@ -149,6 +173,7 @@ test("only send_now steers the follower past a retry awaiting its transcript, an
   expect(raw.some((r) => r.label === "steer")).toBe(true);
   await kit.play(world, session, raw.slice(0, transcript));
   expect(world.typed(session)).not.toContain("Add green.");
+  await world.screen(session, ready);
   await client.call("input/send_now", { session, input_id: "second" });
   expect(view().inputs.map((i) => i.state)).toEqual(["sending", "sending"]);
   const writes = (await world.store.readRaw(session)).filter((r) => r.channel === "input" && recordObject(r).text !== undefined);
@@ -170,4 +195,53 @@ test("only send_now steers the follower past a retry awaiting its transcript, an
     { input_id: "first", delivery: "prompt" },
     { input_id: "second", delivery: "queued" },
   ]);
+});
+
+test("a new steer promotes the entire visible group exactly once even during further redraws", async () => {
+  const { world, client, session } = await workingSession("2.1.353");
+  await client.call("session/prompt", { session, input_id: "first", parts: [{ type: "text", text: "A" }] });
+  await world.screen(session, queuedScreen("A"));
+  expect(await client.call("session/prompt", { session, input_id: "second", parts: [{ type: "text", text: "B" }], when_busy: "steer" })).toMatchObject({ state: "sending" });
+  expect(world.typed(session)).toBe("A\rB\r");
+  await world.screen(session, queuedScreen("A", "B"));
+  await world.screen(session, queuedScreen("A", "B"));
+  expect(world.typed(session)).toBe("A\rB\r\x18\x13");
+  expect(client.snapshot(session).inputs.map((i) => i.state)).toEqual(["sending", "sending"]);
+});
+
+test("a queued row without a promotion hint never sends an empty Enter", async () => {
+  const { world, session, client } = await workingSession("2.1.353");
+  await client.call("session/prompt", { session, input_id: "q", parts: [{ type: "text", text: "hold" }] });
+  const snapshot = queuedScreen("hold");
+  await world.screen(session, { ...snapshot, lines: snapshot.lines.map((l) => l.replace(" · ctrl+x ctrl+s to send now", "")) });
+  expect(await client.fails("input/send_now", { session, input_id: "q" })).toBe("input_not_editable");
+  expect(world.typed(session)).toBe("hold\r");
+});
+
+// 2.1.357, coord-zh at 41.36s. A reader can miss the full repaint and only see the residual first row.
+test.each(["partial", "stalled"])("a vanished queue row left in a %s draft is cancelled without being returned", async (mode) => {
+  const { world, client, session } = await workingSession("2.1.357");
+  const text = wrappedChinese.join("");
+  const prompt = { session, input_id: "zh1", parts: [{ type: "text" as const, text }] };
+  await client.call("session/prompt", prompt);
+  await world.screen(session, queuedScreen(text));
+  const request = client.send({ method: "input/cancel", params: { session, input_id: prompt.input_id } });
+  await world.settle();
+  expect(world.typed(session)).toEndWith("\x1b[A");
+  if (mode === "stalled") {
+    for (const n of [3, 2]) await world.screen(session, composer(wrappedChinese.slice(0, n)));
+  }
+  await world.screen(session, composer(wrappedChinese.slice(0, 1)));
+  if (mode === "stalled") await world.advance(2001);
+  const keys = mode === "stalled" ? "\x1b[A\x15\x15\x15" : "\x1b[A";
+  expect(world.typed(session)).toEndWith(keys);
+  expect(client.answers.get(request)).toMatchObject({ ok: false, error: { data: { name: "input_not_editable" } } });
+  const events = (await world.store.readEvents(session, client.snapshot(session).cursor.epoch)).map(({ event }) => knownEvent(event));
+  const latest = events.filter((e) => e?.type === "input_updated").at(-1)?.input;
+  expect(latest).toMatchObject({ id: "zh1", state: "cancelled" });
+  expect(latest?.returned).toBeUndefined();
+  expect(client.snapshot(session).inputs).toEqual([]);
+  expect(await client.call("session/prompt", prompt)).toMatchObject({ replayed: true, state: "cancelled" });
+  await client.call("session/prompt", { ...prompt, input_id: "zh2" });
+  expect(world.typed(session)).toEndWith(keys);
 });

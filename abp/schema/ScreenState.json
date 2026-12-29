@@ -92,6 +92,39 @@
       ],
       "description": "A dialog on screen waiting for an answer."
     },
+    "queue": {
+      "description": "Native queued rows, pending steers and shortcuts as shown by the terminal.",
+      "type": "object",
+      "properties": {
+        "rows": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "steering": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "edit": {
+          "type": "string"
+        },
+        "promote": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "submit": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "rows"
+      ]
+    },
     "input": {
       "type": "object",
       "properties": {
@@ -106,6 +139,19 @@
         "text": {
           "description": "What is typed.",
           "type": "string"
+        },
+        "clipped": {
+          "description": "Only a contiguous slice of the scrolled draft is visible.",
+          "type": "boolean",
+          "const": true
+        },
+        "fragments": {
+          "description": "Visible text on either side of each fold in the draft, in screen order, without the fold markers.",
+          "minItems": 2,
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         },
         "suggestion": {
           "description": "A next prompt the agent suggests, shown in the empty box but not typed (dim text that is not a placeholder).",

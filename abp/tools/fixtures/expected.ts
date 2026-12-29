@@ -7,21 +7,23 @@
  * decoder where they disagree, then write them again. `git diff` shows what
  * a decoder change did to every scenario.
  *
- *   bun tools/fixtures/expected.ts <agent> [--raw] [scenario…]
+ *   bun tools/fixtures/expected.ts <agent> [--raw] [--writes] [scenario…]
  *   Add --raw to regenerate the bridge journal for each selected scenario (all by default).
  */
 import { writeFileSync } from "node:fs";
 
 import { type AgentDefinition, compareAgentVersions, isAgentDefinition, parseAgentVersion } from "@agent-bridge/adapter";
-import { decodeFixture, loadFixture, replayBridge, replaySettingsOf } from "@agent-bridge/conformance";
+import { agentWrites, decodeFixture, loadFixture, replayBridge, replaySettingsOf } from "@agent-bridge/conformance";
 
 import { nodeFs, ROOT } from "./node-fs.js";
 
 const [agentId, ...args] = process.argv.slice(2);
 const raw = args.includes("--raw");
-const scenarios = args.filter((arg) => arg !== "--raw");
+const writes = args.includes("--writes");
+const scenarios = args.filter((arg) => arg !== "--raw" && arg !== "--writes");
+if (writes && !scenarios.length) throw new Error("select the scenarios whose native keys changed");
 if (agentId === undefined) {
-  console.error("usage: bun tools/fixtures/expected.ts <agent> [--raw] [scenario…]");
+  console.error("usage: bun tools/fixtures/expected.ts <agent> [--raw] [--writes] [scenario…]");
   process.exit(2);
 }
 const module = (await import(`${ROOT}/adapters/${agentId}/src/index.ts`)) as Record<string, unknown>;
@@ -53,6 +55,7 @@ for (const scenario of (nodeFs.list(`${ROOT}/fixtures/${agentId}/${version}`) ??
   writeFileSync(`${dir}/expected.items.jsonl`, jsonl(items));
   if (fixture.bridge) {
     const replay = replayBridge(agent, fixture.bridge, replaySettingsOf(fixture));
+    if (writes) writeFileSync(`${dir}/expected.writes.jsonl`, jsonl(agentWrites(replay.outputs)));
     if (raw) writeFileSync(`${dir}/raw.jsonl`, jsonl(replay.raw));
     writeFileSync(`${dir}/expected.state.json`, `${JSON.stringify(replay.state ?? null, null, 2)}\n`);
   }

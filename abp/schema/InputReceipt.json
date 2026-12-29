@@ -14,6 +14,22 @@
       "description": "The user message, once delivered.",
       "type": "string"
     },
+    "now_refused": {
+      "description": "The input was queued because immediate steering was unavailable.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "message"
+      ]
+    },
     "replayed": {
       "type": "boolean",
       "description": "True when the same `input_id` was sent before; this is the existing receipt and nothing was typed."

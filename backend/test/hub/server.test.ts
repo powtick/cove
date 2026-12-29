@@ -150,7 +150,7 @@ describe("WebSockets", () => {
   test("a node speaking only an older protocol is told to upgrade; one speaking only a newer one is turned away", async () => {
     const older = await dial("/node", nodeSecret(ids.linuxDevice));
     const outdated = older.next(ofType("node_outdated"));
-    older.conn.sendText(nodeHello({ min: NODE_PROTOCOL_MIN - 1, max: NODE_PROTOCOL_MIN - 1 }));
+    older.conn.sendText(nodeHello({ min: 3, max: 3 }));
     expect(await outdated).toEqual({ type: "node_outdated", min_version: HUB_VERSION });
     expect((await older.closed).reason).toBe("node_outdated");
 

@@ -102,7 +102,7 @@ function withSubmittedAttachments(item: Item, inputs: ReadonlyMap<string, Pendin
   const body = knownItemBody(item.body);
   if (body?.type !== "user_message" || body.input_id === undefined) return item;
   const input = inputs.get(body.input_id);
-  if (!input || (input.state !== "sending" && input.state !== "unknown" && input.state !== "delivered") || (input.item !== undefined && input.item !== item.id)) return item;
+  if (!input || (!input.native && input.state !== "sending" && input.state !== "unknown" && input.state !== "delivered") || (input.item !== undefined && input.item !== item.id)) return item;
   const attachments = input.parts.flatMap((part) => {
     if (part.type !== "image" && part.type !== "attachment") return [];
     const attachment: Attachment = { kind: part.type === "image" ? "image" : "file", ref: part.ref };

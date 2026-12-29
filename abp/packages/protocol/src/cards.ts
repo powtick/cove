@@ -83,6 +83,15 @@ export const ImportParamsSchema = z
   .describe("Parameters of `bridge.import@1`: agents whose history can be imported.");
 export type ImportParams = z.infer<typeof ImportParamsSchema>;
 
+export const QueueParamsSchema = z
+  .object({
+    recall: z.enum(["last", "all"]).optional().describe("Native queue edit and promotion scope. Absent for a bridge-only queue."),
+    joins: z.enum(["next_turn", "tool_boundary"]).optional().describe("When a queued prompt is read."),
+    interrupt: z.enum(["send", "return"]).optional().describe("Where native queued prompts go on interrupt."),
+  })
+  .describe("Parameters of `session.queue@1`.");
+export type QueueParams = z.infer<typeof QueueParamsSchema>;
+
 export const SteeringParamsSchema = z
   .object({
     joins: z.enum(["immediate", "tool_boundary"]).describe("When steering joins the turn: right away, or at the next tool call boundary (else it becomes the next turn)."),
@@ -147,6 +156,7 @@ export type ForkParams = z.infer<typeof ForkParamsSchema>;
 export const CAPABILITY_PARAMS = {
   "bridge.lifecycle@1": LifecycleParamsSchema,
   "bridge.import@1": ImportParamsSchema,
+  "session.queue@1": QueueParamsSchema,
   "session.steering@1": SteeringParamsSchema,
   "session.agent_message@1": AgentMessageParamsSchema,
   "session.background_stop@1": BackgroundStopParamsSchema,

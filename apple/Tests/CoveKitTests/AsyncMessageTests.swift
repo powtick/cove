@@ -261,6 +261,33 @@ struct AsyncMessageTests {
         #expect(SessionDetailModel.existingAsyncReceipt(error, id: inputID, target: "another-question") == nil)
     }
 
+    @Test @MainActor func nativeRowsAndRestoredDraftFollowTheQueueCard() async {
+        var snapshot = baseSnapshot()
+        snapshot.session.capabilities = Capabilities([
+            "session.prompt@1": [:], "session.queue_edit@1": [:], "session.steering@1": [:],
+            "session.queue@1": ["recall": .string("all"), "joins": .string("tool_boundary")],
+        ])
+        let first = PendingInput(
+            id: "one", rev: 1, kind: .prompt, parts: [.text("<cove from=\"peer\">one</cove>")],
+            state: .queued, position: 1, native: true, createdAt: Self.ts, updatedAt: Self.ts,
+            ext: ["_cove": .object(["from": .object(["kind": .string("agent"), "session": .string("peer")])])])
+        let second = PendingInput(
+            id: "two", rev: 1, kind: .prompt, parts: [.text("two"), .image(.init(ref: "ref", mime: "image/png"))],
+            state: .queued, position: 2, native: true, createdAt: Self.ts, updatedAt: Self.ts)
+        snapshot.inputs = [second, first]
+        let view = project(snapshot)
+        #expect(view.header.capabilities.recallAll)
+        #expect(view.header.capabilities.queueJoinsTurn)
+        #expect(view.queuedInputs.map(\.editable) == [false, true])
+        #expect(view.queuedInputs.map(\.canSteer) == [false, true])
+        #expect(view.queuedInputs.map(\.text) == ["one", "two"])
+        let model = await DetailHarness.connected(subscribe: false).detail
+        model.draftText = "draft"
+        model.restoreInputs([first, second])
+        #expect(model.draftText == "one\ntwo\ndraft")
+        #expect(model.attachments.first?.state == .uploaded(ref: "ref", partKind: .image))
+    }
+
     @Test func followersCanResumeAfterAFailedOrUnconfirmedSteerWithoutResendingIt() {
         var snapshot = baseSnapshot()
         snapshot.inputs = [

@@ -136,15 +136,16 @@ export const CLI_SUBCOMMANDS: readonly CommandGuide[] = [
   },
   {
     usage: 'cove send <session> "message" [--file path]... [--now] [--wait] [--request-id <id>]',
-    summary: "Deliver a message to a session or queue it if busy. Repeat --file to upload and attach local files in order. --now steers during a turn, --wait also waits for a result.",
-    output: "Receipt with the letter ID. Waiting adds the current turn's state and any text it produced.",
+    summary:
+      "Queue on the receiving agent when busy. --now steers immediately or sends normally when idle. --wait follows the turn that receives this letter. Repeat --file to attach local files in order.",
+    output: "Letter ID and state, queue_reason if queued, now_refused if steering was blocked. Waiting reports the receiving turn and its reply, cancellation or return.",
     errors: ["archived", "input_draft", "result_unknown"],
   },
   {
     usage: "cove send --cancel <letter>",
-    summary: "Withdraw a queued input before delivery using its printed letter ID.",
+    summary: "Withdraw this letter only if it can be recalled individually. A grouped queue or a newer letter can prevent this.",
     output: "Cancellation acknowledgement for that input.",
-    errors: ["not_found", "stale_request"],
+    errors: ["not_found", "input_not_editable"],
   },
   {
     usage: "cove wait <session>... [--any] [--timeout seconds]",
@@ -179,7 +180,7 @@ export const CLI_SUBCOMMANDS: readonly CommandGuide[] = [
   {
     usage: "cove interrupt <session>",
     summary: "Stop the current turn when the agent should yield. The session stays open.",
-    output: "Interrupt acknowledgement.",
+    output: "Interrupt acknowledgement and any messages returned by the agent.",
     errors: ["archived", "unsupported"],
   },
   {

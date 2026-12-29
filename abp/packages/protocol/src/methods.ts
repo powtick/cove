@@ -21,7 +21,7 @@ import {
   TerminalStateSchema,
   TurnResultSchema,
 } from "./event.js";
-import { FirstInputSchema, InputPartSchema, InputReceiptSchema } from "./input.js";
+import { FirstInputSchema, InputPartSchema, InputReceiptSchema, PendingInputSchema } from "./input.js";
 import { AnswerSchema, ResolutionSchema } from "./interaction.js";
 import { JsonObjectSchema, JsonValueSchema } from "./json.js";
 import { CounterSchema, openEnum, PositiveSchema, UInt16Schema } from "./schema.js";
@@ -372,7 +372,7 @@ const SPECS = {
       session,
       input_id,
       parts,
-      when_busy: z.enum(["queue", "reject"]).optional().describe("Default `queue` with `session.queue@1`, else `reject`."),
+      when_busy: z.enum(["queue", "reject", "steer"]).optional().describe("Default `queue` with `session.queue@1`, else `reject`."),
       expected_run,
       ext,
     }),
@@ -390,7 +390,7 @@ const SPECS = {
     category: "interrupt",
     capability: "session.interrupt@1",
     params: z.object({ session, turn: z.string().optional().describe("Only this turn."), idempotency_key, ext: ExtSchema.optional().describe("Kept on Turn.interrupt.") }),
-    result: empty,
+    result: z.object({ returned: z.array(PendingInputSchema).optional() }),
   },
   "session/agent_message": {
     description: "Sends text directly to one sub-agent (`session.agent_message@1`).",
@@ -423,8 +423,8 @@ const SPECS = {
     description: "Withdraws a queued input, or stops tracking an `unknown` one (`session.queue@1`).",
     category: "prompt",
     capability: "session.queue@1",
-    params: z.object({ session, input_id: z.string() }),
-    result: empty,
+    params: z.object({ session, input_id: z.string(), all: z.boolean().optional().describe("Allow the native edit key to withdraw the whole queue.") }),
+    result: z.object({ returned: z.array(PendingInputSchema).optional() }),
   },
   "input/resume": {
     description: "Resumes the paused queue, or retries the failed prompt named by `retry` (`session.queue@1`).",
@@ -434,20 +434,6 @@ const SPECS = {
       session,
       retry: z.object({ input_id, expected_rev: CounterSchema }).optional().describe("Retry the failed prompt holding this queue. If delivery is uncertain, resume without typing that prompt twice."),
     }),
-    result: empty,
-  },
-  "input/update": {
-    description: "Rewrites a queued input (`session.queue_edit@1`).",
-    category: "prompt",
-    capability: "session.queue_edit@1",
-    params: z.object({ session, input_id: z.string(), parts, expected_rev: CounterSchema }),
-    result: empty,
-  },
-  "input/move": {
-    description: "Moves a queued input (`session.queue_edit@1`).",
-    category: "prompt",
-    capability: "session.queue_edit@1",
-    params: z.object({ session, input_id: z.string(), before: z.string().optional().describe("Absent: to the end.") }),
     result: empty,
   },
   "input/send_now": {

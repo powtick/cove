@@ -46,6 +46,10 @@ export function follow(session: string, transport: Transport, ui: Ui) {
     received: (bytes: Uint8Array) => handle(engine.onBytes(bytes)),
     /** Call regularly with the current time. */
     tick: (nowMs: number) => handle(engine.tick(nowMs)),
+    /** Submit normally when idle, with a native gesture when busy. */
+    prompt(text: string, now = false): void {
+      handle(engine.command({ method: "session/prompt", params: { session, input_id: `prompt-${++inputs}`, parts: [{ type: "text", text }], ...(now ? { when_busy: "steer" as const } : {}) } }));
+    },
     /** Offer steering only when the session declares it. */
     steer(text: string): boolean {
       if (!("session.steering@1" in (engine.session(session)?.session.capabilities ?? {}))) return false;

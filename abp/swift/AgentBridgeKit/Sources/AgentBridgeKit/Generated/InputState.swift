@@ -3,7 +3,7 @@
 
 import Foundation
 
-/// `queued` (held by the bridge until the agent is free), `sending` (being typed, or typed and
+/// `queued` (waiting in the agent or held by the bridge), `sending` (being typed, or typed and
 /// waiting for the agent's record), `delivered` (the agent recorded it; final), `failed` (before
 /// anything reached the terminal; kept pending when retryable), `unknown` (typed but never
 /// confirmed; never sent again automatically), `cancelled` (withdrawn from the queue, or no longer

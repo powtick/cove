@@ -9,6 +9,7 @@ import type { SqlRunner } from "../../platform/db.js";
 import { TASK_ANSWER_LATE_MS, TASK_DEVICE_GRACE_MS, TASK_DEVICE_RETRY_MS, TASK_LAUNCH_LOST_MS, TASK_RUNS_KEPT, TASK_SESSION_GRACE_MS, TASK_SESSION_RETRY_MS } from "../../shared/constants.js";
 import { errorCodeForLog } from "../../shared/log.js";
 import { deleteJobByKey, insertJob, type JobRow } from "../db/repos/jobs.js";
+import { letterDelivery } from "../db/repos/letter.js";
 import { turnReplies } from "../db/repos/notifications.js";
 import { sessionFacts } from "../db/repos/sessions.js";
 import { readSettings } from "../db/repos/settings.js";
@@ -314,7 +315,10 @@ export class Schedules {
     const session = await sessionSummary(db, run.session_id);
     const created = (await runs.sessionMadeFor(db, id)) === run.session_id;
     const command = created && session?.agent.id === TERMINAL_AGENT;
-    const found = command ? undefined : await runTurn(db, run, created);
+    const receipt = !created && !run.turn_id ? await letterDelivery(db, run.session_id, id) : undefined;
+    const rejected = receipt && inputResult(receipt.input);
+    if (rejected) return this.#settle(run, rejected);
+    const found = command ? undefined : await runTurn(db, receipt?.turn ? { ...run, turn_id: receipt.turn.id } : run, created);
     // One that was there before can still read as ended until its resumption is recorded: the archive says it is over.
     const ended = created || (await sessionFacts(db, run.session_id))?.archived;
     const result = (found && turnResult(found.turn, found.superseded)) ?? (session && ended ? exitResult(session, command) : undefined);
@@ -337,7 +341,10 @@ export class Schedules {
     const result = inputResult(input);
     if (result) return this.#settle(run, result);
     const turn = input.item === undefined ? undefined : await turnOfItem(db, session, input.item);
-    if (turn !== undefined) await runs.noteTurn(db, run.id, turn);
+    if (turn !== undefined) {
+      await runs.noteTurn(db, run.id, turn);
+      await this.#observe(run.id);
+    }
   }
 
   /** The last message can be written after the turn ended. */

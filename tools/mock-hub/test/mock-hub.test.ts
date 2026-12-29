@@ -355,7 +355,7 @@ describe("mock hub core _cove ops and watches", () => {
     expect(archive.worktree?.branch).toBe("switched");
   });
 
-  test("terminal input and queue edits reach both devices and draining preserves the edited text", async () => {
+  test("terminal drafts hold inputs on both devices and draining skips the cancelled one", async () => {
     const hub = new MockHub({ now: () => NOW });
     const desk = await initClient(hub);
     const phone = await initClient(hub);
@@ -367,8 +367,6 @@ describe("mock hub core _cove ops and watches", () => {
     expect(phone.engine.status(session)?.input_draft).toBe(true);
     for (const id of ["a", "b", "c"])
       expect(await phone.request("session/prompt", { session, input_id: id, parts: [{ type: "text", text: id }] })).toMatchObject({ ok: true, value: { state: "queued" } });
-    await desk.request("input/move", { session, input_id: "b", before: "a" });
-    await phone.request("input/update", { session, input_id: "b", expected_rev: phone.engine.session(session)!.inputs.find((i) => i.id === "b")!.rev, parts: [{ type: "text", text: "edited" }] });
     await phone.request("input/cancel", { session, input_id: "c" });
     expect(
       desk.engine
@@ -376,13 +374,13 @@ describe("mock hub core _cove ops and watches", () => {
         ?.inputs.filter((i) => i.state === "queued")
         .sort((a, b) => a.position! - b.position!)
         .map((i) => i.id),
-    ).toEqual(["b", "a"]);
+    ).toEqual(["a", "b"]);
     desk.sendTerminal(ch, "\r");
     const messages = phone.engine
       .session(session)
       ?.items.filter((i) => i.body.type === "user_message")
       .map((i) => i.fallback);
-    expect(messages?.slice(-3)).toEqual(["desk draft", "edited", "a"]);
+    expect(messages?.slice(-3)).toEqual(["desk draft", "a", "b"]);
   });
 
   test("ABP session subscribe, echo prompt, permission card, item/content and terminal echo work", async () => {

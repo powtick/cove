@@ -6,7 +6,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { type Action, composeInputText, type InputContext, type Observation, type Step, type TextInputRequest } from "@agent-bridge/adapter";
+import { type Action, composeInputText, type InputContext, type Observation, queueTextMatches, recalledDraft, type Step, type TextInputRequest } from "@agent-bridge/adapter";
 import { World } from "@agent-bridge/conformance";
 import type { AttachmentParams, Interaction, Turn } from "@agent-bridge/protocol";
 import type { ScreenSnapshot, StatusReport } from "@agent-bridge/term";
@@ -717,7 +717,7 @@ describe("in the bridge", () => {
     await world.bridge.onLocalInput(session);
     await world.settle();
     const receipt = (await phone.call("session/prompt", { session, input_id: "in-1", parts: [{ type: "text", text: "from the phone" }] })) as { state: string };
-    expect(receipt.state).toBe("sending");
+    expect(receipt.state).toBe("queued");
     expect(world.typed(session)).not.toContain("from the phone");
     await world.advance(2_000);
     expect(world.typed(session)).toContain("from the phone");
@@ -798,4 +798,91 @@ test("two identical /ps rows allow the explicit bulk request only", () => {
   const steps = [list, frame("004-command"), frame("005-final")].map((s) => bulk.step(obs(s, { screen_changed: true })));
   expect(steps.flatMap(acts)).toEqual(["type:/stop", "keys:enter"]);
   expect(steps.at(-1)?.type).toBe("done");
+});
+
+test("native follow-ups and steers have separate rows and only the recalled text is submitted", () => {
+  const working = frame(
+    "• Messages to be submitted after next tool call (press esc to interrupt and send immediately)",
+    "  ↳ B",
+    "• Queued follow-up inputs",
+    "  ↳ A",
+    "    continued",
+    "  ↳ C",
+    "    ⇧← edit last queued message",
+    "›",
+    tierStatus(),
+    "  tab to queue message",
+  );
+  const state = parseScreen(working);
+  expect(state.queue).toEqual({ rows: ["A\ncontinued", "C"], steering: ["B"], edit: "shift+left", submit: "tab" });
+  const context = { ...ctx(), screen_state: state };
+  const request = { input_id: "1", text: "queued", parts: [{ type: "text" as const, text: "queued" }], queue: true };
+  expect(acts(input.prompt!(context, request).step(obs(working)))).toEqual(["paste:queued", "keys:tab"]);
+  expect(acts(input.steer!(context, request).step(obs(working)))).toEqual(["paste:queued", "keys:enter"]);
+  const promote = input.editQueue!(context, { action: "promote", texts: ["C"] });
+  expect(acts(promote.step(obs(working)))).toEqual(["keys:shift+left"]);
+  expect(acts(promote.step(obs(frame("› C", tierStatus()))))).toEqual(["keys:enter"]);
+  const race = input.editQueue!(context, { action: "cancel", texts: ["C"] });
+  race.step(obs(working));
+  expect(race.step(obs(frame("› unrelated", tierStatus()))).type).toBe("abort");
+});
+
+// Sanitized composer rows from the live 100-column Chinese queue recording.
+test("a wrapped Chinese preview still belongs to the submitted input", () => {
+  const lines = [
+    "• Queued follow-up inputs",
+    "  ↳ 先别急着合并，把刚才说的三处都改完以后再跑一遍完整的检查，然后把结果写进报告里，最后告诉我有没有",
+    "    失败的项目，如果有就把日志的最后几行贴出来，不用解释原因，也不用再做别的事情，只要回复收到两个字",
+    "    就可以了。",
+    "    ⇧← edit last queued message",
+    "",
+    "",
+    "› Ask Codex to do anything",
+    "",
+    "  GPT-6 Luna low · /path/to/repo · Run the shell command",
+    "  python3 -c 'import time; time.sleep(4…",
+    "  ← for agents · ? for shortcuts                                          ⚠ 4 warnings · f2 to view",
+  ];
+  const state = parseScreen({ lines, cols: 100, rows: lines.length, cursor: { row: lines.length - 2, col: 2 } });
+  expect(
+    queueTextMatches(
+      state.queue!.rows[0]!,
+      "先别急着合并，把刚才说的三处都改完以后再跑一遍完整的检查，然后把结果写进报告里，最后告诉我有没有失败的项目，如果有就把日志的最后几行贴出来，不用解释原因，也不用再做别的事情，只要回复收到两个字就可以了。",
+    ),
+  ).toBe(true);
+});
+
+test("a composer scrolled beyond the first line clears only its matching visible slice", () => {
+  const lines = [
+    "",
+    "› - MSG60 item 42: keep this exact text, it is number 42                                           ↑",
+    "  - MSG60 item 43: keep this exact text, it is number 43",
+    "  - MSG60 item 44: keep this exact text, it is number 44",
+    "  - MSG60 item 45: keep this exact text, it is number 45",
+    "  - MSG60 item 46: keep this exact text, it is number 46",
+    "  - MSG60 item 47: keep this exact text, it is number 47",
+    "  - MSG60 item 48: keep this exact text, it is number 48",
+    "  - MSG60 item 49: keep this exact text, it is number 49",
+    "  - MSG60 item 50: keep this exact text, it is number 50",
+    "  - MSG60 item 51: keep this exact text, it is number 51",
+    "  - MSG60 item 52: keep this exact text, it is number 52",
+    "  - MSG60 item 53: keep this exact text, it is number 53",
+    "  - MSG60 item 54: keep this exact text, it is number 54",
+    "  - MSG60 item 55: keep this exact text, it is number 55",
+    "  - MSG60 item 56: keep this exact text, it is number 56",
+    "  - MSG60 item 57: keep this exact text, it is number 57",
+    "  - MSG60 item 58: keep this exact text, it is number 58",
+    "  - MSG60 item 59: keep this exact text, it is number 59",
+    "",
+  ];
+  const snapshot = { lines, cols: 100, rows: lines.length, cursor: { row: lines.length - 2, col: 56 } };
+  const draft = obs(snapshot);
+  const full = "MSG60: remember nothing, just keep this text." + Array.from({ length: 59 }, (_, i) => `\n- MSG60 item ${i + 1}: keep this exact text, it is number ${i + 1}`).join("");
+  const edit = recalledDraft([full], {});
+  expect(edit.step(draft).type).toBe("do");
+  // A live 200-line stop briefly mixed two repaints, skipping a number mid-line.
+  const partial = { ...snapshot, lines: lines.map((line) => line.replace("is number 52", "is number 53")) };
+  expect(edit.step(obs(partial)).type).toBe("wait");
+  expect(edit.step({ ...draft, screen_state: { input: { ready: true, empty: true } }, screen_changed: true }).type).toBe("done");
+  expect(recalledDraft(["wrong"], {}).step(draft).type).toBe("abort");
 });

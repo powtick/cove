@@ -14,6 +14,7 @@ import {
   type DialogOption,
   fingerprint,
   optionId,
+  queueShortcut,
   type ScreenLine,
   type ScreenObservation,
   type ScreenParser,
@@ -295,6 +296,14 @@ function ruleRows(lines: readonly ScreenLine[]): number[] {
 
 /** The input box: the line after the last but one full-width rule, starting with `❯`. */
 function findInput(lines: readonly ScreenLine[], rules: readonly number[]): ScreenState["input"] {
+  if (rules.length === 1 && rules[0]! > 0 && lines.slice(0, rules[0]).every((l) => /^ {2}|^$/.test(l.text))) {
+    const text = lines
+      .slice(0, rules[0])
+      .map((l) => l.text.trimEnd())
+      .join("\n")
+      .trim();
+    if (text) return { ready: true, empty: false, text, clipped: true };
+  }
   if (rules.length < 2) return undefined;
   const top = rules.at(-2)!;
   const bottom = rules.at(-1)!;
@@ -305,7 +314,7 @@ function findInput(lines: readonly ScreenLine[], rules: readonly number[]): Scre
   const startCol = first.text.length - match[1]!.length;
   // Dim text in an empty box is a placeholder (`Try "…"`) or a suggested next prompt, not typed text.
   const dim = dimAt(first, startCol) || dimAt(first, startCol + 1);
-  const typedFirst = dim ? "" : match[1]!;
+  const typedFirst = dim || /Press up to edit queued messages/i.test(match[1]!) ? "" : match[1]!;
   const rest = lines.slice(top + 2, bottom).map((l) => (dimAt(l, 0) ? "" : l.text.replace(/^ {2}/, "")));
   const text = [typedFirst, ...rest].join("\n").replace(/\s+$/u, "");
   const shown = dim ? match[1]!.trim() : "";
@@ -350,7 +359,13 @@ export function parseScreen(screen: ScreenSnapshot): ScreenState {
   if (found) return { dialog: found.dialog, input: { ready: false }, ...(found.blocker ? { blocker: found.blocker } : {}) };
   const rules = ruleRows(lines);
   const input = findInput(lines, rules);
-  return { ...(input ? { input } : { input: { ready: false } }), ...observe(lines, rules) };
+  if (input?.text) {
+    // 2.1.357 folds the middle of a large recalled group, even within a word.
+    const fragments = input.text.replaceAll("\n", "").split(/\[\.\.\.Truncated text #\d+ \+\d+ lines?\.\.\.\]/);
+    if (fragments.length > 1) input.fragments = fragments;
+  }
+  const queue = input && !input.clipped && nativeQueue(screen.lines, rules.at(-2)!);
+  return { ...(input ? { input } : { input: { ready: false } }), ...(queue ? { queue } : {}), ...observe(lines, rules) };
 }
 
 /** Claude Code's screen rules. */
@@ -359,3 +374,24 @@ export const screen: ScreenSource = {
   rules: SCREEN_RULES,
   parser: (): ScreenParser => ({ parse: parseScreen }),
 };
+
+function nativeQueue(lines: readonly string[], top: number): ScreenState["queue"] {
+  let end = top - 1;
+  while (end >= 0 && !/^\s*⎿\s+Queued(?:\s*·|\s*$)/.test(lines[end]!)) end--;
+  if (end < 0 || (!lines.slice(top).some((line) => /Press up to edit queued messages/i.test(line)) && top - end > 4)) return;
+  const chord = /Queued\s*·\s*(.+?) to send now/i.exec(lines[end]!)?.[1];
+  const promote = chord?.split(/\s+/).map((key) => queueShortcut(key, ""));
+  const rows: string[] = [];
+  let continuation = "";
+  for (let i = end - 1; i >= 0; i--) {
+    const line = lines[i]!;
+    if (/^❯\s/.test(line)) {
+      rows.unshift(line.slice(2) + continuation);
+      continuation = "";
+    } else if (!line.trim() && rows.length && /^\s*… \+\d+ lines?\s*$/.test(lines[i - 1] ?? "")) continue;
+    else if (/^\s*… \+\d+ lines?\s*$/.test(line)) continuation = "…";
+    else if (/^ {2}(?!⎿)/.test(line)) continuation = `\n${line.slice(2)}${continuation}`;
+    else break;
+  }
+  if (rows.length) return { rows, edit: "up", ...(promote ? { promote: promote.every(Boolean) ? promote : ["ctrl+x", "ctrl+s"] } : {}) };
+}

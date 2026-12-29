@@ -21,7 +21,7 @@ export const OP_USAGE = {
   "session/mark_seen": "After the person views new events.",
   "session/task_output": "To inspect command output without the live terminal.",
   "session/monitor_events": "To inspect events received by one monitor.",
-  "session/read": "To collect another session's reply or inspect its screen.",
+  "session/read": "To read replies or the screen. With input_id, follow the receiving turn and delivery state of that letter.",
   "session/switch_service": "When the next prompt needs different model credentials.",
   "session/switch_history": "To match service switches and refusals to the prompts that triggered them.",
   "session/ops": "To see which peer agents acted on a session.",
@@ -124,14 +124,14 @@ export const OP_USAGE = {
 } as const satisfies Record<OpName, string>;
 
 const ABP_USAGE = {
-  "session/prompt": ["Deliver a message or submit new work to a session.", "archived", "input_draft"],
+  "session/prompt": ["Queue on the agent or steer with when_busy set to steer. A blocked steer reports now_refused.", "archived", "input_draft"],
   "input/send_now": ["Steer an already queued message into a running turn.", "input_draft", "unsupported"],
-  "input/cancel": ["Withdraw a queued message by its input ID.", "not_found", "stale_request"],
+  "input/cancel": ["Withdraw an individually recallable letter by its input ID.", "not_found", "input_not_editable"],
   "interaction/respond": ["Answer the currently pending occurrence on a card.", "stale_request", "already_resolved"],
   "session/set_meta": ["Set a title, clear a user title with null or patch extension data. The hub reserves archived and ext._cove.", "not_found", "forbidden"],
   "session/agent_message": ["Send text to one sub-agent by ID.", "unknown_subagent", "invalid_target"],
   "session/background_stop": ["Stop one task or all background shell commands.", "unknown_task", "task_not_stoppable"],
-  "session/interrupt": ["Ask the agent to stop its current turn.", "no_terminal", "unsupported"],
+  "session/interrupt": ["Stop the current turn and list any messages returned to the composer.", "no_terminal", "unsupported"],
   "session/close": ["Close or detach a session after collecting its results.", "not_found", "host_unreachable"],
 } as const satisfies Record<(typeof CLI_ABP_METHODS)[number], readonly [string, GuideError, GuideError]>;
 

@@ -504,7 +504,7 @@ export function sessionCapabilities(terminalOnly: boolean): Capabilities {
   return {
     "session.meta@1": {},
     "session.prompt@1": {},
-    "session.queue@1": {},
+    "session.queue@1": { recall: "all", joins: "next_turn", interrupt: "return" },
     "session.queue_edit@1": {},
     "session.steering@1": { joins: "immediate" },
     "session.interrupt@1": {},

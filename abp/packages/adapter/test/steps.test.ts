@@ -22,6 +22,7 @@ import {
   type Observation,
   optionId,
   pasteAndSubmit,
+  recalledDraft,
   rpcRequest,
   sendKeys,
   sentAsMessage,
@@ -236,6 +237,16 @@ describe("decoder helpers", () => {
     expect(ledger.userMessage("y")).toBeUndefined();
   });
 
+  test("a non-head action cannot take a message ahead of a native prompt", () => {
+    const ledger = new InputLedger();
+    ledger.note(input(1, { input_id: "first", text: "queued" }));
+    ledger.note(input(2, { input_id: "first", action: "native" }, "delivery"));
+    ledger.note(input(3, { input_id: "action", text: "label" }, "action"));
+    expect(ledger.userMessage("local")).toBeUndefined();
+    expect(ledger.userMessage("queued")?.input_id).toBe("first");
+    expect(ledger.userMessage("command")?.input_id).toBe("action");
+  });
+
   test("equal inputs and an answer are consumed in write order, once per message", () => {
     const ledger = new InputLedger();
     const first = { input_id: "one", text: "same", ext: { _sender: 1 } };
@@ -248,6 +259,21 @@ describe("decoder helpers", () => {
     expect(ledger.clientMessage("same")).toEqual({ answer: "feedback" });
     expect(ledger.userMessage("same")).toEqual({ input_id: "two", ext: { _sender: 2 } });
     expect(ledger.clientMessage("same")).toEqual({});
+  });
+
+  test("native prompts survive unrelated input, long turns and a steer overtaking them", () => {
+    const ledger = new InputLedger();
+    for (const [i, id] of ["a", "b", "c"].entries()) {
+      ledger.note(input(2 * i + 1, { input_id: id, text: id }));
+      ledger.note(input(2 * i + 2, { input_id: id, action: id === "c" ? "steering" : "native" }, "delivery"));
+    }
+    ledger.note(input(7, {}, "local_input"));
+    expect(ledger.userMessage("other")).toBeUndefined();
+    expect(ledger.userMessage("c")?.input_id).toBe("c");
+    expect(ledger.batch("a\nb")).toEqual(["a", "b"]);
+    expect(ledger.userMessage("a")?.input_id).toBe("a");
+    expect(ledger.userMessage("b")?.input_id).toBe("b");
+    expect(ledger.userMessage("c")).toBeUndefined();
   });
 
   test("a mismatch consumes just the head, a local keystroke clears every remaining candidate", () => {
@@ -400,4 +426,27 @@ describe("forwarding commands", () => {
     expect(forwardCommand({ agent: "acme", endpointFile: "/x", timeoutS: 5, decides: true })).toContain('"$u" 2>/dev/null');
     expect(() => forwardCommand({ agent: "acme", endpointFile: "/x'y", timeoutS: 5, decides: false })).toThrow(TypeError);
   });
+});
+
+test("a clipped queue preview is insufficient to clear or submit a different draft", () => {
+  for (const submit of [false, true]) {
+    const edit = recalledDraft(["a much longer original message"], { submit });
+    expect(edit.step({ ...base, screen_state: { input: { ready: true, empty: false, text: "a much…" } } })).toMatchObject({ type: "abort", abort: { reason: "input_not_editable" } });
+  }
+});
+
+test("the recall limit counts double-width cells at the observed terminal width", () => {
+  for (const [cols, rows] of [
+    [100, 3],
+    [50, 5],
+    [202, 1],
+  ] as const) {
+    const text = "文".repeat(101);
+    const edit = recalledDraft([text], {});
+    const screen = screenFromText(cols, 1, "文");
+    const input = { ready: true, empty: false, clipped: true as const, text: "文" };
+    const repaint = { ...base, screen, screen_state: { input }, screen_changed: true };
+    for (let i = 0; i < 2 * rows; i++) expect(edit.step(repaint).type).toBe("do");
+    expect(edit.step(repaint).type).toBe("wait");
+  }
 });

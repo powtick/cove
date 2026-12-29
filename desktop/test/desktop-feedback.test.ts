@@ -83,7 +83,7 @@ describe("desktop real-session feedback", () => {
     expect(timelineOf(paused, ctx).transcript.turns.map((t) => t.unsent?.canRetry)).toEqual([true, false]);
     const hidden = timelineOf(paused, { ...ctx, inputActions: { old: { rev: 8, dismissed: true } } });
     expect(hidden.transcript.turns.map((t) => t.key)).toEqual(["input:failed"]);
-    for (const reason of ["send_failed", "interrupted", "restarted", "exited"] as const) {
+    for (const reason of ["send_failed", "exited"] as const) {
       const mismatched = timelineOf({ ...snap, session: { ...base, queue_paused: { reason, input_id: "old" } } }, ctx);
       expect(mismatched.transcript.turns.map((t) => t.unsent?.canRetry)).toEqual([false, false]);
     }

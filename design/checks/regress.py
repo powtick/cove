@@ -24,6 +24,7 @@ import folder_links
 import pairing
 import plugins
 import projects
+import native_queue
 import navigation
 import agent_name
 import task_form
@@ -1207,24 +1208,6 @@ async def desktop(browser, base: str) -> None:
         "D20 form submits once: the number is a number, the token masked, the card leaves, leaving “Answered “Deploy preview environment””",
         len(answers) == 1 and answers[0]["choice"] == "accept" and values.get("keep") == 5 and values.get("token") == "••••" and await card.count() == 0 and "已填写「部署预览环境」" in conv,
         answers,
-    )
-
-    # D21 a queued message: while running and the agent can be steered, “Steer Now” appears, pressing it sends one steer, that row goes away and the words enter the conversation
-    await fresh()
-    await pg.evaluate(f"{st}.openSession('s08')")
-    await pg.locator(".bottom-area textarea").fill("顺便看看横向滚动")
-    await pg.locator(".bottom-area textarea").press("Enter")
-    row = pg.locator(".bottom-area li", has_text="顺便看看横向滚动")
-    shown = await row.get_by_role("button", name="现在插话").count()
-    if shown:
-        await row.get_by_role("button", name="现在插话").click()
-    await settled(pg)
-    steers = await log("steer")
-    conv = await pg.locator(".conversation-scroll").inner_text()
-    ok(
-        "D21 “Steer Now”: sends one steer, the queued row goes away, the words enter the conversation, the session still running",
-        shown == 1 and len(steers) == 1 and await pg.locator(".bottom-area li").count() == 0 and "顺便看看横向滚动" in conv and await pg.evaluate(f"{st}.snap.sessions.find(s => s.id === 's08').phase") == "running",
-        (shown, steers),
     )
 
     # D74 interrupt with ⌘. (flows key handling, §4): pressing inside the composer counts too, a running session sends one interrupt; pressing while interrupting or after it stops sends nothing
@@ -2509,19 +2492,6 @@ async def desktop(browser, base: str) -> None:
     second = [len(await log("send")), await pg.locator(".bottom-area li").count()]
     ok("D104 one resend waits for the turn to end, then the next one sends once", first == [1, 1, 0] and second == [2, 0], (first, second))
 
-    await fresh("interrupt=hold")
-    await pg.evaluate(f"{st}.openSession('s08')")
-    await pg.locator(".bottom-area textarea").fill("中断后再发")
-    await pg.locator(".bottom-area textarea").press("Enter")
-    await pg.get_by_role("button", name="中断", exact=True).click()
-    await pg.evaluate("window.coveDebug.settleInterrupt('s08','interrupted')")
-    await settled(pg)
-    resume = pg.locator(".bottom-area li").get_by_text("发送", exact=True)
-    paused = [len(await log("send")), await resume.count()]
-    if paused[1]:
-        await resume.click()
-    ok("D104 after an interrupt the queue head keeps “Send”, clicking it sends on", paused == [0, 1] and len(await log("send")) == 1, paused)
-
     await fresh()
     await pg.evaluate(f"{st}.openSession('s12')")
     await settled(pg)
@@ -3144,6 +3114,7 @@ def collect_cases(*groups):
 
 
 CASES = collect_cases(
+    native_queue.CASES,
     LOCAL_CASES,
     session_list.CASES,
     session_rows.CASES,

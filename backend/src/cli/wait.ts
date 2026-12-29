@@ -1,4 +1,4 @@
-// `cove wait` and `cove send/create --wait`: ask the hub's session list until the target turns end, then let the
+// `cove wait` and `cove create --wait`: ask the hub's session list until the target turns end, then let the
 // caller read the reply. Time and timers come from outside so a test drives it with a fake clock.
 import type { JsonValue } from "@agent-bridge/protocol";
 
@@ -12,16 +12,11 @@ export interface CliCaller {
   call(op: string, params: JsonValue, files?: readonly string[]): Promise<CliClientResult>;
 }
 
-/** What a session's summary looked like before a message was sent. */
-export type SessionBaseline = CoveSession["summary"];
-
 export interface WaitTarget {
   readonly session: string;
-  readonly baseline?: SessionBaseline;
+
   /** Wait until a turn exists (a new session's first input). */
   readonly needsTurn?: boolean;
-  /** Wait until the session changes after the baseline (a message just sent). */
-  readonly needsChange?: boolean;
 }
 
 export interface WaitItem {
@@ -65,7 +60,7 @@ interface Progress {
   /** The reference the caller gave, then the session id the hub resolved it to, so later polls keep addressing the same session. */
   ref: string;
   readonly target: WaitTarget;
-  changed: boolean;
+
   sawTurn: boolean;
 }
 
@@ -76,10 +71,25 @@ interface Evaluated {
 
 type ListFailure = Extract<CliClientResult, { readonly ok: false }>;
 
-/** Reads a session's pre-send summary; `undefined` when it is not listed (or the read failed). */
-export async function readBaseline(call: CliCaller, session: string): Promise<SessionBaseline | undefined> {
-  const found = await findSessions(call, [session]);
-  return found.ok ? found.value.get(session)?.session.summary : undefined;
+/** Wait for this input's own delivery record. An unrelated turn ending says nothing about it. */
+export async function waitForLetter(options: Pick<WaitOptions, "timeoutMs" | "call" | "now" | "scheduler">, session: string, id: string) {
+  const deadline = options.now() + options.timeoutMs;
+  for (;;) {
+    const result = await options.call.call("session/read", { session, input_id: id });
+    if (!result.ok) return result;
+    const parsed = OPS["session/read"].result.safeParse(result.result);
+    if (!parsed.success) return { ok: false as const, error: { name: "internal", message: "malformed letter status from the local node" } };
+    const delivery = parsed.data.delivery;
+    const settled =
+      delivery !== undefined && (["failed", "unknown", "cancelled"].includes(delivery.state) || (delivery.state === "delivered" && delivery.turn !== undefined && delivery.turn !== "running"));
+    const left = deadline - options.now();
+    const waitState = settled ? undefined : parsed.data.wait_state;
+    if (settled || waitState || left <= 0) {
+      const reply = parsed.data.turns[0]?.replies.join("\n");
+      return { ok: true as const, delivery, reply, wait_state: waitState, timedOut: !settled && !waitState };
+    }
+    await delay(Math.min(CLI_WAIT_POLL_INTERVAL_MS, left), options.scheduler);
+  }
 }
 
 export async function waitForSessions(options: WaitOptions): Promise<WaitOutcome> {
@@ -87,8 +97,7 @@ export async function waitForSessions(options: WaitOptions): Promise<WaitOutcome
   const deadline = started + options.timeoutMs;
   const interval = options.pollIntervalMs ?? CLI_WAIT_POLL_INTERVAL_MS;
   const grace = options.missingGraceMs ?? CLI_WAIT_MISSING_GRACE_MS;
-  // Each target kept next to what it showed since the baseline, so every poll compares the same two.
-  const progress: Progress[] = options.targets.map((target) => ({ ref: target.session, target, changed: false, sawTurn: false }));
+  const progress: Progress[] = options.targets.map((target) => ({ ref: target.session, target, sawTurn: false }));
 
   for (;;) {
     const found = await findSessions(
@@ -125,13 +134,11 @@ interface EvaluateInput {
 
 function evaluateTarget({ ref, target, item, progress, now, started, grace }: EvaluateInput): Evaluated {
   if (item === undefined) return { item: unknownItem(ref), missing: now - started >= grace };
-  markProgress(target, item.session, progress);
+
   const summary = item.session.summary;
   const turnEnded = settledState(item);
-  // `send --wait` waits for its own letter to leave the queue: an idle session with more held inputs than the
-  // baseline still has it queued. `waiting` counts as ended whatever is held (the person has a card to answer).
-  const queuedBehind = turnEnded === "idle" && target.baseline !== undefined && summary.pending_inputs > target.baseline.pending_inputs;
-  const ready = turnEnded !== undefined && !queuedBehind && (!target.needsTurn || progress.sawTurn) && (!target.needsChange || progress.changed);
+  if (item.archived || summary.archived_at !== undefined || summary.state.presence === "exited" || summary.last_turn !== undefined) progress.sawTurn = true;
+  const ready = turnEnded !== undefined && (!target.needsTurn || progress.sawTurn);
   return {
     item: {
       session: ref,
@@ -147,17 +154,6 @@ function evaluateTarget({ ref, target, item, progress, now, started, grace }: Ev
 
 function unknownItem(session: string): WaitItem {
   return { session, state: "unknown", pending_interactions: 0, pending_inputs: 0, settled: false };
-}
-
-/** Keeps what the session did since the baseline and whether a turn was ever seen. */
-function markProgress(target: WaitTarget, session: CoveSession, progress: Progress): void {
-  const summary = session.summary;
-  if (session.summary.archived_at !== undefined || summary.state.presence === "exited" || summary.last_turn !== undefined) progress.sawTurn = true;
-  if (target.baseline === undefined) {
-    progress.changed = progress.changed || summary.last_turn !== undefined || summary.pending_inputs > 0 || summary.state.activity === "working";
-  } else if (changedSince(target.baseline, session)) {
-    progress.changed = true;
-  }
 }
 
 function endedState(item: Found): string | undefined {
@@ -182,19 +178,6 @@ function activityState(item: Found): string {
   const summary = item.session.summary;
   if (summary.state.activity === "idle" || summary.state.activity === "waiting" || summary.state.activity === "working") return summary.state.activity;
   return summary.state.presence === "starting" ? "starting" : "unknown";
-}
-
-/** Whether the session did anything since the baseline: a new activity stamp, a working turn, another held input, or a different last turn. */
-function changedSince(baseline: SessionBaseline, session: CoveSession): boolean {
-  const summary = session.summary;
-  if (summary.last_activity_at > baseline.last_activity_at) return true;
-  if (summary.state.activity === "working") return true;
-  if (summary.pending_inputs > baseline.pending_inputs) return true;
-  const turn = summary.last_turn;
-  const before = baseline.last_turn;
-  if (turn === undefined) return false;
-  if (before === undefined) return true;
-  return turn.prompt !== before.prompt || turn.status !== before.status || turn.ended_at !== before.ended_at;
 }
 
 /** Ask the hub for the exact session, including archived sessions. A new session may not have a summary yet. */

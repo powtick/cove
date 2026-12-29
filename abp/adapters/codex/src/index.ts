@@ -92,11 +92,9 @@ export const codex = defineAgent({
     "session.todos@1": { requires: ["transcript"], when: [{ fact: "todo_tool", in: ["seen"] }] },
     // Typed into the agent.
     "session.prompt@1": { requires: ["terminal.write", "input:prompt"] },
-    // The bridge's queue: a turn's end is known from the record and the Stop hook.
-    "session.queue@1": { requires: ["terminal.write", "hook:Stop", "input:prompt"] },
+    "session.queue@1": { params: { recall: "last", joins: "next_turn", interrupt: "return" }, requires: ["terminal.write", "hook:Stop", "input:prompt"] },
     "session.queue_edit@1": { requires: ["terminal.write", "hook:Stop", "input:prompt"] },
-    // Enter while Codex works joins the running turn at once.
-    "session.steering@1": { requires: ["terminal.write", "hook:UserPromptSubmit", "input:steer"], params: { joins: "immediate" } },
+    "session.steering@1": { requires: ["terminal.write", "hook:UserPromptSubmit", "input:steer"], params: { joins: "tool_boundary" } },
     "session.interrupt@1": { requires: ["terminal.write", "input:interrupt"] },
     "session.commands@1": { requires: ["terminal.write", "input:command"] },
     "session.actions@1": { requires: ["terminal.write", "input:action"] },

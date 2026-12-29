@@ -94,7 +94,7 @@ import {
 import { STOPPING_TERMINALS } from "./screen.js";
 
 /** Version of the terminal decoder, stamped into item sources. */
-export const DECODER_VERSION = "1.1.11";
+export const DECODER_VERSION = "1.1.12";
 
 /** How long a plan menu that left the screen waits for what Codex does next (implement, or stay in plan mode). */
 export const PLAN_ANSWER_MS = 5_000;
@@ -606,7 +606,7 @@ class CodexDecoder implements Decoder {
           `clear-${record.seq}`,
           turn,
           { kind: "user" },
-          this.#userBody("/clear", matched ? "client" : "terminal", "prompt", matched?.input_id, []),
+          this.#userBody("/clear", matched && !matched.terminal ? "client" : "terminal", "prompt", matched?.input_id, []),
           "/clear",
           record,
           at,
@@ -980,7 +980,7 @@ class CodexDecoder implements Decoder {
               `command-${command.seq}`,
               turn,
               { kind: "user" },
-              this.#userBody(command.text, matched ? "client" : "terminal", "prompt", matched?.input_id, []),
+              this.#userBody(command.text, matched && !matched.terminal ? "client" : "terminal", "prompt", matched?.input_id, []),
               command.text,
               { ...record, seq: command.seq },
               command.at,
@@ -1147,7 +1147,7 @@ class CodexDecoder implements Decoder {
       `command-${record.seq}`,
       turn,
       { kind: "user" },
-      this.#userBody(text, matched ? "client" : "terminal", "prompt", matched?.input_id, []),
+      this.#userBody(text, matched && !matched.terminal ? "client" : "terminal", "prompt", matched?.input_id, []),
       text,
       record,
       at,
@@ -1561,7 +1561,7 @@ class CodexDecoder implements Decoder {
         id,
         turn,
         { kind: "user" },
-        this.#userBody(text, matched || delivered.answer ? "client" : "terminal", steer ? "steer" : "prompt", matched?.input_id, attachments),
+        this.#userBody(text, (matched && !matched.terminal) || delivered.answer ? "client" : "terminal", steer ? "steer" : "prompt", matched?.input_id, attachments),
         text,
         record,
         at,

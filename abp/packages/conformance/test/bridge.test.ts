@@ -537,7 +537,17 @@ describe("startup screens", () => {
     },
   });
 
-  test("a blocker fails the prompt with dialog_open and the retried prompt goes first once the screen clears", async () => {
+  test("a dialog appearing while a paste waits for the composer aborts before typing", () => {
+    const typing = pasteAndSubmit("hello", { readyTimeoutMs: 1000 });
+    const obs = { now_ms: 0, timed_out: false, cancelled: false };
+    expect(typing.step(obs).type).toBe("wait");
+    expect(typing.step({ ...obs, screen_state: { blocker: { kind: "trust", text: "Trust this folder?" }, input: { ready: false } } })).toMatchObject({
+      type: "abort",
+      abort: { reason: "dialog_open" },
+    });
+  });
+
+  test("a startup blocker holds prompts until the composer clears, then releases them in order", async () => {
     const world = new World({ adapters: [agent] });
     const id = "00000000-0000-7000-8000-000000000003";
     await world.open({ id, agent: "echo", agent_version: "1.0.0", native_id: "n-3", terminal: { writable: true, cols: 80, rows: 24, screen: true } });
@@ -552,14 +562,11 @@ describe("startup screens", () => {
         .flatMap((n) => (n.kind === "event" && n.event.type === "input_updated" ? [(n.event as { input: PendingInput }).input] : []))
         .filter((i) => i.id === inputId)
         .at(-1);
-    const failed = input("in-1")!;
-    expect(failed).toMatchObject({ state: "failed", retryable: true, error: { name: "dialog_open" } });
-    expect(world.typed(id)).toBe(typed);
-    await world.screen(id, screenFromText(80, 24, "> "));
+    expect(input("in-1")?.state).toBe("queued");
     await phone.call("session/prompt", { session: id, input_id: "in-2", parts: [{ type: "text", text: "hello again" }] });
     expect(input("in-2")?.state).toBe("queued");
     expect(world.typed(id)).toBe(typed);
-    await phone.call("input/resume", { session: id, retry: { input_id: failed.id, expected_rev: failed.rev } });
+    await world.screen(id, screenFromText(80, 24, "> "));
     expect(world.typed(id)).toContain("hello");
     expect(world.typed(id)).not.toContain("hello again");
     await world.hook("echo", { event: "UserPromptSubmit", session_id: "n-3", prompt: "hello" }, id);

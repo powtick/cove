@@ -1,5 +1,4 @@
 // Subsystem wiring builders for `NodeRuntime` (split from `runtime.ts` to keep each file focused).
-import { realpath } from "node:fs/promises";
 import { join } from "node:path";
 import type { AgentDefinition } from "@agent-bridge/adapter";
 import { type AgentFs, Bridge, BridgeEngine, ShippedStore } from "@agent-bridge/bridge";
@@ -349,13 +348,6 @@ export function buildSetupManager(deps: {
     catalog: deps.catalog,
     log: deps.log,
   });
-}
-
-/** Codex reports physical rollout paths, including when CODEX_HOME is reached through a symlink. */
-export async function adapterPathFacts(options: NodeRuntimeOptions): Promise<Record<string, string>> {
-  const configured = options.baseEnv === undefined ? undefined : envValue(options.baseEnv, "CODEX_HOME", options.platform ?? process.platform);
-  const dir = configured || join(options.homeDir, ".codex");
-  return { codex_home: await realpath(dir).catch(() => dir) };
 }
 
 export function buildBridge(deps: {

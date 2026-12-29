@@ -54,10 +54,12 @@ ABP's `resolution.by.route` records the handling route (client / terminal / agen
 
 | # | Event | On screen |
 |---|---|---|
-| 1 | s3 running, → `session/prompt` when_busy=queue, input_id=q1 | One row above the composer “clock icon · send A first · Steer Now · ×” |
-| 2a | Tap “Steer Now” → `input/send_now` q1 | ← `user_message` delivery=steer: that row disappears, the message enters the conversation |
-| 2b | Tap × → `input/cancel` q1 | That row disappears, “send A first” returns to the front of the composer |
-| 2c | Do nothing, the turn ends | ← `user_message` delivery=queued: that row disappears, the message enters the conversation |
+| 1 | s3 running, → two `session/prompt` requests with when_busy=queue, q1 and q2 | Two agent-owned rows, only q2 has “Steer Now” and × |
+| 2a | Tap “Steer Now” → `input/send_now` q2 | Last-only edit sends q2 and leaves q1. Group edit sends both. Each input matches its own user message. |
+| 2b | Tap × → `input/cancel` q2, with `all: true` for group recall | Confirmed row or rows return before the draft, attachments included. If already delivered, nothing is restored. |
+| 2c | Wait | A tool boundary or later turn consumes the queued inputs according to the queue card. |
+| 2d | Interrupt via E5 | An agent that sends on stop continues. A return restores the confirmed messages on the requesting client only. |
+| 2e | A card holds the next two inputs at the bridge | Each has its own ×, neither has “Steer Now”. Resolving the card lets the agent take both. |
 
 ## E7 Create, complete, mail, close
 

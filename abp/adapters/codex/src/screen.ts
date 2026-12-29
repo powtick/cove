@@ -19,6 +19,7 @@ import {
   numberedRow,
   numberedRows,
   optionId,
+  queueShortcut,
   rowKeys,
   type ScreenLine,
   type ScreenObservation,
@@ -232,7 +233,9 @@ const FOOTER = /\? for shortcuts|tab to queue message|esc again to edit previous
 function findInput(lines: readonly ScreenLine[]): { box: ScreenState["input"]; top: number; status?: number } | undefined {
   const status = lastIndex(lines, (l) => STATUS.test(l.text));
   const footer = lastIndex(lines, (l) => FOOTER.test(l.text));
-  const bottom = status >= 0 ? status : footer;
+  // A tall composer hides the footer. Codex keeps the prompt sign and a right-edge scroll arrow.
+  const scrolled = lastIndex(lines, (l) => /^›\s.*\s↑\s*$/.test(l.text));
+  const bottom = scrolled >= 0 && scrolled > Math.max(status, footer) ? lines.length : status >= 0 ? status : footer;
   if (bottom < 0) return undefined;
   const top = lastIndex(lines, (l, i) => i < bottom && /^›(\s|$)/.test(l.text));
   if (top < 0) return undefined;
@@ -240,11 +243,13 @@ function findInput(lines: readonly ScreenLine[]): { box: ScreenState["input"]; t
   // The placeholder is dim; typed text is not.
   const placeholder = styled(first, 2, "dim");
   const rest = lines.slice(top + 1, bottom).map((l) => l.text);
-  while (rest.length > 0 && rest.at(-1)!.trim() === "") rest.pop();
-  const text = placeholder ? "" : [first.text.replace(/^›\s?/, ""), ...rest.map((t) => t.replace(/^ {2}/, ""))].join("\n").replace(/\s+$/u, "");
+  while (rest.length > 0 && /^(?:─+)?$/.test(rest.at(-1)!.trim())) rest.pop();
+  const clipped = top === scrolled;
+  const body = (line: string) => (clipped ? line.replace(/\s+[↑↓]\s*$/, "") : line);
+  const text = placeholder ? "" : [body(first.text.replace(/^›\s?/, "")), ...rest.map((t) => body(t.replace(/^ {2}/, "")))].join("\n").replace(/\s+$/u, "");
   // The transcript view keeps the box on screen, but it takes no text.
   const browsing = lines.some((l) => /Browsing transcript/.test(l.text));
-  return { top, box: { ready: !browsing, empty: text === "", ...(text === "" ? {} : { text }) }, ...(status >= 0 ? { status } : {}) };
+  return { top, box: { ready: !browsing, ...(clipped && { clipped: true as const }), empty: text === "", ...(text === "" ? {} : { text }) }, ...(status >= 0 ? { status } : {}) };
 }
 
 /** What the status line shows: the model, the effort, plan mode; and what the screen says about the permissions chosen last. */
@@ -332,7 +337,8 @@ export function parseScreen(screen: ScreenSnapshot): ScreenState {
     ...(mode ? { mode } : {}),
     ...(plan === undefined ? {} : { settings: { collaboration: plan ? "plan" : "default" } }),
   };
-  return { input: input.box, ...(Object.keys(observed).length > 0 ? { observed } : {}), busy: seen.busy };
+  const queue = nativeQueue(screen.lines, input.top);
+  return { ...(queue ? { queue } : {}), input: input.box, ...(Object.keys(observed).length > 0 ? { observed } : {}), busy: seen.busy };
 }
 
 /** Codex's screen rules. */
@@ -407,3 +413,34 @@ export const rewound = (screen: ScreenSnapshot | undefined): boolean => (screen?
 
 /** Native acknowledgement of the bulk command. */
 export const STOPPING_TERMINALS = "Stopping all background terminals.";
+
+function nativeQueue(lines: readonly string[], top: number): ScreenState["queue"] {
+  const rows: string[] = [];
+  const steering: string[] = [];
+  const hint = lines
+    .slice(top + 1)
+    .map((l) => /^\s*(\S+) to queue message\b/i.exec(l)?.[1])
+    .find(Boolean);
+  let group: string[] | undefined;
+  let edit: string | undefined;
+  for (const line of lines.slice(0, top)) {
+    if (/^• Queued follow-up inputs\s*$/.test(line)) {
+      group = rows;
+      continue;
+    }
+    if (/^• Messages to be submitted after next tool call/.test(line)) {
+      group = steering;
+      continue;
+    }
+    if (!group) continue;
+    const key = /^\s+(\S+) edit last queued message\s*$/.exec(line)?.[1];
+    if (key) {
+      edit = queueShortcut(key, "shift+left");
+      group = undefined;
+    } else if (/^\s*↳ /.test(line)) group.push(line.replace(/^\s*↳ /, "").trimEnd());
+    else if (/^ {4}\S/.test(line) && group.length) group[group.length - 1] += "\n" + line.slice(4).trimEnd();
+    else if (line.trim()) group = undefined;
+  }
+  if (!rows.length && !steering.length && (!hint || hint === "tab")) return;
+  return { rows, ...(steering.length ? { steering } : {}), ...(edit ? { edit } : {}), ...(hint ? { submit: queueShortcut(hint, "tab") } : {}) };
+}

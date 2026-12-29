@@ -74,6 +74,7 @@ All operations are registered in one place, the single source of truth.
 - Error names are `snake_case` noun phrases, such as `result_unknown`. Format: `^[a-z][a-z0-9]*(_[a-z0-9]+)*$`.
 - Event names are `snake_case` past tense, such as `task_run_started`, same format as error names.
 - Names are unique in the table; Cove error names do not collide with ABP error names.
+- A letter lookup through `session/read` keeps input delivery separate from the recipient’s `wait_state`. The hub can answer with the latter alone while the input event is still in transit.
 - ABP's own methods and errors keep their original names and are imported from its public package (`@agent-bridge/protocol`), not copied.
 
 **All operations** are listed item by item in [api.md](api.md#3-operations) (sessions, projects and files, devices, domain, model services, scheduled tasks, notifications and presence), defined in `ops/`, and both places change in the same commit.
@@ -89,7 +90,7 @@ CI compares whether generated artifacts are up to date (`check:generated`, see [
 
 **Composite actions are done by the hub**: for example "open a session in a new worktree". The client calls once, the hub handles two steps and defines the result of intermediate failure: if the launch fails, reclaim the freshly created, clean checkout. If the user already has changes, keep the checkout and return `worktree_created_session_failed`.
 
-The simulated hub and the gateway use the same Cove and ABP error names and status codes. Editing a queued input after it has been delivered returns `input_not_editable`, and clients refresh using the input state in the subscription.
+The simulated hub and the gateway use the same Cove and ABP error names and status codes. Editing a queued input after it has been delivered returns `input_not_editable`, and clients refresh using the input state in the subscription. Native queue edits use the same prompt authorization as sending. Only an explicit `all: true` on `input/cancel` permits withdrawing other queued messages.
 
 - `fs/browse` has the target node list one page of visible directories, and the hub matches project ids for this page, the current directory and any drive roots from a Windows node by device and real path.
 - For `worktree/remove`, the hub returns `not_found` for an unknown device, a mismatched `--on`, an unregistered directory during name lookup or a missing worktree. A name in a registered plain directory returns `not_a_repo`. If multiple worktrees in the repository share a name, both `worktree rm` and `create --worktree` return `conflict { message }` asking for the worktree ID. The hub sends only the resolved ID and optional `force` to the node. An offline node or lost reply gives `host_unreachable`. The node checks again for `not_found`, then checks for `is_main_worktree`, `worktree_has_sessions` and, unless forced, `uncommitted_changes`. A failed Git removal returns `git_failed`.

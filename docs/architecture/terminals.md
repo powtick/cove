@@ -116,3 +116,5 @@ When a program writes a "question" into its output (DA1, cursor position, backgr
 ## 7. Adding other terminal managers later
 
 Check the interface against tmux to make sure it is not tailored to hc: start a terminal with `new-session -d -e …` plus the pane option `@cove_session`; list with `list-panes -a -F`; attach with control mode `tmux -C`, initial screen with `capture-pane -e`; end with `kill-pane`, exit event `pane-exited`; identify terminals by `TMUX_PANE`; tmux answers all queries and does not write the launch environment to disk, and programs are gone once the tmux server dies. Do it when needed ([roadmap](../roadmap.md#later)).
+
+At node startup each adapter may convert a local settings file into named input facts. Only the extracted preferences are passed to the bridge. Missing settings use the adapter defaults.

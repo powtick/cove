@@ -641,15 +641,16 @@
   },
   "cursor": {
     "epoch": 1,
-    "seq": 50
+    "seq": 55
   },
   "turns": [
     {
       "id": "01a28bd8-f2c9-7cf1-8e94-3a02ac342ee2",
-      "pos": 12,
+      "pos": 15,
       "initiator": {
         "kind": "user"
       },
+      "input": "terminal-6-0",
       "status": "completed",
       "started_at": "2026-12-19T01:09:40.688Z",
       "ended_at": "2026-12-19T01:09:48.067Z",
@@ -668,7 +669,7 @@
     {
       "id": "01a28bd8-f7db-7a32-a5f9-024bc64b9856",
       "turn": "01a28bd8-f2c9-7cf1-8e94-3a02ac342ee2",
-      "pos": 16,
+      "pos": 20,
       "rev": 1,
       "actor": {
         "kind": "user"
@@ -679,22 +680,23 @@
       "body": {
         "type": "user_message",
         "text": "Call the ask_details tool of the form MCP server once, then tell me exactly what it returned.",
+        "input_id": "terminal-6-0",
         "delivery": "prompt",
         "origin": "terminal"
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.11",
+        "decoder_version": "1.1.12",
         "channel": "transcript",
         "records": [
-          24
+          27
         ]
       }
     },
     {
       "id": "call_75972dc0ff3e4cd3b4855e90d17ce629",
       "turn": "01a28bd8-f2c9-7cf1-8e94-3a02ac342ee2",
-      "pos": 18,
+      "pos": 23,
       "rev": 7,
       "actor": {
         "kind": "agent"
@@ -725,22 +727,22 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.11",
+        "decoder_version": "1.1.12",
         "channel": "transcript",
         "records": [
-          28,
           31,
-          33,
+          34,
           36,
-          45,
-          46
+          39,
+          48,
+          49
         ]
       }
     },
     {
       "id": "call_3e0120f5b80a4c4891e96ee56dcde751",
       "turn": "01a28bd8-f2c9-7cf1-8e94-3a02ac342ee2",
-      "pos": 24,
+      "pos": 29,
       "rev": 2,
       "actor": {
         "kind": "agent"
@@ -770,18 +772,18 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.11",
+        "decoder_version": "1.1.12",
         "channel": "transcript",
         "records": [
-          34,
-          48
+          37,
+          51
         ]
       }
     },
     {
       "id": "i-perm-exec-61d0f216-c64a-4bde-bc5b-fa4972eaa822",
       "turn": "01a28bd8-f2c9-7cf1-8e94-3a02ac342ee2",
-      "pos": 29,
+      "pos": 34,
       "rev": 1,
       "actor": {
         "kind": "system"
@@ -795,17 +797,17 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.11",
+        "decoder_version": "1.1.12",
         "channel": "hook",
         "records": [
-          36
+          39
         ]
       }
     },
     {
       "id": "msg_032d4b05ea8323da016b25d95b5a5487d19d4ce783de22bc59",
       "turn": "01a28bd8-f2c9-7cf1-8e94-3a02ac342ee2",
-      "pos": 42,
+      "pos": 47,
       "rev": 1,
       "actor": {
         "kind": "agent"
@@ -820,10 +822,10 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.11",
+        "decoder_version": "1.1.12",
         "channel": "transcript",
         "records": [
-          53
+          56
         ]
       }
     }
@@ -883,10 +885,10 @@
       "created_at": "2026-12-19T01:09:44.765Z",
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.11",
+        "decoder_version": "1.1.12",
         "channel": "hook",
         "records": [
-          36
+          39
         ]
       }
     }

@@ -26,14 +26,14 @@ errors:
 behavior:
   - When the agent is not working, `not_working`, and no key is pressed.
   - The turn records the first interrupt action as interrupt.at and carries its optional request ext verbatim in interrupt.ext. Subscribers and history retain it when the outcome is unknown.
-  - The empty result means the interrupt keys were pressed; the outcome comes with `turn_updated`.
-  - After an interrupt the turn ends `interrupted` (with evidence) or `unknown`; its pending interactions become `cancelled`; the queue pauses.
+  - The result lists any inputs returned to the requesting client; the outcome comes with `turn_updated`.
+  - After an interrupt the turn ends `interrupted` (with evidence) or `unknown`; its pending interactions become `cancelled`; the queue stays active.
   - An interrupt never makes an idle agent exit, and never opens the rewind picker.
 
 conformance:
   suite: packages/conformance/src/capabilities/input.ts
   cases:
-    - "not working: not_working and no keys; working: the turn ends interrupted, open interactions are cancelled, the queue pauses"
+    - "not working: not_working and no keys; working: the turn ends interrupted, open interactions are cancelled, the queue stays active"
   related: []
   missing:
     - "`only_background` when only background work is left."

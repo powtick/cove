@@ -92,7 +92,9 @@ extension SessionDetailModel {
 
     /// Steers a queued message immediately into the running turn (`input/send_now`).
     public func steerQueuedInput(id inputID: String) async {
-        guard !awaitingResend, header.queuePause == nil else { return }
+        guard !awaitingResend, header.queuePause == nil,
+            queuedInputs.contains(where: { $0.id == inputID && $0.canSteer })
+        else { return }
         failure = nil
         do {
             try await client.callABPVoid(.inputSendNow(InputSendNowParams(session: sessionID, inputID: inputID)))
@@ -113,17 +115,35 @@ extension SessionDetailModel {
             attachments.insert(contentsOf: held.originalAttachments, at: 0)
             return
         }
-        let withdrawnText = queuedInputs.first(where: { $0.id == inputID })?.text
+        guard let row = queuedInputs.first(where: { $0.id == inputID && $0.editable }) else { return }
+        let all = row.input?.native == true && header.capabilities.recallAll
         failure = nil
         do {
-            try await client.callABPVoid(.inputCancel(InputCancelParams(session: sessionID, inputID: inputID)))
-            if let text = withdrawnText, !text.isEmpty {
-                draftText = draftText.isEmpty ? text : "\(text)\n\(draftText)"
-            }
+            let result: InputCancelResult = try await client.callABP(
+                .inputCancel(InputCancelParams(session: sessionID, inputID: inputID, all: all ? true : nil)))
+            restoreInputs(result.returned ?? [row.input].compactMap { $0 })
             await refreshFromClient()
         } catch {
             failure = SessionFailure(action: .withdraw, error: error, machine: header.deviceName)
         }
+    }
+
+    /// Only an acknowledged withdrawal on this device can restore a message.
+    func restoreInputs(_ inputs: [PendingInput]) {
+        guard !inputs.isEmpty else { return }
+        let text = inputs.map { SessionProjector.letterText(SessionProjector.extractText(from: $0.parts), ext: $0.ext) }
+        draftText = (text + [draftText]).filter { !$0.isEmpty }.joined(separator: "\n")
+        let files = inputs.flatMap { SessionProjector.extractTimelineAttachments(from: $0.parts, inputID: $0.id) }
+        attachments.insert(
+            contentsOf: files.compactMap { file -> DraftAttachmentItem? in
+                guard let ref = file.ref else { return nil }
+                return DraftAttachmentItem(
+                    id: file.id, name: file.name, mime: file.mime ?? "application/octet-stream",
+                    sizeBytes: file.sizeBytes ?? 0, isImage: file.isImage, sendAsFile: !file.isImage, data: Data(),
+                    state: .uploaded(ref: ref, partKind: file.isImage ? .image : .attachment))
+            }, at: 0)
+        let ids = Set(inputs.map(\.id))
+        queuedInputs.removeAll { ids.contains($0.id) }
     }
 
     /// Interrupts the currently running turn (`session/interrupt`).
@@ -138,7 +158,8 @@ extension SessionDetailModel {
                 turn: activeTurn,
                 idempotencyKey: UUIDv7.generate()
             )
-            try await client.callABPVoid(.sessionInterrupt(params))
+            let result: SessionInterruptResult = try await client.callABP(.sessionInterrupt(params))
+            restoreInputs(result.returned ?? [])
             await refreshFromClient()
         } catch {
             isInterrupting = false

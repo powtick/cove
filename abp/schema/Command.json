@@ -381,40 +381,6 @@
       "properties": {
         "method": {
           "type": "string",
-          "const": "input/update"
-        },
-        "params": {
-          "$ref": "InputUpdateParams.json"
-        }
-      },
-      "required": [
-        "method",
-        "params"
-      ],
-      "description": "Rewrites a queued input (`session.queue_edit@1`)."
-    },
-    {
-      "type": "object",
-      "properties": {
-        "method": {
-          "type": "string",
-          "const": "input/move"
-        },
-        "params": {
-          "$ref": "InputMoveParams.json"
-        }
-      },
-      "required": [
-        "method",
-        "params"
-      ],
-      "description": "Moves a queued input (`session.queue_edit@1`)."
-    },
-    {
-      "type": "object",
-      "properties": {
-        "method": {
-          "type": "string",
           "const": "input/send_now"
         },
         "params": {
