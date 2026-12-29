@@ -31,9 +31,7 @@ struct TopicActionsTests {
     @Test func aSessionThatIsThereBecomesTheMainOne() async throws {
         let (h, _) = try await harness(withTopic: false)
         let form = TopicFormModel(coordinator: h.coordinator, from: h.detail.scopedID)
-        #expect(form.main == .existing && form.picked == h.detail.scopedID && !form.name.isEmpty)
-        form.name = "   "
-        #expect(!form.canCreate)
+        #expect(form.picked == h.detail.scopedID && !form.name.isEmpty && form.name == form.defaultName)
         form.name = "  Billing "
         try await h.server.reply(
             CoveOps.topicCreate.name, with: TopicCreateResult(topic: topic("Billing", main: h.row.summary.id)))
@@ -41,6 +39,20 @@ struct TopicActionsTests {
         let call = try #require(await sent(CoveOps.topicCreate.name, h).first)
         #expect(call["session"]?.stringValue == h.row.summary.id && call["name"]?.stringValue == "Billing")
         #expect(h.domain.topicEntries.map(\.name) == ["Billing"])
+    }
+
+    /// From the page a topic is started on: the name written there comes along, a session has to be picked, and without
+    /// a name the topic is called as the session is.
+    @Test func oneFromTheListNeedsNoName() async throws {
+        let (h, _) = try await harness(withTopic: false)
+        let form = TopicFormModel(coordinator: h.coordinator, name: " ")
+        #expect(!form.canCreate && form.existing("").map(\.scopedID).contains(h.detail.scopedID))
+        form.picked = h.detail.scopedID
+        try await h.server.reply(
+            CoveOps.topicCreate.name, with: TopicCreateResult(topic: topic("Billing", main: h.row.summary.id)))
+        #expect(await form.create() == h.detail.scopedID)
+        let call = try #require(await sent(CoveOps.topicCreate.name, h).first)
+        #expect(!form.defaultName.isEmpty && call["name"]?.stringValue == form.defaultName)
     }
 
     @Test func aRefusalKeepsTheFormAsItWas() async throws {
@@ -54,24 +66,40 @@ struct TopicActionsTests {
         #expect(form.failure == nil, "Another choice takes the reason away")
     }
 
-    /// A new main session needs no first message, and is started and named in one request.
-    @Test func aNewMainSessionStartsWithItsTopic() async throws {
+    /// The first message starts the main session and makes the topic, in one request; left without a name the topic
+    /// takes the first words of it.
+    @Test(arguments: ["", " Billing "]) func theFirstMessageMakesTheTopic(name: String) async throws {
         let (h, _) = try await harness(withTopic: false)
         h.coordinator.appStore.activeSessionID = h.detail.scopedID
-        let form = TopicFormModel(coordinator: h.coordinator)
-        #expect(form.main == .fresh && !form.canCreate)
-        form.name = "Billing"
-        await form.box.loadModelMenu()
-        #expect(form.box.draftText.isEmpty && form.canCreate)
+        let page = h.coordinator.newTopic()
+        await page.loadModelMenu()
+        page.topicName = name
+        #expect(page.startsTopic && !page.canSend, "A topic starts with a message")
+        page.draftText = "Export the bills, tests first"
+        #expect(page.canSend && page.isUnderWay && page.defaultTopicName == "Export the bills")
         let session = try #require(h.server.fixture.abpSnapshots[h.row.summary.id]?.session)
         try await h.server.reply(
             CoveOps.topicStart.name,
             with: TopicStartResult(session: session, topic: topic("Billing", main: h.row.summary.id)))
-        #expect(await form.create()?.sessionID == h.row.summary.id)
+        #expect(await page.create()?.sessionID == h.row.summary.id)
         let call = try #require(await sent(CoveOps.topicStart.name, h).first)
-        #expect(call["topic_name"]?.stringValue == "Billing" && call["first_input"] == nil)
+        #expect(call["topic_name"]?.stringValue == (name.isEmpty ? "Export the bills" : "Billing"))
+        #expect(call["first_input"] != nil)
         #expect(await sent(CoveOps.sessionCreate.name, h).isEmpty)
         #expect(h.domain.topicEntries.map(\.main) == [h.detail.scopedID])
+        #expect(!page.isUnderWay && page.topicName.isEmpty && page.startsTopic, "The next one starts empty")
+    }
+
+    @Test func aRefusedStartKeepsWhatWasWritten() async throws {
+        let (h, _) = try await harness(withTopic: false)
+        h.coordinator.appStore.activeSessionID = h.detail.scopedID
+        let page = h.coordinator.newTopic()
+        await page.loadModelMenu()
+        page.topicName = "Billing"
+        page.draftText = "Export the bills"
+        await h.server.reject(CoveOps.topicStart.name, name: "agent_unavailable")
+        #expect(await page.create() == nil)
+        #expect(page.failure != nil && page.topicName == "Billing" && page.draftText == "Export the bills")
     }
 
     @Test func renamingSendsTheVersionItRead() async throws {

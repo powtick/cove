@@ -5,7 +5,8 @@ import { foldersAt, HOME, hasChat, hasModel, modelFields, parentPathFor, project
 import type { NewFrom } from "../state";
 import { useStore } from "../store";
 import { useHandover } from "../topics/handover";
-import { besidesDetail, replaceSampleMain } from "../topics/sample";
+import type { StartingTopic } from "../topics/NewTopic";
+import { besidesDetail, makeSampleTopic, replaceSampleMain } from "../topics/sample";
 import { carryChoices, forgetChoices, ModelPill, ModePill, useModel } from "./Choices";
 import { useExtras } from "./extras";
 import { HubNewSession } from "./HubNewSession";
@@ -18,20 +19,21 @@ import { madeWith } from "./new-session";
  * its model at the lower right before send. The cursor is already in the prompt. With no session to show, this is the
  * detail area. The samples and a hub follow the same rules (design/fixtures/targets.js); only where the data comes
  * from and what sending does differ. `replacing`: the session made becomes this topic's main one (topics §5).
+ * `starting`: it becomes the main one of a new topic (topics §4), in `domain`.
  */
-export function NewSessionPage({ from, replacing }: { from: NewFrom | null; replacing?: Topic }) {
+export function NewSessionPage({ from, domain: asked, replacing, starting }: { from: NewFrom | null; domain?: string; replacing?: Topic; starting?: StartingTopic }) {
   const working = useStore((s) => s.domain);
-  const domain = replacing?.domain ?? working;
+  const domain = asked ?? replacing?.domain ?? working;
   // Each domain has its own page: its devices, and what was being written there (modules §1“Domain”).
   return live ? (
-    <HubNewSession key={domain ?? ""} runtime={live} from={from} domain={domain} replacing={replacing} />
+    <HubNewSession key={domain ?? ""} runtime={live} from={from} domain={domain} replacing={replacing} starting={starting} />
   ) : (
-    <PreviewNewSession key={domain ?? ""} from={from} domain={domain} replacing={replacing} />
+    <PreviewNewSession key={domain ?? ""} from={from} domain={domain} replacing={replacing} starting={starting} />
   );
 }
 
-function PreviewNewSession({ from, domain, replacing }: { from: NewFrom | null; domain: string | null; replacing: Topic | undefined }) {
-  const page = useNewSession(from, domain, useHandover(replacing));
+function PreviewNewSession({ from, domain, replacing, starting }: { from: NewFrom | null; domain: string | null; replacing: Topic | undefined; starting: StartingTopic | undefined }) {
+  const page = useNewSession(from, domain, useHandover(replacing), starting);
   const { target, agent } = page;
   const create = useStore((s) => s.create);
   const setFirst = useExtras((s) => s.setFirst);
@@ -48,14 +50,19 @@ function PreviewNewSession({ from, domain, replacing }: { from: NewFrom | null; 
       left={hasModel(agent) && <ModePill agent={agent} choiceKey="new" />}
       model={hasModel(agent) && <ModelPill menu={menu} choiceKey="new" agent={agent} />}
       imagesAsFiles={hasModel(agent) && !menu.choice.image}
-      chatOnly={replacing !== undefined}
+      chatOnly={replacing !== undefined || starting !== undefined}
       onSend={(text, files) => {
         madeWith(agent);
         const make = () => create({ ...target, agent }, text, modelFields(menu.choice));
-        const id = replacing ? besidesDetail(make) : make();
+        const id = replacing || starting ? besidesDetail(make) : make();
         carryChoices("new", id, agent, menu.choice);
         if (hasChat(agent)) setFirst(id, text, files);
         if (replacing) replaceSampleMain(replacing.id, id);
+        if (starting) {
+          const topic = makeSampleTopic(id, starting.begin(text));
+          starting.end(true);
+          useStore.getState().openTopic(topic);
+        }
       }}
     />
   );

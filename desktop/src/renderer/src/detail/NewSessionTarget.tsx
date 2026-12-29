@@ -13,7 +13,7 @@ import { ProjectFilter } from "./ProjectFilter";
  * Where the session goes, over the box (components §11): “Devices ⌄” and “Projects ⌄”, menus that drop from their chip.
  * Each pick takes effect at once and the focus goes back to the prompt. The device's menu: the domain's devices, a
  * green dot after the name of those online, a hollow one greyed for those off, under each domain's name when there are
- * several to pick from (a topic's form). The project's: the device's projects,
+ * several to pick from (a topic's first page). The project's: the device's projects,
  * a git one opening its checkouts beside it (the pointer resting on it or →; a click takes its main checkout), then
  * “Import Project…”. With the device out of reach only the device can be changed.
  */

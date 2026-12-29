@@ -53,6 +53,7 @@ export {
   TASK_PREVIEW_DEFAULT,
   TASK_RECENT_RUNS,
   TASK_RUNNING_MAX,
+  TOPIC_NAME_MAX_CHARS,
 } from "../shared/constants.js";
 export { DESKTOP_TARGET, DESKTOP_ZIP, releaseUrlPath } from "../shared/release-path.js";
 export { agentUnavailableReasons } from "../shared/schemas/device.js";

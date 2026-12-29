@@ -121,6 +121,7 @@ export function TextField({
   mono = false,
   autoFocus = false,
   type = "text",
+  maxLength,
   disabled,
 }: {
   value: string;
@@ -135,11 +136,13 @@ export function TextField({
   mono?: boolean;
   autoFocus?: boolean;
   type?: string;
+  maxLength?: number;
   disabled?: boolean;
 }) {
   return (
     <input
       ref={ref}
+      maxLength={maxLength}
       type={secret ? "password" : type}
       inputMode={numeric ? "numeric" : undefined}
       aria-invalid={invalid || undefined}

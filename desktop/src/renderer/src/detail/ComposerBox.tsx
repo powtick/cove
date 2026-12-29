@@ -63,7 +63,7 @@ interface BoxProps {
   /** `@` looks for files in the session's folder (one `fs/search` per change); absent, `@` is just text. */
   mention?: MentionSearch | undefined;
   /** Every change of the text, for a box whose text is saved with a form; Enter is a new line there. */
-  onText?: (text: string) => void;
+  onText?: ((text: string) => void) | undefined;
   onSend?: (text: string, files: Picked[]) => void;
 }
 

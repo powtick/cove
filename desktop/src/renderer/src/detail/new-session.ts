@@ -28,7 +28,7 @@ export function keep(draftKey: string, target: Target, agent: Agent) {
 }
 
 /** Whether something is written on the page: text, or a file. */
-const written = (draftKey: string) => (drafts.get(draftKey) ?? "").trim() !== "" || (attached.get(draftKey) ?? []).length > 0;
+export const written = (draftKey: string) => (drafts.get(draftKey) ?? "").trim() !== "" || (attached.get(draftKey) ?? []).length > 0;
 
 /**
  * Where the page opens (§11 “Defaults”): written on and opened again without a place to start from, as it was left (while

@@ -64,10 +64,9 @@ struct NewSessionTargetBar: View {
 
 /// Keep the agent, model, effort and send button together when the controls wrap.
 struct NewSessionBox: View {
-    /// An automation's box also writes to a session that is there, and a terminal's command (modules.md §2); a topic's
-    /// main session starts without a message (topics.md §4).
+    /// An automation's box also writes to a session that is there, and a terminal's command (modules.md §2).
     enum Writes {
-        case launch, message, command, nothing
+        case launch, message, command
     }
 
     @Bindable var model: NewSessionModel
@@ -88,7 +87,7 @@ struct NewSessionBox: View {
 
     private var content: some View {
         VStack(alignment: .leading, spacing: CoveTheme.Space.tight) {
-            if writes != .nothing { message }
+            message
             controls
                 .padding(.bottom, CoveTheme.Space.tight)
         }
@@ -116,13 +115,13 @@ struct NewSessionBox: View {
 
     @ViewBuilder private var controls: some View {
         switch writes {
-        case .launch, .nothing:
+        case .launch:
             ComposerConfigPills(
                 config: model.config, menu: model.modelMenu, selection: model.selectedModel,
                 launch: true, waitsForTurn: false,
                 onSelect: { model.pick(option: $0, value: $1) }, onSelectModel: model.modelMenu.select
             ) {
-                if writes != .nothing { attach }
+                attach
                 if onSend == nil { NewSessionAgentPill(model: model) }
             } trailing: {
                 if let onSend { sendButton(onSend) }

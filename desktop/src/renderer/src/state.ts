@@ -31,12 +31,14 @@ export interface Pane {
 export type Detail = { kind: "empty" } | { kind: "session"; id: string; face: Face } | { kind: "new"; from: NewFrom | null; seq: number };
 
 /**
- * What the topics page shows (topics §3): a topic, its main session in the middle; the relation graph; the page a
- * topic's next main session is started on; or nothing, with no topic to show.
+ * What the topics page shows (topics §3): a topic, its main session in the middle; the relation graph; the page a topic
+ * is started on, at the place of the session looked at last (`last`); the page its next main session is started on; or
+ * nothing, with no topic to show. `seq` as in `Detail`.
  */
 export type TopicPage =
   | { readonly kind: "topic"; readonly id: string }
   | { readonly kind: "graph" }
+  | { readonly kind: "new"; readonly last: string | null; readonly seq: number }
   | { readonly kind: "replace"; readonly id: string; readonly seq: number }
   | { readonly kind: "none" };
 
@@ -380,6 +382,8 @@ export interface Actions {
   openFrom(id: string, face?: Face): void;
   /** The page a topic's next main session is started on. */
   replaceMain(id: string): void;
+  /** The page a topic is started on. */
+  startTopic(): void;
   focusPane(beside: boolean): void;
   setBesideWidth(width: number | null): void;
   renameTopic(id: string | null): void;

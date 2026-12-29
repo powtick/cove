@@ -16,6 +16,7 @@ import { branchName, unscoped } from "../data/view";
 import { type Agent, hasChat, hasModel, type Project, type Topic } from "../shared";
 import type { NewFrom } from "../state";
 import { useHandover } from "../topics/handover";
+import type { StartingTopic } from "../topics/NewTopic";
 import { ModelPicker } from "./Choices";
 import { type Picked, putBack } from "./drafts";
 import { NewSessionBody, useNewSession } from "./NewSessionBody";
@@ -32,8 +33,16 @@ import { useLaunch } from "./use-launch";
 
 const NO_WORKSPACES: Readonly<Record<string, CoveWorkspace>> = {};
 
-export function HubNewSession({ runtime, from, domain, replacing }: { runtime: HubDataRuntime; from: NewFrom | null; domain: string | null; replacing: Topic | undefined }) {
-  const page = useNewSession(from, domain, useHandover(replacing));
+interface Props {
+  runtime: HubDataRuntime;
+  from: NewFrom | null;
+  domain: string | null;
+  replacing: Topic | undefined;
+  starting: StartingTopic | undefined;
+}
+
+export function HubNewSession({ runtime, from, domain, replacing, starting }: Props) {
+  const page = useNewSession(from, domain, useHandover(replacing), starting);
   const { target, agent, draftKey } = page;
   const at = unscoped(target.machine);
   const hubId = at?.hub ?? domain ?? "";
@@ -61,6 +70,7 @@ export function HubNewSession({ runtime, from, domain, replacing }: { runtime: H
     if (!at || !place || busy || waiting) return;
     const sent = { target, agent };
     const restore = () => {
+      starting?.end(false);
       putBack(draftKey, text.trim(), files);
       setBoxKey((n) => n + 1);
     };
@@ -90,8 +100,11 @@ export function HubNewSession({ runtime, from, domain, replacing }: { runtime: H
         config: launch.values,
         text,
         files,
-        topic: replacing && { id: unscoped(replacing.id)?.id ?? "", replaces: unscoped(replacing.main)?.id ?? "" },
-        onMade: () => madeWith(sent.agent),
+        topic: starting ? { name: starting.begin(text) } : replacing && { id: unscoped(replacing.id)?.id ?? "", replaces: unscoped(replacing.main)?.id ?? "" },
+        onMade: () => {
+          madeWith(sent.agent);
+          starting?.end(true);
+        },
         initial,
         // The worktree was made and is kept (something was done in it): the target is that worktree now.
         onKept: (worktree) => {
@@ -122,14 +135,14 @@ export function HubNewSession({ runtime, from, domain, replacing }: { runtime: H
       submitted={first && (busy || opening) ? outgoingTurn(first) : undefined}
       busy={busy || opening || place === null || waiting}
       boxKey={boxKey}
-      chatOnly={replacing !== undefined}
+      chatOnly={replacing !== undefined || starting !== undefined}
       onSend={send}
     />
   );
 }
 
 /** The page's launch settings: permission picks belong to one device and agent, the model picked is this agent's from then on. */
-export function usePageLaunch(runtime: HubDataRuntime, machine: string, agent: Agent) {
+function usePageLaunch(runtime: HubDataRuntime, machine: string, agent: Agent) {
   const key = `${machine}\n${agentIdOf(agent)}`;
   const [picked, setPicked] = useState<LaunchPicks>({ key, values: {} });
   const at = picksAt(picked, key);

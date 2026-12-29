@@ -1,4 +1,4 @@
-// Making and changing topics (topics §4 and §5): the form's state, and one request per change, to the topic's own domain.
+// Making and changing topics (topics §4 and §5): the dialog's state and the starting page's name, and one request per change, to the topic's own domain.
 // The browser preview does it to its samples.
 
 import { create } from "zustand";
@@ -11,25 +11,38 @@ import { dissolveTopicOp, makeTopicOp, renameTopicOp } from "../data/topic-ops";
 import { unscoped } from "../data/view";
 import { connectionOf, hasChat, type Session, type Snapshot, type Topic, type Translate, topicOf, topicOfSession } from "../shared";
 import { recordAction, useStore } from "../store";
+import { nameFrom } from "../tasks/outcome";
 import { useConfirm } from "../ui/Confirm";
 import { dissolveSampleTopic, makeSampleTopic, renameSampleTopic } from "./sample";
 
 interface TopicForm {
-  /** The form is open; `from`: on this session, whose topic it makes. */
+  /** The dialog is open; `from`: on this session, whose topic it makes; else on a list of those that can lead one. */
   readonly open: boolean;
   readonly from: string | undefined;
 }
 
 export const useTopicForm = create<TopicForm>()(() => ({ open: false, from: undefined }));
 
-export const askNewTopic = () => useTopicForm.setState({ open: true, from: undefined });
+export const askExisting = () => useTopicForm.setState({ open: true, from: undefined });
 export const askMakeTopic = (session: string) => useTopicForm.setState({ open: true, from: session });
 export function closeTopicForm(): void {
   useTopicForm.setState({ open: false });
   useOpsState.getState().clearError(FORM_OPS);
 }
 
-/** What went wrong making a topic shows in the form. */
+interface NewTopic {
+  /** The name written; empty, the topic takes `first`, the first words of its message. */
+  readonly name: string;
+  readonly first: string;
+}
+
+/** What the page that starts a topic keeps besides its draft, while the app runs. */
+export const useNewTopic = create<NewTopic>()(() => ({ name: "", first: "" }));
+
+/** What a topic started with this message is called. */
+export const nameOfNew = (t: Translate, text: string): string => useNewTopic.getState().name.trim() || nameFrom(text) || t("tasks.untitled");
+
+/** What went wrong making a topic shows in the dialog. */
 export const FORM_OPS = "topic-form";
 
 /** Whether the domain of a device has topics: an older hub, or one with the module off, has none. */
@@ -41,7 +54,7 @@ export function topicsOn(snap: Snapshot, machine: string): boolean {
 /** A conversation in no topic, where there are topics. */
 export const canMakeTopic = (snap: Snapshot, session: Session): boolean => hasChat(session.agent) && topicOfSession(snap, session.id) === undefined && topicsOn(snap, session.machine);
 
-/** Sends one change; a failure says so on the topics page, or in the form. */
+/** Sends one change; a failure says so on the topics page, or in the dialog. */
 async function send(key: string, op: string, change: () => Promise<void>, at = TOPICS_OPS): Promise<boolean> {
   useOpsState.getState().clearError(at);
   try {

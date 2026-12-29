@@ -23,6 +23,8 @@ struct RootView: View {
     @State private var splitDetailPath: [AppRoute] = []
     @State private var visibleDetails: Set<ScopedSessionID> = []
     @State var topicForm: TopicFormModel?
+    /// The page a topic is started on, kept while something is written there.
+    @State var newTopic: NewSessionModel?
     /// The new-session page of the topic whose main session is being replaced, kept while it is open.
     @State var replacement: NewSessionModel?
 
@@ -33,7 +35,7 @@ struct RootView: View {
     private var tabChoice: Binding<HomeTab> { Binding(get: { shownTab }, set: { tab = $0 }) }
 
     /// The page on screen; nil for a tab's own page.
-    private var shownRoute: AppRoute? {
+    var shownRoute: AppRoute? {
         if sizeClass == .regular { return splitRoute }
         return path.last ?? (shownTab == .manage ? managePath.last : nil)
     }
@@ -150,7 +152,7 @@ struct RootView: View {
         #endif
         .onOpenURL(perform: handleOpenURL)
         .sheet(item: $topicForm) { form in
-            TopicForm(model: form) { main in showTopicMain(main) }
+            TopicForm(model: form) { main in topicMade(of: main, by: form) }
         }
         .onChange(of: coordinator.isBootstrapped) { _, bootstrapped in
             guard bootstrapped, let link = pendingLaunchLink else { return }
@@ -306,6 +308,8 @@ struct RootView: View {
             TopicTreeView(
                 coordinator: coordinator, topicID: id, current: path.lastSession, routes: topicRoutes,
                 onDissolved: { path.removeAll { $0 == .topicTree(id) } })
+        case .newTopic:
+            newTopicPage
         case .replaceMain:
             if let replacement {
                 NewSessionView(model: replacement, onUpdateApp: updateApp, onCreated: showTopicMain)
@@ -327,7 +331,7 @@ struct RootView: View {
         }
     }
 
-    private var updateApp: (() -> Void)? {
+    var updateApp: (() -> Void)? {
         coordinator.appUpdate.state.showsAboutAction ? { coordinator.requestAppUpdate() } : nil
     }
 

@@ -73,71 +73,61 @@ extension AppCoordinator {
             at: .again(topic.main), text: text)
         return model
     }
+
+    /// The page a topic is started on: at the place looked at last, in a domain that has topics.
+    public func newTopic() -> NewSessionModel {
+        let model = NewSessionModel(store: appStore, coordinator: self, pickNameIndex: { Int.random(in: $0) })
+        let domains = appStore.domains.filter { $0.hasModule(.topics) }
+        if let start = domains.first(where: { $0.id == appStore.newSessionDomainID }) ?? domains.first {
+            model.begin(.topic(name: ""), in: start.id, at: appStore.lastViewed(in: start.id).map { .place($0) })
+        }
+        return model
+    }
+
+    /// The open conversations in no topic, where there are topics: each can lead one.
+    public var topicCandidates: [SessionListEntry] {
+        let domains = appStore.domains.filter { $0.hasModule(.topics) }
+        let known = Set(domains.flatMap(\.topicEntries).map(\.id))
+        return domains.flatMap(\.sessionListEntries)
+            .filter { $0.archivedAt == nil && $0.hasChat && $0.topic.map(known.contains) != true }
+    }
 }
 
-/// The form that makes a topic (design/topics.md §4): its name, and the main session, a new one or one that is there.
+/// The form that makes a topic of a session that is there (design/topics.md §4): its name, and which session.
 @MainActor
 @Observable
 public final class TopicFormModel: Identifiable {
-    public enum Main: Hashable, Sendable { case fresh, existing }
-
-    public var name = ""
-    public var main = Main.fresh { didSet { failure = nil } }
+    /// Left empty the topic is called as the session is.
+    public var name: String
     public var picked: ScopedSessionID? { didSet { failure = nil } }
     /// Opened from a session's menu: that one is the main session.
     public let from: ScopedSessionID?
-    /// The new-session page's own choices, on a model of its own.
-    public let box: NewSessionModel
     public private(set) var saving = false
-    private var ownFailure: SessionFailure?
+    public private(set) var failure: SessionFailure?
 
     @ObservationIgnored private let coordinator: AppCoordinator
 
-    /// The hub takes no longer name.
-    static let longest = 80
-
-    public init(coordinator: AppCoordinator, from: ScopedSessionID? = nil) {
+    public init(coordinator: AppCoordinator, from: ScopedSessionID? = nil, name: String = "") {
         self.coordinator = coordinator
         self.from = from
-        box = NewSessionModel(
-            store: coordinator.appStore, coordinator: coordinator, pickNameIndex: { Int.random(in: $0) })
-        if let from {
-            (main, picked) = (.existing, from)
-            name = String((entries.first { $0.scopedID == from }?.displayTitle ?? "").prefix(Self.longest))
-        }
-        let start = domains.first { $0.id == coordinator.appStore.newSessionDomainID } ?? domains.first
-        if let start { choose(domain: start.id) }
+        self.name = name
+        picked = from
+        if from != nil { self.name = defaultName }
     }
 
-    /// The domains that have topics.
-    public var domains: [DomainModel] { coordinator.appStore.domains.filter { $0.hasModule(.topics) } }
-
-    /// Where a new main session starts: at the place looked at last in that domain.
-    public func choose(domain id: String) {
-        let last = coordinator.appStore.lastViewed(in: id)
-        box.begin(.topic(name: ""), in: id, at: last.map { .place($0) })
+    private var entries: [SessionListEntry] {
+        coordinator.appStore.domains.filter { $0.hasModule(.topics) }.flatMap(\.sessionListEntries)
     }
 
-    public var failure: SessionFailure? {
-        get { ownFailure ?? box.failure }
-        set {
-            ownFailure = newValue
-            box.failure = newValue
-        }
+    /// The name of the session picked.
+    public var defaultName: String {
+        let title = picked.flatMap { id in entries.first { $0.scopedID == id }?.displayTitle } ?? ""
+        return String(title.prefix(NewSessionModel.longestTopicName))
     }
 
-    private var entries: [SessionListEntry] { domains.flatMap(\.sessionListEntries) }
-    private var known: Set<ScopedTopicID> { Set(domains.flatMap(\.topicEntries).map(\.id)) }
-
-    /// The open conversations in no topic, the last active first, that match.
+    /// The sessions to choose from, the last active first, that match.
     public func existing(_ query: String) -> [SessionListEntry] {
-        let known = known
-        return
-            entries
-            .filter { entry in
-                entry.archivedAt == nil && entry.hasChat && entry.topic.map(known.contains) != true
-                    && entry.matches(query: query)
-            }
+        coordinator.topicCandidates.filter { $0.matches(query: query) }
             .sorted { SessionStatusRules.compareTimestamps($0.lastActivityAt, $1.lastActivityAt) > 0 }
     }
 
@@ -146,27 +136,16 @@ public final class TopicFormModel: Identifiable {
         TopicRules.takenAlong(by: session, in: entries.filter { $0.scopedID.domainID == session.domainID }).count - 1
     }
 
-    private var written: String {
-        String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(Self.longest))
-    }
-
-    public var canCreate: Bool {
-        guard !saving, !written.isEmpty else { return false }
-        return main == .existing ? picked != nil : box.canSend
-    }
+    public var canCreate: Bool { !saving && picked != nil }
 
     /// Makes the topic; its main session, or nil when it could not be made (`failure` says why).
     public func create() async -> ScopedSessionID? {
-        guard canCreate else { return nil }
+        guard canCreate, let picked else { return nil }
         saving = true
         failure = nil
         defer { saving = false }
-        if main == .fresh {
-            box.purpose = .topic(name: written)
-            return await box.create()
-        }
-        guard let picked else { return nil }
-        ownFailure = await coordinator.makeTopic(of: picked, name: written)
-        return ownFailure == nil ? picked : nil
+        let written = name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(NewSessionModel.longestTopicName)
+        failure = await coordinator.makeTopic(of: picked, name: written.isEmpty ? defaultName : String(written))
+        return failure == nil ? picked : nil
     }
 }

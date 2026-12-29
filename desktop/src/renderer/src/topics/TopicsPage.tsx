@@ -9,11 +9,13 @@ import { useT } from "../i18n";
 import { AgentMark } from "../marks/AgentMark";
 import { topicPanes } from "../panes";
 import { sessionTitle, type Topic, topicCandidates, topicOf } from "../shared";
+import type { TopicPage } from "../state";
 import { useStore } from "../store";
 import { Button } from "../ui/Form";
 import { IconButton } from "../ui/IconButton";
-import { askMakeTopic, askNewTopic, canMakeTopic } from "./edit";
+import { askMakeTopic, canMakeTopic } from "./edit";
 import { Graph } from "./Graph";
+import { NewTopic } from "./NewTopic";
 import { ToTopic } from "./ToTopic";
 import { useTopics } from "./use-topics";
 
@@ -21,21 +23,28 @@ import { useTopics } from "./use-topics";
 const OFFERS = 5;
 
 /**
- * The topics page (topics §3): a topic's main session in the middle, always; the graph; or nothing yet. Any
- * other session opens in the drawer at the right, with all a session's page has.
+ * The topics page (topics §3): a topic's main session in the middle, always; the graph; where a topic is started; or
+ * nothing yet. Any other session opens in the drawer at the right, with all a session's page has.
  */
 export function TopicsPage() {
   const page = useStore((s) => s.topicPage);
   const topic = useStore((s) => (page.kind === "topic" || page.kind === "replace" ? topicOf(s.snap, page.id) : undefined));
   return (
     <div className="relative flex h-full min-w-0 flex-1 bg-win">
-      {page.kind === "graph" ? <Graph /> : topic && page.kind === "topic" ? <Middle topic={topic} /> : topic && page.kind === "replace" ? <Replace key={page.seq} topic={topic} /> : <NoTopic />}
+      <Page page={page} topic={topic} />
       <Beside action={({ id }) => page.kind === "graph" && <ToTopic session={id} />} />
       <div className="topic-error">
         <OpsBanner opKey={TOPICS_OPS} />
       </div>
     </div>
   );
+}
+
+function Page({ page, topic }: { page: TopicPage; topic: Topic | undefined }) {
+  if (page.kind === "graph") return <Graph />;
+  if (page.kind === "new") return <NewTopic key={page.seq} last={page.last} />;
+  if (!topic) return <NoTopic />;
+  return page.kind === "replace" ? <Replace key={page.seq} topic={topic} /> : <Middle topic={topic} />;
 }
 
 /** The topic's main session. Closed ones are read as the topic opens: until then its page is on its way. */
@@ -77,7 +86,7 @@ function NoTopic() {
       <TitleBar />
       <div className="m-auto flex w-full max-w-list flex-col items-center gap-3 px-3 pb-bar">
         {none && <p className="m-0 text-base text-text2">{t("topics.none")}</p>}
-        <Button tone="primary" onClick={askNewTopic}>
+        <Button tone="primary" onClick={useStore.getState().startTopic}>
           {t("topics.new")}
         </Button>
         {none && offers.length > 0 && (

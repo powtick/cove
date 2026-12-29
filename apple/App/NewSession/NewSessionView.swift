@@ -5,6 +5,8 @@ import SwiftUI
 struct NewSessionView: View {
     @Bindable var model: NewSessionModel
     var onUpdateApp: (() -> Void)? = nil
+    /// On the page that starts a topic: a session that is there leads it instead; nil while there is none.
+    var onExisting: (() -> Void)? = nil
     let onCreated: (ScopedSessionID) -> Void
 
     @FocusState private var promptFocused: Bool
@@ -16,6 +18,9 @@ struct NewSessionView: View {
             if let since = model.creatingSince {
                 creating(since: since)
             } else {
+                if model.startsTopic {
+                    NewTopicName(model: model) { promptFocused = true }
+                }
                 // The middle folds away as a whole when it does not fit (the keyboard is up): never squeezes the box.
                 ViewThatFits(in: .vertical) {
                     NewSessionHero(model: model)
@@ -30,6 +35,11 @@ struct NewSessionView: View {
         .background(CoveTheme.Colors.win.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
         .modifier(NewSessionAgentTitle(model: model))
+        .toolbar {
+            if let onExisting, !model.isCreating {
+                ToolbarItem(placement: .topBarTrailing) { Button("Existing…", action: onExisting) }
+            }
+        }
         .onAppear { promptFocused = true }
         .onDisappear { Task { await model.persistDraft() } }
         .task(id: model.modelTarget) { await model.loadModelMenu() }
@@ -207,6 +217,30 @@ private struct NewSessionHero: View {
 
     /// Stands in for the name while the sentence is split around it.
     private static let slot = "\u{FFFC}"
+}
+
+/// The name of the topic the page starts; left empty it takes the first words of the message, shown as they are written.
+private struct NewTopicName: View {
+    @Bindable var model: NewSessionModel
+    let onDone: () -> Void
+
+    var body: some View {
+        let first = model.defaultTopicName
+        TextField(
+            "Topic name", text: $model.topicName,
+            // design-lint: allow H13 states.md §4: the name it gets when none is written.
+            prompt: first.isEmpty ? Text("Topic name") : Text(verbatim: first)
+        )
+        .font(CoveTheme.Typography.body)
+        .submitLabel(.next)
+        .onSubmit(onDone)
+        .padding(.horizontal, CoveTheme.Space.s1Half)
+        .frame(minHeight: CoveTheme.Size.field)
+        .background(CoveTheme.Colors.fill2, in: RoundedRectangle(cornerRadius: CoveTheme.Radius.field))
+        .padding(.horizontal, CoveTheme.Space.s2)
+        .padding(.top, CoveTheme.Space.s1)
+        .accessibilityIdentifier("topic-name")
+    }
 }
 
 /// Keep the reason next to the failed action and reveal raw diagnostics only on request.

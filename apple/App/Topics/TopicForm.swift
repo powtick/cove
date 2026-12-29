@@ -1,17 +1,14 @@
 import CoveKit
 import SwiftUI
 
-/// The form that makes a topic (design/topics.md §4): its name, and the main session, a new one with the new-session
-/// page's own choices or one that is there. Nothing has to be written to start with.
+/// The form that makes a topic of a session that is there (design/topics.md §4): its name, and the session, from a list
+/// or already the one it was opened on. A new one starts on the new-session page.
 struct TopicForm: View {
     @Bindable var model: TopicFormModel
     let onCreated: (ScopedSessionID) -> Void
 
     @Environment(\.dismiss) private var dismiss
     @FocusState private var naming: Bool
-    @FocusState private var unused: Bool
-    @State private var choosing = false
-    @State private var picker: AttachmentPicker?
     @State private var query = ""
 
     /// More than these are found by typing.
@@ -21,36 +18,16 @@ struct TopicForm: View {
         NavigationStack {
             Form {
                 Section("Topic name") {
-                    TextField("", text: $model.name).focused($naming).accessibilityLabel("Topic name")
+                    // design-lint: allow H13 states.md §4: the name it gets when none is written.
+                    TextField("Topic name", text: $model.name, prompt: Text(verbatim: model.defaultName))
+                        .focused($naming)
                 }
                 // Right under the name: the sessions to choose from can be many.
-                if let notice = model.box.unknownRequest {
-                    Section {
-                        UnknownRequestBannerView(
-                            notice: notice,
-                            onCheckStatus: {
-                                Task { if let made = await model.box.checkUnknownRequest() { finish(made) } }
-                            },
-                            onDismiss: { model.box.dismissUnknownRequest() })
-                    }
-                    .listRowBackground(Color.clear)
-                }
                 if let failure = model.failure {
                     Section { FailureLine(failure: failure) }.listRowBackground(Color.clear)
                 }
-                if let from = model.from {
-                    Section("Main session") { existing(from) }
-                } else {
-                    Section("Main session") {
-                        Picker("Main session", selection: $model.main) {
-                            Text("New").tag(TopicFormModel.Main.fresh)
-                            Text("Existing").tag(TopicFormModel.Main.existing)
-                        }
-                        .pickerStyle(.segmented)
-                        .listRowBackground(Color.clear)
-                        .listRowInsets(EdgeInsets())
-                    }
-                    if model.main == .fresh { fresh } else { there }
+                Section("Main session") {
+                    if let from = model.from { existing(from) } else { there }
                 }
             }
             .disabled(model.saving)
@@ -78,13 +55,10 @@ struct TopicForm: View {
                 }
             }
         }
-        .onAppear { naming = true }
+        // With a list to choose from, the keyboard would hide it.
+        .onAppear { naming = model.from != nil }
         .interactiveDismissDisabled(model.saving)
         .presentationDetents([.medium, .large])
-        .sheet(isPresented: $choosing) {
-            EnvironmentSheet(model: model.box) { choosing = false }
-        }
-        .task(id: model.box.modelTarget) { await model.box.loadModelMenu() }
     }
 
     private func finish(_ session: ScopedSessionID) {
@@ -92,46 +66,21 @@ struct TopicForm: View {
         onCreated(session)
     }
 
-    @ViewBuilder private var fresh: some View {
-        let box = model.box
-        Section {
-            if model.domains.count > 1 {
-                Picker(
-                    "Domain",
-                    selection: Binding(get: { box.domainID }, set: { if let id = $0 { model.choose(domain: id) } })
-                ) {
-                    ForEach(model.domains) { Text(verbatim: $0.record.name).tag(String?.some($0.id)) }
-                }
-            }
-            NewSessionTargetBar(model: box, locked: box.visibleComposerBlock != nil) {
-                naming = false
-                choosing = true
-            }
-            .listRowInsets(.horizontal, CoveTheme.Space.s1)
-            NewSessionBox(model: box, promptFocused: $unused, picker: $picker, writes: .nothing)
-                .listRowInsets(EdgeInsets())
-        } footer: {
-            if let unavailable = box.unavailableReason { Text(verbatim: unavailable.sentence) }
-        }
-    }
-
     @ViewBuilder private var there: some View {
         let found = model.existing(query)
-        Section {
-            TextField("Search", text: $query)  // design-lint: allow H13
-                .autocorrectionDisabled()
-                .textInputAutocapitalization(.never)
-            ForEach(found.prefix(Self.listed)) { entry in
-                Button {
-                    model.picked = entry.scopedID
-                } label: {
-                    row(entry, checked: entry.scopedID == model.picked)
-                }
-                .accessibilityAddTraits(entry.scopedID == model.picked ? .isSelected : [])
+        TextField("Search", text: $query)  // design-lint: allow H13
+            .autocorrectionDisabled()
+            .textInputAutocapitalization(.never)
+        ForEach(found.prefix(Self.listed)) { entry in
+            Button {
+                model.picked = entry.scopedID
+            } label: {
+                row(entry, checked: entry.scopedID == model.picked)
             }
-            if found.isEmpty, !query.isEmpty {
-                Text("No results for “\(query)”").foregroundStyle(CoveTheme.Colors.text2)
-            }
+            .accessibilityAddTraits(entry.scopedID == model.picked ? .isSelected : [])
+        }
+        if found.isEmpty, !query.isEmpty {
+            Text("No results for “\(query)”").foregroundStyle(CoveTheme.Colors.text2)
         }
     }
 

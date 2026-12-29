@@ -23,7 +23,7 @@ struct TopicsView: View {
         let over = topics.filter(\.isOver)
         List {
             if topics.isEmpty {
-                NoTopicsYet(coordinator: coordinator, make: routes.make)
+                NoTopicsYet(coordinator: coordinator, start: routes.start, make: routes.make)
             }
             ForEach(topics.filter { !$0.isOver }) { topic in
                 Section { card(topic, members[topic.id] ?? []) }
@@ -63,7 +63,7 @@ struct TopicsView: View {
             }
             .background(wide ? CoveTheme.Colors.win : Color(.systemGroupedBackground))
         }
-        .modifier(TopicsBars(coordinator: coordinator, wide: wide) { routes.make(nil) })
+        .modifier(TopicsBars(coordinator: coordinator, wide: wide, onNew: routes.start))
     }
 
     private func card(_ topic: TopicEntry, _ sessions: [SessionListEntry]) -> some View {
@@ -189,7 +189,8 @@ private struct TopicCard: View {
 /// Nothing made yet: one button, and the open conversations that sent work out, each a topic already but for its name.
 private struct NoTopicsYet: View {
     let coordinator: AppCoordinator
-    let make: (ScopedSessionID?) -> Void
+    let start: () -> Void
+    let make: (ScopedSessionID) -> Void
 
     private static let offered = 5
 
@@ -202,9 +203,7 @@ private struct NoTopicsYet: View {
                 Text("No topics yet")
                     .font(CoveTheme.Typography.headline)
                     .foregroundStyle(CoveTheme.Colors.text)
-                Button {
-                    make(nil)
-                } label: {
+                Button(action: start) {
                     Text("New Topic")
                         .font(CoveTheme.Typography.subheadlineMedium)
                         .foregroundStyle(CoveTheme.Colors.onAccent)

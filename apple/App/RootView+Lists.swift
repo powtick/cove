@@ -19,7 +19,26 @@ extension RootView {
                 replacement = coordinator.replacement(for: topic)
                 openRoute(.replaceMain(topic.id))
             },
+            start: startTopic,
             make: { topicForm = TopicFormModel(coordinator: coordinator, from: $0) })
+    }
+
+    /// Left with something written, the page is as it was.
+    private func startTopic() {
+        if newTopic?.isUnderWay != true { newTopic = coordinator.newTopic() }
+        openRoute(.newTopic)
+    }
+
+    @ViewBuilder var newTopicPage: some View {
+        if let newTopic {
+            NewSessionView(
+                model: newTopic, onUpdateApp: updateApp,
+                onExisting: coordinator.topicCandidates.isEmpty
+                    ? nil : { topicForm = TopicFormModel(coordinator: coordinator, name: newTopic.topicName) }
+            ) { main in
+                if shownRoute == .newTopic { showTopicMain(main) }
+            }
+        }
     }
 
     var inboxScreen: some View {
@@ -57,6 +76,12 @@ extension RootView {
             }
         }
         path = under + (session == topic.main ? [] : [.session(topic.main)]) + [.session(session)]
+    }
+
+    /// Made of a session that was there: the name written on the page goes with it.
+    func topicMade(of main: ScopedSessionID, by form: TopicFormModel) {
+        if form.from == nil { newTopic?.topicName = "" }
+        showTopicMain(main)
     }
 
     /// A topic was made: right to its main session.

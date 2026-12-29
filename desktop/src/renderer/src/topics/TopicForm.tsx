@@ -1,25 +1,21 @@
+import { TOPIC_NAME_MAX_CHARS } from "@cove/backend/ops";
 import { Check, Search } from "lucide-react";
 import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import { runDetached } from "../../../shared/detached";
 import { useOpsState } from "../data/ops-state";
-import { AgentPill } from "../detail/Choices";
-import { TargetChips } from "../detail/NewSessionTarget";
 import { OpsBanner } from "../detail/OpsBanner";
-import { WorkingLine } from "../detail/WorkingLine";
 import { useT } from "../i18n";
 import { AgentMark } from "../marks/AgentMark";
-import { useDomainsOn } from "../nav/modules";
-import { attentionOf, connectionOf, type Session, type Snapshot, sessionTitle, takenAlong } from "../shared";
-import { useStore } from "../store";
-import { Button, Field, Segmented, TextField } from "../ui/Form";
+import { attentionOf, type Session, type Snapshot, sessionTitle, takenAlong } from "../shared";
+import { Button, Field, TextField } from "../ui/Form";
 import { Icon } from "../ui/Icon";
 import { Modal } from "../ui/Modal";
-import { canMakeTopic, closeTopicForm, FORM_OPS, makeTopic, useTopicForm } from "./edit";
-import { useFresh } from "./use-fresh";
+import { canMakeTopic, closeTopicForm, FORM_OPS, makeTopic, useNewTopic, useTopicForm } from "./edit";
+import { useTopicsSnapshot } from "./use-topics";
 
 /**
- * Making a topic (topics §4): its name, and its main session, a new one or one that is there. It opens at once on the
- * conversation, nothing needs to be written first. On a session (“Make a Topic”) the same with both filled in.
+ * Making a topic of a session that is there (topics §4): its name, the session's own title when left empty, and which
+ * session, from a list or already the one it was opened on (“Make a Topic”). A new one starts on NewTopic.tsx.
  */
 export function TopicForm() {
   const t = useT();
@@ -32,21 +28,17 @@ export function TopicForm() {
   );
 }
 
-type How = "fresh" | "there";
-const HOWS: readonly How[] = ["fresh", "there"];
-
 /** The main session's box: a topic just made goes straight into its conversation. */
 const prompt = () => document.querySelector<HTMLTextAreaElement>("main textarea:not(:disabled)");
 
 function Form({ from, made }: { from: string | undefined; made: RefObject<boolean> }) {
   const t = useT();
-  const snap = useShownSnapshot();
-  const [name, setName] = useState(() => {
-    const session = snap.sessions.find((s) => s.id === from);
-    return session ? sessionTitle(session, t) : "";
-  });
-  const [how, setHow] = useState<How>(from ? "there" : "fresh");
+  const snap = useTopicsSnapshot();
   const [picked, setPicked] = useState(from);
+  const main = snap.sessions.find((s) => s.id === picked);
+  const title = main ? sessionTitle(main, t).slice(0, TOPIC_NAME_MAX_CHARS) : "";
+  // What was written on the page that starts a topic comes along.
+  const [name, setName] = useState(() => (from ? title : useNewTopic.getState().name));
   const [making, setMaking] = useState<"no" | "asked" | "made">("no");
   // Made, it closes once the hub's lists have the topic and the window has turned to it.
   const opening = useOpsState((s) => s.pendingOpen !== null);
@@ -54,18 +46,17 @@ function Form({ from, made }: { from: string | undefined; made: RefObject<boolea
     made.current = making === "made";
     if (making === "made" && !opening) closeTopicForm();
   }, [making, opening, made]);
-  const busy = making !== "no";
-  const fresh = useFresh(snap, FORM_OPS);
-  const main = snap.sessions.find((s) => s.id === picked);
-  const ready = !busy && name.trim() !== "" && (how === "fresh" ? fresh.ready : main !== undefined);
+  const ready = making === "no" && main !== undefined;
   const submit = () => {
     if (!ready) return;
     setMaking("asked");
-    const answer = how === "fresh" ? fresh.make(name.trim()) : makeTopic(picked ?? "", name.trim());
     runDetached(
       "topic.make",
-      answer.then(
-        (ok) => setMaking(ok ? "made" : "no"),
+      makeTopic(main.id, name.trim() || title).then(
+        (ok) => {
+          setMaking(ok ? "made" : "no");
+          if (ok && !from) useNewTopic.setState({ name: "" });
+        },
         () => setMaking("no"),
       ),
     );
@@ -75,38 +66,22 @@ function Form({ from, made }: { from: string | undefined; made: RefObject<boolea
       <h2 className="m-0 px-1 text-title text-text">{t(from ? "topics.make" : "topics.new")}</h2>
       <div className="form-fields px-1">
         <Field last label={t("topics.name")}>
-          <TextField autoFocus label={t("topics.name")} value={name} onChange={setName} onEnter={submit} />
+          {/* design-lint: allow H13 (the name it gets when none is written, states §4) */}
+          <TextField autoFocus label={t("topics.name")} value={name} placeholder={title} maxLength={TOPIC_NAME_MAX_CHARS} onChange={setName} onEnter={submit} />
         </Field>
       </div>
-      <div className="flex h-field items-center gap-1 pl-1">
-        <h3 className="m-0 flex-1 text-small font-normal text-text2">{t("topics.main")}</h3>
-        {!from && <Segmented label={t("topics.main")} value={how} options={HOWS} name={(o) => t(`topics.${o}`)} onChange={setHow} />}
-      </div>
+      <h3 className="m-0 pl-1 text-small font-normal text-text2">{t("topics.main")}</h3>
       <div className="topic-main" data-one={from ? "" : undefined}>
         {from && main ? (
           <span className="topic-choice">
             <SessionLine snap={snap} session={main} />
           </span>
-        ) : how === "fresh" ? (
-          <div className="flex flex-col gap-tight p-1">
-            <TargetChips snap={snap} target={fresh.target} locked={connectionOf(snap, fresh.target.machine) !== "online"} prompt={() => null} onDevice={fresh.setDevice} onTarget={fresh.setTarget} />
-            <div className="flex flex-wrap items-center gap-tight px-1">
-              <AgentPill agent={fresh.agent} agents={fresh.agents} onPick={fresh.setAgent} />
-              {fresh.choices}
-            </div>
-            {fresh.reason && (
-              <p role="status" className="m-0 px-2 text-small text-text2">
-                {fresh.reason}
-              </p>
-            )}
-          </div>
         ) : (
           <Existing snap={snap} picked={picked} onPick={setPicked} />
         )}
       </div>
       <OpsBanner opKey={FORM_OPS} />
-      <div className="flex items-center gap-1">
-        <div className="min-w-0 flex-1 px-1">{busy && fresh.progress && <WorkingLine work={fresh.progress} />}</div>
+      <div className="flex items-center justify-end gap-1">
         <Button tone="ghost" onClick={closeTopicForm}>
           {t("tasks.cancel")}
         </Button>
@@ -116,19 +91,6 @@ function Form({ from, made }: { from: string | undefined; made: RefObject<boolea
       </div>
     </div>
   );
-}
-
-/** The shown domains that have topics: what a topic can be made on. */
-function useShownSnapshot(): Snapshot {
-  const snap = useStore((s) => s.snap);
-  const domains = useDomainsOn("topics");
-  return useMemo(() => {
-    const shown = new Set(domains.map((d) => d.id));
-    const machines = snap.machines.filter((m) => shown.has(m.domain));
-    const on = new Set(machines.map((m) => m.id));
-    const there = <T extends { machine: string }>(items: readonly T[]) => items.filter((it) => on.has(it.machine));
-    return { ...snap, domains: snap.domains.filter((d) => shown.has(d.id)), machines, worktrees: there(snap.worktrees), sessions: there(snap.sessions), archived: there(snap.archived) };
-  }, [snap, domains]);
 }
 
 /** The open conversations in no topic, the last active first; the field narrows them by title. */
@@ -152,7 +114,7 @@ function Existing({ snap, picked, onPick }: { snap: Snapshot; picked: string | u
           className="w-full min-w-0 bg-transparent text-base text-text outline-none placeholder:text-text3"
         />
       </label>
-      <div role="radiogroup" aria-label={t("topics.there")} className="flex min-h-0 flex-col overflow-y-auto px-tight pb-tight">
+      <div role="radiogroup" aria-label={t("topics.main")} className="flex min-h-0 flex-col overflow-y-auto px-tight pb-tight">
         {found.map((session) => (
           // biome-ignore lint/a11y/useSemanticElements: a row that is one choice; a native radio cannot be the whole row.
           <button key={session.id} type="button" role="radio" aria-checked={session.id === picked} data-pick={session.id} onClick={() => onPick(session.id)} className="topic-choice">

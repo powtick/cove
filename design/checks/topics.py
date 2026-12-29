@@ -175,41 +175,89 @@ async def reading(browser, base):
 async def making(browser, base):
     pg = await opened(browser, base, 1280, 800)
     try:
-        create = pg.get_by_role("button", name="创建话题")
-        await pg.get_by_role("button", name="新话题").click()
+        # The new-session page itself, the topic's name at its top; the message makes the topic.
+        fresh = pg.get_by_role("button", name="新话题")
+        name = pg.locator("main").get_by_label("话题名")
+        box = pg.locator("main textarea")
+        await fresh.click()
         await still(pg)
-        assert await pg.evaluate("document.activeElement.getAttribute('aria-label')") == "话题名"
-        assert await create.is_disabled(), "a topic needs a name"
-        await pg.keyboard.type("发布说明")
-        await pg.get_by_role("dialog").get_by_label("设备").click()
+        assert await pg.evaluate("document.activeElement.tagName") == "TEXTAREA"
+        assert await fresh.get_attribute("aria-current") == "page", "the row of the page on screen"
+        assert await name.get_attribute("placeholder") == "话题名"
+        assert await pg.locator("main").get_by_role("button", name="发送").is_disabled(), "a topic starts with a message"
+        await pg.click("main [aria-label=agent]")
+        await still(pg)
+        assert "终端" not in await pg.evaluate("[...document.querySelectorAll('[role=menuitem]')].map((e) => e.textContent.trim())")
+        await pg.keyboard.press("Escape")
+        await box.fill("给导出加上进度条，先写测试")
+        assert await name.get_attribute("placeholder") == "给导出加上进度条", "the name it gets when none is written"
+        # Left for a topic of another domain and come back to: still there.
+        place = await pg.locator("main [data-target-row]").inner_text()
+        await pg.click("[data-topic=t-lists] button")
+        await still(pg)
+        await fresh.click()
+        await still(pg)
+        assert [await box.input_value(), await pg.locator("main [data-target-row]").inner_text()] == ["给导出加上进度条，先写测试", place]
+        # A device of another domain: the page goes there with what was written.
+        await pg.locator("main").get_by_label("设备").click()
         await still(pg)
         groups = await pg.evaluate("[...document.querySelectorAll('[role=menu] [role=group]')].map((e) => e.firstElementChild.textContent)")
         assert groups == ["工坊", "实验室"], groups
-        await shot(pg, "form-devices")
+        await shot(pg, "new-devices")
         await pg.get_by_role("menuitem", name="Mac Studio").click()
         await still(pg)
-        await create.click()
+        assert await box.input_value() == "给导出加上进度条，先写测试"
+        assert await pg.evaluate("document.activeElement.tagName") == "TEXTAREA", "back to the prompt"
+        # Left and come back to, it is as it was.
+        await name.fill("导出进度")
+        await pg.click("[data-topic=t-plugins] button")
         await still(pg)
-        state = await pg.evaluate(f"(() => {{ const s = {ST}; const topic = s.snap.topics.at(-1); return [s.topicPage.id === topic.id, topic.name, topic.domain, s.detail.id]; }})()")
-        assert state[:3] == [True, "发布说明", "lab"], state
-        assert await pg.evaluate(f"{ST}.snap.topics.at(-1).main") != state[3], "the sessions page stays where it was"
-        assert await pg.locator("[role=dialog]").count() == 0
-        assert await pg.evaluate("document.activeElement.tagName") == "TEXTAREA", "straight into the conversation"
+        await fresh.click()
+        await still(pg)
+        assert [await name.input_value(), await box.input_value()] == ["导出进度", "给导出加上进度条，先写测试"]
+        assert "Mac Studio" in await pg.locator("main [data-target-row]").inner_text()
+        await name.press("Enter")
+        assert await pg.evaluate("document.activeElement.tagName") == "TEXTAREA", "from the name on to the prompt"
+        before = await pg.evaluate(f"{ST}.detail")
+        await box.press("Enter")
+        await still(pg)
+        state = await pg.evaluate(f"(() => {{ const s = {ST}; const topic = s.snap.topics.at(-1); return [s.topicPage.id === topic.id, topic.name, topic.domain]; }})()")
+        assert state == [True, "导出进度", "lab"], state
+        assert await pg.evaluate(f"{ST}.detail") == before, "the sessions page stays where it was"
+        assert await box.input_value() == "" and "给导出加上进度条" in await pg.locator("main").inner_text()
+
+        # Without a name it takes the first words, and nothing is left of the topic before.
+        await fresh.click()
+        await still(pg)
+        assert [await name.input_value(), await box.input_value()] == ["", ""]
+        await box.fill("整理发布说明；分成三段")
+        await box.press("Enter")
+        await still(pg)
+        assert await pg.evaluate(f"{ST}.snap.topics.at(-1).name") == "整理发布说明"
 
         # One that is there comes with all it sent out; those of another topic are not offered.
-        await pg.get_by_role("button", name="新话题").click()
-        await pg.keyboard.type("签名")
-        await pg.get_by_role("radio", name="已有会话").click()
+        create = pg.get_by_role("button", name="创建话题")
+        await fresh.click()
+        await name.fill("签名")
+        await pg.locator("main").get_by_role("button", name="已有会话…").click()
         await still(pg)
+        field = pg.get_by_role("dialog").get_by_label("话题名")
+        assert await field.input_value() == "签名", "the name written on the page comes along"
+        assert await create.is_disabled(), "a session has to be picked"
         picks = await pg.evaluate("[...document.querySelectorAll('[data-pick]')].map((e) => e.dataset.pick)")
         assert "s03" in picks and not {"s01", "m01", "s02"} & set(picks), picks
         await shot(pg, "form-there")
         await pg.get_by_label("搜索会话").fill("webhook")
         assert await pg.evaluate("[...document.querySelectorAll('[data-pick]')].map((e) => e.innerText.split('\\n'))") == [["梳理 webhook 签名校验", "连同派出去的 1 个"]]
         await pg.click("[data-pick=s03]")
+        await field.fill("")
+        assert await field.get_attribute("placeholder") == "梳理 webhook 签名校验", "left empty, the session's title"
         await create.click()
         await still(pg)
         assert [row[0] for row in await pg.evaluate(TREE)] == ["s03", "s15"]
+        assert await pg.evaluate(f"{ST}.snap.topics.at(-1).name") == "梳理 webhook 签名校验"
+        assert await pg.locator("[role=dialog]").count() == 0
+        assert await pg.evaluate("document.activeElement.tagName") == "TEXTAREA", "straight into the conversation"
 
         # The same form on a session, both filled in.
         await pg.evaluate(f"{ST}.openSession('s12')")
@@ -372,7 +420,7 @@ async def graph(browser, base):
 CASES = {
     "D250": ("a topic's list, its dispatch tree and two sessions side by side: files stay in their pane, the drawer stays with its topic, Back and Esc close it", side_by_side),
     "D251": ("two sessions share the window from 1116 on, below that the sidebar gives way, and where two do not fit the drawer covers the main one", widths),
-    "D252": ("a topic is made with a new main session, one that is there, or from a session's menu, and opens straight into the conversation", making),
+    "D252": ("a topic starts on the new-session page, on any domain's device, named by hand or by its first words; or is made of a session that is there, from a list or its menu", making),
     "D253": ("renaming, replacing or losing the main session, dissolving with and without its sessions, and the page with no topics", changing),
     "D254": ("the relation graph shows every topic, lights one state, drags with what hangs on it, and opens a session next to it", graph),
     "D255": ("a finished session opens in the drawer at the start of its final answer once, then where it was left", reading),

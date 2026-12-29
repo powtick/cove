@@ -115,6 +115,11 @@ final class TopicsUITests: XCTestCase {
         sides.buttons["Sessions"].tap()
         XCTAssertTrue(app.buttons["repo-filter"].firstMatch.waitForExistence(timeout: 5))
         keep(app, "5-sessions")
+        sides.buttons["Topics"].tap()
+        app.buttons["new-topic"].firstMatch.tap()
+        XCTAssertTrue(app.textFields["topic-name"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(card.isHittable)
+        keep(app, "6-new")
     }
 
     /// A topic's menu asks before anything goes, and says what becomes of the open sessions.
@@ -145,18 +150,68 @@ final class TopicsUITests: XCTestCase {
         XCTAssertTrue(card.exists)
     }
 
-    /// The form takes a name and either a new main session or one that is there, which brings along what it sent out.
+    /// “+” opens the new-session page with the topic's name at its top: left empty it takes the first words of the
+    /// message. The topic can be in any domain that has topics, and the page left is as it was.
     func testNewTopic() {
+        let wide = UIDevice.current.userInterfaceIdiom == .pad
+        if wide { XCUIDevice.shared.orientation = .landscapeLeft }
         let app = launch()
         XCTAssertTrue(app.buttons["new-topic"].waitForExistence(timeout: 10))
         app.buttons["new-topic"].tap()
+        let name = app.textFields["topic-name"].firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        XCTAssertEqual(name.placeholderValue, "Topic name")
+        let prompt = app.descendants(matching: .any)["new-prompt"].firstMatch
+        XCTAssertFalse(app.buttons["new-send"].isEnabled)
+        keep(app, "1-empty")
+        prompt.typeText("Export the bills, tests first")
+        XCTAssertEqual(name.placeholderValue, "Export the bills")
+        XCTAssertTrue(app.buttons["new-send"].isEnabled)
+        keep(app, "2-written")
+
+        app.buttons["new-target"].tap()
+        let domain = button("Domain, ", in: app)
+        XCTAssertTrue(domain.waitForExistence(timeout: 5))
+        keep(app, "3-environment")
+        domain.tap()
+        XCTAssertTrue(app.buttons["Lab"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["Lab"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Domain, Lab"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["Mac mini"].firstMatch.tap()
+        app.navigationBars["Choose Environment"].buttons["Close"].tap()
+        XCTAssertTrue((app.buttons["new-target"].value as? String)?.hasPrefix("Mac mini") == true)
+        XCTAssertEqual(prompt.value as? String, "Export the bills, tests first")
+
+        name.tap()
+        name.typeText("Webhooks")
+        keep(app, "4-named")
+        if wide { app.buttons["topic-card"].firstMatch.tap() } else { app.navigationBars.buttons["Back"].tap() }
+        XCTAssertTrue(app.buttons["new-topic"].waitForExistence(timeout: 5))
+        app.buttons["new-topic"].tap()
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        XCTAssertEqual(name.value as? String, "Webhooks")
+        XCTAssertEqual(prompt.value as? String, "Export the bills, tests first")
+        // Nothing answers in the sample: what was written stays, with the reason.
+        app.buttons["new-send"].tap()
+        XCTAssertTrue(failure(in: app).waitForExistence(timeout: 5))
+        XCTAssertEqual(name.value as? String, "Webhooks")
+        XCTAssertEqual(prompt.value as? String, "Export the bills, tests first")
+    }
+
+    /// A session that is there leads a topic from the page's “Existing…”; the name written on the page comes along.
+    func testTopicOfAnExistingSession() {
+        let app = launch()
+        XCTAssertTrue(app.buttons["new-topic"].waitForExistence(timeout: 10))
+        app.buttons["new-topic"].tap()
+        let name = app.textFields["topic-name"].firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap()
+        name.typeText("Webhooks")
+        app.buttons["Existing…"].tap()
         let form = app.navigationBars["New Topic"]
         XCTAssertTrue(form.waitForExistence(timeout: 5))
+        XCTAssertEqual(app.textFields["Topic name"].firstMatch.value as? String, "Webhooks")
         let create = app.buttons["create-topic"]
-        XCTAssertFalse(create.isEnabled)
-        app.textFields["Topic name"].typeText("Webhooks")
-        keep(app, "1-new")
-        app.buttons["Existing"].tap()
         let audit = button("Audit webhook signature check", in: app)
         XCTAssertTrue(audit.waitForExistence(timeout: 5))
         XCTAssertTrue(audit.label.contains("With 1 it sent out"), audit.label)
@@ -164,15 +219,19 @@ final class TopicsUITests: XCTestCase {
         XCTAssertFalse(create.isEnabled)
         audit.tap()
         XCTAssertTrue(create.isEnabled)
-        keep(app, "2-existing")
+        keep(app, "1-existing")
         // Nothing answers in the sample: the form stays as it was, with the reason.
         create.tap()
-        XCTAssertTrue(
-            app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Couldn’t complete the action"))
-                .firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(failure(in: app).waitForExistence(timeout: 5))
         XCTAssertTrue(form.exists)
         form.buttons["Close"].tap()
         XCTAssertTrue(form.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(name.exists)
+    }
+
+    /// Why nothing came of it: “Couldn't …”, with either apostrophe.
+    private func failure(in app: XCUIApplication) -> XCUIElement {
+        app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "Couldn['’]t .*")).firstMatch
     }
 
     /// In the session list the sessions in topics are one row at the end; what another one sent out is under its number.

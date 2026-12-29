@@ -58,6 +58,7 @@ The composer in principle has no placeholder (foundations §Copy). Only in the f
 | Non-blocking async reply & question fields (`delivery=async`) | “Write a reply”, “Or write your own” (components §7) |
 | The box in an automation's dialog | “Describe the task”, for a terminal “Run a command”: the new session page's own box |
 | An automation's name | The name it gets when none is written (the first words of its message), before that “Name”; the field has no other label |
+| A topic's name (topics §4) | The same: the first words of its message, before that “Topic name”; in the dialog and the sheet the title of the session picked |
 | Search fields (sidebar, home screen search, the sessions to make a topic of on iPhone, the `.searchable` on iPhone's “Choose Environment” projects page) | “Search” |
 | The field for pasting a pairing link on first launch and in “Join Domain” | `cove://connect?…` (what a link looks like, not an explanation; the question is on the row above the field, modules §5) |
 | The field for the code a sign-in page hands back (modules §4 “Signing in”) | “Paste authorization code”; the field has no other label |
