@@ -1263,7 +1263,7 @@ test("a queued prompt closes the preceding text turn even without an interruptio
   const queued = transcript.find((r) => recordObject(r).promptSource === "queued")!;
   const before = transcript.slice(0, transcript.indexOf(queued));
   const user = before.find((r) => recordObject(r).type === "user")!;
-  const text = before.findLast((r) => recordObject(r).type === "assistant")!;
+  const text = before.filter((r) => recordObject(r).type === "assistant").at(-1)!;
   const records = [user, text, ...before.filter((r) => recordObject(r).type === "queue-operation")];
   expect(decode(records).turns[0]?.status).toBe("running");
   const { turns, items } = decode([...records, queued]);

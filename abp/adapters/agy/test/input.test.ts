@@ -743,7 +743,7 @@ test("partial redraws do not exhaust the key budget or acknowledge a nonempty co
   const edit = recalledDraft([lines.join("\n")], {});
   let keys = 0;
   for (let end = 200; end > 0; end -= 2) {
-    const input = { ready: true, empty: false, clipped: end > 15, text: lines.slice(Math.max(0, end - 15), end).join("\n") };
+    const input = { ready: true, empty: false, ...(end > 15 && { clipped: true as const }), text: lines.slice(Math.max(0, end - 15), end).join("\n") };
     const step = edit.step(obs(undefined, { screen_state: { input }, screen_changed: true }));
     expect(["do", "wait"]).toContain(step.type);
     if (step.type === "do") for (const action of step.actions) if (action.type === "keys") keys += action.keys.length;
