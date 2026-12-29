@@ -31,12 +31,16 @@ test("a tested release can fall outside one card's version range", () => {
   expect(profile.withheld.find((w) => w.capability === "session.prompt@1")?.reasons).toEqual(["untested_version"]);
 });
 
-async function nativeSession() {
+function nativeWorld(): World {
   const agent = defineAgent({
     ...echoScript.agent,
     capabilities: { ...echoScript.agent.capabilities, "session.queue@1": { requires: ["terminal.write"], params: { recall: "all", interrupt: "return", joins: "next_turn" } } },
   });
-  const world = new World({ adapters: [agent] });
+  return new World({ adapters: [agent] });
+}
+
+async function nativeSession() {
+  const world = nativeWorld();
   const session = await echoScript.start(world);
   const phone = await world.connect("phone");
   await phone.subscribe(session);
@@ -74,12 +78,17 @@ test("native queue survives a long tool and reattachment without a second write"
   expect(desk.snapshot(session).inputs.map((i) => i.id)).toEqual(["B"]);
 });
 
-// `interrupted` and `restarted` come from bridges before the agents' own queues.
-test.each(["interrupted", "restarted", "exited"])("a decoder upgrade keeps held messages waiting when the queue was paused (%s)", async (reason) => {
-  const { world, session, phone, screen, prompt } = await nativeSession();
-  await screen("queued: A\nqueued: B\n> draft");
-  await prompt("C");
-  const run = phone.snapshot(session).session.run!.id;
+// What a bridge before the agents' own queues stored: it held every message itself, and paused with reasons no longer given.
+test.each([undefined, "interrupted", "restarted", "exited"])("an upgrade sends each message an earlier version held once, after a resume when it was paused (%s)", async (reason) => {
+  const world = nativeWorld();
+  const session = await echoScript.start(world);
+  const phone = await world.connect("phone");
+  await phone.subscribe(session);
+  await echoScript.deliver!(world, session, "first");
+  await world.screen(session, screenFromText(80, 24, "> draft"));
+  for (const id of ["A", "B", "C"]) await phone.call("session/prompt", { session, input_id: id, parts: [{ type: "text", text: id }] });
+  expect(phone.snapshot(session).inputs.map((i) => [i.id, i.state, !!i.native])).toEqual(["A", "B", "C"].map((id) => [id, "queued", false]));
+
   const next = world.restart();
   const head = next.store.head.bind(next.store);
   next.store.head = async (id) => ({ ...(await head(id)), decoder: "echo/terminal@0" });
@@ -87,17 +96,29 @@ test.each(["interrupted", "restarted", "exited"])("a decoder upgrade keeps held 
   next.store.readEvents = async (...args) => {
     const events = structuredClone(await read(...args));
     const last = events.filter((e) => e.event.type === "session_updated").at(-1);
-    if (last) last.event = { type: "session_updated", patch: { queue_paused: { reason } } };
+    if (last && reason) last.event = { type: "session_updated", patch: { queue_paused: { reason } } };
     return events;
   };
-  await next.open({ ...world.specs.get(session)!, reattach: { run } });
+  await next.open({ ...world.specs.get(session)!, reattach: { run: phone.snapshot(session).session.run!.id } });
   const client = await next.connect("upgraded");
   await client.subscribe(session);
-  await next.screen(session, screenFromText(80, 24, "queued: A\nqueued: B\n>"));
-  expect(client.snapshot(session).session.queue_paused).toEqual({ reason });
-  expect(next.typed(session)).toBe("");
-  await client.call("input/resume", { session });
-  expect(next.typed(session)).toBe("C\t");
+  const screen = (text: string) => next.screen(session, screenFromText(80, 24, text));
+  await screen(">");
+  if (reason) {
+    expect(client.snapshot(session).session.queue_paused).toEqual({ reason });
+    expect(next.typed(session)).toBe("");
+    await client.call("input/resume", { session });
+  }
+  expect(next.typed(session)).toBe("A\t");
+  await screen("queued: A\n>");
+  expect(next.typed(session)).toBe("A\tB\t");
+  await screen("queued: A\nqueued: B\n>");
+  await screen("queued: A\nqueued: B\nqueued: C\n>");
+  for (const id of ["A", "B", "C"]) await echoScript.deliver!(next, session, id);
+  await screen(">");
+  expect(client.snapshot(session).session.queue_paused).toBeUndefined();
+  expect(client.snapshot(session).inputs).toEqual([]);
+  expect(next.typed(session)).toBe("A\tB\tC\t");
 });
 
 test.each(["live", "exited"])("a decoder upgrade preserves native and held inputs (%s)", async (presence) => {
