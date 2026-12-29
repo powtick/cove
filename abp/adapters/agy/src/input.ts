@@ -45,6 +45,7 @@ import {
   interruptSafely,
   noDialog,
   type Observation,
+  queueDraftMatches,
   type RewindTurn,
   recalledDraft,
   refuse,
@@ -93,14 +94,15 @@ const typing = (submit?: readonly string[]): TypeInputOptions => ({ before: sign
  * started (the status line then names the model): a message sent before
  * runs without hooks, and the bridge would not see its turn. Text waits for
  * that (at most `SIGNED_IN_MS`, then it goes anyway); a screen that cannot
- * tell (none, a dialog, a draft) does not hold it.
+ * tell (none, a dialog, a draft) does not hold it. A queue footer hides
+ * the model name and already proves that the session has started.
  */
 const SIGNED_IN_MS = 15_000;
 function signedIn(): InputStrategy {
   let since: number | undefined;
   return strategy((obs) => {
     const st = obs.screen_state;
-    if (st?.input?.ready !== true || st.input.empty === false || st.dialog || st.blocker || st.observed?.model !== undefined) return { type: "done" };
+    if (st?.input?.ready !== true || st.input.empty === false || st.dialog || st.blocker || st.queue !== undefined || st.observed?.model !== undefined) return { type: "done" };
     since ??= obs.now_ms;
     if (obs.timed_out || obs.now_ms - since >= SIGNED_IN_MS) return { type: "done" };
     return { type: "wait", condition: { type: "screenChanged" }, timeout_ms: Math.max(1, SIGNED_IN_MS - (obs.now_ms - since)) };
@@ -522,7 +524,7 @@ function returnedMedia(images: number, texts: string[]): InputStrategy {
     if (obs.cancelled || obs.local_active || state?.dialog || state?.blocker || obs.timed_out) return abort("input_not_editable", "the returned media changed");
     const count = attachedImages(obs);
     if (removed && !count) return { type: "done" };
-    if (!removed && state?.input?.ready && !state.busy && interrupted(obs.screen) && count === images && flat(state.input.text ?? "") === expected) {
+    if (!removed && state?.input?.ready && !state.busy && interrupted(obs.screen) && count === images && (expected ? queueDraftMatches(state.input, expected) : !state.input.text)) {
       removed = true;
       return { type: "do", actions: [{ type: "keys", keys: toPresses(["escape"]) }] };
     }

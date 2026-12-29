@@ -1,53 +1,84 @@
 import { parseKeyPress } from "@agent-bridge/term";
 import type { InputStrategy } from "./input.js";
 import { IMAGE_MARK, inputMatchText } from "./pieces.js";
-import { flat, sendKeys, sequence, strategy, toPresses } from "./steps.js";
+import type { ScreenState } from "./screen.js";
+import { sendKeys, strategy, toPresses } from "./steps.js";
 
 /** Only interpret shortcuts in an adapter-recognized footer. */
 export function queueShortcut(label: string, fallback: string): string {
-  const key = label.trim().toLowerCase().replace("⇧", "shift+").replace("←", "left").replace("↑", "up").replace("⌥", "alt+").replace("⌃", "ctrl+");
+  const key = label.trim().toLowerCase().replaceAll("⇧", "shift+").replaceAll("←", "left").replaceAll("↑", "up").replaceAll("⌥", "alt+").replaceAll("⌃", "ctrl+");
   return parseKeyPress(key) ? key : fallback;
 }
 
-function draftMatches(visible: string, full: string): boolean {
-  return visible === full || (!!visible.match(IMAGE_MARK) && inputMatchText(visible) === inputMatchText(full));
+/** A terminal can wrap a path or CJK text at any character. */
+export const queueText = (text: string): string => text.replace(/\s+/gu, "");
+
+function matches(row: string, full: string): boolean {
+  return queueText(row) === queueText(full) || (!!row.match(IMAGE_MARK) && queueText(inputMatchText(row)) === queueText(inputMatchText(full)));
 }
 
 export function queueTextMatches(row: string, text: string): boolean {
-  const visible = flat(row);
-  const full = flat(text);
-  if (draftMatches(visible, full)) return true;
-  if (/(?:…|\.\.\.)$/.test(visible)) return full.startsWith(visible.replace(/(?:…|\.\.\.)$/, "").trim());
-  return false;
+  if (matches(row, text)) return true;
+  const visible = queueText(row);
+  return visible.length > 1 && visible.endsWith("…") && queueText(text).startsWith(visible.slice(0, -1));
 }
+
+/** Call only after checking that the corresponding queue rows disappeared. */
+export function queueDraftMatches(input: ScreenState["input"], expected: string, mode: "verify" | "clear" | "observe" = "verify"): boolean {
+  if (!input?.ready || input.empty !== false || !input.text) return false;
+  const visible = queueText(input.text);
+  const full = queueText(expected);
+  if (!visible) return false;
+  if (matches(input.text, expected)) return true;
+  if (input.clipped && full.includes(visible)) return true;
+  if (mode === "observe") return !!full && visible.includes(full);
+  return mode === "clear" && full.startsWith(visible);
+}
+
+// The same redraw allowance as a dialog dismissal. This only bounds a single edit step.
+const REDRAW_MS = 2000;
+// Ctrl+U removes the current line or the preceding line break. Recheck the screen between batches.
+const CLEAR_BATCH = 32;
 
 /** Never clear or submit history recalled by a key racing a dequeue. */
 export function recalledDraft(texts: readonly string[], options: { edit?: string; submit?: boolean; clear?: string[] }): InputStrategy {
-  const expected = flat(texts.join("\n"));
-  let verified = false;
-  const check = strategy((obs) => {
-    const state = obs.screen_state;
-    if (obs.local_active || state?.dialog || state?.blocker || obs.cancelled) return { type: "abort", abort: { reason: "input_not_editable" } };
-    if (state?.input?.ready && state.input.empty === false) {
-      if (state.input.text && draftMatches(flat(state.input.text), expected)) {
-        verified = true;
-        return { type: "done" };
-      }
-      return { type: "abort", abort: { reason: "input_not_editable", message: "the terminal returned different text" } };
-    }
-    if (obs.timed_out) return { type: "abort", abort: { reason: "input_not_editable", message: "the agent has already taken the message" } };
-    return { type: "wait", condition: { type: "screenChanged" }, timeout_ms: 2000 };
-  });
+  const expected = texts.join("\n");
+  const count = expected.split("\n").length;
   let previous: string | undefined;
-  const clear = strategy((obs) => {
-    if (!verified || obs.cancelled || obs.local_active || obs.screen_state?.dialog || obs.screen_state?.blocker) return { type: "abort", abort: { reason: "input_not_editable" } };
-    const input = obs.screen_state?.input;
-    if (input?.empty === true) return { type: "done" };
-    if (previous === input?.text && !obs.timed_out) return { type: "wait", condition: { type: "screenChanged" }, timeout_ms: 2000 };
-    if (!input?.text || !(expected.startsWith(flat(input.text)) || draftMatches(flat(input.text), expected)) || previous === input.text)
-      return { type: "abort", abort: { reason: "input_not_editable" } };
+  // Each line and each separator costs at most one deletion. A partial redraw
+  // can arrive before the previous keys have finished draining.
+  let budget = 2 * count;
+  let lastChange: number | undefined;
+  let before: number | undefined;
+  const edit = strategy((obs) => {
+    if (before === undefined) {
+      before = obs.screen_state?.queue?.rows.length ?? 0;
+      if (options.edit) return sendKeys([options.edit]).step(obs);
+    }
+    if (options.submit && previous !== undefined) return { type: "done" };
+    const state = obs.screen_state;
+    const reject = { type: "abort", abort: { reason: "input_not_editable" } } as const;
+    if (obs.local_active || state?.dialog || state?.blocker || obs.cancelled || obs.timed_out) return reject;
+    const wait = { type: "wait", condition: { type: "screenChanged" }, timeout_ms: REDRAW_MS } as const;
+    if ((state?.queue?.rows.length ?? 0) > Math.max(0, before - texts.length)) return wait;
+    const input = state?.input;
+    if (!input?.ready) return wait;
+    if (input.empty === true) return previous === undefined ? wait : { type: "done" };
+    if (!queueDraftMatches(input, expected, previous === undefined ? "verify" : "clear")) return reject;
+    if (options.submit) {
+      previous = input.text;
+      return sendKeys(["enter"]).step(obs);
+    }
+    if (previous !== input.text) lastChange = obs.now_ms;
+    else if (lastChange !== undefined && obs.now_ms - lastChange >= REDRAW_MS) return reject;
+    if (budget <= 0 || (previous === input.text && !obs.screen_changed)) {
+      previous = input.text;
+      return wait;
+    }
+    const presses = options.clear ?? Array(Math.min(budget, CLEAR_BATCH, count === 1 ? 1 : 2 * (input.text?.split("\n").length ?? 1))).fill("ctrl+u");
+    budget -= presses.length;
     previous = input.text;
-    return { type: "do", actions: [{ type: "keys", keys: toPresses(options.clear ?? ["ctrl+u"]) }] };
+    return { type: "do", actions: [{ type: "keys", keys: toPresses(presses) }] };
   });
-  return sequence(...(options.edit ? [sendKeys([options.edit])] : []), check, options.submit ? sendKeys(["enter"]) : clear);
+  return edit;
 }

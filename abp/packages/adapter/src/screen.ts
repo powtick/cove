@@ -75,6 +75,7 @@ export const ScreenStateSchema = z
         ready: z.boolean().describe("The input box takes text."),
         empty: z.boolean().optional().describe("Nothing typed (placeholder text does not count)."),
         text: z.string().optional().describe("What is typed."),
+        clipped: z.literal(true).optional().describe("Only a contiguous slice of the scrolled draft is visible."),
         suggestion: z.string().optional().describe("A next prompt the agent suggests, shown in the empty box but not typed (dim text that is not a placeholder)."),
       })
       .optional(),

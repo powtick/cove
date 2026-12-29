@@ -6,7 +6,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { type Action, composeInputText, type InputContext, type Observation, type Step, type TextInputRequest } from "@agent-bridge/adapter";
+import { type Action, composeInputText, type InputContext, type Observation, queueTextMatches, recalledDraft, type Step, type TextInputRequest } from "@agent-bridge/adapter";
 import { World } from "@agent-bridge/conformance";
 import { type AttachmentParams, type Interaction, knownEvent, type Turn } from "@agent-bridge/protocol";
 import type { ScreenSnapshot, StatusReport } from "@agent-bridge/term";
@@ -668,4 +668,86 @@ test("an image can be cleared after interruption but Escape cannot safely recall
   expect(acts(release.step(obs(returned)))).toEqual(["keys:escape"]);
   expect(acts(release.step(obs(draft)))).toEqual(["keys:ctrl+u"]);
   expect(release.step(obs(screen("ready"))).type).toBe("done");
+});
+
+// Sanitized composer rows from the live 100-column Chinese queue recording.
+test("a wrapped Chinese preview still belongs to the submitted input", () => {
+  const lines = [
+    "▸ 先别急着合并，把刚才说的三处都改完以后再跑一遍完整的检查，然后把结... (alt+m to send immediately)",
+    "────────────────────────────────────────────────────────────────────────────────────────────────────",
+    ">",
+    "────────────────────────────────────────────────────────────────────────────────────────────────────",
+    "  Press up to edit queued messages                                          auto · Gemini Neon · low",
+  ];
+  const state = parseScreen({ lines, cols: 100, rows: lines.length, cursor: { row: lines.length - 2, col: 2 } });
+  expect(
+    queueTextMatches(
+      state.queue!.rows[0]!,
+      "先别急着合并，把刚才说的三处都改完以后再跑一遍完整的检查，然后把结果写进报告里，最后告诉我有没有失败的项目，如果有就把日志的最后几行贴出来，不用解释原因，也不用再做别的事情，只要回复收到两个字就可以了。",
+    ),
+  ).toBe(true);
+});
+
+test("a composer scrolled beyond the first line clears only its matching visible slice", () => {
+  const lines = [
+    "──────────────────────────────────────────────────────────────────────────────────────────────────────────────",
+    "> ↑ 40 more lines",
+    "  - part 040 sample words for a very long input",
+    "  - part 041 sample words for a very long input",
+    "  - part 042 sample words for a very long input",
+    "  - part 043 sample words for a very long input",
+    "  - part 044 sample words for a very long input",
+    "  - part 045 sample words for a very long input",
+    "  - part 046 sample words for a very long input",
+    "  - part 047 sample words for a very long input",
+    "  - part 048 sample words for a very long input",
+    "  - part 049 sample words for a very long input",
+    "  - part 050 sample words for a very long input",
+    "  - part 051 sample words for a very long input",
+    "  - part 052 sample words for a very long input",
+    "  - part 053 sample words for a very long input",
+    "  - part 054 sample words for a very long input",
+    "  - part 055 sample words for a very long input",
+    "  - part 056 sample words for a very long input",
+    "  - part 057 sample words for a very long input",
+    "  - part 058 sample words for a very long input",
+    "  - part 059 sample words for a very long input",
+    "──────────────────────────────────────────────────────────────────────────────────────────────────────────────",
+    "esc to cancel                                          auto · Gemini Neon · low",
+  ];
+  const snapshot = { lines, cols: 110, rows: lines.length, cursor: { row: lines.length - 3, col: 56 } };
+  const draft = obs(snapshot);
+  const full = "test this text" + Array.from({ length: 59 }, (_, i) => `\n- part ${String(i + 1).padStart(3, "0")} sample words for a very long input`).join("");
+  expect(recalledDraft([full], {}).step(draft).type).toBe("do");
+  expect(recalledDraft(["wrong"], {}).step(draft).type).toBe("abort");
+});
+
+// agy 1.6.5 replaces the model status with a queue hint during a foreground command.
+test("the next input can follow a queue acknowledgement without waiting for the sign-in timeout", () => {
+  const lines = [
+    "⣾ Running command...",
+    "▸ MSG16: remember nothing, just keep this text.... (alt+m to send immediately)",
+    "─".repeat(100),
+    ">",
+    "─".repeat(100),
+    "  Press up to edit queued messages                                          auto · Gemini Neon · low",
+  ];
+  const snapshot = { lines, cols: 100, rows: lines.length, cursor: { row: 3, col: 2 } };
+  expect(run(input.prompt!(ctx(), { ...text("next"), queue: true }), [snapshot]).done).toEqual(["paste:next", "keys:enter"]);
+  expect(run(input.steer!(ctx(), { ...text("now"), turn: "t1" } as never), [snapshot]).done).toEqual(["paste:now", "keys:alt+m"]);
+});
+
+// The 200-line recording repainted after as few as two lines of a batch had been erased.
+test("partial redraws do not exhaust the key budget or acknowledge a nonempty composer", () => {
+  const lines = Array.from({ length: 200 }, (_, i) => "- MSG200 item " + i + ": keep this exact text, it is number " + i);
+  const edit = recalledDraft([lines.join("\n")], {});
+  let keys = 0;
+  for (let end = 200; end > 0; end -= 2) {
+    const input = { ready: true, empty: false, clipped: end > 15, text: lines.slice(Math.max(0, end - 15), end).join("\n") };
+    const step = edit.step(obs(undefined, { screen_state: { input }, screen_changed: true }));
+    expect(["do", "wait"]).toContain(step.type);
+    if (step.type === "do") for (const action of step.actions) if (action.type === "keys") keys += action.keys.length;
+  }
+  expect(keys).toBeLessThanOrEqual(400);
+  expect(edit.step(obs(undefined, { screen_state: { input: { ready: true, empty: true } }, screen_changed: true }))).toEqual({ type: "done" });
 });

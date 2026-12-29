@@ -7,7 +7,19 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { type Action, composeInputText, type HeldHook, type HookReply, type InputContext, inputMatchText, type Observation, type Step, type TextInputRequest } from "@agent-bridge/adapter";
+import {
+  type Action,
+  composeInputText,
+  type HeldHook,
+  type HookReply,
+  type InputContext,
+  inputMatchText,
+  type Observation,
+  queueTextMatches,
+  recalledDraft,
+  type Step,
+  type TextInputRequest,
+} from "@agent-bridge/adapter";
 import { World } from "@agent-bridge/conformance";
 import type { Answer, AttachmentParams, Interaction, Question, Turn } from "@agent-bridge/protocol";
 import type { ScreenSnapshot, StatusReport } from "@agent-bridge/term";
@@ -879,4 +891,66 @@ describe("in the bridge", () => {
     await world.advance(2000);
     expect(world.typed(session)).toContain("never typed");
   });
+});
+
+// Sanitized composer rows from the live 100-column Chinese queue recording.
+test("a wrapped Chinese preview still belongs to the submitted input", () => {
+  const lines = [
+    "❯ 先别急着合并，把刚才说的三处都改完以后再跑一遍完整的检查，然后把结果写进报告里，最后告诉我有没有",
+    "  失败的项目，如果有就把日志的最后几行贴出来，不用解释原因，也不用再做别的事情，只要回复收到两个字",
+    "  就可以了。",
+    "  ⎿  Queued · ctrl+x ctrl+s to send now",
+    "",
+    "● Imagining… (12s · ↓ 107 tokens)",
+    "",
+    "────────────────────────────────────────────────────────────────────────────────────────────────────",
+    "❯ Press up to edit queued messages",
+    "────────────────────────────────────────────────────────────────────────────────────────────────────",
+    "  ⏸ manual mode on · esc to interrupt",
+  ];
+  const state = parseScreen({ lines, cols: 100, rows: lines.length, cursor: { row: lines.length - 2, col: 2 } });
+  expect(
+    queueTextMatches(
+      state.queue!.rows[0]!,
+      "先别急着合并，把刚才说的三处都改完以后再跑一遍完整的检查，然后把结果写进报告里，最后告诉我有没有失败的项目，如果有就把日志的最后几行贴出来，不用解释原因，也不用再做别的事情，只要回复收到两个字就可以了。",
+    ),
+  ).toBe(true);
+});
+
+// 2.1.357 leaves a blank line between two elided previews.
+test("folded queue rows retain each visible prefix and its elision", () => {
+  const lines = [
+    "❯ MSG16: remember nothing, just keep this text.",
+    "  - MSG16 item 1: keep this exact text, it is number 1",
+    "  - MSG16 item 2: keep this exact text, it is number 2",
+    "  … +13 lines",
+    "",
+    "❯ MSG60: remember nothing, just keep this text.",
+    "  - MSG60 item 1: keep this exact text, it is number 1",
+    "  - MSG60 item 2: keep this exact text, it is number 2",
+    "  … +57 lines",
+    "  ⎿  Queued · ctrl+x ctrl+s to send now",
+    "",
+    "● Doodling… (36s · ↓ 107 tokens)",
+    "  ⎿  Tip: Use /btw to ask a side question without interrupting Claude",
+    "",
+    "────────────────────────────────────────────────────────────────────────────────────────────────────",
+    "❯ Press up to edit queued messages",
+    "────────────────────────────────────────────────────────────────────────────────────────────────────",
+  ];
+  const state = parseScreen({ lines, cols: 100, rows: lines.length, cursor: { row: 15, col: 2 } });
+  expect(state.queue?.rows).toHaveLength(2);
+  for (const [i, n] of [16, 60].entries()) {
+    const full = `MSG${n}: remember nothing, just keep this text.` + Array.from({ length: n - 1 }, (_, k) => `\n- MSG${n} item ${k + 1}: keep this exact text, it is number ${k + 1}`).join("");
+    expect(queueTextMatches(state.queue!.rows[i]!, full)).toBe(true);
+  }
+});
+
+test("a composer scrolled beyond the first line clears only its matching visible slice", () => {
+  const lines = ["  - line 58", "  - line 59", "────────────────────────────────────────────────────────────────────────────────────────────────────", "  ⏸ manual mode on · esc to interrupt"];
+  const snapshot = { lines, cols: 100, rows: lines.length, cursor: { row: lines.length - 3, col: 56 } };
+  const draft = obs(snapshot);
+  const full = "- line 57\n- line 58\n- line 59";
+  expect(recalledDraft([full], {}).step(draft).type).toBe("do");
+  expect(recalledDraft(["wrong"], {}).step(draft).type).toBe("abort");
 });

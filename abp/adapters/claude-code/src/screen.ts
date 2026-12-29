@@ -296,6 +296,14 @@ function ruleRows(lines: readonly ScreenLine[]): number[] {
 
 /** The input box: the line after the last but one full-width rule, starting with `❯`. */
 function findInput(lines: readonly ScreenLine[], rules: readonly number[]): ScreenState["input"] {
+  if (rules.length === 1 && rules[0]! > 0 && lines.slice(0, rules[0]).every((l) => /^ {2}|^$/.test(l.text))) {
+    const text = lines
+      .slice(0, rules[0])
+      .map((l) => l.text.trimEnd())
+      .join("\n")
+      .trim();
+    if (text) return { ready: true, empty: false, text, clipped: true };
+  }
   if (rules.length < 2) return undefined;
   const top = rules.at(-2)!;
   const bottom = rules.at(-1)!;
@@ -351,7 +359,7 @@ export function parseScreen(screen: ScreenSnapshot): ScreenState {
   if (found) return { dialog: found.dialog, input: { ready: false }, ...(found.blocker ? { blocker: found.blocker } : {}) };
   const rules = ruleRows(lines);
   const input = findInput(lines, rules);
-  const queue = input && nativeQueue(screen.lines, rules.at(-2)!);
+  const queue = input && !input.clipped && nativeQueue(screen.lines, rules.at(-2)!);
   return { ...(input ? { input } : { input: { ready: false } }), ...(queue ? { queue } : {}), ...observe(lines, rules) };
 }
 
@@ -375,7 +383,9 @@ function nativeQueue(lines: readonly string[], top: number): ScreenState["queue"
     if (/^❯\s/.test(line)) {
       rows.unshift(line.slice(2) + continuation);
       continuation = "";
-    } else if (/^ {2}(?!⎿)/.test(line)) continuation = "\n" + line.slice(2) + continuation;
+    } else if (!line.trim() && rows.length && /^\s*… \+\d+ lines?\s*$/.test(lines[i - 1] ?? "")) continue;
+    else if (/^\s*… \+\d+ lines?\s*$/.test(line)) continuation = "…";
+    else if (/^ {2}(?!⎿)/.test(line)) continuation = `\n${line.slice(2)}${continuation}`;
     else break;
   }
   if (rows.length) return { rows, edit: "up", ...(promote ? { promote: promote.every(Boolean) ? promote : ["ctrl+x", "ctrl+s"] } : {}) };

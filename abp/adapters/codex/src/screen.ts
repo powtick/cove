@@ -233,7 +233,9 @@ const FOOTER = /\? for shortcuts|tab to queue message|esc again to edit previous
 function findInput(lines: readonly ScreenLine[]): { box: ScreenState["input"]; top: number; status?: number } | undefined {
   const status = lastIndex(lines, (l) => STATUS.test(l.text));
   const footer = lastIndex(lines, (l) => FOOTER.test(l.text));
-  const bottom = status >= 0 ? status : footer;
+  // A tall composer hides the footer. Codex keeps the prompt sign and a right-edge scroll arrow.
+  const scrolled = lastIndex(lines, (l) => /^›\s.*\s↑\s*$/.test(l.text));
+  const bottom = scrolled >= 0 && scrolled > Math.max(status, footer) ? lines.length : status >= 0 ? status : footer;
   if (bottom < 0) return undefined;
   const top = lastIndex(lines, (l, i) => i < bottom && /^›(\s|$)/.test(l.text));
   if (top < 0) return undefined;
@@ -242,10 +244,12 @@ function findInput(lines: readonly ScreenLine[]): { box: ScreenState["input"]; t
   const placeholder = styled(first, 2, "dim");
   const rest = lines.slice(top + 1, bottom).map((l) => l.text);
   while (rest.length > 0 && /^(?:─+)?$/.test(rest.at(-1)!.trim())) rest.pop();
-  const text = placeholder ? "" : [first.text.replace(/^›\s?/, ""), ...rest.map((t) => t.replace(/^ {2}/, ""))].join("\n").replace(/\s+$/u, "");
+  const clipped = top === scrolled;
+  const body = (line: string) => (clipped ? line.replace(/\s+[↑↓]\s*$/, "") : line);
+  const text = placeholder ? "" : [body(first.text.replace(/^›\s?/, "")), ...rest.map((t) => body(t.replace(/^ {2}/, "")))].join("\n").replace(/\s+$/u, "");
   // The transcript view keeps the box on screen, but it takes no text.
   const browsing = lines.some((l) => /Browsing transcript/.test(l.text));
-  return { top, box: { ready: !browsing, empty: text === "", ...(text === "" ? {} : { text }) }, ...(status >= 0 ? { status } : {}) };
+  return { top, box: { ready: !browsing, ...(clipped && { clipped: true as const }), empty: text === "", ...(text === "" ? {} : { text }) }, ...(status >= 0 ? { status } : {}) };
 }
 
 /** What the status line shows: the model, the effort, plan mode; and what the screen says about the permissions chosen last. */

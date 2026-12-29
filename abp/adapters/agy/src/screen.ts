@@ -236,12 +236,17 @@ function findInput(texts: readonly string[], cols: number): { box: NonNullable<S
     if (bottom - top < 2 || !/^>(\s|$)/.test(first)) continue;
     const rest = texts.slice(top + 2, bottom).map((t) => t.replace(/^ {2}/, ""));
     let text = [first.replace(/^>\s?/, ""), ...rest].join("\n").replace(/\s+$/u, "");
+    const clipped = /^↑ \d+ more lines?\s*\n/.test(text);
+    if (clipped) text = text.slice(text.indexOf("\n") + 1);
     if (PLACEHOLDER.test(text)) text = "";
     const last = rules.at(-1)!;
     const media =
       texts.slice(Math.max(0, top - 2), top).some((line) => /📎 \d+ media(?:\(s\))? attached/i.test(line)) ||
       (/ctrl\+o to collapse/i.test(texts[top - 1] ?? "") && texts.slice(0, top).some((line) => /📎 \d+ Media\(s\) attached/.test(line)));
-    return { box: { ready: true, empty: !media && text.trim() === "", ...(text.trim() === "" ? {} : { text: text.replace(/^\s+/, "") }) }, ...(last + 1 < texts.length ? { status: last + 1 } : {}) };
+    return {
+      box: { ready: true, ...(clipped && { clipped: true as const }), empty: !media && text.trim() === "", ...(text.trim() === "" ? {} : { text: text.replace(/^\s+/, "") }) },
+      ...(last + 1 < texts.length ? { status: last + 1 } : {}),
+    };
   }
   return undefined;
 }
@@ -364,7 +369,8 @@ function nativeQueue(lines: readonly string[]): ScreenState["queue"] {
     rows.unshift(
       lines[i]!.slice(2)
         .replace(/ \(\S+ to send immediately\)\s*$/i, "")
-        .trimEnd(),
+        .trimEnd()
+        .replace(/\.\.\.$/, "…"),
     );
   if (rows.length) return hint ? { rows, edit: "up", promote: [queueShortcut(hint[1]!, "alt+m")] } : { rows: [], steering: rows };
 }
