@@ -7,7 +7,19 @@ import { ResourcesSchema } from "../shared/schemas/device.js";
 import { CoveWorkspaceSchema } from "../shared/schemas/workspace.js";
 import { type Milestone, TOPIC_NAMES, type Topic } from "./define.js";
 import type { HubModule } from "./modules.js";
-import { CoveSessionSchema, CoveTaskSchema, DeviceSchema, DomainSchema, Id, PluginEventSchema, PluginSchema, ProviderSchema, SessionTopicSchema, TaskRunSchema } from "./types/index.js";
+import {
+  CoveSessionSchema,
+  CoveTaskSchema,
+  DeviceSchema,
+  DomainSchema,
+  Id,
+  InboxEntrySchema,
+  PluginEventSchema,
+  PluginSchema,
+  ProviderSchema,
+  SessionTopicSchema,
+  TaskRunSchema,
+} from "./types/index.js";
 
 export interface TopicSpec {
   /** Subscribed per object (a task, a plugin). */
@@ -35,6 +47,7 @@ export const TOPICS = {
   plugins: { keyed: false, initial: "plugin/list", item: PluginSchema, module: "plugins", milestone: "M5" },
   plugin_events: { keyed: true, initial: "plugin/events", item: PluginEventSchema, module: "plugins", milestone: "M5" },
   session_topics: { keyed: false, initial: "topic/list", item: SessionTopicSchema, module: "topics", milestone: "M8" },
+  inbox: { keyed: false, initial: "inbox/list", item: InboxEntrySchema, module: "inbox", milestone: "M9" },
 } as const satisfies Record<Topic, TopicSpec>;
 
 /** The module `topic` belongs to; `undefined` for the core topics every hub has. */
@@ -92,6 +105,7 @@ export const ChangedParamsSchema = z
     changed("plugins", TOPICS.plugins),
     changed("plugin_events", TOPICS.plugin_events),
     changed("session_topics", TOPICS.session_topics),
+    changed("inbox", TOPICS.inbox),
   ])
   .describe("A change on a subscribed topic. Clients keep topics they do not know as unknown.");
 export type ChangedParams = z.infer<typeof ChangedParamsSchema>;

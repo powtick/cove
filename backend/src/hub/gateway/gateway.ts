@@ -29,6 +29,7 @@ import { abpErrorName, callFrame, errorData, errorFrame, notifyFrame, type Param
 import type { OpDeps } from "./ops.js";
 import type { Principal } from "./policy/index.js";
 import { Publisher, personalizeDevices, publishCodeUsed } from "./publish.js";
+import { sessionSeen, taskSeen } from "./seen.js";
 import type { HubSelf } from "./self.js";
 import type { ClientSink, ConnectionInfo, Upstream } from "./transport.js";
 
@@ -198,8 +199,8 @@ export class Gateway {
   async applyEffects(effects: Effects | undefined): Promise<void> {
     if (effects?.code_used) publishCodeUsed(this.#conns.values(), effects.code_used);
     if (effects?.sessions) this.#onSessions(effects.sessions);
-    if (effects?.seen) await this.deps.push?.seen(effects.seen.session, effects.seen.through);
-    if (effects?.task_seen) await this.deps.push?.taskSeen(effects.task_seen);
+    if (effects?.seen) await sessionSeen(this.deps, effects.seen);
+    if (effects?.task_seen) await taskSeen(this.deps, effects.task_seen);
     if (effects?.agent_setup !== undefined) this.deps.agentSetups.ready(effects.agent_setup);
     if (effects?.close_clients !== undefined) await this.closeClients(effects.close_clients, "credential_revoked");
     if (effects?.remove_nodes !== undefined) await this.#retireNodes(effects.remove_nodes);

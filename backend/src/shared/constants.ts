@@ -199,6 +199,8 @@ export const REQUEST_KEEP_MS = DAY_MS;
 /** Audit entries and withdrawn notifications are kept this long. */
 export const AUDIT_KEEP_DAYS = 180;
 export const NOTIFICATIONS_KEEP_DAYS = 7;
+/** Inbox entries that are over are remembered this long, so that reading a session again does not bring them back. */
+export const INBOX_KEEP_DAYS = 90;
 /** Cleanup jobs delete at most this many rows per transaction, so no run holds locks for long. */
 export const CLEANUP_BATCH = 500;
 /** How often each cleanup job runs when its last run left nothing behind. */

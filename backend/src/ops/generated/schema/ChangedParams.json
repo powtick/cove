@@ -322,6 +322,35 @@
         "topic",
         "cursor"
       ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "topic": {
+          "type": "string",
+          "const": "inbox"
+        },
+        "cursor": {
+          "$ref": "Cursor.json"
+        },
+        "upserts": {
+          "type": "array",
+          "items": {
+            "$ref": "InboxEntry.json"
+          }
+        },
+        "removes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "required": [
+        "topic",
+        "cursor"
+      ]
     }
   ],
   "description": "A change on a subscribed topic. Clients keep topics they do not know as unknown."

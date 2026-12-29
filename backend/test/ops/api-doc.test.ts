@@ -40,14 +40,14 @@ function tables(doc: string): Row[] {
 }
 
 const spans = (text: string): string[] => [...text.matchAll(/`([^`]+)`/g)].map((m) => m[1]!);
-/** Plugins and session topics have pages of their own; `plugins 5.1` cannot be taken for a section of api.md. */
+/** Plugins, session topics and the inbox have pages of their own; `plugins 5.1` cannot be taken for a section of api.md. */
 const pageOf = (name: string) => tables(read(`${name}.md`)).map((row) => ({ ...row, section: `${name} ${row.section}` }));
-const ROWS = [...tables(DOC), ...pageOf("plugins"), ...pageOf("topics")];
+const ROWS = [...tables(DOC), ...pageOf("plugins"), ...pageOf("topics"), ...pageOf("inbox")];
 const rowsIn = (prefix: string) => ROWS.filter((r) => r.section.startsWith(prefix));
 
-/** Operation rows of §1.4, §3.2–§3.8, of plugins.md §5.1 and of topics.md §4.1, one per operation name in the first cell. */
+/** Operation rows of §1.4, §3.2–§3.8, of plugins.md §5.1, of topics.md §4.1 and of inbox.md §4.1, one per operation name in the first cell. */
 function opRows(): [string, Row][] {
-  const sections = ["1.4", "3.2", "3.3", "3.4", "3.5", "3.6", "3.7", "3.8", "plugins 5.1", "topics 4.1"];
+  const sections = ["1.4", "3.2", "3.3", "3.4", "3.5", "3.6", "3.7", "3.8", "plugins 5.1", "topics 4.1", "inbox 4.1"];
   return sections.flatMap((s) => rowsIn(s)).flatMap((row) => spans(row.cells.Operation ?? "").map((name): [string, Row] => [name, row]));
 }
 
@@ -62,6 +62,7 @@ function milestoneOf(row: Row): string {
   if (row.section.startsWith("3.7")) return "M4";
   if (row.section.startsWith("plugins")) return "M5";
   if (row.section.startsWith("topics")) return "M8";
+  if (row.section.startsWith("inbox")) return "M9";
   if (row.section.startsWith("3.8")) return row.cells.Operation!.includes("(M1)") ? "M1" : "M2";
   return /M\d[ab]?/.exec(row.cells.M ?? "")![0];
 }
@@ -116,8 +117,10 @@ describe("api.md subscriptions, notifications, HTTP and node messages", () => {
     expect([...listed, "initialize", "ping"].sort()).toEqual(Object.keys(ABP_POLICY).sort());
   });
 
-  test("topics (§4.2, plugins.md §5.2, topics.md §4.2)", () => {
-    expect([...rowsIn("4.2"), ...rowsIn("plugins 5.2"), ...rowsIn("topics 4.2")].flatMap((r) => spans(r.cells.topic ?? "").slice(0, 1)).sort()).toEqual(Object.keys(TOPICS).sort());
+  test("topics (§4.2, plugins.md §5.2, topics.md §4.2, inbox.md §4.2)", () => {
+    expect([...rowsIn("4.2"), ...rowsIn("plugins 5.2"), ...rowsIn("topics 4.2"), ...rowsIn("inbox 4.2")].flatMap((r) => spans(r.cells.topic ?? "").slice(0, 1)).sort()).toEqual(
+      Object.keys(TOPICS).sort(),
+    );
   });
 
   test("notifications (§4.4, plus `_cove/changed` of §4.2)", () => {

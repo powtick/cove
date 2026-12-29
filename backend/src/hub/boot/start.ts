@@ -30,6 +30,7 @@ import { LocalAttachmentStore } from "../files/store.js";
 import type { HubIdentity } from "../handlers/context.js";
 import { ensureRecurringJobs, jobHandlers } from "../jobs/handlers.js";
 import { JobRunner } from "../jobs/runner.js";
+import { inboxJobHandlers } from "../modules/inbox/jobs.js";
 import { pluginJobHandlers } from "../modules/plugins/jobs.js";
 import type { PluginMachine } from "../modules/plugins/module.js";
 import { pushJobHandlers } from "../modules/push/jobs.js";
@@ -132,6 +133,7 @@ function enabledJobHandlers(app: HubApp, deps: Omit<Parameters<typeof jobHandler
     ...core,
     ...(backup && { backup_daily }),
     ...(app.push && pushJobHandlers(app.push)),
+    ...(app.inbox && inboxJobHandlers(app.inbox)),
     ...(app.schedules && taskJobHandlers(app.schedules, deps.clock)),
     ...(app.plugins && pluginJobHandlers(app.plugins, deps)),
     ...topicJobHandlers({ sessions: app.sessions, clock: deps.clock, applyEffects: (effects) => app.gateway.applyEffects(effects) }),
@@ -145,7 +147,7 @@ async function prepareJobs(
   { machine, backupEnabled, onError }: { readonly machine: HubMachine; readonly backupEnabled: boolean; readonly onError: (task: string, error: unknown) => void },
 ): Promise<JobRunner> {
   const jobs = new JobRunner({ ...deps, scheduler: machine.scheduler, handlers: enabledJobHandlers(app, deps, backupEnabled), onError });
-  const enabled = { pushEnabled: !!app.push, tasksEnabled: !!app.schedules, pluginsEnabled: !!app.plugins, backupEnabled };
+  const enabled = { pushEnabled: !!app.push, inboxEnabled: !!app.inbox, tasksEnabled: !!app.schedules, pluginsEnabled: !!app.plugins, backupEnabled };
   await ensureRecurringJobs({ ...enabled, db: deps.db, clock: machine.clock, newId: machine.newId, localOffset: machine.localOffset });
   return jobs;
 }

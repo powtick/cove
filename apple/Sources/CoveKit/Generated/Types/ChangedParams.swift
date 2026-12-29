@@ -17,6 +17,7 @@ public enum ChangedParams: Codable, Hashable, Sendable {
     case plugins(ChangedParams.Plugins)
     case pluginEvents(ChangedParams.PluginEvents)
     case sessionTopics(ChangedParams.SessionTopics)
+    case inbox(ChangedParams.Inbox)
     /// A `topic` this version does not know, kept verbatim.
     case unknown(JSONValue)
 
@@ -34,6 +35,7 @@ public enum ChangedParams: Codable, Hashable, Sendable {
         case .plugins: return "plugins"
         case .pluginEvents: return "plugin_events"
         case .sessionTopics: return "session_topics"
+        case .inbox: return "inbox"
         case .unknown(let value): return value["topic"]?.stringValue ?? ""
         }
     }
@@ -72,6 +74,8 @@ public enum ChangedParams: Codable, Hashable, Sendable {
             self = .pluginEvents(try ChangedParams.PluginEvents(from: decoder))
         case "session_topics":
             self = .sessionTopics(try ChangedParams.SessionTopics(from: decoder))
+        case "inbox":
+            self = .inbox(try ChangedParams.Inbox(from: decoder))
         default:
             return nil
         }
@@ -100,6 +104,8 @@ public enum ChangedParams: Codable, Hashable, Sendable {
         case .pluginEvents(let value):
             try value.encode(to: encoder)
         case .sessionTopics(let value):
+            try value.encode(to: encoder)
+        case .inbox(let value):
             try value.encode(to: encoder)
         case .unknown(let value):
             try value.encode(to: encoder)
@@ -524,6 +530,45 @@ public enum ChangedParams: Codable, Hashable, Sendable {
         public func encode(to encoder: any Encoder) throws {
             var c = encoder.container(keyedBy: CodingKeys.self)
             try c.encode("session_topics", forKey: ._tag)
+            try c.encode(self.cursor, forKey: .cursor)
+            try c.encodeIfPresent(self.upserts, forKey: .upserts)
+            try c.encodeIfPresent(self.removes, forKey: .removes)
+        }
+    }
+
+    public struct Inbox: Codable, Hashable, Sendable {
+        public var cursor: Cursor
+        public var upserts: [InboxEntry]?
+        public var removes: [String]?
+
+        public init(cursor: Cursor, upserts: [InboxEntry]? = nil, removes: [String]? = nil) {
+            self.cursor = cursor
+            self.upserts = upserts
+            self.removes = removes
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case cursor
+            case upserts
+            case removes
+            case _tag = "topic"
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            self.cursor = try c.decode(Cursor.self, forKey: .cursor)
+            self.upserts = try c.decodeIfPresent([InboxEntry].self, forKey: .upserts)
+            self.removes = try c.decodeIfPresent([String].self, forKey: .removes)
+            if let v = self.removes {
+                for e0 in v {
+                    if e0.utf16.count < 1 { throw schemaViolation("removes elements must have at least 1 characters", at: c.codingPath + [CodingKeys.removes]) }
+                }
+            }
+        }
+
+        public func encode(to encoder: any Encoder) throws {
+            var c = encoder.container(keyedBy: CodingKeys.self)
+            try c.encode("inbox", forKey: ._tag)
             try c.encode(self.cursor, forKey: .cursor)
             try c.encodeIfPresent(self.upserts, forKey: .upserts)
             try c.encodeIfPresent(self.removes, forKey: .removes)

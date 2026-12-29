@@ -6,6 +6,7 @@ import type * as z from "zod";
 import { DEVICE_OPS } from "./device.js";
 import { DOMAIN_OPS } from "./domain.js";
 import { FS_OPS } from "./fs.js";
+import { INBOX_OPS } from "./inbox.js";
 import { PLUGIN_OPS } from "./plugin.js";
 import { PROVIDER_OPS } from "./provider.js";
 import { PUSH_OPS } from "./push.js";
@@ -27,6 +28,7 @@ export const OPS = {
   ...PROVIDER_OPS,
   ...TASK_OPS,
   ...TOPIC_OPS,
+  ...INBOX_OPS,
   ...PLUGIN_OPS,
   ...PUSH_OPS,
 } as const;

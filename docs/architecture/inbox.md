@@ -1,0 +1,83 @@
+# Inbox
+
+The **inbox** (「收件箱」) holds what waits for the person, one entry for each matter: requests, errors, and work that ended. It is the built-in hub module `inbox`: switched off in the hub configuration, `inbox/*` returns `module_disabled` and clients show no inbox.
+
+It lives on the hub (`hub/modules/inbox/`). Nodes and ABP know nothing of it, and nothing is added to what an agent reads or writes. There is no command for agents to put something in: an agent that needs the person asks its own question, and stops.
+
+## 1. What is in it
+
+| Kind | Comes from | Leaves when |
+|---|---|---|
+| `pending` | A permission, plan approval, question, form or screen confirmation that waits; and a question of Codex that it asked while it went on working | It is answered anywhere, or cancelled. Only the second sort can be ticked off: the agent stands still for the others (`waits`) |
+| `error` | A turn that failed, a message that did not arrive, a run of an automation that failed | The session works again, the message is sent again, or the person ticks it off |
+| `done` | A turn's regular end that is the person's to know, and an automation's run that went well unless its task has `report` off | The person ticks it off, or writes in that session |
+
+- **Whose end it is** is the rule of notifications, in one place for both ([push.md](push.md#triggers-and-filtering), `sessions/starter.ts`). One line differs: a topic's main session that a background task woke and that has something to say is in the inbox, and does not ring.
+- **What the person watched happen is not in it**: an end while the session is on screen, or seen by the time the hub reads it. Requests and errors always are.
+- Opening an entry only marks it as looked at (`seen`, from how far the session or the task has been seen). It stays.
+
+## 2. One entry for each matter
+
+An entry is found again by its `key`; `fold.ts` works out what a page of events changes, without the database.
+
+- A card: the request. Its title may arrive late, which changes the entry in place. Shown again (another `occurrence`), it comes back by itself, put off or not.
+- How turns end: one entry for each session. A newer end takes the place of the one before; a reply that comes late fills it in, and does not bring back what is ticked off.
+- An automation's run: one entry, by the run's id. A failed turn of a run is its session's `error`, once.
+- States: `open` and `later` are listed. `done` is ticked off and can be taken back. `gone` was dealt with or overtaken: over for good. Entries that are over are remembered for 90 days, so that reading a session again brings nothing back.
+
+## 3. Reading the sessions
+
+The inbox reads the same committed events as notifications (`sessions/follower.ts`), behind a cursor of its own, `inbox_epoch` and `inbox_seq` of `sessions`. Entries and the cursor are written in one transaction: a hub that stops in between goes on where it was. One that fails is tried again every minute and holds up neither notifications nor other sessions.
+
+- **At the first start** (`begin.ts`), before the hub takes anything new, the inbox is filled with what waits right now, unanswered questions of Codex included. The cursor goes to the end, and `inbox_since` keeps ends and errors from before out for good. Nothing rings.
+- **With the module off** entries and cursors are removed; turned on again, it begins anew.
+- Notifications do not depend on it, nor it on them. Where the person is (`hub/presence.ts`) is known to both.
+
+## 4. Operations and topic
+
+The columns are those of [api.md §3](api.md#3-operations) and [§4.2](api.md#42-_covewatch-the-remaining-topics).
+
+### 4.1 Operations (`_cove/inbox/*`, M9)
+
+| Operation | Parameters → return | Errors | Who | Page | Screen |
+|---|---|---|---|---|---|
+| `inbox/list` | `{ after?, limit? }` → `{ items: InboxEntry[], next?, cursor }`, the newest first, `open` and `later` | — | C | Paginated | Inbox |
+| `inbox/done` | `{ entry, version }` → `{ entry }` | — | C | — | Inbox (✓) |
+| `inbox/later` | `{ entry, version }` → `{ entry }` | — | C | — | Inbox (Later) |
+| `inbox/restore` | `{ entry, version }` → `{ entry }`: back to `open`, put off or ticked off | — | C | — | Inbox (Undo, Move Back) |
+
+- An entry that changed since the person saw it stays as it is: `conflict { current }`, or without `current` when it is over. So nobody ticks off what they have not seen. Ticking off one that `waits` is `forbidden`.
+- Answering and replying are no operations of the inbox: `interaction/respond` and `session/prompt` do it, and the entry goes by itself.
+
+```ts
+InboxEntry = { id, kind: "pending" | "error" | "done", state: "open" | "later" | "done", version: int, session?, task?, topic?, request, occurrence,
+               interaction_kind?, waits: boolean, background?, reason?, preview?, title, device?, agent?, at, seen: boolean }
+             // request and occurrence as in a notification (§1 there), so a client finds the card or the turn. Texts are as written, never summed up.
+             // title: the session's title, or the task's name. device: its name. seen: looked at since. done only in the answer that says so
+```
+
+### 4.2 Topic
+
+| topic | key | Where the initial value comes from | What is pushed | When pushed | M |
+|---|---|---|---|---|---|
+| `inbox` | — | `inbox/list` | The whole `InboxEntry` / removed ids | An entry comes, changes, is put off or looked at; one that is no longer listed is a remove | M9 |
+
+## 5. Table
+
+`inbox_entries` (`0008_inbox.sql`)
+
+| Column | Type | Constraint |
+|---|---|---|
+| `id` | `text` | PK |
+| `key` | `text` | not null; unique. The matter (§2) |
+| `kind` | `text` | not null; check `in ('pending', 'error', 'done')` |
+| `session_id`, `task_id` | `text` | FK → `sessions(id)`, `tasks(id)` on delete cascade; one of them at least |
+| `request_id`, `occurrence`, `revision` | `text`, `text`, `bigint` | not null. As in `notifications` |
+| `interaction_kind`, `background`, `reason`, `preview` | `text`, `jsonb`, `text`, `text` | nullable |
+| `waits` | `boolean` | not null. The agent stands still until it is answered |
+| `state` | `text` | not null; check `in ('open', 'later', 'done', 'gone')` |
+| `version` | `int` | not null default 1; moves with every change |
+| `event_at`, `created_at`, `updated_at` | `timestamptz` | not null. `event_at` orders the list |
+
+- Indexes: `(event_at desc, id desc)` of the listed, `session_id`, `task_id`, and `updated_at` of those that are over for `cleanup_inbox`.
+- `sessions` got `inbox_epoch`, `inbox_seq` (default 0; null until the inbox has begun with a session that was there before it) and `inbox_since`.

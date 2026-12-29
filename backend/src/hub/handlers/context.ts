@@ -99,6 +99,8 @@ export interface Effects {
   readonly task_runs?: readonly string[];
   /** The user looked at this task: its notifications go. */
   readonly task_seen?: string;
+  /** Inbox entries that changed or are no longer listed. */
+  readonly inbox?: readonly string[];
   /** The domain's scheduled tasks were paused or resumed as a whole: what may go on now, goes on. */
   readonly automations?: boolean;
   /** Nodes removed from the domain: the gateway retires them (cut off, sessions closed in the hosted store; `nodes/retire.ts`). */

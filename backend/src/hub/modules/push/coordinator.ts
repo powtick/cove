@@ -7,7 +7,7 @@ import type { SqlDatabase, SqlRunner } from "../../../platform/db.js";
 import type { Clock } from "../../../shared/clock.js";
 import { CLEANUP_BATCH, CLEANUP_INTERVAL_MS, NOTIFICATIONS_KEEP_DAYS } from "../../../shared/constants.js";
 import type { PushMessage } from "../../../shared/schemas/push.js";
-import { priorBackground } from "../../db/abp-store/background.js";
+import { priorToPage } from "../../db/abp-store/background.js";
 import { getClient, setNotifyPrefs } from "../../db/repos/clients.js";
 import { getJobByKey, type JobRow } from "../../db/repos/jobs.js";
 import { type Notice, occurrenceReceipt } from "../../db/repos/notification-model.js";
@@ -251,9 +251,7 @@ export class PushCoordinator {
     const { db, domain } = this.deps;
     const turns = new PageTurns({ domain, session, epoch }, events);
     const replyKeys = [...turns.replied.keys()];
-    const first = events[0]?.seq ?? 1;
-    const withCards = events.some((e) => e.event.type === "interaction_opened" || e.event.type === "interaction_updated");
-    const prior = withCards && first > 1 ? await priorBackground(db, session, epoch, first) : undefined;
+    const prior = await priorToPage(db, session, epoch, events);
     const notices = pageNotices(domain, events, prior);
     await this.#serial(async () => {
       const page = await db.transaction(async (tx) => {

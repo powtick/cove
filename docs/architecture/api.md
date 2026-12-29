@@ -402,7 +402,7 @@ When the `automations` module is off, all task operations return `module_disable
 
 ### 3.9 Plugins, topics and the CLI
 
-- The operations, topics and errors of plugins (`_cove/plugin/*`, M5) are in [plugins.md §5](plugins.md#5-operations-topics-and-errors), those of session topics (`_cove/topic/*`, M8) in [topics.md §4](topics.md#4-operations-topic-and-error).
+- The operations, topics and errors of plugins (`_cove/plugin/*`, M5) are in [plugins.md §5](plugins.md#5-operations-topics-and-errors), those of session topics (`_cove/topic/*`, M8) in [topics.md §4](topics.md#4-operations-topic-and-error), those of the inbox (`_cove/inbox/*`, M9) in [inbox.md §4](inbox.md#4-operations-and-topic).
 - Descriptions of CLI subcommands (`cove ls`, `cove create`, `cove send` …) are generated from `ops/`, and each call is issued as the operation of the same name or per the whitelist in `ops/abp-policy.ts`; commands such as `cove wait` and `cove close <session>...` combine existing read operations and multiple write calls in the CLI, without a separate interface.
 
 ## 4. Subscriptions and events

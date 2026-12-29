@@ -595,6 +595,6 @@ Baseline migrations are in `hub/db/migrations/`, executed by sequence number.
 | `0005_automations_plugins.sql` | `tasks`, `task_runs` and the changes in §3.4; `plugin_libraries`, `plugins` and `plugin_events` (§3.10) |
 | `0006_task_options.sql` | The options of a task added after its first release (§3.4) |
 | `0007_topics.sql` | `session_topics`, and `topic_id` and `replaced_by` of `sessions` ([topics.md](topics.md#5-table)) |
-| `0008_inbox.sql` | `report` of `tasks` (§3.4) |
+| `0008_inbox.sql` | `inbox_entries`, `inbox_epoch`, `inbox_seq` and `inbox_since` of `sessions` ([inbox.md](inbox.md#5-table)), `report` of `tasks` (§3.4) |
 
 - Change tables in a new migration; shipped files are append-only, see [database.md §4](database.md#4-migrations-on-upgrade). `schema_migrations` is maintained by the migration program, with `version integer` as the positive integer primary key, and required `checksum text` and `applied_at timestamptz`.

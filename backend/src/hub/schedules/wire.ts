@@ -6,10 +6,11 @@ import { TERMINAL_AGENT } from "../../ops/index.js";
 import type { Scheduler } from "../../platform/clock.js";
 import type { SqlDatabase } from "../../platform/db.js";
 import type { Clock } from "../../shared/clock.js";
-import type { Logger } from "../../shared/log.js";
+import { errorCodeForLog, type Logger } from "../../shared/log.js";
 import type { Gateway } from "../gateway/gateway.js";
 import type { Principal } from "../gateway/policy/index.js";
 import { jsonObject } from "../handlers/context.js";
+import type { Inbox, RunEnd } from "../modules/inbox/service.js";
 import type { PushCoordinator } from "../modules/push/coordinator.js";
 import type { Answer } from "./launch.js";
 import { type RunNotice, Schedules } from "./service.js";
@@ -21,6 +22,7 @@ export interface ScheduleWiring {
   readonly newId: () => string;
   readonly gateway: () => Gateway;
   readonly push: PushCoordinator | undefined;
+  readonly inbox: Inbox | undefined;
   /** What the node on a device can do, as its bridge says; absent while it is offline. */
   readonly capabilities: (device: string) => JsonObject | undefined;
   readonly wake: () => void;
@@ -28,7 +30,7 @@ export interface ScheduleWiring {
 }
 
 export function wireSchedules(on: ScheduleWiring): Schedules {
-  const { db, clock, scheduler, newId, gateway, push, capabilities, wake, log } = on;
+  const { db, clock, scheduler, newId, gateway, push, inbox, capabilities, wake, log } = on;
   return new Schedules({
     db,
     clock,
@@ -45,7 +47,12 @@ export function wireSchedules(on: ScheduleWiring): Schedules {
       return lifecycle.success ? lifecycle.data.agents.some((agent) => agent.id === TERMINAL_AGENT && agent.command === true) : undefined;
     },
     publish: (tasks, runs) => gateway().applyEffects({ tasks, task_runs: runs }),
-    notify: async (notice) => push?.taskRun(noticeOf(notice)),
+    notify: async (notice) => {
+      const end = endOf(notice);
+      // Neither waits for the other: one that fails leaves the other its own.
+      const told = await Promise.allSettled([push?.taskRun(end), inbox?.taskRun(end)]);
+      for (const result of told) if (result.status === "rejected") log.error("task_end_not_told", { task: end.task, code: errorCodeForLog(result.reason) });
+    },
   });
 }
 
@@ -64,7 +71,7 @@ async function abp(gateway: Gateway, as: Principal, method: string, params: Json
   return { ok: false, error: typeof reply.error.name === "string" ? reply.error.name : "internal" };
 }
 
-function noticeOf({ task, run }: RunNotice): Parameters<PushCoordinator["taskRun"]>[0] {
+function endOf({ task, run }: RunNotice): RunEnd {
   return {
     task,
     run: run.id,

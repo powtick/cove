@@ -22,7 +22,8 @@
               "task_runs",
               "plugins",
               "plugin_events",
-              "session_topics"
+              "session_topics",
+              "inbox"
             ]
           },
           "key": {

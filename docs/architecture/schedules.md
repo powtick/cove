@@ -68,7 +68,7 @@ Reasons (`TASK_RUN_REASONS`): `hub_offline`, `still_running`, `hub_restarted`, `
 - It leaves the session open for good once the user wrote in it after the run's own message, or a later run did. What other agents write does not count.
 - A run that failed or was stopped keeps its session. A command's terminal closes itself.
 
-**Notifications**: every failure is told about, and every success unless `report` is off, not merged, under each client's own switches for completed and error. A success is told about by the task itself, a failed turn by its session's ordinary notification, any other failure by the task. Once the user joined in the run's turn, its session tells how that ended ([push.md](push.md#triggers-and-filtering)). Stopped and skipped runs are silent.
+**Notifications**: every failure is told about, and every success unless `report` is off, not merged, under each client's own switches for completed and error. A success is told about by the task itself, a failed turn by its session's ordinary notification, any other failure by the task. Once the user joined in the run's turn, its session tells how that ended ([push.md](push.md#triggers-and-filtering)). The [inbox](inbox.md) gets the same as an entry of its own; neither it nor the notification waits for the other. Stopped and skipped runs are silent.
 
 **Unseen failure** (`unseen_failure`, the red dot): the last failed run ended after the task was last opened on any client, and no run that ended later succeeded.
 

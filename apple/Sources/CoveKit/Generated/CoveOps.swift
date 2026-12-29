@@ -221,6 +221,14 @@ public enum CoveOps {
     public static let topicRename = CoveMethod<TopicRenameParams, TopicCreateResult>(name: "_cove/topic/rename")
     /// Takes a topic away. Its sessions stay as they are, or with `close_sessions` the hub closes them one after the other, the main one first; one on a device out of reach is closed once it is back.
     public static let topicDissolve = CoveMethod<TopicDissolveParams, Empty>(name: "_cove/topic/dissolve")
+    /// What waits for the person, the newest first, put off or not.
+    public static let inboxList = CoveMethod<InboxListParams, InboxListResult>(name: "_cove/inbox/list")
+    /// Ticks an entry off. One whose agent stands still until it is answered cannot be.
+    public static let inboxDone = CoveMethod<InboxDoneParams, InboxDoneResult>(name: "_cove/inbox/done")
+    /// Puts an entry off. It comes back by itself when something new happens to it.
+    public static let inboxLater = CoveMethod<InboxDoneParams, InboxDoneResult>(name: "_cove/inbox/later")
+    /// Takes an entry back to the open ones, put off or ticked off.
+    public static let inboxRestore = CoveMethod<InboxDoneParams, InboxDoneResult>(name: "_cove/inbox/restore")
     /// The domain's plugins.
     public static let pluginList = CoveMethod<PluginListParams, PluginListResult>(name: "_cove/plugin/list")
     /// One plugin, its manifest and its settings.

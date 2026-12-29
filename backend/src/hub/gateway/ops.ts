@@ -24,6 +24,7 @@ import { sessionList, sessionMarkSeen } from "../handlers/sessions.js";
 import { sessionSwitchHistory, sessionSwitchService } from "../handlers/switch-service.js";
 import { type UpdateHandlerDeps, updateRetry, updateStart } from "../handlers/updates.js";
 import { fsSearch, repoBranches, repoMove, repoRemove, requestGet, worktreeCreate, worktreeList, worktreeRemove } from "../handlers/worktrees.js";
+import type { Inbox } from "../modules/inbox/service.js";
 import type { PluginModule } from "../modules/plugins/module.js";
 import {
   type PluginOpDeps,
@@ -94,6 +95,7 @@ export type OpDeps = UpdateHandlerDeps &
   SessionPorts & {
     readonly presence: Presence;
     readonly push: PushCoordinator | undefined;
+    readonly inbox: Inbox | undefined;
     /** Absent while the module `automations` is off; its operations are refused before they get here. */
     readonly schedules: Schedules | undefined;
     /** Absent while the module `plugins` is off; its operations are refused before they get here. */
@@ -175,6 +177,18 @@ async function presenceReport(ctx: OpContext, p: OpParams<"presence/report">): P
   return ok({ result: {} });
 }
 
+function onInbox<R>(ctx: OpContext, run: (inbox: Inbox) => Promise<Outcome<Handled<R>>>): Promise<Outcome<Handled<R>>> {
+  const { inbox } = ctx.deps;
+  return inbox ? run(inbox) : Promise.resolve(refuse("internal"));
+}
+
+async function inboxList(ctx: OpContext, inbox: Inbox, p: OpParams<"inbox/list">): Promise<Outcome<Handled<OpResult<"inbox/list">>>> {
+  // Taken before reading: what changes meanwhile comes again.
+  const cursor = ctx.deps.cursor("inbox");
+  const page = await inbox.list(p);
+  return page.ok ? ok({ result: { ...page.value, cursor } }) : page;
+}
+
 function onTasks<R>(ctx: OpContext, run: (deps: TaskDeps) => Promise<Outcome<Handled<R>>>): Promise<Outcome<Handled<R>>> {
   const { schedules } = ctx.deps;
   return schedules ? run({ ...ctx.deps, schedules }) : Promise.resolve(refuse("internal"));
@@ -254,6 +268,10 @@ export const OP_HANDLERS: ReadonlyMap<OpName, OpRun> = new Map([
   entry("node/remove", OPS["node/remove"].params, (c, p) => nodeRemove(c.deps, c.caller, p)),
   entry("client/create_pairing", OPS["client/create_pairing"].params, (c, p) => clientCreatePairing(c.deps, c.caller, p)),
   entry("client/revoke", OPS["client/revoke"].params, (c, p) => clientRevoke(c.deps, c.caller, p)),
+  entry("inbox/list", OPS["inbox/list"].params, (c, p) => onInbox(c, (inbox) => inboxList(c, inbox, p))),
+  entry("inbox/done", OPS["inbox/done"].params, (c, p) => onInbox(c, (inbox) => inbox.mark("inbox/done", p))),
+  entry("inbox/later", OPS["inbox/later"].params, (c, p) => onInbox(c, (inbox) => inbox.mark("inbox/later", p))),
+  entry("inbox/restore", OPS["inbox/restore"].params, (c, p) => onInbox(c, (inbox) => inbox.mark("inbox/restore", p))),
   entry("push/register", OPS["push/register"].params, (c, p) => onPushClient(c, (push, client) => push.register(client, p))),
   entry("push/unregister", OPS["push/unregister"].params, (c) => onPushClient(c, (push, client) => push.unregister(client))),
   entry("presence/report", OPS["presence/report"].params, (c, p) => presenceReport(c, p)),

@@ -27,6 +27,7 @@ import {
 import * as z from "zod";
 import { appendEvent, type ConnectionContext, deliverFirstInput, endSession } from "./abp.js";
 import { dispatchExtendedOp } from "./cove-extra.js";
+import { dispatchInboxOp } from "./inbox.js";
 import { preserveAuthAcrossReset } from "./persist.js";
 import { mockPluginOps } from "./plugins.js";
 import { assertValid, assertValidJson, compareSemver, isoAt, MockError, paginate, personalizeDeviceChange, toJson } from "./protocol.js";
@@ -813,6 +814,8 @@ function dispatchOp(state: MockState, listeners: HubListeners, ctx: CoveCallCont
         params,
       );
       if (topic) return topic.result;
+      const inbox = dispatchInboxOp({ state, listeners }, op, params);
+      if (inbox) return inbox.result;
       const extended = dispatchExtendedOp(state, listeners, ctx, op, params);
       if (extended.handled) return extended.result;
       throw new MockError("internal", `unhandled operation ${op}`);

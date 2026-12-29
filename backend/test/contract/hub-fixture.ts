@@ -12,6 +12,7 @@ import { startBackup } from "../../src/hub/db/repos/backups.js";
 import { insertClient } from "../../src/hub/db/repos/clients.js";
 import { insertCredential } from "../../src/hub/db/repos/credentials.js";
 import { insertDevice } from "../../src/hub/db/repos/devices.js";
+import { writeEntries } from "../../src/hub/db/repos/inbox.js";
 import { insertJob } from "../../src/hub/db/repos/jobs.js";
 import { insertNode } from "../../src/hub/db/repos/nodes.js";
 import { insertRetainedProfile } from "../../src/hub/db/repos/profile.js";
@@ -197,6 +198,12 @@ async function seedTopic(db: SqlDatabase, topic: { id: string; name: string; mai
   });
 }
 
+/** How a session's turn ended, waiting for the person. */
+async function seedInbox(db: SqlDatabase, entry: { id: string; session: string }, at: Date): Promise<void> {
+  const about = { key: `${entry.session}/end`, kind: "done" as const, session: entry.session, request: "turn", occurrence: now, revision: 1, waits: false, state: "open" as const, event_at: now };
+  await db.transaction((tx) => writeEntries(tx, [about], () => entry.id, at));
+}
+
 /** A finished `worktree/create` of the owner client's, for `request/get`. */
 async function seedRequests(db: SqlDatabase, at: Date): Promise<void> {
   const scope = `c:${ids.ownerClient}`;
@@ -224,6 +231,7 @@ export async function seedVariant(db: SqlDatabase, seed: Seed, at = new Date(now
   if (seed.kind === "pagination" && seed.op === "task/runs")
     await insertRun(db, { id: ids.secondTaskRun, task: ids.task, planned_at: now, trigger: "manual", state: "skipped", reason: "cancelled" }, at);
   if (seed.kind === "pagination" && seed.op === "topic/list") await seedTopic(db, { id: ids.secondTopic, name: "Second fixture topic", main_session: ids.session }, at);
+  if (seed.kind === "pagination" && seed.op === "inbox/list") await seedInbox(db, { id: ids.secondInboxEntry, session: ids.session }, at);
   if (seed.kind !== "variant") return;
   if (seed.variant === "branch_gone") await db.query("update sessions set worktree_id = $1 where id = $2", [ids.missing, ids.archivedSession]);
   if (seed.variant === "stale_device_version") await db.query("update devices set version = version + 1 where id = $1", [ids.personalDevice]);
@@ -243,6 +251,7 @@ export async function seedHub(db: SqlDatabase, seed: Seed): Promise<void> {
   if (seed.kind !== "variant" || seed.variant !== "empty") {
     await seedSessions(db, at);
     await seedTopic(db, { id: ids.topic, name: "Existing fixture topic", main_session: ids.secondSession }, at);
+    await seedInbox(db, { id: ids.inboxEntry, session: ids.secondSession }, at);
     await seedTasks(db, at);
   }
   await seedRequests(db, at);

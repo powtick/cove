@@ -60,6 +60,7 @@ export function jobHandlers(deps: JobHandlerDeps): JobHandlers {
 export interface RecurringDeps {
   readonly backupEnabled?: boolean;
   readonly pushEnabled?: boolean;
+  readonly inboxEnabled?: boolean;
   readonly tasksEnabled?: boolean;
   readonly pluginsEnabled?: boolean;
   readonly db: SqlDatabase;
@@ -75,6 +76,7 @@ export async function ensureRecurringJobs(deps: RecurringDeps): Promise<void> {
   const kinds = [
     ...CLEANUP_KINDS,
     ...(deps.pushEnabled ? [JOB_KINDS.cleanup_notifications] : []),
+    ...(deps.inboxEnabled ? [JOB_KINDS.cleanup_inbox] : []),
     ...(deps.tasksEnabled ? [JOB_KINDS.cleanup_task_runs] : []),
     ...(deps.pluginsEnabled ? [JOB_KINDS.cleanup_plugin_events, JOB_KINDS.check_plugin_libraries] : []),
   ];

@@ -84,6 +84,7 @@ public struct WatchParams: Codable, Hashable, Sendable {
             case plugins
             case pluginEvents = "plugin_events"
             case sessionTopics = "session_topics"
+            case inbox
         }
     }
 }

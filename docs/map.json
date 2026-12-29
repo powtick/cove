@@ -150,6 +150,10 @@
       "docs": ["docs/architecture/topics.md"]
     },
     {
+      "code": ["backend/src/hub/modules/inbox/**"],
+      "docs": ["docs/architecture/inbox.md"]
+    },
+    {
       "code": ["backend/src/hub/backup/**"],
       "docs": ["docs/architecture/storage.md", "docs/architecture/deployment.md"]
     },
