@@ -40,14 +40,35 @@ const REDRAW_MS = 2000;
 // Ctrl+U removes the current line or the preceding line break. Recheck the screen between batches.
 const CLEAR_BATCH = 32;
 
+// CJK scripts and their full-width punctuation occupy two terminal cells.
+const WIDE = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\u3000-\u303f\uff01-\uff60\uffe0-\uffe6\p{Emoji_Presentation}]/u;
+
+function wrappedRows(text: string, cols: number | undefined): number {
+  let rows = 1;
+  let col = 0;
+  for (const char of text) {
+    if (char === "\n") {
+      rows++;
+      col = 0;
+      continue;
+    }
+    if (/\p{Mark}/u.test(char)) continue;
+    const width = WIDE.test(char) ? 2 : 1;
+    if (cols && col && col + width > cols) {
+      rows++;
+      col = 0;
+    }
+    col += width;
+  }
+  return rows;
+}
+
 /** Never clear or submit history recalled by a key racing a dequeue. */
 export function recalledDraft(texts: readonly string[], options: { edit?: string; submit?: boolean; clear?: string[] }): InputStrategy {
   const expected = texts.join("\n");
-  const count = expected.split("\n").length;
+  const singleLine = !expected.includes("\n");
   let previous: string | undefined;
-  // Each line and each separator costs at most one deletion. A partial redraw
-  // can arrive before the previous keys have finished draining.
-  let budget = 2 * count;
+  let budget: number | undefined;
   let lastChange: number | undefined;
   let before: number | undefined;
   const edit = strategy((obs) => {
@@ -77,11 +98,14 @@ export function recalledDraft(texts: readonly string[], options: { edit?: string
     }
     if (previous !== input.text) lastChange = obs.now_ms;
     else if (lastChange !== undefined && obs.now_ms - lastChange >= REDRAW_MS) return reject;
+    // Allow one deletion per screen row and separator, even for a scrolled
+    // draft. A partial repaint must never replenish the budget.
+    budget ??= 2 * wrappedRows(expected, obs.screen?.cols);
     if (budget <= 0 || (previous === input.text && !obs.screen_changed)) {
       previous = input.text;
       return wait;
     }
-    const presses = options.clear ?? Array(Math.min(budget, CLEAR_BATCH, count === 1 ? 1 : 2 * (input.text?.split("\n").length ?? 1))).fill("ctrl+u");
+    const presses = options.clear ?? Array(Math.min(budget, CLEAR_BATCH, singleLine ? 1 : 2 * (input.text?.split("\n").length ?? 1))).fill("ctrl+u");
     budget -= presses.length;
     previous = input.text;
     return { type: "do", actions: [{ type: "keys", keys: toPresses(presses) }] };

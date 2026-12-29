@@ -434,3 +434,19 @@ test("a clipped queue preview is insufficient to clear or submit a different dra
     expect(edit.step({ ...base, screen_state: { input: { ready: true, empty: false, text: "a much…" } } })).toMatchObject({ type: "abort", abort: { reason: "input_not_editable" } });
   }
 });
+
+test("the recall limit counts double-width cells at the observed terminal width", () => {
+  for (const [cols, rows] of [
+    [100, 3],
+    [50, 5],
+    [202, 1],
+  ] as const) {
+    const text = "文".repeat(101);
+    const edit = recalledDraft([text], {});
+    const screen = screenFromText(cols, 1, "文");
+    const input = { ready: true, empty: false, clipped: true as const, text: "文" };
+    const repaint = { ...base, screen, screen_state: { input }, screen_changed: true };
+    for (let i = 0; i < 2 * rows; i++) expect(edit.step(repaint).type).toBe("do");
+    expect(edit.step(repaint).type).toBe("wait");
+  }
+});
