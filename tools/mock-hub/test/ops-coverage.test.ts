@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { ClientEngine, type ClientOutput } from "@agent-bridge/client";
 import { isJsonObject, type JsonValue } from "@agent-bridge/protocol";
-import { CLIENT_ROUTES, COVE_API_VERSION, OPS, type OpName, parseConnectLink, SESSION_EVENT_TYPES, workspacePageToken } from "@cove/backend/ops";
+import { CLIENT_ROUTES, COVE_API_VERSION, type Domain, OPS, type OpName, parseConnectLink, SESSION_EVENT_TYPES, workspacePageToken } from "@cove/backend/ops";
 
 import { buildFixtureBundle, MOCK_DEFAULTS, MockHub, SCENARIO_NAMES } from "../src/index.js";
 
@@ -197,6 +197,7 @@ describe("mock-hub complete OPS coverage", () => {
 
     // 2. Updates (switch to update-available, start, then simulate failed and retry)
     hub.setScenario("update-available");
+    expect(callOk<{ domain: Domain }>("update/check", {}).domain.update.available?.version).toBe("0.3.0");
     callOk("update/start", { request_id: "0190a8ff-0000-7000-8000-000000000102", version: "0.3.0" });
     hub.setScenario("update-failed");
     callOk("update/retry", { request_id: "0190a8ff-0000-7000-8000-000000000103" });

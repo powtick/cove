@@ -711,6 +711,14 @@ function dispatchOp(state: MockState, listeners: HubListeners, ctx: CoveCallCont
       return { prefs };
     }
 
+    // The check is over at once and finds nothing newer than the scenario has.
+    case "update/check": {
+      const { check_error: _failed, ...update } = state.domain.update;
+      state.domain = { ...state.domain, update };
+      broadcastDomain(state, listeners);
+      return { domain: state.domain };
+    }
+
     case "update/start": {
       const available = state.domain.update.available?.version;
       if (!available) throw new MockError("no_update_available", "no update available");
