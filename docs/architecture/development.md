@@ -66,7 +66,7 @@ backend/
       devices/      the Device the clients see (shared by handlers and the devices topic)
       domain/       the Domain the clients see, domain setting checks and initial values (shared by handlers and the domain topic)
       db/           repositories (repos/), migrations (migrations/, numbered SQL that is only added, never changed) and running them beside a hub that keeps serving (online.ts), ABP hosted storage (abp-store/), lock order (see database.md)
-      modules/push/ the push module and the /notify event stream; modules interoperate only through the hub's event bus (see extensions.md); modules/plugins/ runs plugins (see plugins.md)
+      modules/push/ the push module and the /notify event stream (what an event asks or tells is read in notices/); modules interoperate only through the hub's event bus (see extensions.md); modules/plugins/ runs plugins (see plugins.md)
       services/ (provider and model registry, encrypted credential storage and operations) jobs/ updates/ admin/ backup/
                     third-party services, the to-do table (see storage.md), all updates, the admin socket, backups
     node/       hub-link/ (control connection, link dial-in, outbox), launcher/ (startup program resolution and prefix scrubbing by platform), terminal-hosts/ (terminal host interface, herdr-core/ adapter and endpoint/startup; the common tests every adapter passes are in backend/test/node/terminal-hosts/; see terminals.md), terminal/ (headless xterm.js per terminal, input), hooks/ and integrations/ (global hooks, skills, agent trust, settings and MCP files), agents/, fs/, worktrees/, resources/, cli-socket/, requests/, storage/ (the node directory), update/

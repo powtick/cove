@@ -4,7 +4,7 @@ The hub's own features (push, scheduled tasks, plugins, topics, IM channels, bac
 
 ## 1. Built-in hub modules
 
-The push module in `hub/modules/push/` generates desktop events and iOS encrypted bodies from committed turns and cards, and provides the `/notify` event stream with heartbeats plus the `POST /presence` bound to that stream; the persisted notification and receiver model is in `hub/db/repos/notification-model.ts`, shared by repositories and push.
+The push module in `hub/modules/push/` generates desktop events and iOS encrypted bodies from committed turns and cards, and provides the `/notify` event stream with heartbeats plus the `POST /presence` bound to that stream; the persisted notification and receiver model is in `hub/db/repos/notification-model.ts`, shared by repositories and push. What an event asks of the person or tells them is read in `hub/notices/`, and `hub/sessions/follower.ts` reads a session's events page by page for one reader, each with a cursor of its own: neither belongs to a module.
 
 Push, scheduled tasks, [topics](topics.md), IM channels and backup are each a hub module. They are released with the hub, run in the hub process and use the operation layer directly. The module `plugins` runs programs of others, each in its own process ([plugins.md](plugins.md)).
 

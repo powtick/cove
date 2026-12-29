@@ -1,6 +1,6 @@
-import { sha256Hex } from "../../../platform/crypto.js";
-import { pushId } from "../../../platform/push-encryption.js";
-import type { PushKind, PushLocation } from "../../../shared/schemas/push.js";
+import { sha256Hex } from "../../platform/crypto.js";
+import { pushId } from "../../platform/push-encryption.js";
+import type { PushKind, PushLocation } from "../../shared/schemas/push.js";
 
 export function notificationKey(domain: string, session: string, kind: PushKind, request: string): string {
   return sha256Hex(JSON.stringify([domain, session, kind === "pending" ? "interaction" : "turn", request]));

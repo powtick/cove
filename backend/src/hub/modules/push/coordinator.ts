@@ -22,6 +22,7 @@ import {
   type Recipient,
   recipients,
   rememberOccurrences,
+  retire,
   retiredKeys,
   type SessionInfo,
   taskNotices,
@@ -31,11 +32,11 @@ import {
 import { forgetPushClient, pushRegistration, pushTargets, registerPush } from "../../db/repos/push-clients.js";
 import type { ClosingReason } from "../../gateway/gateway.js";
 import type { JobOutcome } from "../../jobs/runner.js";
+import { PageTurns } from "../../notices/ends.js";
+import { notificationIdentity, notificationKey } from "../../notices/identity.js";
+import { pageNotices } from "../../notices/page.js";
 import { ok, refuse } from "../../outcome.js";
 import type { Presence } from "../../presence.js";
-import { pageNotices } from "./background.js";
-import { PageTurns } from "./ends.js";
-import { notificationIdentity, notificationKey } from "./identity.js";
 import { address, newestNotices, planDelivery } from "./policy.js";
 import { cancelSends, enqueue, jobTarget, postponeEscalations } from "./queue.js";
 import { NotifyStreams } from "./streams.js";
@@ -271,7 +272,7 @@ export class PushCoordinator {
         // Coalesce before dropping withdrawals. A failed input can have been retried in this same page.
         const newest = newestNotices(found, retired).filter((n) => n.kind !== "error" || !n.closed || before.has(n.key));
         await turns.quoteReplies(tx, newest, before);
-        const latest = await turns.told(tx, newest, before, main);
+        const latest = await this.#told(tx, turns, newest, before, main);
         if (!latest.length) return undefined;
         const keys = latest.map((n) => n.key);
         const deployed = await recipients(tx, keys);
@@ -286,6 +287,22 @@ export class PushCoordinator {
       });
       if (page) this.#publish(page.changes, page.info);
     });
+  }
+
+  /** Leaves out the ends that are somebody else's to read. One that never will be told is not looked at again. */
+  async #told(tx: SqlRunner, turns: PageTurns, latest: readonly Notice[], before: ReadonlyMap<string, Notice>, main: boolean): Promise<Notice[]> {
+    const tellings = await turns.tellings(
+      tx,
+      latest.filter((n) => n.kind === "done" && !before.has(n.key)),
+      main,
+    );
+    const silent = [...tellings].filter(([, telling]) => !telling.ring);
+    await retire(
+      tx,
+      turns.at.session,
+      silent.filter(([, { starter }]) => starter === "task" || (starter === "session" && !main)).map(([key]) => key),
+    );
+    return latest.filter((n) => tellings.get(n.key)?.ring !== false);
   }
 
   async #save(tx: SqlRunner, changes: NoticeDelivery[]) {

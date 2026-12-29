@@ -5,7 +5,7 @@ import type { HubApp } from "../../../src/hub/app.js";
 import { PostgresAbpStore } from "../../../src/hub/db/abp-store/store.js";
 import { JobRunner } from "../../../src/hub/jobs/runner.js";
 import { pushJobHandlers } from "../../../src/hub/modules/push/jobs.js";
-import { relevant } from "../../../src/hub/modules/push/policy.js";
+import { relevant } from "../../../src/hub/notices/notice.js";
 import { COVE_EXT } from "../../../src/hub/stamp.js";
 import type { OpName } from "../../../src/ops/index.js";
 import type { ApnsDelivery, ApnsRegistration, ApnsResult } from "../../../src/platform/apns.js";

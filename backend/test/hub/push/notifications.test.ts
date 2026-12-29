@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
 import type { Event, Interaction, KnownEvent, SessionState } from "@agent-bridge/protocol";
 import { PostgresAbpStore } from "../../../src/hub/db/abp-store/store.js";
-import { inputRequest, notificationIdentity } from "../../../src/hub/modules/push/identity.js";
-import { noticeOf } from "../../../src/hub/modules/push/policy.js";
+import { inputRequest, notificationIdentity } from "../../../src/hub/notices/identity.js";
+import { noticeOf } from "../../../src/hub/notices/notice.js";
 import { replyTurn } from "../../../src/hub/sessions/reply.js";
 import { COVE_EXT } from "../../../src/hub/stamp.js";
 import * as ops from "../../../src/ops/index.js";

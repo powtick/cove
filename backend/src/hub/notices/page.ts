@@ -1,7 +1,7 @@
 import { type EventEnvelope, knownEvent, type SessionState, type SubagentInfo } from "@agent-bridge/protocol";
-import type { Notice } from "../../db/repos/notification-model.js";
+import type { Notice } from "../db/repos/notification-model.js";
 import { inputRequest, notificationIdentity } from "./identity.js";
-import { noticeOf } from "./policy.js";
+import { noticeOf } from "./notice.js";
 
 type Target = NonNullable<Notice["background"]>;
 
@@ -27,8 +27,12 @@ function targetOf(agents: Map<string, SubagentInfo>, task: Target): Target {
 
 /** Task outcomes stay on their own rows. Session state supplies ancestry for pending requests. */
 export function pageNotices(domain: string, events: readonly EventEnvelope[], initial: Context = {}): Notice[] {
+  return [...noticesInOrder(domain, events, initial)].map(({ notice }) => notice);
+}
+
+/** The same, each with the event it is from. */
+export function* noticesInOrder(domain: string, events: readonly EventEnvelope[], initial: Context = {}): Generator<{ readonly seq: number; readonly notice: Notice }> {
   let { state, screenOnly } = initial;
-  const notices: Notice[] = [];
   for (const env of events) {
     if (env.event.type === "session_updated") {
       const e = knownEvent(env.event);
@@ -45,9 +49,8 @@ export function pageNotices(domain: string, events: readonly EventEnvelope[], in
       // A screen-only permission stays on the main conversation, without guessing who asked.
       continue;
     }
-    notices.push(n);
+    yield { seq: env.seq, notice: n };
   }
-  return notices;
 }
 
 function mayBeChild(state: SessionState | undefined) {

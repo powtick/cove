@@ -36,18 +36,19 @@ import { onHubStartedUpdates, type UpdateHandlerDeps } from "./handlers/updates.
 import { HubHttp } from "./http/router.js";
 import { type PluginMachine, type PluginModule, pluginModule } from "./modules/plugins/module.js";
 import { PushCoordinator } from "./modules/push/coordinator.js";
-import { relevant } from "./modules/push/policy.js";
-import { PushTimeline } from "./modules/push/timeline.js";
+import { pushReader, withdrawAll } from "./modules/push/timeline.js";
 import type { NodeIdentity } from "./nodes/authenticate.js";
 import { NodeControl } from "./nodes/control.js";
 import { type LinkSocket, NodeLinks } from "./nodes/links.js";
 import { type ControlSink, NodeRegistry, type OnlineNode } from "./nodes/registry.js";
 import { closeSessionsOf, type RetirementPorts, retireNodes } from "./nodes/retire.js";
+import { relevant } from "./notices/notice.js";
 import { Presence } from "./presence.js";
 import type { Schedules } from "./schedules/service.js";
 import { wireSchedules } from "./schedules/wire.js";
 import { archiveEnded, hasEnded } from "./sessions/archive.js";
 import type { SessionDeps } from "./sessions/deps.js";
+import { SessionFollower } from "./sessions/follower.js";
 import { InFlightLaunches } from "./sessions/launches.js";
 import { SwitchCoordinator } from "./sessions/switch-coordinator.js";
 import { topicEffects } from "./topics/started.js";
@@ -97,7 +98,7 @@ export class HubApp {
   readonly presence = new Presence();
   readonly push: PushCoordinator | undefined;
   readonly plugins: PluginModule | undefined;
-  readonly pushTimeline: PushTimeline;
+  readonly pushTimeline: SessionFollower;
   /** Scheduled tasks; absent while the module `automations` is off. */
   readonly schedules: Schedules | undefined;
   readonly gateway: Gateway;
@@ -160,7 +161,7 @@ export class HubApp {
       : undefined;
     const peerEvents = new PeerEvents(options.epoch);
     const store = this.#watchStore(db, peerEvents);
-    this.pushTimeline = new PushTimeline(db, store, this.push, (session) => this.#log.error("push_timeline_failed", { session }), options.hub.id);
+    this.pushTimeline = new SessionFollower(db, store, pushReader(db, this.push, options.hub.id), (session) => this.#log.error("push_timeline_failed", { session }));
     this.#store = store;
     const engine = new AggregatorEngine({ server: { name: "cove-hub", version: options.hub.version }, contentDecoder: options.contentDecoder ?? rawContentDecoder(DEFAULT_AGENT_ADAPTERS) });
     this.aggregator = new Aggregator(engine, { clients: upstream.clients, upstreams: this.links, store, clock: { now: () => clock.now().getTime() } });
@@ -253,7 +254,8 @@ export class HubApp {
     await orphanUnfinished(options.db, options.clock.now());
     const app = new HubApp(options);
     await app.uploads.recover();
-    await app.pushTimeline.recover(options.clock.now());
+    if (!app.push) await withdrawAll(options.db, options.clock.now());
+    await app.pushTimeline.recover();
     for (const node of await nodeHosts(options.db)) {
       // A removal the hub stopped in the middle of is finished before the sessions are read again.
       if (node.removed) await closeSessionsOf(app.#retirement, node.device_id);

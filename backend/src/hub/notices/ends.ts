@@ -1,14 +1,13 @@
-// The regular ends of turns as notifications: which of them are told, and the reply they quote. The rule itself is
-// sessions/starter.ts.
+// The regular ends of turns: who set them off, and the reply they quote. What of it is told is sessions/starter.ts.
 import { type EventEnvelope, knownEvent, type Turn } from "@agent-bridge/protocol";
 
-import type { SqlRunner } from "../../../platform/db.js";
-import type { Notice } from "../../db/repos/notification-model.js";
-import { retire, storedTurns, turnReplies } from "../../db/repos/notifications.js";
-import { firstSentence, replyTurn } from "../../sessions/reply.js";
-import { starterOf, tellEnd, turnMessages } from "../../sessions/starter.js";
+import type { SqlRunner } from "../../platform/db.js";
+import type { Notice } from "../db/repos/notification-model.js";
+import { storedTurns, turnReplies } from "../db/repos/notifications.js";
+import { firstSentence, replyTurn } from "../sessions/reply.js";
+import { type Starter, starterOf, type Telling, tellEnd, turnMessages } from "../sessions/starter.js";
 import { inputRequest, notificationIdentity, notificationKey } from "./identity.js";
-import { noticeOf } from "./policy.js";
+import { noticeOf } from "./notice.js";
 
 interface Place {
   readonly domain: string;
@@ -24,7 +23,7 @@ export class PageTurns {
   readonly replied = new Map<string, string>();
 
   constructor(
-    private readonly at: Place,
+    readonly at: Place,
     events: readonly EventEnvelope[],
   ) {
     for (const env of events) {
@@ -70,26 +69,21 @@ export class PageTurns {
     }
   }
 
-  /** Leaves out the ends that are somebody else's to read. One that never will be told is not looked at again. */
-  async told(tx: SqlRunner, latest: readonly Notice[], before: ReadonlyMap<string, Notice>, main: boolean): Promise<Notice[]> {
+  /** Who set off the turns these are the ends of, and what of that is told. */
+  async tellings(tx: SqlRunner, ends: readonly Notice[], main: boolean): Promise<Map<string, Telling & { readonly starter: Starter }>> {
     const { session, epoch } = this.at;
-    const ends = latest.filter((n) => n.kind === "done" && !before.has(n.key));
     const messages = await turnMessages(
       tx,
       session,
       epoch,
       ends.map((n) => n.request),
     );
-    const silent = new Set<string>();
-    const never: string[] = [];
-    for (const { key, request, preview } of ends) {
-      const turn = this.updated.get(request);
-      const starter = turn ? starterOf(turn, messages.get(request) ?? []) : "unknown";
-      if (tellEnd(starter, { main, replied: preview !== undefined }).ring) continue;
-      silent.add(key);
-      if (starter === "task" || (starter === "session" && !main)) never.push(key);
-    }
-    await retire(tx, session, never);
-    return latest.filter((n) => !silent.has(n.key));
+    return new Map(
+      ends.map(({ key, request, preview }) => {
+        const turn = this.updated.get(request);
+        const starter = turn ? starterOf(turn, messages.get(request) ?? []) : "unknown";
+        return [key, { starter, ...tellEnd(starter, { main, replied: preview !== undefined }) }];
+      }),
+    );
   }
 }
