@@ -464,6 +464,9 @@ function inParent(input: InputStrategy): InputStrategy {
   });
 }
 
+// Allow the first queue footer to settle across spinner redraws before giving up on the chord.
+const QUEUE_FOOTER_MS = 1000;
+
 /** Claude Code's step machines. `fork` is not one: it forks at launch (`--resume … --fork-session`). */
 export const input: InputFactories = {
   agent_message: messageChild,
@@ -485,7 +488,7 @@ export const input: InputFactories = {
             return { type: "do", actions: [{ type: "keys", keys: toPresses(queue.promote) }] };
           }
           started ??= obs.now_ms;
-          const left = 1000 - (obs.now_ms - started);
+          const left = QUEUE_FOOTER_MS - (obs.now_ms - started);
           if (queue && queue.rows.length > prior) return { type: "done", queue: "queued" };
           if (obs.timed_out || left <= 0) return { type: "done" };
           return { type: "wait", condition: { type: "screenChanged" }, timeout_ms: left };
@@ -498,10 +501,7 @@ export const input: InputFactories = {
       action === "promote"
         ? ctx.screen_state?.queue?.promote
           ? sendKeys(ctx.screen_state.queue.promote)
-          : sequence(
-              sendKeys(["enter"]),
-              strategy(() => ({ type: "done", queue: "queued" })),
-            )
+          : refuse("input_not_editable", "the terminal offers no promotion shortcut")
         : recalledDraft(texts, { edit: "up" }),
     ),
   // Esc, only while the agent works or waits on a dialog (Esc twice on an idle, empty input box opens the rewind view).

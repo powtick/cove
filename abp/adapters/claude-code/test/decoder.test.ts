@@ -1256,3 +1256,19 @@ test("pending or failed Claude task edits do not mutate the next successful list
   call("f", "TaskUpdate", { taskId: "2", status: "completed" }, {});
   expect(decode(records).session.todos).toMatchObject({ item: "e", entries: [] });
 });
+
+// A promotion during text output can start a queued user turn without a Stop hook.
+test("a queued prompt closes the preceding text turn even without an interruption record", () => {
+  const transcript = raw("queue").filter((r) => r.channel === "transcript");
+  const queued = transcript.find((r) => recordObject(r).promptSource === "queued")!;
+  const before = transcript.slice(0, transcript.indexOf(queued));
+  const user = before.find((r) => recordObject(r).type === "user")!;
+  const text = before.findLast((r) => recordObject(r).type === "assistant")!;
+  const records = [user, text, ...before.filter((r) => recordObject(r).type === "queue-operation")];
+  expect(decode(records).turns[0]?.status).toBe("running");
+  const { turns, items } = decode([...records, queued]);
+  expect(turns).toHaveLength(2);
+  expect(turns[0]?.status).toBe("unknown");
+  expect(turns[1]?.status).toBe("running");
+  expect(items.at(-1)?.body).toMatchObject({ type: "user_message", delivery: "queued" });
+});
