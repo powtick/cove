@@ -10,6 +10,8 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ## [Unreleased]
 
+## [0.1.22] - 2026-12-29
+
 ### Added
 
 - Topics: a session together with every session it sent out, and those they sent out, on one page. The main session stays in the middle; on the computer any other session of the topic opens next to it with its own terminal and files, and a graph shows all topics at once. On iPhone topics are the first tab, on iPad the first half of the sidebar. Start a topic with a new session or make one of a session you already have. You can put another main session in place of the first, which then takes over what is running, or dissolve the topic. This needs the hub of this version; a hub whose configuration lists its `modules` also needs `topics` there.
@@ -437,7 +439,8 @@ This first public release has no Mac app. [Build it from source](README.md#build
   password are encrypted with a recovery key; the database dump and attachments are not. Restoring is not
   available yet.
 
-[Unreleased]: https://github.com/powtick/cove/compare/v0.1.21...HEAD
+[Unreleased]: https://github.com/powtick/cove/compare/v0.1.22...HEAD
+[0.1.22]: https://github.com/powtick/cove/compare/v0.1.21...v0.1.22
 [0.1.21]: https://github.com/powtick/cove/compare/v0.1.20...v0.1.21
 [0.1.20]: https://github.com/powtick/cove/compare/v0.1.19...v0.1.20
 [0.1.19]: https://github.com/powtick/cove/compare/v0.1.18...v0.1.19
