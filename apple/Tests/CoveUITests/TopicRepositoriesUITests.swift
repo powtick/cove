@@ -87,4 +87,206 @@ extension TopicsUITests {
         XCTAssertFalse(app.buttons["Import Project…"].exists)
         keep(app, "devices")
     }
+
+    /// On a phone at the largest accessibility size, the last action is below the menu's fold.
+    private func checkDissolve(_ app: XCUIApplication, _ name: String) {
+        let repositories = app.buttons["Repositories"].firstMatch
+        XCTAssertTrue(repositories.waitForExistence(timeout: 5))
+        let dissolve = app.buttons["Dissolve Topic"].firstMatch
+        if !dissolve.isHittable { repositories.swipeUp() }
+        XCTAssertTrue(waitFor { dissolve.isHittable })
+        keep(app, name)
+        dissolve.tap()
+        let alert = app.alerts["Dissolve topic “Billing export”?"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        keep(app, name + "-alert")
+        let cancel = alert.buttons["Cancel"]
+        if !cancel.isHittable { alert.buttons["Dissolve Only"].swipeUp() }
+        XCTAssertTrue(waitFor { cancel.isHittable })
+        cancel.tap()
+    }
+
+    func testTopicCardMenuScroll() {
+        let app = openTopics()
+        app.buttons["Billing export"].firstMatch.press(forDuration: 1)
+        checkDissolve(app, "card-scroll")
+    }
+
+    func testTopicTreeMenuScroll() {
+        let app = openTopics()
+        app.buttons["Billing export"].firstMatch.tap()
+        let tree = app.buttons["topic-tree"].firstMatch
+        XCTAssertTrue(tree.waitForExistence(timeout: 5))
+        tree.tap()
+        let menu = app.buttons["topic-menu"].firstMatch
+        XCTAssertTrue(menu.waitForExistence(timeout: 5))
+        menu.tap()
+        checkDissolve(app, "tree-scroll")
+    }
+
+    private func openRepositories(_ sample: String, ended: Bool = false) -> XCUIApplication {
+        let app = openTopics(["-cove-ui-topic-sample", sample])
+        if ended { button("Ended", in: app).tap() }
+        let card = app.buttons[ended ? "Dark theme" : "Billing export"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        card.press(forDuration: 1)
+        let item = app.buttons["Repositories"].firstMatch
+        XCTAssertTrue(item.waitForExistence(timeout: 5))
+        item.tap()
+        XCTAssertTrue(app.buttons["topic-home"].firstMatch.waitForExistence(timeout: 5))
+        return app
+    }
+
+    func testTopicHomeNotCreated() {
+        let app = openRepositories("edit", ended: true)
+        let home = app.buttons["topic-home"].firstMatch
+        XCTAssertFalse(home.isEnabled)
+        XCTAssertTrue(home.label.contains("Not created yet"))
+        keep(app, "not-created")
+    }
+
+    func testTopicDeviceOffline() {
+        let app = openRepositories("offline")
+        let home = app.buttons["topic-home"].firstMatch
+        XCTAssertFalse(home.isEnabled)
+        XCTAssertTrue(home.label.contains("Mac mini is offline"))
+        XCTAssertTrue(repository(app, "020", "100").label.contains("Mac mini is offline"))
+        keep(app, "offline")
+        app.navigationBars["Repositories"].buttons["Add Repository"].tap()
+        let add = app.buttons["topic-import-\(id("020"))"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        XCTAssertFalse(add.isEnabled)
+        keep(app, "offline-picker")
+    }
+
+    private func saveNote(in app: XCUIApplication) -> XCUIElement {
+        repository(app, "021", "110").tap()
+        let field = app.descendants(matching: .any)["What it is for"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("Release notes")
+        app.navigationBars["lantern"].buttons["Save"].tap()
+        return field
+    }
+
+    func testTopicEditAndRemove() {
+        let app = openRepositories("edit")
+        let row = repository(app, "021", "110")
+        _ = saveNote(in: app)
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertTrue(row.label.contains("Release notes"))
+        keep(app, "note-saved")
+        row.swipeLeft()
+        let remove = app.buttons["Remove"].firstMatch
+        XCTAssertTrue(remove.waitForExistence(timeout: 5))
+        remove.tap()
+        XCTAssertTrue(row.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(repository(app, "020", "100").exists)
+        keep(app, "removed")
+    }
+
+    func testTopicNoteFailure() {
+        let app = openRepositories("noteFailure")
+        let field = saveNote(in: app)
+        let message = failure(in: app)
+        XCTAssertTrue(message.waitForExistence(timeout: 5))
+        XCTAssertTrue(message.label.contains("changed elsewhere"))
+        XCTAssertEqual(field.value as? String, "Release notes")
+        XCTAssertTrue(app.navigationBars["lantern"].buttons["Save"].isEnabled)
+        keep(app, "note-failure")
+    }
+
+    func testTopicImport() {
+        let app = openTopics(["-cove-ui-topic-sample", "edit"])
+        app.buttons["new-topic"].firstMatch.tap()
+        let add = app.buttons["topic-add-repository"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        add.tap()
+        let start = app.buttons["topic-import-\(id("020"))"].firstMatch
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        start.tap()
+        let docs = button("docs", in: app)
+        XCTAssertTrue(docs.waitForExistence(timeout: 5))
+        keep(app, "import")
+        docs.tap()
+        let use = app.buttons["Use this folder"].firstMatch
+        XCTAssertTrue(app.navigationBars["docs"].waitForExistence(timeout: 5))
+        use.tap()
+        let choice = app.buttons["topic-choice-\(id("020"))::docs"].firstMatch
+        XCTAssertTrue(choice.waitForExistence(timeout: 5))
+        XCTAssertTrue(waitFor { choice.isSelected })
+        keep(app, "imported")
+    }
+
+    private func replacement(_ sample: String) -> XCUIApplication {
+        let app = openTopics(["-cove-ui-topic-sample", sample])
+        app.buttons["Billing export"].firstMatch.press(forDuration: 1)
+        let replace = app.buttons["Replace Main Session"].firstMatch
+        XCTAssertTrue(replace.waitForExistence(timeout: 5))
+        replace.tap()
+        let target = app.buttons["new-target"].firstMatch
+        XCTAssertTrue(target.waitForExistence(timeout: 5))
+        target.tap()
+        let destination = app.buttons["MacBook Pro"].firstMatch
+        XCTAssertTrue(destination.waitForExistence(timeout: 5))
+        destination.tap()
+        let close = app.navigationBars["Choose Environment"].buttons["Close"]
+        close.tap()
+        XCTAssertTrue(close.waitForNonExistence(timeout: 5))
+        XCTAssertTrue((target.value as? String ?? "").contains("MacBook Pro"))
+        return app
+    }
+
+    func testTopicMoveOffline() {
+        let app = replacement("offline")
+        let reason = app.staticTexts["The device with the main repository is out of reach"].firstMatch
+        XCTAssertTrue(reason.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["new-send"].firstMatch.isEnabled)
+        keep(app, "move-offline")
+    }
+
+    private func checkCopy(_ sample: String, _ expected: String?) {
+        let app = replacement(sample)
+        app.buttons["new-send"].firstMatch.tap()
+        let status = app.staticTexts["Copying the main repository"].firstMatch
+        XCTAssertTrue(status.waitForExistence(timeout: 5))
+        let count = app.staticTexts["topic-copy-bytes"].firstMatch
+        if let expected {
+            XCTAssertTrue(count.waitForExistence(timeout: 5))
+            XCTAssertEqual(count.label, expected)
+        } else {
+            XCTAssertFalse(count.exists)
+        }
+        XCTAssertEqual(app.progressIndicators["Copying the main repository"].exists, sample == "total")
+        keep(app, "copy-" + sample)
+    }
+
+    func testTopicCopyStarting() { checkCopy("starting", nil) }
+    func testTopicCopyBytes() { checkCopy("bytes", "2 MB") }
+    func testTopicCopyTotal() { checkCopy("total", "2 MB / 5 MB") }
+
+    func testTopicCopyFailure() {
+        let app = replacement("copyFailure")
+        let field = app.descendants(matching: .any)["new-prompt"].firstMatch
+        let draft = field.value as? String
+        XCTAssertFalse((draft ?? "").isEmpty)
+        app.buttons["new-send"].firstMatch.tap()
+        let message = failure(in: app)
+        XCTAssertTrue(message.waitForExistence(timeout: 5))
+        XCTAssertTrue(message.label.contains("files changed during the copy"))
+        XCTAssertEqual(field.value as? String, draft)
+        XCTAssertTrue(app.buttons["new-send"].firstMatch.isEnabled)
+        keep(app, "copy-failure")
+    }
+
+    func testTopicReplaceSuccess() {
+        let app = replacement("success")
+        app.buttons["new-send"].firstMatch.tap()
+        let tree = app.buttons["topic-tree"].firstMatch
+        XCTAssertTrue(tree.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["new-send"].exists)
+        tree.tap()
+        XCTAssertTrue(button("Continue the export", in: app).waitForExistence(timeout: 5))
+        keep(app, "replaced")
+    }
 }

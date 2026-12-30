@@ -118,6 +118,7 @@
                 }
                 if session.summary.id == id("204") {
                     session.homeTopic = "export"
+                    session.homeName = "Billing export"
                     session.summary.workspace?.id = exportHome.id
                     session.summary.workspace?.name = exportHome.name
                     session.summary.workspace?.repo = nil
@@ -156,6 +157,10 @@
                 let fixture = try? JSONDecoder().decode(Fixture.self, from: data)
             else { return nil }
 
+            let arguments = ProcessInfo.processInfo.arguments
+            let sample = arguments.firstIndex(of: "-cove-ui-topic-sample").flatMap {
+                arguments.dropFirst($0 + 1).first.flatMap(TopicSample.init(rawValue:))
+            }
             let primaryDevice = fixture.devices.first?.id
             let domains = ["Workshop", "Lab"].enumerated().compactMap { index, name -> DomainModel? in
                 guard let fingerprint = Fingerprint(digest: Data((0..<32).map { UInt8($0 + index) })) else {
@@ -172,7 +177,13 @@
                     hasTopics && index == 0 ? SharedConstants.defaults.topicRepoNoteMaxChars : nil
                 domain.apply(.connected(hello))
                 domain.apply(.stateChanged(.connected))
-                domain.replaceDevices(fixture.devices, cursor: nil)
+                var devices = fixture.devices
+                if index == 0, sample == .offline,
+                    let source = devices.firstIndex(where: { $0.id == exportHome.device })
+                {
+                    devices[source].node?.online = false
+                }
+                domain.replaceDevices(devices, cursor: nil)
                 domain.replaceWorkspaces(
                     fixture.workspaces + (index == 0 && hasTopics ? [exportHome] : []), cursor: nil)
                 // Keep Workshop full and leave Lab's secondary devices with empty projects to test empty repo rows.
@@ -210,6 +221,9 @@
                 Task {
                     for domain in domains {
                         await coordinator.attachDomain(domain.record, credential: nil, connect: false)
+                        if let sample, domain === domains.first, let client = coordinator.client(for: domain.id) {
+                            await sample.install(on: client, domain: domain, data: data)
+                        }
                     }
                 }
             }
