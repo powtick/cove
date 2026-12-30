@@ -60,9 +60,10 @@ public struct HubAuthClient: Sendable {
         return address
     }
 
-    /// Fetches `GET /auth/info` over a pinned route whose `hub_id` matches `domain.id`.
-    public func fetchInfo(for domain: DomainRecord) async throws -> AuthInfo {
-        let addresses = domain.dialAddresses
+    /// Fetches `GET /auth/info` over a pinned route whose `hub_id` matches `domain.id`: `address`, where the open
+    /// connection runs, or else the first of all to answer.
+    public func fetchInfo(for domain: DomainRecord, at address: String? = nil) async throws -> AuthInfo {
+        let addresses = address.map { [$0] } ?? domain.dialAddresses
         guard !addresses.isEmpty else { throw HubAuthError.noAddresses }
         let result = try await firstRoute(
             addresses, hubID: domain.id, fingerprint: domain.fingerprint, clientVersion: nil)
@@ -174,9 +175,11 @@ public struct HubAuthClient: Sendable {
         return try decode(body)
     }
 
-    /// Revokes this client's credential once, even when the selected route loses the response.
-    public func logout(domain: DomainRecord, credential: DomainCredential) async throws {
-        let address = try await route(for: domain)
+    /// Revokes this client's credential once, even when the selected route loses the response. `open`: where the
+    /// domain's connection runs, when there is one.
+    public func logout(domain: DomainRecord, credential: DomainCredential, at open: String? = nil) async throws {
+        let address: String
+        if let open { address = open } else { address = try await route(for: domain) }
         let request = HTTPRequest(method: "POST", path: "/auth/logout", bearerToken: credential.token)
         _ = try await send(request, address: address, fingerprint: domain.fingerprint)
     }

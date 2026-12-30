@@ -88,8 +88,9 @@ export class ReleasePull {
     return {
       clientRelease: (version) => catalog.clientRelease(version),
       readFile: (file) => catalog.store.readFile(file),
-      openDownload: async (file) => {
-        const cached = await catalog.store.openDownload(file);
+      size: (file) => catalog.store.size(file),
+      openDownload: async (file, from) => {
+        const cached = await catalog.store.openDownload(file, from);
         if (cached || isDesktopFile(file.file) || file.version !== current) return cached;
         if (!this.#checked.has(file.target) || this.options.now() - this.#last >= RELEASE_THROTTLE_MS) this.#requested.add(file.target);
         // Bound this HTTP wait even when the shared check fetches several assets. Other waiters still need the pull.
@@ -100,7 +101,7 @@ export class ReleasePull {
         } finally {
           timer.cancel();
         }
-        const downloaded = await catalog.store.openDownload(file);
+        const downloaded = await catalog.store.openDownload(file, from);
         const reason = this.#checked.get(file.target);
         if (!downloaded && reason) throw new ReleaseFailure(reason);
         return downloaded;

@@ -348,7 +348,7 @@ describe("hub IPC", () => {
     expect(JSON.stringify(outward)).not.toContain(SECRET);
   });
 
-  test("race just the probes, then pair, transfer and leave once on the verified route", async () => {
+  test("race just the probes, then pair, transfer and leave on the connection's address without trying another", async () => {
     const { call, net, rec, store } = setup();
     const stalled = Promise.withResolvers<ReturnType<typeof info>>();
     const addrs = ["lan:1", "bad:1", "other:1", "vpn:1", "vpn:1"];
@@ -364,10 +364,12 @@ describe("hub IPC", () => {
     expect(net.calls.slice(0, 6)).toEqual(["info lan:1", "info bad:1", "info other:1", "info vpn:1", "pair vpn:1 cvt_code_1", "info vpn:1"]);
     expect(store.get(HUB)?.addrs).toEqual([...new Set(addrs)]);
     expect(net.probes[0]?.signal?.aborted).toBe(true);
+    const tried = net.probes.length;
     const file = { upload_id: "0190a8f0-0000-7000-8000-000000000205", hub_id: HUB, name: "f", mime: "text/plain", bytes: Uint8Array.of(1, 2) };
     expect(await call(CHANNEL.hubUploadFile, app, file)).toMatchObject({ ok: true });
     expect(await call(CHANNEL.hubDownloadFile, app, { hub_id: HUB, ref: "ref-1" })).toMatchObject({ ok: true });
     expect(await call(CHANNEL.hubLeave, app, HUB)).toEqual({ ok: true, value: { revoked: true } });
+    expect(net.probes).toHaveLength(tried);
     stalled.resolve(info());
     expect(net.probes.filter((p) => p.addr === "lan:1").every((p) => p.signal?.aborted)).toBe(true);
     expect(net.calls.filter((c) => !c.startsWith("info "))).toEqual([

@@ -45,7 +45,7 @@ export function changedSession(message: JsonObject, session: string) {
 
 export async function unauthorized(hub: RunningHub, token: string) {
   const { fingerprint, addrs } = hub.hub;
-  return pinnedGet(new URL("https://" + addrs[0] + "/abp"), fingerprint, { Authorization: "Bearer " + token, Connection: "close" }, (req) => {
+  return pinnedGet({ url: new URL("https://" + addrs[0] + "/abp"), fingerprint, headers: { Authorization: "Bearer " + token, Connection: "close" } }, (req) => {
     return new Promise<{ status: number | undefined; body: unknown }>((resolve, reject) => {
       req.on("error", reject);
       req.on("response", (res) => {
@@ -71,7 +71,7 @@ export async function pairOverHttp(link: string, client: JsonObject): Promise<{ 
   if (!parsed.ok || parsed.target.code === undefined) throw new Error("not a pairing link");
   const { fingerprint, addrs, code } = parsed.target;
   const url = new URL("https://" + (addrs[0] ?? "") + "/auth/pair");
-  return pinnedRequest("POST", url, fingerprint, { "content-type": "application/json" }, (req) => {
+  return pinnedRequest("POST", { url, fingerprint, headers: { "content-type": "application/json" } }, (req) => {
     return new Promise((resolve, reject) => {
       const chunks: Buffer[] = [];
       req.on("error", reject);

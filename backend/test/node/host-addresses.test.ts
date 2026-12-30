@@ -5,14 +5,16 @@ import { join } from "node:path";
 import { ShippedStore } from "@agent-bridge/bridge";
 
 import { ControlLink } from "../../src/node/hub-link/control.js";
+import { HubClient } from "../../src/node/hub-link/hub-client.js";
 import { LinkManager } from "../../src/node/hub-link/links.js";
 import { FileOutbox } from "../../src/node/hub-link/outbox.js";
 import { RequestLedger } from "../../src/node/requests/ledger.js";
 import { IdentityStore } from "../../src/node/storage/identity.js";
 import { createNodePaths } from "../../src/node/storage/paths.js";
 import { type NodeToHub, NodeToHubSchema } from "../../src/ops/node-control.js";
-import { HUB_ADDRESS_INTERVAL_MS, NODE_PROTOCOL_MIN, NODE_RECONNECT_INITIAL_MS } from "../../src/shared/constants.js";
-import { FakeClock, FakeScheduler, FakeWsDialer, flushMicrotasks } from "./helpers.js";
+import type { WsConnection } from "../../src/platform/socket.js";
+import { HUB_ADDRESS_INTERVAL_MS, HUB_CONTROL_PING_MS, NODE_PROTOCOL_MIN, NODE_RECONNECT_INITIAL_MS } from "../../src/shared/constants.js";
+import { createFakeWsPair, FakeClock, FakeScheduler, FakeWsDialer, type FakeWsPeer, flushMicrotasks } from "./helpers.js";
 
 const local = "127.0.0.1:47600";
 const fingerprint = Buffer.alloc(32).toString("base64");
@@ -20,24 +22,31 @@ const vpn = "100.101.102.103";
 const lan = "192.168.1.9";
 const welcome = { type: "welcome", protocol: NODE_PROTOCOL_MIN, device_id: "d1", device_name: "Host", host_id: "h1", hub_version: "1.0.0", addrs: [local], resources_interval_s: 60 };
 
-async function startLink(cleanup: AsyncDisposableStack, readNetworkHosts: () => Promise<string[]>) {
+async function startLink(cleanup: AsyncDisposableStack, readNetworkHosts: () => Promise<string[]>, wrap?: (peer: FakeWsPeer) => WsConnection) {
   const dir = await mkdtemp(join(tmpdir(), "cove-node-address-"));
   cleanup.defer(() => rm(dir, { recursive: true, force: true }));
   const clock = new FakeClock();
   const scheduler = new FakeScheduler(clock);
   const dialer = new FakeWsDialer();
+  if (wrap)
+    dialer.setHandler((options) => {
+      const peer = createFakeWsPair(options);
+      dialer.history.push(peer);
+      return wrap(peer);
+    });
   const paths = createNodePaths(dir);
   const identity = new IdentityStore(paths.identityFile);
   await identity.save({ format: 1, device_id: "d1", host_id: "h1", credential: "test", hub: { id: "hub", addrs: [local], fingerprint } });
   const store = await ShippedStore.open(new FileOutbox({ dir: paths.outboxDir }), { host: "h1", clock });
   const ledger = new RequestLedger({ path: paths.requestsFile, clock });
   await ledger.load();
+  const hub = new HubClient({ dialer, http: { download: () => Promise.reject(new Error("no download expected")) }, identity, clock, scheduler });
   const link = new ControlLink({
-    dialer,
+    hub,
     scheduler,
     identity,
     ledger,
-    links: new LinkManager({ dialer, store, getBridge: () => undefined }),
+    links: new LinkManager({ hub, store, getBridge: () => undefined }),
     readFacts: async () => ({ node_version: "1.0.0", hostname: "Host", platform: "macos", arch: "arm64", os_version: "26", install: "direct" }),
     readNetworkHosts,
     onOpCall: async () => ({ ok: true, result: {} }),
@@ -45,14 +54,14 @@ async function startLink(cleanup: AsyncDisposableStack, readNetworkHosts: () => 
   cleanup.defer(() => link.stop());
   link.start();
   await flushMicrotasks();
-  return { link, dialer, scheduler, identity };
+  return { link, hub, dialer, scheduler, identity };
 }
 
 test("only the host welcome starts reporting and the node keeps its loopback route through interface changes", async () => {
   await using cleanup = new AsyncDisposableStack();
   let hosts = [lan, vpn];
   let reads = 0;
-  const { link, dialer, scheduler, identity } = await startLink(cleanup, async () => {
+  const { link, hub, dialer, scheduler, identity } = await startLink(cleanup, async () => {
     reads++;
     return hosts;
   });
@@ -82,7 +91,7 @@ test("only the host welcome starts reporting and the node keeps its loopback rou
   expect(sent[1]).toEqual({ type: "host_addresses", hosts });
   host.sendText(JSON.stringify({ type: "addrs_changed", addrs: [vpn + ":47600"], fingerprint }));
   await link.idle();
-  expect(link.currentAddr).toBe(local);
+  expect(hub.addr).toBe(local);
   expect(identity.current?.hub.addrs).toEqual([local]);
   host.close();
   await scheduler.advanceBy(HUB_ADDRESS_INTERVAL_MS);
@@ -106,4 +115,42 @@ test("node_outdated stops host address sampling even if the process stays alive"
   await link.idle();
   expect(reads).toBe(1);
   expect(sent).toHaveLength(1);
+});
+
+test("a control connection that falls silent is given up after two unanswered pings and opened again", async () => {
+  await using cleanup = new AsyncDisposableStack();
+  let pings = 0;
+  let activity: () => void = () => undefined;
+  const { hub, link, dialer, scheduler } = await startLink(
+    cleanup,
+    async () => [lan],
+    (peer) => ({
+      ...peer.client,
+      ping: () => {
+        pings++;
+      },
+      onActivity: (listener) => {
+        activity = listener;
+        return () => undefined;
+      },
+    }),
+  );
+  dialer.history[0]?.server.sendText(JSON.stringify(welcome));
+  expect(link.connected).toBe(true);
+  for (let i = 1; i <= 4; i++) {
+    await scheduler.advanceBy(HUB_CONTROL_PING_MS);
+    expect(pings).toBe(i);
+    activity();
+  }
+  let closed = false;
+  dialer.history[0]?.server.onClose(() => {
+    closed = true;
+  });
+  await scheduler.advanceBy(2 * HUB_CONTROL_PING_MS);
+  expect([link.connected, closed]).toEqual([true, false]);
+  await scheduler.advanceBy(HUB_CONTROL_PING_MS);
+  expect([link.connected, closed]).toEqual([false, true]);
+  expect(hub.addr).toBe(local);
+  await scheduler.advanceBy(NODE_RECONNECT_INITIAL_MS);
+  expect(dialer.history).toHaveLength(2);
 });

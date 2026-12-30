@@ -23,7 +23,7 @@ import type { NodeHttpClient } from "../../src/platform/http.js";
 import type { CommandRunner } from "../../src/platform/process.js";
 import { FS_DRIVE_PROBE_TIMEOUT_MS, FS_MAX_IN_FLIGHT, FS_QUEUE_WAIT_MS, FS_SLOW_MS, FS_WATCH_COALESCE_MS } from "../../src/shared/constants.js";
 import { createLogger } from "../../src/shared/log.js";
-import { FakeClock, FakeScheduler } from "./helpers.js";
+import { FakeClock, FakeScheduler, hubAt, noHub } from "./helpers.js";
 import { FakeTerminalDaemon, FakeTerminalHost } from "./terminal-hosts/fake-host.js";
 
 const dirs: string[] = [];
@@ -62,7 +62,7 @@ async function dispatcher(options: Pick<PathPolicyOptions, "onBeforeOpen"> & Pic
       return { ok: false, status: 404 };
     },
   };
-  const attachments = new AttachmentStager({ paths, http, getSource: () => undefined });
+  const attachments = new AttachmentStager({ paths, hub: noHub });
   const launcher = new NodeLauncher({
     paths,
     terminals,
@@ -87,8 +87,7 @@ async function dispatcher(options: Pick<PathPolicyOptions, "onBeforeOpen"> & Pic
     runner,
     clock,
     scheduler,
-    http,
-    getBlobSource: () => ({ baseAddr: "example.test", bearerToken: "private" }),
+    hub: hubAt(http, { addr: "example.test", bearerToken: "private" }),
     log: createLogger({ now: () => clock.now(), write: (line) => log.push(line) }),
     generateId: () => "w-1",
     resolveSessionCwd: () => undefined,

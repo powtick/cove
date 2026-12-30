@@ -54,7 +54,7 @@ export type ControlInput =
   | { readonly type: "hub_message"; readonly message: HubFrame };
 
 export type ControlOutput =
-  | { readonly type: "dial"; readonly addr: string; readonly fingerprint: string }
+  | { readonly type: "dial"; readonly addrs: readonly string[]; readonly fingerprint: string }
   | { readonly type: "close_ws"; readonly reason: string }
   | { readonly type: "close_all_links" }
   | { readonly type: "schedule_reconnect"; readonly delayMs: number }
@@ -78,7 +78,6 @@ export type ControlOutput =
 export class ControlLinkMachine {
   #state: ControlState = "stopped";
   #addrs: string[] = [];
-  #addrIndex = 0;
   #fingerprint = "";
   #attempt = 0;
   #closingReason: "hub_restarting" | undefined;
@@ -90,15 +89,6 @@ export class ControlLinkMachine {
 
   get welcome(): WelcomeInfo | undefined {
     return this.#welcome;
-  }
-
-  get currentAddr(): string | undefined {
-    if (this.#addrs.length === 0) return undefined;
-    return this.#addrs[this.#addrIndex % this.#addrs.length];
-  }
-
-  get fingerprint(): string {
-    return this.#fingerprint;
   }
 
   handle(input: ControlInput): ControlOutput[] {
@@ -123,7 +113,6 @@ export class ControlLinkMachine {
   #onStart(addrs: readonly string[], fingerprint: string): ControlOutput[] {
     if (addrs.length === 0) return [];
     this.#addrs = [...addrs];
-    this.#addrIndex = 0;
     this.#fingerprint = fingerprint;
     this.#attempt = 0;
     this.#closingReason = undefined;
@@ -166,7 +155,6 @@ export class ControlLinkMachine {
 
   #onDialFailed(): ControlOutput[] {
     if (this.#state !== "connecting") return [];
-    this.#advanceAddr();
     return this.#enterBackoff();
   }
 
@@ -174,7 +162,6 @@ export class ControlLinkMachine {
     if (this.#state === "stopped" || this.#state === "outdated" || this.#state === "removed") return [];
     const wasConnected = this.#state === "connected";
     this.#welcome = undefined;
-    this.#advanceAddr();
     const out: ControlOutput[] = [{ type: "close_all_links" }];
     if (wasConnected) out.push({ type: "disconnected", ...(reason === undefined ? {} : { reason }) });
     out.push(...this.#enterBackoff());
@@ -239,7 +226,6 @@ export class ControlLinkMachine {
     // The Docker host can always reach the published loopback port, even during a Wi-Fi handoff.
     const local = welcome?.report_host_addresses && this.#addrs.find(isLoopbackEndpoint);
     this.#addrs = local ? [local] : [...addrs];
-    this.#addrIndex = 0;
   }
 
   #onWelcome(message: Extract<HubFrame, { type: "welcome" }>): ControlOutput[] {
@@ -257,16 +243,9 @@ export class ControlLinkMachine {
   }
 
   #beginDial(): ControlOutput[] {
-    const addr = this.currentAddr;
-    if (addr === undefined) return [];
+    if (this.#addrs.length === 0) return [];
     this.#state = "connecting";
-    return [{ type: "dial", addr, fingerprint: this.#fingerprint }];
-  }
-
-  #advanceAddr(): void {
-    if (this.#addrs.length > 1) {
-      this.#addrIndex = (this.#addrIndex + 1) % this.#addrs.length;
-    }
+    return [{ type: "dial", addrs: this.#addrs, fingerprint: this.#fingerprint }];
   }
 
   #enterBackoff(): ControlOutput[] {

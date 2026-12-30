@@ -12,7 +12,7 @@ import { type AuthInfo, type CoveClientInfo, HubHttpError, HubResponseError, typ
 import type { NoticeBoard } from "./notices";
 import { type NotifyDial, NotifyStream } from "./notify";
 import { PinError, parseAddr } from "./pin";
-import { firstRoute, RejectedHub, type RouteOptions } from "./routes";
+import { firstRoute, HubRoute, RejectedHub, type RouteOptions } from "./routes";
 import type { AppUpdater } from "./update";
 
 /** The network as the hub service uses it; http.ts and files.ts in the app, a stand-in in tests. */
@@ -64,6 +64,8 @@ export class Hub {
   readonly #connections = new Map<string, Connection>();
   /** The latest system idle sample, sent to each stream once it has synced. */
   #idle: IdleSample = { idle_ms: 0, input: false };
+  /** Where each domain's hub is reached now: one address for its connection, its notices and every request. */
+  readonly #addresses = new Map<string, HubRoute>();
   /** Each domain's /notify, while its hub has the push module on. */
   readonly #streams = new Map<string, NotifyStream>();
 
@@ -89,11 +91,17 @@ export class Hub {
     throw errors.find((e) => e instanceof HubHttpError || e instanceof RejectedHub) ?? errors.find((e) => e instanceof PinError) ?? errors.at(-1);
   }
 
-  async #once<T>(domain: DomainInfo, send: (target: HubTarget) => Promise<T>): Promise<T> {
-    const { target } = await this.#probe(domain);
-    const value = await send(target);
-    this.#o.store.remember(domain.hub_id, target);
-    return value;
+  /** The address of the open connection; one is looked for only while there is none. */
+  async #target(domain: DomainInfo): Promise<HubTarget> {
+    return this.#address(domain.hub_id).target ?? (await this.#probe(domain)).target;
+  }
+
+  #address(hubId: string): HubRoute {
+    const existing = this.#addresses.get(hubId);
+    if (existing) return existing;
+    const route = new HubRoute();
+    this.#addresses.set(hubId, route);
+    return route;
   }
 
   /** A connect link's target, checked against the hub it names (pinned TLS, GET /auth/info). */
@@ -161,6 +169,7 @@ export class Hub {
   async leave(hubId: string): Promise<HubResult<{ revoked: boolean }>> {
     const domain = this.#o.store.get(hubId);
     if (!domain) return fail("not_found");
+    const open = this.#address(hubId).target;
     this.close(hubId);
     this.#connections.delete(hubId);
     this.#gone(hubId);
@@ -168,8 +177,7 @@ export class Hub {
     let revoked = false;
     if (credential) {
       try {
-        const { target } = await this.#probe(domain);
-        await this.#o.net.logout(target, credential);
+        await this.#o.net.logout(open ?? (await this.#target(domain)), credential);
         revoked = true;
       } catch {
         // Unreachable or already revoked: the domain is forgotten all the same.
@@ -186,7 +194,7 @@ export class Hub {
     const credential = this.#o.store.credential(input.hub_id);
     if (!credential) return fail("signed_out");
     try {
-      const value = await this.#once(domain, (target) => this.#o.net.uploadFile(target, credential, { name: input.name, mime: input.mime, bytes: input.bytes, progress }));
+      const value = await this.#o.net.uploadFile(await this.#target(domain), credential, { name: input.name, mime: input.mime, bytes: input.bytes, progress });
       return { ok: true, value };
     } catch (error) {
       return { ok: false, error: failureOf(error) };
@@ -200,7 +208,7 @@ export class Hub {
     const credential = this.#o.store.credential(input.hub_id);
     if (!credential) return fail("signed_out");
     try {
-      const value = await this.#once(domain, (target) => this.#o.net.downloadFile(target, credential, input.ref, input.source, save));
+      const value = await this.#o.net.downloadFile(await this.#target(domain), credential, input.ref, input.source, save);
       return { ok: true, value };
     } catch (error) {
       return { ok: false, error: failureOf(error) };
@@ -328,6 +336,7 @@ export class Hub {
   #routes(hubId: string): RouteOptions {
     const { store } = this.#o;
     return {
+      route: this.#address(hubId),
       target: () => {
         const domain = store.get(hubId);
         return domain && { ...store.routes(domain), credential: store.credential(hubId) };

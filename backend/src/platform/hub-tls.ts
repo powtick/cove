@@ -10,9 +10,15 @@ import { matchesSpkiFingerprint } from "./crypto.js";
 const httpProtocol = "http/1.1";
 const tlsPort = 443;
 
-function openPinned(url: URL, fingerprint: string): Promise<TLSSocket> {
+/** Named, so that a log can tell a silent address from one that refuses. */
+function timedOut(what: string): Error {
+  return Object.assign(new Error(`hub ${what} timed out`), { code: "timeout" });
+}
+
+function openPinned(url: URL, fingerprint: string, signal?: AbortSignal): Promise<TLSSocket> {
   if (url.protocol !== "https:" && url.protocol !== "wss:") return Promise.reject(new Error("a pinned hub connection requires TLS"));
   const host = url.hostname.startsWith("[") ? url.hostname.slice(1, -1) : url.hostname;
+  if (signal?.aborted) return Promise.reject(new Error("the hub connection was given up"));
   return new Promise((resolve, reject) => {
     const socket = connect({
       host,
@@ -27,8 +33,10 @@ function openPinned(url: URL, fingerprint: string): Promise<TLSSocket> {
       socket.destroy();
       reject(error);
     };
-    const timedOut = () => fail(new Error("hub TLS handshake timed out"));
-    socket.setTimeout(HUB_TRANSPORT_TIMEOUT_MS, timedOut);
+    const silent = () => fail(timedOut("TLS handshake"));
+    socket.setTimeout(HUB_TRANSPORT_TIMEOUT_MS, silent);
+    const abandoned = () => fail(new Error("the hub connection was given up"));
+    signal?.addEventListener("abort", abandoned, { once: true });
     socket.on("error", fail);
     socket.once("close", () => reject(new Error("hub closed the TLS connection before validation")));
     socket.once("secureConnect", () => {
@@ -36,7 +44,8 @@ function openPinned(url: URL, fingerprint: string): Promise<TLSSocket> {
         const raw = socket.getPeerCertificate().raw;
         if (!raw || !matchesSpkiFingerprint(raw, fingerprint)) return fail(new Error("hub TLS certificate fingerprint mismatch"));
         if (socket.alpnProtocol && socket.alpnProtocol !== httpProtocol) return fail(new Error("hub did not agree to HTTP/1.1"));
-        socket.removeListener("timeout", timedOut);
+        signal?.removeEventListener("abort", abandoned);
+        socket.removeListener("timeout", silent);
         socket.setTimeout(0);
         resolve(socket);
       } catch (error) {
@@ -46,17 +55,26 @@ function openPinned(url: URL, fingerprint: string): Promise<TLSSocket> {
   });
 }
 
+export interface PinnedRequest {
+  readonly url: URL;
+  readonly fingerprint: string;
+  readonly headers: OutgoingHttpHeaders;
+  /** Gives the connection up, at any time before the caller has its result. */
+  readonly signal?: AbortSignal | undefined;
+}
+
 /** Starts an HTTP request on the very same TLS socket whose peer SPKI was checked. No agent or pool. */
-export async function pinnedRequest<T>(method: "GET" | "POST" | "PUT", url: URL, fingerprint: string, headers: OutgoingHttpHeaders, use: (req: ClientRequest) => Promise<T>): Promise<T> {
-  const socket = await openPinned(url, fingerprint);
+export async function pinnedRequest<T>(method: "GET" | "POST" | "PUT", { url, fingerprint, headers, signal }: PinnedRequest, use: (req: ClientRequest) => Promise<T>): Promise<T> {
+  const socket = await openPinned(url, fingerprint, signal);
   try {
     const req = request({
       method,
       path: url.pathname + url.search,
       headers: { ...headers, host: url.host },
       createConnection: () => socket,
+      ...(signal && { signal }),
     });
-    req.setTimeout(HUB_TRANSPORT_TIMEOUT_MS, () => req.destroy(new Error("hub HTTP request timed out")));
+    req.setTimeout(HUB_TRANSPORT_TIMEOUT_MS, () => req.destroy(timedOut("HTTP request")));
     return await use(req);
   } catch (error) {
     socket.destroy();
@@ -65,6 +83,6 @@ export async function pinnedRequest<T>(method: "GET" | "POST" | "PUT", url: URL,
 }
 
 /** Starts reading or upgrading a GET on the very same socket whose peer was checked. No agent or pool. */
-export function pinnedGet<T>(url: URL, fingerprint: string, headers: OutgoingHttpHeaders, use: (req: ClientRequest) => Promise<T>): Promise<T> {
-  return pinnedRequest("GET", url, fingerprint, headers, use);
+export function pinnedGet<T>(request: PinnedRequest, use: (req: ClientRequest) => Promise<T>): Promise<T> {
+  return pinnedRequest("GET", request, use);
 }

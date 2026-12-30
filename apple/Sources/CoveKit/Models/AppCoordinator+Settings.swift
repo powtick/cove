@@ -60,7 +60,8 @@ extension AppCoordinator {
 
         if let httpTransport, let record = storedRecord, let credential = storedCredential {
             let authClient = HubAuthClient(transport: httpTransport)
-            if (try? await authClient.logout(domain: record, credential: credential)) != nil {
+            let open = await runtimes[domainID]?.client.currentAddress
+            if (try? await authClient.logout(domain: record, credential: credential, at: open)) != nil {
                 revokedRemotely = true
             }
         }
@@ -82,7 +83,8 @@ extension AppCoordinator {
         }
         let authClient = HubAuthClient(transport: httpTransport)
         do {
-            let info = try await authClient.fetchInfo(for: record)
+            let open = await runtimes[domainID]?.client.currentAddress
+            let info = try await authClient.fetchInfo(for: record, at: open)
             guard let domain = appStore.domain(id: domainID) else { return }
             let outdatedByInfo: Bool
             if case .clientOutdated = HubAuthClient.evaluateCompatibility(

@@ -4,10 +4,36 @@ import { pipeline } from "node:stream/promises";
 // Authenticated HTTP transfer client.
 import { pinnedGet, pinnedRequest } from "./hub-tls.js";
 
+/** What a download has received so far. Kept by the caller, so that a new request can go on after a broken one. */
+export class PartialBody {
+  #chunks: Uint8Array[] = [];
+  #size = 0;
+
+  get size(): number {
+    return this.#size;
+  }
+
+  push(chunk: Uint8Array): void {
+    this.#chunks.push(chunk);
+    this.#size += chunk.length;
+  }
+
+  clear(): void {
+    this.#chunks = [];
+    this.#size = 0;
+  }
+
+  bytes(): Uint8Array {
+    return new Uint8Array(Buffer.concat(this.#chunks));
+  }
+}
+
 export interface NodeDownloadRequest {
   readonly url: string;
   readonly bearerToken?: string;
   readonly fingerprint?: string;
+  /** Asks only for what is missing here. A failed download leaves in it what arrived. For pinned downloads. */
+  readonly partial?: PartialBody;
 }
 
 export interface NodeDownloadResponse {
@@ -39,26 +65,44 @@ export interface NodeHttpClient {
   upload?(request: NodeUploadRequest): Promise<NodeUploadResponse>;
 }
 
-function downloadPinned({ url, bearerToken }: NodeDownloadRequest, fingerprint: string): Promise<NodeDownloadResponse> {
+/** The first byte a 206 answer starts at; undefined for any other range. */
+function rangeStart(header: string | undefined): number | undefined {
+  const start = header && /^bytes (\d+)-\d+\/(?:\d+|\*)$/.exec(header)?.[1];
+  return start ? Number(start) : undefined;
+}
+
+function downloadPinned({ url, bearerToken, partial = new PartialBody() }: NodeDownloadRequest, fingerprint: string): Promise<NodeDownloadResponse> {
   const address = new URL(url);
   if (address.protocol !== "https:") return Promise.reject(new Error("a pinned download requires HTTPS"));
+  const from = partial.size;
   const headers: Record<string, string> = {
     Connection: "close",
     ...(bearerToken === undefined ? {} : { Authorization: `Bearer ${bearerToken}` }),
+    ...(from > 0 && { Range: `bytes=${from}-` }),
   };
-  return pinnedGet(address, fingerprint, headers, (req) => {
+  return pinnedGet({ url: address, fingerprint, headers }, (req) => {
     return new Promise((resolve, reject) => {
       req.once("error", reject);
       req.once("response", (response) => {
         const status = response.statusCode ?? 0;
+        // Everything had arrived and only the end of the answer was lost.
+        const complete = status === 416 && from > 0 && response.headers["content-range"] === `bytes */${from}`;
         // Do not follow a redirect to a different TLS connection or send the credential there.
-        if (status < 200 || status > 299) {
+        if (!complete && (status < 200 || status > 299)) {
           response.resume();
           resolve({ ok: false, status });
           return;
         }
-        const chunks: Buffer[] = [];
-        response.on("data", (chunk: Buffer) => chunks.push(chunk));
+        // A hub that does not know ranges sends the whole file again.
+        if (status !== 206 && !complete) partial.clear();
+        else if (status === 206 && rangeStart(response.headers["content-range"]) !== from) {
+          reject(new Error("the hub answered with another range"));
+          response.destroy();
+          return;
+        }
+        response.on("data", (chunk: Buffer) => {
+          if (!complete) partial.push(chunk);
+        });
         response.once("error", reject);
         response.once("aborted", () => reject(new Error("hub closed an incomplete download")));
         response.once("end", () => {
@@ -67,7 +111,7 @@ function downloadPinned({ url, bearerToken }: NodeDownloadRequest, fingerprint: 
           resolve({
             ok: true,
             status,
-            bytes: new Uint8Array(Buffer.concat(chunks)),
+            bytes: partial.bytes(),
             ...(disposition === undefined ? {} : { contentDisposition: disposition }),
             ...(contentType === undefined ? {} : { contentType }),
           });
@@ -87,7 +131,7 @@ function uploadPinned(request: NodeUploadRequest, fingerprint: string): Promise<
     "Content-Length": String(request.size),
     Connection: "close",
   };
-  return pinnedRequest("PUT", address, fingerprint, headers, async (req) => {
+  return pinnedRequest("PUT", { url: address, fingerprint, headers }, async (req) => {
     const result = new Promise<NodeUploadResponse>((resolve, reject) => {
       req.once("error", reject);
       req.once("response", (response) => {

@@ -10,6 +10,15 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ## [Unreleased]
 
+### Changed
+
+- A computer that runs agents tries all of the hub's addresses at once and keeps the first that answers, as the apps do. Everything between it and the hub then uses that one address until the connection is lost; in the apps too, files and notifications no longer look for an address each time. At home that is the local network, away from home whatever gets through.
+
+### Fixed
+
+- A computer on the same network as the hub no longer downloads updates and attachments over a slower outside address. An update whose download breaks off goes on where it stopped instead of failing.
+- A computer notices within about a minute that its connection to the hub is dead, for example after changing networks.
+
 ## [0.1.24] - 2026-12-30
 
 ### Fixed

@@ -108,7 +108,7 @@ export class HubHttp {
         if (request.method === "GET" && url.pathname.startsWith("/releases/") && this.#deps.releases) {
           // A cold download waits for a bounded upstream pull and signature verification before sending any bytes.
           suspendIdleTimeout?.();
-          return response(await this.#release(this.#deps.releases, url.pathname));
+          return response(await this.#release(this.#deps.releases, url.pathname, request.headers.get("range")));
         }
         return this.#resource(request, url.pathname);
     }
@@ -132,9 +132,9 @@ export class HubHttp {
     return { kind: "response", response: failure("not_found") };
   }
 
-  async #release(store: ReleaseStore, path: string): Promise<Response> {
+  async #release(store: ReleaseStore, path: string, range: string | null): Promise<Response> {
     try {
-      const result = await serveRelease(store, path);
+      const result = await serveRelease(store, path, range);
       return result.status === 404 ? failure("not_found") : result;
     } catch (error) {
       if (!(error instanceof ReleaseFailure)) throw error;

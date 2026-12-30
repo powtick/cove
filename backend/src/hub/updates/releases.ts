@@ -13,7 +13,9 @@ import { isDesktopFile, parseReleaseUrlPath, RELEASE_BINARY, RELEASE_SIGNATURE, 
 /** Read-only release store interface backed by `<dataDir>/releases/` or an in-memory map in tests. */
 export interface ReleaseStore {
   readonly clientRelease?: ((version: string) => LatestClient | undefined) | undefined;
-  openDownload?(file: ReleaseFile): Promise<ReadableStream<Uint8Array> | undefined>;
+  openDownload?(file: ReleaseFile, from?: number): Promise<ReadableStream<Uint8Array> | undefined>;
+  /** Needed to go on with a broken download; undefined when the file is not here. */
+  size?(file: ReleaseFile): Promise<number | undefined>;
   readFile(file: ReleaseFile): Promise<Uint8Array | undefined>;
 }
 
@@ -32,9 +34,14 @@ export class FileReleaseStore implements ReleaseStore {
     return join(this.#root, releaseStorePath(file));
   }
 
-  async openDownload(file: ReleaseFile): Promise<ReadableStream<Uint8Array> | undefined> {
+  async openDownload(file: ReleaseFile, from = 0): Promise<ReadableStream<Uint8Array> | undefined> {
     const handle = await open(this.pathOf(file), "r").catch(() => undefined);
-    return handle && Readable.toWeb(handle.createReadStream());
+    return handle && Readable.toWeb(handle.createReadStream({ start: from }));
+  }
+
+  async size(file: ReleaseFile): Promise<number | undefined> {
+    const found = await stat(this.pathOf(file)).catch(() => undefined);
+    return found?.isFile() ? found.size : undefined;
   }
 
   async readFile(file: ReleaseFile): Promise<Uint8Array | undefined> {
@@ -67,10 +74,25 @@ export async function verifyStoredRelease(store: ReleaseStore, version: string, 
   return { ok: true, binary, sha256: sha256Hex(binary) };
 }
 
-/** Streams the verified store's public release files without buffering a copy per downloading node. */
-export async function serveRelease(store: ReleaseStore, pathname: string): Promise<Response> {
+/** Where a client goes on after a broken download. Any other range is ignored, which HTTP allows. */
+function resumeAt(range: string | null | undefined): number {
+  return Number(/^bytes=(\d{1,15})-$/.exec(range ?? "")?.[1] ?? 0);
+}
+
+/**
+ * Streams the verified store's public release files without buffering a copy per downloading node. `range` is the
+ * request's header: a published file never changes, so the rest of it fits what a client already has.
+ */
+export async function serveRelease(store: ReleaseStore, pathname: string, range?: string | null): Promise<Response> {
   const file = parseReleaseUrlPath(pathname);
   if (file && (!isDesktopFile(file.file) || store.clientRelease?.(file.version)?.desktop)) {
+    const from = resumeAt(range);
+    const size = from > 0 ? await store.size?.(file) : undefined;
+    if (size !== undefined) {
+      if (from >= size) return new Response(null, { status: 416, headers: { "content-range": `bytes */${size}` } });
+      const rest = await store.openDownload?.(file, from);
+      if (rest) return new Response(rest, { status: 206, headers: { "content-type": "application/octet-stream", "content-range": `bytes ${from}-${size - 1}/${size}` } });
+    }
     const body = store.openDownload ? await store.openDownload(file) : await store.readFile(file);
     if (body) return new Response(body instanceof Uint8Array ? Uint8Array.from(body) : body, { headers: { "content-type": "application/octet-stream" } });
   }

@@ -26,7 +26,7 @@ import type { RawSystemSnapshot, SystemStatsReader } from "../../src/platform/sy
 import type { FsWatchFactory } from "../../src/platform/watch.js";
 import { FS_CHUNK_BYTES, FS_DIFF_MAX_BYTES, FS_EDIT_MAX_BYTES, FS_WATCH_COALESCE_MS, FS_WRITE_IDLE_MS, FS_WRITE_MAX_SLOTS, SECOND_MS } from "../../src/shared/constants.js";
 import { posixHost } from "../support/platform.js";
-import { createFakeWsPair, FakeClock, FakeScheduler, FakeUnixTransport, FakeWsDialer, flushMicrotasks } from "./helpers.js";
+import { createFakeWsPair, FakeClock, FakeScheduler, FakeUnixTransport, FakeWsDialer, flushMicrotasks, hubAt } from "./helpers.js";
 import { FakeTerminalHost } from "./terminal-hosts/fake-host.js";
 
 const dirs: string[] = [];
@@ -271,8 +271,7 @@ describe("B7 acceptance: path policy, read-only boundary, concurrent writes, lar
       generateId: () => `dl-${++seq}`,
       resolveSessionCwd: () => homeDir,
       onFsChanged: () => undefined,
-      http,
-      getBlobSource: () => ({ baseAddr: "127.0.0.1:47600", bearerToken: "node-tok", fingerprint: "fp-1" }),
+      hub: hubAt(http, { addr: "127.0.0.1:47600" }),
     });
 
     // 1. Read editable file, then race two concurrent writes with the SAME base_version.

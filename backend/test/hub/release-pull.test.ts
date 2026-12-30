@@ -289,8 +289,9 @@ test("start, six-hour tick, no downgrade, bootstrap and lazy installation of ano
   const file = { version: current, target: "linux-x64", file: "cove" } as const;
   expect(await store.openDownload?.({ ...file, version: "5.0.0" })).toBeUndefined();
   f.remote.version = "1.0.2";
-  const response = await store.openDownload?.(file);
-  expect(await new Response(response).text()).toBe("executable-linux-x64");
+  // A download that goes on gets the rest, even when the hub had to fetch the file again meanwhile.
+  const response = await store.openDownload?.(file, "executable-".length);
+  expect(await new Response(response).text()).toBe("linux-x64");
   expect(f.catalog.available(current)).toEqual({ version: "1.0.2" });
   expect(await f.catalog.has("1.0.2", file.target)).toBe(true);
   await stop();

@@ -19,14 +19,15 @@ export {
   parseGitStatusPorcelainZ,
   parseUnifiedDiffHunks,
 } from "./fs/git-diff-parse.js";
-export { type FsBlobUploadSource, FsOps, type FsOpsOptions } from "./fs/ops.js";
+export { FsOps, type FsOpsOptions } from "./fs/ops.js";
 export { PathPolicy, type PathPolicyOptions, type PathReadCheck, type PathWriteCheck, resolveCanonicalPath, type VerifiedDirResult, type VerifiedFileResult } from "./fs/policy.js";
 export { deniedRelativePathsFor, isDeniedCanonicalPath, isPathWithin, type NodeFsPlatform, paginateSortedItems } from "./fs/policy-rules.js";
 export { type FsSearchOptions, handleFsSearch } from "./fs/search.js";
 export { FsWatchManager, type FsWatchManagerOptions } from "./fs/watch.js";
 export { ControlLink, type ControlLinkCallbacks, type ControlLinkOptions, ControlRequestError, type OpCallHandler, type OpCallOutcome } from "./hub-link/control.js";
 export { type ControlInput, ControlLinkMachine, type ControlOutput, type ControlState, HubFrameSchema, type WelcomeInfo } from "./hub-link/control-machine.js";
-export { buildWsUrl, LinkManager, type LinkManagerOptions, type LinkTarget } from "./hub-link/links.js";
+export { HubClient, type HubClientOptions, HubDialError, HubUnreachable } from "./hub-link/hub-client.js";
+export { LinkManager, type LinkManagerOptions } from "./hub-link/links.js";
 export { classifyOutboxError, FileOutbox, type FileOutboxFs, type FileOutboxOptions, type OutboxStateUpdate } from "./hub-link/outbox.js";
 export {
   type AdapterLaunchSettingsMerger,
@@ -38,7 +39,7 @@ export {
   mergeSettingsObjects,
   type SettingsMerger,
 } from "./launcher/assemble.js";
-export { type AttachmentSource, AttachmentStager, type AttachmentStagerOptions } from "./launcher/attachments.js";
+export { AttachmentStager, type AttachmentStagerOptions } from "./launcher/attachments.js";
 export { type LaunchParamsRequest, type LaunchParamsResult, NodeLauncher, type NodeLauncherOptions } from "./launcher/launcher.js";
 export { RequestLedger, type RequestStatusResult, type StoredRequestEntry } from "./requests/ledger.js";
 export { ResourceSampler, type ResourceSamplerOptions } from "./resources/sampler.js";
@@ -87,7 +88,7 @@ export {
   type UpdateRequest,
   type UpdateStatusReport,
 } from "./update/machine.js";
-export { type BinaryProbeResult, NodeUpdater, type NodeUpdaterOptions, type UpdateHubSource } from "./update/updater.js";
+export { type BinaryProbeResult, NodeUpdater, type NodeUpdaterOptions } from "./update/updater.js";
 export { countGitStatusChanges, type ParsedGitWorktree, parseGitRemote, parseGitWorktreePorcelain } from "./worktrees/git-parse.js";
 export { WorktreeOps, type WorktreeOpsOptions } from "./worktrees/ops.js";
 export { type RepoEntry, RepoEntrySchema, RepoRegistry } from "./worktrees/repos.js";

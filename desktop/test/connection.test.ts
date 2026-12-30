@@ -1,8 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { COVE_API_VERSION } from "@cove/backend/ops";
-import { Connection, compatibility, olderThan, PING_MS, retryDelay } from "../src/main/connection";
+import { Connection, compatibility, olderThan, PING_MS, PROBE_MS, retryDelay } from "../src/main/connection";
 import { HubHttpError } from "../src/main/http";
 import { PinError } from "../src/main/pin";
+import { HubRoute } from "../src/main/routes";
 import { FakeClock, FakeNet, FP, HUB, info, recorder, SECRET } from "./hub-fakes";
 
 function setup(options: { addrs?: string[]; preferred?: string; credential?: string | undefined; appVersion?: string } = {}) {
@@ -18,7 +19,9 @@ function setup(options: { addrs?: string[]; preferred?: string; credential?: str
     fingerprint: FP,
     credential: "credential" in options ? options.credential : SECRET,
   };
+  const route = new HubRoute();
   const connection = new Connection({
+    route,
     remember: ({ addr }) => {
       target.preferred = addr;
     },
@@ -33,7 +36,7 @@ function setup(options: { addrs?: string[]; preferred?: string; credential?: str
     refused: (reason) => refused.push(reason),
   });
   const until = (kind: string) => rec.changed.until(() => rec.last() === kind);
-  return { clock, net, rec, refused, discovered, target, connection, until };
+  return { clock, net, rec, refused, discovered, target, route, connection, until };
 }
 
 describe("backoff and versions", () => {
@@ -333,5 +336,28 @@ describe("a live connection", () => {
     connection.retryNow();
     await until("connected");
     expect(clock.pending()).toEqual([PING_MS]);
+  });
+
+  test("after waking, a live link has to answer soon; a dead one is replaced, and its address with it", async () => {
+    const { clock, net, route, connection, until } = setup({ addrs: ["lan:1", "relay:1"] });
+    connection.open();
+    await until("connected");
+    expect(route.target).toEqual({ addr: "lan:1", fingerprint: FP });
+    connection.retryNow();
+    expect([net.links[0]?.pings, clock.pending()]).toEqual([1, [PROBE_MS]]);
+    net.links[0]?.deliver([1]);
+    clock.next();
+    expect(clock.pending()).toEqual([PING_MS]);
+
+    clock.t += PING_MS;
+    net.infoAnswer = (addr) => (addr === "lan:1" ? new Error("EHOSTUNREACH") : info());
+    connection.retryNow();
+    clock.next();
+    expect(net.links[0]?.closed).toBe(1001);
+    expect(route.target).toBeUndefined();
+    await until("connected");
+    expect(route.target).toEqual({ addr: "relay:1", fingerprint: FP });
+    connection.close();
+    expect(route.target).toBeUndefined();
   });
 });

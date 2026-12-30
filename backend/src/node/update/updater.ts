@@ -7,13 +7,12 @@ import { timestampFromMillis } from "@agent-bridge/protocol";
 
 import type { Clock } from "../../platform/clock.js";
 import { sha256Hex, verifyEd25519Signature } from "../../platform/crypto.js";
-import type { NodeHttpClient } from "../../platform/http.js";
 import type { CommandRunner } from "../../platform/process.js";
 import { NODE_LOCAL_FORMAT_VERSION, UPDATE_PROBE_MS, WINDOWS_UPDATE_PROBE_MS } from "../../shared/constants.js";
 import { readJsonFile, removeIfExists, SECURE_FILE_MODE, writeJsonAtomic } from "../../shared/json-file.js";
 import { errorCodeForLog, type Logger, noopLogger } from "../../shared/log.js";
 import { isReleaseVersion, WINDOWS_BINARY } from "../../shared/release-path.js";
-import { buildHttpUrl } from "../hub-link/links.js";
+import type { HubClient } from "../hub-link/hub-client.js";
 import {
   decidePendingUpdateOutcome,
   type PendingUpdateRecord,
@@ -25,12 +24,6 @@ import {
   type UpdateStatusReport,
 } from "./machine.js";
 import { WindowsBinaries, type WindowsUpdateIO } from "./windows.js";
-
-export interface UpdateHubSource {
-  readonly baseAddr: string;
-  readonly fingerprint: string;
-  readonly bearerToken?: string;
-}
 
 export interface BinaryProbeResult {
   readonly ok: boolean;
@@ -46,10 +39,9 @@ export interface NodeUpdaterOptions {
   readonly arch?: ReleaseArch;
   /** Compiled-in or configured Ed25519 SPKI public key PEM used to verify release signatures. */
   readonly releasePublicKeyPem?: string;
-  readonly http: NodeHttpClient;
+  readonly hub: Pick<HubClient, "download">;
   readonly runner: CommandRunner;
   readonly clock: Clock;
-  readonly getSource: () => UpdateHubSource | undefined;
   readonly reportStatus: (status: UpdateStatusReport) => void;
   /** Invoked after swap & probe pass; should stop node with `{ detachTerminals: true }` so service manager restarts it. */
   readonly onRestartForUpdate?: () => Promise<void>;
@@ -87,16 +79,15 @@ export class NodeUpdater {
   readonly #arch: ReleaseArch;
   readonly #windows?: WindowsBinaries;
   readonly #releasePublicKeyPem: string | undefined;
-  readonly #http: NodeHttpClient;
+  readonly #hub: NodeUpdaterOptions["hub"];
   readonly #runner: CommandRunner;
   readonly #clock: Clock;
-  readonly #getSource: () => UpdateHubSource | undefined;
   readonly #reportStatus: (status: UpdateStatusReport) => void;
   readonly #onRestartForUpdate: (() => Promise<void>) | undefined;
   readonly #probeBinary: (binPath: string, expectedVersion: string) => Promise<BinaryProbeResult>;
   readonly #log: Logger;
 
-  #inProgress = false;
+  #running: { request: UpdateRequest; readonly result: Promise<UpdateStatusReport> } | undefined;
 
   constructor(options: NodeUpdaterOptions) {
     this.#nodeVersion = options.nodeVersion;
@@ -106,22 +97,17 @@ export class NodeUpdater {
     this.#arch = options.arch ?? detectArch();
     if (this.#platform === "windows" && this.#binPath && basename(this.#binPath).toLowerCase() === WINDOWS_BINARY.installed) this.#windows = new WindowsBinaries(this.#binPath, options.windowsIO);
     this.#releasePublicKeyPem = options.releasePublicKeyPem;
-    this.#http = options.http;
+    this.#hub = options.hub;
     this.#runner = options.runner;
     this.#clock = options.clock;
-    this.#getSource = options.getSource;
     this.#reportStatus = options.reportStatus;
     this.#onRestartForUpdate = options.onRestartForUpdate;
     this.#probeBinary = options.probeBinary ?? ((bin, expected) => this.#defaultProbe(bin, expected));
     this.#log = options.log ?? noopLogger;
   }
 
-  get inProgress(): boolean {
-    return this.#inProgress;
-  }
-
   async cleanupAtStartup(): Promise<void> {
-    if (!this.#windows || this.#inProgress) return;
+    if (!this.#windows || this.#running) return;
     await this.#windows.discardStaged();
     await this.cleanupOldBinaries();
   }
@@ -147,21 +133,25 @@ export class NodeUpdater {
 
   /** Executes a full self-update cycle: download -> SHA-256 + Ed25519 verify -> probe -> swap -> restart or rollback. */
   async applyUpdate(request: UpdateRequest): Promise<UpdateStatusReport> {
-    if (this.#inProgress) {
-      return this.#fail(request, "update_in_progress");
+    const running = this.#running;
+    if (running) {
+      if (running.request.version !== request.version) return this.#fail(request, "update_in_progress");
+      // After a reconnect the hub asks again for what is still being downloaded, and may count it in a round by now.
+      running.request = { ...running.request, ...request };
+      this.#report(request, "updating");
+      return running.result;
     }
     if (request.version === this.#nodeVersion) {
-      const done: UpdateStatusReport = { ...(request.round === undefined ? {} : { round: request.round }), version: request.version, state: "done" };
-      this.#reportStatus(done);
-      return done;
+      return this.#report(request, "done");
     }
 
-    this.#inProgress = true;
+    this.#report(request, "updating");
+    const run = { request, result: Promise.resolve().then(() => this.#runUpdate(request)) };
+    this.#running = run;
     try {
-      this.#reportStatus({ ...(request.round === undefined ? {} : { round: request.round }), version: request.version, state: "updating" });
-      return await this.#runUpdate(request);
+      return await run.result;
     } finally {
-      this.#inProgress = false;
+      this.#running = undefined;
     }
   }
 
@@ -175,10 +165,8 @@ export class NodeUpdater {
     if (!currentBinExists) return this.#fail(request, "update_unsupported");
 
     if (!this.#releasePublicKeyPem) return this.#fail(request, "signature_invalid");
-    const source = this.#getSource();
-    if (!source) return this.#fail(request, "download_failed");
 
-    const downloaded = await this.#downloadAndVerify(request, source, this.#releasePublicKeyPem);
+    const downloaded = await this.#downloadAndVerify(request, this.#releasePublicKeyPem);
     if (!downloaded.ok) return this.#fail(request, downloaded.error);
 
     if (this.#windows) return this.#installWindows(request, downloaded.bytes, this.#windows);
@@ -209,9 +197,10 @@ export class NodeUpdater {
   }
 
   async #recordPending(request: UpdateRequest, binPath: string, prevPath: string): Promise<void> {
+    const { round } = this.#latest(request);
     const pendingRecord: PendingUpdateRecord = {
       format: NODE_LOCAL_FORMAT_VERSION,
-      ...(request.round === undefined ? {} : { round: request.round }),
+      ...(round === undefined ? {} : { round }),
       version: request.version,
       previous_version: this.#nodeVersion,
       bin_path: binPath,
@@ -250,28 +239,10 @@ export class NodeUpdater {
     }
   }
 
-  async #downloadAndVerify(
-    request: UpdateRequest,
-    source: UpdateHubSource,
-    publicKeyPem: string,
-  ): Promise<{ readonly ok: true; readonly bytes: Uint8Array } | { readonly ok: false; readonly error: string }> {
+  async #downloadAndVerify(request: UpdateRequest, publicKeyPem: string): Promise<{ readonly ok: true; readonly bytes: Uint8Array } | { readonly ok: false; readonly error: string }> {
     const assets = releaseAssetPaths(request.version, this.#platform, this.#arch);
-    const [binRes, sigRes] = await Promise.all([
-      this.#http
-        .download({
-          url: buildHttpUrl(source.baseAddr, assets.binaryPath),
-          fingerprint: source.fingerprint,
-          ...(source.bearerToken === undefined ? {} : { bearerToken: source.bearerToken }),
-        })
-        .catch(() => undefined),
-      this.#http
-        .download({
-          url: buildHttpUrl(source.baseAddr, assets.signaturePath),
-          fingerprint: source.fingerprint,
-          ...(source.bearerToken === undefined ? {} : { bearerToken: source.bearerToken }),
-        })
-        .catch(() => undefined),
-    ]);
+    const fetch = (path: string) => this.#hub.download(path, { anonymous: true, resume: true }).catch(() => undefined);
+    const [binRes, sigRes] = await Promise.all([fetch(assets.binaryPath), fetch(assets.signaturePath)]);
 
     if (!binRes?.ok || !binRes.bytes || !sigRes?.ok || !sigRes.bytes) {
       return { ok: false, error: "download_failed" };
@@ -295,7 +266,8 @@ export class NodeUpdater {
       if (this.#onRestartForUpdate) {
         await this.#onRestartForUpdate();
       }
-      return { ...(request.round === undefined ? {} : { round: request.round }), version: request.version, state: "updating" };
+      const { round } = this.#latest(request);
+      return { ...(round === undefined ? {} : { round }), version: request.version, state: "updating" };
     } catch (error) {
       this.#log.error("node_update_restart_failed_rolling_back", { version: request.version, code: errorCodeForLog(error, "rollback_start_failed") });
       await this.#rollback(binPath, prevPath);
@@ -321,13 +293,19 @@ export class NodeUpdater {
     return { ok: true };
   }
 
+  /** The request being worked on may have been asked for again since, now with a round. */
+  #latest(request: UpdateRequest): UpdateRequest {
+    const running = this.#running?.request;
+    return running?.version === request.version ? running : request;
+  }
+
   #fail(request: UpdateRequest, error: string): UpdateStatusReport {
-    const report: UpdateStatusReport = {
-      ...(request.round === undefined ? {} : { round: request.round }),
-      version: request.version,
-      state: "failed",
-      error,
-    };
+    this.#log.warn("node_update_failed", { version: request.version, code: error });
+    return this.#report(this.#latest(request), "failed", error);
+  }
+
+  #report({ round, version }: UpdateRequest, state: UpdateStatusReport["state"], error?: string): UpdateStatusReport {
+    const report: UpdateStatusReport = { ...(round === undefined ? {} : { round }), version, state, ...(error === undefined ? {} : { error }) };
     this.#reportStatus(report);
     return report;
   }

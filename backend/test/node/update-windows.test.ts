@@ -28,7 +28,7 @@ function fixture() {
   const key = generateEd25519KeyPair();
   const signature = signEd25519(nextBytes, key.privateKeyPem);
   const failures = { rename: 0, errno: "EPERM", blocked: "", probe: "", restart: false };
-  const hooks: { beforeRemove?: () => Promise<void>; beforeProbe?: () => Promise<void> } = {};
+  const hooks: { beforeDownload?: () => Promise<void>; beforeRemove?: () => Promise<void>; beforeProbe?: () => Promise<void> } = {};
   function updater(nodeVersion = "0.1.0", arch: "arm64" | "x64" = "x64") {
     return new NodeUpdater({
       nodeVersion,
@@ -37,11 +37,12 @@ function fixture() {
       arch,
       binPath: cli,
       releasePublicKeyPem: key.publicKeyPem,
-      http: {
-        async download({ url, fingerprint }) {
-          expect(fingerprint).toBe("pin");
-          expect(url).toStartWith("https://hub:47600/releases/0.2.0/windows-x64/cove");
-          return { ok: true, status: 200, bytes: url.endsWith(".sig") ? signature : nextBytes };
+      hub: {
+        async download(path, options) {
+          expect(options).toEqual({ anonymous: true, resume: true });
+          expect(path).toStartWith("/releases/0.2.0/windows-x64/cove");
+          await hooks.beforeDownload?.();
+          return { ok: true, status: 200, bytes: path.endsWith(".sig") ? signature : nextBytes };
         },
       },
       runner: {
@@ -54,7 +55,6 @@ function fixture() {
         },
       },
       clock: new FakeClock(),
-      getSource: () => ({ baseAddr: "hub:47600", fingerprint: "pin" }),
       reportStatus: (status) => statuses.push(status),
       onRestartForUpdate: async () => {
         calls.push("restart");
@@ -235,4 +235,26 @@ test("each terminal exit reclaims released wrappers in the background and protec
   expect(readFileSync(f.previous, "utf8")).toBe("0.1.0");
   expect(readFileSync(f.cli, "utf8")).toBe("0.2.0");
   expect(readFileSync(f.staged, "utf8")).toBe("being staged");
+});
+
+test("asking again for the version being downloaded joins that download and takes over its round", async () => {
+  using f = fixture();
+  const gate = Promise.withResolvers<void>();
+  f.hooks.beforeDownload = () => gate.promise;
+  const updater = f.updater();
+  const alone = updater.applyUpdate({ version: request.version });
+  const again = updater.applyUpdate(request);
+  expect(await updater.applyUpdate({ round: "r2", version: "0.3.0" })).toEqual({ round: "r2", version: "0.3.0", state: "failed", error: "update_in_progress" });
+  gate.resolve();
+  expect(await Promise.all([alone, again])).toEqual([
+    { ...request, state: "updating" },
+    { ...request, state: "updating" },
+  ]);
+  expect(f.calls.filter((call) => call === "restart")).toHaveLength(1);
+  expect(JSON.parse(readFileSync(f.pendingFile, "utf8"))).toMatchObject(request);
+  expect(f.statuses).toEqual([
+    { version: request.version, state: "updating" },
+    { ...request, state: "updating" },
+    { round: "r2", version: "0.3.0", state: "failed", error: "update_in_progress" },
+  ]);
 });

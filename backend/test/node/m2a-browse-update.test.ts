@@ -18,7 +18,7 @@ import type { NodeHttpClient } from "../../src/platform/http.js";
 import type { CommandResult, CommandRunner } from "../../src/platform/process.js";
 import type { WsConnection } from "../../src/platform/socket.js";
 import type { RawSystemSnapshot, SystemStatsReader } from "../../src/platform/system.js";
-import { createBrowseOptions, createFakeWsPair, FakeClock, FakeScheduler, FakeUnixTransport, FakeWsDialer, flushMicrotasks } from "./helpers.js";
+import { createBrowseOptions, createFakeWsPair, FakeClock, FakeScheduler, FakeUnixTransport, FakeWsDialer, flushMicrotasks, hubAt } from "./helpers.js";
 import { type FakeProgram, FakeTerminalDaemon, FakeTerminalHost } from "./terminal-hosts/fake-host.js";
 
 const dirs: string[] = [];
@@ -312,10 +312,9 @@ describe("M7 node self-update with Ed25519, rollback, and live terminal survival
       platform: "macos",
       arch: "arm64",
       releasePublicKeyPem: publicKeyPem,
-      http,
+      hub: hubAt(http, { addr: "127.0.0.1:47600" }),
       runner: noopRunner,
       clock,
-      getSource: () => ({ baseAddr: "127.0.0.1:47600", fingerprint: "fp-1" }),
       reportStatus: (s) => statuses.push(s),
     });
     const resBadSig = await updaterBadSig.applyUpdate({ round: "r1", version: "0.2.0", sha256: sha256Hex(newBytes) });
@@ -338,10 +337,9 @@ describe("M7 node self-update with Ed25519, rollback, and live terminal survival
       platform: "macos",
       arch: "arm64",
       releasePublicKeyPem: publicKeyPem,
-      http,
+      hub: hubAt(http, { addr: "127.0.0.1:47600" }),
       runner: noopRunner,
       clock,
-      getSource: () => ({ baseAddr: "127.0.0.1:47600", fingerprint: "fp-1" }),
       reportStatus: (s) => statuses.push(s),
       probeBinary: async () => {
         probeCount += 1;

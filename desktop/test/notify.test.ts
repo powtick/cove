@@ -12,7 +12,7 @@ import { SseError, SseReader } from "../src/main/sse";
 import icons from "../src/shared/notice-icons.json";
 import { firstSentence } from "../src/shared/notice-text";
 import strings from "../src/shared/strings.json";
-import { FakeClock, FakeNet, FP, fakeNotices, fakeVault, HUB, memoryFile, NOTICE_STRINGS, recorder, SECRET } from "./hub-fakes";
+import { FakeClock, FakeNet, FP, fakeNotices, fakeVault, HUB, info, memoryFile, NOTICE_STRINGS, recorder, SECRET } from "./hub-fakes";
 import { Until } from "./hub-server";
 
 const item = (id: string, over: Partial<Posted> = {}): Posted => ({ id, kind: "pending", session: "s1", title: "修复登录", device: "Mac mini", sound: true, ...over });
@@ -177,6 +177,28 @@ describe("one /notify per domain while its hub has push on", () => {
     expect(t.net.notifyLinks.filter((l) => l.started)).toEqual([live]);
     expect(t.os.ids()).toEqual([]);
     expect(t.clock.pending()).toEqual([]);
+  });
+
+  test("it goes where the window's connection is, and looks for an address itself only without one", async () => {
+    const t = await setup();
+    const infos = () => t.net.calls.filter((c) => c.startsWith("info ")).length;
+    t.net.infoAnswer = (addr) => (addr === "10.0.0.2:7443" ? new Error("EHOSTUNREACH") : info());
+    t.hub.open(HUB);
+    await t.rec.changed.until(() => t.rec.last() === "connected");
+    const before = infos();
+    t.hub.setPush(HUB, true);
+    const beside = await t.nth(1);
+    expect([infos(), t.notifyCalls()]).toEqual([before, [`notify studio.example:7443 ${SECRET}`]]);
+
+    // The window goes: the stream stays, and once it drops it finds the way on its own.
+    t.hub.close(HUB);
+    beside.end();
+    t.clock.next();
+    await t.nth(2);
+    expect(infos()).toBe(before + 2);
+    // From here on it is the stream that keeps the address.
+    expect(await t.hub.uploadFile({ hub_id: HUB, name: "a", mime: "text/plain", bytes: new Uint8Array(1) })).toMatchObject({ ok: true });
+    expect(infos()).toBe(before + 2);
   });
 
   test("a reconnect's sync closes what went meanwhile and shows only the new; nothing shown twice", async () => {

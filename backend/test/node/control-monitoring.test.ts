@@ -12,6 +12,7 @@ import { encodeRpc, success } from "@agent-bridge/wire";
 import { AgentProber } from "../../src/node/agents/prober.js";
 import { handleFsSearch } from "../../src/node/fs/search.js";
 import { ControlLink } from "../../src/node/hub-link/control.js";
+import { HubClient } from "../../src/node/hub-link/hub-client.js";
 import { LinkManager } from "../../src/node/hub-link/links.js";
 import { FileOutbox } from "../../src/node/hub-link/outbox.js";
 import { RequestLedger } from "../../src/node/requests/ledger.js";
@@ -62,7 +63,8 @@ describe("node/hub-link/control + links", () => {
 
     const outbox = new FileOutbox({ dir: paths.outboxDir });
     const store = await ShippedStore.open(outbox, { host: "h1", clock });
-    const links = new LinkManager({ dialer, store, getBridge: () => undefined });
+    const hub = new HubClient({ dialer, http: { download: () => Promise.reject(new Error("no download expected")) }, identity, clock, scheduler });
+    const links = new LinkManager({ hub, store, getBridge: () => undefined });
     const ledger = new RequestLedger({ path: paths.requestsFile, clock });
     await ledger.load();
 
@@ -71,7 +73,7 @@ describe("node/hub-link/control + links", () => {
     const lines: string[] = [];
     const control = new ControlLink({
       log: createLogger({ now: () => 0, write: (line) => lines.push(line) }),
-      dialer,
+      hub,
       scheduler,
       identity,
       links,
@@ -143,11 +145,11 @@ describe("node/hub-link/control + links", () => {
     expect(identity.current?.credential).toBe("cred-2");
     expect(identity.current?.hub.addrs).toEqual(["https://hub-b.local:47600"]);
 
-    // Hub opens a store link -> node dials /node/link/lnk-1 with updated credential.
+    // Hub opens a store link -> node dials /node/link/lnk-1 with updated credential, where the control connection still is.
     peer1?.server.sendText(JSON.stringify({ type: "link_open", link: "lnk-1", kind: "store" }));
     await flushMicrotasks();
     expect(dialer.history).toHaveLength(2);
-    expect(dialer.history[1]?.options.url).toBe("wss://hub-b.local:47600/node/link/lnk-1");
+    expect(dialer.history[1]?.options.url).toBe("wss://hub-a.local:47600/node/link/lnk-1");
     expect(dialer.history[1]?.options.bearerToken).toBe("cred-2");
     expect(links.activeCount).toBe(1);
 
@@ -192,7 +194,7 @@ describe("node/hub-link/control + links", () => {
     await flushMicrotasks();
     expect(control.connected).toBe(false);
     expect(lines.map((line) => JSON.parse(line))).toEqual([
-      expect.objectContaining({ event: "hub_control_connected", device: "d1" }),
+      expect.objectContaining({ event: "hub_control_connected", device: "d1", addr: "https://hub-a.local:47600" }),
       expect.objectContaining({ event: "hub_control_disconnected", reason: "hub_restarting" }),
     ]);
     expect(links.activeCount).toBe(0);
@@ -240,7 +242,7 @@ describe("node/hub-link/control + links", () => {
           if (kind !== "store") return Promise.reject(new Error("bridge link unused in test"));
           return new Promise<void>((resolve) => {
             pendingStoreLinks.set(link, resolve);
-            if (links) runDetached("open_store_link", links.open(link, "store", { baseAddr: "https://hub.local:47600", bearerToken: "cred" }));
+            if (links) runDetached("open_store_link", links.open(link, "store"));
           });
         },
         send: (link, bytes) => servers.get(link)?.sendBinary(bytes),
@@ -270,7 +272,7 @@ describe("node/hub-link/control + links", () => {
       return pair.client;
     });
 
-    links = new LinkManager({ dialer, store, getBridge: () => bridge });
+    links = new LinkManager({ hub: { dial: (path) => dialer.dial({ url: `wss://hub.local:47600${path}` }) }, store, getBridge: () => bridge });
     await agg.addUpstream({ host: { id: "h1", name: "dev-1" }, hosted: true });
     await flushMicrotasks();
 
@@ -310,8 +312,8 @@ describe("node/hub-link/control + links", () => {
       pair.server.onClose(() => closed++);
       return pair.client;
     });
-    const links = new LinkManager({ dialer, store, getBridge: () => undefined });
-    const open = (link: string) => links.open(link, "store", { baseAddr: "https://hub.local:47600", bearerToken: "cred" });
+    const links = new LinkManager({ hub: { dial: (path) => dialer.dial({ url: `wss://hub.local:47600${path}` }) }, store, getBridge: () => undefined });
+    const open = (link: string) => links.open(link, "store");
     const answer = (id: number, result: JsonValue) => server?.sendBinary(encodeRpc(success(id, result)));
 
     await open("lnk-1");

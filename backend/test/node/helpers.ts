@@ -3,7 +3,9 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { FileWorkLimiter } from "../../src/node/fs/limiter.js";
 import type { PathPolicy } from "../../src/node/fs/policy.js";
+import type { HubClient } from "../../src/node/hub-link/hub-client.js";
 import type { Clock, Scheduler, TimerHandle } from "../../src/platform/clock.js";
+import type { NodeHttpClient } from "../../src/platform/http.js";
 import type { UnixLineConnection, UnixLineServer, UnixSocketTransport, WsConnection, WsDialer, WsDialOptions } from "../../src/platform/socket.js";
 import { noopLogger } from "../../src/shared/log.js";
 
@@ -335,3 +337,20 @@ export class FakeWsDialer implements WsDialer {
     return this.#handler(options);
   }
 }
+
+/** What the parts that use the hub are given, already at `addr`; `http` sees the requests that would go there. */
+export function hubAt(http: NodeHttpClient, { addr = "hub.local:47600", bearerToken = "node-tok", fingerprint = "fp-1" } = {}): Pick<HubClient, "addr" | "download" | "upload"> {
+  const url = (path: string) => `https://${addr}${path}`;
+  return {
+    addr,
+    download: (path, options) => http.download({ url: url(path), fingerprint, ...(!options?.anonymous && { bearerToken }) }),
+    upload: (path, request) => http.upload?.({ ...request, url: url(path), bearerToken, fingerprint }) ?? Promise.reject(new Error("no upload expected")),
+  };
+}
+
+/** Before the first connection: there is no address, and nothing may be sent. */
+export const noHub: Pick<HubClient, "addr" | "download" | "upload"> = {
+  addr: undefined,
+  download: () => Promise.reject(new Error("no download expected")),
+  upload: () => Promise.reject(new Error("no upload expected")),
+};

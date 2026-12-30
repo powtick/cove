@@ -229,10 +229,16 @@ extension DomainClient {
         detailCloseJobs.removeValue(forKey: sessionID)
     }
 
-    /// Returns the hub connection info needed for HTTPS file upload and download requests.
+    /// Where the open connection runs. Every request of the domain goes there until that connection ends and the
+    /// next one has found an address; nil while there is none.
+    public var currentAddress: String? { activeConnection == nil ? nil : lastDialedAddress }
+
+    /// Returns the hub connection info needed for HTTPS file upload and download requests. An address is looked for
+    /// only while no connection is open.
     public func fileTransferContext() async throws -> (address: String, bearerToken: String, fingerprint: Fingerprint)?
     {
         guard let credential, let first = domain.dialAddresses.first else { return nil }
+        if let currentAddress { return (currentAddress, credential.token, domain.fingerprint) }
         let address: String
         let pin = domain.fingerprint
         let generation = activeConnectionGeneration

@@ -10,7 +10,7 @@ import { RequestLedger } from "../../src/node/requests/ledger.js";
 import type { CommandRunner } from "../../src/platform/process.js";
 import { NODE_LOCAL_FORMAT_VERSION } from "../../src/shared/constants.js";
 import { noopLogger } from "../../src/shared/log.js";
-import { FakeClock, FakeScheduler, FakeUnixTransport, FakeWsDialer } from "./helpers.js";
+import { FakeClock, FakeScheduler, FakeUnixTransport, FakeWsDialer, hubAt } from "./helpers.js";
 
 const dirs: string[] = [];
 const denied = { ok: false, error: { name: "path_denied" } };
@@ -179,8 +179,7 @@ describe("node file and repository path boundaries", () => {
       generateId: () => "dl-1",
       resolveSessionCwd: () => projectDir,
       onFsChanged: () => undefined,
-      getBlobSource: () => ({ baseAddr: "https://hub.local:47600", bearerToken: "node-tok", fingerprint: "fp" }),
-      http: {
+      hub: hubAt({
         async download() {
           return { ok: false, status: 404 };
         },
@@ -192,7 +191,7 @@ describe("node file and repository path boundaries", () => {
           uploadFinished?.();
           return { ok: true, status: 200 };
         },
-      },
+      }),
     });
 
     const dlRes = await downloadOps.download({ session: "session-1", path: reportPath });

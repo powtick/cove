@@ -7,7 +7,6 @@ import { agentFileCheck } from "../ops/agent-file-check.js";
 import { OPS, type OpResult } from "../ops/index.js";
 import { OpenSessionParamsSchema } from "../ops/session.js";
 import type { Scheduler } from "../platform/clock.js";
-import type { NodeHttpClient } from "../platform/http.js";
 import type { CommandRunner } from "../platform/process.js";
 import type { SystemStatsReader } from "../platform/system.js";
 import { RESOURCES_INTERVAL_S } from "../shared/constants.js";
@@ -23,12 +22,12 @@ import type { NodeFsPlatform } from "./fs/policy-rules.js";
 import { handleFsSearch } from "./fs/search.js";
 import type { OpCallOutcome } from "./hub-link/control.js";
 import type { NodeOpName } from "./hub-link/control-machine.js";
+import type { HubClient } from "./hub-link/hub-client.js";
 import type { ReconcileMode } from "./integrations/plan.js";
 import type { NodeLauncher } from "./launcher/launcher.js";
 import type { RequestLedger } from "./requests/ledger.js";
 import { ResourceSampler } from "./resources/sampler.js";
 import type { LateRefs, NodeRuntimeOptions } from "./runtime-builders.js";
-import type { IdentityStore } from "./storage/identity.js";
 import type { NodePaths } from "./storage/paths.js";
 import { diagnoseAndReportTerminalHost } from "./terminal-check.js";
 import { NodeUpdater } from "./update/updater.js";
@@ -48,9 +47,8 @@ function fsPlatformOf(platform: NodeJS.Platform): NodeFsPlatform {
 export function buildUpdater(deps: {
   readonly paths: NodePaths;
   readonly options: NodeRuntimeOptions;
-  readonly http: NodeHttpClient;
+  readonly hub: HubClient;
   readonly runner: CommandRunner;
-  readonly identity: IdentityStore;
   readonly refs: LateRefs;
   readonly log: Logger;
 }): NodeUpdater {
@@ -61,14 +59,9 @@ export function buildUpdater(deps: {
     ...(deps.options.releasePlatform === undefined ? (deps.options.platform === "win32" ? { platform: "windows" as const } : {}) : { platform: deps.options.releasePlatform }),
     ...(deps.options.releaseArch === undefined ? {} : { arch: deps.options.releaseArch }),
     ...(deps.options.releasePublicKeyPem === undefined ? {} : { releasePublicKeyPem: deps.options.releasePublicKeyPem }),
-    http: deps.http,
+    hub: deps.hub,
     runner: deps.runner,
     clock: deps.options.clock,
-    getSource: () => {
-      const id = deps.identity.current;
-      const addr = deps.refs.control?.currentAddr ?? id?.hub.addrs[0];
-      return id && addr ? { baseAddr: addr, fingerprint: id.hub.fingerprint } : undefined;
-    },
     reportStatus: (status) => {
       deps.refs.control?.sendUpdateStatus(status);
     },
@@ -136,8 +129,7 @@ export function buildWorkspaceSubsystems(deps: {
 export function buildFsOps(deps: {
   readonly pathPolicy: PathPolicy;
   readonly runner: CommandRunner;
-  readonly http: NodeHttpClient;
-  readonly identity: IdentityStore;
+  readonly hub: HubClient;
   readonly launcher: NodeLauncher;
   readonly options: NodeRuntimeOptions;
   readonly refs: LateRefs;
@@ -155,12 +147,7 @@ export function buildFsOps(deps: {
     onFsChanged: (watchId, paths) => {
       deps.refs.control?.sendFsChanged(watchId, paths);
     },
-    http: deps.http,
-    getBlobSource: () => {
-      const id = deps.identity.current;
-      const addr = deps.refs.control?.currentAddr ?? id?.hub.addrs[0];
-      return id && addr ? { baseAddr: addr, bearerToken: id.credential, fingerprint: id.hub.fingerprint } : undefined;
-    },
+    hub: deps.hub,
     ...(deps.options.trashMover === undefined ? {} : { trashMover: deps.options.trashMover }),
     trashPlatform: fsPlatform,
     platform: deps.options.platform ?? process.platform,

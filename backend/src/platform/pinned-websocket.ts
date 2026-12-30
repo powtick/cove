@@ -1,5 +1,6 @@
 // Upgrade the same verified TLS stream used for HTTPS and expose the node's WebSocket transport interface.
 import { createHash, randomBytes } from "node:crypto";
+import type { ClientRequest } from "node:http";
 import type { Duplex } from "node:stream";
 
 import { pinnedGet } from "./hub-tls.js";
@@ -35,6 +36,7 @@ class PinnedWebSocket implements WsConnection {
   readonly #texts = new Set<(text: string) => void>();
   readonly #binaries = new Set<(bytes: Uint8Array) => void>();
   readonly #closes = new Set<(info: CloseInfo) => void>();
+  readonly #activity = new Set<() => void>();
   #closed = false;
   #closeInfo: CloseInfo | undefined;
 
@@ -63,6 +65,14 @@ class PinnedWebSocket implements WsConnection {
 
   close(code = 1000, reason = ""): void {
     this.#closeWith(closePayload(code, reason));
+  }
+
+  ping(): void {
+    this.#send(opcode.ping, Buffer.alloc(0));
+  }
+
+  onActivity(listener: () => void): () => void {
+    return subscribe(this.#activity, listener);
   }
 
   onText(listener: (text: string) => void): () => void {
@@ -100,9 +110,11 @@ class PinnedWebSocket implements WsConnection {
     this.#closes.clear();
     this.#texts.clear();
     this.#binaries.clear();
+    this.#activity.clear();
   }
 
   #read(chunk: Buffer): void {
+    for (const listener of this.#activity) listener();
     try {
       for (const { op, payload } of this.#frames.push(chunk)) this.#receive(op, payload);
     } catch {
@@ -146,8 +158,8 @@ export function dialPinnedWebSocket(options: WsDialOptions, fingerprint: string)
   headers.set("sec-websocket-key", key);
   headers.delete("sec-websocket-extensions");
   headers.delete("sec-websocket-protocol");
-  return pinnedGet(url, fingerprint, Object.fromEntries(headers), (req) => {
-    return new Promise((resolve, reject) => {
+  const upgrade = (req: ClientRequest) =>
+    new Promise<WsConnection>((resolve, reject) => {
       req.once("error", reject);
       req.once("response", (res) => {
         res.resume();
@@ -173,5 +185,5 @@ export function dialPinnedWebSocket(options: WsDialOptions, fingerprint: string)
       });
       req.end();
     });
-  });
+  return pinnedGet({ url, fingerprint, headers: Object.fromEntries(headers), signal: options.signal }, upgrade);
 }

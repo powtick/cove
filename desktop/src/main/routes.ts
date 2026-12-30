@@ -12,7 +12,33 @@ export interface Probe {
   info(target: HubTarget): Promise<AuthInfo>;
 }
 
+/**
+ * The address one domain's hub is reached at. The connection that is open sets it, and until that one ends every
+ * request of the domain goes there without trying another (docs/architecture/deployment.md, “Reachability”).
+ */
+export class HubRoute {
+  #holder: object | undefined;
+  #target: HubTarget | undefined;
+
+  get target(): HubTarget | undefined {
+    return this.#target;
+  }
+
+  hold(holder: object, { addr, fingerprint }: HubTarget): void {
+    this.#holder = holder;
+    this.#target = { addr, fingerprint };
+  }
+
+  /** `holder` ended. The address stays when another connection has set it since. */
+  release(holder: object): void {
+    if (this.#holder !== holder) return;
+    this.#holder = undefined;
+    this.#target = undefined;
+  }
+}
+
 export interface RouteOptions {
+  readonly route: HubRoute;
   /** Read again for each attempt, including after the domain changed addresses or credentials. */
   readonly target: () => (Routes & { credential: string | undefined }) | undefined;
   readonly remember: (target: HubTarget) => void;
@@ -73,5 +99,18 @@ export async function firstRoute<T extends { close(): void } | undefined>(
   } finally {
     cancel?.removeEventListener("abort", stop);
     stop();
+  }
+}
+
+type Opened<T> = { ok: true; target: HubTarget; link: T } | { ok: false; errors: readonly unknown[] };
+
+/** Opens over the address in use, or over the first of all to answer when no connection has set one. */
+export async function openRoute<T extends { close(): void }>(route: HubRoute, domain: Routes, net: Probe, connect: (target: Candidate) => Promise<T>, cancel: AbortSignal): Promise<Opened<T>> {
+  const { target } = route;
+  if (!target) return firstRoute(domain, net, connect, cancel);
+  try {
+    return { ok: true, target, link: await connect({ ...target, signal: cancel }) };
+  } catch (error) {
+    return { ok: false, errors: [error] };
   }
 }

@@ -6,7 +6,6 @@ import { join } from "node:path";
 import * as z from "zod";
 
 import { ControlRequestError } from "../../src/node/hub-link/control.js";
-import { buildWsUrl } from "../../src/node/hub-link/links.js";
 import { constantTimeEqual, normalizeFingerprint, randomToken, sha256Hex } from "../../src/platform/crypto.js";
 import { readJsonFile, removeIfExists, writeJsonAtomic } from "../../src/shared/json-file.js";
 import { closeReasonCode, createLogger, errorCodeForLog } from "../../src/shared/log.js";
@@ -180,8 +179,5 @@ describe("platform/crypto", () => {
     expect(constantTimeEqual("", "")).toBe(false);
     expect(normalizeFingerprint("sha256//AbCdEf0123456789+/==")).toBe("AbCdEf0123456789+/==");
     expect(normalizeFingerprint("  AbCdEf0123456789+/==  ")).toBe("AbCdEf0123456789+/==");
-    expect(buildWsUrl("hub.local:47600", "/node")).toBe("wss://hub.local:47600/node");
-    expect(buildWsUrl("[::1]:47600", "/node/link/l1")).toBe("wss://[::1]:47600/node/link/l1");
-    expect(buildWsUrl("https://hub.local:47600", "/node")).toBe("wss://hub.local:47600/node");
   });
 });

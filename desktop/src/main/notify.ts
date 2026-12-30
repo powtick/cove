@@ -8,7 +8,7 @@ import { NOTIFICATIONS, NOTIFY_EVENTS, type Posted } from "@cove/backend/ops";
 import { reportDetached, runDetached } from "../shared/detached";
 import { type Clock, retryDelay, STABLE_MS } from "./connection";
 import { HubHttpError, type HubTarget, type NotifyLink } from "./http";
-import { firstRoute, type Probe, type RouteOptions } from "./routes";
+import { openRoute, type Probe, type RouteOptions } from "./routes";
 import { SseError, SseReader } from "./sse";
 
 /** The network as the stream uses it; http.ts in the app, a stand-in in tests. */
@@ -110,6 +110,7 @@ export class NotifyStream {
     this.#dial = undefined;
     this.#timer?.();
     this.#timer = undefined;
+    this.#o.route.release(this);
     const link = this.#link;
     this.#link = undefined;
     link?.close();
@@ -128,7 +129,8 @@ export class NotifyStream {
     const { credential } = target;
     const dial = new AbortController();
     this.#dial = dial;
-    const result = await firstRoute(target, this.#o.dial, (candidate) => this.#o.dial.notify(candidate, credential), dial.signal);
+    const { route } = this.#o;
+    const result = await openRoute(route, target, this.#o.dial, (candidate) => this.#o.dial.notify(candidate, credential), dial.signal);
     if (tryId !== this.#try) {
       if (result.ok) result.link.close();
       return;
@@ -147,6 +149,8 @@ export class NotifyStream {
     }
     this.#link = result.link;
     this.#o.remember(result.target);
+    // The window's connection decides while there is one; without it the domain's requests go where this stream is.
+    if (!route.target) route.hold(this, result.target);
     this.#connectedAt = this.#o.clock.now();
     const reader = new SseReader();
     const timing = this.#timing;

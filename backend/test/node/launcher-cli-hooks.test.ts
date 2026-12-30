@@ -21,7 +21,7 @@ import type { NodeDownloadRequest, NodeDownloadResponse, NodeHttpClient } from "
 import { createLogger } from "../../src/shared/log.js";
 import { CliSocketResponseSchema } from "../../src/shared/schemas/cli-socket.js";
 import { posixHost } from "../support/platform.js";
-import { FakeClock, FakeScheduler, FakeUnixTransport, flushMicrotasks } from "./helpers.js";
+import { FakeClock, FakeScheduler, FakeUnixTransport, flushMicrotasks, hubAt, noHub } from "./helpers.js";
 import { type FakeHostOptions, type FakeProgram, type FakeStartRequest, FakeTerminalDaemon, FakeTerminalHost } from "./terminal-hosts/fake-host.js";
 
 const dirs: string[] = [];
@@ -91,12 +91,11 @@ describe("node/launcher", () => {
     const bin = makeTempDir();
     for (const name of ["codex", "codex.cmd"]) writeFileSync(join(bin, name), "");
     const { starts, terminals } = await openTerminals(paths);
-    const http: NodeHttpClient = { download: async () => ({ ok: true, status: 200, bytes: utf8Encode("") }) };
     const launcher = new NodeLauncher({
       paths,
       terminals,
       repos: new RepoRegistry({ path: paths.reposFile, clock: new FakeClock(), generateId: () => "ws-1" }),
-      attachments: new AttachmentStager({ paths, http, getSource: () => undefined }),
+      attachments: new AttachmentStager({ paths, hub: noHub }),
       isHubConnected: () => true,
       defaultCwd: makeTempDir(),
       platform: "win32",
@@ -110,14 +109,13 @@ describe("node/launcher", () => {
   test("a plain terminal opens the account's shell; a named shell, a command and an unusable SHELL do not", async () => {
     const paths = createNodePaths(makeTempDir());
     const { starts, terminals } = await openTerminals(paths);
-    const http: NodeHttpClient = { download: async () => ({ ok: true, status: 200, bytes: utf8Encode("") }) };
     let count = 0;
     const programFor = async (Shell: string | undefined, launch: { readonly config?: Record<string, string>; readonly program?: string; readonly platform?: NodeJS.Platform } = {}) => {
       const launcher = new NodeLauncher({
         paths,
         terminals,
         repos: new RepoRegistry({ path: paths.reposFile, clock: new FakeClock(), generateId: () => "ws-1" }),
-        attachments: new AttachmentStager({ paths, http, getSource: () => undefined }),
+        attachments: new AttachmentStager({ paths, hub: noHub }),
         isHubConnected: () => true,
         defaultCwd: makeTempDir(),
         platform: launch.platform ?? "linux",
@@ -158,12 +156,7 @@ describe("node/launcher", () => {
 
     const repos = new RepoRegistry({ path: paths.reposFile, clock, generateId: () => "ws-1" });
     await repos.register(repoDir, "added", "ws-1");
-    const http: NodeHttpClient = {
-      async download() {
-        return { ok: true, status: 200, bytes: utf8Encode("") };
-      },
-    };
-    const attachments = new AttachmentStager({ paths, http, getSource: () => undefined });
+    const attachments = new AttachmentStager({ paths, hub: noHub });
     const logs: string[] = [];
 
     const launcher = new NodeLauncher({
@@ -200,12 +193,7 @@ describe("node/launcher", () => {
     const repos = new RepoRegistry({ path: paths.reposFile, clock, generateId: () => "ws-1" });
     await repos.register(repoDir, "added", "ws-1");
 
-    const http: NodeHttpClient = {
-      async download() {
-        return { ok: true, status: 200, bytes: utf8Encode("hi") };
-      },
-    };
-    const attachments = new AttachmentStager({ paths, http, getSource: () => undefined });
+    const attachments = new AttachmentStager({ paths, hub: noHub });
 
     const seenLaunchRequests: LaunchParamsRequest[] = [];
     const logs: string[] = [];
@@ -341,7 +329,7 @@ describe("node/launcher", () => {
       paths,
       terminals,
       repos: new RepoRegistry({ path: paths.reposFile, clock: new FakeClock(), generateId: () => "ws-1" }),
-      attachments: new AttachmentStager({ paths, http: { download: async () => ({ ok: false, status: 404 }) }, getSource: () => undefined }),
+      attachments: new AttachmentStager({ paths, hub: noHub }),
       isHubConnected: () => true,
       defaultCwd: makeTempDir(),
       selfCommand: ["/opt/cove", "--flag"],
@@ -388,8 +376,7 @@ describe("node/launcher", () => {
     const { starts, terminals } = await openTerminals(paths, { writesStartupEnv: true });
     const repos = new RepoRegistry({ path: paths.reposFile, clock, generateId: () => "ws-1" });
     await repos.register(repoDir, "added", "ws-1");
-    const http: NodeHttpClient = { download: async () => ({ ok: true, status: 200, bytes: utf8Encode("") }) };
-    const attachments = new AttachmentStager({ paths, http, getSource: () => undefined });
+    const attachments = new AttachmentStager({ paths, hub: noHub });
     const providerKey = "fixture-provider-key-not-on-disk-in-env";
     const launcher = new NodeLauncher({
       paths,
@@ -446,8 +433,7 @@ describe("node/launcher/attachments", () => {
 
     const stager = new AttachmentStager({
       paths,
-      http,
-      getSource: () => ({ baseAddr: "wss://hub.local:47600", bearerToken: "node-cred", fingerprint: "sha256:aa" }),
+      hub: hubAt(http, { bearerToken: "node-cred" }),
     });
 
     const stagedPath = await stager.stage("s1", "ref-abc");

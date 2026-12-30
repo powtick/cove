@@ -1,18 +1,13 @@
 // Dials `/node/link/{link}` WebSockets for hub-initiated `bridge` and `store` links.
 import type { Bridge, Clients, ShippedStore } from "@agent-bridge/bridge";
 
-import type { WsConnection, WsDialer } from "../../platform/socket.js";
+import type { WsConnection } from "../../platform/socket.js";
 import { runDetached } from "../../shared/detached.js";
 import { type Logger, noopLogger } from "../../shared/log.js";
-
-export interface LinkTarget {
-  readonly baseAddr: string;
-  readonly bearerToken: string;
-  readonly fingerprint?: string;
-}
+import type { HubClient } from "./hub-client.js";
 
 export interface LinkManagerOptions {
-  readonly dialer: WsDialer;
+  readonly hub: Pick<HubClient, "dial">;
   readonly store: ShippedStore;
   readonly getBridge: () => Bridge | undefined;
   readonly onStoreLinked?: () => void;
@@ -24,38 +19,8 @@ interface ActiveLink {
   readonly conn: WsConnection;
 }
 
-/**
- * Converts a hub address (`host:port`, `[::1]:47600`, or full `https://`/`wss://`/`http://`/`ws://` URL)
- * to a WebSocket URL for `pathname`. Bare `host:port` defaults to `wss://`.
- */
-export function buildWsUrl(baseAddr: string, pathname: string): string {
-  const withScheme = baseAddr.includes("://") ? baseAddr : `wss://${baseAddr}`;
-  const url = new URL(withScheme);
-  if (url.protocol === "https:") url.protocol = "wss:";
-  else if (url.protocol === "http:") url.protocol = "ws:";
-  url.pathname = pathname;
-  url.search = "";
-  url.hash = "";
-  return url.toString();
-}
-
-/**
- * Converts a hub address (`host:port`, `[::1]:47600`, or full URL) to an HTTPS/HTTP URL for `pathname`.
- * Bare `host:port` defaults to `https://`.
- */
-export function buildHttpUrl(baseAddr: string, pathname: string): string {
-  const withScheme = baseAddr.includes("://") ? baseAddr : `https://${baseAddr}`;
-  const url = new URL(withScheme);
-  if (url.protocol === "wss:") url.protocol = "https:";
-  else if (url.protocol === "ws:") url.protocol = "http:";
-  url.pathname = pathname;
-  url.search = "";
-  url.hash = "";
-  return url.toString();
-}
-
 export class LinkManager {
-  readonly #dialer: WsDialer;
+  readonly #hub: LinkManagerOptions["hub"];
   readonly #store: ShippedStore;
   readonly #getBridge: () => Bridge | undefined;
   readonly #onStoreLinked: (() => void) | undefined;
@@ -63,7 +28,7 @@ export class LinkManager {
   readonly #links = new Map<string, ActiveLink>();
 
   constructor(options: LinkManagerOptions) {
-    this.#dialer = options.dialer;
+    this.#hub = options.hub;
     this.#store = options.store;
     this.#getBridge = options.getBridge;
     this.#onStoreLinked = options.onStoreLinked;
@@ -89,16 +54,11 @@ export class LinkManager {
     return this.#links.size;
   }
 
-  async open(link: string, kind: "bridge" | "store", target: LinkTarget): Promise<void> {
+  async open(link: string, kind: "bridge" | "store"): Promise<void> {
     if (this.#links.has(link)) {
       this.close(link, "replaced");
     }
-    const url = buildWsUrl(target.baseAddr, `/node/link/${encodeURIComponent(link)}`);
-    const conn = await this.#dialer.dial({
-      url,
-      bearerToken: target.bearerToken,
-      ...(target.fingerprint === undefined ? {} : { fingerprint: target.fingerprint }),
-    });
+    const conn = await this.#hub.dial(`/node/link/${encodeURIComponent(link)}`);
     const entry: ActiveLink = { kind, conn };
     this.#links.set(link, entry);
 

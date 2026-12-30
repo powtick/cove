@@ -49,6 +49,8 @@ const RETRY_MAX_MS = 30_000;
 export const STABLE_MS = 30_000;
 /** Ping this often; a link that answers nothing for two of these is dead (the machine slept, a NAT forgot it). */
 export const PING_MS = 20_000;
+/** After waking or a change of network a live link answers within this; every request waits on its address. */
+export const PROBE_MS = 5_000;
 
 /** How long to wait before try `attempt` (0-based): doubling from 1 s to 30 s, the upper half at random. */
 export function retryDelay(attempt: number, random: () => number): number {
@@ -135,7 +137,7 @@ export class Connection {
   retryNow(): void {
     if (!this.#wanted) return;
     const kind = this.#state.kind;
-    if (kind === "connected") this.#link?.ping();
+    if (kind === "connected") this.#probe();
     else if (kind !== "connecting") {
       this.#stopTimer();
       this.#start();
@@ -181,6 +183,7 @@ export class Connection {
   }
 
   #set(state: LinkState): void {
+    if (state.kind !== "connected") this.#o.route.release(this);
     this.#state = state;
     this.#o.state(state);
   }
@@ -220,6 +223,7 @@ export class Connection {
     if (!result.ok) return this.#failed(result.errors);
     this.#o.discovered?.(result.target, result.info);
     this.#o.remember(result.target);
+    this.#o.route.hold(this, result.target);
     this.#connected(linkId, result.link, result.target.addr);
   }
 
@@ -281,6 +285,19 @@ export class Connection {
       this.#timer = undefined;
       this.#start();
     });
+  }
+
+  #probe(): void {
+    const link = this.#link;
+    if (!link) return;
+    this.#stopTimer();
+    const asked = this.#o.clock.now();
+    this.#timer = this.#o.clock.after(PROBE_MS, () => {
+      this.#timer = undefined;
+      if (this.#lastSeen < asked) return link.close(1001);
+      this.#armPing();
+    });
+    link.ping();
   }
 
   #armPing(): void {

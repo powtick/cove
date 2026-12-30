@@ -270,10 +270,8 @@ async function createB6Harness(options: { readonly runner: CommandRunner; readon
       });
     } else if (pathname.startsWith("/node/link/")) {
       bridgeClient = new TestBridgeRpcClient(pair.server, clock.now());
-      // Resolve after LinkManager.open() finishes attaching `conn.onBinary` on the next microtask.
-      queueMicrotask(() => {
-        queueMicrotask(() => resolveBridgeReady?.());
-      });
+      // As the real socket does: bytes flow once LinkManager.open() has had its turn to attach `conn.onBinary`.
+      setImmediate(() => resolveBridgeReady?.());
     }
     return pair.client;
   });

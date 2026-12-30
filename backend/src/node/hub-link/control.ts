@@ -7,7 +7,7 @@ import { cliWriteId, lostCliReply } from "../../ops/cli-session.js";
 import { NODE_REQUESTS, type NodeToHub, NodeToHubSchema } from "../../ops/node-control.js";
 import type { Scheduler, TimerHandle } from "../../platform/clock.js";
 import { watchNetwork } from "../../platform/network.js";
-import type { WsConnection, WsDialer } from "../../platform/socket.js";
+import type { WsConnection } from "../../platform/socket.js";
 import { NODE_REQUEST_TIMEOUT_MS } from "../../shared/constants.js";
 import { runDetached } from "../../shared/detached.js";
 import { errorCodeForLog, type Logger, noopLogger } from "../../shared/log.js";
@@ -16,7 +16,9 @@ import type { CoveWorkspace } from "../../shared/schemas/workspace.js";
 import type { RequestLedger, RequestStatusResult } from "../requests/ledger.js";
 import type { IdentityStore } from "../storage/identity.js";
 import { ControlLinkMachine, type ControlOutput, HubFrameSchema, type NodeError, type NodeFacts, type NodeOpName, type WelcomeInfo } from "./control-machine.js";
-import { buildWsUrl, type LinkManager } from "./links.js";
+import { watchHeartbeat } from "./heartbeat.js";
+import { type HubClient, HubDialError } from "./hub-client.js";
+import type { LinkManager } from "./links.js";
 import type { OutboxStateUpdate } from "./outbox.js";
 
 /** An op's answer. `memo` is kept in the request ledger beside the result and never sent to the hub. */
@@ -33,7 +35,7 @@ export interface ControlLinkCallbacks {
 }
 
 export interface ControlLinkOptions {
-  readonly dialer: WsDialer;
+  readonly hub: HubClient;
   readonly scheduler: Scheduler;
   readonly identity: IdentityStore;
   readonly links: LinkManager;
@@ -67,7 +69,7 @@ export class ControlRequestError extends Error {
 
 export class ControlLink {
   readonly #machine = new ControlLinkMachine();
-  readonly #dialer: WsDialer;
+  readonly #hub: HubClient;
   readonly #scheduler: Scheduler;
   readonly #identity: IdentityStore;
   readonly #links: LinkManager;
@@ -82,12 +84,13 @@ export class ControlLink {
 
   #ws: WsConnection | undefined;
   #reconnectTimer: TimerHandle | undefined;
+  #heartbeat: TimerHandle | undefined;
   #nextReqId = 1;
   readonly #pending = new Map<string, PendingRequest>();
   #inFlightOps: Promise<void> = Promise.resolve();
 
   constructor(options: ControlLinkOptions) {
-    this.#dialer = options.dialer;
+    this.#hub = options.hub;
     this.#scheduler = options.scheduler;
     this.#identity = options.identity;
     this.#links = options.links;
@@ -110,10 +113,6 @@ export class ControlLink {
 
   get welcome(): WelcomeInfo | undefined {
     return this.#machine.welcome;
-  }
-
-  get currentAddr(): string | undefined {
-    return this.#machine.currentAddr;
   }
 
   /** Resolves once all in-flight op_call handlers and identity writes have settled. */
@@ -291,9 +290,10 @@ export class ControlLink {
   #carryOut(output: ControlOutput): void {
     switch (output.type) {
       case "dial":
-        runDetached("control_dial", this.#dial(output.addr, output.fingerprint));
+        runDetached("control_dial", this.#dial(output.addrs, output.fingerprint));
         return;
       case "close_ws":
+        this.#heartbeat?.cancel();
         this.#ws?.close(1000, output.reason);
         this.#ws = undefined;
         return;
@@ -315,7 +315,7 @@ export class ControlLink {
         this.#sendRaw(output.message);
         return;
       case "connected":
-        this.#log.info("hub_control_connected", { device: output.welcome.device_id });
+        this.#log.info("hub_control_connected", { device: output.welcome.device_id, addr: this.#hub.addr });
         if (output.welcome.report_host_addresses) this.#startReporting();
         this.#callbacks.onConnected?.(output.welcome);
         return;
@@ -374,19 +374,20 @@ export class ControlLink {
     }
   }
 
-  async #dial(addr: string, fingerprint: string): Promise<void> {
-    const id = this.#identity.current;
-    if (!id) return;
+  #lost(reason?: string): void {
+    this.#heartbeat?.cancel();
+    this.#ws = undefined;
+    this.#apply(this.#machine.handle({ type: "ws_closed", ...(reason === undefined ? {} : { reason }) }));
+  }
+
+  async #dial(addrs: readonly string[], fingerprint: string): Promise<void> {
+    if (!this.#identity.current) return;
     let conn: WsConnection;
     try {
-      conn = await this.#dialer.dial({
-        url: buildWsUrl(addr, "/node"),
-        bearerToken: id.credential,
-        fingerprint,
-      });
+      conn = await this.#hub.connect(addrs, fingerprint);
     } catch (error) {
       const code = errorCodeForLog(error, "control_dial_failed");
-      this.#log.warn("control_dial_failed", { code });
+      this.#log.warn("control_dial_failed", error instanceof HubDialError ? { failures: error.failures } : { code });
       this.#apply(this.#machine.handle({ type: "ws_dial_failed", reason: code }));
       return;
     }
@@ -403,8 +404,14 @@ export class ControlLink {
     });
     conn.onClose((info) => {
       if (this.#ws !== conn) return;
+      this.#lost(info.reason);
+    });
+    this.#heartbeat = watchHeartbeat(conn, this.#scheduler, () => {
+      if (this.#ws !== conn) return;
+      // First: its own close must not count as a second loss.
       this.#ws = undefined;
-      this.#apply(this.#machine.handle({ type: "ws_closed", ...(info.reason === undefined ? {} : { reason: info.reason }) }));
+      conn.close(1001, "heartbeat_timeout");
+      this.#lost("heartbeat_timeout");
     });
 
     const facts = await this.#readFacts();
@@ -429,15 +436,8 @@ export class ControlLink {
   }
 
   async #openLink(link: string, kind: "bridge" | "store"): Promise<void> {
-    const id = this.#identity.current;
-    const baseAddr = this.#machine.currentAddr;
-    if (!id || !baseAddr) return;
     try {
-      await this.#links.open(link, kind, {
-        baseAddr,
-        bearerToken: id.credential,
-        fingerprint: this.#machine.fingerprint,
-      });
+      await this.#links.open(link, kind);
     } catch (error) {
       this.#log.warn("link_open_failed", { link, kind, code: errorCodeForLog(error, "link_open_failed") });
     }

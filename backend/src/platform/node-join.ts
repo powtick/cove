@@ -57,7 +57,7 @@ function postPinned(url: URL, payload: string, fingerprint: string): Promise<Nod
     "content-length": String(Buffer.byteLength(payload, "utf8")),
     Connection: "close",
   };
-  return pinnedRequest("POST", url, fingerprint, headers, (req) => {
+  return pinnedRequest("POST", { url, fingerprint, headers }, (req) => {
     return new Promise<NodeJoinPostResponse>((resolve, reject) => {
       req.once("error", reject);
       req.once("response", (res) => collectResponse(res, resolve, reject));

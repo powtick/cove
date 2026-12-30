@@ -5,36 +5,18 @@ import { basename, join } from "node:path";
 import type { Attachments } from "@agent-bridge/bridge";
 import type { InputPart } from "@agent-bridge/protocol";
 import { HttpErrorBodySchema, UploadDoneSchema } from "../../ops/http.js";
-import type { NodeHttpClient } from "../../platform/http.js";
 import { blobChunks } from "../../platform/safe-fs.js";
 import { ensureSecureDir, SECURE_FILE_MODE } from "../../shared/json-file.js";
 import { errorCodeForLog, type Logger, noopLogger } from "../../shared/log.js";
 import type { NodeError } from "../../shared/schemas/node.js";
 import type { PathPolicy } from "../fs/policy.js";
+import type { HubClient } from "../hub-link/hub-client.js";
 import { assertSafeSegment, type NodePaths } from "../storage/paths.js";
-
-export interface AttachmentSource {
-  readonly baseAddr: string;
-  readonly bearerToken: string;
-  readonly fingerprint?: string;
-}
 
 export interface AttachmentStagerOptions {
   readonly paths: NodePaths;
-  readonly http: NodeHttpClient;
-  readonly getSource: () => AttachmentSource | undefined;
+  readonly hub: Pick<HubClient, "addr" | "download" | "upload">;
   readonly log?: Logger;
-}
-
-function buildHttpUrl(baseAddr: string, pathname: string): string {
-  const withScheme = baseAddr.includes("://") ? baseAddr : `https://${baseAddr}`;
-  const url = new URL(withScheme);
-  if (url.protocol === "wss:") url.protocol = "https:";
-  else if (url.protocol === "ws:") url.protocol = "http:";
-  url.pathname = pathname;
-  url.search = "";
-  url.hash = "";
-  return url.toString();
 }
 
 /** Terminal agents recognize a pasted image path by its suffix, even when the hub sends no filename. */
@@ -63,34 +45,23 @@ function safeFileNameFromDisposition(disposition: string | undefined, fallbackRe
 
 export class AttachmentStager implements Attachments {
   readonly #paths: NodePaths;
-  readonly #http: NodeHttpClient;
-  readonly #getSource: () => AttachmentSource | undefined;
+  readonly #hub: AttachmentStagerOptions["hub"];
   readonly #log: Logger;
 
   constructor(options: AttachmentStagerOptions) {
     this.#paths = options.paths;
-    this.#http = options.http;
-    this.#getSource = options.getSource;
+    this.#hub = options.hub;
     this.#log = options.log ?? noopLogger;
   }
 
   async upload(policy: PathPolicy, path: string): Promise<{ ok: true; part: InputPart } | { ok: false; error: NodeError }> {
-    const source = this.#getSource();
-    if (!source || !this.#http.upload) return { ok: false, error: { name: "host_unreachable", retryable: true } };
+    if (this.#hub.addr === undefined) return { ok: false, error: { name: "host_unreachable", retryable: true } };
     const file = await policy.openVerifiedFile(path);
     if (!file.ok) return { ok: false, error: { name: file.error, message: file.message } };
     const body = blobChunks(file.handle, file.stat.size);
     try {
-      const url = new URL(buildHttpUrl(source.baseAddr, "/node/files/uploads"));
-      url.searchParams.set("name", basename(path));
-      const response = await this.#http.upload({
-        url: url.toString(),
-        size: file.stat.size,
-        body,
-        bearerToken: source.bearerToken,
-        ...(source.fingerprint && { fingerprint: source.fingerprint }),
-        readReceipt: true,
-      });
+      const query = new URLSearchParams({ name: basename(path) });
+      const response = await this.#hub.upload(`/node/files/uploads?${query}`, { size: file.stat.size, body, readReceipt: true });
       const receipt: unknown = response.body && JSON.parse(response.body);
       if (!response.ok) {
         const error = HttpErrorBodySchema.safeParse(receipt);
@@ -120,19 +91,13 @@ export class AttachmentStager implements Attachments {
       return undefined;
     }
 
-    const source = this.#getSource();
-    if (!source) {
+    if (this.#hub.addr === undefined) {
       this.#log.warn("attachment_hub_unavailable", { session, ref: safeRef });
       return undefined;
     }
 
-    const url = buildHttpUrl(source.baseAddr, `/node/files/${encodeURIComponent(safeRef)}`);
     try {
-      const response = await this.#http.download({
-        url,
-        bearerToken: source.bearerToken,
-        ...(source.fingerprint === undefined ? {} : { fingerprint: source.fingerprint }),
-      });
+      const response = await this.#hub.download(`/node/files/${encodeURIComponent(safeRef)}`);
       if (!response.ok || !response.bytes) {
         this.#log.warn("attachment_download_failed", { session, ref: safeRef, status: response.status });
         return undefined;

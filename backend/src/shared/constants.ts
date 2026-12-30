@@ -311,6 +311,12 @@ export const NODE_REQUEST_TIMEOUT_MS = 30 * SECOND_MS;
 export const LAUNCH_IN_FLIGHT_TTL_MS = 10 * MINUTE_MS;
 /** Time without progress allowed while connecting to the hub or reading an HTTP reply. */
 export const HUB_TRANSPORT_TIMEOUT_MS = 15 * SECOND_MS;
+/** The node pings its control connection this often; one that stays silent through two pings is dead. */
+export const HUB_CONTROL_PING_MS = 20 * SECOND_MS;
+/** Pause before a broken download goes on. */
+export const HUB_DOWNLOAD_RETRY_MS = 2 * SECOND_MS;
+/** A download without a new byte for this long has failed. Longer than it takes to notice that an address is gone. */
+export const HUB_DOWNLOAD_STALL_MS = 5 * MINUTE_MS;
 /** Bounds a line of JSON on the local hub administration socket. */
 export const ADMIN_MAX_FRAME_BYTES = 64 * 1024;
 /** Bounds one hub WebSocket message independently of the ABP frames it may carry. */

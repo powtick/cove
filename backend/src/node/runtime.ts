@@ -20,16 +20,16 @@ import type { PathPolicy } from "./fs/policy.js";
 import { deliverSessionHook } from "./hooks/session.js";
 import { TerminalTakeover } from "./hooks/takeover.js";
 import type { ControlLink } from "./hub-link/control.js";
+import { HubClient } from "./hub-link/hub-client.js";
 import { LinkManager } from "./hub-link/links.js";
 import type { FileOutbox } from "./hub-link/outbox.js";
 import type { ReconcileMode } from "./integrations/plan.js";
-import type { AttachmentStager } from "./launcher/attachments.js";
+import { AttachmentStager } from "./launcher/attachments.js";
 import type { NodeLauncher } from "./launcher/launcher.js";
 import type { RequestLedger } from "./requests/ledger.js";
 import type { ResourceSampler } from "./resources/sampler.js";
 import {
   buildAgentProber,
-  buildAttachments,
   buildBridge,
   buildControlLink,
   buildLauncher,
@@ -192,8 +192,9 @@ export class NodeRuntime {
     const reconcileFiles = fileReconciler(options, refs, log);
     const { outbox, store } = await buildOutboxAndStore(paths, loadedIdentity, options, refs, log);
     const { dialer, transport, httpClient, runner, statsReader, agentFs, catalog } = resolvePlatformDeps(paths, options);
-    const links = new LinkManager({ dialer, store, getBridge: () => refs.bridge, onStoreLinked: () => refs.onStoreLinked?.(), log });
-    const attachments = buildAttachments(paths, httpClient, identity, refs, log);
+    const hub = new HubClient({ dialer, http: httpClient, identity, clock: options.clock, scheduler: options.scheduler, log });
+    const links = new LinkManager({ hub, store, getBridge: () => refs.bridge, onStoreLinked: () => refs.onStoreLinked?.(), log });
+    const attachments = new AttachmentStager({ paths, hub, log });
     const records = new TerminalRecords(paths.terminalsFile);
     const callbacks = createTerminalCallbacks(refs, options.terminalHost);
     const terminals = await SessionTerminals.open({ records, host: options.terminalHost, scheduler: options.scheduler, callbacks, log });
@@ -206,9 +207,9 @@ export class NodeRuntime {
     refs.launcher = launcher;
 
     const { worktrees, pathPolicy, worktreeOps, resources } = buildWorkspaceSubsystems({ paths, deviceId: loadedIdentity.device_id, repos, ledger, runner, statsReader, launcher, options, refs, log });
-    const updater = buildUpdater({ paths, options, http: httpClient, runner, identity, refs, log });
+    const updater = buildUpdater({ paths, options, hub, runner, refs, log });
     refs.updater = updater;
-    const fsOps = buildFsOps({ pathPolicy, runner, http: httpClient, identity, launcher, options, refs, makeId, log });
+    const fsOps = buildFsOps({ pathPolicy, runner, hub, launcher, options, refs, makeId, log });
 
     await agents.probeNow();
     const adapterFacts = await adapterPathFacts(options, options.adapters ?? DEFAULT_AGENT_ADAPTERS);
@@ -217,7 +218,7 @@ export class NodeRuntime {
     refs.bridge = bridge;
 
     const onOpCall = createOpDispatcher({ terminalHost: options.terminalHost, worktreeOps, pathPolicy, scheduler: options.scheduler, fsOps, setup, runner, launcher, agents, refs, reconcileFiles });
-    const control = buildControlLink({ options, dialer, identity, host, links, ledger, runner, resources, agents, worktrees, outbox, refs, onOpCall, onDisconnected: () => fsOps.stop(), log });
+    const control = buildControlLink({ options, hub, identity, host, links, ledger, runner, resources, agents, worktrees, outbox, refs, onOpCall, onDisconnected: () => fsOps.stop(), log });
     refs.control = control;
 
     const takeover = new TerminalTakeover({

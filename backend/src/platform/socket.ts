@@ -331,6 +331,10 @@ export interface WsConnection {
   onText(listener: (text: string) => void): () => void;
   onBinary(listener: (bytes: Uint8Array) => void): () => void;
   onClose(listener: (info: { code?: number; reason?: string }) => void): () => void;
+  /** Asks the other end for a sign of life. Absent where the transport has no ping, and then nobody waits for one. */
+  ping?(): void;
+  /** Whatever arrives, answers to a ping included. */
+  onActivity?(listener: () => void): () => void;
 }
 
 export interface WsDialOptions {
@@ -338,6 +342,8 @@ export interface WsDialOptions {
   readonly bearerToken?: string;
   readonly fingerprint?: string;
   readonly headers?: Readonly<Record<string, string>>;
+  /** Gives up a pinned dial that has not opened yet. */
+  readonly signal?: AbortSignal;
 }
 
 export interface WsDialer {

@@ -10,7 +10,6 @@ import * as z from "zod";
 import { OPS } from "../../ops/index.js";
 import type { Clock, Scheduler } from "../../platform/clock.js";
 import { sha256Hex } from "../../platform/crypto.js";
-import type { NodeHttpClient } from "../../platform/http.js";
 import type { CommandRunner } from "../../platform/process.js";
 import { blobChunks, errnoCode, hashFileHandle, isAccessDeniedErrno, publishNewFileExclusive, readSliceFromHandle, sameFileIdentity, writeTempFileNoFollow } from "../../platform/safe-fs.js";
 import { createOsTrashMover, type TrashMover, type TrashPlatform } from "../../platform/trash.js";
@@ -21,7 +20,7 @@ import { removeIfExists } from "../../shared/json-file.js";
 import { errorCodeForLog, type Logger, noopLogger } from "../../shared/log.js";
 import { pathComparisonKey } from "../../shared/path-forms.js";
 import type { OpCallOutcome } from "../hub-link/control.js";
-import { buildHttpUrl } from "../hub-link/links.js";
+import type { HubClient } from "../hub-link/hub-client.js";
 import { handleFsGitDiff, handleFsGitStatus, type RepoGitStatusSnapshot, readRepoGitStatus } from "./git.js";
 import { detectMimeType, isBinaryContent } from "./git-diff-parse.js";
 import { FileWorkLimiter, type HoldFileSlot } from "./limiter.js";
@@ -39,12 +38,6 @@ const FsDownloadNodeParamsSchema = OPS["fs/download"].params.extend({
   download: z.string().min(1).optional(),
 });
 
-export interface FsBlobUploadSource {
-  readonly baseAddr: string;
-  readonly bearerToken: string;
-  readonly fingerprint?: string;
-}
-
 export interface FsOpsOptions {
   readonly policy: PathPolicy;
   readonly runner: CommandRunner;
@@ -53,8 +46,7 @@ export interface FsOpsOptions {
   readonly generateId: () => string;
   readonly resolveSessionCwd: (session: string) => string | undefined;
   readonly onFsChanged: (watchId: string, paths: readonly string[]) => void;
-  readonly http?: NodeHttpClient;
-  readonly getBlobSource?: () => FsBlobUploadSource | undefined;
+  readonly hub?: Pick<HubClient, "addr" | "upload">;
   readonly trashMover?: TrashMover;
   readonly trashPlatform?: TrashPlatform;
   readonly watchFactory?: FsWatchFactory;
@@ -73,8 +65,7 @@ export class FsOps {
   readonly #clock: Clock;
   readonly #generateId: () => string;
   readonly #resolveSessionCwd: (session: string) => string | undefined;
-  readonly #http: NodeHttpClient | undefined;
-  readonly #getBlobSource: (() => FsBlobUploadSource | undefined) | undefined;
+  readonly #hub: FsOpsOptions["hub"];
   readonly #trashMover: TrashMover;
   readonly #trashPlatform: TrashPlatform | undefined;
   readonly #reads = new FileReads();
@@ -91,8 +82,7 @@ export class FsOps {
     this.#clock = options.clock;
     this.#generateId = options.generateId;
     this.#resolveSessionCwd = options.resolveSessionCwd;
-    this.#http = options.http;
-    this.#getBlobSource = options.getBlobSource;
+    this.#hub = options.hub;
     this.#trashMover = options.trashMover ?? createOsTrashMover();
     this.#trashPlatform = options.trashPlatform;
     this.#platform = options.platform ?? process.platform;
@@ -416,22 +406,13 @@ export class FsOps {
   }
 
   #scheduleBlobUpload(downloadId: string, handle: FileHandle, size: number, mime: string, hold?: HoldFileSlot): boolean {
-    const uploadFn = this.#http?.upload;
-    const source = this.#getBlobSource?.();
-    if (!uploadFn || !source) return false;
+    const hub = this.#hub;
+    if (hub?.addr === undefined) return false;
 
     const task = (async () => {
       const body = blobChunks(handle, size);
       try {
-        const url = buildHttpUrl(source.baseAddr, `/node/blobs/${encodeURIComponent(downloadId)}`);
-        const res = await uploadFn({
-          url,
-          bearerToken: source.bearerToken,
-          size,
-          body,
-          contentType: mime,
-          ...(source.fingerprint === undefined ? {} : { fingerprint: source.fingerprint }),
-        });
+        const res = await hub.upload(`/node/blobs/${encodeURIComponent(downloadId)}`, { size, body, contentType: mime });
         if (!res.ok) {
           this.#log.warn("fs_blob_upload_failed", { download: downloadId, status: res.status });
         }

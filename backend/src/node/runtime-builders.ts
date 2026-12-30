@@ -26,13 +26,14 @@ import { AgentSetupManager } from "./agents/setup.js";
 import { AgentVersions, type FetchText } from "./agents/versions.js";
 import type { NodeFsPlatform } from "./fs/policy-rules.js";
 import { ControlLink, type OpCallHandler } from "./hub-link/control.js";
+import type { HubClient } from "./hub-link/hub-client.js";
 import type { LinkManager } from "./hub-link/links.js";
 import { FileOutbox, type FileOutboxFs } from "./hub-link/outbox.js";
 import type { ReconcileMode } from "./integrations/plan.js";
 import { reconcileAgentFiles, reconcilePluginSkillsOf } from "./integrations/reconcile.js";
 import { reconcileToolFile } from "./integrations/tool-file.js";
 import type { SettingsMerger } from "./launcher/assemble.js";
-import { AttachmentStager } from "./launcher/attachments.js";
+import type { AttachmentStager } from "./launcher/attachments.js";
 import { NodeLauncher } from "./launcher/launcher.js";
 import { RequestLedger } from "./requests/ledger.js";
 import type { ResourceSampler } from "./resources/sampler.js";
@@ -147,19 +148,6 @@ export async function buildOutboxAndStore(paths: NodePaths, loadedIdentity: Node
     onError: (_message, error) => log.warn("shipped_store_error", { ...error }),
   });
   return { outbox, store };
-}
-
-export function buildAttachments(paths: NodePaths, http: NodeHttpClient, identity: IdentityStore, refs: LateRefs, log: Logger): AttachmentStager {
-  return new AttachmentStager({
-    paths,
-    http,
-    getSource: () => {
-      const id = identity.current;
-      const addr = refs.control?.currentAddr ?? id?.hub.addrs[0];
-      return id && addr ? { baseAddr: addr, bearerToken: id.credential, fingerprint: id.hub.fingerprint } : undefined;
-    },
-    log,
-  });
 }
 
 export function createTerminalCallbacks(refs: LateRefs, host: TerminalHost): TerminalSessionCallbacks {
@@ -401,7 +389,7 @@ export function buildBridge(deps: {
 export function buildControlLink(deps: {
   readonly host: Host;
   readonly options: NodeRuntimeOptions;
-  readonly dialer: WsDialer;
+  readonly hub: HubClient;
   readonly identity: IdentityStore;
   readonly links: LinkManager;
   readonly ledger: RequestLedger;
@@ -417,7 +405,7 @@ export function buildControlLink(deps: {
 }): ControlLink {
   const readFacts = deps.options.readFacts ?? (() => readNodeFacts({ nodeVersion: deps.options.nodeVersion, install: deps.options.install ?? "direct" }));
   const control = new ControlLink({
-    dialer: deps.dialer,
+    hub: deps.hub,
     scheduler: deps.options.scheduler,
     identity: deps.identity,
     links: deps.links,

@@ -208,4 +208,43 @@ struct HubRouteTests {
         #expect(writes.map(\.address) == ["good", "good"])
         #expect(writes.map(\.request.path) == ["/auth/logout", "/files/uploads"])
     }
+
+    @Test func requestsFollowTheOpenConnectionWithoutTryingAnyAddress() async throws {
+        let fixture = try MockHubFixture.loadDefault()
+        var domain = try fixture.makeDomainRecord()
+        domain.addresses = ["slow", "good"]
+        let info = AuthInfo(
+            hubID: domain.id, domainName: "Home", hubVersion: "1.0.0",
+            api: .init(min: CoveAPI.version, max: CoveAPI.version),
+            minClient: .init(desktop: "0.1.0", ios: "0.1.0"), setupDone: true)
+        let body = try JSONEncoder().encode(info)
+        let http = ScriptedHTTPTransport { _, _, _ in HTTPResponse(statusCode: 200, body: body) }
+        let good = ScriptedWebSocketConnection()
+        let events = RuntimeEventRecorder()
+        let client = DomainClient(
+            domain: domain, credential: credential, clientVersion: "1.0.0",
+            transport: RouteSockets(["slow": ScriptedWebSocketConnection(), "good": good]), httpTransport: http,
+            onEvent: { await events.record($0) })
+        #expect(await client.currentAddress == nil)
+        await client.connectOnce()
+        try await good.completeHandshake(fixture: fixture)
+        await events.waitForState(.connected)
+        #expect(await client.currentAddress == "good")
+
+        let probed = await http.capturedRequests().count
+        for _ in 1...2 { #expect(try await client.fileTransferContext()?.address == "good") }
+        #expect(await http.capturedRequests().count == probed)
+        let auth = HubAuthClient(transport: http)
+        #expect(try await auth.fetchInfo(for: domain, at: "good") == info)
+        try await auth.logout(domain: domain, credential: credential, at: "good")
+        let sent = await http.capturedRequests().dropFirst(probed)
+        #expect(sent.map(\.address) == ["good", "good"])
+        #expect(sent.map(\.request.path) == ["/auth/info", "/auth/logout"])
+
+        // Without a connection the way has to be found again.
+        await client.disconnect()
+        #expect(await client.currentAddress == nil)
+        _ = try await client.fileTransferContext()
+        #expect(await http.capturedRequests().count > probed + 2)
+    }
 }
