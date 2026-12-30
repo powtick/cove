@@ -11,6 +11,12 @@ import { explicitErrors, generalErrors } from "./explicit-errors.js";
 
 const read = (name: string) => readFileSync(new URL(`../../../docs/architecture/${name}`, import.meta.url), "utf8");
 const DOC = read("api.md");
+test("the API title stands alone and home support belongs to the control hello", () => {
+  expect(DOC).toMatch(/^# [^\n]+\n\n/);
+  expect(DOC.split("\n").find((line) => line.startsWith("| `POST /node/join`"))).not.toContain("topic_homes");
+  expect(DOC.split("\n").find((line) => line.startsWith("| `hello` | `{ protocol:"))).toContain("topic_homes");
+});
+
 const SCOPES: readonly Scope[] = ["self"];
 
 interface Row {
