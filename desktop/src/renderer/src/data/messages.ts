@@ -45,6 +45,7 @@ const ERROR_KEYS: Readonly<Record<string, string>> = {
   branch_exists: "errors.branchExists",
   busy: "errors.busy",
   conflict: "errors.conflict",
+  topic_home_import: "topics.homeImport",
   topic_replaced: "topics.replaced",
   topic_replaced_kept: "topics.replacedKept",
   connection_lost: "errors.connection",

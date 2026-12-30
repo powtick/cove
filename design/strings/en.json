@@ -520,6 +520,7 @@
     "homeGit": "git failed",
     "homeReply": "the hub's reply couldn't be read",
     "homeMissing": "Folder not found",
+    "homeImport": "A main repository can’t be imported as a project",
     "homeAway": "The device with the main repository is out of reach",
     "homeOld": "Update Cove on “{device}” first"
   },

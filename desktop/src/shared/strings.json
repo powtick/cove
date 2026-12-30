@@ -522,6 +522,7 @@
       "homeGit": "git failed",
       "homeReply": "the hub's reply couldn't be read",
       "homeMissing": "Folder not found",
+      "homeImport": "A main repository can’t be imported as a project",
       "homeAway": "The device with the main repository is out of reach",
       "homeOld": "Update Cove on “{device}” first"
     },
@@ -1976,6 +1977,7 @@
       "homeGit": "git 出错",
       "homeReply": "读不懂中枢的回应",
       "homeMissing": "找不到文件夹",
+      "homeImport": "不能把主仓库导入为项目",
       "homeAway": "主仓库所在的设备无法连接",
       "homeOld": "先更新「{device}」上的 Cove"
     },

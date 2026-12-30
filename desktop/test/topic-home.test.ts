@@ -157,6 +157,16 @@ test("a stale list edit replays only the changed rows against the conflict respo
   expect(replayRepos([a], [{ ...a, note: "mine" }, b], [])).toEqual([b]);
 });
 
+test("a home returned by an import cannot be registered as a project", async () => {
+  const h = await setup();
+  const home = h.topic().home;
+  if (!home?.path) throw new Error("missing home");
+  const device = unscoped(home.device)?.id ?? "";
+  await expect(h.run(addRepoOp(h.runtime, HUB_ID, device, home.path))).rejects.toMatchObject({ name: "topic_home_import" });
+  expect(operationError(makeT(STRINGS.zh), "topic_home_import")).toBe("不能把主仓库导入为项目");
+  expect(h.snap().projects?.some((p) => p.path === home.path)).toBe(false);
+});
+
 test("removing a project leaves its name, path and note in the list until explicitly removed", async () => {
   const h = await setup();
   const project = await h.run(addRepoOp(h.runtime, HUB_ID, MINI, "/home/dev/notes"));
