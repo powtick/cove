@@ -1,6 +1,7 @@
 // One durable job follows each delegated input. The outbox freezes the text
 // and ABP input id before sending. A replacement main can take pending mail.
 
+import { type Turn, TurnSchema } from "@agent-bridge/protocol";
 import { letterParts } from "../../ops/letter.js";
 import type { SqlRunner } from "../../platform/db.js";
 import { REPORT_POLL_MS, REPORT_REPLY_CHARS } from "../../shared/constants.js";
@@ -28,7 +29,12 @@ async function destination(db: SqlRunner, session: string) {
   }
 }
 
-async function resolved(db: SqlRunner, session: string, input: string) {
+async function resolved(db: SqlRunner, session: string, input: string, wake?: { epoch: number; turn: string }) {
+  if (wake) {
+    const row = first((await db.query("select turn from abp_turns where session=$1 and epoch=$2 and id=$3", [session, wake.epoch, wake.turn])).rows);
+    if (!row) return "cancelled" as const;
+    return turnResult(db, session, wake.epoch, TurnSchema.parse(json(row, "turn")));
+  }
   const delivery = await letterDelivery(db, session, input);
   const turn = delivery?.turn;
   if (!turn || !delivery) {
@@ -37,6 +43,10 @@ async function resolved(db: SqlRunner, session: string, input: string) {
     if (delivery?.input.state === "failed" || (await sessionFacts(db, session))?.archived) return { turn: "input/" + input, status: "failed", phase: "final", reply: "" };
     return;
   }
+  return turnResult(db, session, delivery.epoch, turn);
+}
+
+async function turnResult(db: SqlRunner, session: string, epoch: number, turn: Turn) {
   let phase = "final";
   let status: string = turn.status;
   if (!turn.ended_at && !["completed", "failed", "interrupted"].includes(status)) {
@@ -49,17 +59,20 @@ async function resolved(db: SqlRunner, session: string, input: string) {
       status = "waiting";
     }
   }
-  const reply = (await letterReplies(db, session, delivery.epoch, turn.id, true)).at(-1) ?? "";
-  return { turn: turn.id, status, reply, phase, epoch: delivery.epoch };
+  const reply = (await letterReplies(db, session, epoch, turn.id, true)).at(-1) ?? "";
+  return { turn: turn.id, status, reply, phase, epoch };
 }
 
 async function message(db: SqlRunner, session: string, result: { turn: string; status: string; reply: string }) {
   const row = first((await db.query("select count(*) as n from delegations where sender=$1 and sender_turn=$2 and not finished", [session, result.turn])).rows);
   const n = row ? int(row, "n") : 0;
+  const background = (await sessionSummary(db, session))?.state.background;
+  const count = background?.count ?? background?.tasks?.filter((task) => !task.parent).length ?? 0;
   const reply = Array.from(result.reply);
   return [
     `Cove report from ${session} — ${result.status}.`,
     n ? `${n} delegated task(s) still unfinished.` : "",
+    count ? `${count} background task(s) still running.` : "",
     reply.slice(0, REPORT_REPLY_CHARS).join(""),
     reply.length > REPORT_REPLY_CHARS ? `… Read the full reply with cove read ${session}.` : "",
   ]
@@ -177,11 +190,11 @@ function busy(summary: Awaited<ReturnType<typeof sessionSummary>>) {
 async function processReport(deps: SessionDeps, session: string, input: string): Promise<JobOutcome> {
   const { db } = deps;
   const key = [session, input];
-  const row = first((await db.query("select route,finished from delegations where session_id=$1 and input_id=$2", key)).rows);
+  const row = first((await db.query("select route,finished,wake_epoch,turn_id from delegations where session_id=$1 and input_id=$2", key)).rows);
   if (!row) return done;
   let finished = row.finished === true;
   if (!finished) {
-    const result = await resolved(db, session, input);
+    const result = await resolved(db, session, input, row.wake_epoch == null ? undefined : { epoch: int(row, "wake_epoch"), turn: text(row, "turn_id") });
     if (result) {
       finished = result === "cancelled" || result.phase === "final";
       if (result !== "cancelled") await reserve(deps, session, input, result, RouteSchema.parse(json(row, "route")));

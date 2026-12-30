@@ -25,6 +25,7 @@ create table delegations (
   sender_turn text,
   route jsonb not null,
   turn_id text,
+  wake_epoch integer,
   wait_until timestamptz,
   finished boolean not null default false,
   primary key (session_id, input_id)

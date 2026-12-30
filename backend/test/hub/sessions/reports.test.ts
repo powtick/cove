@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import type { JsonObject } from "@agent-bridge/protocol";
+import { WatchedStore } from "../../../src/hub/db/abp-store/watched.js";
 import { getJobByKey } from "../../../src/hub/db/repos/jobs.js";
 import { insertSession } from "../../../src/hub/db/repos/session-writes.js";
 import { dispatchLetter } from "../../../src/hub/gateway/cli-letter.js";
@@ -313,4 +314,45 @@ test("one sender's printed result cannot suppress the other sender's report", as
   await reportWait(deps, actor("A"), { session: "B", received: "shared" });
   for (const input of ["A", "C"]) expect(await processInput("B", input)).toBe("done");
   expect(sent.map((p) => p.session)).toEqual(["C"]);
+});
+
+function hosted() {
+  return new WatchedStore(
+    deps.db,
+    () => undefined,
+    () => undefined,
+    deps,
+    () => undefined,
+  );
+}
+test("an initial report includes the number of unfinished background tasks", async () => {
+  await delegate("A", "B", "letter");
+  await turn("B", "letter", "initial");
+  await summary("B", "idle", now, 2);
+  expect(await processInput("B", "letter")).toBe("done");
+  expect(JSON.stringify(sent[0])).toContain("2 background");
+});
+test("a wake without a letter inherits all senders until a user turn intervenes", async () => {
+  const store = hosted();
+  for (const sender of ["A", "C"]) {
+    await delegate(sender, "B", sender);
+    await turn("B", sender, "initial");
+  }
+  const wake = (id: string) => ({ id, pos: ++seq, status: "completed" as const, initiator: { kind: "system" as const }, started_at: now, ended_at: now });
+  const first = wake("wake1");
+  await store.putTurn("B", 1, first);
+  await store.putTurn("B", 1, first);
+  expect(await processInput("B", "wake/1/wake1")).toBe("done");
+  expect(sent.map((p) => p.session).sort()).toEqual(["A", "C"]);
+  await store.writeBatch("B", [{ type: "store_turn", session: "B", epoch: 1, turn: wake("wake2") }]);
+  expect(await processInput("B", "wake/1/wake2")).toBe("done");
+  expect(
+    sent
+      .slice(2)
+      .map((p) => p.session)
+      .sort(),
+  ).toEqual(["A", "C"]);
+  await turn("B", "typed", "user");
+  await store.putTurn("B", 1, wake("wake3"));
+  expect(await getJobByKey(deps.db, "turn_report", JSON.stringify(["B", "wake/1/wake3"]))).toBeUndefined();
 });

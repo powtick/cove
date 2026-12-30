@@ -51,16 +51,16 @@ export async function reportDefault(db: SqlRunner, session: string, sender: stri
   return row?.enabled === true;
 }
 
-export async function recordDelegation(tx: SqlRunner, deps: Deps, session: string, plan: Delegation) {
+export async function recordDelegation(tx: SqlRunner, deps: Deps, session: string, plan: Delegation, wake?: { epoch: number; turn: string }) {
   const { input, sender, turn, route, wait } = plan;
   if (!input) return false;
   const now = deps.clock.now();
   const row = first(
     (
       await tx.query(
-        `insert into delegations(session_id,input_id,sender,sender_turn,route,wait_until)
- values($1,$2,$3,$4,$5::text::jsonb,$6) on conflict do nothing returning input_id`,
-        [session, input, sender, turn, JSON.stringify(route), wait ? new Date(now.getTime() + REPORT_WAIT_MS).toISOString() : null],
+        `insert into delegations(session_id,input_id,sender,sender_turn,route,wait_until,wake_epoch,turn_id)
+ values($1,$2,$3,$4,$5::text::jsonb,$6,$7,$8) on conflict do nothing returning input_id`,
+        [session, input, sender, turn, JSON.stringify(route), wait ? new Date(now.getTime() + REPORT_WAIT_MS).toISOString() : null, wake?.epoch ?? null, wake?.turn ?? null],
       )
     ).rows,
   );
