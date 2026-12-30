@@ -198,7 +198,7 @@ export function startTarget(snap, branch, last) {
   if (wt) return targetAt(wt);
   const top = buildTree(snap).groups.find((g) => g.branches.length)?.branches[0]?.lead?.session.id;
   const s = snap.sessions.find((x) => x.id === last) ?? snap.sessions.find((x) => x.id === top);
-  if (s) return targetAt(s);
+  if (s) return s.home_topic ? deviceTarget(snap, s.machine) : targetAt(s);
   return firstTarget(snap, null);
 }
 

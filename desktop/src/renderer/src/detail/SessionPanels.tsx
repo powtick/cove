@@ -1,7 +1,7 @@
 import type { useTimeline } from "../data/page";
 import { enlargedOf } from "../files/enlarge";
 import { FilePanel } from "../files/FilePanel";
-import { useFiles } from "../files/store";
+import { useFilePanel } from "../files/home";
 import { docksIn, roomFor } from "../room";
 import type { Session } from "../shared";
 import { readerOf } from "../state";
@@ -45,7 +45,7 @@ export function fullPage({
 export function usePanels({ session, live }: Found) {
   const wide = useStore(docksIn);
   const reader = useStore((s) => readerOf(s, session.id));
-  const files = useFiles((s) => (live && s.panels[session.id]?.open ? s.panels[session.id] : undefined));
+  const files = useFilePanel(session.id, live);
   return { wide, reader, files, room: useStore((s) => roomFor(s, session.id)) };
 }
 
@@ -53,6 +53,6 @@ export function usePanels({ session, live }: Found) {
 export function useEnlarged(found: Found | null, face: "chat" | "terminal") {
   const wide = useStore(docksIn);
   const reader = useStore((s) => (face === "chat" ? readerOf(s, found?.session.id) : null));
-  const files = useFiles((s) => (found?.live && s.panels[found.session.id]?.open ? s.panels[found.session.id] : undefined));
+  const files = useFilePanel(found?.session.id ?? "", !!found?.live);
   return enlargedOf(wide, files, reader);
 }

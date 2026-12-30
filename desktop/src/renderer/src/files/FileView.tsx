@@ -1,13 +1,14 @@
 import { ChevronLeft, CircleAlert, CodeXml, File, Lock, X } from "lucide-react";
 import { useMemo } from "react";
 import { useT } from "../i18n";
-import { fileKind, gitStatus, nameOf, type Session, samePathFor } from "../shared";
+import { fileKind, gitStatus, nameOf, samePathFor } from "../shared";
 import { Button } from "../ui/Form";
 import { Icon } from "../ui/Icon";
 import { IconButton } from "../ui/IconButton";
 import { MiddleText } from "../ui/MiddleText";
 import { Presence } from "../ui/Presence";
 import { setEnlarged } from "./enlarge";
+import type { FileTarget } from "./home";
 import { OpenActions } from "./OpenActions";
 import { Decoration, EnlargeButton, PanelBar, ReadProgress } from "./PanelFrame";
 import type { FileProblem } from "./panels";
@@ -38,7 +39,7 @@ function markOf<T>(marks: Record<string, T> | null | undefined, path: string, pl
   return marks[path] ?? Object.entries(marks).find(([candidate]) => samePathFor(platform, candidate, path))?.[1];
 }
 
-export function FileView({ session, file, docked, enlarged, offline }: { session: Session; file: Opened; docked: boolean; enlarged: boolean; offline: boolean }) {
+export function FileView({ session, file, docked, enlarged, offline }: { session: FileTarget; file: Opened; docked: boolean; enlarged: boolean; offline: boolean }) {
   const t = useT();
   const id = session.id;
   const disk = useFiles((s) => s.disks[session.machine]);

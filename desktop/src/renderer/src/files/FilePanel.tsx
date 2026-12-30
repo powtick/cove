@@ -6,6 +6,7 @@ import { IconButton } from "../ui/IconButton";
 import { MiddleText } from "../ui/MiddleText";
 import { setEnlarged } from "./enlarge";
 import { FileAlert, FileView } from "./FileView";
+import { type FileTarget, useFileTarget } from "./home";
 import { EnlargeButton, PanelBar, PanelFrame, ReadProgress } from "./PanelFrame";
 import { closeFolder, closePanel, leave, type Panel, setOnly, treeRoot, useFiles } from "./store";
 import { Tree } from "./Tree";
@@ -22,9 +23,25 @@ import { Tree } from "./Tree";
  * Out of reach (the device offline, the hub unreachable) it stays as it was, faded: nothing new opens and
  * nothing saves; it does not say why (the title bar and the bottom area do).
  */
-export function FilePanel({ session, panel, docked, enlarged = false, room, offline }: { session: Session; panel: Panel; docked: boolean; enlarged?: boolean; room: number; offline: boolean }) {
+export function FilePanel({
+  session,
+  panel,
+  docked,
+  enlarged = false,
+  room,
+  offline: sessionOffline,
+}: {
+  session: Session;
+  panel: Panel;
+  docked: boolean;
+  enlarged?: boolean;
+  room: number;
+  offline: boolean;
+}) {
   const t = useT();
-  const layer = { session, docked, enlarged, offline };
+  const files = useFileTarget(session);
+  const offline = files.target.id === session.id ? sessionOffline : files.offline;
+  const layer = { session: files.target, docked, enlarged, offline };
   return (
     <PanelFrame label={t("files.title")} kind="files" docked={docked} enlarged={enlarged} room={room}>
       <div className={`flex min-h-0 flex-1 flex-col ${offline ? "opacity-unsent" : ""}`}>{panel.file ? <FileView {...layer} file={panel.file} /> : <TreeLayer {...layer} panel={panel} />}</div>
@@ -32,7 +49,7 @@ export function FilePanel({ session, panel, docked, enlarged = false, room, offl
   );
 }
 
-function TreeLayer({ session, panel, docked, enlarged, offline }: { session: Session; panel: Panel; docked: boolean; enlarged: boolean; offline: boolean }) {
+function TreeLayer({ session, panel, docked, enlarged, offline }: { session: FileTarget; panel: Panel; docked: boolean; enlarged: boolean; offline: boolean }) {
   const t = useT();
   const disk = useFiles((s) => s.disks[session.machine]);
   const linked = panel.folder !== null;
@@ -51,7 +68,7 @@ function TreeLayer({ session, panel, docked, enlarged, offline }: { session: Ses
         <div className="contents" inert={offline}>
           <div className="flex min-w-0 items-center gap-tight text-small font-semibold text-text">
             <Icon icon={Folder} className="shrink-0 text-text3" />
-            <MiddleText text={nameOf(treeRoot(panel), panel.platform ?? disk?.platform)} />
+            <MiddleText text={(!linked && session.titleOfRoot) || nameOf(treeRoot(panel), panel.platform ?? disk?.platform)} />
           </div>
           <span className="flex-1" />
           <ReadProgress percent={panel.reading} />

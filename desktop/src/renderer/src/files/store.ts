@@ -3,7 +3,7 @@ import { runDetached } from "../../../shared/detached";
 import { live as hubLive } from "../data/live";
 import { locationOf, sessionFiles } from "../data/session-file";
 import { problemOf } from "../detail/connection";
-import { panesOf, samePlace } from "../panes";
+import { samePlace } from "../panes";
 import { bridge } from "../platform/electron";
 import {
   copyPath,
@@ -21,13 +21,13 @@ import {
   samePathFor,
   search,
   sessionDirectory,
-  sessionRoot,
   trash,
   within,
   write,
 } from "../shared";
 import { recordAction, useStore } from "../store";
 import { useConfirm } from "../ui/Confirm";
+import { fileTarget, panelKey, panelOwner, sampleRoot, visibleTargets } from "./home";
 import {
   canCheckOrSave,
   type FileOpenProblem,
@@ -65,7 +65,7 @@ export const remote = hubLive ? new RemotePanels(hubLive, ids, bridge()?.hub.dow
 
 const t = () => makeT(STRINGS[useStore.getState().lang]);
 
-export const sessionOf = (id: string): Session | undefined => useStore.getState().snap.sessions.find((s) => s.id === id);
+export const sessionOf = (id: string) => fileTarget(useStore.getState().snap, id);
 
 function platformOf(id: string): string | undefined {
   if (hubLive) return locationOf(hubLive, id)?.platform;
@@ -97,7 +97,8 @@ export function rootOf(id: string): string | undefined {
   const s = sessionOf(id);
   if (!s) return undefined;
   const disk = diskFor(s.machine);
-  const root = sessionRoot(disk, useStore.getState().snap, s);
+  const { snap } = useStore.getState();
+  const root = sampleRoot(snap, disk, id);
   if (root) diskFor(s.machine, root);
   return root;
 }
@@ -112,7 +113,8 @@ function setDisk(machine: string, disk: Disk) {
 }
 
 /** ⌥⌘B and the title bar's “Files”: the panel opens, or closes (asking first about unsaved changes). */
-export function togglePanel(id: string) {
+export function togglePanel(session: string) {
+  const id = panelKey(useStore.getState(), session);
   if (panelOf(id)?.open) leave(id, () => closePanel(id));
   else openPanel(id);
 }
@@ -134,7 +136,10 @@ function listAndWatch(id: string, path: string) {
 
 /** The chat panel gives way: the panel shows one thing at a time (files.md §1). */
 export function makeRoom(id: string) {
-  useStore.getState().closeReader(id);
+  const state = useStore.getState();
+  const { owner, other } = panelOwner(state, id);
+  if (other) closePanel(other);
+  state.closeReader(owner);
 }
 
 /** Restore the tree independently of the file: a link can name a different file, or a folder (`show`). */
@@ -181,11 +186,10 @@ export function closePanel(id: string) {
 
 // Opening a plan or agent in a session puts its file panel away (unsaved text stays, as when switching away).
 useStore.subscribe((s, prev) => {
-  if (s.readers !== prev.readers) for (const [id, reader] of Object.entries(s.readers)) if (reader !== prev.readers[id]) closePanel(id);
+  if (s.readers !== prev.readers) for (const [id, reader] of Object.entries(s.readers)) if (reader !== prev.readers[id]) closePanel(panelKey(s, id));
   const availabilityChanged = s.snap.machines !== prev.snap.machines || s.snap.domains !== prev.snap.domains;
   if (remote && (availabilityChanged || s.snap.sessions !== prev.snap.sessions || !samePlace(s, prev))) {
-    const shown = panesOf(s).map((pane) => pane.id);
-    remote.show(shown.filter(reachable));
+    remote.show(visibleTargets(s).filter(reachable));
   }
   if (availabilityChanged) {
     for (const [id, panel] of Object.entries(useFiles.getState().panels)) {

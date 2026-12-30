@@ -202,7 +202,7 @@ export function repoChoices(nav, tree) {
   /** @type {Map<string, DeviceNode>} */
   const devices = new Map(nav.devices.map((d) => [d.key, d]));
   return nav.order.flatMap((id) => {
-    const own = [...groups.values()].filter((g) => g.machine.id === id);
+    const own = [...groups.values()].filter((g) => g.machine.id === id && !g.branches.some((b) => b.sessions.some((n) => n.session.home_topic)));
     const first = own[0];
     if (!first) return [];
     // A device whose repositories are all pinned is not in the list, but its repositories can be picked.

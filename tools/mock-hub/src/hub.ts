@@ -155,7 +155,7 @@ export class MockHub {
       if (!options.reset_credentials) preserveAuthAcrossReset(prev, next);
       this.#state = next;
     }
-    for (const s of list) applyScenario(this.#state, s);
+    for (const s of list) applyScenario(this.#state, s, this.#listeners);
     applyMockOverrides(this.#state, options);
     if (this.#state.hubUnreachable) {
       this.announceRestart();

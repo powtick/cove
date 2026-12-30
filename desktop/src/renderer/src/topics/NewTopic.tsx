@@ -5,7 +5,7 @@ import { NewSessionPage } from "../detail/NewSessionPage";
 import { startAgent, written } from "../detail/new-session";
 import { useT } from "../i18n";
 import { lastLooked } from "../new-from";
-import { deviceTarget, type Snapshot } from "../shared";
+import { deviceTarget, onlyDomain, type Snapshot, type TopicRepo } from "../shared";
 import type { NewFrom } from "../state";
 import { useStore } from "../store";
 import { nameFrom } from "../tasks/outcome";
@@ -16,6 +16,8 @@ import { useTopicsSnapshot } from "./use-topics";
 export interface StartingTopic {
   /** Where its message is written: apart from the new-session page's own draft in that domain. */
   readonly draft: string;
+  readonly repos?: TopicRepo[];
+  readonly name: string;
   /** The session it starts at the place of. */
   readonly last: string | null;
   /** Every domain a topic can be in, with its devices. */
@@ -41,14 +43,20 @@ export const leftIn = (snap: Snapshot) => snap.domains.find((d) => written(draft
  */
 export function NewTopic({ last }: { last: string | null }) {
   const t = useT();
-  const snap = useTopicsSnapshot();
+  const shown = useTopicsSnapshot();
+  const repos = useNewTopic((s) => s.repos);
+  const name = useNewTopic((s) => s.name);
+  const limited = domainOf(shown, repos[0]?.device);
+  const snap = limited ? onlyDomain(shown, limited) : shown;
   const [at, setAt] = useState(() => startsIn(snap, last));
   const [making, setMaking] = useState<string | null>(null);
   // The filter may take the page's domain away.
-  const domain = snap.domains.find((d) => d.id === at.domain)?.id ?? snap.domains[0]?.id ?? "";
+  const domain = limited ?? snap.domains.find((d) => d.id === at.domain)?.id ?? snap.domains[0]?.id ?? "";
   useEffect(() => useNewTopic.setState({ first: nameFrom(drafts.get(draftOf(domain)) ?? "") }), [domain]);
   const starting: StartingTopic = {
     draft: draftOf(domain),
+    name,
+    ...(snap.domains.some((d) => d.id === domain && d.topicRepos) && { repos: limited ? repos : [] }),
     last,
     snap,
     onElsewhere: (machine) => {
@@ -65,7 +73,7 @@ export function NewTopic({ last }: { last: string | null }) {
       return name;
     },
     end: (made) => {
-      if (made) useNewTopic.setState({ name: "", first: "" });
+      if (made) useNewTopic.setState({ name: "", first: "", repos: [] });
       else setMaking(null);
     },
   };

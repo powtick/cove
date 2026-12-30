@@ -221,7 +221,10 @@ export function navigationOf(snap, tree, layout, { searching = false, only = nul
   const pinned = new Set(layout.pins);
   /** @type {Map<string, GroupNode[]>} */
   const groupsOn = new Map();
-  for (const g of tree.groups) groupsOn.set(g.machine.id, [...(groupsOn.get(g.machine.id) ?? []), g]);
+  for (const g of tree.groups) {
+    if (g.branches.some((b) => b.sessions.some((n) => n.session.home_topic && topicOf(snap, n.session.home_topic)))) continue;
+    groupsOn.set(g.machine.id, [...(groupsOn.get(g.machine.id) ?? []), g]);
+  }
   /** @type {Map<string, string>} */
   const mains = new Map();
   for (const w of snap.worktrees) if (w.main) mains.set(groupKey(w), w.branch);
@@ -230,7 +233,7 @@ export function navigationOf(snap, tree, layout, { searching = false, only = nul
   const all = picked ? [picked] : tree.groups;
   const sessions = all.flatMap((g) => g.branches.flatMap((b) => b.sessions.map((s) => s.session)));
   /** @param {Session} s */
-  const topicFor = (s) => (searching || s.topic === undefined ? undefined : topicOf(snap, s.topic));
+  const topicFor = (s) => ((searching && !s.home_topic) || s.topic === undefined ? undefined : topicOf(snap, s.topic));
   const listed = new Map(searching ? [] : sessions.filter((s) => !topicFor(s)).map((s) => [s.id, s]));
   const senderOf = senderIn(listed);
   /** @type {Map<string, Placed[]>} */

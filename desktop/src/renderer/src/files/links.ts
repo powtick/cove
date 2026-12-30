@@ -2,6 +2,7 @@
 import { isShown } from "../panes";
 import { list } from "../shared";
 import { useStore } from "../store";
+import { homeKey } from "./home";
 import { openSampleLink, readRemoteResource, readSampleResource } from "./link-lookup";
 import { type FileOpenProblem, folderProblem, folderTree, panelOf } from "./panels";
 import { changeTree, diskFor, leave, makeRoom, openFile, openFolders, reachable, rec, remote, rootOf, sessionOf } from "./store";
@@ -32,7 +33,9 @@ export async function followLink(id: string, link: string, base?: string, prose 
   if (remote) {
     const target = await remote.resolveLink(id, link, base, prose);
     if (typeof target === "string") return target;
-    if (!isShown(useStore.getState(), id)) return "detail.fileUnavailable";
+    const state = useStore.getState();
+    const owner = state.snap.topics?.find((t) => t.home?.files === id)?.main;
+    if (!isShown(state, id) && !(owner && homeKey(state, owner) === id && isShown(state, owner))) return "detail.fileUnavailable";
     const { path, line, anchor, suffix, folder, orFolder } = target;
     const opening = { at: line, anchor, linked: true };
     if (!folder && !orFolder) return openFile(id, path, { ...opening, suffix });

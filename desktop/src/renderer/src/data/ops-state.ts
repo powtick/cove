@@ -29,11 +29,13 @@ export interface PendingOpenTarget {
   readonly called?: boolean;
 }
 
+export type OpError = string | { key: "topics.homeFailed"; reason: string } | { key: "topics.homeOld"; device: string };
+
 interface OpsState {
-  readonly errors: Readonly<Record<string, string>>;
+  readonly errors: Readonly<Record<string, OpError>>;
   readonly unknowns: Readonly<Record<string, UnknownOp>>;
   readonly pendingOpen: PendingOpenTarget | null;
-  setError(key: string, reason: string): void;
+  setError(key: string, reason: OpError): void;
   clearError(key: string): void;
   recordUnknown(key: string, op: Omit<UnknownOp, "checking">): void;
   setChecking(key: string, checking: boolean, note?: string): void;

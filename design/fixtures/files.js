@@ -165,6 +165,20 @@ export function diskOf(data, snap, machine, existing) {
     seedAround(data.around, platform, home, files, dirs);
     if (windows && data.around_windows) seedAround(data.around_windows, platform, home, files, dirs);
   }
+  for (const topic of snap.topics ?? []) {
+    const root = topic.home?.path;
+    if (!root || topic.home?.device !== machine || dirs.has(root)) continue;
+    dirs.add(root);
+    for (const dir of [".claude", "plans", "conclusions", "outputs"]) dirs.add(joinPathFor(platform, root, dir));
+    const head = {
+      ".claude/settings.json": { text: [JSON.stringify({ autoMemoryEnabled: false })] },
+      "AGENTS.md": { text: ["# " + topic.name] },
+      "CLAUDE.md": { text: ["@AGENTS.md"] },
+      "progress.md": { text: ["# " + topic.name, "", "## Progress"] },
+    };
+    for (const [rel, node] of Object.entries(head)) files[joinPathFor(platform, root, rel)] = node;
+    repos[root] = { head, staged: [], ignored: [] };
+  }
   const plain = (snap.projects ?? []).filter((p) => p.machine === machine && !p.git).map((p) => ({ repo: p.name, path: p.path, git: false }));
   const checkouts = snap.worktrees.filter((w) => w.machine === machine).map((w) => ({ repo: w.repo, path: w.path, git: true }));
   for (const c of [...checkouts, ...plain]) {
@@ -201,6 +215,7 @@ function repoSample(data, repo) {
 /** The session's own checkout or plain directory, before expanding the device's home.
  * @param {Snapshot} snap @param {Session} session */
 export function sessionDirectory(snap, session) {
+  if (session.home_topic) return snap.topics?.find((t) => t.id === session.home_topic && t.home?.device === session.machine)?.home?.path;
   const branch = branchKey(session);
   const w = snap.worktrees.find((x) => branchKey(x) === branch);
   return w?.path ?? snap.projects?.find((p) => !p.git && groupKey(p) === groupKey(session))?.path;

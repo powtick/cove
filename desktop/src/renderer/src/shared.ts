@@ -163,7 +163,21 @@ export {
 } from "@design/fixtures/schedule.js";
 export * from "@design/fixtures/targets.js";
 export { completePart, isLong, type Part, partLines, preview, sampleStep, toolDetail } from "@design/fixtures/tools.js";
-export { countedTopics, dispatchTree, isOver, outsideTopics, type Topic, type TopicNode, takenAlong, topicCandidates, topicOf, topicOfSession, topicState } from "@design/fixtures/topics.js";
+export {
+  countedTopics,
+  dispatchTree,
+  isOver,
+  outsideTopics,
+  type Topic,
+  type TopicHome,
+  type TopicNode,
+  type TopicRepo,
+  takenAlong,
+  topicCandidates,
+  topicOf,
+  topicOfSession,
+  topicState,
+} from "@design/fixtures/topics.js";
 export { aroundSlot, clockTime, duration, errorSentence, fill, type Lang, makeT, relativeTime, runTimer, type Translate, toolTime, workingText } from "@design/strings/format.js";
 export { AGENT_LOGOS, type Agent, HARDWARE_MARKS, LOGO, LOGO_STROKE, PLATFORM_LOGOS, type Platform } from "@design/tokens/marks.js";
 export { modelCheck, readConfig } from "../../shared/model-forms";
@@ -191,6 +205,7 @@ const DATA: Record<ReturnType<typeof baseOf>, Record<Lang, unknown>> = {
 
 export function loadSnapshot(dataset: Dataset, lang: Lang): Snapshot {
   const snap = structuredClone(DATA[baseOf(dataset)][lang]) as Snapshot;
+  for (const domain of snap.domains) domain.topicRepos = true;
   return dataset === "topics" ? withSampleTopics(snap, structuredClone(TOPICS[lang])) : snap;
 }
 

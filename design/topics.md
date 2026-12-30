@@ -7,7 +7,8 @@ The rules both clients share (the dispatch tree, what a topic's row shows, what 
 ## 1. What is in a topic
 
 - **One main session**, open or closed. The others came in by themselves: what a session of the topic sent out, and so on down, and what was forked from one. No session is moved in or out on its own; an automation's sessions are in no topic.
-- **Only the user makes and changes topics.** Agents can look at them (`cove topic ls`, `cove topic get`).
+- **One main repository** per topic, on the main session’s device. Cove prepares it for the topic. A separate, optional list of imported projects tells participants where work is happening. It does not constrain where they can work.
+- **The user manages the topic.** Agents can look up topics (`cove topic ls`, `cove topic get`) and edit their repository lists.
 - **The mark of a topic** (at the end of its row): while sessions in it wait for the user, their number on an amber disc; else its most urgent state, as one mark ([components.md §1](components.md#1-session-list-device--repository--worktree--session) “Folded rows”). Waiting, errors and running count every session in it. The green dot counts only the main session: each one it sent out ends with something new to read. Plain terminals never count.
 - **Ended**: a topic none of whose sessions is open. It folds away under “Ended N” and comes back when one of them is resumed.
 - The page is there while some joined domain's hub has the `topics` module on ([modules.md](modules.md) “Hub features can be switched on and off”). Without it the app opens on the sessions, as before.
@@ -24,7 +25,7 @@ Top to bottom, in the module's sidebar ([modules.md §1](modules.md#1-navigation
   - What a session sent out folds under it: the number at the end of its title folds and opens it (there while folded, with the dot of one that needs you or failed, otherwise on hover), and so do ← and → on its row. The main session's do not fold. Everything starts open; opening a session from anywhere unfolds its way there.
   - A closed session stays in the tree, faded and with one line, while something under it is open. The other closed ones are at the end under “Closed N”, folded, the last closed first.
   - Pressing the main session leaves it alone in the middle. Pressing any other opens it in the drawer (§3). The row of the session last opened is the current one.
-- A topic's menu (right-click, or “…” on hover): Rename, Replace Main Session, Dissolve Topic. A session's menu is the one its title has. ↑ ↓ go through all rows; renaming works in place as for a session.
+- A topic's menu (right-click, or “…” on hover): Rename, Repositories, Replace Main Session, Dissolve Topic. A session's menu is the one its title has. ↑ ↓ go through all rows; renaming works in place as for a session.
 
 ## 3. The main session and the drawer
 
@@ -39,25 +40,35 @@ Top to bottom, in the module's sidebar ([modules.md §1](modules.md#1-navigation
 
 **“New Topic” asks first for the name and what leads it**, in a dialog (`dialog-browse` wide): the name, and under “Main session” two rows to choose from, a check before the one taken: “New Session”, which it is to begin with, and “Existing Session”, faded while no conversation could lead one. The button at the end is never off: “Next” goes on with a new session, “Create Topic” makes the topic of one that is there. Return in the name does the same.
 
-**With “New Session”** it goes on to the new session page ([components §11](components.md#11-new-session)) in the middle, “New Topic” the current row: the same question, target bar and box, the cursor in the prompt. The first message starts the main session and makes the topic, in one step, and the page turns to it. A session that couldn't be started makes no topic; the reason is on the page, which stays as it was filled in.
+**Repositories** follows “Main session” for both choices. A row shows the project name, device and path, with × to remove it from the list. There may be none. A long list scrolls inside the dialog, keeping the actions reachable.
+
+- **Add Repository** lists imported projects by device. Each press toggles a check and keeps the menu open. A project is identified by device and workspace together. Once a project or an existing session is chosen the list belongs to that domain.
+- **Import Project…** ends each device’s group and opens its folder browser. It is unavailable on an offline device. Importing registers the project immediately and selects it. Canceling the dialog leaves that project registered.
+- A hub without repository lists keeps the ordinary directory picker. Its topic form and menu omit Repositories.
+
+**With “New Session”** it goes on to the new session page ([components §11](components.md#11-new-session)) in the middle, “New Topic” the current row: the question names the topic, the target bar holds just the device, and the cursor is in the prompt. The main session starts in the main repository, even on a device with no projects. The first message starts the main session and makes the topic, in one step, and the page turns to it. A session that couldn't be started makes no topic; the reason is on the page, which stays as it was filled in.
 
 - **The name** is the page's title, only to be read: it was asked for already. Left empty in the dialog the topic takes the first words of the message, by the rule for an automation's name ([modules.md §2](modules.md#2-automations)), shown there as they are written; before that the title is “New Topic”.
-- It starts at the place of the session on screen, else of the last one looked at. The menu of devices has those of every shown domain with topics, under each domain's name while there are several; one of another domain takes the text there, not the files. A terminal can't be picked.
-- Its draft is its own, apart from the new session page's: left with something written, it is there again with its place, and its name stands in the dialog, where it can be changed. What the dialog has when it goes on is the name.
+- It starts on the device of the session on screen or the last one looked at. With projects picked the devices are those of their domain. Otherwise the menu has those of every shown domain with topics, under each domain's name while there are several; one of another domain takes the text there, not the files. A terminal can't be picked.
+- Its draft is its own, apart from the new session page's: left with something written, it is there again with its device. The dialog recalls the name and the projects.
 
 **“Existing Session”** opens a menu of the open conversations in no topic: the last active first as the dialog opened, and no row moves after that. A row says where the session works, or how many sessions come along with it (“With 3 it sent out”). Picking one puts its title in as the name, there to be changed; picking another puts that one's in its place, but a name that was written or changed stays. The row shows the one picked; with the name emptied the topic takes the session's title. The page turns to it with the focus in the composer. Back on “New Session” a title that was put in goes again.
 
-- **From a session's menu** (“Make a Topic”, while it is in no topic) the same dialog, with that session in place of the two rows and its title filled in already; only the name can be changed.
-- What a session sent out earlier comes along, closed ones too, except what is in another topic already.
+- **From a session's menu** (“Make a Topic”, while it is in no topic) the same dialog, with that session in place of the two rows and its title filled in already. The name and repository list can be changed.
+- The session keeps its working directory. The main repository is prepared separately and may become available later. What a session sent out earlier comes along, closed ones too, except what is in another topic already.
 
 **No topics yet**: “No topics yet”, one “New Topic” button, and up to five open conversations that sent work out, with how many each sent. Pressing one opens the dialog on it.
 
 ## 5. Changing a topic
 
-- **Replace Main Session** opens the new session page in the middle at the main session's own place (device, directory, branch, agent), its first message written already: “Take over from the session “…” (id). First see how far it and the sessions it sent out have come.” It can be changed or deleted; Cove adds nothing else. Once sent, the new session is the main one, and the old one is closed and stays in the tree. If it couldn't be started nothing changes. × goes back.
+- **Repositories** opens the same list. The fixed first row shows “Main Repository” and its device. It opens the [file panel](files.md#1-right-panel-desktop) under the topic’s name even if the session works elsewhere or has closed. A pending home says “Not created yet”. Pending and offline homes cannot open.
+  - The other rows have a single-line note, “What it is for”. Offline projects show the device status. A removed project keeps its last name, device, path and note with “Removed”. Its × still works.
+  - Done or opening the main repository saves a changed list. On a version conflict, replay the local additions, removals and note edits on the returned list. If saving fails the dialog stays open with the edits. Esc dismisses it.
+- **Replace Main Session** opens the new session page in the middle with the main session’s device and agent selected. Its editable first message reads “Take over from the session “…” (id). First see how far it and the sessions it sent out have come.” It can be changed or deleted. Cove adds nothing else. Once sent, the new session is the main one, and the old one is closed and stays in the tree. If it couldn't be started nothing changes. × goes back.
+  - Choosing another device copies the main repository there. Show “Copying the main repository” with a percentage or the number of bytes copied when the total is unknown. If the source is offline, show why sending is unavailable. A failed move keeps the topic as it was and the draft on the page, with the reason. When a device needs an update, the message names it.
   - Replaced on another device at the same time: “The main session was replaced on another device”; when the new session had started by then, it stays in the topic as an ordinary one and the sentence says so.
 - **Dissolve Topic** asks first ([states.md §6](states.md#6-confirmation)): “Dissolve Only” leaves every session as it is, in the session list; “Dissolve and Close Sessions” closes the open ones too. When some are on a device out of reach the dialog says how many, and that they close once it is back. With every session closed already there is one button.
-- An error of any of these is one line at the bottom of the page.
+- Errors appear in the dialog or on the page where the action was taken.
 
 ## 6. Graph
 

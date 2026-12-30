@@ -1,5 +1,7 @@
 // Stable UI text for wire errors. Do not render server exception messages, stderr, or raw error codes.
+
 import { errorSentence, type Translate } from "../shared";
+import type { OpError } from "./ops-state";
 
 // Definite refusals explain why the action cannot be performed. Delivery failures
 // keep the message-specific wording (including the device name) below.
@@ -99,7 +101,8 @@ export function backgroundError(t: Translate, reason: string, fallback: string) 
   return errorSentence(t, reason, fallback);
 }
 
-export function operationError(t: Translate, reason: string): string {
+export function operationError(t: Translate, reason: OpError): string {
+  if (typeof reason !== "string") return t(reason.key, reason);
   return t(ERROR_KEYS[reason] ?? "errors.generic");
 }
 

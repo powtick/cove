@@ -1,9 +1,10 @@
-import { ArrowLeftRight, PencilLine, Ungroup } from "lucide-react";
+import { ArrowLeftRight, Folder, PencilLine, Ungroup } from "lucide-react";
 import { useT } from "../i18n";
 import type { Topic } from "../shared";
 import { useStore } from "../store";
 import { MenuItem, MenuSeparator } from "../ui/ContextMenu";
 import { askDissolve } from "./edit";
+import { showRepos } from "./Repos";
 
 /** A topic's menu. `later`: once the menu has closed, for what takes the focus. */
 export function TopicMenu({ topic, later }: { topic: Topic; later: (run: () => void) => void }) {
@@ -14,6 +15,11 @@ export function TopicMenu({ topic, later }: { topic: Topic; later: (run: () => v
       <MenuItem icon={PencilLine} onClick={() => later(() => renameTopic(topic.id))}>
         {t("menu.rename")}
       </MenuItem>
+      {(topic.repos || topic.home) && (
+        <MenuItem icon={Folder} onClick={() => later(() => showRepos(topic.id))}>
+          {t("topics.repos")}
+        </MenuItem>
+      )}
       <MenuItem icon={ArrowLeftRight} onClick={() => replaceMain(topic.id)}>
         {t("topics.replace")}
       </MenuItem>

@@ -2,11 +2,12 @@ import { Check, ChevronRight, Copy, File, Folder, Lock, Trash2 } from "lucide-re
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { runDetached } from "../../../shared/detached";
 import { useT } from "../i18n";
-import { changedFiles, DELAY, type Disk, type Entry, inHome, isWindowsPlatform, list, parentOf, pathComparisonKey, type Session, samePathFor, within } from "../shared";
+import { changedFiles, DELAY, type Disk, type Entry, inHome, isWindowsPlatform, list, parentOf, pathComparisonKey, samePathFor, within } from "../shared";
 import { ContextMenu, type MenuActions, MenuItem, MenuSeparator } from "../ui/ContextMenu";
 import { Icon } from "../ui/Icon";
 import { MiddleText } from "../ui/MiddleText";
 import { changedTree, remoteEntries } from "./entries";
+import type { FileTarget } from "./home";
 import { setPanel } from "./panels";
 import { openFile, type Panel, reachable, setCursor, setExpanded, trashPath, treeRoot } from "./store";
 
@@ -60,7 +61,7 @@ function above(path: string, dir: string, platform?: string): string[] {
 
 const domId = (session: string, path: string) => `file-row-${session}-${encodeURIComponent(path)}`;
 
-export function Tree({ session, panel, disk, only }: { session: Session; panel: Panel; disk: Disk | undefined; only: boolean }) {
+export function Tree({ session, panel, disk, only }: { session: FileTarget; panel: Panel; disk: Disk | undefined; only: boolean }) {
   const t = useT();
   const id = session.id;
   const platform = panel.platform ?? disk?.platform;

@@ -17,14 +17,17 @@ export function locationOf(runtime: HubDataRuntime, key: string) {
   const scope = unscoped(key);
   if (!scope) return;
   const domain = runtime.store.getState().domains[scope.hub];
-  const session = domain?.data.sessions[scope.id];
-  if (!domain || !session || session.archived_at) return;
-  const workspace = session.summary.workspace?.id;
-  const root = session.worktree?.path ?? (workspace && domain.data.workspaces[workspace]?.path);
-  const platform = domain.data.devices[session.device]?.platform ?? "linux";
+  if (!domain) return;
+  const session = domain.data.sessions[scope.id];
+  const home = !session ? Object.values(domain.data.topics).find((t) => t.home?.ready && t.home.files === scope.id)?.home : undefined;
+  const device = home?.device ?? session?.device;
+  if (!device || session?.archived_at) return;
+  const workspace = session?.summary.workspace?.id;
+  const root = home?.path ?? session?.worktree?.path ?? (workspace && domain.data.workspaces[workspace]?.path);
+  const platform = domain.data.devices[device]?.platform ?? "linux";
   if (!root || !isAbsolutePathFor(platform, root)) return;
   const connection = domain.ready && domain.state.kind === "connected" ? domain.state.link : undefined;
-  return { ...scope, device: session.device, platform, root, connection };
+  return { ...scope, device, platform, root, connection };
 }
 
 async function pages<T>(read: (after?: string) => Promise<{ items: T[]; next?: string | undefined }>): Promise<T[]> {
@@ -149,10 +152,11 @@ export function sessionFiles(runtime: HubDataRuntime, key: string, ids: IdGenera
   if (!location) throw new CoveError("not_found");
   const { hubId, link, id: session } = readyLinkFor(runtime, key);
   const { root, device, platform, connection } = location;
-  const limits = runtime.store.getState().domains[hubId]?.hello?.constants;
-  const editLimit = Math.min(limits?.fs_edit_max_bytes ?? SHARED_CONSTANTS.fs_edit_max_bytes, SHARED_CONSTANTS.fs_edit_max_bytes);
-  const chunk = Math.min(limits?.fs_chunk_bytes ?? SHARED_CONSTANTS.fs_chunk_bytes, SHARED_CONSTANTS.fs_chunk_bytes);
-  const current = () => connection !== undefined && locationOf(runtime, key)?.connection === connection;
+  const { editLimit, chunk } = fileLimits(runtime, hubId);
+  const current = () => {
+    const where = locationOf(runtime, key);
+    return connection !== undefined && where?.connection === connection && where.device === device && where.root === root;
+  };
   const ready = () => {
     if (!current()) throw new CoveError("not_connected");
     return link;
@@ -247,3 +251,10 @@ export function sessionFiles(runtime: HubDataRuntime, key: string, ids: IdGenera
 }
 
 export type SessionFiles = ReturnType<typeof sessionFiles>;
+
+function fileLimits(runtime: HubDataRuntime, hubId: string) {
+  const limits = runtime.store.getState().domains[hubId]?.hello?.constants;
+  const editLimit = Math.min(limits?.fs_edit_max_bytes ?? SHARED_CONSTANTS.fs_edit_max_bytes, SHARED_CONSTANTS.fs_edit_max_bytes);
+  const chunk = Math.min(limits?.fs_chunk_bytes ?? SHARED_CONSTANTS.fs_chunk_bytes, SHARED_CONSTANTS.fs_chunk_bytes);
+  return { editLimit, chunk };
+}

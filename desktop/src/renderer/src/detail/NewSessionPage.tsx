@@ -1,9 +1,10 @@
 import { useMemo } from "react";
 import type { FolderSource } from "../data/create-ops";
 import { live } from "../data/live";
+import { repoInputs } from "../data/topic-ops";
 import { foldersAt, HOME, hasChat, hasModel, modelFields, parentPathFor, projectsOn, samePathFor, type Target, type Topic } from "../shared";
 import type { NewFrom } from "../state";
-import { useStore } from "../store";
+import { recordAction, useStore } from "../store";
 import { useHandover } from "../topics/handover";
 import type { StartingTopic } from "../topics/NewTopic";
 import { besidesDetail, makeSampleTopic, replaceSampleMain } from "../topics/sample";
@@ -33,7 +34,7 @@ export function NewSessionPage({ from, domain: asked, replacing, starting }: { f
 }
 
 function PreviewNewSession({ from, domain, replacing, starting }: { from: NewFrom | null; domain: string | null; replacing: Topic | undefined; starting: StartingTopic | undefined }) {
-  const page = useNewSession(from, domain, useHandover(replacing), starting);
+  const page = useNewSession(from, domain, useHandover(replacing), starting, replacing);
   const { target, agent } = page;
   const create = useStore((s) => s.create);
   const setFirst = useExtras((s) => s.setFirst);
@@ -53,13 +54,19 @@ function PreviewNewSession({ from, domain, replacing, starting }: { from: NewFro
       chatOnly={replacing !== undefined || starting !== undefined}
       onSend={(text, files) => {
         madeWith(agent);
-        const make = () => create({ ...target, agent }, text, modelFields(menu.choice));
+        const name = starting?.begin(text);
+        const place = page.home ? { machine: target.machine, repo: name ?? replacing?.name ?? "", branch: "", home_topic: replacing?.id ?? name ?? "" } : target;
+        const make = () => create({ ...place, agent }, text, modelFields(menu.choice));
         const id = replacing || starting ? besidesDetail(make) : make();
         carryChoices("new", id, agent, menu.choice);
         if (hasChat(agent)) setFirst(id, text, files);
-        if (replacing) replaceSampleMain(replacing.id, id);
-        if (starting) {
-          const topic = makeSampleTopic(id, starting.begin(text));
+        if (replacing) {
+          recordAction({ action: "topic/replace", topic: replacing.id, replaces: replacing.main, machine: target.machine, agent });
+          replaceSampleMain(replacing.id, id);
+        }
+        if (starting && name) {
+          recordAction({ action: "topic/start", name, machine: target.machine, agent, ...(starting.repos && { repos: repoInputs(starting.repos) }) });
+          const topic = makeSampleTopic(id, name, starting.repos, page.home);
           starting.end(true);
           useStore.getState().openTopic(topic);
         }
@@ -69,7 +76,7 @@ function PreviewNewSession({ from, domain, replacing, starting }: { from: NewFro
 }
 
 /** “Import Project…” in the sample: the device's folders from the sample, new projects appended in import order. */
-function useSampleFolders(machine: string) {
+export function useSampleFolders(machine: string) {
   const importProject = useStore((s) => s.importProject);
   return useMemo<FolderSource<Target>>(
     () => ({
