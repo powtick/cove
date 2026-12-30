@@ -7,7 +7,7 @@ extension RepositoryGroup {
 extension DomainModel {
     /// Home and the environment picker share the same tie-breaker while positions arrive.
     var orderedWorkspaces: [CoveWorkspace] {
-        workspaces.values.sorted {
+        workspaces.values.filter { $0.homeTopic == nil }.sorted {
             ($0.device, $0.position ?? Int.max, $0.id) < ($1.device, $1.position ?? Int.max, $1.id)
         }
     }

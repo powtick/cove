@@ -5,7 +5,7 @@ import SwiftUI
 struct ImportProjectView: View {
     @Bindable var model: NewSessionModel
     @Binding var browser: ImportFolderBrowser
-    let onChosen: () -> Void
+    let onChosen: (NewSessionProject) -> Void
     let onBack: () -> Void
 
     @State private var failure: SessionFailure?
@@ -90,11 +90,10 @@ struct ImportProjectView: View {
         .task(id: importing) {
             guard let importing else { return }
             let selectedDevice = deviceID
-            let result = await model.importProject(path: importing)
+            let result = await model.importProject(path: importing, onChosen: onChosen)
             guard !Task.isCancelled, deviceID == selectedDevice else { return }
             failure = result
             self.importing = nil
-            if result == nil { onChosen() }
         }
         .task {
             guard page == nil, !showingDrives else { return }

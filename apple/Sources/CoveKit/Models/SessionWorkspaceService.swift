@@ -127,7 +127,7 @@ public enum SessionWorkspaceService {
         client: DomainClient,
         deviceID: String,
         agentID: String,
-        place: Place,
+        place: Place?,
         promptText: String,
         attachments: [DraftAttachmentItem] = [],
         modelSelection: ModelSelection? = nil,
@@ -156,18 +156,19 @@ public enum SessionWorkspaceService {
         let service = modelSelection?.service
         switch purpose {
         case .itself:
+            guard let place else { throw CoveCallError.encodingFailed("A session needs a place") }
             let result = try await client.call(
                 CoveOps.sessionCreate,
                 SessionCreateParams(
                     requestID: requestID, device: deviceID, agent: agentID, place: place, config: settings,
                     service: service, firstInput: firstInput))
             return (result.session.id, nil)
-        case .topic(let name):
+        case .topic(let name, let repos):
             let result = try await client.call(
                 CoveOps.topicStart,
                 TopicStartParams(
                     requestID: requestID, device: deviceID, agent: agentID, place: place, config: settings,
-                    service: service, firstInput: firstInput, topicName: name))
+                    service: service, firstInput: firstInput, topicName: name, repos: repos))
             return (result.session.id, result.topic)
         case .replace(let topic, let main):
             let result = try await client.call(

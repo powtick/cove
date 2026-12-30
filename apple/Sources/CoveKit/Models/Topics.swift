@@ -23,21 +23,28 @@ public struct TopicEntry: Identifiable, Hashable, Sendable {
     /// How many of its sessions are open and closed, as its hub counts them.
     public let open: Int
     public let closed: Int
+    public let home: TopicHome?
+    public let repos: [TopicRepo]?
     public let version: Int
 
-    public init(id: ScopedTopicID, name: String, main: String, open: Int = 0, closed: Int = 0, version: Int = 1) {
+    public init(
+        id: ScopedTopicID, name: String, main: String, open: Int = 0, closed: Int = 0, version: Int = 1,
+        home: TopicHome? = nil, repos: [TopicRepo]? = nil
+    ) {
         self.id = id
         self.name = name
         self.main = ScopedSessionID(domainID: id.domainID, sessionID: main)
         self.open = open
         self.closed = closed
+        self.home = home
+        self.repos = repos
         self.version = version
     }
 
     init(domainID: String, topic: SessionTopic) {
         self.init(
             id: ScopedTopicID(domainID: domainID, topicID: topic.id), name: topic.name, main: topic.mainSession,
-            open: topic.open, closed: topic.closed, version: topic.version)
+            open: topic.open, closed: topic.closed, version: topic.version, home: topic.home, repos: topic.repos)
     }
 
     /// Nothing in it is open any more.

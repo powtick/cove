@@ -1,0 +1,140 @@
+import AgentBridgeKit
+import Foundation
+import Observation
+
+extension TopicRepo {
+    var input: TopicRepoInput { .init(device: device, workspace: workspace, note: note) }
+
+    public init(project: NewSessionProject, on device: NewSessionDeviceOption) {
+        self.init(
+            device: device.deviceID, workspace: project.id, deviceName: device.deviceName, path: project.path,
+            name: project.name, removed: false)
+    }
+}
+
+/// One explicit edit, independent of the version it was made against. In particular a repeated add
+/// preserves a note another client wrote and editing a removed row never adds it back.
+public enum TopicRepoChange: Sendable {
+    case add(TopicRepo)
+    case remove(TopicRepo)
+    case note(TopicRepo, String)
+
+    func applied(to rows: [TopicRepo]) -> [TopicRepo] {
+        var result = rows
+        func index(_ row: TopicRepo) -> Int? {
+            rows.firstIndex { $0.workspace == row.workspace && $0.device == row.device }
+        }
+        switch self {
+        case .add(let row):
+            if index(row) == nil { result.append(row) }
+        case .remove(let row):
+            if let i = index(row) { result.remove(at: i) }
+        case .note(let row, let text):
+            if let i = index(row) {
+                let note = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                result[i].note = note.isEmpty ? nil : note
+            }
+        }
+        return result
+    }
+}
+
+extension DomainModel {
+    var hasTopicHomes: Bool {
+        topics.values.contains { $0.home != nil || $0.repos != nil }
+    }
+}
+
+/// New Topic edits a local selection per domain. An existing topic reads live snapshots and saves one
+/// edit at a time. In both cases importing a project is immediately effective on its device.
+@MainActor @Observable
+public final class TopicRepositories {
+    let coordinator: AppCoordinator
+    let topicID: ScopedTopicID?
+    var domainID: String?
+    var drafts: [String: [TopicRepo]]
+    public private(set) var saving = false
+    public var failure: SessionFailure?
+
+    public init(coordinator: AppCoordinator, topic: ScopedTopicID) {
+        self.coordinator = coordinator
+        topicID = topic
+        domainID = topic.domainID
+        drafts = [:]
+    }
+
+    init(coordinator: AppCoordinator, domainID: String?, drafts: [String: [TopicRepo]]) {
+        self.coordinator = coordinator
+        topicID = nil
+        self.domainID = domainID
+        self.drafts = drafts
+    }
+
+    public var topic: TopicEntry? { topicID.flatMap(coordinator.appStore.topic) }
+    public var domain: DomainModel? { domainID.flatMap(coordinator.appStore.domain(id:)) }
+    public var available: Bool { domain?.hasTopicHomes == true }
+    public var rows: [TopicRepo] { topic?.repos ?? domainID.flatMap { drafts[$0] } ?? [] }
+    public var full: Bool { rows.count >= 200 }
+    public var world: NewSessionWorld? { domain.map(NewSessionWorld.init(domain:)) }
+
+    public func online(_ device: String) -> Bool {
+        domain?.isReachable == true && domain?.devices[device]?.nodeOnline == true
+    }
+
+    public func importer(on device: String) -> NewSessionModel? {
+        guard let domainID, online(device), !full else { return nil }
+        let page = NewSessionModel(
+            store: coordinator.appStore, coordinator: coordinator, pickNameIndex: { Int.random(in: $0) })
+        page.domainID = domainID
+        page.pickedDeviceID = device
+        return page
+    }
+
+    public func files() -> SessionDirectory? {
+        guard let topicID, let home = topic?.home, home.ready, online(home.device),
+            let files = home.files, let path = home.path, let domain, let client = coordinator.client(for: domain.id)
+        else { return nil }
+        let model = SessionDetailModel(
+            scopedID: .init(domainID: domain.id, sessionID: files), client: client,
+            domainModel: domain, fileTransfer: coordinator.fileTransferClient, topicFiles: topicID)
+        return SessionDirectory(session: model, path: path)
+    }
+
+    @discardableResult
+    public func change(_ edit: TopicRepoChange) async -> Bool {
+        guard !saving, let domain else { return false }
+        failure = nil
+        guard let topicID else {
+            drafts[domain.id] = edit.applied(to: rows)
+            return true
+        }
+        saving = true
+        defer { saving = false }
+        do {
+            guard let client = coordinator.client(for: domain.id) else { throw CoveCallError.notConnected }
+            var retried = false
+            while let current = domain.topics[topicID.topicID], let repos = current.repos {
+                let next = edit.applied(to: repos)
+                guard next != repos else { return true }
+                do {
+                    let result = try await client.call(
+                        CoveOps.topicRepos,
+                        .init(topic: current.id, version: current.version, repos: next.map(\.input)))
+                    domain.accept(result.topic)
+                    return true
+                } catch {
+                    guard let rpc = SessionFailure.rpcError(error), rpc.matches(.conflict),
+                        let fresh = try? rpc.data?.current?.decode(as: SessionTopic.self),
+                        fresh.id == current.id, fresh.version > current.version
+                    else { throw error }
+                    domain.accept(fresh)
+                    guard !retried else { throw error }
+                    retried = true
+                }
+            }
+        } catch {
+            failure = coordinator.topicError(error)
+        }
+        return false
+    }
+}

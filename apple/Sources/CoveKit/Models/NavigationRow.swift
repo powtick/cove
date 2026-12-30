@@ -158,7 +158,7 @@ private struct RowList {
     private mutating func topicRows() {
         guard !nav.topics.isEmpty else { return }
         let entries = nav.topics.map(\.place.entry)
-        let open = folds.expanded["topics"] ?? onScreen(entries)
+        let open = folds.searching || (folds.expanded["topics"] ?? onScreen(entries))
         rows.append(.topics(count: entries.count, expanded: open, lead: open ? nil : NavigationRow.call(entries)))
         if open {
             rows += nav.topics.map { .session(SessionRowItem(place: $0.place, level: 2, topic: $0.topic)) }

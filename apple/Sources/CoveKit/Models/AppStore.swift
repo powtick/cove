@@ -140,7 +140,7 @@ public final class AppStore {
                 sources: [domain.navigationSource], tree: Self.tree(of: [domain]), layout: NavigationLayout(),
                 query: query)
             let listed = found.devices.flatMap(\.repos).flatMap(\.sessions)
-            let count = listed.count + found.archived.count
+            let count = listed.count + found.topics.count + found.archived.count
             return count > 0 ? (domain, count) : nil
         }
     }

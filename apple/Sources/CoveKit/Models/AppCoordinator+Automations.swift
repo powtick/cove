@@ -184,7 +184,9 @@ extension DomainModel {
     /// Where an automation works, in a line: “Mac mini / harbor”, with the branch of a checkout that isn't the main
     /// one; nil once that folder is gone.
     public func automationPlace(_ action: TaskAction.Create) -> String? {
-        guard let workspace = workspaces[action.workspace], workspace.device == action.device else { return nil }
+        guard let workspace = workspaces[action.workspace], workspace.homeTopic == nil,
+            workspace.device == action.device
+        else { return nil }
         let project = NewSessionProject(workspace: workspace)
         var place = "\(devices[action.device]?.name ?? "") / \(project.name)"
         guard let worktree = action.worktree else { return place }

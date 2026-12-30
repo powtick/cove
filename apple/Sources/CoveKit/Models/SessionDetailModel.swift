@@ -14,7 +14,7 @@ public final class SessionDetailModel: AttachmentComposer {
     public var sessionID: String { scopedID.sessionID }
 
     // MARK: Projected Session State
-    public internal(set) var header: SessionHeaderProjection
+    var projectedHeader: SessionHeaderProjection
     public internal(set) var composerConfig = ComposerConfig(options: [])
     public let modelMenu = ModelMenu()
     public internal(set) var writingModel: ModelSelection?
@@ -48,11 +48,6 @@ public final class SessionDetailModel: AttachmentComposer {
     public internal(set) var queuedInputs: [QueuedInputProjection] = []
     public internal(set) var canResumeFirstQueuedInput = false
     public internal(set) var latestSentInputID: String?
-    public var displayDotState: SessionDotState { visibleComposerBlock == nil ? header.dotState : .offline }
-    public var devicePlatform: Device.Platform {
-        let id = domainModel.sessions[sessionID]?.device ?? header.deviceID
-        return domainModel.devices[id]?.platform ?? header.devicePlatform
-    }
     /// Session-level error details for the timeline tail, hidden when any loaded turn renders the same error.
     public var tailErrorDetails: String? { SessionProjector.tailErrorDetails(header: header, turns: turns) }
     public var awaitingResend: Bool {
@@ -115,6 +110,8 @@ public final class SessionDetailModel: AttachmentComposer {
 
     internal let client: DomainClient
     internal let domainModel: DomainModel
+    /// Only on a Files page reached from a topic, without a conversation or a detail subscription.
+    let topicFiles: ScopedTopicID?
     internal let fileTransfer: FileTransferClient?
     internal let localDeviceLabel: String
     internal var currentEpoch = 1
@@ -155,9 +152,11 @@ public final class SessionDetailModel: AttachmentComposer {
         client: DomainClient,
         domainModel: DomainModel,
         fileTransfer: FileTransferClient? = nil,
+        topicFiles: ScopedTopicID? = nil,
         localDeviceLabel: String = "iPhone"
     ) {
         self.scopedID = scopedID
+        self.topicFiles = topicFiles
         self.client = client
         self.domainModel = domainModel
         self.fileTransfer = fileTransfer
@@ -180,7 +179,7 @@ public final class SessionDetailModel: AttachmentComposer {
             taskNames: domainModel.taskNames,
             deviceNames: domainModel.deviceNames
         )
-        self.header = initial.header
+        self.projectedHeader = initial.header
         let now = Timestamp(domainModel.now())
         background = SessionBackground(
             snapshot: BackgroundSnapshot(

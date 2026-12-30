@@ -48,6 +48,8 @@ public struct SessionFailure: Hashable, Sendable {
         case setUpAgent(AgentSetupKind)
         case saveAutomation, changeAutomation
         case changeTopic
+        case prepareHome(String)
+        case updateNode(String)
         /// The topic got its next main session from another device: the sentence stands alone.
         case replaced, replacedKept
     }
@@ -151,6 +153,23 @@ public struct SessionFailure: Hashable, Sendable {
         case let rpc as CoveRPCError: rpc
         default: nil
         }
+    }
+
+    @MainActor
+    static func home(_ error: any Error, domain: DomainModel?, device: String) -> Self? {
+        guard let rpc = rpcError(error) else { return nil }
+        let id = rpc.data?.device ?? device
+        let name = domain?.devices[id]?.name ?? id
+        if rpc.matches(.capabilityMissing) {
+            return Self(action: .updateNode(name), reason: nil, details: details(of: error))
+        }
+        if rpc.matches(.topicHomeFailed), let reason = rpc.data?.reason {
+            return Self(action: .prepareHome(reason), reason: nil, details: details(of: error))
+        }
+        if rpc.matches(.hostUnreachable) {
+            return Self(action: .create, reason: .deviceOffline(machine: name), details: details(of: error))
+        }
+        return nil
     }
 
     /// A failure and any checkout that survived the same create request.
@@ -285,6 +304,10 @@ public struct SessionFailure: Hashable, Sendable {
         case .setUpAgent(.login): NSLocalizedString("Sign-in failed", comment: "")
         case .saveAutomation: NSLocalizedString("Couldn’t save", comment: "")
         case .changeAutomation, .changeTopic: NSLocalizedString("Couldn’t complete the action", comment: "")
+        case .prepareHome(let reason):
+            String(format: NSLocalizedString("Couldn’t prepare the main repository: %@", comment: ""), reason)
+        case .updateNode(let name):
+            String(format: NSLocalizedString("Update Cove on “%@” first", comment: ""), name)
         case .replaced: NSLocalizedString("The main session was replaced on another device", comment: "")
         case .replacedKept:
             NSLocalizedString(

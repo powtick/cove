@@ -306,6 +306,9 @@ struct RootView: View {
             TopicTreeView(
                 coordinator: coordinator, topicID: id, current: path.lastSession, routes: topicRoutes,
                 onDissolved: { path.removeAll { $0 == .topicTree(id) } })
+        case .topicRepositories(let id):
+            TopicRepositoriesView(model: TopicRepositories(coordinator: coordinator, topic: id))
+                .id(id)
         case .newTopic:
             newTopicPage
         case .replaceMain:
@@ -454,7 +457,9 @@ struct RootView: View {
             if route.coversTabs || !path.isEmpty { path.append(route) } else { managePath.append(route) }
             return
         }
-        if case .automation = route {
+        if case .topicRepositories = route {
+            splitDetailPath = [route]
+        } else if case .automation = route {
             // Its list stays under it.
             splitRoute = .module(.tasks)
             splitDetailPath = [route]

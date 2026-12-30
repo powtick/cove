@@ -5,7 +5,7 @@ import Foundation
 public enum SessionPurpose: Hashable, Sendable {
     case itself
     /// To be the main session of a new topic with this name; empty, it takes the first words of the message.
-    case topic(name: String)
+    case topic(name: String, repos: [TopicRepoInput]? = nil)
     /// To take the place of a topic's main session, the one last read.
     case replace(topic: String, main: String)
 
@@ -45,9 +45,32 @@ extension NewSessionModel {
 
     public var startsTopic: Bool { if case .topic = purpose { true } else { false } }
 
+    var replacingHome: TopicHome? {
+        guard case .replace(let id, _) = purpose else { return nil }
+        return domain?.topics[id]?.home
+    }
+
+    public var usesTopicHome: Bool {
+        switch purpose {
+        case .itself: false
+        case .topic: domain?.hasTopicHomes == true
+        case .replace: replacingHome != nil
+        }
+    }
+
+    var movesHome: Bool {
+        guard let home = replacingHome, let device = target?.deviceID else { return false }
+        return home.device != device
+    }
+
+    var homeAway: Bool {
+        guard movesHome, let home = replacingHome else { return false }
+        return domain?.devices[home.device]?.nodeOnline != true
+    }
+
     /// The name written for the topic.
     public var topicName: String {
-        get { if case .topic(let name) = purpose { name } else { "" } }
+        get { if case .topic(let name, _) = purpose { name } else { "" } }
         set { if startsTopic { purpose = .topic(name: newValue) } }
     }
 
@@ -63,11 +86,14 @@ extension NewSessionModel {
     var settledPurpose: SessionPurpose {
         guard startsTopic else { return purpose }
         let name = settledTopicName ?? NSLocalizedString("Untitled", comment: "An automation")
-        return .topic(name: String(name.prefix(Self.longestTopicName)))
+        let repos = usesTopicHome ? (domainID.flatMap { repoDrafts[$0] } ?? []).map(\.input) : nil
+        return .topic(name: String(name.prefix(Self.longestTopicName)), repos: repos)
     }
 
     /// Whether there is something to come back to: a message written, or on its way.
-    public var isUnderWay: Bool { domain != nil && (isCreating || hasDraft) }
+    public var isUnderWay: Bool {
+        domain != nil && (isCreating || hasDraft || repoDrafts.values.contains { !$0.isEmpty })
+    }
 
     /// The domains the topic can be in; none on any other page.
     public var topicDomains: [DomainModel] {

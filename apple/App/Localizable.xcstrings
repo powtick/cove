@@ -1781,6 +1781,106 @@
         }
       }
     },
+    "Repositories": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仓库"
+          }
+        }
+      }
+    },
+    "Add Repository": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加仓库"
+          }
+        }
+      }
+    },
+    "Main Repository": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主仓库"
+          }
+        }
+      }
+    },
+    "What it is for": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "做什么"
+          }
+        }
+      }
+    },
+    "Removed": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已移除"
+          }
+        }
+      }
+    },
+    "Not created yet": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尚未创建"
+          }
+        }
+      }
+    },
+    "Copying the main repository": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在复制主仓库"
+          }
+        }
+      }
+    },
+    "Couldn’t prepare the main repository: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主仓库没有准备好：%@"
+          }
+        }
+      }
+    },
+    "The device with the main repository is out of reach": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主仓库所在的设备无法连接"
+          }
+        }
+      }
+    },
+    "Update Cove on “%@” first": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "先更新「%@」上的 Cove"
+          }
+        }
+      }
+    },
     "Ended": {
       "localizations": {
         "zh-Hans": {

@@ -112,6 +112,8 @@ public struct FreshWorktree: Hashable, Sendable {
 public enum NewSessionPlace: Hashable, Sendable {
     /// The device has no projects yet.
     case nowhere
+    /// The hub chooses the topic directory when starting the main session.
+    case topicHome
     case checkout(projectID: String, worktreeID: String)
     /// A plain directory project (or a repository the hub lists no checkout for).
     case directory(projectID: String)
@@ -119,7 +121,7 @@ public enum NewSessionPlace: Hashable, Sendable {
 
     public var projectID: String? {
         switch self {
-        case .nowhere: nil
+        case .nowhere, .topicHome: nil
         case .checkout(let projectID, _), .directory(let projectID), .fresh(let projectID, _): projectID
         }
     }

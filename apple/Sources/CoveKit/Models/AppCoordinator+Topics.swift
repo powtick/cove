@@ -11,7 +11,7 @@ extension AppCoordinator {
         return try await client.call(method, params)
     }
 
-    private func failure(_ error: any Error) -> SessionFailure {
+    func topicError(_ error: any Error) -> SessionFailure {
         guard SessionFailure.rpcError(error)?.matches(.conflict) == true else {
             return SessionFailure(action: .changeTopic, error: error, machine: "")
         }
@@ -20,13 +20,17 @@ extension AppCoordinator {
     }
 
     /// Makes a topic of a session that is there, with all it sent out.
-    func makeTopic(of session: ScopedSessionID, name: String) async -> SessionFailure? {
+    func makeTopic(of session: ScopedSessionID, name: String, repos: [TopicRepoInput]?) async -> SessionFailure? {
         do {
             let result = try await topicCall(
-                CoveOps.topicCreate, .init(session: session.sessionID, name: name), in: session.domainID)
+                CoveOps.topicCreate, .init(session: session.sessionID, name: name, repos: repos), in: session.domainID)
             appStore.domain(id: session.domainID)?.accept(result.topic)
             return nil
-        } catch { return failure(error) }
+        } catch {
+            let domain = appStore.domain(id: session.domainID)
+            let device = domain?.sessions[session.sessionID]?.device ?? ""
+            return SessionFailure.home(error, domain: domain, device: device) ?? topicError(error)
+        }
     }
 
     /// An empty name, or the one it has, changes nothing.
@@ -39,7 +43,7 @@ extension AppCoordinator {
                 CoveOps.topicRename, .init(topic: topic.id.topicID, name: next, version: topic.version),
                 in: topic.id.domainID)
             appStore.domain(id: topic.id.domainID)?.accept(result.topic)
-        } catch { topicFailure = failure(error) }
+        } catch { topicFailure = topicError(error) }
     }
 
     /// Takes the topic away; `closing` has the hub close its open sessions too. Whether it is gone.
@@ -52,7 +56,7 @@ extension AppCoordinator {
             appStore.domain(id: topic.id.domainID)?.drop(topic: topic.id.topicID)
             return true
         } catch {
-            topicFailure = failure(error)
+            topicFailure = topicError(error)
             return false
         }
     }
@@ -75,10 +79,14 @@ extension AppCoordinator {
     }
 
     /// The page a topic is started on: at the place looked at last, in a domain that has topics.
+    var newTopicDomain: DomainModel? {
+        let domains = appStore.domains.filter { $0.hasModule(.topics) }
+        return domains.first(where: { $0.id == appStore.newSessionDomainID }) ?? domains.first
+    }
+
     public func newTopic() -> NewSessionModel {
         let model = NewSessionModel(store: appStore, coordinator: self, pickNameIndex: { Int.random(in: $0) })
-        let domains = appStore.domains.filter { $0.hasModule(.topics) }
-        if let start = domains.first(where: { $0.id == appStore.newSessionDomainID }) ?? domains.first {
+        if let start = newTopicDomain {
             model.begin(.topic(name: ""), in: start.id, at: appStore.lastViewed(in: start.id).map { .place($0) })
         }
         return model
@@ -114,8 +122,28 @@ public final class TopicFormModel: Identifiable {
     @ObservationIgnored private let places: [ScopedSessionID: Int]
     @ObservationIgnored private let coordinator: AppCoordinator
 
-    public init(coordinator: AppCoordinator, from: ScopedSessionID? = nil, left: String = "") {
+    public let repositories: TopicRepositories
+    @ObservationIgnored private var startDomain: String?
+
+    /// An existing main session fixes the domain. For a new one, let people choose it before importing.
+    public var repositoryDomains: [DomainModel] {
+        guard picked == nil else { return [] }
+        return coordinator.appStore.domains.filter { $0.hasModule(.topics) && $0.hasTopicHomes }
+    }
+
+    public func chooseRepositoryDomain(_ id: String) {
+        guard repositoryDomains.contains(where: { $0.id == id }) else { return }
+        startDomain = id
+        repositories.domainID = id
+    }
+
+    public init(
+        coordinator: AppCoordinator, from: ScopedSessionID? = nil, left: String = "", draft: NewSessionModel? = nil
+    ) {
         self.coordinator = coordinator
+        startDomain = draft?.domainID ?? coordinator.newTopicDomain?.id
+        repositories = TopicRepositories(
+            coordinator: coordinator, domainID: startDomain, drafts: draft?.repoDrafts ?? [:])
         self.left = left
         filled = left
         name = left
@@ -130,6 +158,7 @@ public final class TopicFormModel: Identifiable {
     /// The session that is to lead it. Its title goes in as the name, in place of another's but not of one written.
     public func pick(_ session: ScopedSessionID) {
         picked = session
+        repositories.domainID = session.domainID
         failure = nil
         guard writtenName.isEmpty else { return }
         filled = defaultName
@@ -140,10 +169,19 @@ public final class TopicFormModel: Identifiable {
     public func pickNew() {
         guard picked != nil else { return }
         picked = nil
+        repositories.domainID = startDomain
         failure = nil
         guard writtenName.isEmpty else { return }
         filled = left
         name = left
+    }
+
+    /// Apply the form only on Next. Cancelling it leaves the page's own draft alone.
+    public func start(_ page: NewSessionModel) {
+        guard !page.isCreating else { return }
+        if let id = repositories.domainID { page.chooseDomain(id) }
+        page.repoDrafts = repositories.drafts
+        page.topicName = givenName
     }
 
     /// The name in the field.
@@ -182,7 +220,9 @@ public final class TopicFormModel: Identifiable {
         failure = nil
         defer { saving = false }
         let given = givenName.prefix(NewSessionModel.longestTopicName)
-        failure = await coordinator.makeTopic(of: picked, name: given.isEmpty ? defaultName : String(given))
+        failure = await coordinator.makeTopic(
+            of: picked, name: given.isEmpty ? defaultName : String(given),
+            repos: repositories.available ? repositories.rows.map(\.input) : nil)
         return failure == nil ? picked : nil
     }
 }

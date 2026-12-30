@@ -56,7 +56,15 @@ extension DomainModel {
 }
 
 extension SessionDetailModel {
+    var fileTopic: SessionTopic? { topicFiles.flatMap { domainModel.topics[$0.topicID] } }
+
+    var fileDeviceID: String { fileTopic?.home?.device ?? domainModel.sessions[sessionID]?.device ?? header.deviceID }
+
     public var filesOnline: Bool {
+        if topicFiles != nil {
+            guard let home = fileTopic?.home, home.ready, home.files == sessionID else { return false }
+            return domainModel.isReachable && domainModel.devices[home.device]?.nodeOnline == true
+        }
         let session = domainModel.sessions[sessionID]
         let device = domainModel.devices[session?.device ?? header.deviceID]
         return domainModel.isReachable && (device?.nodeOnline ?? header.deviceOnline)
@@ -84,7 +92,7 @@ extension SessionDetailModel {
 
     func loadFileHome() async {
         if fileHome == nil, filesOnline {
-            let home = try? await client.call(CoveOps.fsBrowse, .init(device: header.deviceID, limit: 1))
+            let home = try? await client.call(CoveOps.fsBrowse, .init(device: fileDeviceID, limit: 1))
             fileHome = home?.path
         }
     }
@@ -143,7 +151,17 @@ public final class SessionDirectory: Hashable {
     private var platform: Device.Platform { session.devicePlatform }
 
     public var hasNext: Bool { next != nil }
-    public var title: String { SessionPath.name(path, platform: platform) }
+    public var title: String {
+        if path == session.fileRoot {
+            if let topic = session.fileTopic { return topic.name }
+            if let id = session.domainModel.sessions[session.sessionID]?.homeTopic,
+                let topic = session.domainModel.topics[id]
+            {
+                return topic.name
+            }
+        }
+        return SessionPath.name(path, platform: platform)
+    }
     /// `fs/git_status` only knows the session's repository, so a folder outside the session folder has no filter. Nor has
     /// one that couldn't be read, unless the filter is on: it can always be turned off.
     public var showsFilter: Bool {

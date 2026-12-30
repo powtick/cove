@@ -24,6 +24,9 @@ public struct NavRepo: Identifiable, Hashable, Sendable {
     public let branches: [NavBranch]
     public let pinned: Bool
 
+    /// A home can still arrive through the sessions, even when absent from the project list.
+    fileprivate var isTopicHome: Bool { branches.first?.sessions.first?.isTopicHome == true }
+
     /// Every session inside, in order.
     public var sessions: [SessionListEntry] { branches.flatMap(\.sessions) }
 
@@ -113,15 +116,18 @@ public struct SessionNavigation: Sendable {
         let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
         let searching = !needle.isEmpty
         let pinnedIDs = Set(layout.pins)
-        let devices = wholeDevices(sources, tree: tree, layout: layout)
+        let all = wholeDevices(sources, tree: tree, layout: layout)
         let whole = Dictionary(
-            devices.flatMap(\.repos).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        let picked = searching ? nil : only.flatMap { whole[$0] }
+            all.flatMap(\.repos).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let projects = whole.filter { !$0.value.isTopicHome }
+        let devices = all.map { device in device.with(device.repos.filter { !$0.isTopicHome }) }
+        let picked = searching ? nil : only.flatMap { projects[$0] }
         // In the hubs' order, whatever this client's: what a session sent out is listed in it.
         let hubOrder = tree.repositories.compactMap { whole[$0.id] }
-        let apart = searching ? nil : Apart(hubOrder, topics: sources.flatMap(\.topics), picked: picked)
+        let separate = searching ? hubOrder.compactMap { $0.isTopicHome ? $0.matching(needle) : nil } : hubOrder
+        let apart = Apart(separate, topics: sources.flatMap(\.topics), picked: picked)
         func listed(_ repo: NavRepo) -> NavRepo? {
-            guard let apart else { return repo.matching(needle) }
+            if searching { return repo.matching(needle) }
             return repo.with(
                 repo.branches.compactMap { branch in
                     let sessions = branch.sessions.filter { !apart.ids.contains($0.scopedID) }
@@ -141,9 +147,9 @@ public struct SessionNavigation: Sendable {
                     == true
         }
         return SessionNavigation(
-            pinned: layout.pins.compactMap { whole[$0] }.compactMap(listed), devices: shown, archived: archived,
+            pinned: layout.pins.compactMap { projects[$0] }.compactMap(listed), devices: shown, archived: archived,
             order: every.map { deviceOrder($0, layout: layout) } ?? devices.map(\.id),
-            sent: apart?.sent ?? [:], topics: apart?.topics ?? [],
+            sent: apart.sent, topics: apart.topics,
             only: picked.flatMap { repo in
                 listed(repo).flatMap { listed in
                     devices.first { $0.order.contains(repo.id) }.map { (listed, $0) }
@@ -194,7 +200,8 @@ public struct SessionNavigation: Sendable {
                 let ordered = layout.ordered(.repos(key), repos, id: \.id)
                 return NavDevice(
                     id: key, domainID: source.id, domainName: source.name, deviceID: device.id, name: device.name,
-                    hardware: device.hardware, online: device.online, repos: ordered, order: ordered.map(\.id))
+                    hardware: device.hardware, online: device.online, repos: ordered,
+                    order: ordered.filter { !$0.isTopicHome }.map(\.id))
             }
             return layout.ordered(.devices(of: source.id), devices, id: \.id)
         }
