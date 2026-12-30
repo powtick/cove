@@ -3,12 +3,12 @@
 import { TimestampSchema } from "@agent-bridge/protocol";
 import * as z from "zod";
 
-import { TOPIC_NAME_MAX_CHARS } from "../../shared/constants.js";
+import { TOPIC_NAME_MAX_CHARS, TOPIC_REPO_NOTE_MAX_CHARS } from "../../shared/constants.js";
 import { Id, Version } from "./common.js";
 
 export const TopicNameSchema = z.string().trim().min(1).max(TOPIC_NAME_MAX_CHARS).describe("What the user calls it. Two topics may share a name.");
 
-export const TopicRepoInputSchema = z.object({ device: Id, workspace: Id, note: z.string().trim().max(1024).optional() });
+export const TopicRepoInputSchema = z.object({ device: Id, workspace: Id, note: z.string().trim().max(TOPIC_REPO_NOTE_MAX_CHARS).optional() });
 export type TopicRepoInput = z.infer<typeof TopicRepoInputSchema>;
 
 export const TopicRepoSchema = TopicRepoInputSchema.extend({

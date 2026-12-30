@@ -1,6 +1,7 @@
 // Topics (docs/architecture/topics.md §4). Agents can read topics and edit their repository lists.
 import * as z from "zod";
 
+import { TOPIC_REPOS_MAX } from "../shared/constants.js";
 import { defineOp } from "./define.js";
 import { SESSION_OPS } from "./session.js";
 import { Empty, Id, pageParams, SessionTopicSchema, TopicMemberSchema, TopicNameSchema, TopicRepoInputSchema, Version, watchedPage } from "./types/index.js";
@@ -9,7 +10,7 @@ const read = { module: "topics", callers: ["client", "cli"], milestone: "M8", au
 const write = { module: "topics", callers: ["client"], milestone: "M8", audit: true } as const;
 
 const create = SESSION_OPS["session/create"];
-const repos = z.array(TopicRepoInputSchema).max(200);
+const repos = z.array(TopicRepoInputSchema).max(TOPIC_REPOS_MAX);
 const launch = create.params.omit({ report: true, report_wait: true }).partial({ place: true });
 const TopicResult = z.object({ topic: SessionTopicSchema });
 const StartedResult = create.result.extend({ topic: SessionTopicSchema });
