@@ -94,7 +94,7 @@ function placeAt(dir: Directory, where: { readonly worktree?: string | undefined
 }
 
 /** The device the CLI names (`--on`), or the caller's own. */
-async function cliDevice(db: SqlRunner, principal: Principal, target: string | undefined): Promise<string | undefined> {
+export async function cliDevice(db: SqlRunner, principal: Principal, target: string | undefined): Promise<string | undefined> {
   return target === undefined ? deviceOf(principal) : nodeDeviceByRef(db, target);
 }
 

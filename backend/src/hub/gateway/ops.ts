@@ -80,7 +80,7 @@ import type { InFlightLaunches } from "../sessions/launches.js";
 import { authoredInput } from "../sessions/letter.js";
 import { sessionResume, sessionResumePreview } from "../sessions/resume.js";
 import type { SwitchCoordinator } from "../sessions/switch-coordinator.js";
-import { topicCreate, topicDissolve, topicGet, topicList, topicRename, topicReplace, topicStart } from "../topics/ops.js";
+import { topicCreate, topicDissolve, topicGet, topicList, topicRename, topicReplace, topicRepos, topicStart } from "../topics/ops.js";
 import type { PeerEvents } from "../watch/peer-events.js";
 import type { HubSelf } from "./self.js";
 
@@ -308,6 +308,7 @@ export const OP_HANDLERS: ReadonlyMap<OpName, OpRun> = new Map([
   entry("topic/start", OPS["topic/start"].params, (c, p) => topicStart(sessionDeps(c), sessionCaller(c), p, c.request)),
   entry("topic/create", OPS["topic/create"].params, (c, p) => topicCreate(c.deps, p)),
   entry("topic/replace", OPS["topic/replace"].params, (c, p) => topicReplace(sessionDeps(c), sessionCaller(c), p, c.request)),
+  entry("topic/repos", OPS["topic/repos"].params, (c, p) => topicRepos(c.deps, p)),
   entry("topic/rename", OPS["topic/rename"].params, (c, p) => topicRename(c.deps, p)),
   entry("topic/dissolve", OPS["topic/dissolve"].params, (c, p) => topicDissolve(c.deps, p)),
   entry("backup/run", OPS["backup/run"].params, (c) => backupRun(c.deps)),

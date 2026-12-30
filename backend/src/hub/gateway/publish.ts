@@ -172,10 +172,12 @@ export class Publisher {
   }
 
   /** What a node reported about its workspaces. */
-  async worktrees(_device: string, upserts: readonly CoveWorkspace[], removes: readonly string[]): Promise<void> {
+  async worktrees(device: string, upserts: readonly CoveWorkspace[], removes: readonly string[]): Promise<void> {
     if (upserts.length === 0 && removes.length === 0) return;
     const change: Change = { topic: "worktrees", ...(upserts.length > 0 ? { upserts: upserts.map(jsonObject) } : {}), ...(removes.length > 0 ? { removes: [...removes] } : {}) };
     this.#watchers.publish(change);
+    const { rows } = await this.#db.query("select id from session_topics where repos @> jsonb_build_array(jsonb_build_object('device',$1::text))", [device]);
+    if (rows.length) await this.topics(rows.map((row) => String(row.id)));
   }
 }
 

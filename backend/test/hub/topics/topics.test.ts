@@ -356,3 +356,18 @@ test("the user writes to a former main session as to any other: while it runs, n
   await until(() => closed(old.id));
   expectError(await rpc(owner)("session/prompt", input("too-late")), "archived");
 });
+
+test("project snapshots, optimistic list saves, authenticated defaults and removed projects", async () => {
+  const project = { device: ids.personalDevice, workspace: ids.workspace, note: "Backend" };
+  const { topic, session } = await call("topic/start", launch({ topic_name: "Many", repos: [project] }));
+  expect(topic.repos).toMatchObject([{ ...project, removed: false }]);
+  expect(topic.home).toMatchObject({ device: ids.personalDevice, ready: false });
+  expect(await asAgent(session.id, "topic/get", {})).toMatchObject({ ok: true, result: { topic: { id: topic.id } } });
+  const save = { topic: topic.id, version: 1, repos: [{ ...project, note: "Docs" }] };
+  expect((await call("topic/repos", save)).topic).toMatchObject({ version: 2, repos: [{ note: "Docs" }] });
+  expectError(await rpc(phone)(opMethod("topic/repos"), save), "conflict", { current: { version: 2 } });
+  await harness.db.query("delete from device_workspaces where id=$1", [ids.workspace]);
+  expect((await whole(topic.id)).topic.repos).toMatchObject([{ removed: true, note: "Docs", path: topic.repos?.[0]?.path }]);
+  expect((await call("topic/repos", { ...save, version: 2, repos: [] })).topic.repos).toEqual([]);
+  expectError(await rpc(phone)(opMethod("topic/repos"), { ...save, version: 3 }), "not_found");
+});

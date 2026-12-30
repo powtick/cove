@@ -5,6 +5,7 @@ import type { Ext, JsonValue } from "@agent-bridge/protocol";
 import type { CoveActor, Stamp } from "../ops/index.js";
 import type { Checkout } from "../ops/types/checkout.js";
 import { COVE_EXT } from "../ops/types/session.js";
+import { jsonObject } from "./handlers/context.js";
 import type { TopicIntent } from "./topics/started.js";
 
 /** The namespace ABP keys Cove's extension data under. */
@@ -92,7 +93,7 @@ function sessionFields(session: SessionStamp): Record<string, JsonValue> {
     fields.checkout = { workspace, path, ...(project_path !== undefined && { project_path }), ...(branch !== undefined && { branch }) };
   }
   if (session.purpose !== undefined) fields.purpose = session.purpose;
-  if (session.topic !== undefined) fields.topic = { ...session.topic };
+  if (session.topic !== undefined) fields.topic = jsonObject(session.topic);
   return fields;
 }
 

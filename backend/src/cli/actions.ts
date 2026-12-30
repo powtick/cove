@@ -30,6 +30,15 @@ export interface CliWaitPlan {
 }
 
 export type CliAction =
+  | {
+      readonly kind: "topic_repo";
+      readonly topic?: string | undefined;
+      readonly add: boolean;
+      readonly ref: string;
+      readonly device?: string | undefined;
+      readonly note?: string | undefined;
+      readonly meta: CliGlobalMeta;
+    }
   | { readonly kind: "events"; readonly sessions: readonly string[]; readonly meta: CliGlobalMeta }
   | { readonly kind: "skill" }
   | { readonly kind: "help" }

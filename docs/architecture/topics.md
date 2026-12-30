@@ -44,7 +44,7 @@ The columns are those of [api.md §3](api.md#3-operations), [§4.2](api.md#42-_c
 | Operation | Parameters → return | Errors | Who | Page | Screen |
 |---|---|---|---|---|---|
 | `topic/list` | `{ after?, limit? }` → `{ items: SessionTopic[], next?, cursor }`, the oldest first | — | C·CLI | Paginated | Topics (list); `cove topic ls` |
-| `topic/get` | `{ topic }` → `{ topic, sessions: TopicMember[] }`: the main one first, each followed by what it sent out, closed ones included. On the CLI `topic` can be a name; one that several have is `conflict` | — | C·CLI | — | `cove topic get` |
+| `topic/get` | `{ topic }` → `{ topic, sessions: TopicMember[] }`: the main one first, each followed by what it sent out, closed ones included. The CLI accepts a name and infers the current session’s topic when omitted. A name shared by several topics gives `conflict` | — | C·CLI | — | `cove topic get` |
 | `topic/start` | `session/create`'s with optional `place` and `{ topic_name, repos?: TopicRepoInput[] }` → its result and `{ topic }` | as `session/create`: `name_taken`, `agent_unavailable`, `service_not_for_agent`, `file_exists`, `branch_exists`, `branch_checked_out`, `not_found`, `not_a_repo`, `conflict`, `git_failed`, `worktree_created_session_failed`, `launch_failed`, `host_unreachable`, `topic_home_failed`, `capability_missing` | C | — | Topics (new topic, new session) |
 | `topic/create` | `{ session, name, repos?: TopicRepoInput[] }` → `{ topic }`. `conflict { current }` when the session is in a topic | — | C | — | Topics (new topic, a session that is there); session menu |
 | `topic/replace` | `session/create`'s with optional `place` and `{ topic, replaces }` → its result and `{ topic }`. `conflict { current }` when `replaces` is not the main session any more | as `topic/start`: `name_taken`, `agent_unavailable`, `service_not_for_agent`, `file_exists`, `branch_exists`, `branch_checked_out`, `not_found`, `not_a_repo`, `conflict`, `git_failed`, `worktree_created_session_failed`, `launch_failed`, `host_unreachable`, `topic_home_failed`, `capability_missing` | C | — | Topics (replace the main session) |
@@ -65,7 +65,7 @@ TopicMember  = { id, name?, title?, main: boolean, parent?, status: "working" | 
                // parent: who sent it out, absent at the outermost level (forks, former main sessions). device, repo: names
 ```
 
-A missing `place` on start or replacement selects the home. An explicit place keeps the session there and prepares the home separately. Read connectivity from `Device.node.online` by device id. Removed projects keep their last name, path and note. The list is a guide and does not limit where sessions can work.
+A missing `place` on start or replacement selects the home. An explicit place keeps the session there and prepares the home separately. Read connectivity from `Device.node.online` by device id. Removed projects keep their last name, path and note. A save resolves each device and workspace pair once, rejects duplicates and keeps missing entries only when already on the list. The list is a guide and does not limit where sessions can work.
 
 When ready, open the file panel with `home.files` as the `session` parameter to `fs/*` and `home.path` as the root. This opaque file target needs no running session. Both `CoveWorkspace.home_topic` and `CoveSession.home_topic` identify the topic by id. Use its current name and omit these workspaces from project pickers.
 

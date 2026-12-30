@@ -12,7 +12,7 @@ import { resolveProviderRef } from "../services/repo.js";
 import { sessionSummary } from "../sessions/model.js";
 import { isOpName } from "./calls.js";
 import { cliAnswer } from "./cli-answer.js";
-import { cliCreateParams, cliRepoBranchesParams, cliTaskParams, cliWorktreeCreateParams, cliWorktreeRemoveParams } from "./cli-places.js";
+import { cliCreateParams, cliDevice, cliRepoBranchesParams, cliTaskParams, cliWorktreeCreateParams, cliWorktreeRemoveParams } from "./cli-places.js";
 import { stringOf } from "./frames.js";
 import type { Principal } from "./policy/index.js";
 
@@ -24,6 +24,8 @@ export async function cliParams(deps: NodeDeps & { db: SqlRunner }, principal: P
   const { db } = deps;
   if (method === "session/create") return jsonParams(await cliCreateParams(deps, principal, params));
   if (!isJsonObject(params)) return ok(params);
+  const resolved = await projectParams(db, principal, method, params);
+  if (resolved) return resolved;
   if (method === "task/create" || method === "task/update") return jsonParams(await cliTaskParams(deps, principal, method, params));
   // Raw calls with an explicit workspace or worktree ID need no directory resolution.
   if ("cwd" in params) {
@@ -77,4 +79,17 @@ async function cliResumeParams(db: SqlRunner, session: string, params: JsonObjec
     ...(service !== undefined && { service: await resolveProviderRef(db, agent, service) }),
     ...(mapBypass && { config: { ...config, mode: cliLaunchMode(agent, mode) ?? mode } }),
   };
+}
+
+async function projectParams(db: SqlRunner, principal: Principal, method: string, params: JsonObject) {
+  if (method === "topic/get" && params.topic === undefined) {
+    if (principal.kind !== "agent") return refuse("invalid_params");
+    const id = (await db.query("select topic_id from sessions where id=$1", [principal.session])).rows[0]?.topic_id;
+    return typeof id === "string" ? ok({ topic: id }) : refuse("not_found");
+  }
+  if (method === "repo/add") {
+    const device = await cliDevice(db, principal, stringOf(params, "device"));
+    return device ? ok({ ...params, device }) : refuse("not_found");
+  }
+  return undefined;
 }

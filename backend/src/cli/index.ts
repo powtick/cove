@@ -196,6 +196,8 @@ async function runAction(action: Exclude<CliAction, { kind: "events" }>, context
   switch (action.kind) {
     case "call":
       return runCall(action.op, action.params, context);
+    case "topic_repo":
+      return editTopic(action, context);
     case "send":
       return runSend(action, context);
     case "create":
@@ -216,6 +218,24 @@ async function runAction(action: Exclude<CliAction, { kind: "events" }>, context
     case "error":
       return action.exitCode;
   }
+}
+
+async function editTopic(a: Extract<CliAction, { kind: "topic_repo" }>, context: RunContext): Promise<number> {
+  const read = await context.call.call("topic/get", a.topic ? { topic: a.topic } : {});
+  if (!read.ok) return context.fail(read.error);
+  const got = OPS["topic/get"].result.safeParse(read.result);
+  if (!got.success) return context.fail(internal("Malformed topic"));
+  const { id, version, repos = [] } = got.data.topic;
+  const entries = repos.map(({ device, workspace, note = "" }) => ({ device, workspace, note }));
+  if (a.add) {
+    const failed = await importProject(a, context, entries);
+    if (failed !== undefined) return failed;
+  } else {
+    const matches = repos.filter((r) => [r.workspace, r.path, r.name].includes(a.ref));
+    if (!matches[0] || matches.length !== 1) return context.fail({ name: matches.length ? "conflict" : "not_found", retryable: false, message: "Specify one repository by workspace ID." });
+    entries.splice(repos.indexOf(matches[0]), 1);
+  }
+  return runCall("topic/repos", { topic: id, version, repos: entries }, context);
 }
 
 async function runCall(op: string, params: JsonValue, context: RunContext): Promise<number> {
@@ -327,3 +347,15 @@ export { CLI_OPS, CLI_SUBCOMMANDS, getCliAbpParamsSchema, getCliOpSpec, isCliCal
 export { type CliClientOptions, type CliClientResult, CliSocketClient } from "./client.js";
 export { type CliError, cliExitCodeOf, formatCliError, formatCliSuccess, type OutputMode, shouldUseJson } from "./output.js";
 export { type CliAction, type CliGlobalMeta, type ParseCliOptions, parseCliArgs } from "./parse.js";
+
+async function importProject(a: Extract<CliAction, { kind: "topic_repo" }>, context: RunContext, entries: { device: string; workspace: string; note: string }[]) {
+  const added = await context.call.call("repo/add", { path: a.ref, ...(a.device && { device: a.device }) });
+  if (!added.ok) return context.fail(added.error);
+  const parsed = OPS["repo/add"].result.safeParse(added.result);
+  if (!parsed.success) return context.fail(internal("Malformed workspace"));
+  const { id: workspace, device } = parsed.data.workspace;
+  const existing = entries.find((e) => e.workspace === workspace && e.device === device);
+  if (!existing) entries.push({ device, workspace, note: a.note ?? "" });
+  else if (a.note !== undefined) existing.note = a.note;
+  return undefined;
+}

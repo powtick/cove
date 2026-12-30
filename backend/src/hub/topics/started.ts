@@ -3,7 +3,7 @@
 // the launch's stamp, so a reply that never comes loses nothing.
 import * as z from "zod";
 
-import type { OpResult } from "../../ops/index.js";
+import { type OpResult, TopicRepoSchema } from "../../ops/index.js";
 import { Id } from "../../ops/types/common.js";
 import type { SqlRunner } from "../../platform/db.js";
 import { insertJob } from "../db/repos/jobs.js";
@@ -11,10 +11,11 @@ import { getTopic, insertTopic, lockTopic, setMainSession, setSuccessor } from "
 import { type Effects, jsonObject } from "../handlers/context.js";
 import { JOB_KINDS } from "../jobs/kinds.js";
 import { type Outcome, ok, refuse } from "../outcome.js";
+import { saveRepos } from "./repos.js";
 import { topicViews } from "./view.js";
 
 export const TopicIntentSchema = z.union([
-  z.object({ start: Id, name: z.string().min(1) }).describe("`topic/start`: the topic's own id and name."),
+  z.object({ start: Id, repos: TopicRepoSchema.array().optional(), name: z.string().min(1) }).describe("`topic/start`: the topic's own id and name."),
   z.object({ replace: Id, replaces: Id }).describe("`topic/replace`: the topic and the main session it had."),
 ]);
 export type TopicIntent = z.infer<typeof TopicIntentSchema>;
@@ -42,6 +43,7 @@ export async function closeLater(tx: SqlRunner, deps: Ports, session: string, no
 export async function enterTopic(tx: SqlRunner, intent: TopicIntent, session: string, now: Date): Promise<string | undefined> {
   if ("start" in intent) {
     await insertTopic(tx, { id: intent.start, name: intent.name, main_session: session }, now);
+    if (intent.repos?.length) await saveRepos(tx, intent.start, intent.repos);
     return intent.start;
   }
   const topic = await lockTopic(tx, intent.replace);

@@ -8,11 +8,12 @@ import { type CallRequest, commitTx, type Handled, type HandlerDeps, jsonObject 
 import { type Outcome, ok, Refused, refusal, refuse } from "../outcome.js";
 import { sessionCreate } from "../sessions/create.js";
 import type { SessionCaller, SessionDeps } from "../sessions/deps.js";
+import { resolveRepos, saveRepos } from "./repos.js";
 import { closeLater, type TopicIntent, topicEffects, topicOutcome } from "./started.js";
 import { topicMembers, topicViews } from "./view.js";
 
 type Reply<Op extends OpName> = Promise<Outcome<Handled<OpResult<Op>>>>;
-type Read = Pick<HandlerDeps, "db">;
+type Read = { db: import("../../platform/db.js").SqlRunner };
 
 async function viewOf(deps: Read, row: TopicRow | undefined): Promise<SessionTopic | undefined> {
   return row && (await topicViews(deps.db, [row]))[0];
@@ -56,10 +57,10 @@ async function opened(deps: SessionDeps, caller: SessionCaller, params: Create, 
 }
 
 export function topicStart(deps: SessionDeps, caller: SessionCaller, p: z.output<(typeof OPS)["topic/start"]["params"]>, request?: CallRequest): Reply<"topic/start"> {
-  const { topic_name: name, place, ...rest } = p;
+  const { topic_name: name, place, repos, ...rest } = p;
   if (!place) return Promise.resolve(refuse("capability_missing"));
   const create = { ...rest, place };
-  return opened(deps, caller, create, { start: deps.newId(), name }, request);
+  return refusal(async () => opened(deps, caller, create, { start: deps.newId(), name, repos: await resolveRepos(deps.db, repos) }, request));
 }
 
 export async function topicReplace(deps: SessionDeps, caller: SessionCaller, p: z.output<(typeof OPS)["topic/replace"]["params"]>, request?: CallRequest): Reply<"topic/replace"> {
@@ -75,10 +76,12 @@ export function topicCreate(deps: HandlerDeps, p: z.output<(typeof OPS)["topic/c
   return refusal(async () => {
     const id = deps.newId();
     const now = deps.clock.now();
+    const repos = await resolveRepos(deps.db, p.repos);
     const joined = await commitTx(deps)(async (tx) => {
       const made = await insertTopic(tx, { id, name: p.name, main_session: p.session }, now);
       const sessions = made ? await gatherTopic(tx, id, p.session, now) : undefined;
       if (!sessions) throw new Refused("conflict");
+      if (repos.length) await saveRepos(tx, id, repos);
       return sessions;
     }).catch(async (error: unknown) => {
       if (!(error instanceof Refused)) throw error;
@@ -90,6 +93,22 @@ export function topicCreate(deps: HandlerDeps, p: z.output<(typeof OPS)["topic/c
     });
     const topic = await viewOf(deps, await getTopic(deps.db, id));
     return topic ? ok({ result: { topic }, effects: { topics: [id], sessions: joined } }) : refuse("not_found");
+  });
+}
+
+export function topicRepos(deps: HandlerDeps, p: OpParams<"topic/repos">): Reply<"topic/repos"> {
+  return refusal(async () => {
+    const topic = await commitTx(deps)(async (tx) => {
+      const row = await lockTopic(tx, p.topic);
+      if (!row) throw new Refused("not_found");
+      const current = await viewOf({ db: tx }, row);
+      if (!current) throw new Refused("not_found");
+      if (row.version !== p.version) throw new Refused("conflict", { current: jsonObject(current) });
+      const repos = await resolveRepos(tx, p.repos, current.repos);
+      await saveRepos(tx, p.topic, repos, deps.clock.now());
+      return viewOf({ db: tx }, await getTopic(tx, p.topic));
+    });
+    return topic ? ok({ result: { topic }, effects: { topics: [p.topic] } }) : refuse("not_found");
   });
 }
 

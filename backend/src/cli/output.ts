@@ -131,7 +131,11 @@ function formatTopic(result: Record<string, JsonValue>): string {
       ...place,
     ];
   });
-  return `${stringifyCell(topic.name)}\n${renderTable(["SESSION", "TITLE", "ROLE", "STATUS", "AGENT", "DEVICE", "REPO", "BRANCH"], rows)}`;
+  const dirs: string[] = [];
+  if (isRecord(topic.home)) dirs.push(`Home: ${topic.home.device_name}  ${topic.home.path ?? "(pending)"}`);
+  if (Array.isArray(topic.repos))
+    for (const r of topic.repos.filter(isRecord)) dirs.push(`${r.workspace}  ${r.name}  ${r.device_name}  ${r.path}  ${r.note ?? ""}${r.removed ? " (removed)" : ""}`.trimEnd());
+  return `${[stringifyCell(topic.name), ...dirs].join("\n")}\n${renderTable(["SESSION", "TITLE", "ROLE", "STATUS", "AGENT", "DEVICE", "REPO", "BRANCH"], rows)}`;
 }
 
 function formatOpTable(op: string, result: Record<string, JsonValue>): string | undefined {
