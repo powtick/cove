@@ -6,6 +6,7 @@ import type { CoveActor, Stamp } from "../ops/index.js";
 import type { Checkout } from "../ops/types/checkout.js";
 import { COVE_EXT } from "../ops/types/session.js";
 import { jsonObject } from "./handlers/context.js";
+import type { CreateStamp } from "./sessions/started.js";
 import type { TopicIntent } from "./topics/started.js";
 
 /** The namespace ABP keys Cove's extension data under. */
@@ -42,6 +43,7 @@ export interface SessionStamp {
   readonly checkout?: Checkout | undefined;
   readonly purpose?: "agent_setup";
   /** What a topic becomes with it (topics/started.ts). */
+  readonly delegation?: CreateStamp["delegation"];
   readonly topic?: TopicIntent | undefined;
 }
 
@@ -93,6 +95,7 @@ function sessionFields(session: SessionStamp): Record<string, JsonValue> {
     fields.checkout = { workspace, path, ...(project_path !== undefined && { project_path }), ...(branch !== undefined && { branch }) };
   }
   if (session.purpose !== undefined) fields.purpose = session.purpose;
+  if (session.delegation) fields.delegation = jsonObject(session.delegation);
   if (session.topic !== undefined) fields.topic = jsonObject(session.topic);
   return fields;
 }

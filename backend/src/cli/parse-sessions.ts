@@ -1,5 +1,6 @@
 // Session subcommands.
 
+import { isJsonObject } from "@agent-bridge/protocol";
 import { prettifyError } from "zod";
 
 import { CliAnswerParamsSchema, parseCardRef } from "../ops/cli-answer.js";
@@ -43,13 +44,19 @@ export function buildLaunchConfig(values: Readonly<Record<string, string>>): Rec
   return Object.keys(cfg).length > 0 ? cfg : undefined;
 }
 
+function invalidReport(report: string | undefined) {
+  return report !== undefined && report !== "on" && report !== "off";
+}
+
 export function parseCreate(args: readonly string[], meta: CliGlobalMeta, opts: ParseCliOptions): CliAction {
   const f = parseFlags(args, {
-    valueFlags: ["--on", "--agent", "--name", "--title", "--cwd", "--worktree", ...BRANCH_FLAGS, "--mode", "--effort", "--model", "--service", "--request-id"],
+    valueFlags: ["--report", "--on", "--agent", "--name", "--title", "--cwd", "--worktree", ...BRANCH_FLAGS, "--mode", "--effort", "--model", "--service", "--request-id"],
     boolFlags: ["--new-worktree", "--terminal", "--wait"],
     textPositionals: true,
   });
   if (!f.ok) return errorAction(f.message);
+  const report = f.values["--report"];
+  if (invalidReport(report)) return errorAction("--report requires on or off");
   const device = f.values["--on"];
   const rawAgent = f.values["--agent"];
   const place = buildCreatePlace(f.values, f.bools.has("--new-worktree"), opts.resolveCwd);
@@ -61,6 +68,8 @@ export function parseCreate(args: readonly string[], meta: CliGlobalMeta, opts: 
   const requestId = f.values["--request-id"] ?? opts.generateRequestId();
   const params: Record<string, unknown> = {
     request_id: requestId,
+    ...(report !== undefined && { report: report === "on" }),
+    ...(wait && { report_wait: true }),
     ...(f.values["--name"] === undefined ? {} : { name: f.values["--name"] }),
     ...(f.values["--title"] === undefined ? {} : { title: f.values["--title"] }),
     ...(device === undefined ? {} : { device }),
@@ -99,12 +108,22 @@ export function parseResume(args: readonly string[], meta: CliGlobalMeta, opts: 
 }
 
 export function parseSend(args: readonly string[], meta: CliGlobalMeta, opts: ParseCliOptions): CliAction {
-  const f = parseFlags(args, { valueFlags: ["--cancel", "--file", "--request-id"], boolFlags: ["--now", "--wait"], textPositionals: true });
+  const f = parseFlags(args, { valueFlags: ["--report", "--cancel", "--file", "--request-id"], boolFlags: ["--now", "--wait"], textPositionals: true });
   if (!f.ok) return errorAction(f.message);
   const [session, ...textParts] = f.positionals;
+  const report = f.values["--report"];
+  if (invalidReport(report)) return errorAction("--report requires on or off");
   const cancel = f.values["--cancel"];
   if (cancel !== undefined) {
-    if (f.values["--file"] !== undefined || session !== undefined || textParts.length > 0 || f.bools.has("--now") || f.bools.has("--wait") || f.values["--request-id"] !== undefined) {
+    if (
+      report !== undefined ||
+      f.values["--file"] !== undefined ||
+      session !== undefined ||
+      textParts.length > 0 ||
+      f.bools.has("--now") ||
+      f.bools.has("--wait") ||
+      f.values["--request-id"] !== undefined
+    ) {
       return errorAction("usage: cove send --cancel <incoming-id>");
     }
     const target = sessionOfLetter(cancel);
@@ -121,10 +140,12 @@ export function parseSend(args: readonly string[], meta: CliGlobalMeta, opts: Pa
   if (call.kind !== "call") return call;
   const now = f.bools.has("--now");
   const wait = f.bools.has("--wait");
-  if (!now && !wait && !files) return call;
+  if (!isJsonObject(call.params)) return errorAction("invalid prompt");
+  const params = { ...call.params, ...(report !== undefined && { report: report === "on" }), ...(wait && { report_wait: true }) };
+  if (!now && !wait && !files) return { ...call, params };
   return {
     kind: "send",
-    call: { op: call.op, params: call.params },
+    call: { op: call.op, params },
     session,
     now,
     ...(files && { files }),

@@ -76,6 +76,7 @@ import {
 import type { Schedules } from "../schedules/service.js";
 import { modelCreate, modelList, modelMenu, modelRemove, modelUpdate, providerCreate, providerList, providerRemove, providerUpdate } from "../services/ops.js";
 import { sessionCreate } from "../sessions/create.js";
+import { reportWait } from "../sessions/delegations.js";
 import type { HubAbp, SessionDeps } from "../sessions/deps.js";
 import type { InFlightLaunches } from "../sessions/launches.js";
 import { authoredInput } from "../sessions/letter.js";
@@ -252,6 +253,7 @@ export const OP_HANDLERS: ReadonlyMap<OpName, OpRun> = new Map([
   entry("session/keys", OPS["session/keys"].params, (c, p) => onSessionDevice(c, (device) => (c.session?.archived ? Promise.resolve(refuse("archived")) : peerKeys(c.deps, device, p, c.request)))),
   entry("session/task_output", OPS["session/task_output"].params, (c, p) => onSessionDevice(c, () => taskOutput(c.deps.db, p))),
   entry("session/monitor_events", OPS["session/monitor_events"].params, (c, p) => onSessionDevice(c, () => monitorEvents(c.deps.db, p))),
+  entry("session/report_wait", OPS["session/report_wait"].params, (c, p) => reportWait(c.deps, c.actor, p)),
   entry("session/read", OPS["session/read"].params, (c, p) =>
     onSessionDevice(c, (device) => (p.input_id ? readLetter(c.deps.db, p.session, p.input_id, c.session?.archived === true) : sessionRead(c.deps, device, p))),
   ),

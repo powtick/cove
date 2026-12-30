@@ -66,14 +66,17 @@ function internal(message: string): { readonly name: "internal"; readonly retrya
 }
 
 /** Read only the turn that just settled. A tool-only turn has no reply to print. */
-async function lastTurnReply(call: CliCaller, session: string): Promise<string | undefined> {
+async function lastTurnReply(call: CliCaller, session: string, receipts: Map<string, string>) {
   const reply = await call.call("session/read", { session, turns: 1 });
-  return reply.ok ? replyOfNewestTurn(reply.result) : undefined;
+  if (!reply.ok) return;
+  const turn = OPS["session/read"].result.safeParse(reply.result).data?.turns.at(-1);
+  if (turn && call.reports) receipts.set(session, turn.id);
+  return replyOfNewestTurn(reply.result);
 }
 
-async function withReply(call: CliCaller, item: CliWaitItem): Promise<CliWaitItem> {
+async function withReply(call: CliCaller, item: CliWaitItem, receipts: Map<string, string>): Promise<CliWaitItem> {
   if (!item.settled) return item;
-  const reply = await lastTurnReply(call, item.session);
+  const reply = await lastTurnReply(call, item.session, receipts);
   const snapshot = item.pending_interactions > 0 ? await call.call("session/get", { session: item.session }) : undefined;
   return { ...item, ...(reply !== undefined && { reply }), ...(snapshot?.ok && { interactions: pendingCards(snapshot.result) }) };
 }
@@ -157,6 +160,7 @@ export async function runThinCli(argv: readonly string[], env: ThinCliEnv, deps:
   });
   const mode: OutputMode = { json: action.meta.json, isTTY: env.isTTY };
   const call: CliCaller = {
+    reports: env.sessionId !== undefined,
     call: async (op, params, files) =>
       client.call({
         op,
@@ -289,7 +293,10 @@ async function runSend(action: Extract<CliAction, { kind: "send" }>, context: Ru
     settled: !timedOut,
     ...(reply && { reply }),
   };
+  const received = !timedOut && context.call.reports && delivery?.turn && receipt.report === true;
+  if (received) updated.report = false;
   context.writeOut(formatSendWait(updated, item, timedOut, context.mode));
+  if (received) await context.call.call("session/report_wait", { session, input_id: receipt.input_id, received: receipt.input_id });
   return 0;
 }
 
@@ -311,7 +318,11 @@ async function runCreate(action: Extract<CliAction, { kind: "create" }>, context
   if (stopped !== undefined) return stopped;
   const item = outcome.items[0];
   if (item === undefined) return context.fail(internal("the session list did not report the new session"));
-  context.writeOut(formatCreateWait(response.result, await withReply(context.call, item), outcome.timed_out, context.mode));
+  const receipts = new Map<string, string>();
+  const read = await withReply(context.call, item, receipts);
+  const result = receipts.size && isJsonObject(response.result) && response.result.report === true ? { ...response.result, report: false } : response.result;
+  context.writeOut(formatCreateWait(result, read, outcome.timed_out, context.mode));
+  await acknowledge(context.call, receipts);
   return 0;
 }
 
@@ -327,6 +338,10 @@ async function runClose(calls: readonly CliCloseStep[], context: RunContext): Pr
   return failure === undefined ? 0 : cliExitCodeOf(failure);
 }
 
+async function acknowledge(call: CliCaller, receipts: Map<string, string>) {
+  for (const [session, received] of receipts) await call.call("session/report_wait", { session, received });
+}
+
 async function runWait(sessions: readonly string[], any: boolean, timeoutSeconds: number, context: RunContext): Promise<number> {
   const outcome = await waitForSessions({
     targets: sessions.map((session) => ({ session })),
@@ -338,8 +353,10 @@ async function runWait(sessions: readonly string[], any: boolean, timeoutSeconds
   });
   const stopped = waitStopped(outcome, context);
   if (stopped !== undefined) return stopped;
-  const items = await Promise.all(outcome.items.map((item) => withReply(context.call, item)));
+  const receipts = new Map<string, string>();
+  const items = await Promise.all(outcome.items.map((item) => withReply(context.call, item, receipts)));
   context.writeOut(formatWaitItems(items, outcome.timed_out, context.mode));
+  await acknowledge(context.call, receipts);
   return 0;
 }
 

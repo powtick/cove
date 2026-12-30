@@ -430,3 +430,20 @@ test("only the main receives the current facts and a main working elsewhere gets
   expect(JSON.stringify(hints)).toContain("Read AGENTS.md");
   expect(await asAgent(child, "topic/hint", {})).toMatchObject({ result: {} });
 });
+
+test("create and send expose actual defaults through the authenticated CLI", async () => {
+  const { session } = await start();
+  for (const report of [true, false]) {
+    const firstInput = { input_id: "first-" + report, parts: [{ type: "text", text: "test" }] };
+    const created = await asAgent(session.id, "session/create", launch({ first_input: firstInput, ...(!report && { report }) }));
+    expect(created).toMatchObject({ ok: true, result: { report } });
+    if (!created.ok || !isJsonObject(created.result) || !isJsonObject(created.result.session)) throw new Error("missing child");
+    const child = String(created.result.session.id);
+    expect((await harness.db.query("select report_default from sessions where id=$1", [child])).rows[0]?.report_default).toBe(report);
+    const input = { session: child, input_id: "next-" + report, parts: firstInput.parts };
+    expect(await asAgent(session.id, "session/prompt", input)).toMatchObject({ ok: true, result: { report } });
+    expect(await asAgent(session.id, "session/report_wait", { session: child })).toMatchObject({ ok: true });
+    const direct = await node.cli({ kind: "device" }, "session/prompt", { ...input, input_id: "direct-" + report, report: true });
+    expect(direct).toMatchObject({ ok: true, result: { report: false } });
+  }
+});

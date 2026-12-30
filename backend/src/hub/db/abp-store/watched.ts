@@ -35,6 +35,7 @@ export class WatchedStore extends PostgresAbpStore {
           await this.writeSummary(tx, summary);
         });
         this.starts.launches.remove(missing.stamp.launch);
+        if (missing.stamp.delegation) this.starts.wakeJobs?.();
         if (missing.stamp.topic) this.starts.topicStarted?.(missing.stamp.topic);
       } else await super.putSummary(summary);
     }

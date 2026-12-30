@@ -462,7 +462,13 @@ export class HubApp {
         if (events.some(concernsInbox)) this.inboxTimeline?.written(session);
         this.schedules?.written(session, events);
       },
-      { launches: this.launches, clock: this.#options.clock, newId: this.#options.newId, topicStarted: (intent) => this.#publish("topic_started", topicEffects(intent)) },
+      {
+        launches: this.launches,
+        clock: this.#options.clock,
+        newId: this.#options.newId,
+        wakeJobs: this.#options.wakeJobs,
+        topicStarted: (intent) => this.#publish("topic_started", topicEffects(intent)),
+      },
       (id) => this.aggregator.engine.hostOf(id),
     );
   }

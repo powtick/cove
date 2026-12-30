@@ -1,0 +1,198 @@
+import { afterEach, beforeEach, expect, test } from "bun:test";
+import type { JsonObject } from "@agent-bridge/protocol";
+import { getJobByKey } from "../../../src/hub/db/repos/jobs.js";
+import { insertSession } from "../../../src/hub/db/repos/session-writes.js";
+import { dispatchLetter } from "../../../src/hub/gateway/cli-letter.js";
+import type { NodeAnswer } from "../../../src/hub/handlers/context.js";
+import { planDelegation, recordDelegation, reportWait } from "../../../src/hub/sessions/delegations.js";
+import type { SessionDeps } from "../../../src/hub/sessions/deps.js";
+import { InFlightLaunches } from "../../../src/hub/sessions/launches.js";
+import { reportJobHandlers } from "../../../src/hub/sessions/reports.js";
+import { starterOf, tellEnd } from "../../../src/hub/sessions/starter.js";
+import { COVE_EXT } from "../../../src/ops/types/session.js";
+import { REPORT_WAIT_MS } from "../../../src/shared/constants.js";
+import { ids, now } from "../../contract/fixtures.js";
+import { hubDatabaseTemplate } from "../../contract/hub-database.js";
+import { type TestDatabase, useDatabaseTemplate } from "../../db/database.js";
+
+const open = useDatabaseTemplate(hubDatabaseTemplate);
+let harness: TestDatabase;
+let deps: SessionDeps;
+let at: number;
+let seq: number;
+let sent: JsonObject[];
+let answer: NodeAnswer;
+const actor = (session: string) => ({ kind: "agent" as const, session });
+const device = ids.personalDevice;
+beforeEach(async () => {
+  harness = await open();
+  at = Date.parse(now);
+  seq = 0;
+  sent = [];
+  answer = { kind: "ok", result: {} };
+  const clock = { now: () => new Date(at) };
+  deps = {
+    clock,
+    db: harness.db,
+    newId: () => "job-" + ++seq,
+    launches: new InFlightLaunches(clock),
+    nodes: { call: async () => ({ kind: "unreachable" }) },
+    abp: {
+      call: async (method, p) => {
+        expect(method).toBe("session/prompt");
+        sent.push(p);
+        return answer;
+      },
+    },
+  };
+  for (const id of ["A", "B", "C"]) await insertSession(deps.db, { id, device, created_by: id === "B" ? actor("A") : { kind: "device", device } }, clock.now());
+});
+afterEach(async () => {
+  await harness.close();
+});
+
+async function summary(id: string, activity: string) {
+  const data = {
+    id,
+    agent: { id: "echo", name: "Echo", support: "supported" },
+    source: "terminal",
+    state: { presence: "live", activity, since: now, fresh: true, ...(activity === "waiting" && { waiting_on: "permission" }) },
+    created_at: now,
+    updated_at: now,
+    last_activity_at: now,
+    pending_interactions: activity === "waiting" ? 1 : 0,
+    pending_inputs: 0,
+    read_only: false,
+  };
+  await deps.db.query("insert into abp_summaries(session,archived,last_activity_at,summary) values($1,false,$2,$3) on conflict(session) do update set summary=excluded.summary", [
+    id,
+    now,
+    JSON.stringify(data),
+  ]);
+}
+
+async function turn(session: string, input: string, id: string, status = "completed", reply = "answer") {
+  const pos = ++seq;
+  const item = "item-" + pos;
+  await deps.db.query("insert into abp_events values($1,1,$2,$3)", [session, pos, JSON.stringify({ event: { input: { id: input, state: "delivered", item } } })]);
+  await deps.db.query("insert into abp_turns(session,epoch,id,pos,turn) values($1,1,$2,$3,$4) on conflict do nothing", [session, id, pos, JSON.stringify({ id, status })]);
+  await deps.db.query(
+    `insert into abp_items(session,epoch,id,turn,pos,item)
+ values($1,1,$2,$3,$4,$5),($1,1,$6,$3,$4,$7)`,
+    [session, item, id, pos, JSON.stringify({ body: { type: "user_message", input_id: input } }), "reply-" + pos, JSON.stringify({ body: { type: "agent_message", phase: "final", text: reply } })],
+  );
+}
+
+async function delegate(sender: string, session: string, input: string, report = true, wait = false) {
+  const plan = await planDelegation(deps.db, sender, input, report, wait);
+  await deps.db.transaction((tx) => recordDelegation(tx, deps, session, plan));
+  return plan;
+}
+
+async function processInput(session: string, input: string) {
+  const job = await getJobByKey(deps.db, "turn_report", JSON.stringify([session, input]));
+  if (!job) throw new Error("missing job for " + input);
+  return (await reportJobHandlers(deps).turn_report(job)).kind;
+}
+
+test("send inherits only the creator's preference, overrides apply once, terminal users and ordinary turns have no route", async () => {
+  async function send(sender: string | undefined, report?: boolean) {
+    const params = { session: "B", input_id: "input-" + ++seq, parts: [{ type: "text", text: "task" }], ...(report !== undefined && { report }) };
+    const result = await dispatchLetter(deps, sender ? { ...actor(sender), device } : { kind: "person", device }, params, async (prompt) => {
+      expect(prompt.report).toBeUndefined();
+      return { reply: { ok: true, result: { input_id: prompt.input_id ?? "" } } };
+    });
+    return result.reply;
+  }
+  expect(await send("A")).toMatchObject({ result: { report: true } });
+  expect(await send("A", false)).toMatchObject({ result: { report: false } });
+  expect(await send("A")).toMatchObject({ result: { report: true } });
+  await deps.db.query("update sessions set report_default=false where id='B'");
+  expect(await send("A")).toMatchObject({ result: { report: false } });
+  expect(await send("A", true)).toMatchObject({ result: { report: true } });
+  expect(await send("C")).toMatchObject({ result: { report: false } });
+  expect(await send("C", true)).toMatchObject({ result: { report: true } });
+  expect(await send(undefined, true)).toMatchObject({ result: { report: false } });
+  await turn("B", "typed", "user");
+  expect(await getJobByKey(deps.db, "turn_report", JSON.stringify(["B", "typed"]))).toBeUndefined();
+});
+
+test("A delegates to B who delegates back to A. Each continuation drops exactly one earlier turn", async () => {
+  await turn("A", "user", "a1");
+  await delegate("A", "B", "first");
+  await turn("B", "first", "b1");
+  const nested = await delegate("B", "A", "second");
+  expect(nested.route).toEqual([
+    { session: "B", turn: "b1" },
+    { session: "A", turn: "a1" },
+  ]);
+  await turn("A", "second", "a2");
+  expect(await processInput("B", "first")).toBe("done");
+  expect(JSON.stringify(sent[0])).toContain("1 delegated task");
+  expect(await processInput("A", "second")).toBe("done");
+  expect(sent[1]).toMatchObject({ session: "B", ext: { [COVE_EXT]: { from: actor("A") } } });
+  const continuation = String(sent[1]?.input_id);
+  await turn("B", continuation, "b2");
+  expect(await processInput("B", continuation)).toBe("done");
+  expect(sent[2]).toMatchObject({ session: "A", ext: { [COVE_EXT]: { from: actor("B") } } });
+  expect(await getJobByKey(deps.db, "turn_report", JSON.stringify(["A", sent[2]?.input_id]))).toBeUndefined();
+  expect(sent).toHaveLength(3);
+  expect(tellEnd(starterOf({ initiator: { kind: "system" }, ext: { [COVE_EXT]: { from: actor("B") } } }, []), { main: true, replied: true })).toEqual({ ring: true, inbox: true });
+});
+
+test("durable outbox retries an offline recipient and a lost reply with one id, even with two letters in a turn", async () => {
+  for (const id of ["one", "two"]) {
+    await delegate("A", "B", id);
+    await turn("B", id, "t", "failed", "z".repeat(2300));
+  }
+  await summary("A", "working");
+  expect(await processInput("B", "one")).toBe("again");
+  expect(sent).toHaveLength(0);
+  await summary("A", "idle");
+  answer = { kind: "unreachable" };
+  expect(await processInput("B", "one")).toBe("again");
+  answer = { kind: "lost" };
+  expect(await processInput("B", "one")).toBe("again");
+  expect(sent[0]).toEqual(sent[1]);
+  expect(JSON.stringify(sent[0])).toContain("failed");
+  expect(JSON.stringify(sent[0])).toContain("cove read B");
+  await turn("A", String(sent[1]?.input_id), "a2");
+  expect(await processInput("B", "one")).toBe("done");
+  expect(await processInput("B", "two")).toBe("done");
+  expect(sent).toHaveLength(2);
+});
+
+test("acknowledged waits suppress only the matching turn, expiration restores delivery and an off input stays silent", async () => {
+  await delegate("A", "B", "f", true, true);
+  await turn("B", "f", "got");
+  await delegate("A", "B", "s");
+  await turn("B", "s", "timeout");
+  await delegate("A", "B", "off", false);
+  await turn("B", "off", "quiet");
+  await reportWait(deps, actor("A"), { session: "B" });
+  expect(await processInput("B", "s")).toBe("again");
+  await reportWait(deps, actor("C"), { session: "B", received: "timeout" });
+  await reportWait(deps, actor("A"), { session: "B", received: "got" });
+  at += REPORT_WAIT_MS + 1;
+  expect(await processInput("B", "f")).toBe("done");
+  expect(await processInput("B", "off")).toBe("done");
+  expect(sent).toHaveLength(0);
+  expect(await processInput("B", "s")).toBe("done");
+  expect(sent).toHaveLength(1);
+});
+
+test("waiting reports once to a replacement and an archived sender stays closed", async () => {
+  await delegate("A", "B", "task");
+  await turn("B", "task", "t", "running");
+  expect(await processInput("B", "task")).toBe("again");
+  await summary("B", "waiting");
+  await deps.db.query("update sessions set archived_at=$1,replaced_by='C' where id='A'", [now]);
+  expect(await processInput("B", "task")).toBe("done");
+  expect(sent[0]?.session).toBe("C");
+  expect(JSON.stringify(sent[0])).toContain("waiting");
+  await deps.db.query("update sessions set archived_at=$1 where id='C'", [now]);
+  await delegate("C", "B", "another");
+  await turn("B", "another", "t2");
+  expect(await processInput("B", "another")).toBe("done");
+  expect(sent).toHaveLength(1);
+});

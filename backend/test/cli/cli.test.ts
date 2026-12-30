@@ -244,7 +244,10 @@ describe("CLI syntax from agent-comms.md", () => {
     return parseCliArgs(args, { resolveCwd, generateRequestId: () => `r${++seq}` });
   };
   const meta = { json: false };
-  const prompt = (inputId: string, text: string) => ({ op: "session/prompt", params: { session: "s1", input_id: inputId, parts: [{ type: "text", text }] } });
+  const prompt = (inputId: string, text: string, wait = false) => ({
+    op: "session/prompt",
+    params: { ...(wait && { report_wait: true }), session: "s1", input_id: inputId, parts: [{ type: "text", text }] },
+  });
   const cases: readonly { readonly name: string; readonly args: readonly string[]; readonly action: CliAction }[] = [
     { name: "create defaults", args: ["create"], action: { kind: "call", op: "session/create", params: { request_id: "r1", place: { cwd: "/repo/src" } }, meta } },
     {
@@ -334,12 +337,12 @@ describe("CLI syntax from agent-comms.md", () => {
     {
       name: "send --wait",
       args: ["send", "s1", "hello", "--wait"],
-      action: { kind: "send", call: prompt("s1:r1", "hello"), session: "s1", now: false, wait: { timeoutSeconds: CLI_WAIT_DEFAULT_TIMEOUT_S }, meta },
+      action: { kind: "send", call: prompt("s1:r1", "hello", true), session: "s1", now: false, wait: { timeoutSeconds: CLI_WAIT_DEFAULT_TIMEOUT_S }, meta },
     },
     {
       name: "send --now --wait",
       args: ["send", "s1", "hello", "--now", "--wait"],
-      action: { kind: "send", call: prompt("s1:r1", "hello"), session: "s1", now: true, wait: { timeoutSeconds: CLI_WAIT_DEFAULT_TIMEOUT_S }, meta },
+      action: { kind: "send", call: prompt("s1:r1", "hello", true), session: "s1", now: true, wait: { timeoutSeconds: CLI_WAIT_DEFAULT_TIMEOUT_S }, meta },
     },
     { name: "send --request-id", args: ["send", "s1", "hello", "--request-id", "u1"], action: { kind: "call", ...prompt("s1:u1", "hello"), meta } },
     {
@@ -377,6 +380,7 @@ describe("CLI syntax from agent-comms.md", () => {
           op: "session/create",
           params: {
             request_id: "r1",
+            report_wait: true,
             device: "d1",
             agent: "claude-code",
             place: { cwd: "/repo/src" },
@@ -797,4 +801,14 @@ describe("cove send --now in one request", () => {
   test("explains why a group cannot be cancelled individually", () => {
     expect(formatCliError({ name: "input_not_editable" }, { json: false, isTTY: true })).toContain("whole queue");
   });
+});
+
+test("delegation reporting validates on and off, independently of waiting", () => {
+  const parse = (...args: string[]) => parseCliArgs(args, { resolveCwd, generateRequestId: () => "id" });
+  expect(parse("create", "task", "--report", "off")).toMatchObject({ params: { report: false } });
+  expect(parse("send", "s", "task", "--report", "on", "--wait")).toMatchObject({ call: { params: { report: true, report_wait: true } } });
+  expect(parse("send", "s", "task", "--report", "off")).toMatchObject({ params: { report: false } });
+  expect(parse("send", "--cancel", "s:id", "--report", "on")).toMatchObject({ kind: "error" });
+  expect(parse("create", "task", "--report", "yes")).toMatchObject({ kind: "error" });
+  expect(renderSkillDoc()).toContain("--report on|off");
 });

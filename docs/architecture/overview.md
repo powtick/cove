@@ -127,7 +127,7 @@ The two clients are equally complete (the mobile app is not a remote control), a
 |---|---|
 | Original session records, events, questions and receipts, queued messages | The hub's Postgres (ABP managed storage); the source is the agent's own record files on the node's disk |
 | Incremental writes not yet delivered to the hub | The node's outbox, `~/.cove/node/outbox/` (deleted once acknowledged; the node's other local files are in [storage.md](storage.md#node-local-files)) |
-| Creator relations, inter-agent messages and their state, operation audit records, service-switch receipts | The hub's Postgres. Service-switch receipts are kept with the triggering message's `input_id` in `session_switches` |
+| Creator relations, inter-agent messages, delegation routes and report receipts, operation audit records, service-switch receipts | The hub's Postgres. Service-switch receipts are kept with the triggering message's `input_id` in `session_switches` |
 | Domain settings (attachment limit, backup rules); scheduled tasks and run history | The hub's Postgres (see [Hub configuration](deployment.md#hub-configuration), [schedules.md](schedules.md)) |
 | Deferred work (push, scheduled triggers, cleanup) | The hub's Postgres, in one job table (see [storage.md](storage.md#hub-to-do-table)) |
 | Backups | `backups/` under the hub data directory (location configurable). The certificate's private key, `master.key`, the APNs key and the database password are encrypted with the recovery key into one bundle; the public certificate, `config.json`, the database dump and attachments are stored unencrypted, and the recovery key is not in the backup ([storage.md](storage.md#automatic-backup-and-failure-recovery)). Restoring is [planned](../roadmap.md#next) |

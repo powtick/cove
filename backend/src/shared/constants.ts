@@ -400,3 +400,8 @@ export const PLUGIN_STOP_GRACE_MS = 5 * SECOND_MS;
 export const PLUGIN_PACKAGES_TIMEOUT_MS = 2 * MINUTE_MS;
 /** Reading a repository: each request. */
 export const PLUGIN_FETCH_TIMEOUT_MS = MINUTE_MS;
+
+/** Poll the hosted turn, allowing several missed CLI wait renewals before delivery. */
+export const REPORT_POLL_MS = 3000;
+export const REPORT_WAIT_MS = 12000;
+export const REPORT_REPLY_CHARS = 2000;

@@ -22,14 +22,14 @@ export async function letterDelivery(db: SqlRunner, session: string, id: string)
   return { input, turn, epoch: int(row, "epoch") };
 }
 
-export async function letterReplies(db: SqlRunner, session: string, epoch: number, turn: string) {
+export async function letterReplies(db: SqlRunner, session: string, epoch: number, turn: string, preferFinal = false) {
   const { rows } = await db.query(
     `select abp_projection(item)#>>'{body,text}' as reply from abp_items
  where session=$1 and epoch=$2 and turn=$3 and abp_projection(item)#>>'{body,type}'='agent_message'
  and abp_projection(item)->>'parent' is null and abp_projection(item)#>>'{actor,kind}' is distinct from 'subagent'
  and abp_projection(item)#>>'{body,delivery}' is distinct from 'async' and abp_projection(item)->>'hidden' is distinct from 'true'
- order by pos,seq_id`,
-    [session, epoch, turn],
+ order by case when $4 and abp_projection(item)#>>'{body,phase}'='final' then 1 else 0 end,pos,seq_id`,
+    [session, epoch, turn, preferFinal],
   );
   return rows.map((row) => text(row, "reply"));
 }

@@ -27,10 +27,11 @@ import { nodeOutcome } from "../handlers/worktrees.js";
 import { type Outcome, ok, refuse } from "../outcome.js";
 import { stampExt } from "../stamp.js";
 import type { TopicIntent } from "../topics/started.js";
+import { planDelegation } from "./delegations.js";
 import { commitOf, type SessionCaller, type SessionDeps } from "./deps.js";
 import { authoredInput } from "./letter.js";
 import { agentConfig, modelInput, type ServiceSelection, serviceFields, validateLaunch } from "./model.js";
-import { type CreateStamp, recordStarted } from "./started.js";
+import { type CreateStamp, recordStarted, reportField } from "./started.js";
 
 type Params = z.output<(typeof OPS)["session/create"]["params"]>;
 type Result = OpResult<"session/create">;
@@ -72,7 +73,9 @@ export async function sessionCreate(deps: SessionDeps, caller: SessionCaller, pa
   if (request !== undefined) await markDispatched(deps.db, request.scope, request.request_id, params.device, deps.clock.now());
   const title = initialTitle(caller, params);
   if (params.first_input) params = { ...params, first_input: await authoredInput(deps.db, caller.actor, modelInput(params.first_input, selection.image_input)) };
+  const delegation = await initialDelegation(deps, caller, params);
   const stamp = {
+    delegation,
     launch,
     request_id,
     created_by: caller.actor,
@@ -96,10 +99,19 @@ export async function sessionCreate(deps: SessionDeps, caller: SessionCaller, pa
     return failedStart(deps, params.device, where.created, started);
   }
   const { session, first_input: receipt } = started.value;
-  const result: Result = { session, ...(receipt === undefined ? {} : { first_input: receipt }), ...(where.created === undefined ? {} : { worktree: where.created.worktree }) };
+  const result: Result = {
+    session,
+    ...reportField(stamp),
+    ...(receipt === undefined ? {} : { first_input: receipt }),
+    ...(where.created === undefined ? {} : { worktree: where.created.worktree }),
+  };
   await commitOf(deps)((tx) => recordStarted(tx, deps, { stamp, device: params.device, refs: refs.value, result }));
   deps.launches.remove(launch);
-  return ok({ result, effects: { sessions: [session.id] } });
+  return ok({ result, effects: { sessions: [session.id], jobs: delegation !== undefined } });
+}
+
+function initialDelegation(deps: SessionDeps, caller: SessionCaller, params: Params) {
+  return caller.actor.kind === "agent" ? planDelegation(deps.db, caller.actor.session, params.first_input?.input_id, params.report ?? true, params.report_wait) : undefined;
 }
 
 /** Derive a peer's fallback title before authoredInput wraps the task for delivery. */

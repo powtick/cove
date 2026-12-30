@@ -9,6 +9,7 @@ import type { CliClientResult } from "./client.js";
 
 /** One `cli_call`; `CliSocketClient` provides it in the real CLI. */
 export interface CliCaller {
+  readonly reports?: boolean;
   call(op: string, params: JsonValue, files?: readonly string[]): Promise<CliClientResult>;
 }
 
@@ -75,6 +76,7 @@ type ListFailure = Extract<CliClientResult, { readonly ok: false }>;
 export async function waitForLetter(options: Pick<WaitOptions, "timeoutMs" | "call" | "now" | "scheduler">, session: string, id: string) {
   const deadline = options.now() + options.timeoutMs;
   for (;;) {
+    if (options.call.reports) await options.call.call("session/report_wait", { session, input_id: id });
     const result = await options.call.call("session/read", { session, input_id: id });
     if (!result.ok) return result;
     const parsed = OPS["session/read"].result.safeParse(result.result);
@@ -100,6 +102,7 @@ export async function waitForSessions(options: WaitOptions): Promise<WaitOutcome
   const progress: Progress[] = options.targets.map((target) => ({ ref: target.session, target, sawTurn: false }));
 
   for (;;) {
+    if (options.call.reports) await Promise.all(progress.map((entry) => options.call.call("session/report_wait", { session: entry.ref })));
     const found = await findSessions(
       options.call,
       progress.map((entry) => entry.ref),

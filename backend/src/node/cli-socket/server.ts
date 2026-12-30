@@ -138,7 +138,7 @@ export class CliSocketServer {
   async #attachFiles(op: string, params: JsonValue, files: readonly string[]): Promise<{ ok: true; params: JsonValue } | { ok: false; error: NodeError }> {
     if (op === "plugin/preview") return this.#attachPackage(params, files);
     const prompt = METHODS["session/prompt"].params.safeParse(params);
-    if (op !== "session/prompt" || !prompt.success) return { ok: false, error: { name: "invalid_params" } };
+    if (op !== "session/prompt" || !prompt.success || !isJsonObject(params)) return { ok: false, error: { name: "invalid_params" } };
     if (!this.#uploadFile) return { ok: false, error: { name: "host_unreachable" } };
     const parts = [...prompt.data.parts];
     for (const file of files) {
@@ -146,7 +146,7 @@ export class CliSocketServer {
       if (!uploaded.ok) return uploaded;
       parts.push(uploaded.part);
     }
-    return { ok: true, params: JsonValueSchema.parse({ ...prompt.data, parts }) };
+    return { ok: true, params: JsonValueSchema.parse({ ...params, ...prompt.data, parts }) };
   }
 
   async #attachPackage(params: JsonValue, files: readonly string[]): Promise<{ ok: true; params: JsonValue } | { ok: false; error: NodeError }> {
