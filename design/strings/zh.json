@@ -498,7 +498,17 @@
     "zoomIn": "放大",
     "zoomOut": "缩小",
     "fit": "显示全部",
-    "lead": "话题「{name}」的主会话"
+    "lead": "话题「{name}」的主会话",
+    "repos": "仓库",
+    "addRepo": "添加仓库",
+    "home": "主仓库",
+    "repoNote": "做什么",
+    "repoRemoved": "已移除",
+    "homeLater": "尚未创建",
+    "homeCopying": "正在复制主仓库",
+    "homeFailed": "主仓库没有准备好：{reason}",
+    "homeAway": "主仓库所在的设备无法连接",
+    "homeOld": "先更新「{device}」上的 Cove"
   },
   "inbox": {
     "todo": "待处理",
