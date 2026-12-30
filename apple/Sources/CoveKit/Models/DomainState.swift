@@ -135,7 +135,7 @@ public final class DomainModel: Identifiable {
                 deviceName: device?.name ?? session.device,
                 domainReachable: isReachable,
                 deviceOnline: device?.online ?? true,
-                matchedWorktree: matched, homeName: session.homeTopic.flatMap { topics[$0]?.name }
+                matchedWorktree: matched, homeName: homeName(for: session)
             )
         }
     }

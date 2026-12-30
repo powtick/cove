@@ -207,10 +207,11 @@ extension TopicActionsTests {
         var main = h.row
         main.topic = billing.id
         main.homeTopic = billing.id
+        main.homeName = "Last known name"
         main.summary.workspace?.id = "private"
         main.worktree = .init(id: "private", path: "/topics/t1", branch: "main")
         let workspace = CoveWorkspace(
-            id: "private", device: main.device, homeTopic: billing.id,
+            id: "private", device: main.device, homeName: "Workspace name", homeTopic: billing.id,
             kind: .git, name: "t1", path: "/topics/t1", worktrees: [])
         h.domain.replaceWorkspaces([workspace], cursor: nil)
         h.domain.replaceSessions([main], cursor: nil)
@@ -230,6 +231,17 @@ extension TopicActionsTests {
         let search = h.coordinator.appStore.navigation(layout: .init(), query: "Invoices")
         #expect(search.topics.isEmpty && search.choices.isEmpty)
         #expect(search.devices.flatMap(\.repos).flatMap(\.sessions).map(\.scopedID) == [h.detail.scopedID])
+        h.domain.replaceTopics([], cursor: nil)
+        main.topic = nil
+        h.domain.replaceSessions([main], cursor: nil)
+        let dissolved = h.coordinator.appStore.navigation(layout: .init())
+        #expect(dissolved.devices.flatMap(\.repos).map(\.group.repoName) == ["Last known name"])
+        #expect(dissolved.choices.isEmpty && dissolved.topics.isEmpty)
+        #expect(h.detail.header.repoName == "Last known name")
+        #expect(SessionDirectory(session: h.detail, path: "/topics/t1").title == "Last known name")
+        main.homeName = nil
+        h.domain.replaceSessions([main], cursor: nil)
+        #expect(h.detail.header.repoName == "Workspace name")
     }
 
     @Test func anUnassignedSessionKeepsItsHomeAfterTheDevicesProjects() async throws {

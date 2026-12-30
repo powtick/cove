@@ -128,7 +128,8 @@ public struct SessionListEntry: Identifiable, Hashable, Sendable {
             worktreeID: location.worktreeID,
             isTopicHome: session.homeTopic != nil,
             repoName: session.homeTopic == nil
-                ? (matchedWorktree?.repoName ?? workspace?.projectName ?? deviceName) : (homeName ?? ""),
+                ? (matchedWorktree?.repoName ?? workspace?.projectName ?? deviceName)
+                : (homeName ?? session.homeName ?? NSLocalizedString("Main Repository", comment: "")),
             branch: session.homeTopic == nil ? branch : "",
             title: session.summary.title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "",
             agent: session.summary.agent.id,

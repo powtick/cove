@@ -154,10 +154,10 @@ public final class SessionDirectory: Hashable {
     public var title: String {
         if path == session.fileRoot {
             if let topic = session.fileTopic { return topic.name }
-            if let id = session.domainModel.sessions[session.sessionID]?.homeTopic,
-                let topic = session.domainModel.topics[id]
+            if let row = session.domainModel.sessions[session.sessionID],
+                let name = session.domainModel.homeName(for: row)
             {
-                return topic.name
+                return name
             }
         }
         return SessionPath.name(path, platform: platform)

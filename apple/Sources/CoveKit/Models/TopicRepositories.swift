@@ -40,6 +40,15 @@ public enum TopicRepoChange: Sendable {
 }
 
 extension DomainModel {
+    /// A dissolved topic no longer has a list entry. The hub keeps its last name on the session and workspace.
+    func homeName(for session: CoveSession) -> String? {
+        guard let id = session.homeTopic else { return nil }
+        if let name = topics[id]?.name ?? session.homeName { return name }
+        let workspace = (session.summary.workspace?.id ?? session.checkoutID).flatMap { workspaces[$0] }
+        if workspace?.homeTopic == id, let name = workspace?.homeName { return name }
+        return NSLocalizedString("Main Repository", comment: "")
+    }
+
     var hasTopicHomes: Bool {
         // Only a live hello can advertise creation support, including before the first topic exists.
         hasModule(.topics) && hello?.constants.topicReposMax != nil
