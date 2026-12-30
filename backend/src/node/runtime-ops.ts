@@ -10,8 +10,10 @@ import type { Scheduler } from "../platform/clock.js";
 import type { CommandRunner } from "../platform/process.js";
 import type { SystemStatsReader } from "../platform/system.js";
 import { RESOURCES_INTERVAL_S } from "../shared/constants.js";
+import { runDetached } from "../shared/detached.js";
 import type { Logger } from "../shared/log.js";
 import type { AgentFileStatus } from "../shared/schemas/device.js";
+import { fileTarget } from "../shared/topic-home.js";
 import type { AgentProber } from "./agents/prober.js";
 import type { AgentSetupManager } from "./agents/setup.js";
 import { handleFsBrowse } from "./fs/browse.js";
@@ -30,6 +32,8 @@ import { ResourceSampler } from "./resources/sampler.js";
 import type { LateRefs, NodeRuntimeOptions } from "./runtime-builders.js";
 import type { NodePaths } from "./storage/paths.js";
 import { diagnoseAndReportTerminalHost } from "./terminal-check.js";
+import { inHome, scopedDirectory } from "./topics/files.js";
+import { TopicHomes } from "./topics/home.js";
 import { NodeUpdater } from "./update/updater.js";
 import { WorktreeOps } from "./worktrees/ops.js";
 import type { RepoRegistry } from "./worktrees/repos.js";
@@ -93,6 +97,7 @@ export function buildWorkspaceSubsystems(deps: {
   const fsPlatform = deps.options.fsPlatform ?? fsPlatformOf(platform);
   const worktrees = new WorktreeScanner({
     deviceId: deps.deviceId,
+    topicsDir: join(deps.options.homeDir, ".cove", "topics"),
     repos: deps.repos,
     runner: deps.runner,
     worktreesDir: deps.options.worktreesDir ?? join(deps.options.homeDir, ".cove", "worktrees"),
@@ -143,7 +148,7 @@ export function buildFsOps(deps: {
     clock: deps.options.clock,
     scheduler: deps.options.scheduler,
     generateId: deps.makeId,
-    resolveSessionCwd: (s) => deps.launcher.cwdOf(s),
+    resolveSessionCwd: (s) => scopedDirectory() ?? deps.launcher.cwdOf(s),
     onFsChanged: (watchId, paths) => {
       deps.refs.control?.sendFsChanged(watchId, paths);
     },
@@ -194,7 +199,8 @@ function fileOperation(op: NodeOpName, params: JsonValue, requestId: string | un
   };
 }
 
-export function createOpDispatcher(deps: {
+interface DispatcherDeps {
+  readonly homes?: TopicHomes;
   readonly terminalHost: NodeRuntimeOptions["terminalHost"];
   readonly reconcileFiles: (mode: ReconcileMode) => Promise<AgentFileStatus[]>;
   readonly worktreeOps: WorktreeOps;
@@ -206,7 +212,20 @@ export function createOpDispatcher(deps: {
   readonly launcher: NodeLauncher;
   readonly agents: AgentProber;
   readonly refs: LateRefs;
-}) {
+}
+export function buildNodeOps(deps: Omit<DispatcherDeps, "terminalHost" | "scheduler"> & { options: NodeRuntimeOptions }) {
+  const { homeDir, terminalHost, scheduler } = deps.options;
+  const homes = new TopicHomes(homeDir, deps.runner, deps.worktreeOps);
+  const onOpCall = createOpDispatcher({ ...deps, terminalHost, scheduler, homes });
+  return {
+    onOpCall,
+    onDisconnected: () => {
+      deps.fsOps.stop();
+      runDetached("home_disconnect", homes.disconnect());
+    },
+  };
+}
+export function createOpDispatcher(deps: DispatcherDeps) {
   const dispatch = async (op: NodeOpName, params: JsonValue, hold?: HoldFileSlot): Promise<OpCallOutcome> => {
     switch (op) {
       case "doctor/run": {
@@ -217,6 +236,8 @@ export function createOpDispatcher(deps: {
         const checks = await terminalHostChecks(deps.terminalHost, deps.refs, fix);
         return { ok: true, result: { checks: [...checks, ...files.map(agentFileCheck)] } };
       }
+      case "topic/home":
+        return deps.homes?.call(params) ?? { ok: false, error: { name: "capability_missing", retryable: false } };
       case "worktree/create":
         return deps.worktreeOps.create(params);
       case "worktree/restore":
@@ -237,7 +258,7 @@ export function createOpDispatcher(deps: {
         return deps.worktreeOps.branches(params);
       case "fs/search":
         return handleFsSearch(params, {
-          resolveSessionCwd: (s) => deps.launcher.cwdOf(s),
+          resolveSessionCwd: (s) => scopedDirectory() ?? deps.launcher.cwdOf(s),
           isDenied: (path) => deps.pathPolicy.isDenied(path),
           platform: deps.launcher.platform,
         });
@@ -289,6 +310,8 @@ export function createOpDispatcher(deps: {
     if (op === "fs/unwatch" || !(op.startsWith("fs/") || op.startsWith("repo/") || op.startsWith("worktree/"))) return dispatch(op, params);
 
     const operation = fileOperation(op, params, requestId, deps.launcher, deps.worktreeOps);
-    return work.run(operation, (hold) => dispatch(op, params, hold), fileBusy);
+    const run = () => work.run(operation, (hold) => dispatch(op, params, hold), fileBusy);
+    const target = operation.session && op.startsWith("fs/") ? fileTarget(operation.session) : undefined;
+    return target ? inHome(deps.pathPolicy, target.topic, params, op, run) : run();
   };
 }

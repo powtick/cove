@@ -1,0 +1,101 @@
+import { afterEach, beforeEach, expect, test } from "bun:test";
+import { chmod, lstat, mkdir, mkdtemp, readdir, readFile, readlink, rm, symlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { JsonValue } from "@agent-bridge/protocol";
+import { PathPolicy } from "../../src/node/fs/policy.js";
+import { inHome } from "../../src/node/topics/files.js";
+import { TopicHomes } from "../../src/node/topics/home.js";
+import { createBunCommandRunner } from "../../src/platform/process.js";
+import { FS_CHUNK_BYTES } from "../../src/shared/constants.js";
+import { HomeChunk, HomeReply } from "../../src/shared/topic-home.js";
+
+let root: string;
+const dir = (device: string) => join(root, device, ".cove", "topics", "t");
+async function node(device: string, git = false) {
+  const home = join(root, device);
+  await mkdir(home, { recursive: true });
+  const runner = git ? createBunCommandRunner() : { exec: async () => ({ stdout: "", stderr: "", exitCode: 127, notFound: true }) };
+  const homes = new TopicHomes(home, runner, { addRepo: async () => ({ ok: true, result: { workspace: { id: "w" } } }), removeRepo: async () => ({ ok: true, result: {} }) });
+  return (step: JsonValue) => homes.call({ topic: "t", transfer: "transfer", step });
+}
+beforeEach(async () => {
+  root = await mkdtemp(join(tmpdir(), "cove-home-"));
+});
+afterEach(async () => {
+  await rm(root, { recursive: true, force: true });
+});
+const ensure = { action: "ensure", name: "设计 $&", existing: true };
+async function fresh(call: Awaited<ReturnType<typeof node>>) {
+  const result = await call(ensure);
+  if (!result.ok) throw new Error(JSON.stringify(result.error));
+  return HomeReply.parse(result.result);
+}
+test("fresh homes, no git, no rewrite, discard only an unmodified tree", async () => {
+  const call = await node("d");
+  const created = await fresh(call);
+  expect(await readFile(join(created.path, "AGENTS.md"), "utf8")).toStartWith("# 话题：设计 $&");
+  expect(JSON.parse(await readFile(join(created.path, ".claude", "settings.json"), "utf8"))).toEqual({ autoMemoryEnabled: false });
+  expect(await call({ action: "discard", workspace: "w", fingerprint: created.fingerprint ?? "" })).toMatchObject({ result: { discarded: true } });
+  expect(await readdir(join(root, "d", ".cove", "topics"))).toEqual([]);
+  const changed = await fresh(call);
+  await writeFile(join(changed.path, "progress.md"), "edited");
+  expect(await call({ action: "discard", workspace: "w", fingerprint: changed.fingerprint ?? "" })).toMatchObject({ result: { discarded: false } });
+  await fresh(call);
+  expect(await readFile(join(created.path, "progress.md"), "utf8")).toBe("edited");
+});
+
+test("copy preserves the old tree, git, dirty files, executable bits, links and bounded chunks", async () => {
+  const a = await node("a", true),
+    b = await node("b");
+  await fresh(a);
+  await fresh(b);
+  await writeFile(join(dir("b"), "local"), "old");
+  await writeFile(join(dir("a"), "outputs", "large"), Buffer.alloc(FS_CHUNK_BYTES + 10, 18));
+  await chmod(join(dir("a"), "outputs", "large"), 0o755);
+  await symlink("/outside", join(dir("a"), "link"));
+  let parts = 0;
+  for (;;) {
+    const got = await a({ action: "send" });
+    if (!got.ok) throw new Error(JSON.stringify(got.error));
+    const chunk = HomeChunk.parse(got.result);
+    if ("digest" in chunk) {
+      expect(await b({ action: "install", digest: chunk.digest })).toMatchObject({ ok: true });
+      break;
+    }
+    if (chunk.part.path === "outputs/large") parts++;
+    expect(await b({ action: "receive", part: chunk.part })).toMatchObject({ ok: true });
+  }
+  expect(parts).toBe(2);
+  expect(await readFile(join(dir("a"), ".git", "HEAD"), "utf8")).toBe(await readFile(join(dir("b"), ".git", "HEAD"), "utf8"));
+  expect((await lstat(join(dir("b"), "outputs", "large"))).mode & 0o777).toBe(0o755);
+  expect(await readlink(join(dir("b"), "link"))).toBe("/outside");
+  const parent = join(root, "b", ".cove", "topics");
+  const backup = (await readdir(parent)).find((p) => p.includes("previous"));
+  expect(await readFile(join(parent, backup ?? "", "home", "local"), "utf8")).toBe("old");
+});
+
+test("a partial or corrupt transfer never replaces the destination or writes through a link", async () => {
+  const call = await node("d");
+  await fresh(call);
+  const file = { kind: "file", path: "link/file", mode: 420, bytes: "", offset: 0, last: true };
+  expect(await call({ action: "receive", part: { kind: "link", path: "link", mode: 511, target: root, directory: true } })).toMatchObject({ ok: true });
+  expect(await call({ action: "receive", part: file })).toMatchObject({ ok: false });
+  expect(await call({ action: "receive", part: { ...file, path: "../escape" } })).toMatchObject({ ok: false });
+  expect(await call({ action: "install", digest: "wrong" })).toMatchObject({ ok: false });
+  await call({ action: "abort" });
+  expect(await readdir(join(root, "d", ".cove", "topics"))).toEqual(["t"]);
+  expect(await readFile(join(dir("d"), "CLAUDE.md"), "utf8")).toBe("@AGENTS.md\n");
+});
+
+test("the panel binds canonical reads and writes to the home without a live session", async () => {
+  const call = await node("d");
+  await fresh(call);
+  const home = join(root, "d");
+  const policy = new PathPolicy({ homeDir: home, nodeDir: join(home, "node"), platform: "linux" });
+  const check = (path: string) => inHome(policy, "t", { path }, "fs/write", async () => ({ ok: true, result: {} }));
+  await symlink(root, join(dir("d"), "escape"));
+  expect((await check(join(dir("d"), "progress.md"))).ok).toBe(true);
+  expect((await check(join(dir("d"), "escape", "new.txt"))).ok).toBe(false);
+  expect((await check(join(dir("d"), "..", "sibling"))).ok).toBe(false);
+});

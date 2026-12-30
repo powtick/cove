@@ -11,12 +11,14 @@ import { getTopic, insertTopic, lockTopic, setMainSession, setSuccessor } from "
 import { type Effects, jsonObject } from "../handlers/context.js";
 import { JOB_KINDS } from "../jobs/kinds.js";
 import { type Outcome, ok, refuse } from "../outcome.js";
+import { recordHome } from "./home.js";
 import { saveRepos } from "./repos.js";
 import { topicViews } from "./view.js";
 
+const home = z.object({ device: Id, workspace: Id, path: Id }).optional();
 export const TopicIntentSchema = z.union([
-  z.object({ start: Id, repos: TopicRepoSchema.array().optional(), name: z.string().min(1) }).describe("`topic/start`: the topic's own id and name."),
-  z.object({ replace: Id, replaces: Id }).describe("`topic/replace`: the topic and the main session it had."),
+  z.object({ start: Id, home, repos: TopicRepoSchema.array().optional(), name: z.string().min(1) }).describe("`topic/start`: the topic's own id and name."),
+  z.object({ replace: Id, replaces: Id, home }).describe("`topic/replace`: the topic and the main session it had."),
 ]);
 export type TopicIntent = z.infer<typeof TopicIntentSchema>;
 
@@ -43,11 +45,15 @@ export async function closeLater(tx: SqlRunner, deps: Ports, session: string, no
 export async function enterTopic(tx: SqlRunner, intent: TopicIntent, session: string, now: Date): Promise<string | undefined> {
   if ("start" in intent) {
     await insertTopic(tx, { id: intent.start, name: intent.name, main_session: session }, now);
+    if (intent.home) await recordHome(tx, intent.start, intent.home);
     if (intent.repos?.length) await saveRepos(tx, intent.start, intent.repos);
     return intent.start;
   }
   const topic = await lockTopic(tx, intent.replace);
-  if (topic?.main_session === intent.replaces) await setMainSession(tx, topic.id, session, now);
+  if (topic?.main_session === intent.replaces) {
+    await setMainSession(tx, topic.id, session, now);
+    if (intent.home) await recordHome(tx, topic.id, intent.home);
+  }
   return topic?.id;
 }
 

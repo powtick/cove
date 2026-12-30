@@ -125,6 +125,7 @@ export interface CallRequest {
 
 /** Work the hub hands to a node over its control connection. */
 export interface NodeCalls {
+  homes?(device: string): boolean | undefined;
   call(device: string, op: NodeOp, params: JsonValue, request?: CallRequest): Promise<NodeAnswer>;
 }
 

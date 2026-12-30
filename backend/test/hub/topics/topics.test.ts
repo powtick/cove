@@ -4,15 +4,16 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import type { World } from "@agent-bridge/conformance";
 import { isJsonObject, type JsonObject } from "@agent-bridge/protocol";
 import type * as z from "zod";
-
 import type { HubApp } from "../../../src/hub/app.js";
 import { getRequest } from "../../../src/hub/db/repos/requests.js";
 import { insertSession } from "../../../src/hub/db/repos/session-writes.js";
 import { jsonObject } from "../../../src/hub/handlers/context.js";
 import { JobRunner } from "../../../src/hub/jobs/runner.js";
 import { topicJobHandlers } from "../../../src/hub/topics/closing.js";
+import { backfillHomes } from "../../../src/hub/topics/home.js";
 import { type CoveActor, OPS, type OpName, type OpResult, opMethod } from "../../../src/ops/index.js";
 import { TOPIC_CLOSE_RETRY_MS } from "../../../src/shared/constants.js";
+import { runDetached } from "../../../src/shared/detached.js";
 import { type ContractPeer, expectError, readResult, rpc } from "../../contract/case.js";
 import { agent, ids, now } from "../../contract/fixtures.js";
 import { hello, initialize as initializeParams } from "../../contract/gateway.js";
@@ -370,4 +371,52 @@ test("project snapshots, optimistic list saves, authenticated defaults and remov
   expect((await whole(topic.id)).topic.repos).toMatchObject([{ removed: true, note: "Docs", path: topic.repos?.[0]?.path }]);
   expect((await call("topic/repos", { ...save, version: 2, repos: [] })).topic.repos).toEqual([]);
   expectError(await rpc(phone)(opMethod("topic/repos"), { ...save, version: 3 }), "not_found");
+});
+
+function supportHomes() {
+  const online = app.registry.get(ids.personalDevice);
+  if (!online) throw new Error("fixture offline");
+  online.topicHomes = true;
+  const steps: string[] = [];
+  node.onFrame((frame) => {
+    if (frame.type !== "op_call" || frame.op !== "topic/home" || !isJsonObject(frame.params) || !isJsonObject(frame.params.step)) return;
+    const { topic, step } = frame.params;
+    steps.push(String(step.action));
+    const result = step.action === "discard" ? { discarded: true } : { path: `/topics/${topic}`, workspace: `ws-${topic}`, fingerprint: "original" };
+    runDetached("reply", node.send({ type: "op_call_result", id: frame.id, ok: true, result }));
+  });
+  return steps;
+}
+
+test("home-aware nodes open at the home and reclaim a failed launch", async () => {
+  const steps = supportHomes();
+  const { place: _, ...request } = launch({ topic_name: "Home" });
+  const { topic, session } = await call("topic/start", request);
+  expect(topic.home).toMatchObject({ ready: true, device: ids.personalDevice, path: `/topics/${topic.id}`, files: `topic-home:${topic.id}:${ids.personalDevice}` });
+  await whole(topic.id);
+  expect((await listed(session.id))?.home_topic).toBe(topic.id);
+  failing = true;
+  expectError(await rpc(owner)(opMethod("topic/start"), { ...request, request_id: "failed" }), "launch_failed");
+  expect(steps).toEqual(["ensure", "ensure", "discard"]);
+});
+test("a node without homes still accepts explicit locations, then backfills on upgrade", async () => {
+  const { topic } = await start();
+  expect(topic.home?.ready).toBe(false);
+  supportHomes();
+  expect(await backfillHomes(app.sessions, ids.personalDevice, topic.id)).toEqual([topic.id]);
+  expect(await backfillHomes(app.sessions, ids.personalDevice, topic.id)).toEqual([]);
+  expect((await whole(topic.id)).topic.home?.ready).toBe(true);
+  const existing = await call("topic/create", { session: ids.session, name: "Existing" });
+  expect(existing.topic.home?.ready).toBe(true);
+});
+test("only one concurrent replacement may install a home", async () => {
+  supportHomes();
+  const { topic } = await start();
+  const request = () => {
+    const { place: _, ...p } = launch({ topic: topic.id, replaces: topic.main_session });
+    return p;
+  };
+  const replies = await Promise.all([owner, phone].map((peer) => rpc(peer)(opMethod("topic/replace"), request())));
+  expect(replies.filter((r) => "result" in r)).toHaveLength(1);
+  expect(replies.filter((r) => "error" in r)).toHaveLength(1);
 });

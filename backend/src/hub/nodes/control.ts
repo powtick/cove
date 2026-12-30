@@ -204,6 +204,7 @@ export class NodeControl {
     };
     await db.transaction((tx) => nodeConnected(tx, this.#id.device, facts, clock.now()));
     const node = new OnlineNode(this.#id.device, this.#id.host, this.#sink, this.#id.dockerHost, protocol);
+    node.topicHomes = hello.topic_homes === true;
     this.#node = node;
     const replaced = registry.attach(node);
     this.#log.info("node_control_connected");

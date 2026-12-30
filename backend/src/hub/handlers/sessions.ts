@@ -35,6 +35,7 @@ function sessionView(row: SessionListRow, workspaces: readonly ReportedWorkspace
   const background = backgroundSummary(row.summary.state, waiting);
   const view: CoveSession = {
     summary: row.summary,
+    home_topic: row.home_topic,
     ...(background && { background }),
     device: row.device,
     created_by: row.created_by,

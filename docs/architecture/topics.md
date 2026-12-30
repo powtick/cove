@@ -101,3 +101,11 @@ During a move, `session/launch_progress` for this request carries `stage: "creat
 - The counts are not stored; they come from the hosted summaries when a topic is read.
 
 Migration `0009_topic_homes.sql` adds `session_topics.repos` (JSON snapshots, default empty) and `topic_homes` keyed by topic and device. Each row records a path and workspace. The active row matches the main session device. Dissolving deletes the rows and leaves directories intact.
+
+## 6. Home lifecycle
+
+Nodes advertise `topic_homes` in their control hello. On connection the hub backfills missing directories for main sessions on that device. A topic made of an existing session keeps its cwd. Explicit launch locations are respected. Home creation needs the capability when no other place is specified.
+
+The node builds `~/.cove/topics/<topic id>` once, registers the project and uses the ordinary launch and startup dialog path. Git is optional. Only the initial commit uses a fallback identity. The project setting [autoMemoryEnabled](https://code.claude.com/docs/en/memory#enable-or-disable-auto-memory) disables Claude Code's automatic memory in this project. On definite launch failure, the node compares the complete tree including Git metadata before reclaiming an untouched new directory.
+
+The hub serializes replacements and interrupts the running turn before transferring a home. It relays bounded chunks, including hidden files and uncommitted content. The receiver checks the digest of the staged tree, moves any earlier copy aside, then renames the staged directory into place. Interruptions leave the original authoritative. Only recording a successful main session selects the new location. The source stays on disk. There is no continuous replication.

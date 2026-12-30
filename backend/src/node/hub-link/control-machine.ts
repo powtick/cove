@@ -148,6 +148,7 @@ export class ControlLinkMachine {
           type: "hello",
           protocol: { min: NODE_PROTOCOL_MIN, max: NODE_PROTOCOL_MAX },
           ...facts,
+          topic_homes: true,
         },
       },
     ];

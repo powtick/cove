@@ -55,6 +55,7 @@ import type { SessionDeps } from "./sessions/deps.js";
 import { SessionFollower } from "./sessions/follower.js";
 import { InFlightLaunches } from "./sessions/launches.js";
 import { SwitchCoordinator } from "./sessions/switch-coordinator.js";
+import { backfillHomes } from "./topics/home.js";
 import { topicEffects } from "./topics/started.js";
 import { PeerEvents } from "./watch/peer-events.js";
 
@@ -187,6 +188,7 @@ export class HubApp {
         ...options.update,
         onUpgradeError: (error) => this.#log.error("hub_upgrade_failed", { code: errorCodeForLog(error) }),
         dispatchToNode: (device, frame) => this.registry.get(device)?.send(frame),
+        pause: (ms) => new Promise<void>((resolve) => scheduler.scheduleOnce(resolve, ms)),
         nodeProtocol: (device) => this.registry.get(device)?.protocol,
         db,
         clock,
@@ -418,6 +420,12 @@ export class HubApp {
 
   async #online(node: OnlineNode, name: string): Promise<void> {
     await this.gateway.publisher.devices([node.device]);
+    if (node.topicHomes && this.gateway.deps.modules.includes("topics"))
+      runDetached(
+        "topic_homes",
+        backfillHomes(this.sessions, node.device).then((ids) => this.gateway.publisher.topics(ids)),
+        (task) => this.#log.warn(task, {}),
+      );
     // Connecting waits for the node to dial its links back: it runs on its own.
     runDetached("upstream_connect", this.#host(node.host, name), (task, error) => this.#log.warn(task, { error: error instanceof Error ? error.message : String(error) }));
   }

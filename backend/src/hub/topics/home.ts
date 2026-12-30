@@ -1,0 +1,114 @@
+// Prepare the directory before launching. Only the launch transaction changes the active copy.
+import type * as z from "zod";
+import { Empty, type SessionTopic } from "../../ops/index.js";
+import type { SqlRunner } from "../../platform/db.js";
+import { HomeChunk, HomeReply, type HomeRequest } from "../../shared/topic-home.js";
+import { lockTopic } from "../db/repos/topics.js";
+import { jsonObject } from "../handlers/context.js";
+import { Refused } from "../outcome.js";
+import type { SessionDeps } from "../sessions/deps.js";
+import { sessionSummary } from "../sessions/model.js";
+
+export interface HomeLocation {
+  device: string;
+  workspace: string;
+  path: string;
+}
+
+export async function recordHome(tx: SqlRunner, topic: string, home: HomeLocation) {
+  await tx.query(
+    `insert into topic_homes(topic,device,workspace,path) values ($1,$2,$3,$4)
+   on conflict(topic,device) do update set workspace=excluded.workspace,path=excluded.path`,
+    [topic, home.device, home.workspace, home.path],
+  );
+}
+
+function control(deps: SessionDeps, topic: string) {
+  const transfer = deps.newId();
+  return async <T>(device: string, step: HomeRequest["step"], schema: z.ZodType<T>) => {
+    const support = deps.nodes.homes?.(device);
+    if (!support) throw new Refused(support === false ? "capability_missing" : "host_unreachable", { device });
+    const answer = await deps.nodes.call(device, "topic/home", jsonObject({ topic, transfer, step }));
+    if (answer.kind === "lost" || answer.kind === "unreachable") throw new Refused("host_unreachable", { device });
+    if (answer.kind === "error") throw new Refused("topic_home_failed", { device, reason: answer.data.reason ?? answer.name });
+    const result = schema.safeParse(answer.result);
+    if (!result.success) throw new Refused("topic_home_failed", { device, reason: "invalid_reply" });
+    return result.data;
+  };
+}
+
+export async function ensureHome(deps: SessionDeps, topic: string, name: string, device: string, existing: boolean) {
+  const reply = await control(deps, topic)(device, { action: "ensure", name, existing }, HomeReply);
+  return { location: { device, path: reply.path, workspace: reply.workspace }, fingerprint: reply.fingerprint };
+}
+
+export async function discardHome(deps: SessionDeps, topic: string, location: HomeLocation, fingerprint: string) {
+  const { device, workspace } = location;
+  await deps.nodes.call(device, "topic/home", { topic, transfer: deps.newId(), step: { action: "discard", workspace, fingerprint } });
+}
+
+export async function backfillHomes(deps: SessionDeps, device: string, only?: string) {
+  const { rows } = await deps.db.query(
+    `select t.id,t.name,t.main_session from session_topics t
+    join sessions s on s.id=t.main_session left join topic_homes h on h.topic=t.id and h.device=s.node_device_id
+    where s.node_device_id=$1 and h.topic is null and ($2::text is null or t.id=$2)`,
+    [device, only ?? null],
+  );
+  const ready: string[] = [];
+  for (const row of rows) {
+    const id = String(row.id);
+    try {
+      const { location } = await ensureHome(deps, id, String(row.name), device, true);
+      await deps.db.transaction(async (tx) => {
+        const t = await lockTopic(tx, id);
+        if (t?.main_session === row.main_session) await recordHome(tx, id, location);
+      });
+      ready.push(id);
+    } catch (error) {
+      if (!(error instanceof Refused)) throw error;
+    }
+  }
+  return ready;
+}
+
+async function stopTurn(deps: SessionDeps, session: string) {
+  const summary = await sessionSummary(deps.db, session);
+  if (!summary || summary.state.presence === "exited" || summary.state.activity === "idle") return;
+  const interrupted = await deps.abp.call("session/interrupt", { session, idempotency_key: deps.newId() });
+  if (interrupted.kind !== "ok") throw new Refused("topic_home_failed", { reason: "interrupt_failed" });
+  for (let i = 0; i < 100; i++) {
+    const current = await sessionSummary(deps.db, session);
+    if (current?.state.activity === "idle" || current?.state.presence === "exited") return;
+    if (!deps.pause) break;
+    await deps.pause(100);
+  }
+  throw new Refused("topic_home_failed", { reason: "still_running" });
+}
+
+export async function copyHome(deps: SessionDeps, topic: SessionTopic, device: string, requestId: string): Promise<HomeLocation> {
+  const source = topic.home?.device;
+  if (!source || !deps.nodes.homes?.(source)) throw new Refused("host_unreachable", { device: source ?? device });
+  if (!deps.nodes.homes?.(device)) throw new Refused(deps.nodes.homes?.(device) === false ? "capability_missing" : "host_unreachable", { device });
+  const call = control(deps, topic.id);
+  const progress = (bytes: number) => deps.launchProgress?.({ request_id: requestId, stage: "creating_session", copy: { bytes } });
+  progress(0);
+  await stopTurn(deps, topic.main_session);
+  try {
+    let bytes = 0;
+    for (;;) {
+      const chunk = await call(source, { action: "send" }, HomeChunk);
+      if ("digest" in chunk) {
+        const result = await call(device, { action: "install", digest: chunk.digest }, HomeReply);
+        return { device, workspace: result.workspace, path: result.path };
+      }
+      await call(device, { action: "receive", part: chunk.part }, Empty);
+      if (chunk.part.kind === "file") {
+        bytes += Buffer.byteLength(chunk.part.bytes, "base64");
+        progress(bytes);
+      }
+    }
+  } catch (error) {
+    await Promise.allSettled([source, device].map((d) => call(d, { action: "abort" }, Empty)));
+    throw error;
+  }
+}

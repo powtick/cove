@@ -60,7 +60,11 @@ export async function sessionCreate(deps: SessionDeps, caller: SessionCaller, pa
   if (!(await reserveSessionName(deps.db, params.name, request))) return refuse("name_taken");
   const refs = await checkAttachments(deps.db, { parts: params.first_input?.parts ?? [] }, deps.clock.now());
   if (!refs.ok) return refs;
-  const placed = await place(deps, params, request);
+  const home = topic?.home;
+  const placed: Outcome<Placed> =
+    home && "workspace" in params.place && params.place.workspace === home.workspace
+      ? ok({ workspace: home.workspace, checkout: checkoutOf(home.workspace, home.path) })
+      : await place(deps, params, request);
   if (!placed.ok) return placed;
   const where = placed.value;
   const launch = deps.newId();
