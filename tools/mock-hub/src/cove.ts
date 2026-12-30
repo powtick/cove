@@ -443,7 +443,7 @@ function dispatchOp(state: MockState, listeners: HubListeners, ctx: CoveCallCont
         device: device.id,
         created_by: actor,
         ...topicOf(state, actor),
-        ...(ws.home_topic && { home_topic: ws.home_topic }),
+        ...(ws.home_topic && { home_topic: ws.home_topic, ...(ws.home_name && { home_name: ws.home_name }) }),
         ...(serviceId ? { service: serviceId } : {}),
         ...(wt ? { worktree: { id: wt.id, path: wt.path, ...(wt.branch ? { branch: wt.branch } : {}) } } : {}),
         ...(typeof params.subdir === "string" ? { subdir: params.subdir } : {}),

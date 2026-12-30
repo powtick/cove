@@ -57,7 +57,10 @@ function placeOf(
   const wt = session.worktree;
   const ws = wt ? workspaces.find((w) => w.worktrees.some((x) => x.id === wt.id)) : workspaces.find((w) => w.id === session.summary.workspace?.id && w.device === session.device);
   const home = session.home_topic ?? ws?.home_topic;
-  if (home) return { home_topic: scoped(hubId, home), repo: topics?.[home]?.name ?? "", branch: "", project: ws?.id ?? session.summary.workspace?.id ?? home };
+  if (home) {
+    const repo = topics?.[home]?.name ?? session.home_name ?? ws?.home_name ?? ws?.name ?? session.summary.workspace?.name ?? home;
+    return { home_topic: scoped(hubId, home), repo, branch: "", project: ws?.id ?? session.summary.workspace?.id ?? home };
+  }
   const tree = ws?.worktrees.find((x) => x.id === wt?.id);
   const repo = ws ? projectName(ws) : (session.summary.workspace?.repo?.name ?? session.summary.workspace?.name ?? displayNameFor(platform, wt?.path ?? ""));
   const branch = ws?.kind === "dir" ? "" : (tree?.branch ?? wt?.branch ?? session.summary.workspace?.branch ?? displayNameFor(platform, wt?.path ?? ""));

@@ -5,7 +5,7 @@ import { OPS, type OpName, type OpParams, type OpResult, sessionName, type Topic
 import { MockError, paginate, toJson } from "./protocol.js";
 import { broadcastSession, broadcastTopic, type HubListeners, type MockSessionRecord, type MockState, type MockTopic, nextId, nowIso, sessionOf, topicView } from "./state.js";
 
-import { copyHome, installHome, prepareHome, repositories } from "./topic-homes.js";
+import { copyHome, installHome, prepareHome, publishHomes, repositories } from "./topic-homes.js";
 
 interface TopicCall {
   readonly progress: (request: string, bytes: number, total: number) => void;
@@ -89,6 +89,14 @@ const handlers: Handlers = {
     const topic = topicNamed(state, p.topic);
     if (topic.version !== p.version) throw new MockError("conflict", "topic version mismatch", { current: toJson(topicView(state, topic)) });
     edit(state, topic, { name: p.name });
+    const homes = [...state.workspaces.values()].filter((w) => w.home_topic === topic.id);
+    for (const ws of homes) ws.home_name = topic.name;
+    if (homes.length) publishHomes(state, listeners, homes);
+    for (const rec of state.sessions.values()) {
+      if (rec.home_topic !== topic.id) continue;
+      rec.home_name = topic.name;
+      broadcastSession(state, listeners, rec);
+    }
     broadcastTopic(state, listeners, topic);
     return { topic: topicView(state, topic) };
   },
@@ -108,8 +116,19 @@ const handlers: Handlers = {
 
 function openAt(on: TopicCall, topic: Pick<MockTopic, "id" | "name">, home: TopicHome | undefined, create: Omit<OpParams<"topic/start">, "topic_name">) {
   const params = OPS["session/create"].params.parse({ ...create, place: create.place ?? { workspace: home?.workspace } });
-  installHome(on.state, topic, home, on.listeners);
-  return on.openSession(params);
+  // Resolve the place against a tentative workspace. Publish it only once the session exists.
+  const root = home?.path;
+  const fresh = root && !on.state.fs.has(root);
+  const ws = installHome(on.state, topic, home);
+  try {
+    const opened = on.openSession(params);
+    if (ws) publishHomes(on.state, on.listeners, [ws]);
+    return opened;
+  } catch (error) {
+    if (ws) on.state.workspaces.delete(ws.id);
+    if (fresh) for (const path of on.state.fs.keys()) if (path === root || path.startsWith(root + "/")) on.state.fs.delete(path);
+    throw error;
+  }
 }
 
 function topicNamed(state: MockState, ref: string): MockTopic {

@@ -27,7 +27,7 @@ export function prepareHome(state: MockState, topic: string, device: string, req
   if (state.scenarios.has("topic-node-old")) throw new MockError("capability_missing", "update the node", { device });
   const path = `/home/dev/.cove/topics/${topic}`;
   const workspace = [...state.workspaces.values()].find((ws) => ws.device === device && ws.home_topic === topic)?.id ?? nextId(state, "0190a8f7");
-  return { ...pending, ready: true, path, workspace, files: nextId(state, "0190a8f8") };
+  return { ...pending, ready: true, path, workspace, files: `topic-home:${topic}:${device}` };
 }
 
 export function installHome(state: MockState, { id: topic, name: title }: Pick<MockTopic, "id" | "name">, home: TopicHome | undefined, listeners?: HubListeners) {
@@ -50,6 +50,7 @@ export function installHome(state: MockState, { id: topic, name: title }: Pick<M
     id: workspace,
     device,
     home_topic: topic,
+    home_name: title,
     kind: "git",
     position: state.workspaces.size,
     name: topic,
@@ -58,7 +59,12 @@ export function installHome(state: MockState, { id: topic, name: title }: Pick<M
     worktrees: [{ id: nextId(state, "0190a8f5"), path, name: topic, main: true, branch: "main", live_sessions: 0 }],
   };
   state.workspaces.set(workspace, ws);
-  listeners?.onTopicChange("worktrees", undefined, state.topicLog.append({ upserts: [ws] }, "worktrees"));
+  if (listeners) publishHomes(state, listeners, [ws]);
+  return ws;
+}
+
+export function publishHomes(state: MockState, listeners: HubListeners, upserts: MockWorkspace[]) {
+  listeners.onTopicChange("worktrees", undefined, state.topicLog.append({ upserts }, "worktrees"));
 }
 
 export function setHomes(state: MockState, listeners?: HubListeners) {

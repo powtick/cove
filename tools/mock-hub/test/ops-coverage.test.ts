@@ -6,8 +6,8 @@ import { join, resolve } from "node:path";
 import { ClientEngine, type ClientOutput } from "@agent-bridge/client";
 import { isJsonObject, type JsonValue } from "@agent-bridge/protocol";
 import { CLIENT_ROUTES, COVE_API_VERSION, type Domain, OPS, type OpName, parseConnectLink, SESSION_EVENT_TYPES, workspacePageToken } from "@cove/backend/ops";
-
 import { buildFixtureBundle, MOCK_DEFAULTS, MockHub, SCENARIO_NAMES } from "../src/index.js";
+import { prepareHome } from "../src/topic-homes.js";
 
 const FIXED_NOW = MOCK_DEFAULTS.baseTimeMs;
 
@@ -151,6 +151,20 @@ describe("mock-hub complete OPS coverage", () => {
     expect(current.worktrees[0]?.id).not.toBe(original.id);
     expect(resumed.session.workspace).toMatchObject({ id: current.id, worktree: { id: current.worktrees[0]!.id } });
     expect(hub.callOp("repo/remove", { workspace: current.id })).toMatchObject({ ok: false, error: { name: "repo_has_sessions" } });
+  });
+
+  test("failed topic starts leave no home behind and a ready home keeps its file target", () => {
+    const hub = new MockHub({ now: () => FIXED_NOW });
+    const params = { device: MOCK_DEFAULTS.deviceMiniId, agent: "claude-code", topic_name: "Billing" };
+    const before = [...hub.state.fs.keys()];
+    const registered = [...hub.state.workspaces.keys()];
+    const failed = hub.callOp("topic/start", { ...params, request_id: "mock-topic-fail", place: { workspace: "missing" } });
+    expect(failed).toMatchObject({ ok: false, error: { name: "not_found" } });
+    expect([...hub.state.workspaces.keys()]).toEqual(registered);
+    expect([...hub.state.fs.keys()]).toEqual(before);
+    expect(hub.callOp("topic/start", { ...params, request_id: "mock-topic-ok" }).ok).toBe(true);
+    const topic = [...hub.state.topics.values()][0]!;
+    expect(prepareHome(hub.state, topic.id, params.device, true)).toEqual(topic.home);
   });
 
   test("every op in OPS executes, validates against OPS[op].result, and rejects invalid params", () => {

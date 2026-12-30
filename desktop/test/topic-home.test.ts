@@ -9,7 +9,7 @@ import { addRepoOp, createSessionOp } from "../src/renderer/src/data/create-ops"
 import { startHubData } from "../src/renderer/src/data/hub";
 import { Launches } from "../src/renderer/src/data/launch";
 import { locationOf, sessionFiles } from "../src/renderer/src/data/session-file";
-import { makeTopicOp, renameTopicOp, replayRepos, saveReposOp } from "../src/renderer/src/data/topic-ops";
+import { dissolveTopicOp, makeTopicOp, renameTopicOp, replayRepos, saveReposOp } from "../src/renderer/src/data/topic-ops";
 import { scoped, snapshotOf, unscoped } from "../src/renderer/src/data/view";
 import { diskOf, FILES, makeT, STRINGS, workingText } from "../src/renderer/src/shared";
 import { domainInfo, HUB_ID, MockBridge, MockWire, StepClock } from "./data-wire";
@@ -98,6 +98,11 @@ test("a topic starts in its own workspace, hidden from projects and checkouts, n
   expect(main()).toMatchObject({ repo: "Billing", branch: "", home_topic: topic.id });
   await h.run(renameTopicOp(h.runtime, topic.id, "Payments", topic.version));
   expect(main()?.repo).toBe("Payments");
+  await h.run(dissolveTopicOp(h.runtime, topic.id, false));
+  expect(main()).toMatchObject({ repo: "Payments", branch: "", home_topic: topic.id });
+  expect(h.snap().projects).toEqual(projects);
+  expect(locationOf(h.runtime, result.scopedId)?.root).toBe(topic.home?.path);
+  expect(locationOf(h.runtime, topic.home?.files ?? "")).toBeUndefined();
 });
 
 test("an existing main keeps its own location while its home becomes available and opens through a separate file target", async () => {
