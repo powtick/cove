@@ -15,7 +15,7 @@ import { type CoveActor, OPS, type OpName, type OpResult, opMethod } from "../..
 import { TOPIC_CLOSE_RETRY_MS } from "../../../src/shared/constants.js";
 import { runDetached } from "../../../src/shared/detached.js";
 import { type ContractPeer, expectError, readResult, rpc } from "../../contract/case.js";
-import { agent, ids, now } from "../../contract/fixtures.js";
+import { agent, ids, now, version } from "../../contract/fixtures.js";
 import { hello, initialize as initializeParams } from "../../contract/gateway.js";
 import { hubDatabaseTemplate } from "../../contract/hub-database.js";
 import { clientPeer, FakeNode } from "../../contract/hub-peers.js";
@@ -475,4 +475,22 @@ test("the panel can reach an active home by its own handle and loses access on d
   expect(await call("fs/list", params)).toEqual({ items: [] });
   await call("topic/dissolve", { topic: topic.id, close_sessions: false });
   expectError(await rpc(phone)(opMethod("fs/list"), params), "not_found");
+});
+
+test("device rename pushes the current home and removed project device names", async () => {
+  const project = { device: ids.personalDevice, workspace: ids.workspace };
+  const { topic } = await call("topic/start", launch({ topic_name: "Names", repos: [project] }));
+  await harness.db.query("delete from device_workspaces where id=$1", [ids.workspace]);
+  const { cursor } = await call("topic/list", {});
+  await rpc(owner)("_cove/watch", { subscriptions: [{ topic: "session_topics", after: jsonObject(cursor) }] });
+  topicsSeen(owner);
+  await call("device/rename", { device: project.device, version, name: "Changed" });
+  await app.idle();
+  expect(topicsSeen(owner)).toContainEqual(
+    expect.objectContaining({
+      upserts: expect.arrayContaining([
+        expect.objectContaining({ id: topic.id, home: expect.objectContaining({ device_name: "Changed" }), repos: [expect.objectContaining({ device_name: "Changed", removed: true })] }),
+      ]),
+    }),
+  );
 });
