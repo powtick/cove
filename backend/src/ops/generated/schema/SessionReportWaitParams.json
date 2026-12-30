@@ -15,6 +15,12 @@
     "received": {
       "type": "string",
       "minLength": 1
+    },
+    "phase": {
+      "description": "The waiting_phase returned with the question that was printed.",
+      "type": "string",
+      "format": "starts_with",
+      "pattern": "^waiting\\/.*"
     }
   },
   "required": [

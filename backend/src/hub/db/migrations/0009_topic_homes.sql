@@ -26,7 +26,6 @@ create table delegations (
   route jsonb not null,
   turn_id text,
   wait_until timestamptz,
-  received boolean not null default false,
   finished boolean not null default false,
   primary key (session_id, input_id)
 );
@@ -37,9 +36,13 @@ create index delegations_sender on delegations (sender, sender_turn) where not f
 create table turn_reports (
   session_id text not null,
   turn_id text not null,
-  input_id text not null,
+  recipient text not null,
+  phase text not null,
+  owner_id text not null,
+  input_id text unique,
   target text,
   body text not null,
   sent boolean not null default false,
-  primary key (session_id, turn_id)
+  primary key (session_id, turn_id, recipient, phase)
 );
+create index turn_reports_pending on turn_reports (session_id,owner_id) where not sent;

@@ -4,6 +4,7 @@ import { getJobByKey } from "../../../src/hub/db/repos/jobs.js";
 import { insertSession } from "../../../src/hub/db/repos/session-writes.js";
 import { dispatchLetter } from "../../../src/hub/gateway/cli-letter.js";
 import type { NodeAnswer } from "../../../src/hub/handlers/context.js";
+import { readLetter } from "../../../src/hub/handlers/read.js";
 import { planDelegation, recordDelegation, reportWait } from "../../../src/hub/sessions/delegations.js";
 import type { SessionDeps } from "../../../src/hub/sessions/deps.js";
 import { InFlightLaunches } from "../../../src/hub/sessions/launches.js";
@@ -52,12 +53,12 @@ afterEach(async () => {
   await harness.close();
 });
 
-async function summary(id: string, activity: string) {
+async function summary(id: string, activity: string, since = now, background = 0) {
   const data = {
     id,
     agent: { id: "echo", name: "Echo", support: "supported" },
     source: "terminal",
-    state: { presence: "live", activity, since: now, fresh: true, ...(activity === "waiting" && { waiting_on: "permission" }) },
+    state: { presence: "live", activity, since, ...(background && { background: { count: background } }), fresh: true, ...(activity === "waiting" && { waiting_on: "permission" }) },
     created_at: now,
     updated_at: now,
     last_activity_at: now,
@@ -188,7 +189,7 @@ test("waiting reports once to a replacement and an archived sender stays closed"
   expect(await processInput("B", "task")).toBe("again");
   await summary("B", "waiting");
   await deps.db.query("update sessions set archived_at=$1,replaced_by='C' where id='A'", [now]);
-  expect(await processInput("B", "task")).toBe("done");
+  expect(await processInput("B", "task")).toBe("again");
   expect(sent[0]?.session).toBe("C");
   expect(JSON.stringify(sent[0])).toContain("waiting");
   await deps.db.query("update sessions set archived_at=$1 where id='C'", [now]);
@@ -241,3 +242,42 @@ test("moving main holds reports until failure or successful redirection", async 
     expect(sent.at(-1)?.session).toBe(replaced ? "C" : "A");
   }
 });
+
+async function finish(session: string, id: string) {
+  await deps.db.query("update abp_turns set turn=$3 where session=$1 and id=$2", [session, id, JSON.stringify({ id, status: "completed" })]);
+  await summary(session, "idle");
+}
+test("each question gets one waiting report and the same turn still reports its end", async () => {
+  await delegate("A", "B", "letter");
+  await turn("B", "letter", "t", "running");
+  for (const offset of [0, 1000]) {
+    await summary("B", "waiting", new Date(at + offset).toISOString());
+    expect(await processInput("B", "letter")).toBe("again");
+    expect(await processInput("B", "letter")).toBe("again");
+    await summary("B", "working");
+    expect(await processInput("B", "letter")).toBe("again");
+  }
+  await finish("B", "t");
+  expect(await processInput("B", "letter")).toBe("done");
+  expect(sent.map((p) => JSON.stringify(p).includes("waiting"))).toEqual([true, true, false]);
+  expect(new Set(sent.map((p) => p.input_id)).size).toBe(3);
+});
+for (const individual of [true, false])
+  test((individual ? "send --wait" : "wait") + " sees one question and still gets the final answer", async () => {
+    const input = individual ? { input_id: "letter" } : {};
+    await delegate("A", "B", "letter", true, individual);
+    await turn("B", "letter", "t", "running");
+    await summary("B", "waiting");
+    await reportWait(deps, actor("A"), { session: "B", ...input });
+    const read = await readLetter(deps.db, "B", "letter", false);
+    if (!read.ok) throw new Error("read failed");
+    const phase = read.value.result.waiting_phase;
+    await reportWait(deps, actor("A"), { session: "B", ...input, received: individual ? "letter" : "t", phase });
+    at += REPORT_WAIT_MS + 1;
+    await processInput("B", "letter");
+    expect(sent).toHaveLength(0);
+    await finish("B", "t");
+    expect(await processInput("B", "letter")).toBe("done");
+    expect(sent).toHaveLength(1);
+    expect(JSON.stringify(sent[0])).toContain("completed");
+  });

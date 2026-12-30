@@ -39,6 +39,10 @@
         ]
       }
     },
+    "waiting_phase": {
+      "description": "Opaque identifier for this wait within a delegated turn.",
+      "type": "string"
+    },
     "wait_state": {
       "description": "The recipient needs a response or can no longer receive this input.",
       "type": "string",

@@ -65,18 +65,23 @@ function internal(message: string): { readonly name: "internal"; readonly retrya
   return { name: "internal", retryable: false, message };
 }
 
+type Receipt = { received: string; phase?: string | undefined };
+
 /** Read only the turn that just settled. A tool-only turn has no reply to print. */
-async function lastTurnReply(call: CliCaller, session: string, receipts: Map<string, string>) {
+async function lastTurnReply(call: CliCaller, item: CliWaitItem, receipts: Map<string, Receipt>) {
+  const { session } = item;
   const reply = await call.call("session/read", { session, turns: 1 });
   if (!reply.ok) return;
-  const turn = OPS["session/read"].result.safeParse(reply.result).data?.turns.at(-1);
-  if (turn && call.reports) receipts.set(session, turn.id);
+  const data = OPS["session/read"].result.safeParse(reply.result).data;
+  const turn = data?.turns.at(-1);
+  const phase = item.state === "waiting" ? data?.waiting_phase : undefined;
+  if (turn && call.reports && (item.state !== "waiting" || phase)) receipts.set(session, { received: turn.id, phase });
   return replyOfNewestTurn(reply.result);
 }
 
-async function withReply(call: CliCaller, item: CliWaitItem, receipts: Map<string, string>): Promise<CliWaitItem> {
+async function withReply(call: CliCaller, item: CliWaitItem, receipts: Map<string, Receipt>): Promise<CliWaitItem> {
   if (!item.settled) return item;
-  const reply = await lastTurnReply(call, item.session, receipts);
+  const reply = await lastTurnReply(call, item, receipts);
   const snapshot = item.pending_interactions > 0 ? await call.call("session/get", { session: item.session }) : undefined;
   return { ...item, ...(reply !== undefined && { reply }), ...(snapshot?.ok && { interactions: pendingCards(snapshot.result) }) };
 }
@@ -266,8 +271,11 @@ async function runPauseAll(paused: boolean, context: RunContext): Promise<number
   return runCall("domain/update_settings", { key: "automations", value: { paused }, version: automations.version }, context);
 }
 
-function shouldAcknowledge(call: CliCaller, receipt: JsonObject, timedOut: boolean, turn: string | undefined, state: string) {
-  return !timedOut && call.reports && (turn || state === "failed" || state === "cancelled") && receipt.report === true;
+function letterReceipt(call: CliCaller, receipt: JsonObject, result: { timedOut: boolean; waiting_phase?: string | undefined; delivery?: { turn?: string | undefined; state: string } | undefined }) {
+  const { delivery, waiting_phase: phase } = result;
+  if (result.timedOut || !call.reports || receipt.report !== true || !delivery) return;
+  if (delivery.turn === "running") return phase;
+  if (delivery.turn || delivery.state === "failed" || delivery.state === "cancelled") return "final";
 }
 
 async function runSend(action: Extract<CliAction, { kind: "send" }>, context: RunContext): Promise<number> {
@@ -297,10 +305,10 @@ async function runSend(action: Extract<CliAction, { kind: "send" }>, context: Ru
     settled: !timedOut,
     ...(reply && { reply }),
   };
-  const received = shouldAcknowledge(context.call, receipt, timedOut, delivery?.turn, state);
-  if (received) updated.report = false;
+  const received = letterReceipt(context.call, receipt, result);
+  if (received === "final") updated.report = false;
   context.writeOut(formatSendWait(updated, item, timedOut, context.mode));
-  if (received) await context.call.call("session/report_wait", { session, input_id: receipt.input_id, received: receipt.input_id });
+  if (received) await context.call.call("session/report_wait", { session, input_id: receipt.input_id, received: receipt.input_id, ...(received !== "final" && { phase: received }) });
   return 0;
 }
 
@@ -322,9 +330,9 @@ async function runCreate(action: Extract<CliAction, { kind: "create" }>, context
   if (stopped !== undefined) return stopped;
   const item = outcome.items[0];
   if (item === undefined) return context.fail(internal("the session list did not report the new session"));
-  const receipts = new Map<string, string>();
+  const receipts = new Map<string, Receipt>();
   const read = await withReply(context.call, item, receipts);
-  const result = receipts.size && isJsonObject(response.result) && response.result.report === true ? { ...response.result, report: false } : response.result;
+  const result = receipts.size && item.state !== "waiting" && isJsonObject(response.result) && response.result.report === true ? { ...response.result, report: false } : response.result;
   context.writeOut(formatCreateWait(result, read, outcome.timed_out, context.mode));
   await acknowledge(context.call, receipts);
   return 0;
@@ -342,8 +350,8 @@ async function runClose(calls: readonly CliCloseStep[], context: RunContext): Pr
   return failure === undefined ? 0 : cliExitCodeOf(failure);
 }
 
-async function acknowledge(call: CliCaller, receipts: Map<string, string>) {
-  for (const [session, received] of receipts) await call.call("session/report_wait", { session, received });
+async function acknowledge(call: CliCaller, receipts: Map<string, Receipt>) {
+  for (const [session, { received, phase }] of receipts) await call.call("session/report_wait", { session, received, ...(phase && { phase }) });
 }
 
 async function runWait(sessions: readonly string[], any: boolean, timeoutSeconds: number, context: RunContext): Promise<number> {
@@ -357,7 +365,7 @@ async function runWait(sessions: readonly string[], any: boolean, timeoutSeconds
   });
   const stopped = waitStopped(outcome, context);
   if (stopped !== undefined) return stopped;
-  const receipts = new Map<string, string>();
+  const receipts = new Map<string, Receipt>();
   const items = await Promise.all(outcome.items.map((item) => withReply(context.call, item, receipts)));
   context.writeOut(formatWaitItems(items, outcome.timed_out, context.mode));
   await acknowledge(context.call, receipts);

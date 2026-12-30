@@ -10,6 +10,7 @@ import { first, json, text, textOrNull } from "../db/repos/row.js";
 import { JOB_KINDS } from "../jobs/kinds.js";
 import { ok } from "../outcome.js";
 import type { SessionDeps } from "./deps.js";
+import { waitingPhase } from "./report-phase.js";
 
 export const RouteSchema = z.array(z.object({ session: z.string(), turn: z.string().nullable() }));
 export const DelegationSchema = z.object({ input: z.string().optional(), sender: z.string(), turn: z.string().nullable(), route: RouteSchema, wait: z.boolean() });
@@ -72,39 +73,46 @@ export async function recordDelegation(tx: SqlRunner, deps: Deps, session: strin
   return true;
 }
 
-async function receivedTurn(db: SqlRunner, session: string, id: string) {
-  const delivery = await letterDelivery(db, session, id);
-  if (delivery?.input.state === "failed") return "input/" + id;
-  return delivery?.turn?.id;
+// Acknowledging a question never consumes the eventual result. A receipt can win the
+// outbox key even if the polling job has yet to see this turn.
+async function acknowledge(db: SessionDeps["db"], { session, id, recipient, turn, phase }: { session: string; id: string; recipient: string; turn: string; phase: string }) {
+  await db.transaction(async (tx) => {
+    const row = first(
+      (
+        await tx.query(
+          `insert into turn_reports(session_id,turn_id,recipient,phase,owner_id,body,sent)
+ values($1,$2,$3,$4,$5,'',true) on conflict(session_id,turn_id,recipient,phase)
+ do update set sent=true where not turn_reports.sent returning input_id,target`,
+          [session, turn, recipient, phase, id],
+        )
+      ).rows,
+    );
+    if (row?.input_id && row.target) await tx.query("delete from delegations where session_id=$1 and input_id=$2", [text(row, "target"), text(row, "input_id")]);
+    await tx.query("update delegations set wait_until=null,turn_id=$3 where session_id=$1 and input_id=$2", [session, id, turn]);
+  });
 }
 
-// A CLI process may disappear at any time. A renewable lease only becomes a receipt
-// after the process prints a result for this exact turn.
 export async function reportWait(deps: Pick<SessionDeps, "db" | "clock">, actor: CoveActor, p: OpParams<"session/report_wait">) {
-  if (actor.kind === "agent") {
-    const { session, input_id, received } = p;
-    const key = [session, actor.session, input_id ?? null];
-    if (!received) {
-      await deps.db.query(
-        `update delegations set wait_until=$4 where session_id=$1 and sender=$2 and ($3::text is null or input_id=$3)
-    and not received and jsonb_array_length(route)>0 and (not finished or not exists
-     (select 1 from turn_reports r where r.session_id=$1 and r.turn_id=delegations.turn_id and r.sent))`,
-        [...key, new Date(deps.clock.now().getTime() + REPORT_WAIT_MS).toISOString()],
-      );
-    } else {
-      const { rows } = await deps.db.query(
-        `select input_id,turn_id from delegations where session_id=$1 and sender=$2 and ($3::text is null or input_id=$3)
-    and not received and wait_until is not null and jsonb_array_length(route)>0`,
-        key,
-      );
-      for (const row of rows) {
-        const id = text(row, "input_id");
-        const turn = textOrNull(row, "turn_id") ?? (await receivedTurn(deps.db, session, id));
-        if (turn && (turn === received || (input_id === id && received === id))) {
-          await deps.db.query("update delegations set received=true,turn_id=$3 where session_id=$1 and input_id=$2", [session, id, turn]);
-        }
-      }
-    }
+  if (actor.kind !== "agent") return ok({ result: {} });
+  const { session, input_id, received } = p;
+  const key = [session, actor.session, input_id ?? null];
+  const filter = `session_id=$1 and sender=$2 and ($3::text is null or input_id=$3) and jsonb_array_length(route)>0`;
+  if (!received) {
+    await deps.db.query(
+      `update delegations set wait_until=$4 where ${filter} and (not finished or exists
+ (select 1 from turn_reports r where r.session_id=$1 and r.owner_id=delegations.input_id and not r.sent))`,
+      [...key, new Date(deps.clock.now().getTime() + REPORT_WAIT_MS).toISOString()],
+    );
+    return ok({ result: {} });
+  }
+  const { rows } = await deps.db.query(`select input_id,turn_id from delegations where ${filter} and wait_until is not null`, key);
+  for (const row of rows) {
+    const id = text(row, "input_id");
+    const delivery = await letterDelivery(deps.db, session, id);
+    const turn = textOrNull(row, "turn_id") ?? delivery?.turn?.id ?? (delivery?.input.state === "failed" ? "input/" + id : undefined);
+    if (!turn || (turn !== received && !(input_id === id && received === id))) continue;
+    const phase = p.phase ?? (delivery?.turn?.status === "running" ? await waitingPhase(deps.db, session, turn) : "final");
+    if (phase) await acknowledge(deps.db, { session, id, recipient: actor.session, turn, phase });
   }
   return ok({ result: {} });
 }
