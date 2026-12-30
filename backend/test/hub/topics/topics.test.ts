@@ -435,6 +435,15 @@ test("only the main receives the current facts and a main working elsewhere gets
   expect(await asAgent(child, "topic/hint", {})).toMatchObject({ result: {} });
 });
 
+test("creating without a first input stores the default but promises no report", async () => {
+  const { session } = await start();
+  const created = await asAgent(session.id, "session/create", launch({}));
+  expect(created).toMatchObject({ ok: true, result: { report: false } });
+  if (!created.ok || !isJsonObject(created.result) || !isJsonObject(created.result.session)) throw new Error("missing child");
+  const child = String(created.result.session.id);
+  expect(await asAgent(session.id, "session/prompt", { session: child, input_id: "first", parts: [{ type: "text", text: "task" }] })).toMatchObject({ ok: true, result: { report: true } });
+});
+
 test("create and send expose actual defaults through the authenticated CLI", async () => {
   const { session } = await start();
   for (const report of [true, false]) {
