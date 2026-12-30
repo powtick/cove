@@ -15,6 +15,7 @@ import { insertRetainedProfile } from "../db/repos/profile.js";
 import { insertSettings, readSettings } from "../db/repos/settings.js";
 import { domainName, initialSettings } from "../domain/settings.js";
 import { type Outcome, ok, refuse } from "../outcome.js";
+import { hubTarget } from "../routes.js";
 import type { SetupDone, SetupRequest } from "./protocol.js";
 
 export type { SetupDone, SetupRequest } from "./protocol.js";
@@ -33,7 +34,7 @@ export interface SetupDeps {
   readonly clock: Clock;
   readonly newId: () => string;
   readonly randomBytes: (count: number) => Uint8Array;
-  readonly hub: { readonly id: string; readonly addrs: readonly string[]; readonly fingerprint: string; readonly install?: "direct" | "docker" };
+  readonly hub: { readonly id: string; readonly addrs: readonly string[]; readonly relay_addr?: string | undefined; readonly fingerprint: string; readonly install?: "direct" | "docker" };
   readonly dockerHostOnline?: boolean;
   /** Where backups go until the domain setting is changed (`backups/` in the data directory). */
   readonly backupPath: string;
@@ -72,7 +73,7 @@ export async function setupDomain(deps: SetupDeps, req: SetupRequest | undefined
 }
 
 function linkOf(deps: SetupDeps, code: string | undefined): string {
-  return connectLink({ hub_id: deps.hub.id, addrs: [...deps.hub.addrs], fingerprint: deps.hub.fingerprint, ...(code === undefined ? {} : { code }) });
+  return connectLink({ ...hubTarget(deps.hub), ...(code === undefined ? {} : { code }) });
 }
 
 /** The recovery key: the file's when an earlier run wrote one, otherwise a new one, written before anything else. */

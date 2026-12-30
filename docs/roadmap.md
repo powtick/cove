@@ -55,6 +55,8 @@ As of 2026-12-14, on the backend and on both the desktop and iPhone apps unless 
 
 ## Open questions
 
+- [2026-12-31] **Reaching a hub from outside**. How should a first node install work when only the relay is reachable? Can an already paired client or node recover from a new link with the same hub ID and pin when every saved address has stopped working?
+
 - [2026-12-06] **Version negotiation before the first release that does not upgrade everything in lockstep**: fix the version numbers and minimums of the ABP protocol, `_cove/*`, node and hub, and the minimum herdr-core version, so that clients and nodes that are too old are asked to upgrade (`client_outdated`, `node_outdated`) ([operations.md](architecture/operations.md#5-version-negotiation)).
 - [2026-12-10] A child process started by an agent tool with `--resume <another native id>` or `/clear` may rebind its parent session. Accept the exception, or have the Bridge tell child processes apart ([sessions.md](architecture/sessions.md#how-hooks-attach-and-agents-started-by-hand)).
 - [2026-12-07] **Device module defaults (provisional)**: a pencil to rename next to the device name (from `device/rename`); "Updated" disappears two or three seconds after a round; "Export logs" in About ([modules.md](../design/modules.md)).

@@ -5,6 +5,7 @@ import { createPairingCode } from "../auth/pairing.js";
 import { revokeOtherClient } from "../auth/revoke.js";
 import { notifyPrefs } from "../db/repos/clients.js";
 import { type Outcome, ok, refuse } from "../outcome.js";
+import { hubTarget } from "../routes.js";
 import type { Caller, Handled, HandlerDeps } from "./context.js";
 
 export async function clientRevoke(deps: HandlerDeps, caller: Caller, params: OpParams<"client/revoke">): Promise<Outcome<Handled<OpResult<"client/revoke">>>> {
@@ -27,6 +28,6 @@ export async function clientCreatePairing(
 ): Promise<Outcome<Handled<OpResult<"client/create_pairing">>>> {
   if (!caller.client) return refuse("forbidden");
   const { code, expires_at } = await createPairingCode(deps, { client: caller.client, request_id: params.request_id });
-  const link = connectLink({ hub_id: deps.hub.id, addrs: [...deps.hub.addrs], fingerprint: deps.hub.fingerprint, code });
+  const link = connectLink({ ...hubTarget(deps.hub), code });
   return ok({ result: { code, link, expires_at: expires_at.toISOString() } });
 }

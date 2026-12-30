@@ -24,6 +24,7 @@ import { authenticateNode, type NodeIdentity } from "../nodes/authenticate.js";
 import { type EnrollDeps, enrollNode } from "../nodes/enroll.js";
 import { installScript } from "../nodes/install.js";
 import { windowsInstallScript } from "../nodes/install-windows.js";
+import { hubAddresses } from "../routes.js";
 import { type ReleaseStore, serveRelease } from "../updates/releases.js";
 import { ReleaseFailure } from "../updates/source.js";
 import { bodyChunks, fileResponse } from "./file-response.js";
@@ -187,7 +188,7 @@ export class HubHttp {
     const body = NODE_ROUTES["POST /node/join"].request.safeParse(await bodyOf(request));
     if (!body.success) return failure("invalid_params");
     const { hub } = this.#deps;
-    const out = await enrollNode({ ...this.#deps, limiter: this.#deps.joinLimiter, hub: { id: hub.id, addrs: [...hub.addrs], fingerprint: hub.fingerprint } }, body.data, address);
+    const out = await enrollNode({ ...this.#deps, limiter: this.#deps.joinLimiter, hub: { id: hub.id, ...hubAddresses(hub), fingerprint: hub.fingerprint } }, body.data, address);
     if (!out.ok) return failure(out.error, out.data);
     return this.#enrolled(CODE_USED_OPS["node/create_join"], out.value);
   }

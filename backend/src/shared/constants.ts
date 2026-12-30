@@ -225,6 +225,11 @@ export const LIMITER_PRUNE_INTERVAL_MS = MINUTE_MS;
 export const HUB_TICK_INTERVAL_MS = 250;
 /** Recheck advertised interfaces even when no application traffic crosses the hub. */
 export const HUB_ADDRESS_INTERVAL_MS = 15 * SECOND_MS;
+/** A configured relay waits for direct connections. While on relay, check for a return home. */
+export const RELAY_DELAY_MS = 2 * SECOND_MS;
+export const DIRECT_RECHECK_MS = 30 * SECOND_MS;
+export const DIRECT_STABLE_MS = 120 * SECOND_MS;
+export const DIRECT_BACKOFF_MAX_MS = 300 * SECOND_MS;
 export const TAILSCALE_STATUS_TIMEOUT_MS = 2 * SECOND_MS;
 /** A notification's preview (the start of a question or reply) is cut to this many characters. */
 export const NOTIFY_PREVIEW_MAX_CHARS = 140;

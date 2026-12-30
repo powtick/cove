@@ -138,6 +138,7 @@ export const NodeWelcomeSchema = z.object({
   host_id: Id.describe("The node's ABP host id."),
   hub_version: Version,
   addrs: z.array(z.string()),
+  relay_addr: z.string().optional(),
   report_host_addresses: z.literal(true).optional(),
   resources_interval_s: z.int().min(1),
 });
@@ -152,7 +153,7 @@ export const HubToNodeSchema = z.union([
   request("request_status", HUB_REQUESTS.request_status.params),
   z.object({ type: z.literal("resources_rate"), interval_s: z.int().min(1) }),
   z.object({ type: z.literal("update"), round: Id.optional(), version: Version, sha256: z.string().regex(/^[0-9a-f]{64}$/) }),
-  z.object({ type: z.literal("addrs_changed"), addrs: z.array(z.string()), fingerprint: z.string() }),
+  z.object({ type: z.literal("addrs_changed"), addrs: z.array(z.string()), relay_addr: z.string().optional(), fingerprint: z.string() }),
   z.object({ type: z.literal("credential_rotated"), credential: z.string() }),
   z.object({ type: z.literal("closing"), reason: z.literal("hub_restarting") }).describe("The hub closes the connection next."),
   reply("launch_params", NODE_REQUESTS.launch_params.result),

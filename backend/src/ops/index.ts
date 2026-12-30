@@ -1,7 +1,9 @@
 // The `_cove` contract: every operation with its params, result, errors, permissions and milestone, plus the
 // subscriptions, notifications, HTTP entry points and the ABP gateway policy (docs/architecture/api.md).
 // The desktop imports it by package name (`@cove/backend/ops`); JSON Schema and Swift are generated from it.
+import { METHOD_CATEGORIES } from "@agent-bridge/protocol";
 import type * as z from "zod";
+import { opMethod } from "./define.js";
 
 import { DEVICE_OPS } from "./device.js";
 import { DOMAIN_OPS } from "./domain.js";
@@ -44,12 +46,16 @@ export {
   CODE_FAILURE_WINDOW_MS,
   CODE_FREE_FAILURES_PER_ADDRESS,
   COVE_API_VERSION,
+  DIRECT_BACKOFF_MAX_MS,
+  DIRECT_RECHECK_MS,
+  DIRECT_STABLE_MS,
   NOTIFY_HEARTBEAT_MS,
   PAIRING_CODE_TTL_MS,
   PRESENCE_REPORT_INTERVAL_MS,
   PRESENCE_SESSIONS_MAX,
   PUSH_ESCALATE_MS,
   READ_TURNS_DEFAULT,
+  RELAY_DELAY_MS,
   TASK_PREVIEW_DEFAULT,
   TASK_RECENT_RUNS,
   TASK_RUNNING_MAX,
@@ -57,6 +63,7 @@ export {
 } from "../shared/constants.js";
 export { DESKTOP_TARGET, DESKTOP_ZIP, releaseUrlPath } from "../shared/release-path.js";
 export { agentUnavailableReasons } from "../shared/schemas/device.js";
+export { isLoopbackEndpoint, parseHostPort } from "../shared/schemas/network.js";
 export { AppleBundleIdSchema, AppleTeamIdSchema, PushBodySchema, PushKindSchema, PushLocationSchema, PushMessageSchema } from "../shared/schemas/push.js";
 export { ABP_POLICY, type AbpMethod, type AbpPolicy, isCliAbpMethod, type Stamp } from "./abp-policy.js";
 export { agentFileCheck } from "./agent-file-check.js";
@@ -93,3 +100,13 @@ export * from "./types/index.js";
 export { ChangedParamsSchema, hasTopic, TOPICS, type TopicSpec, topicModule, UnwatchParamsSchema, WatchParamsSchema, WatchResultSchema } from "./watch.js";
 export { compareWorkspaceOrder, moveWorkspace, workspacePageAfter, workspacePageToken } from "./workspace-order.js";
 export { WORKTREE_NAME_WORDS, worktreeNameFor } from "./worktree-names.js";
+/** Writes that must settle before a voluntary reconnect. Watches and reads resume normally. */
+export const ROUTE_WRITES = new Set([
+  ...Object.entries(OPS)
+    .filter(([, spec]) => spec.audit)
+    .map(([name]) => opMethod(name)),
+  ...Object.entries(METHOD_CATEGORIES)
+    .filter(([, category]) => category !== "read")
+    .map(([name]) => name),
+]);
+export { DirectRecovery, relayGate } from "./routes.js";

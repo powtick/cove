@@ -11,7 +11,6 @@
 //   on this same node, a command that itself needs an `op_call` from the node) must not hold up the `launch_params`
 //   or the answer it is waiting for. They start after the reports received before them, so they see that state.
 import { type JsonObject, type JsonValue, parseJson } from "@agent-bridge/protocol";
-
 import { isCliAbpMethod, opMethod } from "../../ops/index.js";
 import { HUB_REQUESTS, type HubToNode, NODE_REQUESTS, type NodeToHub, NodeToHubSchema } from "../../ops/node-control.js";
 import type { SecretBox } from "../../platform/crypto.js";
@@ -33,6 +32,7 @@ import type { LoginHintPayload } from "../handlers/agent-setup.js";
 import { type Effects, type HubIdentity, jsonObject } from "../handlers/context.js";
 import type { UpdateHandlerDeps } from "../handlers/updates.js";
 import { onNodeConnectedUpdates, onNodeUpdateStatus } from "../handlers/updates.js";
+import { hubAddresses } from "../routes.js";
 import { type LaunchParamsDeps, launchParams } from "../sessions/launch-params.js";
 import type { InFlightLaunches } from "../sessions/launches.js";
 import type { NodeIdentity } from "./authenticate.js";
@@ -218,7 +218,7 @@ export class NodeControl {
       device_name: row.name,
       host_id: node.host,
       hub_version: hub.version,
-      addrs: [...hub.addrs],
+      ...hubAddresses(hub),
       ...(this.#deps.onHostAddresses && { report_host_addresses: true as const }),
       resources_interval_s: this.#deps.resources.intervalS,
     };

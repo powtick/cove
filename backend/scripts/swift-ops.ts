@@ -72,6 +72,13 @@ function errors(): string {
 function constants(): string {
   const fields = Object.entries(ops.SHARED_CONSTANTS).map(([key, value]) => `${camelSnake(key)}: ${value}`);
   return `extension SharedConstants {
+    public static let relayDelayMs = ${ops.RELAY_DELAY_MS}
+    public static let directRecheckMs = ${ops.DIRECT_RECHECK_MS}
+    public static let directStableMs = ${ops.DIRECT_STABLE_MS}
+    public static let directBackoffMaxMs = ${ops.DIRECT_BACKOFF_MAX_MS}
+    public static let healthPath = ${JSON.stringify(ops.NODE_ROUTES["GET /healthz"].path)}
+    public static let healthStatus = ${JSON.stringify(ops.NODE_ROUTES["GET /healthz"].response.shape.status.value)}
+    public static let routeWrites: Set<String> = ${stringList([...ops.ROUTE_WRITES])}
     public static let sessionTailTurns = ${ops.SESSION_TAIL_TURNS}
     public static let sessionTailMax = ${ops.SESSION_TAIL_MAX}
     /// Used until \`_cove/hello\` gives the hub's.\n    public static let defaults = SharedConstants(${fields.join(", ")})\n}\n`;

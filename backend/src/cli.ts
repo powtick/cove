@@ -39,7 +39,7 @@ async function main(): Promise<number> {
         home: env.home,
         dataDir: hub.dataDir,
         nodeDir: env.nodeDir,
-        values: { modules: hub.modules, listen: hub.listen, addrs: hub.addrs, database_url: hub.databaseUrl },
+        values: { modules: hub.modules, listen: hub.listen, addrs: hub.addrs, relay_addr: hub.relay_addr, database_url: hub.databaseUrl },
         install: env.install,
         inherited: env.inheritedEnv,
       },

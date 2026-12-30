@@ -15,7 +15,10 @@
         "type": "string",
         "minLength": 1
       },
-      "description": "Hub addresses (`host:port`). Clients start with the last successful address and try the others in parallel. They keep the first connection that passes fingerprint and connection checks and cancel the rest."
+      "description": "Hub addresses (`host:port`). Try direct addresses in parallel, then the optional relay."
+    },
+    "relay_addr": {
+      "type": "string"
     },
     "fingerprint": {
       "type": "string",
