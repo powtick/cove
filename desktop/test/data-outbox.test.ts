@@ -5,6 +5,7 @@ import { memoryBackend } from "../src/renderer/src/data/cache";
 import { SessionFeed } from "../src/renderer/src/data/feed";
 import { startHubData } from "../src/renderer/src/data/hub";
 import { CoveError } from "../src/renderer/src/data/link";
+import { useOpsState } from "../src/renderer/src/data/ops-state";
 import {
   clearDomainOutgoing,
   dropOutgoing,
@@ -376,6 +377,37 @@ test.each(["receipt", "snapshot"])("only the first prompt consumes the pending s
     await again;
   } finally {
     command?.mockRestore();
+    clearDomainOutgoing(HUB_ID);
+  }
+});
+
+test("a topic moving refusal restores text and files without an automatic resend or a duplicate bubble", async () => {
+  clearDomainOutgoing(HUB_ID);
+  const h = await setup(IDLE);
+  const link = h.deps.runtime.link(HUB_ID);
+  if (!link) throw new Error("missing link");
+  const files = [{ name: "plan.png", size: 3, image: true }];
+  const sent = { ...message("handover notes", 87), files, parts: [{ type: "text" as const, text: "handover notes" }] };
+  const rpc = spyOn(link, "command").mockRejectedValueOnce(new CoveError("conflict", { reason: "topic_moving" }, true));
+  try {
+    const pending = submitOutgoing(h.deps, h.key, sent);
+    drafts.set(h.key, "next line");
+    await pending;
+    expect(rpc).toHaveBeenCalledTimes(1);
+    expect(drafts.get(h.key)).toBe("handover notes\nnext line");
+    expect(useOpsState.getState().errors[h.key]).toBe("send_failed");
+    expect(attached.get(h.key)).toEqual(files);
+    expect(outgoingOf(h.key)).toEqual([]);
+    expect(h.view().turns.some((t) => t.text === sent.text)).toBe(false);
+    const retry = submitOutgoing(h.deps, h.key, message(sent.text, 88));
+    await h.wire.settle();
+    await retry;
+    expect(rpc).toHaveBeenCalledTimes(2);
+    expect(useOpsState.getState().errors[h.key]).toBeUndefined();
+    expect(h.view().turns.at(-1)?.text).toBe(sent.text);
+  } finally {
+    rpc.mockRestore();
+    dropDrafts(HUB_ID);
     clearDomainOutgoing(HUB_ID);
   }
 });

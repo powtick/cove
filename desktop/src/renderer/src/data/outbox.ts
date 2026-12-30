@@ -4,7 +4,7 @@ import type { ServiceSwitchReceipt } from "@cove/backend/ops";
 import { create } from "zustand";
 import { runDetached } from "../../../shared/detached";
 import type { Transcript, Turn } from "../conversation";
-import { type Picked, putBack } from "../detail/drafts";
+import { type Picked, putBack, restoreDraft } from "../detail/drafts";
 import type { UploadableAttachment } from "./attachments-ops";
 import type { SessionFeeds } from "./feeds";
 import type { HubDataRuntime } from "./hub";
@@ -280,6 +280,13 @@ const uncertain = new Set(["timed_out", "connection_lost", "bad_response", "resu
 
 function deliveryFailed(deps: OutboxDeps, key: string, o: Outgoing, error: unknown) {
   const name = error instanceof CoveError ? error.name : "internal";
+  if (error instanceof CoveError && name === "conflict" && error.data.reason === "topic_moving") {
+    const { text, files } = o.switching ?? o;
+    restoreDraft(key, text, [...files]);
+    dropOutgoing(key, o.id);
+    useOpsState.getState().setError(key, "send_failed");
+    return name;
+  }
   if (name === "service_switch_failed") {
     // The hub explicitly refused the switch before sending the message. Do not retry it as a queued prompt.
     const { text, files } = o.switching ?? o;
