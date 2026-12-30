@@ -19,7 +19,7 @@ Only the App makes, renames, replaces and dissolves topics. People at a terminal
 
 ## 2. Another main session
 
-`topic/replace` opens a new session the way `session/create` does. What the topic becomes travels in the launch's stamp (`ext._cove.topic`), so a reply that never comes loses nothing. In the transaction that records the new session:
+`topic/replace` opens a new session the way `session/create` does. What the topic becomes travels in the launch's stamp (`ext._cove.topic`), so a reply that never comes loses nothing. The transaction locks the topic before its home and session rows. When recording a replacement:
 
 1. the topic's main session changes, if it still is the one the user meant to replace;
 2. the former one gets `replaced_by`, and so does everyone it had taken over from: the column always names the latest;

@@ -103,9 +103,9 @@ export function topicCreate(deps: HandlerDeps & SessionDeps, p: z.output<(typeof
     const repos = await resolveRepos(deps.db, p.repos);
     const joined = await commitTx(deps)(async (tx) => {
       const made = await insertTopic(tx, { id, name: p.name, main_session: p.session }, now);
+      if (made && repos.length) await saveRepos(tx, id, repos);
       const sessions = made ? await gatherTopic(tx, id, p.session, now) : undefined;
       if (!sessions) throw new Refused("conflict");
-      if (repos.length) await saveRepos(tx, id, repos);
       return sessions;
     }).catch(async (error: unknown) => {
       if (!(error instanceof Refused)) throw error;

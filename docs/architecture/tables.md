@@ -549,10 +549,10 @@ When one transaction locks several tables, **follow the order below**, and withi
 
 ```
 domain_settings → devices → nodes → clients → credentials → one_time_tokens
-→ providers → provider_models → session_topics → sessions → session_switches → tasks → task_runs → files → domain_profiles → uploads → file_uses
+→ providers → provider_models → session_topics → topic_homes → sessions → session_switches → tasks → task_runs → files → domain_profiles → uploads → file_uses
 → plugin_libraries → plugins → plugin_events
 → updates → update_targets → backups → push_registrations → notifications → notification_deliveries → notification_receipts
-→ device_agents → device_workspaces → requests → jobs → audit_log
+→ device_agents → device_workspaces → turn_reports → delegations → requests → jobs → audit_log
 ```
 
 Pairing and node joining lock the code row first, then register devices and credentials in the order above, and finally mark the locked code as used.
@@ -580,9 +580,9 @@ ABP hosted tables are written only in `abp-store/`'s own transactions, never in 
 - A deadlock or lock timeout returns `db_busy` (`retryable`), and only operations carrying a request number are retried once by the entry point.
 - The database structure is verified with a Postgres advisory lock (key `SCHEMA_ADVISORY_LOCK_KEY`).
 
----
-
 ## 5. Migration files
+
+Baseline migrations are in `hub/db/migrations/`, executed by sequence number.
 
 | File | Content |
 |---|---|

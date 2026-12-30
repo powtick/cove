@@ -45,8 +45,8 @@ export async function closeLater(tx: SqlRunner, deps: Ports, session: string, no
 export async function enterTopic(tx: SqlRunner, intent: TopicIntent, session: string, now: Date): Promise<string | undefined> {
   if ("start" in intent) {
     await insertTopic(tx, { id: intent.start, name: intent.name, main_session: session }, now);
-    if (intent.home) await recordHome(tx, intent.start, intent.home);
     if (intent.repos?.length) await saveRepos(tx, intent.start, intent.repos);
+    if (intent.home) await recordHome(tx, intent.start, intent.home);
     return intent.start;
   }
   const topic = await lockTopic(tx, intent.replace);
