@@ -283,6 +283,7 @@ export class Hub {
     if (!valid.length || (lanFirst && valid[0] !== addrs[0])) return;
     this.#o.store.setAddrs(hubId, valid, lanFirst);
     this.#connections.get(hubId)?.routesChanged();
+    this.#streams.get(hubId)?.followRoute();
   }
 
   #connection(hubId: string): Connection {
@@ -295,10 +296,10 @@ export class Hub {
       random: this.#o.random,
       appVersion: this.#o.appVersion,
       ...this.#routes(hubId),
-      moved: () => this.#streams.get(hubId)?.retryNow(),
       discovered: (target, info) => this.#o.updates?.observe(target, info),
       state: (state) => {
         if (state.kind === "closed" || state.kind === "waiting" || state.kind === "signed_out") this.#o.updates?.forget(hubId);
+        if ((state.kind === "connected" && !state.lanCandidate) || state.kind === "closed") this.#streams.get(hubId)?.followRoute();
         emit.state(hubId, state);
       },
       frame: (link, bytes) => emit.frame(hubId, link, bytes),
@@ -348,7 +349,7 @@ export class Hub {
       route: this.#address(hubId),
       target: () => {
         const domain = store.get(hubId);
-        return domain && { ...store.routes(domain), credential: store.credential(hubId) };
+        return domain && { ...store.routes(domain), clock: this.#o.clock, credential: store.credential(hubId) };
       },
       remember: (target) => store.remember(hubId, target),
     };

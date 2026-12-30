@@ -37,7 +37,6 @@ export interface ConnectionOptions extends RouteOptions {
   /** In [0, 1), for the jitter. */
   readonly random: () => number;
   readonly appVersion: string;
-  readonly moved?: () => void;
   readonly discovered?: (target: HubTarget, info: AuthInfo) => void;
   readonly state: (state: LinkState) => void;
   readonly frame: (link: number, bytes: Uint8Array) => void;
@@ -195,7 +194,6 @@ export class Connection {
       this.#stopTimer();
       this.#adopt(next.id, next);
       old?.close(1000);
-      this.#o.moved?.();
     }
     if (link !== this.#linkId || !this.#link) return false;
     return this.#link.send(bytes);

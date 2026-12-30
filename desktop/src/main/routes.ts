@@ -5,6 +5,7 @@ import type { AuthInfo, HubTarget } from "./http";
 
 export interface Routes {
   readonly hub_id: string;
+  readonly clock?: typeof systemClock;
   readonly lan_first?: boolean | undefined;
   readonly addrs: readonly string[];
   readonly fingerprint: string;
@@ -25,6 +26,10 @@ export class HubRoute {
 
   get target(): HubTarget | undefined {
     return this.#target;
+  }
+
+  heldBy(holder: object): boolean {
+    return this.#holder === holder;
   }
 
   hold(holder: object, { addr, fingerprint }: HubTarget): void {
@@ -66,7 +71,7 @@ export async function firstRoute<T extends { close(): void } | undefined>(
   net: Probe,
   connect: (target: Candidate, info: AuthInfo) => Promise<T> | T,
   cancel?: AbortSignal,
-  clock = systemClock,
+  clock = domain.clock ?? systemClock,
 ): Promise<Result<T>> {
   if (cancel?.aborted) return { ok: false, errors: [] };
   const { addrs, preferred, fingerprint } = domain;

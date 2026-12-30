@@ -1,10 +1,10 @@
 import { Activity, type IdleSample, type PushTiming } from "../shared/presence";
 // One domain's GET /notify (api.md §4.4, §5.1): the main process keeps it while the domain's hub has the push
 // module on, window or no window, so system notifications come and go with the hub's. Every connection starts
-// with a `sync` snapshot, so a lost one simply connects again (parallel dialing with backoff); nothing is
+// with a `sync` snapshot, so a lost one simply connects again (following the domain's route policy with backoff); nothing is
 // resumed. Time and the network come in from outside, so tests drive both.
 
-import { NOTIFICATIONS, NOTIFY_EVENTS, type Posted } from "@cove/backend/ops";
+import { LAN_RECHECK_MS, NOTIFICATIONS, NOTIFY_EVENTS, type Posted } from "@cove/backend/ops";
 import { reportDetached, runDetached } from "../shared/detached";
 import { type Clock, retryDelay, STABLE_MS } from "./connection";
 import { HubHttpError, type HubTarget, type NotifyLink } from "./http";
@@ -13,6 +13,7 @@ import { SseError, SseReader } from "./sse";
 
 /** The network as the stream uses it; http.ts in the app, a stand-in in tests. */
 export interface NotifyDial extends Probe {
+  health?(target: HubTarget): Promise<void>;
   presence(target: HubTarget, credential: string, active: boolean): Promise<void>;
   notify(target: HubTarget, credential: string): Promise<NotifyLink>;
 }
@@ -62,6 +63,8 @@ export class NotifyStream {
   /** Failed tries in a row. */
   #attempt = 0;
   #link: NotifyLink | undefined;
+  #address: HubTarget | undefined;
+  #lanTimer: (() => void) | undefined;
   #dial: AbortController | undefined;
   /** When the current link opened; 0 before it has. */
   #connectedAt = 0;
@@ -99,9 +102,43 @@ export class NotifyStream {
     this.#start();
   }
 
+  /** Follow the window's socket. While the window is closed, only the background stream can check for LAN recovery. */
+  followRoute(): void {
+    this.#lanTimer?.();
+    this.#lanTimer = undefined;
+    const target = this.#o.target();
+    const { route, dial } = this.#o;
+    const current = this.#address;
+    if (!current) return;
+    if (route.target && current.addr !== route.target.addr) return this.retryNow();
+    if (!target?.lan_first || !dial.health) return;
+    if (!route.target) route.hold(this, current);
+    const addr = target.addrs[0];
+    if (!route.heldBy(this) || !addr || addr === current.addr) return;
+    const check = dial.health.bind(dial);
+    const valid = () => this.#address === current && route.heldBy(this) && this.#o.target()?.addrs[0] === addr && this.#o.target()?.lan_first;
+    this.#lanTimer = this.#o.clock.after(LAN_RECHECK_MS, () => {
+      if (!valid()) return;
+      runDetached(
+        "notify_lan",
+        check({ addr, fingerprint: target.fingerprint }).then(
+          () => {
+            if (valid()) this.retryNow();
+          },
+          () => {
+            if (valid()) this.followRoute();
+          },
+        ),
+      );
+    });
+  }
+
   /** Drops the link and whatever was going to happen next. */
   #end(): void {
     this.#try++;
+    this.#address = undefined;
+    this.#lanTimer?.();
+    this.#lanTimer = undefined;
     this.#watchdog?.();
     this.#watchdog = undefined;
     this.#activity?.stop();
@@ -123,6 +160,18 @@ export class NotifyStream {
     runDetached("notify_connect", this.#run(tryId));
   }
 
+  #failed(errors: readonly unknown[]): void {
+    for (const error of errors) {
+      if (!(error instanceof HubHttpError)) continue;
+      if (error.status === 401) return this.#signOut(error.error ?? "invalid_credentials");
+      if (STOPS.has(error.error ?? "")) {
+        this.close();
+        return this.#o.disabled();
+      }
+    }
+    return this.#retryLater();
+  }
+
   async #run(tryId: number): Promise<void> {
     const target = this.#o.target();
     if (!target?.credential) return this.close();
@@ -136,21 +185,17 @@ export class NotifyStream {
       return;
     }
     this.#dial = undefined;
-    if (!result.ok) {
-      for (const error of result.errors) {
-        if (!(error instanceof HubHttpError)) continue;
-        if (error.status === 401) return this.#signOut(error.error ?? "invalid_credentials");
-        if (STOPS.has(error.error ?? "")) {
-          this.close();
-          return this.#o.disabled();
-        }
-      }
-      return this.#retryLater();
+    if (!result.ok) return this.#failed(result.errors);
+    if (route.target && route.target.addr !== result.target.addr) {
+      result.link.close();
+      return this.retryNow();
     }
     this.#link = result.link;
+    this.#address = result.target;
     this.#o.remember(result.target);
     // The window's connection decides while there is one; without it the domain's requests go where this stream is.
     if (!route.target) route.hold(this, result.target);
+    this.followRoute();
     this.#connectedAt = this.#o.clock.now();
     const reader = new SseReader();
     const timing = this.#timing;
