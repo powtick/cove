@@ -507,3 +507,25 @@ test("App, CLI and agent sends see a retryable conflict until the move releases 
   release();
   expect(await rpc(owner)("session/prompt", input)).toHaveProperty("result");
 });
+
+test("home names follow renames and survive dissolution on sessions and workspaces", async () => {
+  supportHomes();
+  const { place: _, ...params } = launch({ topic_name: "Initial" });
+  const { topic, session } = await call("topic/start", params);
+  const device = ids.personalDevice,
+    workspace = String(topic.home?.workspace);
+  const data = { id: workspace, device, kind: "dir", path: topic.home?.path, name: "Folder", worktrees: [] };
+  await harness.db.query("insert into device_workspaces(device_id,id,data,position,created_at,updated_at) values($1,$2,$3::text::jsonb,5,$4,$4)", [device, workspace, JSON.stringify(data), now]);
+  const check = async (name: string) => {
+    const expected = { home_topic: topic.id, home_name: name };
+    expect(await listed(session.id)).toMatchObject(expected);
+    expect((await call("worktree/list", { device })).items.find((w) => w.id === workspace)).toMatchObject(expected);
+  };
+  await check("Initial");
+  await call("topic/rename", { topic: topic.id, name: "Final", version: topic.version });
+  await check("Final");
+  await call("topic/dissolve", { topic: topic.id, close_sessions: false });
+  await check("Final");
+  const other = await start("Other");
+  expectError(await rpc(owner)(opMethod("topic/repos"), { topic: other.topic.id, version: other.topic.version, repos: [{ device, workspace }] }), "not_found");
+});

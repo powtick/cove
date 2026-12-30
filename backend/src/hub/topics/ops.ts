@@ -147,8 +147,9 @@ export function topicRepos(deps: HandlerDeps, p: OpParams<"topic/repos">): Reply
 export async function topicRename(deps: HandlerDeps, p: z.output<(typeof OPS)["topic/rename"]["params"]>): Reply<"topic/rename"> {
   const renamed = await commitTx(deps)((tx) => setTopicName(tx, p.topic, p.name, p.version, deps.clock.now()));
   if (!renamed) return changed(deps, p.topic);
+  const sessions = await openMembers(deps.db, p.topic);
   const topic = await viewOf(deps, await getTopic(deps.db, p.topic));
-  return topic ? ok({ result: { topic }, effects: { topics: [p.topic] } }) : refuse("not_found");
+  return topic ? ok({ result: { topic }, effects: { topics: [p.topic], sessions, homeNames: [p.topic] } }) : refuse("not_found");
 }
 
 export async function topicDissolve(deps: HandlerDeps, p: OpParams<"topic/dissolve">): Reply<"topic/dissolve"> {

@@ -412,7 +412,7 @@ When the `automations` module is off, all task operations return `module_disable
 - **Initial value**: `_cove/session/list { limit: 200 }`, paging through (active ascending by `opened_at`). Archived sessions are only paged when the user opens the archive (`archived: true`, descending by `archived_at`).
 - **Subscribe**: `_cove/watch { subscriptions: [{ topic: "sessions", after: cursor of the first page }] }`.
 - `CoveSession.background` in the first list and in increments shares the same source. Absence means no background information. `count` is the known number of active outermost rows, including foreground subagents, deduplicated by row even when `incomplete`. `status` prefers `waiting`, otherwise `running` when there are active rows. Counts, priority and detail pagination are in [Background in a session](sessions.md#background-in-a-session).
-- **What is pushed**: `_cove/changed { topic: "sessions", upserts: CoveSession[], removes: session_id[] }`.
+- **Home identity**: `CoveSession` and `CoveWorkspace` carry optional `home_topic` and `home_name`, retained after dissolution. **What is pushed**: `_cove/changed { topic: "sessions", upserts: CoveSession[], removes: session_id[] }`.
 - **When it is pushed**:
   - a summary field changed (state, title, last activity, latest turn) — position unchanged, clients update in place;
   - newly opened, resumed (`opened_at` changed), archived (moved out of active);

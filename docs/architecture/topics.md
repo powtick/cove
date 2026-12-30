@@ -67,7 +67,7 @@ TopicMember  = { id, name?, title?, main: boolean, parent?, status: "working" | 
 
 When the topics module is enabled, `hello.constants.topic_repos_max` advertises hub support even before the first topic exists. The optional `topic_repo_note_max_chars` limits each trimmed note in UTF-16 code units. Node support is separate. A missing `place` on start or replacement selects the home. An explicit place keeps the session there and prepares the home separately. Read connectivity from `Device.node.online` by device id. Removed projects keep their last name, path and note. Device renames refresh the home and all projects on affected topic subscriptions. A save resolves each device and workspace pair once, rejects duplicates and keeps missing entries only when already on the list. The list is a guide and does not limit where sessions can work.
 
-When ready, open the file panel with `home.files` as the `session` parameter to `fs/*` and `home.path` as the root. This opaque file target needs no running session. Both `CoveWorkspace.home_topic` and `CoveSession.home_topic` identify the topic by id. Use its current name and omit these workspaces from project pickers.
+When ready, open the file panel with `home.files` as the `session` parameter to `fs/*` and `home.path` as the root. This opaque file target needs no running session. Both `CoveWorkspace.home_topic` and `CoveSession.home_topic` identify the topic by id. Both expose optional `home_name` with its current or last name. Keep excluding home workspaces after dissolution.
 
 During a move, `session/launch_progress` for this request carries `stage: "creating_session", copy: { bytes, total_bytes? }`. The source must be online. A node without home support answers `capability_missing` when the home is required. An unreachable node gives `host_unreachable`. Creation and transfer failures give `topic_home_failed { device, reason }`.
 
@@ -100,7 +100,7 @@ During a move, `session/launch_progress` for this request carries `stage: "creat
 - **Joining against gathering**: inserting a session keeps its creator's row share-locked until commit, and `topic/create` repeats its search until it finds no more. A session sent out at that moment is in the topic either way.
 - The counts are not stored; they come from the hosted summaries when a topic is read.
 
-Migration `0009_topic_homes.sql` adds `session_topics.repos` (JSON snapshots, default empty) and `topic_homes` keyed by topic and device. Each row records a path and workspace. The active row matches the main session device. Dissolving deletes the rows and leaves directories intact.
+Migration `0009_topic_homes.sql` adds `session_topics.repos` (JSON snapshots, default empty) and `topic_homes` keyed by topic and device. Each row records a path, workspace and topic name. Renames update every copy. Dissolving retains those rows and directories while revoking file handles.
 
 ## 6. Home lifecycle
 

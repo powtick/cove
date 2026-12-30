@@ -26,7 +26,7 @@ const topicOfIntent = (intent: TopicIntent): string => ("start" in intent ? inte
 
 /** What to push and start once the session is recorded. */
 export function topicEffects(intent: TopicIntent): Effects {
-  return { topics: [topicOfIntent(intent)], jobs: true, ...("replace" in intent && { sessions: [intent.replaces] }) };
+  return { topics: [topicOfIntent(intent)], ...(intent.home && { homeNames: [topicOfIntent(intent)] }), jobs: true, ...("replace" in intent && { sessions: [intent.replaces] }) };
 }
 
 interface Ports {

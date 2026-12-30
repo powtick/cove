@@ -39,6 +39,7 @@ export interface SessionListRow {
   readonly summary: SessionSummary;
   readonly service_id: string | null;
   readonly pending_switch: ServiceSelection | undefined;
+  readonly home_name?: string | undefined;
   readonly home_topic?: string | undefined;
   readonly topic_id: string | null;
   readonly replaced_by: string | null;
@@ -59,7 +60,8 @@ export interface ListQuery {
 }
 
 const LIST_COLUMNS =
-  "s.id, s.node_device_id, s.created_by, s.worktree_id, s.service_id, s.pending_switch, s.opened_at, s.archived_at, s.seen_at, s.archive_close, s.topic_id, s.replaced_by, su.summary,(select h.topic from topic_homes h where h.device=s.node_device_id and h.workspace=coalesce(s.workspace_id,su.summary::jsonb #>> '{workspace,id}')) as home_topic";
+  "s.id, s.node_device_id, s.created_by, s.worktree_id, s.service_id, s.pending_switch, s.opened_at, s.archived_at, s.seen_at, s.archive_close, s.topic_id, s.replaced_by, su.summary,h.topic as home_topic,h.name as home_name";
+const HOME_JOIN = "left join topic_homes h on h.device=s.node_device_id and h.workspace=coalesce(s.workspace_id,su.summary::jsonb #>> '{workspace,id}')";
 
 /** A page of sessions: active ones by `(opened_at, id)`, archived ones by `(archived_at, id)` newest first. */
 export async function listSessions(db: SqlRunner, q: ListQuery): Promise<SessionListRow[]> {
@@ -102,6 +104,7 @@ export async function listSessions(db: SqlRunner, q: ListQuery): Promise<Session
      from sessions s
      join devices d on d.id = s.node_device_id
      join abp_summaries su on su.session = s.id
+     ${HOME_JOIN}
      where ${where.join(" and ")}
      order by ${order}${q.limit === undefined ? "" : ` limit $${params.length}`}`,
     params,
@@ -119,6 +122,7 @@ export async function sessionLookup(db: SqlRunner, session: string): Promise<{ r
      from sessions s
      join devices d on d.id = s.node_device_id
      left join abp_summaries su on su.session = s.id
+     ${HOME_JOIN}
      where s.id = $1`,
     [session],
   );
@@ -154,6 +158,7 @@ function listRow(row: SqlRow): SessionListRow | undefined {
     summary: row.archive_close && !summary.data.close ? { ...summary.data, close: OperationRequestSchema.parse(json(row, "archive_close")) } : summary.data,
     service_id: textOrNull(row, "service_id"),
     pending_switch: decodePendingSwitch(row),
+    home_name: textOrNull(row, "home_name") ?? undefined,
     home_topic: textOrNull(row, "home_topic") ?? undefined,
     topic_id: textOrNull(row, "topic_id"),
     replaced_by: textOrNull(row, "replaced_by"),

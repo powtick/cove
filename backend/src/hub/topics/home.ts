@@ -17,8 +17,8 @@ export interface HomeLocation {
 
 export async function recordHome(tx: SqlRunner, topic: string, home: HomeLocation) {
   await tx.query(
-    `insert into topic_homes(topic,device,workspace,path) values ($1,$2,$3,$4)
-   on conflict(topic,device) do update set workspace=excluded.workspace,path=excluded.path`,
+    `insert into topic_homes(topic,device,workspace,path,name) select id,$2,$3,$4,name from session_topics where id=$1
+   on conflict(topic,device) do update set name=excluded.name,workspace=excluded.workspace,path=excluded.path`,
     [topic, home.device, home.workspace, home.path],
   );
 }
