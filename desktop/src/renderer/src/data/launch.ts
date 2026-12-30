@@ -19,7 +19,8 @@ function stepOf(progress: SessionLaunchProgress, since: string): Work {
     case "creating_session": {
       const copy = progress.copy;
       if (!copy) return { kind: progress.stage, since };
-      const amount = copy.total_bytes ? `${Math.min(100, Math.floor((100 * copy.bytes) / copy.total_bytes))}%` : fileSize(copy.bytes);
+      if (!copy.bytes) return { kind: "copying_home", since };
+      const amount = copy.total_bytes !== undefined && copy.total_bytes > 0 ? `${Math.min(100, Math.floor((100 * copy.bytes) / copy.total_bytes))}%` : fileSize(copy.bytes);
       return { kind: "copying_home", object: amount, since };
     }
     case "creating_worktree":

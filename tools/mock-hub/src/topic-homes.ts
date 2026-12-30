@@ -95,6 +95,6 @@ export function copyHome(state: MockState, topic: MockTopic, device: string, pro
   requireOnlineNode(state, topic.home.device);
   const total = [...state.fs.values()].filter((e) => e.path.startsWith(topic.home?.path + "/")).reduce((n, e) => n + Buffer.byteLength(e.content ?? ""), 0);
   progress(Math.floor(total / 2), total);
-  if (state.scenarios.has("topic-copy-failed")) throw new MockError("topic_home_failed", "copy failed", { device, reason: "No space left on device" });
+  if (state.scenarios.has("topic-copy-failed")) throw new MockError("topic_home_failed", "copy failed", { device, reason: "ENOSPC" });
   progress(total, total);
 }

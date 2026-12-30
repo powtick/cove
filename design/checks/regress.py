@@ -30,6 +30,7 @@ import agent_name
 import task_form
 import task_page
 import inbox
+import topic_moves
 import topic_repos
 import topics
 import windows_paths
@@ -3140,6 +3141,7 @@ CASES = collect_cases(
     domain_filter.CASES,
     topics.CASES,
     topic_repos.CASES,
+    topic_moves.CASES,
     inbox.CASES,
 )
 

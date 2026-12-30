@@ -154,7 +154,7 @@ const verbs = new Set(["read", "edit", "move", "delete", "execute", "search", "f
  */
 export function workingText(t, step) {
   const { kind, object } = step;
-  if (kind === "copying_home") return `${t("topics.homeCopying")} · ${object}`;
+  if (kind === "copying_home") return object ? `${t("topics.homeCopying")} · ${object}` : t("topics.homeCopying");
   if (kind === "creating_session") return t("working.creating");
   if (kind === "creating_worktree" && object) return t("working.worktree", { name: object });
   if (kind === "resuming_session") return t("restore.restoring");

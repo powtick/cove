@@ -101,8 +101,40 @@ export function backgroundError(t: Translate, reason: string, fallback: string) 
   return errorSentence(t, reason, fallback);
 }
 
+const HOME_CAUSES: Readonly<Record<string, string>> = {
+  EACCES: "topics.homeAccess",
+  EPERM: "topics.homeAccess",
+  already_exists: "topics.homeExists",
+  EEXIST: "topics.homeExists",
+  git_init: "topics.homeGit",
+  git_commit: "topics.homeGit",
+  invalid_reply: "topics.homeReply",
+  missing_home: "topics.homeMissing",
+  ENOENT: "topics.homeMissing",
+  ENOSPC: "topics.homeNoSpace",
+  EDQUOT: "topics.homeNoSpace",
+  source_changed: "topics.homeChanged",
+  verification_failed: "topics.homeMismatch",
+  invalid_offset: "topics.homeMismatch",
+  register_failed: "topics.homeRegistration",
+  interrupt_failed: "topics.homeRunning",
+  still_running: "topics.homeRunning",
+  invalid_path: "topics.homeUnsafe",
+  unsupported_entry: "topics.homeUnsafe",
+  unsafe_directory: "topics.homeUnsafe",
+  io_error: "topics.homeIO",
+  short_read: "topics.homeIO",
+  short_write: "topics.homeIO",
+  EIO: "topics.homeIO",
+  EROFS: "topics.homeIO",
+};
+
 export function operationError(t: Translate, reason: OpError): string {
-  if (typeof reason !== "string") return t(reason.key, reason);
+  if (typeof reason !== "string") {
+    if (reason.key === "topics.homeOld") return t(reason.key, reason);
+    const cause = Object.hasOwn(HOME_CAUSES, reason.reason) && HOME_CAUSES[reason.reason];
+    return cause ? t(reason.key, { reason: t(cause) }) : t("topics.homeNotReady");
+  }
   return t(ERROR_KEYS[reason] ?? "errors.generic");
 }
 

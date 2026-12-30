@@ -36,7 +36,7 @@ async def menu(pg, name):
 
 
 async def topic_menu(pg, topic, name):
-    await pg.locator(f"[data-topic={topic}]").click(button="right")
+    await pg.locator(f'[data-topic="{topic}"]').click(button="right")
     await menu(pg, name)
 
 

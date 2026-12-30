@@ -56,8 +56,8 @@ function handleTopicError(input: CreateSessionInput, error: unknown) {
     return true;
   }
   const { name, data } = error;
-  if (name === "topic_home_failed" && typeof data.reason === "string") {
-    useOpsState.getState().setError("new", { key: "topics.homeFailed", reason: data.reason });
+  if (name === "topic_home_failed") {
+    useOpsState.getState().setError("new", { key: "topics.homeFailed", reason: typeof data.reason === "string" ? data.reason : "" });
     return true;
   }
   if (name === "capability_missing" && !input.place) {

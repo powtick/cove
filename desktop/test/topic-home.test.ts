@@ -8,6 +8,7 @@ import { call } from "../src/renderer/src/data/cove";
 import { addRepoOp, createSessionOp } from "../src/renderer/src/data/create-ops";
 import { startHubData } from "../src/renderer/src/data/hub";
 import { Launches } from "../src/renderer/src/data/launch";
+import { operationError } from "../src/renderer/src/data/messages";
 import { locationOf, sessionFiles } from "../src/renderer/src/data/session-file";
 import { dissolveTopicOp, makeTopicOp, renameTopicOp, replayRepos, saveReposOp } from "../src/renderer/src/data/topic-ops";
 import { scoped, snapshotOf, unscoped } from "../src/renderer/src/data/view";
@@ -195,6 +196,10 @@ test("copy with an unknown total displays bytes, then a percentage on the same c
   const launches = new Launches();
   const id = "progress";
   const run = launches.run(id, undefined, async () => {
+    for (const copy of [{ bytes: 0 }, { bytes: 0, total_bytes: 0 }, { bytes: 0, total_bytes: 4000 }]) {
+      launches.progress({ request_id: id, stage: "creating_session", copy }, 0);
+      expect(workingText(makeT(STRINGS.zh), launches.store.getState().requests.get(id)!)).toBe("正在复制主仓库");
+    }
     launches.progress({ request_id: id, stage: "creating_session", copy: { bytes: 1536 } }, 0);
     const start = launches.store.getState().requests.get(id);
     if (!start) throw new Error("missing step");
@@ -207,6 +212,18 @@ test("copy with an unknown total displays bytes, then a percentage on the same c
   expect(launches.store.getState().requests.size).toBe(0);
 });
 
+test("home errors show translated causes and keep unknown codes off screen", () => {
+  const text = (reason: string, lang: "en" | "zh") => operationError(makeT(STRINGS[lang]), { key: "topics.homeFailed", reason });
+  expect(text("ENOSPC", "zh")).toBe("主仓库没有准备好：磁盘空间不足");
+  expect(text("interrupt_failed", "en")).toBe("Couldn’t prepare the main repository: the previous main session is still running");
+  expect(text("unknown_reason", "zh")).toBe("主仓库没有准备好");
+  expect(text("constructor", "en")).toBe("Couldn’t prepare the main repository");
+  for (const reason of ["EACCES", "EEXIST", "git_init", "invalid_reply", "ENOENT", "EDQUOT", "source_changed", "verification_failed", "register_failed", "still_running", "unsupported_entry", "EIO"]) {
+    expect(text(reason, "zh")).toContain("：");
+    expect(text(reason, "en")).not.toContain(reason);
+  }
+});
+
 test("a failed copy or a node without home support keeps the original topic intact", async () => {
   const h = await setup();
   const result = await h.run(createSessionOp(h.runtime, { ...HERE, topic: { name: "Stay", repos: [] } }));
@@ -214,7 +231,7 @@ test("a failed copy or a node without home support keeps the original topic inta
   const base = h.topic(result.topic);
   h.wire.hub.setScenario("topic-copy-failed");
   const moved = await h.run(createSessionOp(h.runtime, replacing(base)));
-  expect(moved).toMatchObject({ ok: false, error: { name: "topic_home_failed", data: { device: MBP, reason: "No space left on device" } } });
+  expect(moved).toMatchObject({ ok: false, error: { name: "topic_home_failed", data: { device: MBP, reason: "ENOSPC" } } });
   expect(h.topic(base.id)).toEqual(base);
   h.wire.hub.setScenario("topic-node-old");
   const blocked = await h.run(createSessionOp(h.runtime, replacing(base)));
