@@ -216,7 +216,7 @@ public enum CoveOps {
     /// One topic with all its sessions, closed ones included: each followed by the ones it sent out, the main session first.
     public static let topicGet = CoveMethod<TopicGetParams, TopicGetResult>(name: "_cove/topic/get")
     /// Opens a session as `session/create` does and makes a topic of it. Without a session there is no topic.
-    public static let topicStart = CoveMethod<TopicStartParams, TopicStartResult>(name: "_cove/topic/start")
+    public static let topicStart = CoveMethod<TopicStartParams, TopicStartResult>(name: "_cove/topic/start", timeoutMs: 3_600_000)
     /// Makes a topic of a session, open or closed, together with every session it sent out before and those it took over from. One that already is in a topic answers `conflict` with that topic; what it sent out into other topics stays there.
     public static let topicCreate = CoveMethod<TopicCreateParams, TopicCreateResult>(name: "_cove/topic/create")
     /// Opens a session as `session/create` does and puts it in the place of the main one, which is closed and stays in the topic. When `replaces` is not the main session any more nothing is opened: `conflict` with the topic as it is. When another device was faster while it opened, the same, and the new session stays in the topic as an ordinary one.

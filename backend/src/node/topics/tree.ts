@@ -26,6 +26,19 @@ async function directoryLink(root: string, parent: string, target: string) {
   }
 }
 
+// Count only file payloads. Links are transferred as metadata.
+export async function treeBytes(root: string): Promise<number> {
+  await plainDirectory(root);
+  let total = 0;
+  for (const name of await readdir(root)) {
+    const path = join(root, name);
+    const info = await lstat(path);
+    if (info.isDirectory()) total += await treeBytes(path);
+    else if (info.isFile()) total += info.size;
+  }
+  return total;
+}
+
 async function* walk(root: string, relative: string, strict: boolean, modes: Map<string, number>): AsyncGenerator<HomePart> {
   const parent = join(root, relative);
   await plainDirectory(parent);

@@ -26,5 +26,5 @@ export const RestoreCheckoutResult = z.discriminatedUnion("needs", [
 ]);
 
 // Local refs travel on the node control plane so archive lists also work offline.
-export const ReportedWorkspaceSchema = CoveWorkspaceSchema.omit({ position: true }).extend({ local_branches: z.array(z.string()).optional() });
+export const ReportedWorkspaceSchema = CoveWorkspaceSchema.omit({ position: true, home_name: true }).extend({ local_branches: z.array(z.string()).optional() });
 export type ReportedWorkspace = z.infer<typeof ReportedWorkspaceSchema>;

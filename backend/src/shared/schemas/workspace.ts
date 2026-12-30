@@ -19,6 +19,7 @@ export const CoveWorkspaceSchema = z
   .object({
     id: z.string().describe("The ABP workspace id."),
     device: z.string(),
+    home_name: z.string().optional().describe("Current topic name or last name at dissolution, supplied by the hub."),
     home_topic: z.string().optional().describe("Topic id when this workspace is a topic home. Exclude it from repository pickers."),
     position: z.int().nonnegative().optional().describe("Zero-based position in this device’s project list."),
     kind: z.enum(["git", "dir"]),

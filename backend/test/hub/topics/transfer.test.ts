@@ -20,12 +20,14 @@ let deps: SessionDeps;
 let actions: string[];
 let progress: number[];
 let drop: boolean;
+let onInstall: (() => Promise<void>) | undefined;
 beforeEach(async () => {
   harness = await open();
   const db = harness.db;
   const clock = { now: () => new Date(now) };
   let seq = 0;
   drop = false;
+  onInstall = undefined;
   actions = [];
   progress = [];
   await insertSession(db, { id: "old", device: source, created_by: caller.actor }, clock.now());
@@ -51,7 +53,10 @@ beforeEach(async () => {
     newId: () => "test-" + ++seq,
     launches: new InFlightLaunches(clock),
     launchProgress: (p) => {
-      if (p.stage === "creating_session" && p.copy) progress.push(p.copy.bytes);
+      if (p.stage === "creating_session" && p.copy) {
+        expect(p.copy.total_bytes).toBe(1);
+        progress.push(p.copy.bytes);
+      }
     },
     nodes: {
       homes: () => true,
@@ -61,12 +66,16 @@ beforeEach(async () => {
         actions.push(step.action);
         if (step.action === "send") {
           expect(device).toBe(source);
-          return { kind: "ok", result: actions.includes("receive") ? { digest: "checked" } : { part: { kind: "file", mode: 420, bytes: "YQ==", last: true, offset: 0, path: "file" } } };
+          return {
+            kind: "ok",
+            result: actions.includes("receive") ? { digest: "checked" } : { total_bytes: 1, part: { kind: "file", mode: 420, bytes: "YQ==", last: true, offset: 0, path: "file" } },
+          };
         }
         if (step.action === "receive" && drop) return { kind: "lost" };
         if (step.action === "install") {
           expect(device).toBe(target);
           expect(step.digest).toBe("checked");
+          await onInstall?.();
           return { kind: "ok", result: { workspace: "received", path: "/target" } };
         }
         return { kind: "ok", result: {} };
@@ -92,7 +101,7 @@ afterEach(async () => {
 
 test("interrupt precedes transfer and the new session selects the verified copy", async () => {
   const outcome = await topicReplace(deps, caller, params);
-  expect(actions).toEqual(["session/interrupt", "send", "receive", "send", "install", "session/create"]);
+  expect(actions).toEqual(["session/interrupt", "send", "receive", "send", "install", "verify", "session/create"]);
   expect(progress).toEqual([0, 1]);
   expect(outcome).toMatchObject({ ok: true, value: { result: { topic: { main_session: "new", home: { path: "/target", device: target, ready: true } } } } });
 });
@@ -108,4 +117,39 @@ test("an offline source with a pending registration cannot be replaced by an emp
   deps.nodes.homes = (device) => (device === target ? true : undefined);
   expect(await topicReplace(deps, caller, params)).toMatchObject({ ok: false, error: "host_unreachable" });
   expect(actions).toEqual([]);
+});
+
+async function activity(state: string, last?: string, queued = 0) {
+  await deps.db.query(`update abp_summaries set summary=(summary::jsonb || $1::text::jsonb)::text where session='old'`, [
+    JSON.stringify({
+      state: { presence: "live", activity: state, since: now, fresh: true, ...(state === "waiting" && { waiting_on: "permission" }) },
+      pending_inputs: queued,
+      ...(last && { last_turn: { status: last, prompt: "typed" } }),
+    }),
+  ]);
+}
+test("false idle interrupts before copy", async () => {
+  await activity("idle", "running");
+  expect(await topicReplace(deps, caller, params)).toMatchObject({ ok: true });
+  expect(actions[0]).toBe("session/interrupt");
+});
+test("an unanswered card is interrupted", async () => {
+  await activity("waiting");
+  expect(await topicReplace(deps, caller, params)).toMatchObject({ ok: true });
+  expect(actions[0]).toBe("session/interrupt");
+});
+test("missing summary and queued text never count as stopped", async () => {
+  await activity("idle", undefined, 1);
+  expect(await topicReplace(deps, caller, params)).toMatchObject({ error: "topic_home_failed", data: { device: source, reason: "source_changed" } });
+  await deps.db.query("delete from abp_summaries where session='old'");
+  expect(await topicReplace(deps, caller, params)).toMatchObject({ error: "topic_home_failed", data: { device: source } });
+  expect(actions).toEqual([]);
+});
+test("a terminal turn even if already finished invalidates the copy", async () => {
+  onInstall = async () => {
+    await deps.db.query("insert into abp_turns(session,epoch,id,pos,turn) values('old',1,'typed',1,'{}')");
+  };
+  expect(await topicReplace(deps, caller, params)).toMatchObject({ error: "topic_home_failed", data: { device: source, reason: "source_changed" } });
+  expect(actions).not.toContain("session/create");
+  expect((await getTopic(deps.db, "topic"))?.main_session).toBe("old");
 });

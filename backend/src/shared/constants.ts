@@ -126,6 +126,8 @@ export const TOPIC_NAME_MAX_CHARS = 80;
 /** Topic project list length and each trimmed note's length in UTF-16 code units. */
 export const TOPIC_REPOS_MAX = 200;
 export const TOPIC_REPO_NOTE_MAX_CHARS = 1024;
+/** Allow a full home transfer or repository initialization before timing out a launch. */
+export const TOPIC_LAUNCH_TIMEOUT_MS = HOUR_MS;
 /** Retained task output and individual monitor texts, in UTF-16 code units. */
 export const TASK_OUTPUT_MAX_CHARS = 64 * 1024;
 export const MONITOR_EVENT_MAX_CHARS = 4096;

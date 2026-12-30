@@ -91,6 +91,7 @@ export interface Effects {
   /** Sessions whose list entry changed. */
   readonly sessions?: readonly string[];
   /** Topics that changed or are gone. */
+  readonly homeNames?: readonly string[];
   readonly topics?: readonly string[];
   /** Background work was written: the worker looks now. */
   readonly jobs?: boolean;

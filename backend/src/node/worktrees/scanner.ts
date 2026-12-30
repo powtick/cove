@@ -4,6 +4,7 @@ import { type ReportedWorkspace, ReportedWorkspaceSchema } from "../../ops/types
 import { sha256Hex } from "../../platform/crypto.js";
 import type { CommandRunner } from "../../platform/process.js";
 import { GIT_INSPECT_TIMEOUT_MS } from "../../shared/constants.js";
+import { samePathFor } from "../../shared/path-forms.js";
 import type { Worktree } from "../../shared/schemas/workspace.js";
 import { resolveCanonicalPath } from "../fs/policy.js";
 import { countGitStatusChanges, parseGitRemote, parseGitWorktreePorcelain } from "./git-parse.js";
@@ -117,13 +118,13 @@ export class WorktreeScanner {
     }
   }
 
-  #topic(root: string) {
-    return this.#topicsDir && dirname(root) === this.#topicsDir ? { home_topic: basename(root) } : {};
+  async #topic(root: string) {
+    return this.#topicsDir && samePathFor(this.platform, dirname(root), await this.physicalPath(this.#topicsDir)) ? { home_topic: basename(root) } : {};
   }
 
   async scanOne(entry: Pick<RepoEntry, "id" | "path">): Promise<ReportedWorkspace> {
     const rootPath = resolve(entry.path);
-    const home = this.#topic(rootPath);
+    const home = await this.#topic(rootPath);
     const listRun = await this.#runner.exec("git", ["-C", rootPath, "worktree", "list", "--porcelain"], { timeoutMs: GIT_INSPECT_TIMEOUT_MS });
     if (listRun.exitCode !== 0) {
       return ReportedWorkspaceSchema.parse({

@@ -6,7 +6,7 @@ import type { JsonValue } from "@agent-bridge/protocol";
 import { PathPolicy } from "../../src/node/fs/policy.js";
 import { RequestLedger } from "../../src/node/requests/ledger.js";
 import { inHome } from "../../src/node/topics/files.js";
-import { TopicHomes } from "../../src/node/topics/home.js";
+import { swapHome, TopicHomes } from "../../src/node/topics/home.js";
 import { WorktreeOps } from "../../src/node/worktrees/ops.js";
 import { RepoRegistry } from "../../src/node/worktrees/repos.js";
 import { WorktreeScanner } from "../../src/node/worktrees/scanner.js";
@@ -30,7 +30,7 @@ async function node(device: string, git = false) {
   const ledger = new RequestLedger({ path: join(nodeDir, "requests.json"), clock });
   const pathPolicy = new PathPolicy({ homeDir: home, nodeDir, platform: "linux" });
   const homes = new TopicHomes(home, runner, new WorktreeOps({ repos, scanner, ledger, runner, liveSessionsForPath, pathPolicy }));
-  return (step: JsonValue) => homes.call({ topic: "t", transfer: "transfer", step });
+  return Object.assign((step: JsonValue) => homes.call({ topic: "t", transfer: "transfer", step }), { scanner });
 }
 beforeEach(async () => {
   root = await mkdtemp(join(tmpdir(), "cove-home-"));
@@ -44,6 +44,14 @@ async function fresh(call: Awaited<ReturnType<typeof node>>) {
   if (!result.ok) throw new Error(JSON.stringify(result.error));
   return HomeReply.parse(result.result);
 }
+test("a symlinked user home still marks the canonical workspace as a topic home", async () => {
+  await mkdir(join(root, "real"));
+  await symlink(join(root, "real"), join(root, "alias"), "dir");
+  const call = await node("alias");
+  await fresh(call);
+  expect(await call.scanner.scanNow()).toMatchObject([{ home_topic: "t" }]);
+});
+
 test("fresh homes, no git, no rewrite, discard only an unmodified tree", async () => {
   const call = await node("d");
   const created = await fresh(call);
@@ -68,20 +76,25 @@ test("copy preserves the old tree, git, dirty files, executable bits, links and 
   await chmod(join(dir("a"), "outputs", "large"), 0o755);
   await symlink("/outside", join(dir("a"), "link"));
   await symlink("plans", join(dir("a"), "dir-link"), "dir");
-  let parts = 0;
+  let parts = 0,
+    total: number | undefined,
+    bytes = 0;
   for (;;) {
     const got = await a({ action: "send" });
     if (!got.ok) throw new Error(JSON.stringify(got.error));
     const chunk = HomeChunk.parse(got.result);
+    total ??= chunk.total_bytes;
     if ("digest" in chunk) {
       expect(await b({ action: "install", digest: chunk.digest })).toMatchObject({ ok: true });
       break;
     }
+    if (chunk.part.kind === "file") bytes += Buffer.byteLength(chunk.part.bytes, "base64");
     if (chunk.part.path === "dir-link") expect(chunk.part).toMatchObject({ directory: true, target: "plans" });
     if (chunk.part.path === "outputs/large") parts++;
     expect(await b({ action: "receive", part: chunk.part })).toMatchObject({ ok: true });
   }
   expect(parts).toBe(2);
+  expect(total).toBe(bytes);
   expect(await readFile(join(dir("a"), ".git", "HEAD"), "utf8")).toBe(await readFile(join(dir("b"), ".git", "HEAD"), "utf8"));
   expect((await lstat(join(dir("b"), "outputs", "large"))).mode & 0o777).toBe(0o755);
   expect(await readlink(join(dir("b"), "link"))).toBe("/outside");
@@ -134,5 +147,39 @@ test("changing an earlier file while streaming invalidates the source snapshot",
     const part = HomeChunk.parse(got.result);
     if ("digest" in part) throw new Error("accepted changed source");
     if (part.part.path === "AGENTS.md") await writeFile(join(dir("d"), "AGENTS.md"), "changed");
+  }
+});
+
+test("Windows installation failure restores directory and mode metadata independently", async () => {
+  for (const home of [true, false])
+    for (const modes of [true, false]) {
+      const path = join(root, `home-${home}-${modes}`);
+      if (home) await mkdir(path);
+      if (modes) await writeFile(path + ".modes", "saved");
+      await expect(swapHome(path, { path: join(root, "missing"), modes: new Map([["new", 420]]) }, "win32")).rejects.toThrow();
+      expect(await readFile(path + ".modes", "utf8").catch(() => undefined)).toBe(modes ? "saved" : undefined);
+      expect(
+        await lstat(path).then(
+          (s) => s.isDirectory(),
+          () => false,
+        ),
+      ).toBe(home);
+    }
+});
+
+test("a write after streaming fails final source verification", async () => {
+  const call = await node("d");
+  const home = await fresh(call);
+  for (;;) {
+    const result = await call({ action: "send" });
+    if (!result.ok) throw new Error("send failed");
+    const part = HomeChunk.parse(result.result);
+    if ("digest" in part) {
+      const verify = { action: "verify", digest: part.digest };
+      expect(await call(verify)).toMatchObject({ ok: true });
+      await writeFile(join(home.path, "late"), "new text");
+      expect(await call(verify)).toMatchObject({ ok: false, error: { reason: "source_changed" } });
+      break;
+    }
   }
 });

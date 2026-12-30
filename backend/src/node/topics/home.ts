@@ -10,7 +10,7 @@ import { HomeRequest } from "../../shared/topic-home.js";
 import type { OpCallOutcome } from "../hub-link/control.js";
 import type { WorktreeOps } from "../worktrees/ops.js";
 import { initialFiles } from "./template.js";
-import { fingerprint, plainDirectory, receivePart, streamTree } from "./tree.js";
+import { fingerprint, plainDirectory, receivePart, streamTree, treeBytes } from "./tree.js";
 
 async function exists(path: string) {
   return lstat(path).then(
@@ -80,14 +80,16 @@ export class TopicHomes {
         return { discarded: true };
       }
       case "send": {
-        const stream = this.#out.get(key) ?? streamTree(path, false, await windowsModes(path));
+        const current = this.#out.get(key);
+        const size = current !== undefined ? {} : { total_bytes: await treeBytes(path) };
+        const stream = current ?? streamTree(path, false, await windowsModes(path));
         this.#out.set(key, stream);
         const item = await stream.next();
-        if (!item.done) return { part: item.value };
+        if (!item.done) return { ...size, part: item.value };
         this.#out.delete(key);
         // A writer may have touched an earlier file after its last chunk.
         if (item.value !== (await fingerprint(path, false, await windowsModes(path)))) throw new Error("source_changed");
-        return { digest: item.value };
+        return { ...size, digest: item.value };
       }
       case "receive": {
         const staging = await this.#staging(path, key);
@@ -102,6 +104,9 @@ export class TopicHomes {
         this.#in.delete(key);
         return this.#register(path);
       }
+      case "verify":
+        if (step.digest !== (await fingerprint(path, false, await windowsModes(path)))) throw new Error("source_changed");
+        return {};
       case "abort":
         return this.#abort(key);
     }
@@ -166,16 +171,33 @@ async function windowsModes(path: string) {
 async function install(path: string, staging: Incoming, digest: string) {
   for (const [dir, mode] of [...staging.dirs].reverse()) await chmod(join(staging.path, dir), mode);
   if ((await fingerprint(staging.path, false, staging.modes)) !== digest) throw new Error("verification_failed");
+  await swapHome(path, staging, process.platform);
+}
+
+export async function swapHome(path: string, staging: Pick<Incoming, "path" | "modes">, platform: NodeJS.Platform) {
+  const modes = path + ".modes";
   const backup = (await exists(path)) ? await mkdtemp(`${path}.previous-`) : undefined;
   if (backup) await rename(path, join(backup, "home"));
+  let saved: string | undefined;
+  let installed = false;
   try {
-    if (process.platform === "win32") {
-      if (await exists(`${path}.modes`)) await rename(`${path}.modes`, join(backup ?? (await mkdtemp(`${path}.previous-`)), "modes"));
-      await writeFile(`${path}.modes`, JSON.stringify([...staging.modes]), { flag: "wx" });
+    if (platform === "win32") {
+      if (await exists(modes)) {
+        const previous = join(backup ?? (await mkdtemp(`${path}.previous-`)), "modes");
+        await rename(modes, previous);
+        saved = previous;
+      }
+      await writeFile(modes, JSON.stringify([...staging.modes]), { flag: "wx" });
+      installed = true;
     }
     await rename(staging.path, path);
   } catch (error) {
-    if (backup && !(await exists(path))) await rename(join(backup, "home"), path);
+    try {
+      if (installed) await rm(modes, { force: true });
+      if (saved) await rename(saved, modes);
+    } finally {
+      if (backup && !(await exists(path))) await rename(join(backup, "home"), path);
+    }
     throw error;
   }
 }

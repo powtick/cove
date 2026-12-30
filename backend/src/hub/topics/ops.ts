@@ -9,6 +9,7 @@ import { type Outcome, ok, Refused, refusal, refuse } from "../outcome.js";
 import { sessionCreate } from "../sessions/create.js";
 import type { SessionCaller, SessionDeps } from "../sessions/deps.js";
 import { backfillHomes, discardHome, ensureHome, replacementHome } from "./home.js";
+import { beginMove } from "./moving.js";
 import { resolveRepos, saveRepos } from "./repos.js";
 import { closeLater, type TopicIntent, topicEffects, topicOutcome } from "./started.js";
 import { topicMembers, topicViews } from "./view.js";
@@ -86,10 +87,15 @@ export async function topicReplace(deps: SessionDeps, caller: SessionCaller, p: 
     return await refusal(async () => {
       const current = await viewOf(deps, await getTopic(deps.db, topic));
       if (current?.main_session !== replaces) return changed(deps, topic);
-      const home = await replacementHome(deps, current, p.device, p.request_id, !!locked);
-      const selected = place ?? (home && { workspace: home.workspace });
-      if (!selected) return refuse("capability_missing");
-      return opened(deps, caller, { ...rest, place: selected }, { replace: topic, replaces, home }, request);
+      const release = current.home && current.home.device !== p.device && !place ? beginMove(deps.db, replaces, current.home.device) : undefined;
+      try {
+        const home = await replacementHome(deps, current, p.device, p.request_id, !!locked);
+        const selected = place ?? (home && { workspace: home.workspace });
+        if (!selected) return refuse("capability_missing");
+        return await opened(deps, caller, { ...rest, place: selected }, { replace: topic, replaces, home }, request);
+      } finally {
+        release?.();
+      }
     });
   } finally {
     if (locked) active.delete(topic);
@@ -103,9 +109,9 @@ export function topicCreate(deps: HandlerDeps & SessionDeps, p: z.output<(typeof
     const repos = await resolveRepos(deps.db, p.repos);
     const joined = await commitTx(deps)(async (tx) => {
       const made = await insertTopic(tx, { id, name: p.name, main_session: p.session }, now);
+      if (made && repos.length) await saveRepos(tx, id, repos);
       const sessions = made ? await gatherTopic(tx, id, p.session, now) : undefined;
       if (!sessions) throw new Refused("conflict");
-      if (repos.length) await saveRepos(tx, id, repos);
       return sessions;
     }).catch(async (error: unknown) => {
       if (!(error instanceof Refused)) throw error;
@@ -141,8 +147,9 @@ export function topicRepos(deps: HandlerDeps, p: OpParams<"topic/repos">): Reply
 export async function topicRename(deps: HandlerDeps, p: z.output<(typeof OPS)["topic/rename"]["params"]>): Reply<"topic/rename"> {
   const renamed = await commitTx(deps)((tx) => setTopicName(tx, p.topic, p.name, p.version, deps.clock.now()));
   if (!renamed) return changed(deps, p.topic);
+  const sessions = await openMembers(deps.db, p.topic);
   const topic = await viewOf(deps, await getTopic(deps.db, p.topic));
-  return topic ? ok({ result: { topic }, effects: { topics: [p.topic] } }) : refuse("not_found");
+  return topic ? ok({ result: { topic }, effects: { topics: [p.topic], sessions, homeNames: [p.topic] } }) : refuse("not_found");
 }
 
 export async function topicDissolve(deps: HandlerDeps, p: OpParams<"topic/dissolve">): Reply<"topic/dissolve"> {

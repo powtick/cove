@@ -21,9 +21,11 @@ export const HomeStep = z.discriminatedUnion("action", [
   z.object({ action: z.literal("send") }),
   z.object({ action: z.literal("receive"), part: HomePart }),
   z.object({ action: z.literal("install"), digest: z.string() }),
+  z.object({ action: z.literal("verify"), digest: z.string() }),
   z.object({ action: z.literal("abort") }),
 ]);
 export const HomeRequest = z.object({ topic: HomeId, transfer: HomeId, step: HomeStep });
 export type HomeRequest = z.infer<typeof HomeRequest>;
 export const HomeReply = z.object({ path: z.string(), workspace: z.string(), fingerprint: z.string().optional() });
-export const HomeChunk = z.union([z.object({ part: HomePart }), z.object({ digest: z.string() })]);
+const size = { total_bytes: z.int().nonnegative().optional() };
+export const HomeChunk = z.union([z.object({ ...size, part: HomePart }), z.object({ ...size, digest: z.string() })]);

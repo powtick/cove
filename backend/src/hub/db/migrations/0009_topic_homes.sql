@@ -2,7 +2,8 @@
 alter table session_topics add column repos jsonb not null default '[]';
 
 create table topic_homes (
-  topic text not null references session_topics (id) on delete cascade,
+  topic text not null,
+  name text not null,
   device text not null references devices (id),
   workspace text not null,
   path text not null,
