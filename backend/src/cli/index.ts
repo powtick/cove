@@ -266,6 +266,10 @@ async function runPauseAll(paused: boolean, context: RunContext): Promise<number
   return runCall("domain/update_settings", { key: "automations", value: { paused }, version: automations.version }, context);
 }
 
+function shouldAcknowledge(call: CliCaller, receipt: JsonObject, timedOut: boolean, turn: string | undefined, state: string) {
+  return !timedOut && call.reports && (turn || state === "failed" || state === "cancelled") && receipt.report === true;
+}
+
 async function runSend(action: Extract<CliAction, { kind: "send" }>, context: RunContext): Promise<number> {
   const original = action.call.params;
   const params = action.now && isJsonObject(original) ? { ...original, when_busy: "steer" } : original;
@@ -293,7 +297,7 @@ async function runSend(action: Extract<CliAction, { kind: "send" }>, context: Ru
     settled: !timedOut,
     ...(reply && { reply }),
   };
-  const received = !timedOut && context.call.reports && delivery?.turn && receipt.report === true;
+  const received = shouldAcknowledge(context.call, receipt, timedOut, delivery?.turn, state);
   if (received) updated.report = false;
   context.writeOut(formatSendWait(updated, item, timedOut, context.mode));
   if (received) await context.call.call("session/report_wait", { session, input_id: receipt.input_id, received: receipt.input_id });

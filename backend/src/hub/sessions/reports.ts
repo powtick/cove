@@ -1,6 +1,7 @@
-// One durable job follows each delegated input. The outbox freezes the text and
-// destination before the first send. Its ABP input id survives a lost reply.
+// One durable job follows each delegated input. The outbox freezes the text
+// and ABP input id before sending. A replacement main can take pending mail.
 
+import { letterParts } from "../../ops/letter.js";
 import type { SqlRunner } from "../../platform/db.js";
 import { REPORT_POLL_MS, REPORT_REPLY_CHARS } from "../../shared/constants.js";
 import type { JobRow } from "../db/repos/jobs.js";
@@ -9,9 +10,9 @@ import { first, int, json, text, textOrNull } from "../db/repos/row.js";
 import { sessionFacts } from "../db/repos/sessions.js";
 import { jsonObject } from "../handlers/context.js";
 import type { JobOutcome } from "../jobs/runner.js";
+import { stampExt } from "../stamp.js";
 import { RouteSchema, recordDelegation } from "./delegations.js";
 import type { SessionDeps } from "./deps.js";
-import { authoredInput } from "./letter.js";
 import { sessionSummary } from "./model.js";
 
 async function destination(db: SqlRunner, session: string) {
@@ -30,6 +31,7 @@ async function resolved(db: SqlRunner, session: string, input: string) {
   const turn = delivery?.turn;
   if (!turn || !delivery) {
     if (delivery?.input.state === "cancelled") return "cancelled";
+    if (!delivery && input.startsWith("report/")) return;
     if (delivery?.input.state === "failed" || (await sessionFacts(db, session))?.archived) return { turn: "input/" + input, status: "failed", reply: "" };
     return;
   }
@@ -89,21 +91,42 @@ async function reserve(deps: SessionDeps, mail: Mail, tail: ReturnType<typeof Ro
     );
     if (!created) return done;
     // Only the remaining, strictly shorter route is inherited by the continuation.
-    if (tail.length) await recordDelegation(tx, deps, target, { input: id, sender: session, turn, route: tail, wait: false });
+    if (tail[0]) await recordDelegation(tx, deps, target, { input: id, sender: tail[0].session, turn: null, route: tail, wait: false });
   });
 }
 
-async function deliver(deps: SessionDeps, { session, turn, id, target, body }: Mail) {
+// Keep the same delivery id across retries. A continuation follows only an accepted letter.
+async function deliver(deps: SessionDeps, mail: Mail) {
   const { db } = deps;
+  const { session, turn, id, target, body } = mail;
   if (!(await letterDelivery(db, target, id))) {
-    const facts = await sessionFacts(db, target);
-    if (!facts || facts.archived) return done;
-    const prompt = await authoredInput(db, { kind: "agent", session }, { input_id: id, parts: [{ type: "text", text: body }] });
-    const answer = await deps.abp.call("session/prompt", jsonObject({ session: target, ...prompt, when_busy: "queue" }));
+    const held = first((await db.query("select received,wait_until>$3 as held from delegations where session_id=$1 and input_id=$2", [session, mail.input, deps.clock.now().toISOString()])).rows);
+    if (held?.received) return redirect(deps, mail, undefined);
+    if (held?.held) return again(deps);
+    const current = await destination(db, target);
+    if (current !== target) return redirect(deps, mail, current);
+    const state = await sessionSummary(db, target);
+    if (state?.archived_at || state?.state.presence === "exited") return redirect(deps, mail, undefined);
+    if (busy(state)) return again(deps);
+    const parts = letterParts([{ type: "text", text: body }], session);
+    const ext = stampExt(undefined, ["from"], { from: { kind: "agent", session } });
+    const answer = await deps.abp.call("session/prompt", jsonObject({ session: target, input_id: id, parts, ext, when_busy: "queue" }));
     if (answer.kind !== "ok") return again(deps);
   }
   await db.query("update turn_reports set sent=true where session_id=$1 and turn_id=$2", [session, turn]);
   return done;
+}
+
+async function redirect(deps: SessionDeps, { session, turn, id, target }: Mail, current: string | undefined) {
+  await deps.db.transaction(async (tx) => {
+    const old = first((await tx.query("delete from delegations where session_id=$1 and input_id=$2 returning route", [target, id])).rows);
+    await tx.query("update turn_reports set target=$3 where session_id=$1 and turn_id=$2", [session, turn, current ?? null]);
+    if (old && current) {
+      const route = RouteSchema.parse(json(old, "route"));
+      if (route[0]) await recordDelegation(tx, deps, current, { input: id, sender: route[0].session, turn: null, route, wait: false });
+    }
+  });
+  return current ? again(deps) : done;
 }
 
 function busy(summary: Awaited<ReturnType<typeof sessionSummary>>) {
@@ -117,10 +140,10 @@ async function processReport(deps: SessionDeps, session: string, input: string, 
   if (!row) return done;
   const [recipient, ...tail] = RouteSchema.parse(json(row, "route"));
   const turn = textOrNull(row, "turn_id");
-  if (row.finished && (row.received || !turn || !recipient)) return done;
+  if (row.finished && (!turn || !recipient)) return done;
   const sent = turn && first((await db.query("select * from turn_reports where session_id=$1 and turn_id=$2", [session, turn])).rows);
   if (sent) {
-    if (sent.sent || sent.input_id !== id) return done;
+    if (sent.sent || !sent.target || sent.input_id !== id) return done;
     return deliver(deps, { session, input, turn, id, target: text(sent, "target"), body: text(sent, "body") });
   }
   const result = await resolved(db, session, input);
@@ -129,9 +152,6 @@ async function processReport(deps: SessionDeps, session: string, input: string, 
   if (result === "cancelled" || !recipient || row.received) return done;
   const target = await destination(db, recipient.session);
   if (!target) return done;
-  const summary = await sessionSummary(db, target);
-  if (busy(summary)) return again(deps);
-  if (summary?.state.presence === "exited" || summary?.archived_at) return done;
   const mail = { session, input, turn: result.turn, id, target, body: await message(db, session, result) };
   return (await reserve(deps, mail, tail)) ?? deliver(deps, mail);
 }

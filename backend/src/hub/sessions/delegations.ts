@@ -72,6 +72,12 @@ export async function recordDelegation(tx: SqlRunner, deps: Deps, session: strin
   return true;
 }
 
+async function receivedTurn(db: SqlRunner, session: string, id: string) {
+  const delivery = await letterDelivery(db, session, id);
+  if (delivery?.input.state === "failed") return "input/" + id;
+  return delivery?.turn?.id;
+}
+
 // A CLI process may disappear at any time. A renewable lease only becomes a receipt
 // after the process prints a result for this exact turn.
 export async function reportWait(deps: Pick<SessionDeps, "db" | "clock">, actor: CoveActor, p: OpParams<"session/report_wait">) {
@@ -82,7 +88,7 @@ export async function reportWait(deps: Pick<SessionDeps, "db" | "clock">, actor:
       await deps.db.query(
         `update delegations set wait_until=$4 where session_id=$1 and sender=$2 and ($3::text is null or input_id=$3)
     and not received and jsonb_array_length(route)>0 and (not finished or not exists
-     (select 1 from turn_reports r where r.session_id=$1 and r.turn_id=delegations.turn_id))`,
+     (select 1 from turn_reports r where r.session_id=$1 and r.turn_id=delegations.turn_id and r.sent))`,
         [...key, new Date(deps.clock.now().getTime() + REPORT_WAIT_MS).toISOString()],
       );
     } else {
@@ -93,7 +99,7 @@ export async function reportWait(deps: Pick<SessionDeps, "db" | "clock">, actor:
       );
       for (const row of rows) {
         const id = text(row, "input_id");
-        const turn = textOrNull(row, "turn_id") ?? (await letterDelivery(deps.db, session, id))?.turn?.id;
+        const turn = textOrNull(row, "turn_id") ?? (await receivedTurn(deps.db, session, id));
         if (turn && (turn === received || (input_id === id && received === id))) {
           await deps.db.query("update delegations set received=true,turn_id=$3 where session_id=$1 and input_id=$2", [session, id, turn]);
         }

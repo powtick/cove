@@ -196,3 +196,30 @@ test("waiting reports once to a replacement and an archived sender stays closed"
   expect(await processInput("B", "another")).toBe("done");
   expect(sent).toHaveLength(1);
 });
+
+test("a report waiting for an offline main can be collected by wait or redirected before delivery", async () => {
+  await delegate("A", "B", "given");
+  await turn("B", "given", "got");
+  await delegate("A", "B", "another");
+  await turn("B", "another", "next");
+  answer = { kind: "unreachable" };
+  for (const input of ["given", "another"]) expect(await processInput("B", input)).toBe("again");
+  await reportWait(deps, actor("A"), { session: "B" });
+  await reportWait(deps, actor("A"), { session: "B", received: "got" });
+  answer = { kind: "ok", result: {} };
+  await deps.db.query("update sessions set replaced_by='C',archived_at=$1 where id='A'", [now]);
+  at += REPORT_WAIT_MS + 1;
+  expect(await processInput("B", "given")).toBe("done");
+  expect(await processInput("B", "another")).toBe("again");
+  expect(await processInput("B", "another")).toBe("done");
+  expect(sent.slice(2).map((p) => p.session)).toEqual(["C"]);
+});
+
+test("a wait on an individual failed input suppresses the failure letter", async () => {
+  await delegate("A", "B", "given", true, true);
+  await deps.db.query("insert into abp_events values('B',1,1,$1)", [JSON.stringify({ event: { input: { id: "given", state: "failed" } } })]);
+  await reportWait(deps, actor("A"), { session: "B", input_id: "given", received: "given" });
+  at += REPORT_WAIT_MS + 1;
+  expect(await processInput("B", "given")).toBe("done");
+  expect(sent).toHaveLength(0);
+});
