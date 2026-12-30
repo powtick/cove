@@ -52,14 +52,16 @@ public actor DomainStore {
 
     /// Updates a domain's display name and address list (for example after a `domain` topic update).
     @discardableResult
-    public func updateHubMetadata(domainID: String, name: String? = nil, addresses: [String]? = nil) async throws
+    public func updateHubMetadata(
+        domainID: String, name: String? = nil, addresses: [String]? = nil, lanFirst: Bool? = nil
+    ) async throws
         -> DomainRecord?
     {
         guard var record = try await domain(id: domainID) else { return nil }
         if let name, !name.isEmpty {
             record.name = name
         }
-        if let addresses { record.replaceAddresses(addresses) }
+        if let addresses { record.replaceAddresses(addresses, lanFirst: lanFirst) }
         try await credentials.saveDomain(record)
         return record
     }

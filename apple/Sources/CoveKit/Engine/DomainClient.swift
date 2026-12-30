@@ -34,6 +34,9 @@ public actor DomainClient {
 
     var engine: DomainEngine
     var dials: [String: Dial] = [:]
+    var lanWatch: LANWatch?
+    var checkingLAN = false
+    var relayWait: Task<Void, Never>?
     var dialOrder: [String] = []
     var rejections: [String: Rejection] = [:]
     var activeConnection: (any WebSocketConnection)?
@@ -103,6 +106,7 @@ public actor DomainClient {
     }
 
     deinit {
+        relayWait?.cancel()
         watchdogTask?.cancel()
         reconnectTask?.cancel()
         receiveTask?.cancel()
@@ -116,6 +120,7 @@ public actor DomainClient {
             await disconnect()
         }
         domain = updated
+        watchLAN()
     }
 
     /// Updates the bearer credential (for example after pairing again).

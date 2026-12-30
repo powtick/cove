@@ -248,3 +248,167 @@ struct HubRouteTests {
         #expect(await http.capturedRequests().count > probed + 2)
     }
 }
+
+extension HubRouteTests {
+    @Test func localConnectionWinsWithoutContactingSavedRelay() async throws {
+        let fixture = try MockHubFixture.loadDefault()
+        var domain = try fixture.makeDomainRecord()
+        domain.replaceAddresses(["lan", "relay"], lanFirst: true)
+        domain.remember("relay")
+        let local = ScriptedWebSocketConnection()
+        let net = RouteSockets(["lan": local])
+        let events = RuntimeEventRecorder()
+        let delay = ControllableDelayGate()
+        let client = DomainClient(
+            domain: domain, credential: credential, clientVersion: "1.0.0", transport: net,
+            sleepMs: { try await delay.wait(ms: $0) }, onEvent: { await events.record($0) })
+        await client.connectOnce()
+        await delay.waitForPendingDelay(ms: SharedConstants.lanConnectMs)
+        try await local.completeHandshake(fixture: fixture)
+        await events.waitForState(.connected)
+        #expect(await net.calls == ["lan"])
+        #expect(await client.currentAddress == "lan")
+        await client.disconnect()
+    }
+
+    @Test func failureReleasesRelayImmediately() async throws {
+        let fixture = try MockHubFixture.loadDefault()
+        var domain = try fixture.makeDomainRecord()
+        domain.replaceAddresses(["stale", "relay"], lanFirst: true)
+        let relay = ScriptedWebSocketConnection()
+        let net = RouteSockets(["relay": relay])
+        let events = RuntimeEventRecorder()
+        let delay = ControllableDelayGate()
+        let client = DomainClient(
+            domain: domain, credential: credential, clientVersion: "1.0.0", transport: net,
+            sleepMs: { try await delay.wait(ms: $0) }, onEvent: { await events.record($0) })
+        await client.connectOnce()
+        try await relay.completeHandshake(fixture: fixture)
+        await events.waitForState(.connected)
+        #expect(await net.calls == ["stale", "relay"])
+        #expect(await client.currentAddress == "relay")
+        await client.disconnect()
+    }
+
+    @Test func stalledLocalHandshakeLetsRelayConnectAfterTwoSeconds() async throws {
+        let fixture = try MockHubFixture.loadDefault()
+        var domain = try fixture.makeDomainRecord()
+        domain.replaceAddresses(["lan", "relay"], lanFirst: true)
+        let local = ScriptedWebSocketConnection()
+        let relay = ScriptedWebSocketConnection()
+        let net = RouteSockets(["lan": local, "relay": relay])
+        let events = RuntimeEventRecorder()
+        let delay = ControllableDelayGate()
+        let client = DomainClient(
+            domain: domain, credential: credential, clientVersion: "1.0.0", transport: net,
+            sleepMs: { try await delay.wait(ms: $0) }, onEvent: { await events.record($0) })
+        await client.connectOnce()
+        local.yield(.opened)
+        _ = try await local.nextRequest()
+        await delay.waitForPendingDelay(ms: 2_000)
+        #expect(await net.calls == ["lan"])
+        await delay.resumeFirst(ms: 2_000)
+        try await relay.completeHandshake(fixture: fixture)
+        await events.waitForState(.connected)
+        #expect(await client.currentAddress == "relay")
+        await client.disconnect()
+    }
+
+    @Test func newLANPolicyKeepsTheRelayUntilHelloAndLetsTransfersFinish() async throws {
+        let fixture = try MockHubFixture.loadDefault()
+        var domain = try fixture.makeDomainRecord()
+        domain.addresses = ["relay"]
+        let pin = domain.fingerprint
+        let local = ScriptedWebSocketConnection()
+        let relay = ScriptedWebSocketConnection()
+        let net = RouteSockets(["lan": local, "relay": relay])
+        let events = RuntimeEventRecorder()
+        let delay = ControllableDelayGate()
+        let http = ScriptedHTTPTransport { request, address, fingerprint in
+            #expect(fingerprint == pin)
+            if request.path == "/healthz" {
+                #expect(address == "lan")
+                #expect(request.bearerToken == nil)
+                return HTTPResponse(statusCode: 200, body: Data(#"{"status":"ok"}"#.utf8))
+            }
+            #expect(address == "relay")
+            switch request.method {
+            case "GET":
+                try await delay.wait(ms: 1)
+                return HTTPResponse(statusCode: 200, body: Data([42]))
+            case "POST":
+                try await delay.wait(ms: 2)
+                return HTTPResponse(statusCode: 201, body: Data(#"{"upload":"a","offset":0,"max_bytes":42}"#.utf8))
+            case "PATCH":
+                let body = Data(#"{"name":"a","kind":"file","mime":"text/plain","ref":"a","size":1}"#.utf8)
+                return HTTPResponse(statusCode: 200, body: body)
+            default: throw ConnectionFailure.network("unexpected request")
+            }
+        }
+        let client = DomainClient(
+            domain: domain, credential: credential, clientVersion: "1.0.0", transport: net, httpTransport: http,
+            sleepMs: { try await delay.wait(ms: $0) }, onEvent: { await events.record($0) })
+        await client.connectOnce()
+        try await relay.completeHandshake(fixture: fixture)
+        await events.waitForState(.connected)
+        domain.replaceAddresses(["lan", "relay"], lanFirst: true)
+        await client.updateDomain(domain)
+        let terminal = Task { await client.readTerminal("s1") { _ in } }
+        let attach = try await relay.nextRequest()
+        #expect(attach.method == "terminal/attach")
+        let info = TerminalInfo(channel: 7, writable: true, cols: 120, rows: 30, controller: .none)
+        relay.yield(.binary(try WireFrameCodec.rpcSuccess(id: attach.id, encodable: info)))
+        try await client.typeLine("one", into: "s1")
+        await client.checkLAN()
+        var decoder = FrameDecoder()
+        let typed = try #require(decoder.push(await relay.nextSentFrame()).0.first)
+        #expect(typed.channel == 7 && typed.payload == Data("one".utf8))
+        let enter = try #require(decoder.push(await relay.nextSentFrame()).0.first)
+        #expect(enter.channel == 7 && enter.payload == Data("\r".utf8))
+        #expect(await net.calls == ["relay"])
+        terminal.cancel()
+        let detach = try await relay.nextRequest()
+        #expect(detach.method == "terminal/detach")
+        relay.yield(.binary(WireFrameCodec.rpcSuccess(id: detach.id, result: .object([:]))))
+        await terminal.value
+
+        let route = try #require(try await client.fileTransferContext())
+        let files = FileTransferClient(transport: http)
+        async let download = files.download(
+            ref: "a", address: route.address, bearerToken: route.bearerToken, pinnedFingerprint: pin)
+        async let upload = files.upload(
+            data: Data([1]), name: "a", mime: "text/plain", address: route.address,
+            bearerToken: route.bearerToken, pinnedFingerprint: pin)
+        await delay.waitForPendingDelay(ms: 1)
+        await delay.waitForPendingDelay(ms: 2)
+        async let prompt = client.callRaw(method: "session/prompt", timeoutMs: 0)
+        let pending = try await relay.nextRequest()
+        #expect(pending.method == "session/prompt")
+        await client.checkLAN()
+        #expect(await net.calls == ["relay"])
+        relay.yield(.binary(WireFrameCodec.rpcSuccess(id: pending.id, result: .object([:]))))
+        let receipt = try await prompt
+        #expect(receipt == .object([:]))
+        await delay.waitForPendingDelay(ms: SharedConstants.lanRecheckMs)
+        await delay.resumeFirst(ms: SharedConstants.lanRecheckMs)
+        local.yield(.opened)
+        let initReq = try await local.nextRequest()
+        #expect(initReq.method == "initialize")
+        #expect(await client.currentAddress == "relay")
+        #expect(await !relay.isClosed)
+        local.yield(.binary(WireFrameCodec.rpcSuccess(id: initReq.id, result: try fixture.makeInitializeResultJSON())))
+        let hello = try await local.nextRequest()
+        local.yield(.binary(try WireFrameCodec.rpcSuccess(id: hello.id, encodable: fixture.hello)))
+        await relay.waitUntilTerminated()
+        #expect(await client.currentAddress == "lan")
+        #expect(try await client.fileTransferContext()?.address == "lan")
+        await delay.resumeFirst(ms: 1)
+        await delay.resumeFirst(ms: 2)
+        let (received, sent) = try await (download, upload)
+        #expect(received.data == Data([42]))
+        #expect(sent.ref == "a")
+        #expect(await net.calls == ["relay", "lan"])
+        #expect(await http.capturedRequests().count == 4)
+        await client.disconnect()
+    }
+}

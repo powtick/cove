@@ -34,6 +34,24 @@ struct ConnectionTests {
         #expect(domain.preferredAddress == nil)
     }
 
+    @Test func pairedDomainLearnsLANPolicyWithoutChangingItsKey() throws {
+        var domain = try MockHubFixture.loadDefault().makeDomainRecord()
+        let addresses = ["lan.local:47600", "relay.example:443"]
+        domain.replaceAddresses(addresses)
+        domain.remember(addresses[1])
+        let old = try JSONDecoder().decode(DomainRecord.self, from: JSONEncoder().encode(domain))
+        #expect(old.lanFirst == nil)
+        domain.replaceAddresses(addresses, lanFirst: true)
+        let saved = try JSONDecoder().decode(DomainRecord.self, from: JSONEncoder().encode(domain))
+        #expect(saved.dialAddresses == addresses)
+        #expect(saved.fingerprint == old.fingerprint)
+        #expect(saved.preferredAddress == addresses[1])
+        let target = ConnectTarget(
+            hubID: saved.id, addrs: addresses, lanFirst: true,
+            fingerprint: Data(repeating: 3, count: 32).base64EncodedString())
+        #expect(ConnectLink.parse(ConnectLink.format(target)) == .valid(target))
+    }
+
     @Test func hubURLsRejectPlaintext() {
         #expect(
             HubAddress.webSocketURL(address: "studio.local:47600")?.absoluteString == "wss://studio.local:47600/abp"

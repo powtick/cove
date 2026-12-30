@@ -45,9 +45,10 @@ public struct HubAuthClient: Sendable {
         -> HubProbeResult
     {
         guard let fingerprint = Fingerprint(parsing: target.fingerprint) else { throw HubAuthError.invalidFingerprint }
-        let addresses = HubAddress.ordered(target.addrs, preferred: preferred)
+        let addresses = HubAddress.ordered(target.addrs, preferred: target.lanFirst == true ? nil : preferred)
         return try await firstRoute(
-            addresses, hubID: target.hubID, fingerprint: fingerprint, clientVersion: clientVersion)
+            addresses, lanFirst: target.lanFirst == true, hubID: target.hubID, fingerprint: fingerprint,
+            clientVersion: clientVersion)
     }
 
     func route(for domain: DomainRecord) async throws -> String {
@@ -55,7 +56,8 @@ public struct HubAuthClient: Sendable {
         guard let first = addresses.first else { throw HubAuthError.noAddresses }
         guard addresses.count > 1 else { return first }
         let result = try await firstRoute(
-            addresses, hubID: domain.id, fingerprint: domain.fingerprint, clientVersion: nil)
+            addresses, lanFirst: domain.lanFirst == true, hubID: domain.id, fingerprint: domain.fingerprint,
+            clientVersion: nil)
         guard case .compatible(let address, _) = result else { throw HubAuthError.unreachable(HubAddress.wrongHub) }
         return address
     }
@@ -66,7 +68,8 @@ public struct HubAuthClient: Sendable {
         let addresses = address.map { [$0] } ?? domain.dialAddresses
         guard !addresses.isEmpty else { throw HubAuthError.noAddresses }
         let result = try await firstRoute(
-            addresses, hubID: domain.id, fingerprint: domain.fingerprint, clientVersion: nil)
+            addresses, lanFirst: domain.lanFirst == true, hubID: domain.id, fingerprint: domain.fingerprint,
+            clientVersion: nil)
         guard case .compatible(_, let info) = result else { throw HubAuthError.unreachable(HubAddress.wrongHub) }
         return info
     }
@@ -86,15 +89,20 @@ public struct HubAuthClient: Sendable {
         }
     }
 
-    private func firstRoute(_ addresses: [String], hubID: String, fingerprint: Fingerprint, clientVersion: String?)
+    private func firstRoute(
+        _ addresses: [String], lanFirst: Bool, hubID: String, fingerprint: Fingerprint, clientVersion: String?
+    )
         async throws -> HubProbeResult
     {
         guard !addresses.isEmpty else { throw HubAuthError.noAddresses }
         try Task.checkCancellation()
         // AsyncStream lets the winner return even if a losing transport is slow to acknowledge cancellation.
         let (results, continuation) = AsyncStream.makeStream(of: (Int, Attempt).self)
+        let delay = relayDelay(lanFirst && addresses.count > 1) { ms in try await Task.sleep(for: .milliseconds(ms)) }
         let jobs = addresses.enumerated().map { index, address in
             Task {
+                if index != 0 { await delay?.value }
+                guard !Task.isCancelled else { return }
                 let attempt: Attempt
                 do {
                     let info = try await info(at: address, fingerprint: fingerprint)
@@ -117,11 +125,13 @@ public struct HubAuthClient: Sendable {
         defer {
             continuation.finish()
             for job in jobs { job.cancel() }
+            delay?.cancel()
         }
         var rejected: [(Int, Attempt)] = []
         for await (index, attempt) in results {
             try Task.checkCancellation()
             if case .result(let result) = attempt, case .compatible = result { return result }
+            if index == 0 { delay?.cancel() }
             rejected.append((index, attempt))
             if rejected.count == jobs.count { break }
         }

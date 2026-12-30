@@ -492,6 +492,7 @@ public final class AppCoordinator {
             id: target.hubID,
             name: config.domainName,
             addresses: target.addrs,
+            lanFirst: target.lanFirst,
             fingerprint: fingerprint
         )
         try? await domainStore.upsert(record, credential: DomainCredential(token: config.bearerToken))

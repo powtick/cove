@@ -102,6 +102,7 @@ extension AppCoordinator {
             id: target.hubID,
             name: domainName.isEmpty ? target.hubID : domainName,
             addresses: target.addrs,
+            lanFirst: target.lanFirst,
             fingerprint: fingerprint,
             clientID: response.clientID,
             deviceID: response.deviceID
