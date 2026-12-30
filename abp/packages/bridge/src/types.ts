@@ -300,7 +300,9 @@ export const BridgeInputSchema = z
     z
       .object({ type: z.literal("terminal_view_resized"), session, cols: z.int().min(1), rows: z.int().min(1), now_ms })
       .describe("The product's local window for the terminal has this size (`local_first`)."),
-    z.object({ type: z.literal("screen"), session, snapshot: ScreenSnapshotSchema, now_ms }).describe("The current screen from the product's emulator."),
+    z
+      .object({ type: z.literal("screen"), session, snapshot: ScreenSnapshotSchema, now_ms })
+      .describe("A complete frame from the product's emulator. During synchronized output, wait for the end marker or the emulator's safety timeout."),
     z.object({ type: z.literal("local_input"), session, now_ms }).describe("Someone typed at the local terminal (the product writes the keys itself)."),
     z
       .object({ type: z.literal("hook_http"), hook_id: z.string().describe("The product's id of this request."), request: HookRequestSchema, now_ms })

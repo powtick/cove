@@ -785,6 +785,11 @@ export class BridgeEngine {
     return this.#sessions.get(id)?.status;
   }
 
+  /** The latest screen applied to the session, including live frames received during registration. */
+  lastScreen(id: string): ScreenSnapshot | undefined {
+    return this.#sessions.get(id)?.screen;
+  }
+
   /** How the product's terminal emulator should treat the agent's terminal queries (8.5). */
   terminalQuirks(id: string): TerminalQuirks | undefined {
     const s = this.#sessions.get(id);

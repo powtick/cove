@@ -38,7 +38,8 @@ export interface StartedTerminal extends TerminalExit {
   readonly alive: boolean;
   /** What the host painted when we attached; empty for a fresh terminal. */
   readonly firstScreen: Uint8Array;
-  readonly snapshot: ScreenSnapshot;
+  /** Absent during synchronized output. A live session receives its next complete frame through onSnapshot. */
+  readonly snapshot: ScreenSnapshot | undefined;
 }
 
 export interface ReattachedTerminal extends TerminalExit {
@@ -48,15 +49,16 @@ export interface ReattachedTerminal extends TerminalExit {
   readonly rows: number;
   readonly alive: boolean;
   readonly firstScreen: Uint8Array;
-  readonly snapshot: ScreenSnapshot;
+  /** Absent during synchronized output. A live session receives its next complete frame through onSnapshot. */
+  readonly snapshot: ScreenSnapshot | undefined;
 }
 
 export interface TerminalSessionCallbacks {
-  readonly onOutput?: (session: string, bytes: Uint8Array, snapshot: ScreenSnapshot) => void;
+  readonly onOutput?: (session: string, bytes: Uint8Array, cols: number) => void;
   /** A different stream or foreground now supplies the terminal's input modes. */
   readonly onModes?: (session: string, bytes: Uint8Array) => void;
-  readonly onResized?: (session: string, cols: number, rows: number, snapshot: ScreenSnapshot) => void;
-  /** The screen was rebuilt from the host's paint (after its restart); no output was forwarded for it. */
+  readonly onResized?: (session: string, cols: number, rows: number) => void;
+  /** A completed screen, after its output or resize, or after rebuilding the emulator. */
   readonly onSnapshot?: (session: string, snapshot: ScreenSnapshot) => void;
   /** The host came back after a start that could not reach it: these sessions can be opened now. */
   readonly onReattached?: (terminal: ReattachedTerminal) => void;
@@ -209,16 +211,20 @@ export function recordFor(params: StartTerminalParams, hostRecord: TerminalRecor
 }
 
 /** The program was already gone when we first looked: an immediate exit, unless the caller allows one. A command's last lines are its only output. */
-export async function beforeAttachExit(params: StartTerminalParams, hostRecord: TerminalRecord, ended: TerminalExit, onOutput: TerminalSessionCallbacks["onOutput"]): Promise<StartedTerminal> {
+export async function beforeAttachExit(params: StartTerminalParams, hostRecord: TerminalRecord, ended: TerminalExit, callbacks: TerminalSessionCallbacks): Promise<StartedTerminal> {
   if (!params.allowImmediateExit && !params.runsCommand) throw new Error(`agent exited during startup (${ended.signal === undefined ? `exit code ${ended.exitCode ?? 0}` : `signal ${ended.signal}`})`);
   const { cols, rows } = hostRecord;
   const firstScreen = utf8Encode(params.runsCommand ? (ended.tail?.(TERMINAL_TAIL_LINES) ?? []).join("\r\n") : "");
   const screen = new NodeTerminal(cols, rows);
   screen.feed(firstScreen);
   await screen.settled();
+  // The command has exited. Its tail is final even if the last frame has no end marker.
   const snapshot = screen.snapshot();
   screen.dispose();
-  if (firstScreen.length > 0) onOutput?.(params.session, firstScreen, snapshot);
+  if (firstScreen.length > 0) {
+    callbacks.onOutput?.(params.session, firstScreen, cols);
+    callbacks.onSnapshot?.(params.session, snapshot);
+  }
   return { ...(hostRecord.pid === undefined ? {} : { pid: hostRecord.pid }), cols, rows, alive: false, ...ended, firstScreen, snapshot };
 }
 

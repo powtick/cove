@@ -12,7 +12,7 @@ import { isAbsolutePathFor, relativePathFor } from "../../shared/path-forms.js";
 import type { CliHookRequest } from "../../shared/schemas/cli-socket.js";
 import type { AgentDescriptor } from "../agents/catalog.js";
 import type { NodeLauncher } from "../launcher/launcher.js";
-import { openTerminalSession } from "../terminal/bridge.js";
+import { openTerminalSession, sendTerminalFrame } from "../terminal/bridge.js";
 import type { TerminalSessionRecord } from "../terminal/records.js";
 import { sameProgram } from "../terminal/session-types.js";
 import type { ReattachedTerminal, SessionTerminals } from "../terminal/sessions.js";
@@ -262,6 +262,6 @@ export class TerminalTakeover {
     };
     await bridge.takeOverTerminal(session, { native_id: bridge.engine.session(session)?.native?.id ?? native_id, run, terminal, ext: { [COVE_EXT]: stamp } });
     if (!reattach) launcher.trackSessionCwd(session, cwd, record.workspace_id, record.subdir, run);
-    await bridge.onScreen(session, this.#options.terminals.snapshot(session) ?? attached.snapshot);
+    await sendTerminalFrame(bridge, this.#options.terminals, attached);
   }
 }

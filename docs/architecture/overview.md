@@ -71,7 +71,7 @@ A **device** is one physical device: a Mac, a Linux server, a Windows PC, an iPh
 
 ## Translation on the node, and remote upgrades
 
-The node runs the ABP engine and adapters, translates raw agent output into the unified model and hands it to the hub for storage. The hub only stores, aggregates and forwards; it does no translation.
+The node runs the ABP engine and adapters. It forwards terminal bytes immediately and uses [complete display frames](terminals.md#4-nodes-terminal-emulator) for decisions about input. It translates raw agent output into the unified model and hands it to the hub for storage, aggregation and forwarding.
 
 - **Why**: the work is spread across nodes, so the hub can run on a low-powered device; and "check the terminal screen, then press the key" happens locally on the node, so a keypress never lands on the next question.
 - **Upgrades**: adapters change often as agents release new versions. The hub sends the update instruction over the node's existing WebSocket connection, and the node downloads the binary from the hub over HTTPS pinned to the hub's key (no extra port, no SSH). A node whose protocol is too old for the hub gets `node_outdated` and its connection is closed until it is upgraded; an older node whose protocol is still compatible, which includes the version before, stays connected and is updated there.

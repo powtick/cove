@@ -7,6 +7,7 @@
 // the next chunk is. Whoever hands output on (to the bridge) does it there, so what the bridge has been
 // given and what the emulator has parsed are the same bytes whenever a picture is drawn.
 
+import { isDeepStrictEqual } from "node:util";
 import type { TerminalQuery, TerminalQuirks } from "@agent-bridge/adapter";
 import { concatBytes, type TerminalDisplay, utf8Encode } from "@agent-bridge/protocol";
 import { ModeTracker, modeReplay, type ScreenSnapshot, type StyleRun } from "@agent-bridge/term";
@@ -14,7 +15,8 @@ import { SerializeAddon } from "@xterm/addon-serialize";
 import { UnicodeGraphemesAddon } from "@xterm/addon-unicode-graphemes";
 import { Terminal } from "@xterm/headless";
 
-import { DEFAULT_TERMINAL_DISPLAY, NODE_TERMINAL_SCROLLBACK } from "../../shared/constants.js";
+import type { Scheduler, TimerHandle } from "../../platform/clock.js";
+import { DEFAULT_TERMINAL_DISPLAY, NODE_TERMINAL_SCROLLBACK, TERMINAL_FRAME_TIMEOUT_MS } from "../../shared/constants.js";
 
 /** The same xterm identity for every viewer. */
 const ANSWERS = {
@@ -34,6 +36,9 @@ const OSC_PROBE = 7501;
 // An unfinished mode sequence can straddle the point where the bridge starts following the stream.
 // ModeTracker accepts up to 64 parameter bytes after ESC [.
 const MODE_PREFIX_LIMIT = 2 + 64;
+const SYNC_MODE = 2026;
+const SYNC_BEGIN = `\x1b[?${SYNC_MODE}h`;
+const SYNC_END = `\x1b[?${SYNC_MODE}l`;
 
 interface Reply {
   /** What was asked, for the adapter's quirks; `other` is never held back. */
@@ -61,6 +66,10 @@ export class NodeTerminal {
   #title: string | undefined;
   #cursorVisible = true;
   #closed = false;
+  #frames?: { scheduler: Scheduler; publish: (snapshot: ScreenSnapshot) => void };
+  #frameTimer: TimerHandle | undefined;
+  #expired = false;
+  readonly #completed: ScreenSnapshot[] = [];
 
   constructor(cols: number, rows: number, scrollback = NODE_TERMINAL_SCROLLBACK) {
     this.#term = new Terminal({ cols: Math.max(1, cols), rows: Math.max(1, rows), scrollback, allowProposedApi: true });
@@ -97,13 +106,81 @@ export class NodeTerminal {
       this.#modeTail.copyWithin(0, tail.length);
       this.#modeTail.set(tail, MODE_PREFIX_LIMIT - tail.length);
       parsed?.();
+      if (!this.#frames || this.#closed) return;
+      // A clear after the last delimiter must not overwrite the finished frame, even
+      // when the next opening marker won't finish parsing until another write.
+      const last = this.#completed.at(-1);
+      for (const frame of this.#completed) this.#frames.publish(frame);
+      this.#completed.length = 0;
+      if (last && !this.#term.modes.synchronizedOutputMode) {
+        if (String.fromCharCode(...this.#modeTail).endsWith(SYNC_END)) return;
+        const current = this.snapshot();
+        if (!isDeepStrictEqual(current, last)) this.#frames.publish(current);
+        return;
+      }
+      // A chunk containing only a prefix of the opening marker has painted nothing.
+      if (copy.length < SYNC_BEGIN.length) {
+        const prefix = this.#modePrefix();
+        if (prefix.length >= copy.length && SYNC_BEGIN.startsWith(prefix)) return;
+      }
+      this.publishFrame();
     });
+  }
+
+  /** Start observing after the host's initial paint. xterm parses CSI parameters across arbitrary writes. */
+  watchFrames(scheduler: Scheduler, publish: (snapshot: ScreenSnapshot) => void): void {
+    this.#frames = { scheduler, publish };
+    this.#term.parser.registerCsiHandler({ prefix: "?", final: "l" }, (params) => {
+      if (params.includes(SYNC_MODE) && this.#term.modes.synchronizedOutputMode) {
+        // Save each frame at its delimiter, before even a clear preceding the next
+        // opening marker. Hand these pictures on after the bytes in the write callback.
+        this.#completed.push(this.snapshot());
+        this.#cancelFrameTimer();
+      }
+      return false;
+    });
+    this.#term.parser.registerCsiHandler({ prefix: "?", final: "h" }, (params) => {
+      if (params.includes(SYNC_MODE)) this.#expired = false;
+      return false;
+    });
+    if (this.#term.modes.synchronizedOutputMode) this.#holdFrame();
+  }
+
+  /** A bridge observation is absent during a repaint. Replaying an old picture would wake a waiting step. */
+  frame(): ScreenSnapshot | undefined {
+    if (this.#closed || (this.#term.modes.synchronizedOutputMode && !this.#expired)) return;
+    return this.snapshot();
+  }
+
+  publishFrame(): void {
+    if (!this.#frames || this.#closed) return;
+    const frame = this.frame();
+    if (!frame) return this.#holdFrame();
+    this.#cancelFrameTimer();
+    this.#frames.publish(frame);
+  }
+
+  #holdFrame(): void {
+    this.#frameTimer ??= this.#frames?.scheduler.scheduleOnce(() => {
+      this.#frameTimer = undefined;
+      this.#expired = true;
+      this.publishFrame();
+    }, TERMINAL_FRAME_TIMEOUT_MS);
+  }
+
+  #cancelFrameTimer(): void {
+    this.#frameTimer?.cancel();
+    this.#frameTimer = undefined;
+  }
+
+  #modePrefix(): string {
+    return /\x1b(?:\[(?:[?<=>][0-9;]*)?)?$/u.exec(String.fromCharCode(...this.#modeTail))?.[0] ?? "";
   }
 
   /** Start the bridge's input encoder at this exact parse boundary, without replaying text or queries. */
   modeBytes(target: "new" | "existing"): Uint8Array {
     const { applicationCursorKeysMode: applicationCursor, bracketedPasteMode: bracketedPaste } = this.#term.modes;
-    const prefix = /\x1b(?:\[(?:[?<=>][0-9;]*)?)?$/u.exec(String.fromCharCode(...this.#modeTail))?.[0] ?? "";
+    const prefix = this.#modePrefix();
     if (target === "existing") {
       // Set both DEC modes explicitly on an existing mux. Replaying a Kitty push would grow its stack.
       return utf8Encode(`\x1b[?1${applicationCursor ? "h" : "l"}\x1b[?2004${bracketedPaste ? "h" : "l"}${prefix}`);
@@ -206,6 +283,7 @@ export class NodeTerminal {
   dispose(): void {
     if (this.#closed) return;
     this.#closed = true;
+    this.#cancelFrameTimer();
     this.#replies.length = 0;
     this.#term.dispose();
   }

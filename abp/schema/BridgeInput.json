@@ -671,7 +671,7 @@
         "snapshot",
         "now_ms"
       ],
-      "description": "The current screen from the product's emulator."
+      "description": "A complete frame from the product's emulator. During synchronized output, wait for the end marker or the emulator's safety timeout."
     },
     {
       "type": "object",

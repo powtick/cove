@@ -84,7 +84,7 @@ export class TerminalBindings {
     live.foreground = record;
     this.sessions.set(record.session, live);
     this.agents.set(record.session, live);
-    return { session: record.session, record, cols: screen.cols, rows: screen.rows, alive: true, firstScreen: new Uint8Array(), snapshot: screen.snapshot() };
+    return { session: record.session, record, cols: screen.cols, rows: screen.rows, alive: true, firstScreen: new Uint8Array(), snapshot: screen.frame() };
   }
 
   /** `tail` replaces the screen's own last lines when the screen missed some. */
@@ -117,7 +117,8 @@ export class TerminalBindings {
     await ended;
     if (!live.alive || live.foreground) return;
     const { screen } = live;
-    this.#callbacks.onResized?.(live.session, screen.cols, screen.rows, screen.snapshot());
+    this.#callbacks.onResized?.(live.session, screen.cols, screen.rows);
+    screen.publishFrame();
   }
 
   detachAll(): void {

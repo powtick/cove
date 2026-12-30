@@ -136,7 +136,7 @@ describe("Windows runtime platform", () => {
     await prober.probeNow();
     const bridge = {
       openSession: async () => undefined,
-      engine: { session: () => undefined },
+      engine: { session: () => undefined, lastScreen: () => undefined },
       onTerminalOutput: async () => undefined,
       onScreen: async () => undefined,
       closeSession: async () => undefined,

@@ -118,7 +118,7 @@ test("reattaches the program after a node restart, screen and records intact", a
     expect(reattached).toHaveLength(1);
     expect(reattached[0]).toMatchObject({ session: "s-keep", alive: true, cols: 80, rows: 24 });
     expect(text(reattached[0]?.firstScreen)).toContain("before restart");
-    expect(reattached[0]?.snapshot.lines[0]).toBe("before restart");
+    expect(reattached[0]?.snapshot?.lines[0]).toBe("before restart");
     await second.terminals.write("s-keep", utf8Encode("after"));
     expect(text(daemon.terminal(daemon.addressOf("s-keep")).inputs.at(-1)?.bytes)).toBe("after");
   } finally {
@@ -218,6 +218,7 @@ test("rebuilds the screen from the host's paint after a dropped connection", asy
     const address = daemon.addressOf("s-repair");
     daemon.output(address, utf8Encode("line one\r\n"));
     await terminals.settled("s-repair");
+    screens.length = 0;
     daemon.dropStreams();
     daemon.emit({ type: "restart" });
     await terminals.idle();
