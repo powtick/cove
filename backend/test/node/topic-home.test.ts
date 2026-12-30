@@ -6,7 +6,7 @@ import type { JsonValue } from "@agent-bridge/protocol";
 import { PathPolicy } from "../../src/node/fs/policy.js";
 import { RequestLedger } from "../../src/node/requests/ledger.js";
 import { inHome } from "../../src/node/topics/files.js";
-import { TopicHomes } from "../../src/node/topics/home.js";
+import { swapHome, TopicHomes } from "../../src/node/topics/home.js";
 import { WorktreeOps } from "../../src/node/worktrees/ops.js";
 import { RepoRegistry } from "../../src/node/worktrees/repos.js";
 import { WorktreeScanner } from "../../src/node/worktrees/scanner.js";
@@ -143,4 +143,21 @@ test("changing an earlier file while streaming invalidates the source snapshot",
     if ("digest" in part) throw new Error("accepted changed source");
     if (part.part.path === "AGENTS.md") await writeFile(join(dir("d"), "AGENTS.md"), "changed");
   }
+});
+
+test("Windows installation failure restores directory and mode metadata independently", async () => {
+  for (const home of [true, false])
+    for (const modes of [true, false]) {
+      const path = join(root, `home-${home}-${modes}`);
+      if (home) await mkdir(path);
+      if (modes) await writeFile(path + ".modes", "saved");
+      await expect(swapHome(path, { path: join(root, "missing"), modes: new Map([["new", 420]]) }, "win32")).rejects.toThrow();
+      expect(await readFile(path + ".modes", "utf8").catch(() => undefined)).toBe(modes ? "saved" : undefined);
+      expect(
+        await lstat(path).then(
+          (s) => s.isDirectory(),
+          () => false,
+        ),
+      ).toBe(home);
+    }
 });

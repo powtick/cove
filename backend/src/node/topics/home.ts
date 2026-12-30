@@ -166,16 +166,33 @@ async function windowsModes(path: string) {
 async function install(path: string, staging: Incoming, digest: string) {
   for (const [dir, mode] of [...staging.dirs].reverse()) await chmod(join(staging.path, dir), mode);
   if ((await fingerprint(staging.path, false, staging.modes)) !== digest) throw new Error("verification_failed");
+  await swapHome(path, staging, process.platform);
+}
+
+export async function swapHome(path: string, staging: Pick<Incoming, "path" | "modes">, platform: NodeJS.Platform) {
+  const modes = path + ".modes";
   const backup = (await exists(path)) ? await mkdtemp(`${path}.previous-`) : undefined;
   if (backup) await rename(path, join(backup, "home"));
+  let saved: string | undefined;
+  let installed = false;
   try {
-    if (process.platform === "win32") {
-      if (await exists(`${path}.modes`)) await rename(`${path}.modes`, join(backup ?? (await mkdtemp(`${path}.previous-`)), "modes"));
-      await writeFile(`${path}.modes`, JSON.stringify([...staging.modes]), { flag: "wx" });
+    if (platform === "win32") {
+      if (await exists(modes)) {
+        const previous = join(backup ?? (await mkdtemp(`${path}.previous-`)), "modes");
+        await rename(modes, previous);
+        saved = previous;
+      }
+      await writeFile(modes, JSON.stringify([...staging.modes]), { flag: "wx" });
+      installed = true;
     }
     await rename(staging.path, path);
   } catch (error) {
-    if (backup && !(await exists(path))) await rename(join(backup, "home"), path);
+    try {
+      if (installed) await rm(modes, { force: true });
+      if (saved) await rename(saved, modes);
+    } finally {
+      if (backup && !(await exists(path))) await rename(join(backup, "home"), path);
+    }
     throw error;
   }
 }
