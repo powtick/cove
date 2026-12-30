@@ -1,6 +1,7 @@
 // The mock file system is shared across devices. A move keeps those files and changes the device,
 // workspace and opaque file target. A delayed home becomes available through the topic-home-ready scenario.
 import type { TopicHome, TopicRepo, TopicRepoInput } from "@cove/backend/ops";
+import { initialFiles } from "../../../backend/src/node/topics/template.js";
 import { MockError } from "./protocol.js";
 import { broadcastTopic, type HubListeners, type MockState, type MockTopic, type MockWorkspace, nextId, nowIso, requireOnlineNode, sessionOf } from "./state.js";
 
@@ -29,7 +30,7 @@ export function prepareHome(state: MockState, topic: string, device: string, req
   return { ...pending, ready: true, path, workspace, files: nextId(state, "0190a8f8") };
 }
 
-export function installHome(state: MockState, topic: string, home: TopicHome | undefined, listeners?: HubListeners) {
+export function installHome(state: MockState, { id: topic, name: title }: Pick<MockTopic, "id" | "name">, home: TopicHome | undefined, listeners?: HubListeners) {
   if (!home?.ready || !home.workspace || !home.path) return;
   const { device, path, workspace } = home;
   const mtime = nowIso(state);
@@ -39,12 +40,7 @@ export function installHome(state: MockState, topic: string, home: TopicHome | u
       const dir = path + "/" + name;
       state.fs.set(dir, { kind: "dir", path: dir, mtime });
     }
-    for (const [name, content] of Object.entries({
-      "AGENTS.md": "# Topic\n",
-      "CLAUDE.md": "@AGENTS.md\n",
-      "progress.md": "# Progress\n",
-      ".claude/settings.json": JSON.stringify({ autoMemoryEnabled: false }),
-    })) {
+    for (const [name, content] of Object.entries(initialFiles(title))) {
       const file = path + "/" + name;
       state.fs.set(file, { kind: "file", path: file, content, mtime });
     }
@@ -74,7 +70,7 @@ export function setHomes(state: MockState, listeners?: HubListeners) {
       const device = sessionOf(state, topic.main_session).device;
       topic.repos ??= [];
       if (!topic.home?.ready || state.scenarios.has("topic-home-later")) topic.home = prepareHome(state, topic.id, device, false);
-      installHome(state, topic.id, topic.home, listeners);
+      installHome(state, topic, topic.home, listeners);
     }
     if (listeners) broadcastTopic(state, listeners, topic);
   }

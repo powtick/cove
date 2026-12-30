@@ -55,6 +55,7 @@ export const FS_SEARCH_LIMIT = 20;
  * @typedef {object} FilesData
  * @property {Record<string, string>} home
  * @property {string} default_home
+ * @property {string[]} topic_progress
  * @property {AroundData} around
  * @property {AroundData} [around_windows]
  * @property {Record<string, RepoSample>} repos  by name; `*` for the rest
@@ -174,7 +175,7 @@ export function diskOf(data, snap, machine, existing) {
       ".claude/settings.json": { text: [JSON.stringify({ autoMemoryEnabled: false })] },
       "AGENTS.md": { text: ["# " + topic.name] },
       "CLAUDE.md": { text: ["@AGENTS.md"] },
-      "progress.md": { text: ["# " + topic.name, "", "## Progress"] },
+      "progress.md": { text: data.topic_progress },
     };
     for (const [rel, node] of Object.entries(head)) files[joinPathFor(platform, root, rel)] = node;
     repos[root] = { head, staged: [], ignored: [] };

@@ -134,6 +134,8 @@ async def editing(browser, base):
         await still(pg)
         read = (await requests(pg, "fs/read"))[-1]
         assert (read["session"], read["path"]) == (home["files"], home["path"] + "/progress.md"), read
+        panel_text = await pg.locator("[data-file-panel]").text_content()
+        assert all(title in panel_text for title in ["进行中", "等用户定", "已完成"]), panel_text
         await shot(pg, "files")
         assert not pg.errors, pg.errors
     finally:

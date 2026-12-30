@@ -46,7 +46,7 @@ const handlers: Handlers = {
     const id = nextId(on.state, "0190a8f5");
     const list = repositories(on.state, repos ?? []);
     const home = prepareHome(on.state, id, create.device, !create.place);
-    const opened = openAt(on, id, home, create);
+    const opened = openAt(on, { id, name }, home, create);
     return { ...opened, topic: make(on, id, name, sessionOf(on.state, opened.session.id), home, list) };
   },
   "topic/create": (on, p) => {
@@ -56,7 +56,7 @@ const handlers: Handlers = {
     const list = repositories(on.state, p.repos ?? []);
     const id = nextId(on.state, "0190a8f5");
     const home = prepareHome(on.state, id, rec.device, false);
-    installHome(on.state, id, home, on.listeners);
+    installHome(on.state, { id, name: p.name }, home, on.listeners);
     return { topic: make(on, id, p.name, rec, home, list) };
   },
   "topic/replace": (on, { topic: id, replaces, ...create }) => {
@@ -66,7 +66,7 @@ const handlers: Handlers = {
     const home = topic.home?.ready && topic.home.device === create.device ? topic.home : prepareHome(state, id, create.device, !create.place);
     if (!create.place && state.scenarios.has("topic-node-old")) throw new MockError("capability_missing", "update the node", { device: create.device });
     copyHome(state, topic, create.device, (bytes, total) => on.progress(create.request_id, bytes, total));
-    const opened = openAt(on, id, home, create);
+    const opened = openAt(on, topic, home, create);
     if (home) topic.home = home;
     const main = sessionOf(state, opened.session.id);
     main.topic = topic.id;
@@ -106,9 +106,9 @@ const handlers: Handlers = {
   },
 };
 
-function openAt(on: TopicCall, id: string, home: TopicHome | undefined, create: Omit<OpParams<"topic/start">, "topic_name">) {
+function openAt(on: TopicCall, topic: Pick<MockTopic, "id" | "name">, home: TopicHome | undefined, create: Omit<OpParams<"topic/start">, "topic_name">) {
   const params = OPS["session/create"].params.parse({ ...create, place: create.place ?? { workspace: home?.workspace } });
-  installHome(on.state, id, home, on.listeners);
+  installHome(on.state, topic, home, on.listeners);
   return on.openSession(params);
 }
 

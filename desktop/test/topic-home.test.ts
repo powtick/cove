@@ -11,7 +11,7 @@ import { Launches } from "../src/renderer/src/data/launch";
 import { locationOf, sessionFiles } from "../src/renderer/src/data/session-file";
 import { makeTopicOp, renameTopicOp, replayRepos, saveReposOp } from "../src/renderer/src/data/topic-ops";
 import { scoped, snapshotOf, unscoped } from "../src/renderer/src/data/view";
-import { makeT, STRINGS, workingText } from "../src/renderer/src/shared";
+import { diskOf, FILES, makeT, STRINGS, workingText } from "../src/renderer/src/shared";
 import { domainInfo, HUB_ID, MockBridge, MockWire, StepClock } from "./data-wire";
 
 const { deviceMiniId: MINI, deviceMbpId: MBP } = MOCK_DEFAULTS;
@@ -116,7 +116,9 @@ test("an existing main keeps its own location while its home becomes available a
   const ops = sessionFiles(h.runtime, home.files, { next: () => crypto.randomUUID() });
   const path = home.path + "/progress.md";
   expect((await h.run(ops.list(home.path))).map((e) => e.path)).toContain(path);
-  expect((await h.run(ops.read(path))).page?.text).toContain("Progress");
+  const progress = (await h.run(ops.read(path))).page?.text;
+  expect(progress).toBeDefined();
+  expect(diskOf(FILES, h.snap(), home.device).files[path]?.text?.join("\n")).toBe(progress);
   expect(h.inputs("fs/read").at(-1)).toMatchObject({ session: unscoped(home.files)?.id, path });
 });
 
