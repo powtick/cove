@@ -7,9 +7,13 @@ export class TopicHints {
   readonly #sent = new Map<string, string>();
   constructor(private readonly control: Pick<ControlLink, "requestCliCall">) {}
   async forHook(session: string, event: string, body: string) {
-    if (!["SessionStart", "UserPromptSubmit", "PreInvocation"].includes(event)) return undefined;
+    if (!["PostCompact", "SessionStart", "UserPromptSubmit", "PreInvocation"].includes(event)) return undefined;
     const parsed = parseJson(body);
     if (!parsed.ok || !isJsonObject(parsed.value) || parsed.value.role === "subagent" || parsed.value.agent_id) return undefined;
+    if (event === "PostCompact") {
+      this.#sent.delete(session);
+      return undefined;
+    }
     if (event === "PreInvocation" && parsed.value.invocationNum !== 0) return undefined;
     const result = await this.control.requestCliCall({ identity: { kind: "session", session }, op: "topic/hint", params: {} }).catch(() => undefined);
     if (!isJsonObject(result)) return undefined;
