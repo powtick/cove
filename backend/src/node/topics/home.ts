@@ -3,6 +3,7 @@ import { chmod, lstat, mkdir, mkdtemp, readFile, realpath, rename, rm, writeFile
 import { join } from "node:path";
 import { isJsonObject, type JsonValue } from "@agent-bridge/protocol";
 import * as z from "zod";
+import { topicHomeReason } from "../../ops/errors.js";
 import type { CommandRunner } from "../../platform/process.js";
 import { errnoCode } from "../../platform/safe-fs.js";
 import { GIT_INSPECT_TIMEOUT_MS } from "../../shared/constants.js";
@@ -61,7 +62,7 @@ export class TopicHomes {
       await plainDirectory(base);
       return { ok: true, result: await this.#step(base, request.data) };
     } catch (error) {
-      const reason = errnoCode(error) ?? (error instanceof Error && /^[a-z_]+$/.test(error.message) ? error.message : "io_error");
+      const reason = topicHomeReason(errnoCode(error) ?? (error instanceof Error ? error.message : undefined));
       return { ok: false, error: { name: "topic_home_failed", retryable: true, reason } };
     }
   }

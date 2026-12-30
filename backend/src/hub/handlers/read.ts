@@ -11,6 +11,7 @@ import { READ_TURNS_DEFAULT } from "../../shared/constants.js";
 import { letterDelivery, letterReplies } from "../db/repos/letter.js";
 import { type Outcome, ok } from "../outcome.js";
 import { sessionSummary } from "../sessions/model.js";
+import { waitingPhase } from "../sessions/report-phase.js";
 import { type Handled, jsonObject, type NodeDeps } from "./context.js";
 import { nodeOutcome } from "./worktrees.js";
 
@@ -31,6 +32,7 @@ export interface SessionReads {
 }
 
 export interface ReadDeps extends NodeDeps {
+  readonly db?: SqlRunner;
   readonly reads: SessionReads;
 }
 
@@ -40,6 +42,8 @@ const LATEST_SCAN_TURNS = 20;
 export async function sessionRead(deps: ReadDeps, device: string, params: OpParams<"session/read">): Promise<Outcome<Handled<OpResult<"session/read">>>> {
   const result: OpResult<"session/read"> =
     params.latest === true ? { session: params.session, turns: await latestReply(deps.reads, params.session) } : await turnsResult(deps.reads, params.session, params.turns ?? READ_TURNS_DEFAULT);
+  const last = result.turns.at(-1);
+  if (last && deps.db && params.turns === 1 && !params.latest) result.waiting_phase = await waitingPhase(deps.db, params.session, last.id);
   if (params.screen === true) {
     const answer = nodeOutcome(ReadScreenSchema, await deps.nodes.call(device, "session/screen", jsonObject({ session: params.session })));
     if (!answer.ok) return answer;
@@ -67,7 +71,8 @@ export async function readLetter(db: SqlRunner, session: string, id: string, arc
     pending_interactions: summary?.pending_interactions ?? 0,
   };
   const turns = ended ? [{ id: turn.id, user: [], replies: await letterReplies(db, session, epoch, turn.id) }] : [];
-  return ok({ result: { session, delivery, turns, wait_state: waitState } });
+  const phase = turn && !ended && waitState === "waiting" ? await waitingPhase(db, session, turn.id, summary) : undefined;
+  return ok({ result: { session, delivery, turns, wait_state: waitState, ...(phase && { waiting_phase: phase }) } });
 }
 
 /** The requested turns as the command line reads them: what the user wrote, and what the agent answered. */

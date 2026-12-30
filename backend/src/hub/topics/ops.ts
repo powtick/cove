@@ -3,12 +3,13 @@ import type * as z from "zod";
 import type { OPS, OpName, OpParams, OpResult, SessionTopic } from "../../ops/index.js";
 import { pageToken, readPageToken } from "../../ops/page-token.js";
 import { PAGE_DEFAULT_LIMIT } from "../../shared/constants.js";
+import { getNode } from "../db/repos/nodes.js";
 import { deleteTopic, gatherTopic, getTopic, insertTopic, listTopics, lockTopic, openMembers, setTopicName, type TopicRow } from "../db/repos/topics.js";
 import { type CallRequest, commitTx, type Handled, type HandlerDeps, jsonObject } from "../handlers/context.js";
 import { type Outcome, ok, Refused, refusal, refuse } from "../outcome.js";
 import { sessionCreate } from "../sessions/create.js";
 import type { SessionCaller, SessionDeps } from "../sessions/deps.js";
-import { backfillHomes, discardHome, ensureHome, replacementHome } from "./home.js";
+import { activeTransfers, backfillHomes, discardHome, ensureHome, optionalHome, replacementHome } from "./home.js";
 import { beginMove } from "./moving.js";
 import { resolveRepos, saveRepos } from "./repos.js";
 import { closeLater, type TopicIntent, topicEffects, topicOutcome } from "./started.js";
@@ -61,9 +62,11 @@ async function opened(deps: SessionDeps, caller: SessionCaller, params: Create, 
 export function topicStart(deps: SessionDeps, caller: SessionCaller, p: z.output<(typeof OPS)["topic/start"]["params"]>, request?: CallRequest): Reply<"topic/start"> {
   const { topic_name: name, place, repos, ...rest } = p;
   return refusal(async () => {
+    const node = await getNode(deps.db, p.device);
+    if (!node || node.removed_at !== null) return refuse("not_found");
     const list = await resolveRepos(deps.db, repos);
     const start = deps.newId();
-    const prepared = !place || deps.nodes.homes?.(p.device) ? await ensureHome(deps, start, name, p.device, "create") : undefined;
+    const prepared = place ? await optionalHome(deps, start, name, p.device, "create") : await ensureHome(deps, start, name, p.device, "create");
     const home = prepared?.location;
     const selected = place ?? (home && { workspace: home.workspace });
     if (!selected) return refuse("capability_missing");
@@ -75,11 +78,9 @@ export function topicStart(deps: SessionDeps, caller: SessionCaller, p: z.output
 
 // One running hub owns a domain. Serialize transfers before touching either copy. The database still
 // compares the main session on commit, including when a launch is recovered from a summary.
-const moving = new WeakMap<SessionDeps["db"], Set<string>>();
 export async function topicReplace(deps: SessionDeps, caller: SessionCaller, p: z.output<(typeof OPS)["topic/replace"]["params"]>, request?: CallRequest): Reply<"topic/replace"> {
   const { topic, replaces, place, ...rest } = p;
-  const active = moving.get(deps.db) ?? new Set<string>();
-  moving.set(deps.db, active);
+  const active = activeTransfers(deps);
   if (active.has(topic)) return changed(deps, topic);
   const locked = !place || deps.nodes.homes?.(p.device);
   if (locked) active.add(topic);
@@ -87,9 +88,11 @@ export async function topicReplace(deps: SessionDeps, caller: SessionCaller, p: 
     return await refusal(async () => {
       const current = await viewOf(deps, await getTopic(deps.db, topic));
       if (current?.main_session !== replaces) return changed(deps, topic);
+      const node = await getNode(deps.db, p.device);
+      if (!node || node.removed_at !== null) return refuse("not_found");
       const release = current.home && current.home.device !== p.device && !place ? beginMove(deps.db, replaces, current.home.device) : undefined;
       try {
-        const home = await replacementHome(deps, current, p.device, p.request_id, !!locked);
+        const home = await replacementHome(deps, current, p.device, p.request_id, !!place);
         const selected = place ?? (home && { workspace: home.workspace });
         if (!selected) return refuse("capability_missing");
         return await opened(deps, caller, { ...rest, place: selected }, { replace: topic, replaces, home }, request);
@@ -124,7 +127,7 @@ export function topicCreate(deps: HandlerDeps & SessionDeps, p: z.output<(typeof
     const device = (await deps.db.query("select node_device_id from sessions where id=$1", [p.session])).rows[0]?.node_device_id;
     if (typeof device === "string" && deps.nodes.homes?.(device)) await backfillHomes(deps, device, id);
     const topic = await viewOf(deps, await getTopic(deps.db, id));
-    return topic ? ok({ result: { topic }, effects: { topics: [id], sessions: joined } }) : refuse("not_found");
+    return topic ? ok({ result: { topic }, effects: { topics: [id], homeNames: [id], sessions: joined } }) : refuse("not_found");
   });
 }
 

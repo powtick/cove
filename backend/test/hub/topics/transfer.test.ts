@@ -3,8 +3,8 @@ import { insertSession } from "../../../src/hub/db/repos/session-writes.js";
 import { getTopic, insertTopic } from "../../../src/hub/db/repos/topics.js";
 import type { SessionDeps } from "../../../src/hub/sessions/deps.js";
 import { InFlightLaunches } from "../../../src/hub/sessions/launches.js";
-import { recordHome } from "../../../src/hub/topics/home.js";
-import { topicReplace } from "../../../src/hub/topics/ops.js";
+import { backfillHomes, recordHome } from "../../../src/hub/topics/home.js";
+import { topicReplace, topicStart } from "../../../src/hub/topics/ops.js";
 import { HomeRequest } from "../../../src/shared/topic-home.js";
 import { agent, ids, now } from "../../contract/fixtures.js";
 import { hubDatabaseTemplate } from "../../contract/hub-database.js";
@@ -89,7 +89,7 @@ beforeEach(async () => {
           await db.query("update abp_summaries set summary=$1 where session='old'", [JSON.stringify(session)]);
           return { kind: "ok", result: {} };
         }
-        expect(p.workspace).toBe("received");
+        expect(p.workspace).toBe(actions.includes("install") ? "received" : "chosen");
         return { kind: "ok", result: { session: { ...session, id: "new" } } };
       },
     },
@@ -152,4 +152,39 @@ test("a terminal turn even if already finished invalidates the copy", async () =
   expect(await topicReplace(deps, caller, params)).toMatchObject({ error: "topic_home_failed", data: { device: source, reason: "source_changed" } });
   expect(actions).not.toContain("session/create");
   expect((await getTopic(deps.db, "topic"))?.main_session).toBe("old");
+});
+
+test("unknown devices and incapable devices have distinct launch errors", async () => {
+  deps.nodes.homes = () => undefined;
+  expect(await topicStart(deps, caller, { request_id: "unknown", device: "unknown", topic_name: "New", agent })).toMatchObject({ error: "not_found" });
+  deps.nodes.homes = (id) => id === target;
+  expect(await topicReplace(deps, caller, params)).toMatchObject({ error: "capability_missing", data: { device: source } });
+  deps.nodes.homes = (id) => (id === target ? false : undefined);
+  expect(await topicReplace(deps, caller, params)).toMatchObject({ error: "capability_missing", data: { device: target } });
+  expect(await topicStart(deps, caller, { request_id: "old", device: target, topic_name: "New", agent })).toMatchObject({ error: "capability_missing" });
+});
+for (const capable of [true, false])
+  test("explicit place on a " + (capable ? "new" : "legacy") + " node opens before backfill and never selects a stale home", async () => {
+    await deps.db.query("insert into topic_homes(topic,device,path,workspace,name) values('topic',$1,'/stale','stale','Topic')", [target]);
+    await deps.db.query("insert into device_workspaces(device_id,id,data,position,created_at,updated_at) values($1,'chosen',$2::text::jsonb,3,$3,$3)", [
+      target,
+      JSON.stringify({ id: "chosen", device: target, path: "/chosen", kind: "dir", name: "chosen", worktrees: [] }),
+      now,
+    ]);
+    deps.nodes.homes = (id) => id === source || capable;
+    const result = await topicReplace(deps, caller, { ...params, place: { workspace: "chosen" } });
+    expect(result).toMatchObject({ ok: true, value: { result: { topic: { home: { ready: false, device: target } } } } });
+    expect(actions).toEqual(["session/create"]);
+    deps.nodes.homes = (id) => (id === source ? undefined : true);
+    expect(await backfillHomes(deps, target, "topic")).toEqual([]);
+    expect(actions).toEqual(["session/create"]);
+    deps.nodes.homes = () => true;
+    expect(await backfillHomes(deps, source, "topic")).toEqual(["topic"]);
+    expect(actions).toEqual(["session/create", "send", "receive", "send", "install", "verify"]);
+    expect(await backfillHomes(deps, target, "topic")).toEqual([]);
+  });
+
+test("unknown node errors never leak ad hoc reasons to the client", async () => {
+  deps.nodes.call = async () => ({ kind: "error", name: "internal", data: { reason: "unexpected_internal_detail" } });
+  expect(await topicReplace(deps, caller, params)).toMatchObject({ error: "topic_home_failed", data: { reason: "io_error", device: source } });
 });
