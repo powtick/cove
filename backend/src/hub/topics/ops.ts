@@ -9,6 +9,7 @@ import { type Outcome, ok, Refused, refusal, refuse } from "../outcome.js";
 import { sessionCreate } from "../sessions/create.js";
 import type { SessionCaller, SessionDeps } from "../sessions/deps.js";
 import { backfillHomes, discardHome, ensureHome, replacementHome } from "./home.js";
+import { beginMove } from "./moving.js";
 import { resolveRepos, saveRepos } from "./repos.js";
 import { closeLater, type TopicIntent, topicEffects, topicOutcome } from "./started.js";
 import { topicMembers, topicViews } from "./view.js";
@@ -86,10 +87,15 @@ export async function topicReplace(deps: SessionDeps, caller: SessionCaller, p: 
     return await refusal(async () => {
       const current = await viewOf(deps, await getTopic(deps.db, topic));
       if (current?.main_session !== replaces) return changed(deps, topic);
-      const home = await replacementHome(deps, current, p.device, p.request_id, !!locked);
-      const selected = place ?? (home && { workspace: home.workspace });
-      if (!selected) return refuse("capability_missing");
-      return opened(deps, caller, { ...rest, place: selected }, { replace: topic, replaces, home }, request);
+      const release = current.home && current.home.device !== p.device && !place ? beginMove(deps.db, replaces, current.home.device) : undefined;
+      try {
+        const home = await replacementHome(deps, current, p.device, p.request_id, !!locked);
+        const selected = place ?? (home && { workspace: home.workspace });
+        if (!selected) return refuse("capability_missing");
+        return await opened(deps, caller, { ...rest, place: selected }, { replace: topic, replaces, home }, request);
+      } finally {
+        release?.();
+      }
     });
   } finally {
     if (locked) active.delete(topic);

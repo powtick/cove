@@ -81,7 +81,7 @@ export class TopicHomes {
       }
       case "send": {
         const current = this.#out.get(key);
-        const size = current ? {} : { total_bytes: await treeBytes(path) };
+        const size = current !== undefined ? {} : { total_bytes: await treeBytes(path) };
         const stream = current ?? streamTree(path, false, await windowsModes(path));
         this.#out.set(key, stream);
         const item = await stream.next();
@@ -104,6 +104,9 @@ export class TopicHomes {
         this.#in.delete(key);
         return this.#register(path);
       }
+      case "verify":
+        if (step.digest !== (await fingerprint(path, false, await windowsModes(path)))) throw new Error("source_changed");
+        return {};
       case "abort":
         return this.#abort(key);
     }

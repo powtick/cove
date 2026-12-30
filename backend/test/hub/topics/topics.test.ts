@@ -11,6 +11,7 @@ import { jsonObject } from "../../../src/hub/handlers/context.js";
 import { JobRunner } from "../../../src/hub/jobs/runner.js";
 import { topicJobHandlers } from "../../../src/hub/topics/closing.js";
 import { backfillHomes } from "../../../src/hub/topics/home.js";
+import { beginMove } from "../../../src/hub/topics/moving.js";
 import { type CoveActor, OPS, type OpName, type OpResult, opMethod } from "../../../src/ops/index.js";
 import { TOPIC_CLOSE_RETRY_MS } from "../../../src/shared/constants.js";
 import { runDetached } from "../../../src/shared/detached.js";
@@ -493,4 +494,16 @@ test("device rename pushes the current home and removed project device names", a
       ]),
     }),
   );
+});
+
+test("App, CLI and agent sends see a retryable conflict until the move releases the session", async () => {
+  const { session } = await start();
+  const input = { session: session.id, input_id: "kept", parts: [{ type: "text", text: "Keep my text" }] };
+  const release = beginMove(harness.db, session.id, ids.personalDevice);
+  const error = { reason: "topic_moving", retryable: true };
+  expect(await rpc(owner)("session/prompt", input)).toMatchObject({ error: { data: { name: "conflict", ...error } } });
+  expect(await node.cli({ kind: "device" }, "session/prompt", input)).toMatchObject({ ok: false, error: { name: "conflict", ...error } });
+  expect(await asAgent(session.id, "session/prompt", input)).toMatchObject({ ok: false, error: { name: "conflict", ...error } });
+  release();
+  expect(await rpc(owner)("session/prompt", input)).toHaveProperty("result");
 });

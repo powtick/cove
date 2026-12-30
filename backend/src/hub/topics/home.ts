@@ -71,18 +71,30 @@ export async function backfillHomes(deps: SessionDeps, device: string, only?: st
   return ready;
 }
 
-async function stopTurn(deps: SessionDeps, session: string) {
+type Summary = Awaited<ReturnType<typeof sessionSummary>>;
+function stopped(summary: Summary) {
+  return summary && !summary.pending_inputs && (summary.state.presence === "exited" || (summary.state.activity === "idle" && !summary.pending_interactions && summary.last_turn?.status !== "running"));
+}
+
+async function snapshot(deps: SessionDeps, session: string, device: string) {
   const summary = await sessionSummary(deps.db, session);
-  if (!summary || summary.state.presence === "exited" || summary.state.activity === "idle") return;
+  if (!stopped(summary)) throw new Refused("topic_home_failed", { device, reason: "source_changed" });
+  const { rows } = await deps.db.query("select epoch,id,pos from abp_turns where session=$1 order by epoch desc,pos desc,seq_id desc limit 1", [session]);
+  return JSON.stringify([summary?.last_turn, rows[0]]);
+}
+
+async function stopTurn(deps: SessionDeps, session: string, device: string) {
+  const summary = await sessionSummary(deps.db, session);
+  if (!summary || summary.pending_inputs) throw new Refused("topic_home_failed", { device, reason: summary ? "source_changed" : "missing_summary" });
+  if (stopped(summary)) return snapshot(deps, session, device);
   const interrupted = await deps.abp.call("session/interrupt", { session, idempotency_key: deps.newId() });
-  if (interrupted.kind !== "ok") throw new Refused("topic_home_failed", { reason: "interrupt_failed" });
+  if (interrupted.kind !== "ok") throw new Refused("topic_home_failed", { device, reason: "interrupt_failed" });
   for (let i = 0; i < 100; i++) {
-    const current = await sessionSummary(deps.db, session);
-    if (current?.state.activity === "idle" || current?.state.presence === "exited") return;
+    if (stopped(await sessionSummary(deps.db, session))) return snapshot(deps, session, device);
     if (!deps.pause) break;
     await deps.pause(100);
   }
-  throw new Refused("topic_home_failed", { reason: "still_running" });
+  throw new Refused("topic_home_failed", { device, reason: "still_running" });
 }
 
 export async function replacementHome(deps: SessionDeps, current: SessionTopic, device: string, request: string, provision: boolean) {
@@ -103,7 +115,7 @@ async function copyHome(deps: SessionDeps, topic: SessionTopic, device: string, 
   const call = control(deps, topic.id);
   let totalBytes: number | undefined;
   const progress = (bytes: number) => deps.launchProgress?.({ request_id: requestId, stage: "creating_session", copy: { bytes, total_bytes: totalBytes } });
-  await stopTurn(deps, topic.main_session);
+  const before = await stopTurn(deps, topic.main_session, source);
   try {
     let bytes = 0;
     for (;;) {
@@ -114,6 +126,8 @@ async function copyHome(deps: SessionDeps, topic: SessionTopic, device: string, 
       }
       if ("digest" in chunk) {
         const result = await call(device, { action: "install", digest: chunk.digest }, HomeReply);
+        await call(source, { action: "verify", digest: chunk.digest }, Empty);
+        if ((await snapshot(deps, topic.main_session, source)) !== before) throw new Refused("topic_home_failed", { device: source, reason: "source_changed" });
         return { device, workspace: result.workspace, path: result.path };
       }
       await call(device, { action: "receive", part: chunk.part }, Empty);

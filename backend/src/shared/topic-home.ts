@@ -21,6 +21,7 @@ export const HomeStep = z.discriminatedUnion("action", [
   z.object({ action: z.literal("send") }),
   z.object({ action: z.literal("receive"), part: HomePart }),
   z.object({ action: z.literal("install"), digest: z.string() }),
+  z.object({ action: z.literal("verify"), digest: z.string() }),
   z.object({ action: z.literal("abort") }),
 ]);
 export const HomeRequest = z.object({ topic: HomeId, transfer: HomeId, step: HomeStep });

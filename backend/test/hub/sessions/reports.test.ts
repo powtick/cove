@@ -9,6 +9,7 @@ import type { SessionDeps } from "../../../src/hub/sessions/deps.js";
 import { InFlightLaunches } from "../../../src/hub/sessions/launches.js";
 import { reportJobHandlers } from "../../../src/hub/sessions/reports.js";
 import { starterOf, tellEnd } from "../../../src/hub/sessions/starter.js";
+import { beginMove } from "../../../src/hub/topics/moving.js";
 import { COVE_EXT } from "../../../src/ops/types/session.js";
 import { REPORT_WAIT_MS } from "../../../src/shared/constants.js";
 import { ids, now } from "../../contract/fixtures.js";
@@ -222,4 +223,21 @@ test("a wait on an individual failed input suppresses the failure letter", async
   at += REPORT_WAIT_MS + 1;
   expect(await processInput("B", "given")).toBe("done");
   expect(sent).toHaveLength(0);
+});
+
+test("moving main holds reports until failure or successful redirection", async () => {
+  for (const replaced of [false, true]) {
+    const id = "step-" + replaced;
+    await delegate("A", "B", id);
+    await turn("B", id, id);
+    const release = beginMove(deps.db, "A", device);
+    const before = sent.length;
+    expect(await processInput("B", id)).toBe("again");
+    expect(sent).toHaveLength(before);
+    if (replaced) await deps.db.query("update sessions set replaced_by='C' where id='A'");
+    release();
+    if (replaced) expect(await processInput("B", id)).toBe("again");
+    expect(await processInput("B", id)).toBe("done");
+    expect(sent.at(-1)?.session).toBe(replaced ? "C" : "A");
+  }
 });

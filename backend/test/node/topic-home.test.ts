@@ -166,3 +166,20 @@ test("Windows installation failure restores directory and mode metadata independ
       ).toBe(home);
     }
 });
+
+test("a write after streaming fails final source verification", async () => {
+  const call = await node("d");
+  const home = await fresh(call);
+  for (;;) {
+    const result = await call({ action: "send" });
+    if (!result.ok) throw new Error("send failed");
+    const part = HomeChunk.parse(result.result);
+    if ("digest" in part) {
+      const verify = { action: "verify", digest: part.digest };
+      expect(await call(verify)).toMatchObject({ ok: true });
+      await writeFile(join(home.path, "late"), "new text");
+      expect(await call(verify)).toMatchObject({ ok: false, error: { reason: "source_changed" } });
+      break;
+    }
+  }
+});
