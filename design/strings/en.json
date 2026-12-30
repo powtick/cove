@@ -498,7 +498,17 @@
     "zoomIn": "Zoom in",
     "zoomOut": "Zoom out",
     "fit": "Show all",
-    "lead": "Main session of the topic “{name}”"
+    "lead": "Main session of the topic “{name}”",
+    "repos": "Repositories",
+    "addRepo": "Add Repository",
+    "home": "Main Repository",
+    "repoNote": "What it is for",
+    "repoRemoved": "Removed",
+    "homeLater": "Not created yet",
+    "homeCopying": "Copying the main repository",
+    "homeFailed": "Couldn’t prepare the main repository: {reason}",
+    "homeAway": "The device with the main repository is out of reach",
+    "homeOld": "Update Cove on “{device}” first"
   },
   "inbox": {
     "todo": "Needs Action",
