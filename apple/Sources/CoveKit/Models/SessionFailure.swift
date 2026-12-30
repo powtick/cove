@@ -48,7 +48,7 @@ public struct SessionFailure: Hashable, Sendable {
         case setUpAgent(AgentSetupKind)
         case saveAutomation, changeAutomation
         case changeTopic
-        case homeFailure(code: String)
+        case homeFailure(code: TopicHomeReason?)
         case updateNode(String)
         /// The topic got its next main session from another device: the sentence stands alone.
         case replaced, replacedKept
@@ -166,7 +166,7 @@ public struct SessionFailure: Hashable, Sendable {
         if rpc.matches(.topicHomeFailed) {
             let code = rpc.data?.reason ?? ""
             let detail = [details(of: error), code].filter { !$0.isEmpty }.joined(separator: "\n")
-            return Self(action: .homeFailure(code: code), reason: nil, details: detail)
+            return Self(action: .homeFailure(code: TopicHomeReason(rawValue: code)), reason: nil, details: detail)
         }
         if rpc.matches(.hostUnreachable) {
             return Self(action: .create, reason: .deviceOffline(machine: name), details: details(of: error))
@@ -318,26 +318,34 @@ public struct SessionFailure: Hashable, Sendable {
     }
 
     /// The node returns a stable reason or a filesystem error code. Keep codes in Details.
-    private static func homeFailureText(_ code: String) -> String {
+    private static func homeFailureText(_ code: TopicHomeReason?) -> String {
+        guard let code else { return NSLocalizedString("Couldn’t prepare the main repository", comment: "") }
         let why: String
         switch code {
-        case "EACCES", "EPERM": why = reasonText(.forbidden)
-        case "already_exists", "EEXIST": why = reasonText(.folderExists)
-        case "git_init", "git_commit": why = reasonText(.gitFailed)
-        case "invalid_reply": why = reasonText(.unreadableReply)
-        case "missing_home", "ENOENT": why = NSLocalizedString("the folder couldn’t be found", comment: "")
-        case "ENOSPC", "EDQUOT": why = NSLocalizedString("there isn’t enough disk space", comment: "")
-        case "source_changed": why = NSLocalizedString("files changed during the copy", comment: "")
-        case "verification_failed", "invalid_offset":
+        case .eACCES, .ePERM: why = reasonText(.forbidden)
+        case .alreadyExists, .eEXIST: why = reasonText(.folderExists)
+        case .gitInit, .gitCommit: why = reasonText(.gitFailed)
+        case .invalidReply: why = reasonText(.unreadableReply)
+        case .missingHome, .eNOENT: why = NSLocalizedString("Folder not found", comment: "").localizedLowercase
+        case .eNOSPC, .eDQUOT: why = NSLocalizedString("there isn’t enough disk space", comment: "")
+        case .sourceChanged: why = NSLocalizedString("files changed during the copy", comment: "")
+        case .verificationFailed, .invalidOffset:
             why = NSLocalizedString("the copy doesn’t match the original", comment: "")
-        case "register_failed": why = NSLocalizedString("the folder couldn’t be registered", comment: "")
-        case "interrupt_failed", "still_running":
+        case .registerFailed: why = NSLocalizedString("the folder couldn’t be registered", comment: "")
+        case .interruptFailed, .stillRunning:
             why = NSLocalizedString("the previous main session is still running", comment: "")
-        case "invalid_path", "unsupported_entry", "unsafe_directory":
+        case .invalidPath, .unsupportedEntry, .unsafeDirectory:
             why = NSLocalizedString("the folder contains a path that can’t be copied safely", comment: "")
-        case "io_error", "short_read", "short_write", "EIO", "EROFS":
+        case .ioError, .shortRead, .shortWrite, .eIO, .eROFS:
             why = NSLocalizedString("the device couldn’t read or write the files", comment: "")
-        default: return NSLocalizedString("Couldn’t prepare the main repository", comment: "")
+        case .missingSummary: why = NSLocalizedString("the previous main session’s status is unknown", comment: "")
+        case .eBUSY: why = NSLocalizedString("a file or folder is in use", comment: "")
+        case .eNAMETOOLONG: why = NSLocalizedString("a file name or path is too long", comment: "")
+        case .eMFILE: why = NSLocalizedString("too many files are open", comment: "")
+        case .eLOOP: why = NSLocalizedString("the path follows too many symbolic links", comment: "")
+        case .eNOTDIR: why = NSLocalizedString("part of the path isn’t a folder", comment: "")
+        case .eNOTEMPTY: why = NSLocalizedString("the destination folder isn’t empty", comment: "")
+        case .eXDEV: why = NSLocalizedString("the files can’t be moved across volumes", comment: "")
         }
         return String(format: NSLocalizedString("Couldn’t prepare the main repository: %@", comment: ""), why)
     }

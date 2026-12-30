@@ -59,7 +59,7 @@ extension NewSessionModel {
     }
 
     var movesHome: Bool {
-        guard let home = replacingHome, let device = target?.deviceID else { return false }
+        guard let home = replacingHome, home.ready, let device = target?.deviceID else { return false }
         return home.device != device
     }
 

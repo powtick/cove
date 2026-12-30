@@ -189,9 +189,12 @@ extension SessionDetailModel {
     }
 
     public var fileRoot: String? {
-        if let home = fileTopic?.home, home.files == sessionID { return home.path }
+        if topicFiles != nil {
+            guard let home = fileTopic?.home, home.ready, home.files == sessionID else { return nil }
+            return home.path
+        }
         if let id = domainModel.sessions[sessionID]?.homeTopic, let home = domainModel.topics[id]?.home,
-            home.device == fileDeviceID, let path = home.path
+            home.ready, home.device == fileDeviceID, let path = home.path
         {
             return path
         }

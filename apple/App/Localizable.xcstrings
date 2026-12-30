@@ -1866,7 +1866,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "磁盘空间不足"
+            "value": "硬盘空间不足"
           }
         }
       }
@@ -1887,16 +1887,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "复制后的文件和原文件不一致"
-          }
-        }
-      }
-    },
-    "the folder couldn’t be found": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "找不到文件夹"
           }
         }
       }
@@ -1937,6 +1927,86 @@
           "stringUnit": {
             "state": "translated",
             "value": "设备无法读写文件"
+          }
+        }
+      }
+    },
+    "the previous main session’s status is unknown": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法确认原来主会话的状态"
+          }
+        }
+      }
+    },
+    "a file or folder is in use": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文件或文件夹正在使用中"
+          }
+        }
+      }
+    },
+    "a file name or path is too long": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文件名或路径过长"
+          }
+        }
+      }
+    },
+    "too many files are open": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开的文件过多"
+          }
+        }
+      }
+    },
+    "the path follows too many symbolic links": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "路径中的符号链接过多"
+          }
+        }
+      }
+    },
+    "part of the path isn’t a folder": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "路径中有一项不是文件夹"
+          }
+        }
+      }
+    },
+    "the destination folder isn’t empty": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "目标文件夹不为空"
+          }
+        }
+      }
+    },
+    "the files can’t be moved across volumes": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文件无法跨卷移动"
           }
         }
       }

@@ -19,7 +19,7 @@ struct CommandOutboxTests {
         let model = h.detail
         let method = "session/prompt"
         await h.server.pauseReply(to: method)
-        await h.server.reject(method, name: "conflict", reason: "topic_moving")
+        try await h.server.reject(method, with: .init(name: "conflict", retryable: true, reason: "topic_moving"))
         model.draftText = "  Finish the export  "
         model.attachments = [h.photo]
         let sending = Task { await model.sendCurrentDraft() }

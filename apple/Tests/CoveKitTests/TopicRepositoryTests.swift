@@ -335,7 +335,11 @@ extension TopicActionsTests {
         #expect(reads.first?["path"]?.stringValue == "/topics/t1")
         billing.home?.ready = false
         h.domain.accept(billing)
-        #expect(model.files() == nil && !folder.session.filesOnline)
+        #expect(model.files() == nil && !folder.session.filesOnline && folder.session.fileRoot == nil)
+        let page = h.coordinator.replacement(for: try #require(h.domain.topicEntries.first))
+        let other = try #require(page.world?.devices.first { $0.deviceID != h.row.device && $0.online })
+        page.chooseDevice(other.deviceID)
+        #expect(page.usesTopicHome && !page.movesHome && !page.homeAway)
     }
 
     @Test func moveChecksTheSourceAndKeepsTheDraftWhenTheCopyFails() async throws {
@@ -363,7 +367,7 @@ extension TopicActionsTests {
         #expect(call["device"]?.stringValue == destination.deviceID && call["place"] == nil)
         let failure = try #require(page.failure)
         #expect(!failure.sentence.contains("source_changed") && failure.details.contains("source_changed"))
-        #expect(failure.action == .homeFailure(code: "source_changed") && page.draftText == draft)
+        #expect(failure.action == .homeFailure(code: .sourceChanged) && page.draftText == draft)
         #expect(h.domain.topics[current.id] == current && h.domain.copyObservers.isEmpty)
     }
 
@@ -398,7 +402,30 @@ extension TopicActionsTests {
         await h.server.releaseReply()
         #expect(await move.value == nil)
         #expect(page.homeCopy == nil && h.domain.copyObservers.isEmpty)
-        #expect(page.failure?.sentence.contains("the folder couldn’t be found") == true)
+        #expect(page.failure?.sentence.contains("folder not found") == true)
+    }
+
+    @Test(arguments: TopicHomeReason.allCases)
+    func everyHomeFailureHasAnExplanation(_ code: TopicHomeReason) throws {
+        let rpc = CoveRPCError(
+            code: -32004, message: "private",
+            data: .init(name: "topic_home_failed", reason: code.rawValue))
+        let problem = try #require(SessionFailure.home(rpc, domain: nil, device: "mac"))
+        #expect(problem.action == .homeFailure(code: code))
+        #expect(problem.sentence.hasPrefix("Couldn’t prepare the main repository: "))
+        #expect(!problem.sentence.contains(code.rawValue) && !problem.sentence.contains("private"))
+        #expect(problem.details.contains(code.rawValue))
+    }
+
+    @Test func unknownAndOfflineDevicesGiveDifferentReasons() {
+        func refusal(_ name: String) -> CoveCallError {
+            .rpc(.init(code: -32004, message: name, data: .init(name: name)))
+        }
+        let missing = refusal("not_found")
+        #expect(SessionFailure.home(missing, domain: nil, device: "mac") == nil)
+        #expect(SessionFailure.creating(error: missing, machine: "Mac").failure.reason == .gone)
+        let offline = SessionFailure.home(refusal("host_unreachable"), domain: nil, device: "Mac")
+        #expect(offline?.reason == .deviceOffline(machine: "Mac"))
     }
 
     @Test func progressBelongsOnlyToTheRequestBeingCopied() async throws {
