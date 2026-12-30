@@ -2,7 +2,7 @@
 // to a WebSocket, racing the addresses; ABP bytes go both ways untouched. Lost connections come back with
 // backoff, dead ones are found by ping. Time and the network come in from outside, so tests drive both.
 
-import { COVE_API_VERSION } from "@cove/backend/ops";
+import { COVE_API_VERSION, PendingWrites, ROUTE_WRITES } from "@cove/backend/ops";
 import { compareVersions } from "@cove/backend/release";
 import type { LinkError, LinkState } from "../shared/bridge";
 import { runDetached } from "../shared/detached";
@@ -107,6 +107,7 @@ export class Connection {
   /** The pending retry or ping. */
   #timer: (() => void) | undefined;
 
+  #writes: PendingWrites | undefined;
   constructor(options: ConnectionOptions) {
     this.#o = options;
   }
@@ -179,11 +180,17 @@ export class Connection {
   /** Sends on the connection `link`; false when that one is gone. */
   send(link: number, bytes: Uint8Array): boolean {
     if (link !== this.#linkId || !this.#link) return false;
-    return this.#link.send(bytes);
+    const ok = this.#link.send(bytes);
+    if (ok) this.#writes?.observe(bytes, true);
+    return ok;
   }
 
   #set(state: LinkState): void {
-    if (state.kind !== "connected") this.#o.route.release(this);
+    if (state.kind !== "connected") {
+      this.#o.route.release(this);
+      this.#writes?.close();
+      this.#writes = undefined;
+    }
     this.#state = state;
     this.#o.state(state);
   }
@@ -214,6 +221,7 @@ export class Connection {
         return this.#o.dial.open(candidate, credential, this.#handlers(linkId, candidate.signal));
       },
       cancel,
+      this.#o.clock,
     );
     if (cancel.aborted) {
       if (result.ok) result.link.close(1000);
@@ -245,6 +253,7 @@ export class Connection {
   #connected(linkId: number, link: Link, addr: string): void {
     this.#linkId = linkId;
     this.#link = link;
+    this.#writes = new PendingWrites(this.#o.route.recovery, ROUTE_WRITES);
     this.#connectedAt = this.#o.clock.now();
     this.#lastSeen = this.#connectedAt;
     this.#set({ kind: "connected", link: linkId, addr });
@@ -255,7 +264,10 @@ export class Connection {
   #handlers(linkId: number, signal: AbortSignal): WsHandlers {
     return {
       message: (bytes) => {
-        if (!signal.aborted && linkId === this.#linkId && this.#link) this.#o.frame(linkId, bytes);
+        if (!signal.aborted && linkId === this.#linkId && this.#link) {
+          this.#o.frame(linkId, bytes);
+          this.#writes?.observe(bytes, false);
+        }
       },
       activity: () => {
         if (!signal.aborted && linkId === this.#linkId) this.#lastSeen = this.#o.clock.now();

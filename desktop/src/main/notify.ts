@@ -62,6 +62,13 @@ export class NotifyStream {
   /** Failed tries in a row. */
   #attempt = 0;
   #link: NotifyLink | undefined;
+  #address: HubTarget | undefined;
+  followRoute() {
+    if (!this.#address) return;
+    const { route } = this.#o;
+    if (!route.target) route.hold(this, this.#address);
+    else if (route.target.addr !== this.#address.addr) this.retryNow();
+  }
   #dial: AbortController | undefined;
   /** When the current link opened; 0 before it has. */
   #connectedAt = 0;
@@ -110,6 +117,7 @@ export class NotifyStream {
     this.#dial = undefined;
     this.#timer?.();
     this.#timer = undefined;
+    this.#address = undefined;
     this.#o.route.release(this);
     const link = this.#link;
     this.#link = undefined;
@@ -150,7 +158,9 @@ export class NotifyStream {
     this.#link = result.link;
     this.#o.remember(result.target);
     // The window's connection decides while there is one; without it the domain's requests go where this stream is.
-    if (!route.target) route.hold(this, result.target);
+    this.#address = result.target;
+    this.followRoute();
+    if (tryId !== this.#try) return;
     this.#connectedAt = this.#o.clock.now();
     const reader = new SseReader();
     const timing = this.#timing;

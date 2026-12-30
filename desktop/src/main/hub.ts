@@ -1,10 +1,12 @@
 import { type IdleSample, type PushTiming, PushTimingSchema } from "../shared/presence";
+
 // The domains and their connections, as the main process serves them to the window (ipc.ts): pair with a
 // connect link's one-time code (which joins), leave, keep a connection per domain. Credentials go from the
 // store to a request and back, never into anything this returns or emits.
 
 import { parseConnectLink } from "@cove/backend/ops";
 import type { DomainInfo, DomainView, DownloadedFile, DownloadInput, HubFailure, HubResult, LinkState, LocalSendNotice, UploadedFile } from "../shared/bridge";
+import { reportDetached } from "../shared/detached";
 import { type Clock, Connection, checkVersion, type Dial } from "./connection";
 import type { DomainStore } from "./domains";
 import type { SaveTarget, UploadInput } from "./files";
@@ -17,6 +19,7 @@ import type { AppUpdater } from "./update";
 
 /** The network as the hub service uses it; http.ts and files.ts in the app, a stand-in in tests. */
 export interface HubNet extends Dial, NotifyDial {
+  network?(): string;
   pair(target: HubTarget, body: { code: string; client: CoveClientInfo }): Promise<{ credential: string; client_id: string; device_id: string }>;
   logout(target: HubTarget, credential: string): Promise<void>;
   uploadFile(target: HubTarget, credential: string, input: UploadInput): Promise<UploadedFile>;
@@ -63,6 +66,7 @@ export class Hub {
   readonly #o: HubOptions;
   readonly #connections = new Map<string, Connection>();
   /** The latest system idle sample, sent to each stream once it has synced. */
+  #network?: string;
   #idle: IdleSample = { idle_ms: 0, input: false };
   /** Where each domain's hub is reached now: one address for its connection, its notices and every request. */
   readonly #addresses = new Map<string, HubRoute>();
@@ -78,14 +82,20 @@ export class Hub {
   }
 
   /** Race read-only probes. Only the selected address receives a pairing code or a file operation. */
-  async #probe(domain: Pick<DomainInfo, "hub_id" | "addrs" | "fingerprint">, pairing = false) {
-    const result = await firstRoute(this.#o.store.routes(domain), this.#o.net, (target, info) => {
-      if (pairing) {
-        checkVersion(info, this.#o.appVersion, target);
-        if (!info.setup_done) throw new RejectedHub("setup_not_done", info);
-      }
-      return undefined;
-    });
+  async #probe(domain: Pick<DomainInfo, "hub_id" | "addrs" | "relay_addr" | "fingerprint">, pairing = false) {
+    const result = await firstRoute(
+      this.#o.store.routes(domain),
+      this.#o.net,
+      (target, info) => {
+        if (pairing) {
+          checkVersion(info, this.#o.appVersion, target);
+          if (!info.setup_done) throw new RejectedHub("setup_not_done", info);
+        }
+        return undefined;
+      },
+      undefined,
+      this.#o.clock,
+    );
     if (result.ok) return result;
     const { errors } = result;
     throw errors.find((e) => e instanceof HubHttpError || e instanceof RejectedHub) ?? errors.find((e) => e instanceof PinError) ?? errors.at(-1);
@@ -99,24 +109,62 @@ export class Hub {
   #address(hubId: string): HubRoute {
     const existing = this.#addresses.get(hubId);
     if (existing) return existing;
-    const route = new HubRoute();
+    const route = new HubRoute(
+      this.#o.clock,
+      () => this.#watch(hubId),
+      () => {
+        const c = this.#connections.get(hubId);
+        if (c?.state.kind === "connected") c.drop(c.state.link);
+        else this.#streams.get(hubId)?.retryNow();
+      },
+    );
     this.#addresses.set(hubId, route);
     return route;
   }
 
+  #watch(hubId: string) {
+    const route = this.#address(hubId);
+    const { net, store } = this.#o;
+    const d = store.get(hubId);
+    if (!d?.relay_addr || route.target?.addr !== d.relay_addr || !net.health) return route.recovery.stop();
+    const health = net.health.bind(net);
+    route.recovery.watch(
+      JSON.stringify([d.fingerprint, d.addrs, d.relay_addr]),
+      d.addrs.filter((a) => a !== d.relay_addr),
+      async (addr, signal) => {
+        const t = { addr, signal, fingerprint: d.fingerprint };
+        try {
+          await health(t);
+          signal.throwIfAborted();
+          const info = await net.info(t);
+          if (info.hub_id !== hubId) throw new RejectedHub("wrong_hub", info);
+        } catch (error) {
+          const code = error instanceof Error && "code" in error ? error.code : undefined;
+          if (
+            !signal.aborted &&
+            !(error instanceof RejectedHub || error instanceof HubHttpError || error instanceof PinError) &&
+            !String(code).match(/^(ECONN|EHOST|ENET|ETIMEDOUT|ENOTFOUND|EAI_AGAIN)/)
+          )
+            reportDetached("direct_probe", new Error(error instanceof HubResponseError ? "bad_response" : "probe_failed"));
+          throw error;
+        }
+      },
+    );
+  }
+
   /** A connect link's target, checked against the hub it names (pinned TLS, GET /auth/info). */
-  async #verifyLink(link: string): Promise<HubResult<{ hubId: string; addrs: string[]; target: HubTarget; info: AuthInfo; code: string }>> {
+  async #verifyLink(link: string): Promise<HubResult<{ hubId: string; addrs: string[]; relay_addr: string | undefined; target: HubTarget; info: AuthInfo; code: string }>> {
     const outdated = this.#o.updates?.beginPairing();
     const parsed = parseConnectLink(link.trim());
     if (!parsed.ok) return fail(parsed.reason === "newer" ? "link_newer" : "link_invalid");
-    const { hub_id: hubId, fingerprint, code } = parsed.target;
+    const { hub_id: hubId, fingerprint, code, relay_addr } = parsed.target;
     // `cove hub status` prints a link that only locates the hub: only one with a code can pair.
     if (code === undefined) return fail("link_invalid");
     const addrs = [...new Set(parsed.target.addrs.filter((a) => parseAddr(a) !== null))];
-    if (addrs.length === 0) return fail("link_invalid");
+    if (addrs.length === 0 || (relay_addr && !addrs.includes(relay_addr))) return fail("link_invalid");
     try {
-      const { target, info } = await this.#probe({ hub_id: hubId, addrs, fingerprint }, true);
-      return { ok: true, value: { hubId, addrs, target, info, code } };
+      const { target, info } = await this.#probe({ hub_id: hubId, addrs, relay_addr, fingerprint }, true);
+      return { ok: true, value: { hubId, addrs, relay_addr, target, info, code } };
     } catch (error) {
       if (error instanceof RejectedHub && error.reason === "client_outdated" && error.target) outdated?.(error.target, error.info);
       return { ok: false, error: failureOf(error) };
@@ -131,13 +179,14 @@ export class Hub {
   async pair(link: string): Promise<HubResult<{ domain: DomainInfo }>> {
     const verified = await this.#verifyLink(link);
     if (!verified.ok) return verified;
-    const { hubId, addrs, target, info, code } = verified.value;
+    const { hubId, addrs, relay_addr, target, info, code } = verified.value;
     const { fingerprint } = target;
     const joined = this.#o.store.get(hubId);
     if (joined?.fingerprint === fingerprint && joined.signed_in) {
       // Already paired here: the link's name and addresses are the freshest.
-      const domain = this.#o.store.add({ hub_id: hubId, name: info.domain_name, addrs, fingerprint });
+      const domain = this.#o.store.add({ hub_id: hubId, name: info.domain_name, addrs, relay_addr, fingerprint });
       this.#o.store.remember(hubId, target);
+      this.#watch(hubId);
       this.#o.updates?.dismissPairing();
       this.#o.updates?.observe(target, info);
       this.open(hubId);
@@ -151,7 +200,7 @@ export class Hub {
     } catch (error) {
       return { ok: false, error: failureOf(error) };
     }
-    this.#o.store.add({ hub_id: hubId, name: info.domain_name, addrs, fingerprint });
+    this.#o.store.add({ hub_id: hubId, name: info.domain_name, addrs, relay_addr, fingerprint });
     this.#o.store.remember(hubId, target);
     await this.#o.store.saveCredential(hubId, paired.credential, { client_id: paired.client_id });
     this.#connections.get(hubId)?.close();
@@ -193,11 +242,14 @@ export class Hub {
     if (!domain) return fail("not_found");
     const credential = this.#o.store.credential(input.hub_id);
     if (!credential) return fail("signed_out");
+    const release = this.#address(input.hub_id).recovery.hold();
     try {
       const value = await this.#o.net.uploadFile(await this.#target(domain), credential, { name: input.name, mime: input.mime, bytes: input.bytes, progress });
       return { ok: true, value };
     } catch (error) {
       return { ok: false, error: failureOf(error) };
+    } finally {
+      release();
     }
   }
 
@@ -207,11 +259,14 @@ export class Hub {
     if (!domain) return fail("not_found");
     const credential = this.#o.store.credential(input.hub_id);
     if (!credential) return fail("signed_out");
+    const release = this.#address(input.hub_id).recovery.hold();
     try {
       const value = await this.#o.net.downloadFile(await this.#target(domain), credential, input.ref, input.source, save);
       return { ok: true, value };
     } catch (error) {
       return { ok: false, error: failureOf(error) };
+    } finally {
+      release();
     }
   }
 
@@ -239,7 +294,10 @@ export class Hub {
   /** Every waiting connection tries now, and live ones check they still are: the machine woke or the network changed. */
   retryAll(): void {
     for (const c of this.#connections.values()) c.retryNow();
-    for (const s of this.#streams.values()) s.retryNow();
+    for (const [id, route] of this.#addresses) {
+      route.recovery.changed();
+      if (!route.target || route.target.addr !== this.#o.store.get(id)?.relay_addr) this.#streams.get(id)?.retryNow();
+    }
   }
 
   /**
@@ -256,6 +314,12 @@ export class Hub {
   idle(sample: IdleSample): void {
     this.#idle = sample;
     for (const stream of this.#streams.values()) stream.idle(sample);
+    // The main process still samples idle time after the window (and Chromium network events) goes away.
+    const relayed = [...this.#addresses].filter(([id, r]) => r.target && r.target.addr === this.#o.store.get(id)?.relay_addr);
+    if (!relayed.length || !this.#o.net.network) return;
+    const next = this.#o.net.network();
+    if (this.#network !== undefined && next !== this.#network) for (const [, route] of relayed) route.recovery.changed();
+    this.#network = next;
   }
 
   send(hubId: string, link: number, bytes: Uint8Array): boolean {
@@ -272,9 +336,11 @@ export class Hub {
     this.#connections.get(hubId)?.drop(link);
   }
 
-  setAddrs(hubId: string, addrs: readonly string[]): void {
+  setAddrs(hubId: string, addrs: readonly string[], relayAddr?: string): void {
     const valid = addrs.filter((a) => parseAddr(a) !== null);
-    if (valid.length > 0) this.#o.store.setAddrs(hubId, valid);
+    if (!valid.length || (relayAddr && !valid.includes(relayAddr))) return;
+    this.#o.store.setAddrs(hubId, valid, relayAddr);
+    this.#watch(hubId);
   }
 
   #connection(hubId: string): Connection {
@@ -291,6 +357,7 @@ export class Hub {
       state: (state) => {
         if (state.kind === "closed" || state.kind === "waiting" || state.kind === "signed_out") this.#o.updates?.forget(hubId);
         emit.state(hubId, state);
+        if (state.kind === "closed" || state.kind === "connected") this.#streams.get(hubId)?.followRoute();
       },
       frame: (link, bytes) => emit.frame(hubId, link, bytes),
       // A refused credential cannot be repaired by reconnecting: the domain leaves this App, as “Leave” does

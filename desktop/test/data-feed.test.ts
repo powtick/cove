@@ -362,6 +362,18 @@ describe("the terminal of the session on screen", () => {
     return { ...h, screen, off, count };
   }
 
+  test("an open terminal resubscribes on reconnect and accepts input again", async () => {
+    const h = await shell(true);
+    const before = h.count("session/subscribe");
+    h.wire.drop();
+    h.bridge.open();
+    await h.wire.settle();
+    expect(h.count("session/subscribe")).toBe(before + 1);
+    h.feed.type(utf8Encode("echo back\r"));
+    await h.wire.settle();
+    expect(h.screen.join("")).toContain("echo back");
+  });
+
   test("a new picture on a new channel is drawn even when it comes in the same read as the answer naming the channel", async () => {
     const h = await shell(true);
     const first = h.feed.store.getState().terminal?.channel;
