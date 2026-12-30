@@ -1371,7 +1371,7 @@ export function applyScenario(state: MockState, scenario: string): void {
       const build = state.devices.get(MOCK_DEFAULTS.deviceBuildId);
       if (mini?.node) mini.node.update = "done";
       if (mbp?.node) mbp.node.update = "done";
-      if (build?.node) build.node.update = "failed";
+      if (build?.node) Object.assign(build.node, { update: "failed", update_error: "download_failed" });
       return;
     }
 

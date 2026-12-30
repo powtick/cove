@@ -19,10 +19,13 @@ export async function deviceViews(deps: HandlerDeps, db: SqlRunner, rows: readon
   return rows.map((row) => {
     const node = nodes.get(row.id);
     const live = deps.live.node(row.id);
+    const step = progress.get(row.id);
+    // State and reason come from one report: the node's own while it is online, else its row in the latest round.
+    const update = live?.update === undefined ? { update: step?.state, update_error: step?.error_name ?? undefined } : {};
     const facts: DeviceFacts = {
       device: row,
       node,
-      node_live: { online: false, ...live, resources: deps.live.resources.get(row.id), update: live?.update ?? progress.get(row.id) },
+      node_live: { online: false, ...live, resources: deps.live.resources.get(row.id), ...update },
       agents: agents.get(row.id) ?? [],
       clients: (clients.get(row.id) ?? []).map((c) => ({ ...c, paired_at: c.created_at, online: deps.live.clientOnline(c.id) })),
       hub: row.is_hub ? { version: deps.hub.version, install: deps.hub.install } : undefined,

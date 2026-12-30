@@ -411,7 +411,7 @@ describe("live device topology and update rounds", () => {
         expect(Object.values(round?.nodes ?? {})).toContain("updating");
       } else {
         if (scenario === "update-hub-failed") expect(round).toMatchObject({ hub: "failed", failed: 1, nodes: {} });
-        else expect(round).toMatchObject({ state: "failed", failed: 1, hub: "updated" });
+        else expect(round).toMatchObject({ state: "failed", failed: 1, hub: "updated", errors: { [scoped(HUB_ID, MOCK_DEFAULTS.deviceBuildId)]: "download_failed" } });
         const result = await run(updateDevicesOp(runtime, HUB_ID, null, "retry-1"));
         expect(wire.requests.filter((r) => r.method === "_cove/update/retry")).toEqual([{ method: "_cove/update/retry", params: { request_id: "retry-1" } }]);
         expect(rounds[HUB_ID]?.failed).toBe(0);

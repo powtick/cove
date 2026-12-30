@@ -78,6 +78,10 @@
           "description": "This node's state in the domain's latest update round, including while offline. Pending targets are omitted.",
           "$ref": "UpdateTargetState.json"
         },
+        "update_error": {
+          "description": "With update failed, why: download_failed, release_unavailable (the hub has no file for this platform), signature_invalid, rollback_start_failed (the new version did not start), update_unsupported, or another name a client does not know.",
+          "type": "string"
+        },
         "outbox_error": {
           "type": "string",
           "description": "Why the node cannot write its outbox. Open enum: unknown values must be accepted and kept. Values starting with `_` are reserved for extensions.",

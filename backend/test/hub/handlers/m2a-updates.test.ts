@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { insertDevice } from "../../../src/hub/db/repos/devices.js";
 import { insertNode } from "../../../src/hub/db/repos/nodes.js";
 import { insertSettings } from "../../../src/hub/db/repos/settings.js";
-import { getUpdateTargets } from "../../../src/hub/db/repos/updates.js";
+import { getUpdateTargets, latestNodeProgress } from "../../../src/hub/db/repos/updates.js";
 import { ResourceBoard } from "../../../src/hub/devices/resources.js";
 import { initialSettings } from "../../../src/hub/domain/settings.js";
 import type { Commit } from "../../../src/hub/handlers/context.js";
@@ -278,6 +278,12 @@ describe("all-device update rounds, hub rollback, retry, and standalone offline 
     });
     expect(afterFail.round).toMatchObject({ id: round2.id, state: "failed", hub: "done", total: 3, done: 2, failed: 1 });
     UpdateRoundSchema.parse(afterFail.round);
+    expect(await latestNodeProgress(db, ["dev-mac", "dev-win"])).toEqual(
+      new Map([
+        ["dev-mac", { state: "done", error_name: null }],
+        ["dev-win", { state: "failed", error_name: "rollback_start_failed" }],
+      ]),
+    );
 
     // domain/get surfaces domain.update.available and domain.update.round.
     const domain = DomainSchema.parse(unwrap(await domainGet(newHubDeps)).result.domain);

@@ -262,10 +262,10 @@ export class NodeControl {
         if (this.#deps.registry.get(node.device) !== node) return;
         if (this.#deps.updateDeps) {
           const status = await onNodeUpdateStatus(this.#deps.updateDeps, node.device, message);
-          if (status.effects.devices) node.update = message.state;
+          if (status.effects.devices) Object.assign(node, { update: message.state, updateError: message.error });
           return this.#deps.applyEffects(status.effects);
         }
-        node.update = message.state;
+        Object.assign(node, { update: message.state, updateError: message.error });
         return publisher.devices([node.device]);
       case "op_call_result":
         return this.#deps.registry.answered(node, message.id, message.ok ? { ok: true, result: message.result } : { ok: false, error: jsonObject(message.error) });

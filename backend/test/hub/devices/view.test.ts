@@ -65,6 +65,7 @@ describe("deviceView", () => {
     for (const update of ["updating", "failed"] as const) {
       expect(deviceView(facts({ node_live: { online: true, update } }), {}).node?.update).toBe(update);
     }
+    expect(deviceView(facts({ node_live: { online: true, update: "failed", update_error: "download_failed" } }), {}).node?.update_error).toBe("download_failed");
     const view = deviceView(facts({ node_live: { online: true, outbox_error: "outbox_disk_full" }, agents: [agent("required")] }), {});
     expect(view.node?.outbox_error).toBe("outbox_disk_full");
     expect(view.node?.agents[0]?.login.state).toBe("required");

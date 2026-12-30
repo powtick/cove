@@ -18,6 +18,7 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 - A computer on the same network as the hub no longer downloads updates and attachments over a slower outside address. An update whose download breaks off goes on where it stopped instead of failing.
 - A computer notices within about a minute that its connection to the hub is dead, for example after changing networks.
+- When a computer's update fails, its page says why: the download, the check of the file, or the installation.
 
 ## [0.1.24] - 2026-12-30
 

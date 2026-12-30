@@ -39,6 +39,7 @@ const hello: NodeToHub = {
 
 interface Harness {
   readonly control: NodeControl;
+  readonly registry: NodeRegistry;
   readonly frames: HubToNode[];
   readonly launches: InFlightLaunches;
   /** The publisher's resource reports, by `sampled_at`, in the order they started. */
@@ -105,6 +106,7 @@ function harness(db: SqlDatabase, options: Options): Harness {
   );
   return {
     control,
+    registry,
     frames,
     launches,
     started,
@@ -147,6 +149,20 @@ describe("the control connection's lanes", () => {
     await called;
     expect(replies()).toEqual(["launch_params_result", "cli_call_result"]);
     expect(h.frames.find((f) => f.type === "launch_params_result")).toMatchObject({ ok: true, result: { env: {} } });
+  });
+
+  test("an update a node makes on its own is reported with its reason, which goes with the next report", async () => {
+    database = await openSchemaDatabase({ localOnly: true });
+    await seedHub(database.db, standard);
+    const { control, registry } = harness(database.db, { callCli: () => Promise.reject(new Error("no call expected")) });
+    await control.receive(JSON.stringify(hello));
+    const report = async (status: object) => {
+      await control.receive(JSON.stringify({ type: "update_status", version: "9.1.0", ...status }));
+      const { update, update_error } = registry.live(ids.personalDevice) ?? {};
+      return { update, update_error };
+    };
+    expect(await report({ state: "failed", error: "download_failed" })).toEqual({ update: "failed", update_error: "download_failed" });
+    expect(await report({ state: "updating" })).toEqual({ update: "updating", update_error: undefined });
   });
 
   test("reports that replace what the hub holds are still applied in the order the node sent them", async () => {

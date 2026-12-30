@@ -13,6 +13,8 @@ export interface Round {
   /** Null: the hub already runs the version. */
   hub: Step | null;
   nodes: Record<string, Step>;
+  /** Why a node failed, by the name the hub gives it. */
+  errors: Record<string, string>;
   /** The hub and the online nodes in the round. */
   total: number;
   done: number;
@@ -31,15 +33,19 @@ function stepOf(status: string | undefined): Step | null {
 function progress(hubId: string, devices: DomainData["devices"], round: NonNullable<Domain["update"]["round"]>): Round {
   const hub = stepOf(round.hub);
   const nodes: Round["nodes"] = {};
+  const errors: Round["errors"] = {};
   if (hub !== "failed") {
     for (const device of Object.values(devices)) {
+      const key = scoped(hubId, device.id);
       const step = stepOf(device.node?.update);
-      if (step) nodes[scoped(hubId, device.id)] = step;
+      if (step) nodes[key] = step;
+      if (step === "failed" && device.node?.update_error) errors[key] = device.node.update_error;
     }
   }
   return {
     hub,
     nodes,
+    errors,
     done: round.done + Number(hub === "updated"),
     failed: round.failed + Number(hub === "failed"),
     total: round.total + Number(round.hub !== undefined),

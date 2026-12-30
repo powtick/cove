@@ -6,6 +6,7 @@ import { insertClient } from "../../../src/hub/db/repos/clients.js";
 import { insertDevice } from "../../../src/hub/db/repos/devices.js";
 import { insertNode } from "../../../src/hub/db/repos/nodes.js";
 import { insertSettings } from "../../../src/hub/db/repos/settings.js";
+import { insertUpdateRound, recordDispatch } from "../../../src/hub/db/repos/updates.js";
 import { ResourceBoard } from "../../../src/hub/devices/resources.js";
 import { initialSettings } from "../../../src/hub/domain/settings.js";
 import { clientRevoke } from "../../../src/hub/handlers/clients.js";
@@ -23,12 +24,14 @@ const lin: Caller = { client: "cl-lin", scope: "c:cl-lin" };
 let harness: TestDatabase;
 let db: SqlDatabase;
 let backupState: "started" | "in_progress" = "started";
+/** What the connected NAS reports of itself. */
+let nas: NonNullable<ReturnType<HandlerDeps["live"]["node"]>> = { online: true, update: "failed" };
 
 const deps = (): HandlerDeps => ({
   db,
   clock: { now: () => NOW },
   newId: () => "unused",
-  live: { node: (id) => (id === "dev-nas" ? { online: true, update: "failed" } : undefined), clientOnline: (id) => id === "cl-alex", resources: new ResourceBoard() },
+  live: { node: (id) => (id === "dev-nas" ? nas : undefined), clientOnline: (id) => id === "cl-alex", resources: new ResourceBoard() },
   hub: { id: "hub-1", version: "0.1.0", install: "direct", addrs: ["10.0.0.2:47600"], fingerprint: `${"B".repeat(43)}=` },
   cursor: () => ({ epoch: 1, seq: 0 }),
   backups: { start: async () => backupState },
@@ -70,6 +73,22 @@ describe("devices", () => {
     expect(byId.get("dev-lin")).toMatchObject({ local: false, online: false });
     expect(byId.get("dev-nas")?.node).toMatchObject({ online: true, update: "failed" });
     expect(byId.get("dev-hub")).toMatchObject({ is_hub: true, hub: { version: "0.1.0" } });
+  });
+
+  test("why an update failed comes from the same report as the failure: the node's own, or the latest round's while it says nothing", async () => {
+    await insertUpdateRound(db, { id: "round-1", version: "0.2.0", targets: [{ device_id: "dev-nas", role: "node" }] }, NOW);
+    await recordDispatch(db, "round-1", [{ device: "dev-nas", error: "download_failed" }], NOW);
+    const seen = async () => value(await deviceGet(deps(), alex, { device: "dev-nas" })).device.node;
+    try {
+      nas = { online: true, update: "failed", update_error: "signature_invalid" };
+      expect(await seen()).toMatchObject({ update: "failed", update_error: "signature_invalid" });
+      nas = { online: true, update: "updating" };
+      expect((await seen())?.update_error).toBeUndefined();
+      nas = { online: false };
+      expect(await seen()).toMatchObject({ update: "failed", update_error: "download_failed" });
+    } finally {
+      nas = { online: true, update: "failed" };
+    }
   });
 
   test("get: not found once removed", async () => {

@@ -23,10 +23,18 @@ import { useDevices } from "./store";
 /** Where a card sits for the arrow keys: nodes, the hub, clients (left to right). */
 const COLUMN = { node: 0, hub: 1, client: 2 } as const;
 
-/** A step of Update All at a card's row end: Updating, Updated, or a red dot and Update failed. */
-export function StepText({ step }: { step: Step }) {
+/** What a node's failed update says for the hub's name of the reason; a newer hub may send one we do not know. */
+function failureKey(error: string | undefined): string {
+  if (error === "download_failed" || error === "release_unavailable") return "settings.update.failedDownload";
+  if (error === "signature_invalid") return "settings.update.failedIntegrity";
+  if (error === "rollback_start_failed" || error === "update_unsupported") return "settings.update.failedInstall";
+  return "devices.updateFailed";
+}
+
+/** A step of Update All at a row's end: Updating, Updated, or a red dot and Update failed; the node's own page passes the reason. */
+export function StepText({ step, error }: { step: Step; error?: string | undefined }) {
   const t = useT();
-  const text = step === "updating" ? t("devices.updating") : step === "updated" ? t("devices.updated") : t("devices.updateFailed");
+  const text = step === "updating" ? t("devices.updating") : step === "updated" ? t("devices.updated") : t(failureKey(error));
   return (
     <span className="flex shrink-0 items-center gap-tight text-caption text-text2" data-update={step}>
       {step === "failed" && <ResultDot result="failed" />}

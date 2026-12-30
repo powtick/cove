@@ -56,6 +56,7 @@ function pushNodes(set: Set, get: Get, domain: string, version: string, nodes: r
     const failed = fails ? 1 : 0;
     put({
       nodes: Object.fromEntries(nodes.map((id) => [id, id === fails ? "failed" : "updated"])),
+      errors: fails ? { [fails]: "download_failed" } : {},
       done: (get().rounds[domain]?.done ?? 0) + nodes.length - failed,
       failed,
       state: failed > 0 ? "failed" : "done",
@@ -88,7 +89,7 @@ export const rounds: Part<Pick<DevicesState, "checkUpdates" | "updateAll">> = (s
     const nodes = behind(domain, version).online;
     recordAction({ action: retry ? "update/retry" : "update/start", domain });
     set((s) => ({
-      rounds: { ...s.rounds, [domain]: { hub: hubBehind ? "updating" : null, nodes: {}, total: (hubBehind ? 1 : 0) + nodes.length, done: 0, failed: 0, state: "running" } },
+      rounds: { ...s.rounds, [domain]: { hub: hubBehind ? "updating" : null, nodes: {}, errors: {}, total: (hubBehind ? 1 : 0) + nodes.length, done: 0, failed: 0, state: "running" } },
     }));
     if (!hubBehind) {
       pushNodes(set, get, domain, version, nodes);

@@ -72,15 +72,15 @@ export async function getUpdateTargets(db: SqlRunner, updateId: string): Promise
 }
 
 /** The latest round's visible node steps for one device page. */
-export async function latestNodeProgress(db: SqlRunner, ids: readonly string[]): Promise<Map<string, UpdateTargetState>> {
+export async function latestNodeProgress(db: SqlRunner, ids: readonly string[]): Promise<Map<string, Pick<UpdateTargetRow, "state" | "error_name">>> {
   if (!ids.length) return new Map();
   const { rows } = await db.query(
-    `select device_id, state from update_targets
+    `select device_id, state, error_name from update_targets
     where update_id = (select id from updates order by started_at desc, id desc limit 1)
     and role = 'node' and state <> 'pending' and device_id in ${IDS}`,
     [idList(ids)],
   );
-  return new Map(rows.map((r) => [text(r, "device_id"), parseTargetState(text(r, "state"))]));
+  return new Map(rows.map((r) => [text(r, "device_id"), { state: parseTargetState(text(r, "state")), error_name: textOrNull(r, "error_name") }]));
 }
 
 /** Only active desktop clients on Macs need the extra release download. */

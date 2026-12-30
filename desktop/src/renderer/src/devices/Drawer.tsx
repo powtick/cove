@@ -249,6 +249,7 @@ function NodeLayer({ domain, dev, out }: { domain: string; dev: DomainDevice; ou
   const t = useT();
   const info = machinesOf(useSettings((s) => s.data))[dev.id];
   const step = useDevices((s) => s.rounds[domain]?.nodes[dev.id] ?? null);
+  const error = useDevices((s) => s.rounds[domain]?.errors[dev.id]);
   const openDrawer = useStore((s) => s.openDrawer);
   const logo = useLogo(dev);
   return (
@@ -272,7 +273,7 @@ function NodeLayer({ domain, dev, out }: { domain: string; dev: DomainDevice; ou
           <div data-version-row="node" className="contents">
             <Row label={t("devices.version")}>
               <span className="font-mono text-code text-text">{info.node}</span>
-              {!out && step && <StepText step={step} />}
+              {!out && step && <StepText step={step} error={error} />}
             </Row>
           </div>
         </Group>

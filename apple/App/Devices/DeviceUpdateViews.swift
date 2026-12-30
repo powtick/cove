@@ -4,6 +4,17 @@ import SwiftUI
 struct DeviceUpdateBadge: View {
     let domain: DomainModel
     let target: UpdateTargetState?
+    /// Why it failed, by the hub's name for it. Passed where the node is looked at on its own page.
+    var error: String?
+
+    private var failure: LocalizedStringKey {
+        switch error {
+        case "download_failed", "release_unavailable": "Couldn't download the update"
+        case "signature_invalid": "Couldn't verify the update"
+        case "rollback_start_failed", "update_unsupported": "Couldn't install the update"
+        default: "Update failed"
+        }
+    }
 
     @ViewBuilder var body: some View {
         if domain.isReachable, let round = domain.domainInfo?.update.round, let target {
@@ -15,7 +26,7 @@ struct DeviceUpdateBadge: View {
                     case .done: Text("Updated")
                     case .failed:
                         StatusDotView(state: .error, size: CoveTheme.Size.dotSmall)
-                        Text("Update failed")
+                        Text(failure)
                     default: EmptyView()
                     }
                 }

@@ -100,7 +100,7 @@ CoveSession = {                               // one item of _cove/session/list
 Device  = {
   id, name, platform: "macos" | "linux" | "windows" | "ios" | "ipados", arch?, os_version?, model?,
   is_hub: boolean, hub?: { version, install: "docker" | "direct" },
-  node?: { host_id, version, online, last_seen_at, update?: UpdateTargetState, outbox_error?: "outbox_disk_full" | "outbox_permission",
+  node?: { host_id, version, online, last_seen_at, update?: UpdateTargetState, update_error?: string, outbox_error?: "outbox_disk_full" | "outbox_permission",
            agents: DeviceAgent[], agent_files?: AgentFileStatus[], login_keychain?: { state, action? } },
   clients: Client[],
   resources?: Resources,                     // latest sample; absent for client-only devices and offline nodes

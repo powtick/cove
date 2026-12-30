@@ -76,7 +76,7 @@ struct NodeDetailView: View {
                             Text("Node Version")
                                 .foregroundStyle(CoveTheme.Colors.text)
                             Spacer()
-                            DeviceUpdateBadge(domain: domain, target: node.update)
+                            DeviceUpdateBadge(domain: domain, target: node.update, error: node.updateError)
                             Text(node.version)
                                 .font(CoveTheme.Typography.code)
                                 .foregroundStyle(CoveTheme.Colors.text3)

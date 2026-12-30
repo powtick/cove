@@ -47,6 +47,7 @@ export class OnlineNode {
   agents?: DeviceAgent[];
   loginKeychain?: LoginKeychain;
   update?: UpdateTargetState | undefined;
+  updateError?: string | undefined;
   outboxError?: OutboxError | undefined;
 
   constructor(device: string, host: string, sink: ControlSink, dockerHost = false, protocol = NODE_PROTOCOL_MAX) {
@@ -135,7 +136,7 @@ export class NodeRegistry implements NodeCalls {
     const files = this.#agentFiles.get(device);
     const info = files === undefined ? {} : { agent_files: files };
     if (node === undefined) return seen === undefined ? undefined : { ...info, online: false, last_seen_at: seen };
-    return { ...info, agents: node.agents, online: true, last_seen_at: seen, update: node.update, outbox_error: node.outboxError, login_keychain: node.loginKeychain };
+    return { ...info, agents: node.agents, online: true, last_seen_at: seen, update: node.update, update_error: node.updateError, outbox_error: node.outboxError, login_keychain: node.loginKeychain };
   }
 
   async call(device: string, op: NodeOp, params: JsonValue, request?: CallRequest): Promise<NodeAnswer> {

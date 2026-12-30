@@ -46,6 +46,12 @@ export const DeviceSchema = z
         online: z.boolean(),
         last_seen_at: TimestampSchema.optional(),
         update: UpdateTargetStateSchema.optional().describe("This node's state in the domain's latest update round, including while offline. Pending targets are omitted."),
+        update_error: z
+          .string()
+          .optional()
+          .describe(
+            "With update failed, why: download_failed, release_unavailable (the hub has no file for this platform), signature_invalid, rollback_start_failed (the new version did not start), update_unsupported, or another name a client does not know.",
+          ),
         outbox_error: OutboxErrorSchema.optional(),
         agents: z.array(DeviceAgentSchema),
         agent_files: z.array(AgentFileStatusSchema).optional(),

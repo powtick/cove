@@ -238,6 +238,10 @@ public struct Device: Codable, Hashable, Sendable {
         /// This node's state in the domain's latest update round, including while offline. Pending
         /// targets are omitted.
         public var update: UpdateTargetState?
+        /// With update failed, why: download_failed, release_unavailable (the hub has no file for
+        /// this platform), signature_invalid, rollback_start_failed (the new version did not
+        /// start), update_unsupported, or another name a client does not know.
+        public var updateError: String?
         /// Why the node cannot write its outbox. Open enum: unknown values must be accepted and
         /// kept. Values starting with `_` are reserved for extensions.
         public var outboxError: Device.Node.OutboxError?
@@ -252,6 +256,7 @@ public struct Device: Codable, Hashable, Sendable {
             online: Bool,
             lastSeenAt: Timestamp? = nil,
             update: UpdateTargetState? = nil,
+            updateError: String? = nil,
             outboxError: Device.Node.OutboxError? = nil,
             agents: [DeviceAgent],
             agentFiles: [AgentFileStatus]? = nil,
@@ -262,6 +267,7 @@ public struct Device: Codable, Hashable, Sendable {
             self.online = online
             self.lastSeenAt = lastSeenAt
             self.update = update
+            self.updateError = updateError
             self.outboxError = outboxError
             self.agents = agents
             self.agentFiles = agentFiles
@@ -274,6 +280,7 @@ public struct Device: Codable, Hashable, Sendable {
             case online
             case lastSeenAt = "last_seen_at"
             case update
+            case updateError = "update_error"
             case outboxError = "outbox_error"
             case agents
             case agentFiles = "agent_files"
@@ -287,6 +294,7 @@ public struct Device: Codable, Hashable, Sendable {
             self.online = try c.decode(Bool.self, forKey: .online)
             self.lastSeenAt = try c.decodeIfPresent(Timestamp.self, forKey: .lastSeenAt)
             self.update = try c.decodeIfPresent(UpdateTargetState.self, forKey: .update)
+            self.updateError = try c.decodeIfPresent(String.self, forKey: .updateError)
             self.outboxError = try c.decodeIfPresent(Device.Node.OutboxError.self, forKey: .outboxError)
             self.agents = try c.decode([DeviceAgent].self, forKey: .agents)
             self.agentFiles = try c.decodeIfPresent([AgentFileStatus].self, forKey: .agentFiles)
@@ -303,6 +311,7 @@ public struct Device: Codable, Hashable, Sendable {
             try c.encode(self.online, forKey: .online)
             try c.encodeIfPresent(self.lastSeenAt, forKey: .lastSeenAt)
             try c.encodeIfPresent(self.update, forKey: .update)
+            try c.encodeIfPresent(self.updateError, forKey: .updateError)
             try c.encodeIfPresent(self.outboxError, forKey: .outboxError)
             try c.encode(self.agents, forKey: .agents)
             try c.encodeIfPresent(self.agentFiles, forKey: .agentFiles)

@@ -30,6 +30,7 @@ export interface NodeLive {
   readonly online: boolean;
   readonly last_seen_at?: string | undefined;
   readonly update?: UpdateTargetState | undefined;
+  readonly update_error?: string | undefined;
   readonly outbox_error?: OutboxError | undefined;
   readonly resources?: Resources | undefined;
 }
@@ -90,6 +91,7 @@ function nodeView(node: NodeRecord, live: NodeLive, agents: readonly DeviceAgent
   if (live.agent_files !== undefined) view.agent_files = live.agent_files;
   if (live.online && live.login_keychain) view.login_keychain = live.login_keychain;
   if (live.update !== undefined) view.update = live.update;
+  if (live.update_error !== undefined) view.update_error = live.update_error;
   if (live.outbox_error !== undefined) view.outbox_error = live.outbox_error;
   return view;
 }
