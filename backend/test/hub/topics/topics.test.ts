@@ -315,7 +315,7 @@ describe("taking a topic away", () => {
 });
 
 describe("what agents can do with topics", () => {
-  test("look them up by name or id, and nothing else", async () => {
+  test("look up topics and edit projects while the App controls the main session", async () => {
     const { topic, session } = await start("Inbox redesign");
     const child = await sendOut(session.id);
     await whole(topic.id);
@@ -331,6 +331,10 @@ describe("what agents can do with topics", () => {
           ],
         },
       });
+    expect(await asAgent(child, "topic/repos", { topic: topic.id, version: topic.version, repos: [{ device: ids.personalDevice, workspace: ids.workspace }] })).toMatchObject({
+      ok: true,
+      result: { topic: { version: topic.version + 1 } },
+    });
     await start("Inbox redesign");
     expect(await asAgent(ids.session, "topic/get", { topic: "Inbox redesign" })).toMatchObject({ ok: false, error: { name: "conflict" } });
     for (const [op, params] of [
@@ -446,4 +450,20 @@ test("create and send expose actual defaults through the authenticated CLI", asy
     const direct = await node.cli({ kind: "device" }, "session/prompt", { ...input, input_id: "direct-" + report, report: true });
     expect(direct).toMatchObject({ ok: true, result: { report: false } });
   }
+});
+
+test("the panel can reach an active home by its own handle and loses access on dissolution", async () => {
+  supportHomes();
+  const { topic } = await start("Files");
+  const home = topic.home;
+  if (!home?.files || !home.path) throw new Error("missing file target");
+  const params = { session: home.files, path: home.path };
+  node.onFrame((frame) => {
+    if (frame.type !== "op_call" || frame.op !== "fs/list") return;
+    expect(frame.params).toEqual(params);
+    runDetached("reply", node.send({ type: "op_call_result", id: frame.id, ok: true, result: { items: [] } }));
+  });
+  expect(await call("fs/list", params)).toEqual({ items: [] });
+  await call("topic/dissolve", { topic: topic.id, close_sessions: false });
+  expectError(await rpc(phone)(opMethod("fs/list"), params), "not_found");
 });

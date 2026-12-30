@@ -15,7 +15,7 @@ In code a topic is a `SessionTopic`, because `Topic` is what a client subscribes
 - **A topic made of an existing session** (`topic/create`) takes along all it ever sent out, closed ones too, and those it took over from. The search follows `created_by` and `replaced_by`; what is in another topic already stays there, with what it sent out. Forks made before the topic are not found this way.
 - **Dissolving** a topic takes only the topic away. Its sessions stay, or the hub closes them all when asked to.
 
-Only the App makes, renames, replaces and dissolves topics. Agents and people at a terminal can read them and edit the repository list.
+Only the App makes, renames, replaces and dissolves topics. People at a terminal and agents, including delegated sessions, can read topics and edit their repository lists.
 
 ## 2. Another main session
 
