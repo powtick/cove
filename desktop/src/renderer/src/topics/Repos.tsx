@@ -1,4 +1,3 @@
-import { TOPIC_REPO_NOTE_MAX_CHARS } from "@cove/backend/ops";
 import { ChevronRight, Folder, FolderPlus, House, Plus, X } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { create } from "zustand";
@@ -79,6 +78,8 @@ export function Repos({ snap, domain, repos, onChange, editor }: Props) {
   const trigger = useRef<HTMLButtonElement>(null);
   const devices = snap.machines.filter((m) => (domain ? m.domain === domain : topicReposOn(snap, m.domain)));
   const device = devices.find((m) => m.id === importing);
+  const limits = snap.domains.find((d) => d.id === domain)?.topicRepos;
+  const full = !!limits && repos.length >= limits.max;
   const selected = new Set(repos.map(repoKey));
   const remove = (repo: TopicRepo) => onChange(repos.filter((r) => repoKey(r) !== repoKey(repo)));
   const stopImport = () => {
@@ -120,10 +121,13 @@ export function Repos({ snap, domain, repos, onChange, editor }: Props) {
                   aria-label={`${repo.name} · ${t("topics.repoNote")}`}
                   // design-lint: allow H13 (topic repository note, states §4)
                   placeholder={t("topics.repoNote")}
-                  maxLength={TOPIC_REPO_NOTE_MAX_CHARS}
                   className="w-full min-w-0 rounded-item border-0 bg-transparent p-0 text-small text-text2 outline-none placeholder:text-text3 focus-visible:inset-ring focus-visible:inset-ring-ring"
                   value={repo.note ?? ""}
-                  onChange={(e) => onChange(repos.map((r) => (r === repo ? { ...r, note: e.target.value } : r)))}
+                  onChange={(e) => {
+                    const note = e.target.value;
+                    if (limits && note.trim().length > limits.noteMax) return;
+                    onChange(repos.map((r) => (r === repo ? { ...r, note } : r)));
+                  }}
                 />
               )}
             </div>
@@ -154,6 +158,7 @@ export function Repos({ snap, domain, repos, onChange, editor }: Props) {
                       key={repoKey(repo)}
                       icon={Folder}
                       checked={checked}
+                      disabled={full && !checked}
                       closeOnClick={false}
                       end={<MiddleText className="max-w-label text-text3" text={p.path} keep={6} />}
                       onClick={() => (checked ? remove(repo) : onChange([...repos, repo]))}
@@ -162,7 +167,7 @@ export function Repos({ snap, domain, repos, onChange, editor }: Props) {
                     </MenuItem>
                   );
                 })}
-                <MenuItem icon={FolderPlus} disabled={!online(m.id)} onClick={() => setImporting(m.id)}>
+                <MenuItem icon={FolderPlus} disabled={full || !online(m.id)} onClick={() => setImporting(m.id)}>
                   {t("newSession.importProject")}
                 </MenuItem>
               </MenuGroup>
@@ -175,7 +180,7 @@ export function Repos({ snap, domain, repos, onChange, editor }: Props) {
           machine={device}
           onClose={stopImport}
           onSelect={(repo) => {
-            if (!selected.has(repoKey(repo))) onChange([...repos, repo]);
+            if (!full && !selected.has(repoKey(repo))) onChange([...repos, repo]);
             stopImport();
           }}
         />

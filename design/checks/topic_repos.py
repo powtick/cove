@@ -44,6 +44,7 @@ async def starting(browser, base):
         assert [x["path"] for x in await requests(pg, "import_project")] == ["~/code/homelab"]
         await pg.keyboard.press("Escape")
         await still(pg)
+        await change(pg, "snap.domains.find(d => d.id === 'studio').topicRepos = {max: 2, noteMax: 3};")
         await fresh.click()
         await pg.get_by_label("话题名").fill("联调")
         await add(pg)
@@ -51,6 +52,14 @@ async def starting(browser, base):
         await pg.get_by_role("menuitem", name="lantern").first.click()
         await still(pg)
         await shot(pg, "choose")
+        harbor = pg.get_by_role("menuitem", name="harbor").first
+        assert await harbor.is_disabled()
+        for item in await pg.get_by_role("menuitem", name="导入项目…").all():
+            assert await item.is_disabled()
+        lantern = pg.get_by_role("menuitem", name="lantern").first
+        await lantern.click()
+        assert await harbor.is_enabled()
+        await lantern.click()
         await pg.keyboard.press("Escape")
         await still(pg)
         assert await pg.locator("[data-repo]").count() == 2
@@ -78,13 +87,20 @@ async def starting(browser, base):
 async def editing(browser, base):
     pg = await opened(browser, base, 1152, 750)
     try:
+        await change(pg, "snap.domains.find(d => d.id === topic.domain).topicRepos = {max: 2, noteMax: 3};")
         await pg.locator("[data-topic=t-export]").click(button="right")
         await still(pg)
         items = await pg.get_by_role("menuitem").all_inner_texts()
         assert items[items.index("重命名") + 1] == "仓库", items
         await shot(pg, "menu")
         await menu(pg, "仓库")
-        await pg.locator("[data-repo=harbor] input").fill("看接口")
+        note = pg.locator("[data-repo=harbor] input")
+        await note.fill("看📁")
+        await note.press("x")
+        assert await note.input_value() == "看📁"
+        await note.fill(" 看接口 ")
+        await note.press("x")
+        assert (await note.input_value()).strip() == "看接口"
         await pg.locator("[data-repo=lantern] button").click()
         await shot(pg, "edit")
         await pg.get_by_role("button", name="完成").click()

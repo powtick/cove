@@ -1,5 +1,6 @@
 // The renderer's topic operations and projected lists against the mock hub, including the actual wire parameters.
 import { expect, test } from "bun:test";
+import { SHARED_CONSTANTS, type SharedConstants } from "@cove/backend/ops";
 import { MOCK_DEFAULTS } from "@cove/mock-hub";
 import type { Topic, TopicRepo } from "../../design/fixtures/topics.js";
 import { memoryBackend } from "../src/renderer/src/data/cache";
@@ -40,7 +41,13 @@ async function setup(scenarios: ConstructorParameters<typeof MockWire>[0] = ["to
     return t;
   };
   const inputs = (method: string) => wire.requests.filter((r) => r.method === "_cove/" + method).map((r) => r.params);
-  return { wire, runtime, run, snap, topic, inputs };
+  function setLimits(limits: Pick<SharedConstants, "topic_repos_max" | "topic_repo_note_max_chars">) {
+    const entry = runtime.store.getState().domains[HUB_ID];
+    if (!entry?.hello) throw new Error("missing hello");
+    const constants = { ...entry.hello.constants, ...limits };
+    runtime.store.setState({ domains: { [HUB_ID]: { ...entry, hello: { ...entry.hello, constants } } } });
+  }
+  return { wire, runtime, run, snap, topic, inputs, setLimits };
 }
 
 function replacing(topic: Topic) {
@@ -50,20 +57,25 @@ function replacing(topic: Topic) {
 test("an empty hub advertises repository support before its first topic", async () => {
   const h = await setup([]);
   expect(h.snap().topics).toEqual([]);
-  expect(h.snap().domains[0]?.topicRepos).toBe(true);
+  expect(h.snap().domains[0]?.topicRepos).toEqual({ max: SHARED_CONSTANTS.topic_repos_max, noteMax: SHARED_CONSTANTS.topic_repo_note_max_chars });
   const legacy = await setup(["topic-legacy"]);
   expect(legacy.snap().topics).toEqual([]);
   expect(legacy.snap().domains[0]?.topicRepos).toBeUndefined();
 });
 
+test("the domain uses the repository and note limits from its own hello", async () => {
+  const h = await setup();
+  h.setLimits({ topic_repos_max: 2, topic_repo_note_max_chars: 3 });
+  expect(h.snap().domains[0]?.topicRepos).toEqual({ max: 2, noteMax: 3 });
+  h.setLimits({ topic_repo_note_max_chars: undefined });
+  expect(h.snap().domains[0]?.topicRepos).toEqual({ max: 2, noteMax: SHARED_CONSTANTS.topic_repo_note_max_chars });
+});
+
 test("a hello without the limit overrides cached topic homes and lists", async () => {
   const h = await setup();
   const key = h.topic().home?.files;
-  const entry = h.runtime.store.getState().domains[HUB_ID];
-  if (!key || !entry?.hello) throw new Error("missing home or hello");
-  const constants = { ...entry.hello.constants };
-  delete constants.topic_repos_max;
-  h.runtime.store.setState({ domains: { [HUB_ID]: { ...entry, hello: { ...entry.hello, constants } } } });
+  if (!key) throw new Error("missing home");
+  h.setLimits({ topic_repos_max: undefined });
   expect(h.snap().domains[0]?.topicRepos).toBeUndefined();
   expect(h.topic().home).toBeUndefined();
   expect(h.topic().repos).toBeUndefined();
@@ -73,7 +85,6 @@ test("a hello without the limit overrides cached topic homes and lists", async (
 test("a topic starts in its own workspace, hidden from projects and checkouts, named after the topic even after rename", async () => {
   const h = await setup();
   const { projects, worktrees } = h.snap();
-  expect(h.snap().domains[0]?.topicRepos).toBe(true);
   const result = await h.run(createSessionOp(h.runtime, { ...HERE, topic: { name: "Billing", repos } }));
   if (!result.ok || !result.topic) throw new Error(JSON.stringify(result));
   expect(h.inputs("topic/start")[0]).toMatchObject({ device: MINI, topic_name: "Billing", repos });

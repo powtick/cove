@@ -43,7 +43,7 @@ Top to bottom, in the module's sidebar ([modules.md §1](modules.md#1-navigation
 
 **Repositories** follows “Main session” for both choices. A row shows the project name, device and path, with × to remove it from the list. There may be none. A long list scrolls inside the dialog, keeping the actions reachable.
 
-- **Add Repository** lists imported projects by device. Each press toggles a check and keeps the menu open. A project is identified by device and workspace together. Once a project or an existing session is chosen the list belongs to that domain.
+- **Add Repository** lists imported projects by device. Each press toggles a check and keeps the menu open. A project is identified by device and workspace together. Once a project or an existing session is chosen the list belongs to that domain. At its `topic_repos_max`, unchecked projects and imports are disabled. Checked projects can still be removed.
 - **Import Project…** ends each device’s group and opens its folder browser. It is unavailable on an offline device. Importing registers the project immediately and selects it. Canceling the dialog leaves that project registered.
 - The presence of `hello.constants.topic_repos_max` enables repositories for the domain, even before its first topic. Without it, the form and menu omit Repositories and both launch pages keep the directory picker, even if cached topics include repository data.
 
@@ -63,7 +63,7 @@ Top to bottom, in the module's sidebar ([modules.md §1](modules.md#1-navigation
 ## 5. Changing a topic
 
 - **Repositories** opens the same list. The fixed first row shows “Main Repository” and its device. It opens the [file panel](files.md#1-right-panel-desktop) under the topic’s name even if the session works elsewhere or has closed. A pending home says “Not created yet”. Pending and offline homes cannot open.
-  - The other rows have a single-line note, “What it is for”. Offline projects show the device status. A removed project keeps its last name, device, path and note with “Removed”. Its × still works.
+  - The other rows have a single-line note, “What it is for”. The hub’s `topic_repo_note_max_chars` limits its length in UTF-16 code units after trimming whitespace. Offline projects show the device status. A removed project keeps its last name, device, path and note with “Removed”. Its × still works.
   - Done or opening the main repository saves a changed list. On a version conflict, replay the local additions, removals and note edits on the returned list. If saving fails the dialog stays open with the edits. Esc dismisses it.
 - **Replace Main Session** opens the new session page in the middle with the main session’s device and agent selected. Its editable first message reads “Take over from the session “…” (id). First see how far it and the sessions it sent out have come.” It can be changed or deleted. Cove adds nothing else. Once sent, the new session is the main one, and the old one is closed and stays in the tree. If it couldn't be started nothing changes. × goes back.
   - Choosing another device copies the main repository there. Show “Copying the main repository” with a percentage or the number of bytes copied when the total is unknown. If the source is offline, show why sending is unavailable. A failed move keeps the topic as it was and the draft on the page, with the reason. When a device needs an update, the message names it.

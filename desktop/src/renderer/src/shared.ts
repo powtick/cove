@@ -1,5 +1,6 @@
 // The design-side modules both clients share: tokens, string tables, sample data and the attention rules.
 
+import { SHARED_CONSTANTS } from "@cove/backend/ops";
 import emptyEn from "@design/fixtures/empty.en.json";
 import empty from "@design/fixtures/empty.json";
 import files from "@design/fixtures/files.json";
@@ -206,7 +207,7 @@ const DATA: Record<ReturnType<typeof baseOf>, Record<Lang, unknown>> = {
 
 export function loadSnapshot(dataset: Dataset, lang: Lang): Snapshot {
   const snap = structuredClone(DATA[baseOf(dataset)][lang]) as Snapshot;
-  for (const domain of snap.domains) domain.topicRepos = true;
+  for (const domain of snap.domains) domain.topicRepos = { max: SHARED_CONSTANTS.topic_repos_max, noteMax: SHARED_CONSTANTS.topic_repo_note_max_chars };
   return dataset === "topics" ? withSampleTopics(snap, structuredClone(TOPICS[lang])) : snap;
 }
 

@@ -12,6 +12,7 @@ import {
   type Resources,
   SETTING_DEFAULTS,
   type SessionTopic,
+  SHARED_CONSTANTS,
   sessionName,
   shellSession,
   type Worktree,
@@ -93,8 +94,10 @@ export function sessionOf(hubId: string, session: CoveSession, workspaces: reado
 }
 
 /** Topic data can predate the latest hello. Only the advertised limit identifies support. */
-export function supportsRepos(entry: DomainEntry) {
-  return entry.hello?.constants.topic_repos_max !== undefined;
+export function topicRepoLimits(entry: DomainEntry) {
+  const limits = entry.hello?.constants;
+  if (limits?.topic_repos_max === undefined) return;
+  return { max: limits.topic_repos_max, noteMax: limits.topic_repo_note_max_chars ?? SHARED_CONSTANTS.topic_repo_note_max_chars };
 }
 
 /** A domain's topics, the oldest first: their ids are made in the order of time. */
@@ -189,14 +192,14 @@ export function snapshotOf(hub: HubData, now: string, timeZone: string, extraArc
     if (!entry) continue;
     const state = hubState(entry);
     const logo = entry.data.domain?.logo;
-    const topicRepos = supportsRepos(entry);
+    const topicRepos = topicRepoLimits(entry);
     snap.domains.push({ id: hubId, ...(topicRepos && { topicRepos }), name: domainName(entry), ...(logo ? { logo } : {}), ...(state ? { hub: state } : {}) });
     snap.machines.push(...machinesOf(hubId, Object.values(entry.data.devices)));
     const workspaces = Object.values(entry.data.workspaces).sort(compareWorkspaceOrder);
     const imported = workspaces.filter((ws) => !ws.home_topic);
     snap.worktrees.push(...worktreesOf(hubId, imported, entry.data.devices));
     projects.push(...projectsOf(hubId, imported));
-    topics.push(...topicsOf(hubId, entry.data.topics, topicRepos));
+    topics.push(...topicsOf(hubId, entry.data.topics, !!topicRepos));
     const liveIds = new Set<string>();
     const archivedById = new Map<string, CoveSession>();
     for (const s of Object.values(entry.data.sessions)) {
