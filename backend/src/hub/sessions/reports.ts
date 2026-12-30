@@ -12,7 +12,7 @@ import { jsonObject } from "../handlers/context.js";
 import type { JobOutcome } from "../jobs/runner.js";
 import { stampExt } from "../stamp.js";
 import { admitWrite } from "../topics/moving.js";
-import { RouteSchema, recordDelegation } from "./delegations.js";
+import { RouteSchema, recordDelegation, turnRoutes } from "./delegations.js";
 import type { SessionDeps } from "./deps.js";
 import { sessionSummary } from "./model.js";
 import { REPORT_PREFIX, waitingPhase } from "./report-phase.js";
@@ -50,7 +50,7 @@ async function resolved(db: SqlRunner, session: string, input: string) {
     }
   }
   const reply = (await letterReplies(db, session, delivery.epoch, turn.id, true)).at(-1) ?? "";
-  return { turn: turn.id, status, reply, phase };
+  return { turn: turn.id, status, reply, phase, epoch: delivery.epoch };
 }
 
 async function message(db: SqlRunner, session: string, result: { turn: string; status: string; reply: string }) {
@@ -81,11 +81,28 @@ interface Mail {
 
 type Result = Exclude<Awaited<ReturnType<typeof resolved>>, undefined | "cancelled">;
 async function reserve(deps: SessionDeps, session: string, input: string, result: Result, route: ReturnType<typeof RouteSchema.parse>) {
-  const [recipient, ...tail] = route;
-  if (!recipient) return;
-  const target = await destination(deps.db, recipient.session);
-  if (!target) return;
+  if (!route.length) return;
+  const paths = "epoch" in result && result.epoch !== undefined ? await turnRoutes(deps.db, session, result.turn, result.epoch) : route;
   const body = await message(deps.db, session, result);
+  for (const recipient of new Set(route.map((path) => path[0]))) {
+    if (!recipient) continue;
+    const target = await destination(deps.db, recipient);
+    if (!target) continue;
+    const tail = paths.filter((path) => path[0] === recipient && path.length > 1).map((path) => path.slice(1));
+    await enqueue(deps, { session, result, recipient, target, body, input, tail });
+  }
+}
+
+interface Letter {
+  session: string;
+  result: Result;
+  recipient: string;
+  target: string;
+  body: string;
+  input: string;
+  tail: string[][];
+}
+async function enqueue(deps: SessionDeps, { session, result, recipient, target, body, input, tail }: Letter) {
   const id = REPORT_PREFIX + deps.newId();
   await deps.db.transaction(async (tx) => {
     const created = first(
@@ -93,11 +110,11 @@ async function reserve(deps: SessionDeps, session: string, input: string, result
         await tx.query(
           `insert into turn_reports(session_id,turn_id,recipient,phase,owner_id,input_id,target,body)
    values($1,$2,$3,$4,$5,$6,$7,$8) on conflict do nothing returning input_id`,
-          [session, result.turn, recipient.session, result.phase, input, id, target, body],
+          [session, result.turn, recipient, result.phase, input, id, target, body],
         )
       ).rows,
     );
-    if (created && tail[0]) await recordDelegation(tx, deps, target, { input: id, sender: tail[0].session, turn: null, route: tail, wait: false });
+    if (created && tail[0]?.[0]) await recordDelegation(tx, deps, target, { input: id, sender: tail[0][0], turn: null, route: tail, wait: false });
   });
 }
 
@@ -147,7 +164,7 @@ async function redirect(deps: SessionDeps, { id, target }: Mail, current: string
     const old = first((await tx.query("delete from delegations where session_id=$1 and input_id=$2 returning route", [target, id])).rows);
     if (old && current) {
       const route = RouteSchema.parse(json(old, "route"));
-      if (route[0]) await recordDelegation(tx, deps, current, { input: id, sender: route[0].session, turn: null, route, wait: false });
+      if (route[0]?.[0]) await recordDelegation(tx, deps, current, { input: id, sender: route[0][0], turn: null, route, wait: false });
     }
   });
   return current ? again(deps) : done;
@@ -172,11 +189,14 @@ async function processReport(deps: SessionDeps, session: string, input: string):
     }
   }
   const pending = await db.query(`select input_id,target,body from turn_reports where session_id=$1 and owner_id=$2 and not sent order by input_id`, key);
+  const blocked = new Set<string>();
   for (const mail of pending.rows) {
-    const sent = await deliver(deps, { session, id: text(mail, "input_id"), target: text(mail, "target"), body: text(mail, "body") });
-    if (sent.kind === "again") return sent;
+    const target = text(mail, "target");
+    if (blocked.has(target)) continue;
+    const sent = await deliver(deps, { session, id: text(mail, "input_id"), target, body: text(mail, "body") });
+    if (sent.kind === "again") blocked.add(target);
   }
-  return finished ? done : again(deps);
+  return finished && !blocked.size ? done : again(deps);
 }
 
 export function reportJobHandlers(deps: SessionDeps) {

@@ -12,29 +12,29 @@ import { ok } from "../outcome.js";
 import type { SessionDeps } from "./deps.js";
 import { waitingPhase } from "./report-phase.js";
 
-export const RouteSchema = z.array(z.object({ session: z.string(), turn: z.string().nullable() }));
+export const RouteSchema = z.array(z.array(z.string()).min(1));
 export const DelegationSchema = z.object({ input: z.string().optional(), sender: z.string(), turn: z.string().nullable(), route: RouteSchema, wait: z.boolean() });
 type Delegation = z.infer<typeof DelegationSchema>;
 type Deps = Pick<SessionDeps, "newId" | "clock">;
 
+// Each path starts at the immediate recipient. A repeated path need only be visited once.
+export async function turnRoutes(db: SqlRunner, session: string, turn: string, epoch: number) {
+  const { rows } = await db.query(
+    `select d.route from delegations d where d.session_id=$1 and
+ (d.turn_id=$2 or d.input_id in (select abp_projection(item)#>>'{body,input_id}' from abp_items
+ where session=$1 and turn=$2 and epoch=$3)) order by d.input_id`,
+    [session, turn, epoch],
+  );
+  const unique = new Map<string, string[]>();
+  for (const row of rows) for (const path of RouteSchema.parse(json(row, "route"))) unique.set(JSON.stringify(path), path);
+  return [...unique.values()];
+}
+
 export async function planDelegation(db: SqlRunner, sender: string, input: string | undefined, report: boolean, wait = false): Promise<Delegation> {
   const current = first((await db.query("select id,epoch from abp_turns where session=$1 order by epoch desc,pos desc,seq_id desc limit 1", [sender])).rows);
   const turn = current ? text(current, "id") : null;
-  const route: Delegation["route"] = report ? [{ session: sender, turn }] : [];
-  if (current && report) {
-    const previous = first(
-      (
-        await db.query(
-          `select d.route from abp_items i join delegations d on d.session_id=i.session
-   and d.input_id=abp_projection(i.item)#>>'{body,input_id}'
-   where i.session=$1 and i.turn=$2 and i.epoch=$3 and jsonb_array_length(d.route)>0
-   order by i.pos,i.seq_id limit 1`,
-          [sender, turn, Number(current.epoch)],
-        )
-      ).rows,
-    );
-    if (previous) route.push(...RouteSchema.parse(json(previous, "route")));
-  }
+  const parents = current && turn && report ? await turnRoutes(db, sender, turn, Number(current.epoch)) : [];
+  const route = report ? (parents.length ? parents : [[]]).map((path) => [sender, ...path]) : [];
   return { input, sender, turn, route, wait };
 }
 
@@ -96,7 +96,8 @@ export async function reportWait(deps: Pick<SessionDeps, "db" | "clock">, actor:
   if (actor.kind !== "agent") return ok({ result: {} });
   const { session, input_id, received } = p;
   const key = [session, actor.session, input_id ?? null];
-  const filter = `session_id=$1 and sender=$2 and ($3::text is null or input_id=$3) and jsonb_array_length(route)>0`;
+  const filter = `session_id=$1 and ($3::text is null or input_id=$3)
+ and exists(select 1 from jsonb_array_elements(route) as r where r->>0=$2)`;
   if (!received) {
     await deps.db.query(
       `update delegations set wait_until=$4 where ${filter} and (not finished or exists

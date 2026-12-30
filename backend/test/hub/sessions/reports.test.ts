@@ -124,10 +124,7 @@ test("A delegates to B who delegates back to A. Each continuation drops exactly 
   await delegate("A", "B", "first");
   await turn("B", "first", "b1");
   const nested = await delegate("B", "A", "second");
-  expect(nested.route).toEqual([
-    { session: "B", turn: "b1" },
-    { session: "A", turn: "a1" },
-  ]);
+  expect(nested.route).toEqual([["B", "A"]]);
   await turn("A", "second", "a2");
   expect(await processInput("B", "first")).toBe("done");
   expect(JSON.stringify(sent[0])).toContain("1 delegated task");
@@ -281,3 +278,39 @@ for (const individual of [true, false])
     expect(sent).toHaveLength(1);
     expect(JSON.stringify(sent[0])).toContain("completed");
   });
+
+test("one report per delegator per turn, including both branches after a continuation", async () => {
+  for (const [from, input] of [
+    ["A", "one"],
+    ["C", "two"],
+    ["A", "three"],
+  ] as const) {
+    await delegate(from, "B", input);
+    await turn("B", input, "shared");
+  }
+  await delegate("B", "A", "nested");
+  await turn("A", "nested", "child");
+  for (const input of ["one", "three", "two"]) expect(await processInput("B", input)).toBe("done");
+  expect(sent.map((p) => p.session).sort()).toEqual(["A", "C"]);
+  expect(await processInput("A", "nested")).toBe("done");
+  expect(sent[2]?.session).toBe("B");
+  const report = String(sent[2]?.input_id);
+  await turn("B", report, "continuation");
+  expect(await processInput("B", report)).toBe("done");
+  expect(
+    sent
+      .slice(3)
+      .map((p) => p.session)
+      .sort(),
+  ).toEqual(["A", "C"]);
+});
+
+test("one sender's printed result cannot suppress the other sender's report", async () => {
+  for (const sender of ["A", "C"]) {
+    await delegate(sender, "B", sender, true, sender === "A");
+    await turn("B", sender, "shared");
+  }
+  await reportWait(deps, actor("A"), { session: "B", received: "shared" });
+  for (const input of ["A", "C"]) expect(await processInput("B", input)).toBe("done");
+  expect(sent.map((p) => p.session)).toEqual(["C"]);
+});
