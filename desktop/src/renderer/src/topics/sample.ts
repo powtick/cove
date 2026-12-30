@@ -27,7 +27,7 @@ function makeHome(snap: Snapshot, id: string, device: string): TopicHome {
 }
 
 function homePlace(topic: Topic) {
-  return { home_topic: topic.id, repo: topic.name, branch: "", project: topic.home?.workspace ?? topic.id };
+  return { home_topic: topic.id, ...(topic.home?.path && { home_path: topic.home.path }), repo: topic.name, branch: "", project: topic.home?.workspace ?? topic.id };
 }
 
 export function saveSampleRepos(base: Topic, draft: TopicRepo[]) {
@@ -70,7 +70,7 @@ export function replaceSampleMain(id: string, main: string): void {
 
 export function dissolveSampleTopic(id: string, closeSessions: boolean): void {
   const open = useStore.getState().snap.sessions.filter((s) => s.topic === id);
-  const without = ({ topic: _gone, home_topic: _home, ...s }: Session): Session => s;
+  const without = ({ topic: _gone, ...s }: Session): Session => s;
   useStore.setState((s) => ({ snap: edit({ ...s.snap, topics: (s.snap.topics ?? []).filter((topic) => topic.id !== id) }, (session) => (session.topic === id ? without(session) : session)) }));
   if (closeSessions) for (const session of open) useStore.getState().close(session.id);
 }

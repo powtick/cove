@@ -1,6 +1,7 @@
 """Topic homes, repository lists and the requests from the browser preview (topics §4)."""
 
 from harness import ST, open_desktop, still
+from session_rows import KEYS, SHOWN, row
 from topics import TOPICS, menu, opened, shot, topic_menu
 
 
@@ -322,6 +323,48 @@ async def long_names(browser, base):
         await pg.context.close()
 
 
+async def home_search(browser, base):
+    pg = await open_desktop(browser, base, "data=topics&module=sessions", 1152, 750)
+    pg.set_default_timeout(5000)
+    try:
+        await pg.evaluate(f"{ST}.setSearchOpen(true); {ST}.setQuery('账单导出')")
+        await still(pg)
+        keys = await pg.evaluate(KEYS)
+        assert "s:m01" in keys and "topics" not in keys, keys
+        assert await row(pg, "s:m01").locator(".row-note").inner_text() == "账单导出"
+        await shot(pg, "search-home")
+        await row(pg, "s:m01").click()
+        await still(pg)
+        assert await pg.evaluate(SHOWN) == ["sessions", "m01"]
+        assert not pg.errors, pg.errors
+    finally:
+        await pg.context.close()
+
+
+async def dissolved(browser, base):
+    pg = await opened(browser, base, 1152, 850)
+    try:
+        await topic_menu(pg, "t-export", "解散话题")
+        await pg.get_by_role("alertdialog").get_by_role("button", name="只解散").click()
+        await still(pg)
+        [action] = await requests(pg, "topic/dissolve")
+        assert action["topic"] == "t-export" and not action["close_sessions"], action
+        await pg.locator('.rail-item[title="会话"]').click()
+        await still(pg)
+        main = await pg.evaluate(f"{ST}.snap.sessions.find(s => s.id === 'm01')")
+        assert main.get("home_topic") == "t-export" and "topic" not in main, main
+        group = row(pg, "g:mini/home-t-export")
+        assert (await group.inner_text()).strip() == "账单导出"
+        assert not await group.locator("[data-row-actions]").count()
+        await shot(pg, "dissolved")
+        await row(pg, "s:m01").click()
+        await still(pg)
+        assert await pg.evaluate(SHOWN) == ["sessions", "m01"]
+        assert not pg.errors, pg.errors
+    finally:
+        await pg.context.close()
+
+
 async def kept_domain(browser, base):
     pg = await opened(browser, base, 1152, 750)
     try:
@@ -349,6 +392,8 @@ async def kept_domain(browser, base):
 
 
 CASES = {
+    "D284": ("a search finds and opens the main session under its named home", home_search),
+    "D285": ("dissolving keeps the session under the home name without project actions", dissolved),
     "D286": ("changing the list filter preserves a new topic's domain, repositories and draft", kept_domain),
     "D275": ("import from the topic form, cancel, then select two projects and start on a device without a directory", starting),
     "D276": ("save a topic list and use the separate home file target of a topic made from an existing session", editing),

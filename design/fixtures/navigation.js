@@ -222,18 +222,18 @@ export function navigationOf(snap, tree, layout, { searching = false, only = nul
   /** @type {Map<string, GroupNode[]>} */
   const groupsOn = new Map();
   for (const g of tree.groups) {
-    if (g.branches.some((b) => b.sessions.some((n) => n.session.home_topic && topicOf(snap, n.session.home_topic)))) continue;
+    if (g.home) continue;
     groupsOn.set(g.machine.id, [...(groupsOn.get(g.machine.id) ?? []), g]);
   }
   /** @type {Map<string, string>} */
   const mains = new Map();
   for (const w of snap.worktrees) if (w.main) mains.set(groupKey(w), w.branch);
 
-  const picked = searching ? undefined : tree.groups.find((g) => g.key === only);
+  const picked = searching ? undefined : tree.groups.find((g) => !g.home && g.key === only);
   const all = picked ? [picked] : tree.groups;
   const sessions = all.flatMap((g) => g.branches.flatMap((b) => b.sessions.map((s) => s.session)));
   /** @param {Session} s */
-  const topicFor = (s) => ((searching && !s.home_topic) || s.topic === undefined ? undefined : topicOf(snap, s.topic));
+  const topicFor = (s) => (searching || s.topic === undefined ? undefined : topicOf(snap, s.topic));
   const listed = new Map(searching ? [] : sessions.filter((s) => !topicFor(s)).map((s) => [s.id, s]));
   const senderOf = senderIn(listed);
   /** @type {Map<string, Placed[]>} */
@@ -249,7 +249,7 @@ export function navigationOf(snap, tree, layout, { searching = false, only = nul
     // The primary checkout leads until this client moves it.
     const natural = [...g.branches].sort((a, b) => primary(a) - primary(b));
     /** @type {RepoNode} */
-    const node = { key: g.key, group: g, ...(main ? { mainBranch: main } : {}), branches: [], pinned: pinned.has(g.key) };
+    const node = { key: g.key, group: g, ...(main ? { mainBranch: main } : {}), branches: [], pinned: !g.home && pinned.has(g.key) };
     node.branches = inOrder(layout, orderKey.branches(g.key), natural, (b) => b.key).flatMap((b) => {
       const branch = { ...b, sessions: inOrder(layout, orderKey.sessions(b.key), b.sessions, (s) => s.session.id) };
       branch.sessions = branch.sessions.filter((session) => {
@@ -266,6 +266,14 @@ export function navigationOf(snap, tree, layout, { searching = false, only = nul
 
   // Every repository is gone through, whichever section it is in: what it sent out can be listed anywhere.
   const repos = new Map(tree.groups.map((g) => [g.key, repo(g)]));
+  // A home has a row only for sessions still listed here after topic and sender grouping.
+  /** @type {Map<string, RepoNode[]>} */
+  const homes = new Map();
+  for (const node of repos.values()) {
+    if (!node.group.home || !node.branches.length) continue;
+    const id = node.group.machine.id;
+    homes.set(id, [...(homes.get(id) ?? []), node]);
+  }
   /** @type {DeviceNode[]} */
   const devices = [];
   /** @type {Navigation["only"]} */
@@ -274,16 +282,17 @@ export function navigationOf(snap, tree, layout, { searching = false, only = nul
   for (const { machine, domain } of machines) {
     const order = inOrder(layout, orderKey.repos(machine.id), groupsOn.get(machine.id) ?? [], (g) => g.key).map((g) => g.key);
     const local = order.filter((key) => !pinned.has(key));
-    const device = { key: machine.id, machine, domain, repos: local.flatMap((key) => repos.get(key) ?? []), order };
+    const rows = local.flatMap((key) => repos.get(key) ?? []).concat(homes.get(machine.id) ?? []);
+    const device = { key: machine.id, machine, domain, repos: rows, order };
     const mine = picked && order.includes(picked.key) ? repos.get(picked.key) : undefined;
     if (mine) single = { repo: mine, device };
-    if ((order.length > 0 || searching) && local.length === 0) continue;
+    if ((order.length > 0 || searching) && rows.length === 0) continue;
     devices.push(device);
   }
   const rank = new Map(snap.topics?.map((topic, i) => [topic.id, i]));
   topics.sort((a, b) => (rank.get(a.topic.id) ?? 0) - (rank.get(b.topic.id) ?? 0) || a.node.session.opened_at.localeCompare(b.node.session.opened_at));
   return {
-    pinned: layout.pins.flatMap((key) => repos.get(key) ?? []),
+    pinned: layout.pins.flatMap((key) => repos.get(key) ?? []).filter((r) => r.pinned),
     devices,
     archived: picked ? tree.archived.filter((n) => groupKey(n.session) === picked.key) : tree.archived,
     order: (whole === snap ? machines : devicesOf(whole, layout)).map((d) => d.machine.id),

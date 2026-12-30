@@ -42,6 +42,7 @@ export const UI_AGENTS = /** @type {const} */ (["claude", "codex", "agy", "shell
  * @property {string} [task]     the scheduled task that opened it (its title bar names the task)
  * @property {boolean} [branch_gone] archived: its worktree was deleted and the branch is gone too
  * @property {string} [project]  the id of the project it runs in (unique sample names can serve as their own id)
+ * @property {string} [home_path]  the sample session’s own directory, also after dissolution
  * @property {string} [home_topic]  the topic whose directory this session uses
  * @property {string} [topic]    the topic it is in (topics.js)
  * @property {string} [by]       the session that sent it out
@@ -100,6 +101,7 @@ export const UI_AGENTS = /** @type {const} */ (["claude", "codex", "agy", "shell
  * @property {string} key
  * @property {string} repo
  * @property {string} [project]
+ * @property {boolean} [home]  a topic directory, excluded from project actions and pickers
  * @property {Machine} machine
  * @property {Domain} domain
  * @property {BranchNode[]} branches
@@ -295,6 +297,7 @@ export function buildTree(snap) {
   for (const wt of snap.worktrees) if (inScope(wt.machine)) ensureBranch(wt);
   for (const s of snap.sessions) {
     if (!inScope(s.machine)) continue;
+    if (s.home_topic) ensureGroup(s.machine, s.repo, s.project).home = true;
     const bk = branchKey(s);
     const branch = branches.get(bk) ?? ensureBranch(checkout(s));
     branch.sessions.push(nodeOf(snap, s));

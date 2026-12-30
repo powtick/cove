@@ -227,7 +227,7 @@ export function GroupRow({ row, st, onNew }: { row: RowOf<"group">; st: RowState
   const place = usePlace(group.machine);
   const reachable = useStore((s) => connectionOf(s.snap, group.machine.id) === "online");
   const path = useStore((s) => mainPathOf(s.snap, repo.key));
-  const hover = !st.narrow;
+  const hover = !st.narrow && !group.home;
   const foldable = repo.branches.length > 0;
   const title = repo.mainBranch ? `${group.repo} · ${repo.mainBranch}` : group.repo;
   const offline = reachable ? "" : ` · ${t("devices.offline")}`;

@@ -104,7 +104,7 @@ export function navRows(nav, state) {
 
   /** What a repository lists. @param {RepoNode} repo @param {number} level @param {boolean} whole every session, and a row for every branch */
   const branchRows = (repo, level, whole) => {
-    const out = new Set(whole ? [] : leftOut(repo));
+    const out = new Set(whole || repo.group.home ? [] : leftOut(repo));
     for (const [i, branch] of repo.branches.entries()) {
       const sessions = branch.sessions.filter((node) => !out.has(node));
       if (sessions.length === 0) continue;
@@ -202,7 +202,7 @@ export function repoChoices(nav, tree) {
   /** @type {Map<string, DeviceNode>} */
   const devices = new Map(nav.devices.map((d) => [d.key, d]));
   return nav.order.flatMap((id) => {
-    const own = [...groups.values()].filter((g) => g.machine.id === id && !g.branches.some((b) => b.sessions.some((n) => n.session.home_topic)));
+    const own = [...groups.values()].filter((g) => g.machine.id === id && !g.home);
     const first = own[0];
     if (!first) return [];
     // A device whose repositories are all pinned is not in the list, but its repositories can be picked.
@@ -240,9 +240,10 @@ function siblingsOf(nav, layout, row, rows) {
     case "device":
       return { key: orderKey.devices(), id: row.node.key, all: nav.order, visible: nav.only ? [row.node.key] : nav.devices.map((d) => d.key) };
     case "group": {
+      if (row.group.home) return null;
       if (row.underPins) return { key: orderKey.pins(), id: row.repo.key, all: layout.pins, visible: nav.pinned.map((r) => r.key) };
       const device = nav.devices.find((d) => d.key === row.group.machine.id);
-      return device ? { key: orderKey.repos(device.key), id: row.repo.key, all: device.order, visible: device.repos.map((r) => r.key) } : null;
+      return device ? { key: orderKey.repos(device.key), id: row.repo.key, all: device.order, visible: device.repos.filter((r) => !r.group.home).map((r) => r.key) } : null;
     }
     case "branch": {
       const visible = rows.flatMap((r) =>
