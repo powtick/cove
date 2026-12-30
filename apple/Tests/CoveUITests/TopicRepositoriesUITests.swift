@@ -25,7 +25,7 @@ extension TopicsUITests {
         let harbor = repository(app, "020", "100")
         XCTAssertTrue(harbor.waitForExistence(timeout: 5))
         harbor.tap()
-        let note = app.descendants(matching: .any)["What it is for"].firstMatch
+        let note = app.descendants(matching: .any)["topic-repository-note"].firstMatch
         XCTAssertTrue(note.waitForExistence(timeout: 5))
         keep(app, "note")
         app.navigationBars["harbor"].buttons.firstMatch.tap()
@@ -161,7 +161,7 @@ extension TopicsUITests {
 
     private func saveNote(in app: XCUIApplication) -> XCUIElement {
         repository(app, "021", "110").tap()
-        let field = app.descendants(matching: .any)["What it is for"].firstMatch
+        let field = app.descendants(matching: .any)["topic-repository-note"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.tap()
         field.typeText("Release notes")
@@ -223,6 +223,7 @@ extension TopicsUITests {
         app.buttons["Billing export"].firstMatch.press(forDuration: 1)
         let replace = app.buttons["Replace Main Session"].firstMatch
         XCTAssertTrue(replace.waitForExistence(timeout: 5))
+        if !replace.isHittable { app.buttons["Repositories"].firstMatch.swipeUp() }
         replace.tap()
         let target = app.buttons["new-target"].firstMatch
         XCTAssertTrue(target.waitForExistence(timeout: 5))
@@ -234,6 +235,7 @@ extension TopicsUITests {
         close.tap()
         XCTAssertTrue(close.waitForNonExistence(timeout: 5))
         XCTAssertTrue((target.value as? String ?? "").contains("MacBook Pro"))
+        if sample == "success" { keep(app, "replace") }
         return app
     }
 

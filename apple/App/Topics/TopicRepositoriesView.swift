@@ -138,6 +138,7 @@ private struct RepositoryNote: View {
             Section("What it is for") {
                 TextField("", text: $text, axis: .vertical)
                     .accessibilityLabel("What it is for")
+                    .accessibilityIdentifier("topic-repository-note")
                     .focused($editing)
             }
             if let failure = model.failure {
