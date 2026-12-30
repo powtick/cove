@@ -528,7 +528,7 @@ Each frame is one JSON text message `{ type, id?, ... }`; ones requiring a reply
 
 | type | Content | When |
 |---|---|---|
-| `hello` | `{ protocol: { min, max }, node_version, hostname, platform, arch, os_version, model?, hardware_id?, install }` | First frame after connecting |
+| `hello` | `{ protocol: { min, max }, lan_handoff?: true, node_version, hostname, platform, arch, os_version, model?, hardware_id?, install }` | First frame after connecting |
 | `archived_sessions` (reply required) | `{ sessions: string[] }` → `{ archived: string[] }` | In batches at node startup, verifying terminals still running on the host, 1 to 200 sessions per batch. The hub returns only session ids belonging to the connecting device, already archived and not temporary terminals |
 | `host_addresses` | `{ hosts: string[] }` (unicast IPs or domain names, no port) | First report after receiving `report_host_addresses: true`, and whenever the address set changes. The hub accepts it only on the current control connection of an authorized host machine |
 | `resources` | `{ sample: Resources }` | At the interval given by the hub |
@@ -547,7 +547,7 @@ Each frame is one JSON text message `{ type, id?, ... }`; ones requiring a reply
 
 | type | Content |
 |---|---|
-| `welcome` | `{ protocol, device_id, device_name, host_id, hub_version, addrs, lan_first?, resources_interval_s, report_host_addresses?: true }` (`protocol` is the version both sides use; the node reports the ABP host name with `device_name`) |
+| `welcome` | `{ protocol, lan_handoff?: true, device_id, device_name, host_id, hub_version, addrs, lan_first?, resources_interval_s, report_host_addresses?: true }` (`protocol` is the version both sides use; the node reports the ABP host name with `device_name`) |
 | `node_outdated` | `{ min_version }`: the node fetches the new version from `/releases`, verifies the signature and self-upgrades (terminals are in the terminal manager and are not stopped) |
 | `node_removed` | `{}`: the node deletes its credential and stops the service; before stopping it ends all agents it is running, and after they exit and wrap up, discards these sessions' unsent records and locally stored launch files (history is already on the hub, and re-joining the same machine will not re-upload) |
 | `link_open`, `link_close` | `{ link, kind: "bridge" \| "store" }`, `{ link }` |

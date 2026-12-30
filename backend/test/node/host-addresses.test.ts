@@ -233,19 +233,32 @@ test("a LAN return keeps open bridge streams and lets transfers and requests fin
   const reply = Promise.withResolvers<{ ok: boolean; status: number }>();
   const calls: string[] = [];
   let healthy = false;
-  const { dialer, scheduler, link, hub, frames } = await startLink(cleanup, async () => [], undefined, [relay], {
-    download: async (request) => {
-      calls.push(request.url);
-      if (!request.url.endsWith("/healthz")) return reply.promise;
-      expect(request.bearerToken).toBeUndefined();
-      expect(request.fingerprint).toBe(fingerprint);
-      return { ok: true, status: 200, bytes: Buffer.from(healthy ? '{"status":"ok"}' : "{}") };
+  const hellos: NodeToHub[] = [];
+  const { dialer, scheduler, link, hub, frames } = await startLink(
+    cleanup,
+    async () => [],
+    (peer) => {
+      peer.server.onText((text) => {
+        const message = NodeToHubSchema.parse(JSON.parse(text));
+        if (message.type === "hello") hellos.push(message);
+      });
+      return peer.client;
     },
-    upload: (request) => {
-      calls.push(request.url);
-      return reply.promise;
+    [relay],
+    {
+      download: async (request) => {
+        calls.push(request.url);
+        if (!request.url.endsWith("/healthz")) return reply.promise;
+        expect(request.bearerToken).toBeUndefined();
+        expect(request.fingerprint).toBe(fingerprint);
+        return { ok: true, status: 200, bytes: Buffer.from(healthy ? '{"status":"ok"}' : "{}") };
+      },
+      upload: (request) => {
+        calls.push(request.url);
+        return reply.promise;
+      },
     },
-  });
+  );
   const announce = JSON.stringify({ ...welcome, lan_first: true, addrs: [direct, relay] });
   const first = dialer.history[0]!.server;
   first.sendText(announce);
@@ -284,7 +297,9 @@ test("a LAN return keeps open bridge streams and lets transfers and requests fin
   expect(hub.addr).toBe(direct);
   const next = dialer.history[2]!.server;
   first.close();
-  next.sendText(announce);
+  expect(hellos).toHaveLength(2);
+  expect(hellos[1]).toMatchObject({ type: "hello", lan_handoff: true });
+  next.sendText(JSON.stringify({ ...welcome, lan_first: true, addrs: [direct, relay], lan_handoff: true }));
   await link.idle();
   expect(link.connected).toBe(true);
   expect(ended).toBe(false);

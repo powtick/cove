@@ -105,6 +105,7 @@ export class ControlLink {
       this.#log,
       () => this.connected && !this.#activeOps && !this.#pending.size,
       (socket) => {
+        this.#routes.stop();
         this.#bind(socket);
         if (this.#facts) this.#apply(this.#machine.handle({ type: "ws_opened", facts: this.#facts, returning: true }));
       },
@@ -304,7 +305,7 @@ export class ControlLink {
         this.#log.info("hub_control_connected", { device: output.welcome.device_id, addr: this.#hub.addr });
         if (output.welcome.report_host_addresses) this.#routes.report((hosts) => this.#sendIfConnected({ type: "host_addresses", hosts }));
         else this.#routes.watch();
-        this.#callbacks.onConnected?.(output.welcome);
+        if (!output.welcome.lan_handoff) this.#callbacks.onConnected?.(output.welcome);
         return;
       case "disconnected":
         this.#disconnected(output.reason);

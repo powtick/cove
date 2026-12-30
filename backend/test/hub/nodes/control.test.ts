@@ -54,10 +54,12 @@ interface Options {
   readonly callCli: (principal: Principal, op: string, params: JsonValue) => Promise<CliCalled>;
   /** Hold the first resource report until the test lets it go. */
   readonly holdFirstReport?: boolean;
+  readonly registry?: NodeRegistry;
+  readonly disconnected?: (device: string) => void;
 }
 
 function harness(db: SqlDatabase, options: Options): Harness {
-  const registry = new NodeRegistry({ db, clock });
+  const registry = options.registry ?? new NodeRegistry({ db, clock });
   const launches = new InFlightLaunches(clock);
   const frames: HubToNode[] = [];
   const started: string[] = [];
@@ -92,6 +94,7 @@ function harness(db: SqlDatabase, options: Options): Harness {
       clock,
       hub: { id: ids.hub, version: "9.0.0", install: "direct", addrs: ["127.0.0.1:47600"], fingerprint: `${"A".repeat(43)}=` },
       registry,
+      files: { changed: () => undefined, disconnected: options.disconnected ?? (() => undefined) },
       resources: new ResourceBoard(),
       publisher,
       launches,
@@ -123,6 +126,32 @@ afterEach(async () => {
 });
 
 describe("the control connection's lanes", () => {
+  test("LAN handoff preserves the same node and its file transfers when the retired socket closes", async () => {
+    database = await openSchemaDatabase({ localOnly: true });
+    await seedHub(database.db, standard);
+    const disconnected: string[] = [];
+    const options: Options = {
+      callCli: async () => ({ reply: { ok: true, result: {} } }),
+      disconnected: (device) => disconnected.push(device),
+    };
+    const relay = harness(database.db, options);
+    await relay.control.receive(JSON.stringify(hello));
+    const node = relay.registry.get(ids.personalDevice)!;
+    node.queries.add("outstanding");
+    const lan = harness(database.db, { ...options, registry: relay.registry });
+    await lan.control.receive(JSON.stringify({ ...hello, lan_handoff: true }));
+    await relay.control.closed();
+    expect(lan.frames[0]).toMatchObject({ type: "welcome", lan_handoff: true });
+    expect(lan.registry.get(ids.personalDevice)).toBe(node);
+    expect(node.queries.has("outstanding")).toBe(true);
+    expect(disconnected).toEqual([]);
+    node.send({ type: "resources_rate", interval_s: 10 });
+    expect(lan.frames.at(-1)?.type).toBe("resources_rate");
+    expect(relay.frames).toHaveLength(1);
+    await lan.control.closed();
+    expect(disconnected).toEqual([ids.personalDevice]);
+  });
+
   test("a waiting cli_call does not hold back launch_params: it is answered while the call still waits", async () => {
     database = await openSchemaDatabase({ localOnly: true });
     await seedHub(database.db, standard);

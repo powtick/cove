@@ -109,6 +109,7 @@ function reply<T extends string, R extends z.ZodType>(type: T, result: R) {
 export const NodeToHubSchema = z.union([
   z.object({
     type: z.literal("hello"),
+    lan_handoff: z.literal(true).optional(),
     protocol: z.object({ min: z.int().min(1), max: z.int().min(1) }),
     ...NodeFactsSchema.shape,
   }),
@@ -132,6 +133,7 @@ export type NodeToHub = z.infer<typeof NodeToHubSchema>;
 
 export const NodeWelcomeSchema = z.object({
   type: z.literal("welcome"),
+  lan_handoff: z.literal(true).optional(),
   protocol: z.int().min(1).describe("The protocol version both use."),
   device_id: Id,
   device_name: z.string(),

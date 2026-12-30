@@ -134,7 +134,7 @@ export class NodeControl {
     const registry = this.#deps.registry;
     if (node === undefined) return;
     this.#log.info("node_control_disconnected");
-    if (registry.get(node.device) !== node) return;
+    if (registry.get(node.device) !== node || !node.owns(this.#sink)) return;
     const detached = registry.detach(node);
     this.#deps.files?.disconnected(node.device);
     this.#deps.agentSetup?.disconnected(node.device);
@@ -193,6 +193,13 @@ export class NodeControl {
       return this.#sink.close("node_removed");
     }
     const protocol = Math.min(hello.protocol.max, NODE_PROTOCOL_MAX);
+    const active = hello.lan_handoff && registry.get(this.#id.device);
+    if (active && active.protocol === protocol && active.host === this.#id.host && active.dockerHost === !!this.#id.dockerHost) {
+      this.#node = active;
+      active.moveTo(this.#sink);
+      this.#welcome(active, row.name, true);
+      return;
+    }
     const facts = {
       version: hello.node_version,
       protocol,
@@ -212,18 +219,7 @@ export class NodeControl {
       this.#deps.agentSetup?.disconnected(node.device);
       replaced.close("replaced");
     }
-    const welcome = {
-      protocol,
-      device_id: node.device,
-      device_name: row.name,
-      host_id: node.host,
-      hub_version: hub.version,
-      addrs: [...hub.addrs],
-      ...(hub.lan_first && { lan_first: true }),
-      ...(this.#deps.onHostAddresses && { report_host_addresses: true as const }),
-      resources_interval_s: this.#deps.resources.intervalS,
-    };
-    node.send({ type: "welcome", ...welcome });
+    this.#welcome(node, row.name);
     if (replaced !== undefined) await registry.retire(replaced);
     await registry.reconcile(node);
     await this.#deps.online(node, row.name);
@@ -231,6 +227,23 @@ export class NodeControl {
       const update = await onNodeConnectedUpdates(this.#deps.updateDeps, { device_id: node.device, version: hello.node_version, platform: hello.platform, arch: hello.arch }, this.#deps.applyEffects);
       if (update) node.send(update);
     }
+  }
+
+  #welcome(node: OnlineNode, name: string, moved = false): void {
+    const { hub } = this.#deps;
+    node.send({
+      type: "welcome",
+      protocol: node.protocol,
+      device_id: node.device,
+      device_name: name,
+      host_id: node.host,
+      hub_version: hub.version,
+      addrs: [...hub.addrs],
+      ...(hub.lan_first && { lan_first: true }),
+      ...(moved && { lan_handoff: true as const }),
+      ...(this.#deps.onHostAddresses && { report_host_addresses: true as const }),
+      resources_interval_s: this.#deps.resources.intervalS,
+    });
   }
 
   async #message(node: OnlineNode, message: NodeToHub): Promise<void> {

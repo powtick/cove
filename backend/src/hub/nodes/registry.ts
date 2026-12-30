@@ -40,7 +40,7 @@ export class OnlineNode {
   readonly host: string;
   readonly dockerHost: boolean;
   readonly protocol: number;
-  readonly #sink: ControlSink;
+  #sink: ControlSink;
   readonly waiting = new Map<string, Waiting>();
   /** `request_status` queries sent, by message id. */
   readonly queries = new Set<string>();
@@ -56,6 +56,17 @@ export class OnlineNode {
     this.dockerHost = dockerHost;
     this.protocol = protocol;
     this.#sink = sink;
+  }
+
+  owns(sink: ControlSink): boolean {
+    return this.#sink === sink;
+  }
+
+  /** The same running node changed routes. Keep its pending replies, host links and device state. */
+  moveTo(sink: ControlSink): void {
+    const previous = this.#sink;
+    this.#sink = sink;
+    previous.close("replaced");
   }
 
   send(message: HubToNode): void {

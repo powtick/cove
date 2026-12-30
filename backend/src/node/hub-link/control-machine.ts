@@ -101,7 +101,7 @@ export class ControlLinkMachine {
         return this.#onReconnectTimer();
       case "ws_opened":
         if (input.returning && this.#state === "connected") this.#state = "connecting";
-        return this.#onWsOpened(input.facts);
+        return this.#onWsOpened(input.facts, input.returning);
       case "ws_dial_failed":
         return this.#onDialFailed();
       case "ws_closed":
@@ -139,7 +139,7 @@ export class ControlLinkMachine {
     return this.#beginDial();
   }
 
-  #onWsOpened(facts: NodeFacts): ControlOutput[] {
+  #onWsOpened(facts: NodeFacts, returning?: boolean): ControlOutput[] {
     if (this.#state !== "connecting") return [];
     this.#state = "handshaking";
     return [
@@ -147,6 +147,7 @@ export class ControlLinkMachine {
         type: "send",
         message: {
           type: "hello",
+          ...(returning && { lan_handoff: true as const }),
           protocol: { min: NODE_PROTOCOL_MIN, max: NODE_PROTOCOL_MAX },
           ...facts,
         },
