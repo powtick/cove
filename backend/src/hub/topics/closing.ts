@@ -10,6 +10,7 @@ import { jsonObject } from "../handlers/context.js";
 import type { JobOutcome } from "../jobs/runner.js";
 import { archiveOrphanClose } from "../sessions/archive.js";
 import type { SessionDeps } from "../sessions/deps.js";
+import { activeTransfers, backfillHomes } from "./home.js";
 
 export interface TopicCloser {
   readonly sessions: SessionDeps;
@@ -19,6 +20,15 @@ export interface TopicCloser {
 
 export function topicJobHandlers({ sessions, clock, applyEffects }: TopicCloser) {
   return {
+    topic_home: async (job: JobRow): Promise<JobOutcome> => {
+      const topic = String(job.params.topic);
+      const session = await sessionFacts(sessions.db, job.dedupe_key);
+      if (!session || session.replaced_by) return { kind: "done" };
+      if (activeTransfers(sessions).has(topic)) return { kind: "again", at: new Date(clock.now().getTime() + TOPIC_CLOSE_RETRY_MS) };
+      const ids = await backfillHomes(sessions, session.device, topic);
+      if (ids.length) await applyEffects({ topics: ids, homeNames: ids });
+      return { kind: "done" };
+    },
     topic_close: async (job: JobRow): Promise<JobOutcome> => {
       const session = typeof job.params.session === "string" ? job.params.session : job.dedupe_key;
       const now = await sessionFacts(sessions.db, session);

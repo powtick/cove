@@ -62,6 +62,7 @@ export async function leaveMain(tx: SqlRunner, deps: Ports, intent: TopicIntent,
   if ("start" in intent || (await lockTopic(tx, intent.replace))?.main_session !== session) return;
   await setSuccessor(tx, intent.replaces, session, now);
   await closeLater(tx, deps, intent.replaces, now);
+  if (!intent.home) await insertJob(tx, { id: deps.newId(), kind: JOB_KINDS.topic_home, dedupe_key: session, params: { topic: intent.replace }, run_at: now }, now);
 }
 
 /** What `topic/start` or `topic/replace` answers, by what the topic is now: another device may have been faster. */

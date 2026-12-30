@@ -16,9 +16,10 @@ export interface HomeLocation {
 }
 
 export async function recordHome(tx: SqlRunner, topic: string, home: HomeLocation) {
+  await tx.query("update topic_homes set active=false where topic=$1 and active and device<>$2", [topic, home.device]);
   await tx.query(
-    `insert into topic_homes(topic,device,workspace,path,name) select id,$2,$3,$4,name from session_topics where id=$1
-   on conflict(topic,device) do update set name=excluded.name,workspace=excluded.workspace,path=excluded.path`,
+    `insert into topic_homes(topic,device,workspace,path,name,active) select id,$2,$3,$4,name,true from session_topics where id=$1
+   on conflict(topic,device) do update set active=true,name=excluded.name,workspace=excluded.workspace,path=excluded.path`,
     [topic, home.device, home.workspace, home.path],
   );
 }
@@ -47,28 +48,55 @@ export async function discardHome(deps: SessionDeps, topic: string, location: Ho
   await deps.nodes.call(device, "topic/home", { topic, transfer: deps.newId(), step: { action: "discard", workspace, fingerprint } });
 }
 
+const transfers = new WeakMap<SessionDeps["db"], Set<string>>();
+export function activeTransfers(deps: SessionDeps) {
+  const active = transfers.get(deps.db) ?? new Set<string>();
+  transfers.set(deps.db, active);
+  return active;
+}
+
+async function sourceOf(deps: SessionDeps, topic: string) {
+  const row = (await deps.db.query("select device from topic_homes where topic=$1 and active", [topic])).rows[0];
+  return row ? String(row.device) : undefined;
+}
+
 export async function backfillHomes(deps: SessionDeps, device: string, only?: string) {
   const { rows } = await deps.db.query(
-    `select t.id,t.name,t.main_session from session_topics t
-    join sessions s on s.id=t.main_session left join topic_homes h on h.topic=t.id and h.device=s.node_device_id
-    where s.node_device_id=$1 and h.topic is null and ($2::text is null or t.id=$2)`,
+    `select t.id from session_topics t join sessions s on s.id=t.main_session
+ left join topic_homes h on h.topic=t.id and h.active
+ where (s.node_device_id=$1 or h.device=$1) and h.device is distinct from s.node_device_id and ($2::text is null or t.id=$2)`,
     [device, only ?? null],
   );
   const ready: string[] = [];
+  const active = activeTransfers(deps);
   for (const row of rows) {
     const id = String(row.id);
+    if (active.has(id)) continue;
+    active.add(id);
     try {
-      const { location } = await ensureHome(deps, id, String(row.name), device, "backfill");
-      await deps.db.transaction(async (tx) => {
-        const t = await lockTopic(tx, id);
-        if (t?.main_session === row.main_session) await recordHome(tx, id, location);
-      });
-      ready.push(id);
+      if (await fillOne(deps, id)) ready.push(id);
     } catch (error) {
       if (!(error instanceof Refused)) throw error;
+    } finally {
+      active.delete(id);
     }
   }
   return ready;
+}
+
+async function fillOne(deps: SessionDeps, id: string) {
+  const row = (await deps.db.query(`select t.name,t.main_session,s.node_device_id from session_topics t join sessions s on s.id=t.main_session where t.id=$1`, [id])).rows[0];
+  if (!row) return false;
+  const target = String(row.node_device_id);
+  const source = await sourceOf(deps, id);
+  if (source === target || !deps.nodes.homes?.(target) || (source && !deps.nodes.homes?.(source))) return false;
+  const location = source ? await copyHome(deps, id, source, target) : (await ensureHome(deps, id, String(row.name), target, "backfill")).location;
+  return deps.db.transaction(async (tx) => {
+    const current = await lockTopic(tx, id);
+    if (current?.main_session !== row.main_session) return false;
+    await recordHome(tx, id, location);
+    return true;
+  });
 }
 
 type Summary = Awaited<ReturnType<typeof sessionSummary>>;
@@ -97,25 +125,40 @@ async function stopTurn(deps: SessionDeps, session: string, device: string) {
   throw new Refused("topic_home_failed", { device, reason: "still_running" });
 }
 
-export async function replacementHome(deps: SessionDeps, current: SessionTopic, device: string, request: string, provision: boolean) {
-  const source = current.home;
-  if (source && source.device !== device) {
-    const capable = deps.nodes.homes?.(source.device);
-    if (capable === undefined) throw new Refused("host_unreachable", { device: source.device });
-    if (capable && !source.ready) await ensureHome(deps, current.id, current.name, source.device, "backfill");
-    if (source.ready || capable) return copyHome(deps, current, device, request);
-  }
-  if (provision) return (await ensureHome(deps, current.id, current.name, device, source?.ready ? "require" : "backfill")).location;
+function checkSupport(deps: SessionDeps, device: string) {
+  const capable = deps.nodes.homes?.(device);
+  if (!capable) throw new Refused(capable === false ? "capability_missing" : "host_unreachable", { device });
 }
 
-async function copyHome(deps: SessionDeps, topic: SessionTopic, device: string, requestId: string): Promise<HomeLocation> {
-  const source = topic.home?.device;
-  if (!source || !deps.nodes.homes?.(source)) throw new Refused("host_unreachable", { device: source ?? device });
-  if (!deps.nodes.homes?.(device)) throw new Refused(deps.nodes.homes?.(device) === false ? "capability_missing" : "host_unreachable", { device });
-  const call = control(deps, topic.id);
+export async function replacementHome(deps: SessionDeps, current: SessionTopic, device: string, request: string, explicit: boolean) {
+  const source = await sourceOf(deps, current.id);
+  if (explicit) {
+    if (!deps.nodes.homes?.(device) || (source && source !== device)) return;
+    return (await optionalHome(deps, current.id, current.name, device, source ? "require" : "backfill"))?.location;
+  }
+  checkSupport(deps, device);
+  if (source && source !== device) {
+    checkSupport(deps, source);
+    return copyHome(deps, current.id, source, device, { session: current.main_session, request });
+  }
+  if (!source && current.home && current.home.device !== device) checkSupport(deps, current.home.device);
+  return (await ensureHome(deps, current.id, current.name, device, source ? "require" : "backfill")).location;
+}
+
+export async function optionalHome(deps: SessionDeps, id: string, name: string, device: string, policy: "create" | "require" | "backfill") {
+  if (!deps.nodes.homes?.(device)) return;
+  try {
+    return await ensureHome(deps, id, name, device, policy);
+  } catch (error) {
+    if (!(error instanceof Refused)) throw error;
+  }
+}
+
+async function copyHome(deps: SessionDeps, topic: string, source: string, device: string, move?: { session: string; request: string }): Promise<HomeLocation> {
+  const call = control(deps, topic);
   let totalBytes: number | undefined;
-  const progress = (bytes: number) => deps.launchProgress?.({ request_id: requestId, stage: "creating_session", copy: { bytes, total_bytes: totalBytes } });
-  const before = await stopTurn(deps, topic.main_session, source);
+  const progress = (bytes: number) => move && deps.launchProgress?.({ request_id: move.request, stage: "creating_session", copy: { bytes, total_bytes: totalBytes } });
+  const before = move ? await stopTurn(deps, move.session, source) : undefined;
   try {
     let bytes = 0;
     for (;;) {
@@ -127,7 +170,7 @@ async function copyHome(deps: SessionDeps, topic: SessionTopic, device: string, 
       if ("digest" in chunk) {
         const result = await call(device, { action: "install", digest: chunk.digest }, HomeReply);
         await call(source, { action: "verify", digest: chunk.digest }, Empty);
-        if ((await snapshot(deps, topic.main_session, source)) !== before) throw new Refused("topic_home_failed", { device: source, reason: "source_changed" });
+        if (move && (await snapshot(deps, move.session, source)) !== before) throw new Refused("topic_home_failed", { device: source, reason: "source_changed" });
         return { device, workspace: result.workspace, path: result.path };
       }
       await call(device, { action: "receive", part: chunk.part }, Empty);

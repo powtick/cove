@@ -104,7 +104,7 @@ Migration `0009_topic_homes.sql` adds `session_topics.repos` (JSON snapshots, de
 
 ## 6. Home lifecycle
 
-Nodes advertise `topic_homes` in their control hello. On connection the hub backfills missing directories for main sessions on that device. A topic made of an existing session keeps its cwd. Explicit launch locations are respected. Home creation needs the capability when no other place is specified.
+Nodes advertise `topic_homes` in their control hello. Explicit locations let a session open even when the home is unavailable. A background job after replacement and a connection from either device trigger backfill. An active row identifies the source independently of the main session. Until both devices support homes and the copy succeeds, the new device reports `ready: false` even if a stale copy exists. Only topics without a registered home can start from a template. A topic made of an existing session keeps its cwd. Explicit launch locations are respected. Home creation needs the capability when no other place is specified.
 
 The node builds `~/.cove/topics/<topic id>` once, registers the project through the same directory identity checks as `repo/add` and uses the ordinary launch and startup dialog path. Git is optional. Only the initial commit uses a fallback identity. The project setting [autoMemoryEnabled](https://code.claude.com/docs/en/memory#enable-or-disable-auto-memory) disables Claude Code's automatic memory in this project. On definite launch failure, the node compares the complete tree including Git metadata before reclaiming an untouched new directory. The node retrieves the main session’s [hook context](agent-comms.md) from the hub, including from a pending launch before the session row exists.
 

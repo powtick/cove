@@ -4,12 +4,15 @@ alter table session_topics add column repos jsonb not null default '[]';
 create table topic_homes (
   topic text not null,
   name text not null,
+  active boolean not null default false,
   device text not null references devices (id),
   workspace text not null,
   path text not null,
   primary key (topic, device),
   unique (device, workspace)
 );
+
+create unique index topic_homes_active on topic_homes (topic) where active;
 
 -- One delegation per input. A report itself is an input whose destination comes from
 -- the dispatching turn. Its immutable ancestry shortens at each delivery.
