@@ -163,8 +163,10 @@ public struct SessionFailure: Hashable, Sendable {
         if rpc.matches(.capabilityMissing) {
             return Self(action: .updateNode(name), reason: nil, details: details(of: error))
         }
-        if rpc.matches(.topicHomeFailed), let reason = rpc.data?.reason {
-            return Self(action: .prepareHome(reason), reason: nil, details: details(of: error))
+        if rpc.matches(.topicHomeFailed) {
+            let code = rpc.data?.reason ?? ""
+            let detail = [details(of: error), code].filter { !$0.isEmpty }.joined(separator: "\n")
+            return Self(action: .prepareHome(code), reason: nil, details: detail)
         }
         if rpc.matches(.hostUnreachable) {
             return Self(action: .create, reason: .deviceOffline(machine: name), details: details(of: error))
@@ -304,8 +306,7 @@ public struct SessionFailure: Hashable, Sendable {
         case .setUpAgent(.login): NSLocalizedString("Sign-in failed", comment: "")
         case .saveAutomation: NSLocalizedString("Couldn’t save", comment: "")
         case .changeAutomation, .changeTopic: NSLocalizedString("Couldn’t complete the action", comment: "")
-        case .prepareHome(let reason):
-            String(format: NSLocalizedString("Couldn’t prepare the main repository: %@", comment: ""), reason)
+        case .prepareHome(let code): homeFailureText(code)
         case .updateNode(let name):
             String(format: NSLocalizedString("Update Cove on “%@” first", comment: ""), name)
         case .replaced: NSLocalizedString("The main session was replaced on another device", comment: "")
@@ -314,6 +315,31 @@ public struct SessionFailure: Hashable, Sendable {
                 "The main session was replaced on another device. The session just opened stays in the topic",
                 comment: "")
         }
+    }
+
+    /// The node returns a stable reason or a filesystem error code. Keep codes in Details.
+    private static func homeFailureText(_ code: String) -> String {
+        let why: String
+        switch code {
+        case "EACCES", "EPERM": why = reasonText(.forbidden)
+        case "already_exists", "EEXIST": why = reasonText(.folderExists)
+        case "git_init", "git_commit": why = reasonText(.gitFailed)
+        case "invalid_reply": why = reasonText(.unreadableReply)
+        case "missing_home", "ENOENT": why = NSLocalizedString("Folder not found", comment: "")
+        case "ENOSPC", "EDQUOT": why = NSLocalizedString("there isn’t enough disk space", comment: "")
+        case "source_changed": why = NSLocalizedString("files changed during the copy", comment: "")
+        case "verification_failed", "invalid_offset":
+            why = NSLocalizedString("the copy doesn’t match the original", comment: "")
+        case "register_failed": why = NSLocalizedString("the folder couldn’t be registered", comment: "")
+        case "interrupt_failed", "still_running":
+            why = NSLocalizedString("the previous main session is still running", comment: "")
+        case "invalid_path", "unsupported_entry", "unsafe_directory":
+            why = NSLocalizedString("the folder contains a path that can’t be copied safely", comment: "")
+        case "io_error", "short_read", "short_write", "EIO", "EROFS":
+            why = NSLocalizedString("the device couldn’t read or write the files", comment: "")
+        default: return NSLocalizedString("Couldn’t prepare the main repository", comment: "")
+        }
+        return String(format: NSLocalizedString("Couldn’t prepare the main repository: %@", comment: ""), why)
     }
 
     private static func switchCause(_ cause: ServiceSwitchReason?) -> String {

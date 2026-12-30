@@ -473,11 +473,13 @@ extension TopicActionsTests {
         #expect(await sent(method, h).isEmpty)
         h.domain.replaceDevices(h.server.fixture.devices, cursor: nil)
         #expect(page.canSend)
-        await h.server.reject(method, name: "topic_home_failed", reason: "Disk full")
+        await h.server.reject(method, name: "topic_home_failed", reason: "source_changed")
         #expect(await page.create() == nil)
         let call = try #require(await sent(method, h).first)
         #expect(call["device"]?.stringValue == destination.deviceID && call["place"] == nil)
-        #expect(page.failure?.action == .prepareHome("Disk full") && page.draftText == draft)
+        let failure = try #require(page.failure)
+        #expect(!failure.sentence.contains("source_changed") && failure.details.contains("source_changed"))
+        #expect(failure.action == .prepareHome("source_changed") && page.draftText == draft)
         #expect(h.domain.topics[current.id] == current && h.domain.copyObservers.isEmpty)
     }
 
