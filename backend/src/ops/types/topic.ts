@@ -8,17 +8,40 @@ import { Id, Version } from "./common.js";
 
 export const TopicNameSchema = z.string().trim().min(1).max(TOPIC_NAME_MAX_CHARS).describe("What the user calls it. Two topics may share a name.");
 
+export const TopicRepoInputSchema = z.object({ device: Id, workspace: Id, note: z.string().trim().max(1024).optional() });
+export type TopicRepoInput = z.infer<typeof TopicRepoInputSchema>;
+
+export const TopicRepoSchema = TopicRepoInputSchema.extend({
+  device_name: z.string(),
+  path: z.string(),
+  name: z.string(),
+  removed: z.boolean().describe("The project is no longer registered. For connectivity see Device.node.online."),
+});
+export type TopicRepo = z.infer<typeof TopicRepoSchema>;
+
+export const TopicHomeSchema = z.object({
+  device: Id,
+  device_name: z.string(),
+  ready: z.boolean(),
+  workspace: Id.optional(),
+  path: z.string().optional().describe("Absolute path when ready."),
+  files: Id.optional().describe("Opaque file-panel target. Use in the session field of fs/* with the absolute path, independently of the main session."),
+});
+export type TopicHome = z.infer<typeof TopicHomeSchema>;
+
 export const SessionTopicSchema = z
   .object({
     id: Id,
     name: z.string(),
+    home: TopicHomeSchema.optional(),
+    repos: z.array(TopicRepoSchema).optional(),
     main_session: Id.describe("The session the user talks to. It can be closed while the topic goes on."),
     open: z.int().nonnegative().describe("Its sessions that are not closed, the main one included."),
     waiting: z.int().nonnegative().describe("Those of them that wait for the user."),
     closed: z.int().nonnegative(),
     version: Version,
     created_at: TimestampSchema,
-    updated_at: TimestampSchema.describe("Last renamed or given another main session."),
+    updated_at: TimestampSchema.describe("Last renamed, given another main session or saved with a repository list."),
   })
   .describe("A main session and the sessions it sent out, directly or not. Which sessions are in it: `CoveSession.topic`.");
 export type SessionTopic = z.infer<typeof SessionTopicSchema>;

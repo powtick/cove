@@ -2,7 +2,7 @@
 
 A **topic** (「话题」) is a main session together with every session it sent out, directly or not, under a name the user gave it. Topics are the built-in hub module `topics`: switched off in the hub configuration, `topic/*` returns `module_disabled` and clients do not show the page ([extensions.md](extensions.md#1-built-in-hub-modules)).
 
-All of it lives on the hub. Nodes and ABP know nothing of topics, and a session in a topic behaves like any other: sessions stay peers ([agent-comms.md](agent-comms.md)), and nothing is added to what an agent reads or writes.
+The hub keeps membership and an ordered list of projects. Each topic also has its own directory on the main session's device. Agents remain peers ([agent-comms.md](agent-comms.md)).
 
 In code a topic is a `SessionTopic`, because `Topic` is what a client subscribes to with `_cove/watch`.
 
@@ -15,7 +15,7 @@ In code a topic is a `SessionTopic`, because `Topic` is what a client subscribes
 - **A topic made of an existing session** (`topic/create`) takes along all it ever sent out, closed ones too, and those it took over from. The search follows `created_by` and `replaced_by`; what is in another topic already stays there, with what it sent out. Forks made before the topic are not found this way.
 - **Dissolving** a topic takes only the topic away. Its sessions stay, or the hub closes them all when asked to.
 
-Only the App makes and changes topics. Agents and people at a terminal can look: `cove topic ls` and `cove topic get <name or id>`.
+Only the App makes, renames, replaces and dissolves topics. Agents and people at a terminal can read them and edit the repository list.
 
 ## 2. Another main session
 
@@ -25,7 +25,7 @@ Only the App makes and changes topics. Agents and people at a terminal can look:
 2. the former one gets `replaced_by`, and so does everyone it had taken over from: the column always names the latest;
 3. a `topic_close` job is written, which closes the former one.
 
-Nothing is told to the agents. The first message of the new session is the user's, and the App only suggests one.
+The first message of the new session is the user's, and the App only suggests one.
 
 - **The launch fails**: nothing changed.
 - **Two devices at once**: with an old main session in `replaces` nothing is opened, `conflict` with the topic as it is. If both had started already, the one recorded first wins; the other gets the same `conflict`, and its session stays in the topic as an ordinary one.
@@ -45,9 +45,10 @@ The columns are those of [api.md §3](api.md#3-operations), [§4.2](api.md#42-_c
 |---|---|---|---|---|---|
 | `topic/list` | `{ after?, limit? }` → `{ items: SessionTopic[], next?, cursor }`, the oldest first | — | C·CLI | Paginated | Topics (list); `cove topic ls` |
 | `topic/get` | `{ topic }` → `{ topic, sessions: TopicMember[] }`: the main one first, each followed by what it sent out, closed ones included. On the CLI `topic` can be a name; one that several have is `conflict` | — | C·CLI | — | `cove topic get` |
-| `topic/start` | `session/create`'s and `{ topic_name }` → its result and `{ topic }` | as `session/create`: `name_taken`, `agent_unavailable`, `service_not_for_agent`, `file_exists`, `branch_exists`, `branch_checked_out`, `not_found`, `not_a_repo`, `conflict`, `git_failed`, `worktree_created_session_failed`, `launch_failed`, `host_unreachable` | C | — | Topics (new topic, new session) |
-| `topic/create` | `{ session, name }` → `{ topic }`. `conflict { current }` when the session is in a topic | — | C | — | Topics (new topic, a session that is there); session menu |
-| `topic/replace` | `session/create`'s and `{ topic, replaces }` → its result and `{ topic }`. `conflict { current }` when `replaces` is not the main session any more | as `topic/start`: `name_taken`, `agent_unavailable`, `service_not_for_agent`, `file_exists`, `branch_exists`, `branch_checked_out`, `not_found`, `not_a_repo`, `conflict`, `git_failed`, `worktree_created_session_failed`, `launch_failed`, `host_unreachable` | C | — | Topics (replace the main session) |
+| `topic/start` | `session/create`'s with optional `place` and `{ topic_name, repos?: TopicRepoInput[] }` → its result and `{ topic }` | as `session/create`: `name_taken`, `agent_unavailable`, `service_not_for_agent`, `file_exists`, `branch_exists`, `branch_checked_out`, `not_found`, `not_a_repo`, `conflict`, `git_failed`, `worktree_created_session_failed`, `launch_failed`, `host_unreachable`, `topic_home_failed`, `capability_missing` | C | — | Topics (new topic, new session) |
+| `topic/create` | `{ session, name, repos?: TopicRepoInput[] }` → `{ topic }`. `conflict { current }` when the session is in a topic | — | C | — | Topics (new topic, a session that is there); session menu |
+| `topic/replace` | `session/create`'s with optional `place` and `{ topic, replaces }` → its result and `{ topic }`. `conflict { current }` when `replaces` is not the main session any more | as `topic/start`: `name_taken`, `agent_unavailable`, `service_not_for_agent`, `file_exists`, `branch_exists`, `branch_checked_out`, `not_found`, `not_a_repo`, `conflict`, `git_failed`, `worktree_created_session_failed`, `launch_failed`, `host_unreachable`, `topic_home_failed`, `capability_missing` | C | — | Topics (replace the main session) |
+| `topic/repos` | `{ topic, version, repos: TopicRepoInput[] }` → `{ topic }`. Replaces the whole list, `conflict { current: SessionTopic }` on a stale version | — | C·CLI | — | Topics (repositories) |
 | `topic/rename` | `{ topic, name, version }` → `{ topic }`. `conflict { current }` | — | C | — | Topics |
 | `topic/dissolve` | `{ topic, close_sessions: boolean }` → `{}` | — | C | — | Topics |
 
@@ -55,22 +56,32 @@ The columns are those of [api.md §3](api.md#3-operations), [§4.2](api.md#42-_c
 - `topic/start` and `topic/replace` are `session/create` with more to it, with the same launch progress, retries by `request_id` and settling after a lost reply. They are operations of their own so that `session/create`, which agents may call, has no parameter that makes a topic.
 
 ```ts
-SessionTopic = { id, name, main_session, open: int, waiting: int, closed: int, version: int, created_at, updated_at }
+SessionTopic = { id, name, main_session, home?: TopicHome, repos?: TopicRepo[], open: int, waiting: int, closed: int, version: int, created_at, updated_at }
                // open counts the main session too; waiting are those of them that wait for the user. name: 80 characters at most, need not be unique
+TopicRepoInput = { device, workspace, note?: string } // ids, note up to 1024 characters, at most 200 entries
+TopicRepo = TopicRepoInput & { device_name, name, path, removed: boolean }
+TopicHome = { device, device_name, ready: boolean, path?, workspace?, files? }
 TopicMember  = { id, name?, title?, main: boolean, parent?, status: "working" | "waiting" | "failed" | "idle" | "closed", agent, device, repo?, branch? }
                // parent: who sent it out, absent at the outermost level (forks, former main sessions). device, repo: names
 ```
+
+A missing `place` on start or replacement selects the home. An explicit place keeps the session there and prepares the home separately. Read connectivity from `Device.node.online` by device id. Removed projects keep their last name, path and note. The list is a guide and does not limit where sessions can work.
+
+When ready, open the file panel with `home.files` as the `session` parameter to `fs/*` and `home.path` as the root. This opaque file target needs no running session. Both `CoveWorkspace.home_topic` and `CoveSession.home_topic` identify the topic by id. Use its current name and omit these workspaces from project pickers.
+
+During a move, `session/launch_progress` for this request carries `stage: "creating_session", copy: { bytes, total_bytes? }`. The source must be online. A node without home support answers `capability_missing` when the home is required. An unreachable node gives `host_unreachable`. Creation and transfer failures give `topic_home_failed { device, reason }`.
 
 ### 4.2 Topic
 
 | topic | key | Where the initial value comes from | What is pushed | When pushed | M |
 |---|---|---|---|---|---|
-| `session_topics` | — | `topic/list` | The whole `SessionTopic` / removed ids | Made, renamed, another main session, dissolved; a session joins, closes, is resumed, starts or stops waiting | M8 |
+| `session_topics` | — | `topic/list` | The whole `SessionTopic` / removed ids | Made, renamed, list saved, home ready, another main session, dissolved; a session joins, closes, is resumed, starts or stops waiting | M8 |
 
 ### 4.3 Error
 
 | Name | Error class | retryable | Fields | Appears in |
 |---|---|---|---|---|
+| `topic_home_failed` | -32004 | Yes | `device`, `reason` | Creating, copying or verifying a home |
 | `session_replaced` | -32004 | No | `session` | Writes from the command line to a session another took over from |
 
 ## 5. Table
@@ -88,3 +99,5 @@ TopicMember  = { id, name?, title?, main: boolean, parent?, status: "working" | 
 - `sessions` got `topic_id` (FK → `session_topics(id)` on delete set null) and `replaced_by` (FK → `sessions(id)` on delete set null), each with a partial index.
 - **Joining against gathering**: inserting a session keeps its creator's row share-locked until commit, and `topic/create` repeats its search until it finds no more. A session sent out at that moment is in the topic either way.
 - The counts are not stored; they come from the hosted summaries when a topic is read.
+
+Migration `0009_topic_homes.sql` adds `session_topics.repos` (JSON snapshots, default empty) and `topic_homes` keyed by topic and device. Each row records a path and workspace. The active row matches the main session device. Dissolving deletes the rows and leaves directories intact.

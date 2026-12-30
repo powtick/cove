@@ -31,6 +31,14 @@
       "type": "string",
       "const": "terminal"
     },
+    "report": {
+      "description": "Report this delegation to the calling session. Defaults to true for agent creates.",
+      "type": "boolean"
+    },
+    "report_wait": {
+      "description": "The caller will wait for the first result.",
+      "type": "boolean"
+    },
     "place": {
       "$ref": "Place.json"
     },

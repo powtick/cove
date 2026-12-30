@@ -79,6 +79,8 @@ public enum CoveOps {
     public static let sessionResume = CoveMethod<SessionResumeParams, SessionResumeResult>(name: "_cove/session/resume")
     /// Moves how far the caller has seen the session (only forward). From M4 it also withdraws this session's notifications on the caller's other clients.
     public static let sessionMarkSeen = CoveMethod<SessionMarkSeenParams, Empty>(name: "_cove/session/mark_seen")
+    /// Renew a wait for the calling session, or acknowledge the particular turn whose result reached it.
+    public static let sessionReportWait = CoveMethod<SessionReportWaitParams, Empty>(name: "_cove/session/report_wait")
     /// The latest turns of a session, newest last, read from the hub's hosted store (there while its node is away). `latest` returns only the last reply of the newest turn that has one. With `screen`, also the visible screen of its terminal from the node.
     public static let sessionRead = CoveMethod<SessionReadParams, SessionReadResult>(name: "_cove/session/read")
     /// Selects the provider, raw model name and effort for the next prompt. Pushed as `pending_switch` on the `sessions` topic.
@@ -218,7 +220,9 @@ public enum CoveOps {
     /// Makes a topic of a session, open or closed, together with every session it sent out before and those it took over from. One that already is in a topic answers `conflict` with that topic; what it sent out into other topics stays there.
     public static let topicCreate = CoveMethod<TopicCreateParams, TopicCreateResult>(name: "_cove/topic/create")
     /// Opens a session as `session/create` does and puts it in the place of the main one, which is closed and stays in the topic. When `replaces` is not the main session any more nothing is opened: `conflict` with the topic as it is. When another device was faster while it opened, the same, and the new session stays in the topic as an ordinary one.
-    public static let topicReplace = CoveMethod<TopicReplaceParams, TopicStartResult>(name: "_cove/topic/replace")
+    public static let topicReplace = CoveMethod<TopicReplaceParams, TopicStartResult>(name: "_cove/topic/replace", timeoutMs: 3_600_000)
+    /// Saves the complete ordered repository list. A stale version returns conflict with the current topic.
+    public static let topicRepos = CoveMethod<TopicReposParams, TopicCreateResult>(name: "_cove/topic/repos")
     /// Renames a topic.
     public static let topicRename = CoveMethod<TopicRenameParams, TopicCreateResult>(name: "_cove/topic/rename")
     /// Takes a topic away. Its sessions stay as they are, or with `close_sessions` the hub closes them one after the other, the main one first; one on a device out of reach is closed once it is back.
@@ -337,6 +341,7 @@ extension CoveErrorName {
     public static let unknownTask = CoveErrorName(rawValue: "unknown_task", code: -32002, retryable: false)
     public static let taskNotStoppable = CoveErrorName(rawValue: "task_not_stoppable", code: -32004, retryable: false)
     public static let capabilityMissing = CoveErrorName(rawValue: "capability_missing", code: -32003, retryable: false)
+    public static let topicHomeFailed = CoveErrorName(rawValue: "topic_home_failed", code: -32004, retryable: true)
     public static let moduleDisabled = CoveErrorName(rawValue: "module_disabled", code: -32004, retryable: false)
     public static let notFound = CoveErrorName(rawValue: "not_found", code: -32002, retryable: false)
     public static let conflict = CoveErrorName(rawValue: "conflict", code: -32010, retryable: false)

@@ -79,6 +79,7 @@ export const ERRORS = {
   unknown_task: abp("unknown_task"),
   task_not_stoppable: abp("task_not_stoppable"),
   capability_missing: abp("capability_missing"),
+  topic_home_failed: cove(C.PreconditionFailed, true, "device", "reason"),
   // General (not repeated on every operation).
   module_disabled: cove(C.PreconditionFailed, false, "module"),
   not_found: cove(C.NotFound, false),

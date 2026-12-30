@@ -145,3 +145,5 @@ Everything on the hub that is "to be done later" or "to be retried after failure
 - **Exporting the recovery key**: only on the hub's device with the command line `cove hub key export`, never over the network, and there is no such entry in the app.
 
 A letter lookup follows the latest input event to the delivered item and its turn in the same epoch. A final input remains queryable after it leaves the live snapshot.
+
+The hub backs up [topic](topics.md) membership, home locations and project lists. The home directory and its Git history live on its device and require a separate backup. Migration `0009_topic_homes.sql` also records the create preference on `sessions.report_default`, each dispatched input and wait in `delegations` and one durable outgoing letter per session and turn in `turn_reports`.

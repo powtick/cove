@@ -16,6 +16,10 @@ public struct SessionCreateParams: Codable, Hashable, Sendable {
     /// ABP agent id.
     public var agent: String
     public var form: SessionCreateParams.Form?
+    /// Report this delegation to the calling session. Defaults to true for agent creates.
+    public var report: Bool?
+    /// The caller will wait for the first result.
+    public var reportWait: Bool?
     public var place: Place
     /// Working directory relative to the workspace.
     public var subdir: String?
@@ -31,6 +35,8 @@ public struct SessionCreateParams: Codable, Hashable, Sendable {
         title: String? = nil,
         agent: String,
         form: SessionCreateParams.Form? = nil,
+        report: Bool? = nil,
+        reportWait: Bool? = nil,
         place: Place,
         subdir: String? = nil,
         config: [String: String]? = nil,
@@ -43,6 +49,8 @@ public struct SessionCreateParams: Codable, Hashable, Sendable {
         self.title = title
         self.agent = agent
         self.form = form
+        self.report = report
+        self.reportWait = reportWait
         self.place = place
         self.subdir = subdir
         self.config = config
@@ -57,6 +65,8 @@ public struct SessionCreateParams: Codable, Hashable, Sendable {
         case title
         case agent
         case form
+        case report
+        case reportWait = "report_wait"
         case place
         case subdir
         case config
@@ -72,6 +82,8 @@ public struct SessionCreateParams: Codable, Hashable, Sendable {
         self.title = try c.decodeIfPresent(String.self, forKey: .title)
         self.agent = try c.decode(String.self, forKey: .agent)
         self.form = try c.decodeIfPresent(SessionCreateParams.Form.self, forKey: .form)
+        self.report = try c.decodeIfPresent(Bool.self, forKey: .report)
+        self.reportWait = try c.decodeIfPresent(Bool.self, forKey: .reportWait)
         self.place = try c.decode(Place.self, forKey: .place)
         self.subdir = try c.decodeIfPresent(String.self, forKey: .subdir)
         self.config = try c.decodeIfPresent([String: String].self, forKey: .config)
@@ -95,6 +107,8 @@ public struct SessionCreateParams: Codable, Hashable, Sendable {
         try c.encodeIfPresent(self.title, forKey: .title)
         try c.encode(self.agent, forKey: .agent)
         try c.encodeIfPresent(self.form, forKey: .form)
+        try c.encodeIfPresent(self.report, forKey: .report)
+        try c.encodeIfPresent(self.reportWait, forKey: .reportWait)
         try c.encode(self.place, forKey: .place)
         try c.encodeIfPresent(self.subdir, forKey: .subdir)
         try c.encodeIfPresent(self.config, forKey: .config)

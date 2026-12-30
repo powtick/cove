@@ -24,6 +24,8 @@ public struct CoveSession: Codable, Hashable, Sendable {
     /// How far the caller has seen; later activity makes it “to review”.
     public var seenAt: Timestamp?
     public var pendingSwitch: PendingSwitch?
+    /// Topic whose home this session runs in. Display its name from session_topics.
+    public var homeTopic: String?
     /// The topic it is in. One that is not in `topic/list` any more counts as none.
     public var topic: String?
     /// The session that took over from it as the main one of its topic.
@@ -42,6 +44,7 @@ public struct CoveSession: Codable, Hashable, Sendable {
         archivedAt: Timestamp? = nil,
         seenAt: Timestamp? = nil,
         pendingSwitch: PendingSwitch? = nil,
+        homeTopic: String? = nil,
         topic: String? = nil,
         replacedBy: String? = nil
     ) {
@@ -57,6 +60,7 @@ public struct CoveSession: Codable, Hashable, Sendable {
         self.archivedAt = archivedAt
         self.seenAt = seenAt
         self.pendingSwitch = pendingSwitch
+        self.homeTopic = homeTopic
         self.topic = topic
         self.replacedBy = replacedBy
     }
@@ -74,6 +78,7 @@ public struct CoveSession: Codable, Hashable, Sendable {
         case archivedAt = "archived_at"
         case seenAt = "seen_at"
         case pendingSwitch = "pending_switch"
+        case homeTopic = "home_topic"
         case topic
         case replacedBy = "replaced_by"
     }
@@ -92,11 +97,15 @@ public struct CoveSession: Codable, Hashable, Sendable {
         self.archivedAt = try c.decodeIfPresent(Timestamp.self, forKey: .archivedAt)
         self.seenAt = try c.decodeIfPresent(Timestamp.self, forKey: .seenAt)
         self.pendingSwitch = try c.decodeIfPresent(PendingSwitch.self, forKey: .pendingSwitch)
+        self.homeTopic = try c.decodeIfPresent(String.self, forKey: .homeTopic)
         self.topic = try c.decodeIfPresent(String.self, forKey: .topic)
         self.replacedBy = try c.decodeIfPresent(String.self, forKey: .replacedBy)
         if self.device.utf16.count < 1 { throw schemaViolation("device must have at least 1 characters", at: c.codingPath + [CodingKeys.device]) }
         if let v = self.service {
             if v.utf16.count < 1 { throw schemaViolation("service must have at least 1 characters", at: c.codingPath + [CodingKeys.service]) }
+        }
+        if let v = self.homeTopic {
+            if v.utf16.count < 1 { throw schemaViolation("home_topic must have at least 1 characters", at: c.codingPath + [CodingKeys.homeTopic]) }
         }
         if let v = self.topic {
             if v.utf16.count < 1 { throw schemaViolation("topic must have at least 1 characters", at: c.codingPath + [CodingKeys.topic]) }
@@ -120,6 +129,7 @@ public struct CoveSession: Codable, Hashable, Sendable {
         try c.encodeIfPresent(self.archivedAt, forKey: .archivedAt)
         try c.encodeIfPresent(self.seenAt, forKey: .seenAt)
         try c.encodeIfPresent(self.pendingSwitch, forKey: .pendingSwitch)
+        try c.encodeIfPresent(self.homeTopic, forKey: .homeTopic)
         try c.encodeIfPresent(self.topic, forKey: .topic)
         try c.encodeIfPresent(self.replacedBy, forKey: .replacedBy)
     }

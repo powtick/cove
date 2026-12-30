@@ -1,0 +1,41 @@
+-- Ordered snapshots survive project removal. The main session selects the active copy.
+alter table session_topics add column repos jsonb not null default '[]';
+
+create table topic_homes (
+  topic text not null references session_topics (id) on delete cascade,
+  device text not null references devices (id),
+  workspace text not null,
+  path text not null,
+  primary key (topic, device),
+  unique (device, workspace)
+);
+
+-- One delegation per input. A report itself is an input whose destination comes from
+-- the dispatching turn. Its immutable ancestry shortens at each delivery.
+alter table sessions add column report_default boolean;
+
+create table delegations (
+  session_id text not null,
+  input_id text not null,
+  sender text not null,
+  sender_turn text,
+  route jsonb not null,
+  turn_id text,
+  wait_until timestamptz,
+  received boolean not null default false,
+  finished boolean not null default false,
+  primary key (session_id, input_id)
+);
+
+create index delegations_turn on delegations (session_id, turn_id);
+create index delegations_sender on delegations (sender, sender_turn) where not finished;
+
+create table turn_reports (
+  session_id text not null,
+  turn_id text not null,
+  input_id text not null,
+  target text,
+  body text not null,
+  sent boolean not null default false,
+  primary key (session_id, turn_id)
+);

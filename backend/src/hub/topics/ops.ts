@@ -56,12 +56,16 @@ async function opened(deps: SessionDeps, caller: SessionCaller, params: Create, 
 }
 
 export function topicStart(deps: SessionDeps, caller: SessionCaller, p: z.output<(typeof OPS)["topic/start"]["params"]>, request?: CallRequest): Reply<"topic/start"> {
-  const { topic_name: name, ...create } = p;
+  const { topic_name: name, place, ...rest } = p;
+  if (!place) return Promise.resolve(refuse("capability_missing"));
+  const create = { ...rest, place };
   return opened(deps, caller, create, { start: deps.newId(), name }, request);
 }
 
 export async function topicReplace(deps: SessionDeps, caller: SessionCaller, p: z.output<(typeof OPS)["topic/replace"]["params"]>, request?: CallRequest): Reply<"topic/replace"> {
-  const { topic, replaces, ...create } = p;
+  const { topic, replaces, place, ...rest } = p;
+  if (!place) return refuse("capability_missing");
+  const create = { ...rest, place };
   const now = await getTopic(deps.db, topic);
   if (now?.main_session !== replaces) return changed(deps, topic);
   return opened(deps, caller, create, { replace: topic, replaces }, request);

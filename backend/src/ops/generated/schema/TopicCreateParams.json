@@ -10,6 +10,13 @@
     },
     "name": {
       "$ref": "TopicName.json"
+    },
+    "repos": {
+      "maxItems": 200,
+      "type": "array",
+      "items": {
+        "$ref": "TopicRepoInput.json"
+      }
     }
   },
   "required": [

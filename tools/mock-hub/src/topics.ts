@@ -39,7 +39,7 @@ const handlers: Handlers = {
     return { topic: topicView(state, topic), sessions: members(state, topic) };
   },
   "topic/start": (on, { topic_name: name, ...create }) => {
-    const opened = on.openSession(create);
+    const opened = on.openSession(OPS["session/create"].params.parse(create));
     return { ...opened, topic: make(on, name, sessionOf(on.state, opened.session.id)) };
   },
   "topic/create": (on, p) => {
@@ -52,7 +52,7 @@ const handlers: Handlers = {
     const { state, listeners } = on;
     const topic = topicNamed(state, id);
     if (topic.main_session !== replaces) throw new MockError("conflict", "another session is the main one", { current: toJson(topicView(state, topic)) });
-    const opened = on.openSession(create);
+    const opened = on.openSession(OPS["session/create"].params.parse(create));
     const main = sessionOf(state, opened.session.id);
     main.topic = topic.id;
     edit(state, topic, { main_session: main.id });
@@ -61,6 +61,18 @@ const handlers: Handlers = {
     on.closeSession(replaces);
     broadcastTopic(state, listeners, topic);
     return { ...opened, topic: topicView(state, topic) };
+  },
+  "topic/repos": ({ state, listeners }, p) => {
+    const topic = topicNamed(state, p.topic);
+    if (topic.version !== p.version) throw new MockError("conflict", "topic version mismatch", { current: toJson(topicView(state, topic)) });
+    topic.repos = p.repos.map((entry) => {
+      const ws = state.workspaces.get(entry.workspace);
+      if (!ws || ws.device !== entry.device) throw new MockError("not_found", "workspace not found");
+      return { ...entry, device_name: state.devices.get(entry.device)?.name ?? entry.device, name: ws.name, path: ws.path, removed: false };
+    });
+    edit(state, topic, {});
+    broadcastTopic(state, listeners, topic);
+    return { topic: topicView(state, topic) };
   },
   "topic/rename": ({ state, listeners }, p) => {
     const topic = topicNamed(state, p.topic);

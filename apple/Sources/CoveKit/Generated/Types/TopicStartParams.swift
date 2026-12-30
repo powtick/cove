@@ -16,7 +16,7 @@ public struct TopicStartParams: Codable, Hashable, Sendable {
     /// ABP agent id.
     public var agent: String
     public var form: TopicStartParams.Form?
-    public var place: Place
+    public var place: Place?
     /// Working directory relative to the workspace.
     public var subdir: String?
     /// Launch settings by ABP `bridge.lifecycle@1` parameter name (model, permission mode, …).
@@ -24,6 +24,7 @@ public struct TopicStartParams: Codable, Hashable, Sendable {
     public var service: String?
     public var firstInput: FirstInput?
     public var topicName: TopicName
+    public var repos: [TopicRepoInput]?
 
     public init(
         requestID: String,
@@ -32,12 +33,13 @@ public struct TopicStartParams: Codable, Hashable, Sendable {
         title: String? = nil,
         agent: String,
         form: TopicStartParams.Form? = nil,
-        place: Place,
+        place: Place? = nil,
         subdir: String? = nil,
         config: [String: String]? = nil,
         service: String? = nil,
         firstInput: FirstInput? = nil,
-        topicName: TopicName
+        topicName: TopicName,
+        repos: [TopicRepoInput]? = nil
     ) {
         self.requestID = requestID
         self.device = device
@@ -51,6 +53,7 @@ public struct TopicStartParams: Codable, Hashable, Sendable {
         self.service = service
         self.firstInput = firstInput
         self.topicName = topicName
+        self.repos = repos
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -66,6 +69,7 @@ public struct TopicStartParams: Codable, Hashable, Sendable {
         case service
         case firstInput = "first_input"
         case topicName = "topic_name"
+        case repos
     }
 
     public init(from decoder: any Decoder) throws {
@@ -76,12 +80,13 @@ public struct TopicStartParams: Codable, Hashable, Sendable {
         self.title = try c.decodeIfPresent(String.self, forKey: .title)
         self.agent = try c.decode(String.self, forKey: .agent)
         self.form = try c.decodeIfPresent(TopicStartParams.Form.self, forKey: .form)
-        self.place = try c.decode(Place.self, forKey: .place)
+        self.place = try c.decodeIfPresent(Place.self, forKey: .place)
         self.subdir = try c.decodeIfPresent(String.self, forKey: .subdir)
         self.config = try c.decodeIfPresent([String: String].self, forKey: .config)
         self.service = try c.decodeIfPresent(String.self, forKey: .service)
         self.firstInput = try c.decodeIfPresent(FirstInput.self, forKey: .firstInput)
         self.topicName = try c.decode(TopicName.self, forKey: .topicName)
+        self.repos = try c.decodeIfPresent([TopicRepoInput].self, forKey: .repos)
         if self.requestID.utf16.count < 1 { throw schemaViolation("request_id must have at least 1 characters", at: c.codingPath + [CodingKeys.requestID]) }
         if self.device.utf16.count < 1 { throw schemaViolation("device must have at least 1 characters", at: c.codingPath + [CodingKeys.device]) }
         if let v = self.title {
@@ -89,6 +94,9 @@ public struct TopicStartParams: Codable, Hashable, Sendable {
         }
         if let v = self.service {
             if v.utf16.count < 1 { throw schemaViolation("service must have at least 1 characters", at: c.codingPath + [CodingKeys.service]) }
+        }
+        if let v = self.repos {
+            if v.count > 200 { throw schemaViolation("repos must have at most 200 elements", at: c.codingPath + [CodingKeys.repos]) }
         }
     }
 
@@ -100,12 +108,13 @@ public struct TopicStartParams: Codable, Hashable, Sendable {
         try c.encodeIfPresent(self.title, forKey: .title)
         try c.encode(self.agent, forKey: .agent)
         try c.encodeIfPresent(self.form, forKey: .form)
-        try c.encode(self.place, forKey: .place)
+        try c.encodeIfPresent(self.place, forKey: .place)
         try c.encodeIfPresent(self.subdir, forKey: .subdir)
         try c.encodeIfPresent(self.config, forKey: .config)
         try c.encodeIfPresent(self.service, forKey: .service)
         try c.encodeIfPresent(self.firstInput, forKey: .firstInput)
         try c.encode(self.topicName, forKey: .topicName)
+        try c.encodeIfPresent(self.repos, forKey: .repos)
     }
 
     public enum Form: String, Codable, Hashable, Sendable, CaseIterable {

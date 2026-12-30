@@ -147,13 +147,15 @@ export const SESSION_OPS = {
       title: SessionTitleSchema.optional().describe("Display title set at creation. Agent titles cannot replace it."),
       agent: z.string().describe("ABP agent id."),
       form: z.literal("terminal").optional(),
+      report: z.boolean().optional().describe("Report this delegation to the calling session. Defaults to true for agent creates."),
+      report_wait: z.boolean().optional().describe("The caller will wait for the first result."),
       place: PlaceSchema,
       subdir: z.string().optional().describe("Working directory relative to the workspace."),
       config: LaunchConfig.optional(),
       service: Id.optional(),
       first_input: FirstInputSchema.optional(),
     }),
-    result: z.object({ session: SessionSchema, first_input: InputReceiptSchema.optional(), worktree: WorktreeSchema.optional() }),
+    result: z.object({ session: SessionSchema, report: z.boolean().optional(), first_input: InputReceiptSchema.optional(), worktree: WorktreeSchema.optional() }),
     errors: [
       "name_taken",
       "agent_unavailable",
@@ -228,6 +230,14 @@ export const SESSION_OPS = {
     callers: ["client"],
     milestone: "M1",
     audit: false,
+  }),
+  "session/report_wait": defineOp({
+    description: "Renew a wait for the calling session, or acknowledge the particular turn whose result reached it.",
+    params: z.object({ session: Id, input_id: Id.optional(), received: Id.optional() }),
+    result: Empty,
+    callers: ["cli"],
+    audit: false,
+    milestone: "M3",
   }),
   "session/read": defineOp({
     description:

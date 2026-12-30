@@ -101,6 +101,11 @@
     "pending_switch": {
       "$ref": "PendingSwitch.json"
     },
+    "home_topic": {
+      "description": "Topic whose home this session runs in. Display its name from session_topics.",
+      "type": "string",
+      "minLength": 1
+    },
     "topic": {
       "description": "The topic it is in. One that is not in `topic/list` any more counts as none.",
       "type": "string",

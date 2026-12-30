@@ -4,6 +4,7 @@ import { NODE_REQUEST_TIMEOUT_MS, PLUGIN_FETCH_TIMEOUT_MS, PLUGIN_PACKAGES_TIMEO
 /** The archive, the packages, the new version and, when that one fails, the old one again. */
 const INSTALL_MS = 2 * PLUGIN_FETCH_TIMEOUT_MS + PLUGIN_PACKAGES_TIMEOUT_MS + 2 * PLUGIN_START_TIMEOUT_MS;
 const SLOW: Readonly<Record<string, number>> = {
+  "topic/replace": 60 * 60 * 1000,
   "plugin/library_add": NODE_REQUEST_TIMEOUT_MS + 3 * PLUGIN_FETCH_TIMEOUT_MS,
   "plugin/library_refresh": NODE_REQUEST_TIMEOUT_MS + 3 * PLUGIN_FETCH_TIMEOUT_MS,
   "plugin/install": NODE_REQUEST_TIMEOUT_MS + INSTALL_MS,
