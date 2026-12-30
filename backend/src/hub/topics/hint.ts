@@ -9,11 +9,11 @@ import { topicDirectories } from "./repos.js";
 export function describeMain(name: string, device: string, path: string, repos: TopicRepo[], outside: boolean) {
   const entries = repos.map((r) => ({ name: r.name, device: r.device_name, path: r.path, note: r.note, ...(r.removed && { removed: true }) }));
   const lines = [
-    `This session is the main conversation of the Cove topic ${JSON.stringify(name)}.`,
-    `Its home repository is on ${JSON.stringify(device)} at ${JSON.stringify(path)}.`,
+    `This session is the main session of the Cove topic ${JSON.stringify(name)}.`,
+    `Its main repository is on ${JSON.stringify(device)} at ${JSON.stringify(path)}.`,
     `Other repositories in the topic: ${JSON.stringify(entries)}.`,
   ];
-  if (outside) lines.push("Read AGENTS.md in the topic home first.");
+  if (outside) lines.push("Read AGENTS.md in the main repository first.");
   return lines.join(" ");
 }
 
