@@ -101,7 +101,7 @@ export async function reportWait(deps: Pick<SessionDeps, "db" | "clock">, actor:
   if (!received) {
     await deps.db.query(
       `update delegations set wait_until=$4 where ${filter} and (not finished or exists
- (select 1 from turn_reports r where r.session_id=$1 and r.owner_id=delegations.input_id and not r.sent))`,
+ (select 1 from turn_reports r where r.session_id=$1 and r.recipient=$2 and (r.owner_id=delegations.input_id or r.turn_id=delegations.turn_id) and not r.sent))`,
       [...key, new Date(deps.clock.now().getTime() + REPORT_WAIT_MS).toISOString()],
     );
     return ok({ result: {} });

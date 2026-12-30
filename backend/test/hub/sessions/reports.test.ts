@@ -356,3 +356,32 @@ test("a wake without a letter inherits all senders until a user turn intervenes"
   await store.putTurn("B", 1, wake("wake3"));
   expect(await getJobByKey(deps.db, "turn_report", JSON.stringify(["B", "wake/1/wake3"]))).toBeUndefined();
 });
+
+test("a wait on the second letter holds the merged report even when the first job runs first", async () => {
+  for (const input of ["first", "second"]) {
+    await delegate("A", "B", input, true, input === "second");
+    await turn("B", input, "merged");
+  }
+  expect(await processInput("B", "first")).toBe("again");
+  expect(sent).toHaveLength(0);
+  await reportWait(deps, actor("A"), { session: "B", input_id: "second", received: "second" });
+  at += REPORT_WAIT_MS + 1;
+  for (const input of ["first", "second"]) expect(await processInput("B", input)).toBe("done");
+  expect(sent).toHaveLength(0);
+});
+
+test("delayed questions stay ahead of the final result regardless of delivery id order", async () => {
+  await delegate("A", "B", "letter");
+  await turn("B", "letter", "t", "running");
+  await summary("A", "working");
+  await summary("B", "waiting");
+  let number = 3;
+  const reordered = { ...deps, newId: () => "report-id-" + --number };
+  const job = await getJobByKey(deps.db, "turn_report", JSON.stringify(["B", "letter"]));
+  if (!job) throw new Error("missing job");
+  expect((await reportJobHandlers(reordered).turn_report(job)).kind).toBe("again");
+  await finish("B", "t");
+  await summary("A", "idle");
+  expect((await reportJobHandlers(reordered).turn_report(job)).kind).toBe("done");
+  expect(sent.map((p) => JSON.stringify(p).includes("waiting"))).toEqual([true, false]);
+});

@@ -35,6 +35,7 @@ create index delegations_turn on delegations (session_id, turn_id);
 create index delegations_sender on delegations (sender, sender_turn) where not finished;
 
 create table turn_reports (
+  seq_id bigserial not null,
   session_id text not null,
   turn_id text not null,
   recipient text not null,
@@ -46,4 +47,4 @@ create table turn_reports (
   sent boolean not null default false,
   primary key (session_id, turn_id, recipient, phase)
 );
-create index turn_reports_pending on turn_reports (session_id,owner_id) where not sent;
+create index turn_reports_pending on turn_reports (session_id,owner_id,seq_id) where not sent;

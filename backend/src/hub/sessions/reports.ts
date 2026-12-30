@@ -148,8 +148,13 @@ async function sendMail(deps: SessionDeps, mail: Mail) {
     const stateNow = first(
       (
         await db.query(
-          `select r.sent, d.wait_until>$2 as held from turn_reports r join delegations d
-     on d.session_id=r.session_id and d.input_id=r.owner_id where r.input_id=$1`,
+          `select r.sent, exists(
+           select 1 from delegations d where d.session_id=r.session_id and d.wait_until>$2
+           and exists(select 1 from jsonb_array_elements(d.route) path where path->>0=r.recipient)
+           and (d.input_id=r.owner_id or d.turn_id=r.turn_id or (d.turn_id is null and exists(
+             select 1 from abp_items i where i.session=d.session_id and i.turn=r.turn_id
+             and abp_projection(i.item)#>>'{body,input_id}'=d.input_id)))
+         ) as held from turn_reports r where r.input_id=$1`,
           [id, deps.clock.now().toISOString()],
         )
       ).rows,
@@ -201,7 +206,7 @@ async function processReport(deps: SessionDeps, session: string, input: string):
       await db.query("update delegations set finished=$3,turn_id=$4 where session_id=$1 and input_id=$2", [...key, finished, result === "cancelled" ? null : result.turn]);
     }
   }
-  const pending = await db.query(`select input_id,target,body from turn_reports where session_id=$1 and owner_id=$2 and not sent order by input_id`, key);
+  const pending = await db.query(`select input_id,target,body from turn_reports where session_id=$1 and owner_id=$2 and not sent order by seq_id`, key);
   const blocked = new Set<string>();
   for (const mail of pending.rows) {
     const target = text(mail, "target");
