@@ -4,11 +4,16 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { JsonValue } from "@agent-bridge/protocol";
 import { PathPolicy } from "../../src/node/fs/policy.js";
+import { RequestLedger } from "../../src/node/requests/ledger.js";
 import { inHome } from "../../src/node/topics/files.js";
 import { TopicHomes } from "../../src/node/topics/home.js";
+import { WorktreeOps } from "../../src/node/worktrees/ops.js";
+import { RepoRegistry } from "../../src/node/worktrees/repos.js";
+import { WorktreeScanner } from "../../src/node/worktrees/scanner.js";
 import { createBunCommandRunner } from "../../src/platform/process.js";
 import { FS_CHUNK_BYTES } from "../../src/shared/constants.js";
 import { HomeChunk, HomeReply } from "../../src/shared/topic-home.js";
+import { FakeClock } from "./helpers.js";
 
 let root: string;
 const dir = (device: string) => join(root, device, ".cove", "topics", "t");
@@ -16,7 +21,15 @@ async function node(device: string, git = false) {
   const home = join(root, device);
   await mkdir(home, { recursive: true });
   const runner = git ? createBunCommandRunner() : { exec: async () => ({ stdout: "", stderr: "", exitCode: 127, notFound: true }) };
-  const homes = new TopicHomes(home, runner, { addRepo: async () => ({ ok: true, result: { workspace: { id: "w" } } }), removeRepo: async () => ({ ok: true, result: {} }) });
+  const clock = new FakeClock();
+  const nodeDir = join(home, ".cove", "node");
+  await mkdir(nodeDir, { recursive: true });
+  const repos = new RepoRegistry({ path: join(nodeDir, "repos.json"), clock, generateId: () => "w" });
+  const liveSessionsForPath = () => 0;
+  const scanner = new WorktreeScanner({ deviceId: device, repos, runner, worktreesDir: join(home, "worktrees"), topicsDir: join(home, ".cove", "topics"), liveSessionsForPath });
+  const ledger = new RequestLedger({ path: join(nodeDir, "requests.json"), clock });
+  const pathPolicy = new PathPolicy({ homeDir: home, nodeDir, platform: "linux" });
+  const homes = new TopicHomes(home, runner, new WorktreeOps({ repos, scanner, ledger, runner, liveSessionsForPath, pathPolicy }));
   return (step: JsonValue) => homes.call({ topic: "t", transfer: "transfer", step });
 }
 beforeEach(async () => {

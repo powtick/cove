@@ -42,11 +42,11 @@ interface Incoming {
 export class TopicHomes {
   readonly #home: string;
   readonly #runner: CommandRunner;
-  readonly #projects: Pick<WorktreeOps, "addRepo" | "removeRepo">;
+  readonly #projects: Pick<WorktreeOps, "registerDirectory" | "removeRepo">;
   readonly #out = new Map<string, ReturnType<typeof streamTree>>();
   readonly #in = new Map<string, Incoming>();
 
-  constructor(home: string, runner: CommandRunner, projects: Pick<WorktreeOps, "addRepo" | "removeRepo">) {
+  constructor(home: string, runner: CommandRunner, projects: Pick<WorktreeOps, "registerDirectory" | "removeRepo">) {
     this.#home = home;
     this.#runner = runner;
     this.#projects = projects;
@@ -133,7 +133,7 @@ export class TopicHomes {
   }
 
   async #register(path: string) {
-    const added = await this.#projects.addRepo({ path });
+    const added = await this.#projects.registerDirectory(path);
     const workspace = added.ok && isJsonObject(added.result) ? added.result.workspace : undefined;
     if (!isJsonObject(workspace) || typeof workspace.id !== "string") throw new Error("register_failed");
     return { path, workspace: workspace.id };
