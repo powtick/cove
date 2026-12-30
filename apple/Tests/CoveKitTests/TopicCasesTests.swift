@@ -47,11 +47,53 @@ struct TopicCasesTests {
     private func load<Input: Decodable, Expected: Decodable>(
         _ name: String, _: Input.Type, _: Expected.Type
     ) throws -> [Fixture<Input, Expected>.Case] {
+        try decode(name, as: Fixture<Input, Expected>.self).cases
+    }
+
+    private func decode<T: Decodable>(_ name: String, as type: T.Type) throws -> T {
         let root = (0..<4).reduce(URL(fileURLWithPath: #filePath)) { url, _ in url.deletingLastPathComponent() }
         let data = try Data(contentsOf: root.appendingPathComponent("design/usecases/\(name)"))
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
-        return try decoder.decode(Fixture<Input, Expected>.self, from: data).cases
+        return try decoder.decode(type, from: data)
+    }
+
+    private struct SessionList: Decodable {
+        struct Home: Decodable {
+            struct Case: Decodable {
+                enum State: String, Decodable, CaseIterable { case active, search, dissolved }
+                let state: State
+                let atHome, inTopics, inFilter: Bool
+            }
+            let session, device, topic, home, name: String
+            let cases: [Case]
+        }
+        let topicHomes: Home
+    }
+
+    @Test func topicHomesFollowTheSharedSessionListCases() throws {
+        let home = try decode("session-list.json", as: SessionList.self).topicHomes
+        #expect(Set(home.cases.map(\.state)) == Set(SessionList.Home.Case.State.allCases))
+        let topic = TopicEntry(id: .init(domainID: "home", topicID: home.topic), name: home.name, main: home.session)
+        for test in home.cases {
+            let dissolved = test.state == .dissolved
+            let source = NavigationSource(
+                id: "home", name: "Home",
+                devices: [.init(id: home.device, name: home.device, hardware: .desktop, online: true)],
+                projects: [], topics: dissolved ? [] : [topic])
+            let session = SessionListEntry(
+                scopedID: topic.main, deviceID: home.device, deviceName: home.device, workspaceID: home.home,
+                isTopicHome: true, repoName: home.name, branch: "", title: home.session, agent: "claude",
+                topic: dissolved ? nil : home.topic, dotState: .none, openedAt: "", lastActivityAt: "")
+            let nav = SessionNavigation.build(
+                sources: [source], tree: SessionTreeBuilder.build(sessions: [session]), layout: .init(),
+                query: test.state == .search ? home.session : "")
+            let repos = nav.devices.flatMap(\.repos)
+            #expect(repos.flatMap(\.sessions).contains(session) == test.atHome)
+            #expect(nav.topics.contains { $0.place.entry == session } == test.inTopics)
+            #expect(nav.choices.contains { $0.id == session.repositoryID } == test.inFilter)
+            #expect(repos.map(\.group.repoName) == (test.atHome ? [home.name] : []))
+        }
     }
 
     // MARK: session-rows.json
