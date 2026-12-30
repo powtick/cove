@@ -32,7 +32,16 @@ case " $* " in
   *" compose version "*|*" compose -f compose.yaml up "*) ;;
   *" config --format json "*)
     image=$(awk '/image: ghcr/ {print $2}' compose.yaml)
-    printf '{"services":{"hub":{"image":"%s"}}}\\n' "$image" ;;
+    if grep -q '^volumes:' compose.yaml; then
+      printf '{"services":{"hub":{"image":"%s"}},"volumes":{"data":{"name":"demo_data"},"postgres":{"name":"demo_postgres"}}}\\n' "$image"
+    else
+      printf '{"services":{"hub":{"image":"%s"}}}\\n' "$image"
+    fi ;;
+  *" volume inspect "*) [ "$3" != "$MISSING_VOLUME" ] ;;
+  *" run --rm --no-deps -T --entrypoint sh hub -ec "*)
+    mkdir -p mock-volume
+    script=$(printf '%s' "\${12}" | sed 's|/data/|mock-volume/|g')
+    sh -ec "$script" ;;
   *" image inspect "*) [ -z "$MISSING_IMAGE" ] ;;
   *" pull "*) [ -z "$PULL_FAIL" ] ;;
   *" build "*)
@@ -121,7 +130,7 @@ ${body}
     expect(output).not.toContain("keep-private");
     return { code: proc.exitCode, calls, output };
   };
-  return { assets, run, stub, file: (path: string) => readFileSync(join(destination, path), "utf8"), [Symbol.dispose]: () => rmSync(dir, { recursive: true, force: true }) };
+  return { assets, destination, run, stub, file: (path: string) => readFileSync(join(destination, path), "utf8"), [Symbol.dispose]: () => rmSync(dir, { recursive: true, force: true }) };
 }
 
 test("anonymous Docker setup pulls the owner's release image without downloading another binary or saving a token", () => {
@@ -131,7 +140,12 @@ test("anonymous Docker setup pulls the owner's release image without downloading
   expect(first.code, first.output).toBe(0);
   expect(first.calls).toContain("docker pull --platform linux/arm64 " + image);
   expect(first.calls).not.toMatch(/docker build|release-token|download\.example\/cove-/);
-  expect(f.file("compose.yaml")).toContain("image: " + image);
+  const compose = f.file("compose.yaml");
+  expect(compose).toContain("image: " + image);
+  expect(compose).toContain("- data:/data");
+  expect(compose).toContain("- postgres:/var/lib/postgresql");
+  expect(compose).toContain("\nvolumes:\n  data: {}\n  postgres: {}");
+  expect(() => f.file("data/config.json")).toThrow();
   expect(f.file("setup.txt")).toBe("keep-private\n");
   const repeat = f.run();
   expect(repeat.code, repeat.output).toBe(0);
@@ -143,13 +157,42 @@ test("anonymous Docker setup pulls the owner's release image without downloading
   expect(rebuilt.calls).not.toContain("hub setup");
 });
 
+test("an existing hub never starts with a replacement volume or regenerated password", () => {
+  using f = fixture();
+  expect(f.run().code).toBe(0);
+  for (const volume of ["demo_data", "demo_postgres"]) {
+    const blocked = f.run({ MISSING_VOLUME: volume });
+    expect(blocked.code).not.toBe(0);
+    expect(blocked.calls).not.toContain("compose.yaml up");
+  }
+  rmSync(join(f.destination, ".env"));
+  expect(f.run().output).toContain("Restore the original .env");
+  expect(() => f.file(".env")).toThrow();
+});
+
+test("re-running a bind installation keeps its mounts and refuses to guess a missing Compose file", () => {
+  using f = fixture();
+  expect(f.run().code).toBe(0);
+  const file = join(f.destination, "compose.yaml");
+  const legacy = f.file("compose.yaml").split("\nvolumes:")[0]!.replace("- data:", "- ./data:").replace("- postgres:", "- ./postgres:");
+  writeFileSync(file, legacy);
+  const repeat = f.run();
+  expect(repeat.code, repeat.output).toBe(0);
+  expect(f.file("compose.yaml")).toBe(legacy);
+  expect(repeat.calls).not.toMatch(/volume inspect|--entrypoint|hub setup/);
+  rmSync(file);
+  expect(f.run().output).toContain("Restore the original compose.yaml");
+});
+
 test("a refused setup leaves nothing behind, so the next run sets the domain up", () => {
   using f = fixture();
   const refused = f.run({ SETUP_REFUSED: "The domain name is too long." });
   expect(refused.code).toBe(1);
   expect(refused.output).toContain("The domain name is too long.");
   expect(() => f.file("setup.txt")).toThrow();
+  writeFileSync(join(f.destination, "mock-volume/config.json"), "custom");
   const again = f.run();
+  expect(f.file("mock-volume/config.json")).toBe("custom");
   expect(again.code, again.output).toBe(0);
   expect(f.file("setup.txt")).toBe("keep-private\n");
 });
@@ -162,8 +205,8 @@ test("a private fork can use stdin and fall back to the signed x64 release, with
   expect(result.calls).toContain("docker pull --platform linux/amd64 " + image);
   expect(result.calls).toContain("docker build --platform linux/amd64 --tag " + image);
   expect(result.calls).toContain("saved");
-  expect(JSON.parse(f.file("data/config.json")).release.repository).toBe("My-Org/Backend");
-  expect(f.file("data/config.json")).not.toContain(secret);
+  expect(JSON.parse(f.file("mock-volume/config.json")).release.repository).toBe("My-Org/Backend");
+  expect(f.file("mock-volume/config.json")).not.toContain(secret);
 });
 
 test("direct installs use the optional environment token and never launch Docker", () => {

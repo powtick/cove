@@ -18,10 +18,16 @@ bash install-hub.sh --domain studio
 bash install-hub.sh --direct --domain studio
 ```
 
-- The Docker default directory is `~/.cove/hub-docker`. The script pulls `ghcr.io/<owner>/cove-hub:<version>` according to the release source's repository owner and the manifest version. When the pull fails, it downloads the same-version Linux binary, its signature, `THIRD_PARTY_NOTICES.md` and the [image definition](docker/Dockerfile.hub) into `runtime/`, verifies them and builds the image on the target computer. Both the release and development images include `/app/THIRD_PARTY_NOTICES.md`. It keeps `compose.yaml`, `.env`, `data/`, `postgres/` and `runtime/` for on-site builds. Enter the directory and run `docker compose exec hub cove hub status`.
+- The Docker default directory is `~/.cove/hub-docker`. The script pulls `ghcr.io/<owner>/cove-hub:<version>` according to the release source's repository owner and the manifest version. When the pull fails, it downloads the same-version Linux binary, its signature, `THIRD_PARTY_NOTICES.md` and the [image definition](docker/Dockerfile.hub) into `runtime/`, verifies them and builds the image on the target computer. Both the release and development images include `/app/THIRD_PARTY_NOTICES.md`. The directory holds `compose.yaml`, `.env`, `setup.txt` and, for on-site builds, `runtime/`. New installations use project-scoped named volumes `data` at `/data` and `postgres` at `/var/lib/postgresql`. Enter the directory and run `docker compose exec hub cove hub status`.
 - The direct-install default directory is `~/.cove/hub`. On a Mac logged in to the desktop it registers the `com.cove.hub.<directory digest>` LaunchAgent; on Linux it registers the `cove-hub-<directory digest>.service` user service and enables linger. It verifies the third-party notices against the release manifest and keeps them as `runtime/THIRD_PARTY_NOTICES.md`. Check with `~/.cove/hub/runtime/cove hub status`, adding `--data path` for a non-default directory.
 - Immediately save the recovery key in `setup.txt`, install the node on the host with the command in the file, enter the join code, then get the pairing link with the `cove hub pair` command the script suggests. A Docker host's node must connect before there is an address usable from a phone. The join code is valid for 10 minutes; when it expires, run `cove hub setup` again on the hub for a new one. Never share the whole file.
 - Re-running in the same directory keeps the configuration, the launched version and the domain. When the launched image is missing, it repulls or rebuilds at the original version. Later versions are checked automatically by the hub, and "Update all" is chosen on the devices page.
+
+### Docker storage
+
+Keep the Compose project name and private `.env` file. Check actual volume names with `docker inspect --format '{{json .Mounts}}' $(docker compose ps -q)`. Recreating containers reuses their volumes. Avoid `docker compose down -v`, which deletes the project's volumes. Back up both the hub state and the database separately from the deployment files.
+
+Re-running the installer leaves an existing Compose file and its mounts intact. To move an older directory-based installation, follow [Moving the hub](../docs/architecture/deployment.md#deploying-and-moving-the-hub). Changing a mount alone can start an empty database or create a new identity. Restore the original Compose file and password if either is missing.
 
 ### Optional private release source
 

@@ -178,12 +178,13 @@ ensure_image() {
 }
 
 start_docker() {
-  local owner image
-  if [[ ! -e compose.yaml ]]; then load_release latest; fi
-  mkdir -p data
-  write_config data/config.json
+  local owner image volume
+  if [[ ! -e compose.yaml ]]; then
+    [[ ! -e setup.txt && ! -e data && ! -e postgres ]] || fail 'Restore the original compose.yaml before starting an existing hub'
+    load_release latest
+  fi
   if [[ ! -e .env ]]; then
-    [[ ! -d postgres/18 ]] || fail 'Restore the original .env for the existing database'
+    [[ ! -e compose.yaml ]] || fail 'Restore the original .env for the existing database'
     printf 'POSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 32)" >"$work/env"
     mv "$work/env" .env
   fi
@@ -202,7 +203,7 @@ services:
       POSTGRES_USER: cove
       POSTGRES_PASSWORD: \${POSTGRES_PASSWORD:?}
     volumes:
-      - ./postgres:/var/lib/postgresql
+      - postgres:/var/lib/postgresql
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "cove"]
       interval: 2s
@@ -221,14 +222,37 @@ services:
     ports:
       - "$bind:$port:$port"
     volumes:
-      - ./data:/data
+      - data:/data
+volumes:
+  data: {}
+  postgres: {}
 COMPOSE
     mv "$work/compose" compose.yaml
   else
     # Rebuild the original launcher even if a newer release has since appeared.
-    image=$(docker compose -f compose.yaml config --format json | jq -r '.services.hub.image // empty')
+    docker compose -f compose.yaml config --format json >"$work/model"
+    image=$(jq -r '.services.hub.image // empty' "$work/model")
+    if [[ -e setup.txt ]]; then
+      # Compose would silently create empty replacements. Legacy bind mounts have no volume names.
+      jq -r '.volumes[]?.name // empty' "$work/model" >"$work/volumes"
+      while IFS= read -r volume; do
+        docker volume inspect "$volume" >/dev/null || fail "Restore missing volume $volume before starting the hub"
+      done <"$work/volumes"
+    fi
   fi
   if [[ -n $image ]]; then ensure_image "$image"; fi
+  if [[ ! -e setup.txt ]]; then
+    # Seed through the service mount, including retries after an interrupted first install.
+    write_config "$work/seed.json"
+    docker compose -f compose.yaml run --rm --no-deps -T --entrypoint sh hub -ec '
+      umask 077
+      if [ ! -e /data/config.json ]; then
+        tmp=$(mktemp /data/.config-XXXXXXXX)
+        cat >"$tmp"
+        mv "$tmp" /data/config.json
+      fi' <"$work/seed.json" >"$work/seed.log" 2>&1 ||
+      { cat "$work/seed.log" >&2; fail 'Could not initialize the hub data volume'; }
+  fi
   docker compose -f compose.yaml up -d >"$work/build.log" 2>&1 || { cat "$work/build.log" >&2; fail 'Compose failed'; }
 }
 
