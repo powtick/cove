@@ -10,7 +10,7 @@ import { HomeRequest } from "../../shared/topic-home.js";
 import type { OpCallOutcome } from "../hub-link/control.js";
 import type { WorktreeOps } from "../worktrees/ops.js";
 import { initialFiles } from "./template.js";
-import { fingerprint, plainDirectory, receivePart, streamTree } from "./tree.js";
+import { fingerprint, plainDirectory, receivePart, streamTree, treeBytes } from "./tree.js";
 
 async function exists(path: string) {
   return lstat(path).then(
@@ -80,14 +80,16 @@ export class TopicHomes {
         return { discarded: true };
       }
       case "send": {
-        const stream = this.#out.get(key) ?? streamTree(path, false, await windowsModes(path));
+        const current = this.#out.get(key);
+        const size = current ? {} : { total_bytes: await treeBytes(path) };
+        const stream = current ?? streamTree(path, false, await windowsModes(path));
         this.#out.set(key, stream);
         const item = await stream.next();
-        if (!item.done) return { part: item.value };
+        if (!item.done) return { ...size, part: item.value };
         this.#out.delete(key);
         // A writer may have touched an earlier file after its last chunk.
         if (item.value !== (await fingerprint(path, false, await windowsModes(path)))) throw new Error("source_changed");
-        return { digest: item.value };
+        return { ...size, digest: item.value };
       }
       case "receive": {
         const staging = await this.#staging(path, key);

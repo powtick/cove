@@ -76,20 +76,25 @@ test("copy preserves the old tree, git, dirty files, executable bits, links and 
   await chmod(join(dir("a"), "outputs", "large"), 0o755);
   await symlink("/outside", join(dir("a"), "link"));
   await symlink("plans", join(dir("a"), "dir-link"), "dir");
-  let parts = 0;
+  let parts = 0,
+    total: number | undefined,
+    bytes = 0;
   for (;;) {
     const got = await a({ action: "send" });
     if (!got.ok) throw new Error(JSON.stringify(got.error));
     const chunk = HomeChunk.parse(got.result);
+    total ??= chunk.total_bytes;
     if ("digest" in chunk) {
       expect(await b({ action: "install", digest: chunk.digest })).toMatchObject({ ok: true });
       break;
     }
+    if (chunk.part.kind === "file") bytes += Buffer.byteLength(chunk.part.bytes, "base64");
     if (chunk.part.path === "dir-link") expect(chunk.part).toMatchObject({ directory: true, target: "plans" });
     if (chunk.part.path === "outputs/large") parts++;
     expect(await b({ action: "receive", part: chunk.part })).toMatchObject({ ok: true });
   }
   expect(parts).toBe(2);
+  expect(total).toBe(bytes);
   expect(await readFile(join(dir("a"), ".git", "HEAD"), "utf8")).toBe(await readFile(join(dir("b"), ".git", "HEAD"), "utf8"));
   expect((await lstat(join(dir("b"), "outputs", "large"))).mode & 0o777).toBe(0o755);
   expect(await readlink(join(dir("b"), "link"))).toBe("/outside");

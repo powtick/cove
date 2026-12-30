@@ -101,13 +101,17 @@ async function copyHome(deps: SessionDeps, topic: SessionTopic, device: string, 
   if (!source || !deps.nodes.homes?.(source)) throw new Refused("host_unreachable", { device: source ?? device });
   if (!deps.nodes.homes?.(device)) throw new Refused(deps.nodes.homes?.(device) === false ? "capability_missing" : "host_unreachable", { device });
   const call = control(deps, topic.id);
-  const progress = (bytes: number) => deps.launchProgress?.({ request_id: requestId, stage: "creating_session", copy: { bytes } });
-  progress(0);
+  let totalBytes: number | undefined;
+  const progress = (bytes: number) => deps.launchProgress?.({ request_id: requestId, stage: "creating_session", copy: { bytes, total_bytes: totalBytes } });
   await stopTurn(deps, topic.main_session);
   try {
     let bytes = 0;
     for (;;) {
       const chunk = await call(source, { action: "send" }, HomeChunk);
+      if (chunk.total_bytes !== undefined) {
+        totalBytes = chunk.total_bytes;
+        progress(0);
+      }
       if ("digest" in chunk) {
         const result = await call(device, { action: "install", digest: chunk.digest }, HomeReply);
         return { device, workspace: result.workspace, path: result.path };

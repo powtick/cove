@@ -51,7 +51,10 @@ beforeEach(async () => {
     newId: () => "test-" + ++seq,
     launches: new InFlightLaunches(clock),
     launchProgress: (p) => {
-      if (p.stage === "creating_session" && p.copy) progress.push(p.copy.bytes);
+      if (p.stage === "creating_session" && p.copy) {
+        expect(p.copy.total_bytes).toBe(1);
+        progress.push(p.copy.bytes);
+      }
     },
     nodes: {
       homes: () => true,
@@ -61,7 +64,10 @@ beforeEach(async () => {
         actions.push(step.action);
         if (step.action === "send") {
           expect(device).toBe(source);
-          return { kind: "ok", result: actions.includes("receive") ? { digest: "checked" } : { part: { kind: "file", mode: 420, bytes: "YQ==", last: true, offset: 0, path: "file" } } };
+          return {
+            kind: "ok",
+            result: actions.includes("receive") ? { digest: "checked" } : { total_bytes: 1, part: { kind: "file", mode: 420, bytes: "YQ==", last: true, offset: 0, path: "file" } },
+          };
         }
         if (step.action === "receive" && drop) return { kind: "lost" };
         if (step.action === "install") {

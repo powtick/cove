@@ -459,7 +459,7 @@ When the `automations` module is off, all task operations return `module_disable
 |---|---|---|---|---|
 | `_cove/code/used` | `{ kind: "client" \| "node", request_id }` (`CodeUsed`) | The pairing or join transaction commits successfully | All connections in this domain that completed the handshake for the client that requested the code | M7 |
 | `_cove/fs/changed` | `{ watch, paths: string[] }` (paths only, no content) | The watched directory or file changed (merged by the node within 500 ms); an agent turn ending also pushes once to refresh git status | Subscribed connections | M6 |
-| `_cove/session/launch_progress` | `{ request_id, stage, worktree_name?, agent?, copy?: { bytes, total_bytes? } }` (`SessionLaunchProgress`) | See [Create, message, queue and interrupt](sessions.md#create-message-queue-and-interrupt) | The connection that initiated this create or resume | M1 |
+| `_cove/session/launch_progress` | `{ request_id, stage, worktree_name?, agent?, copy?: { bytes, total_bytes? } }` (`SessionLaunchProgress`, total regular file bytes measured at source before transfer) | See [Create, message, queue and interrupt](sessions.md#create-message-queue-and-interrupt) | The connection that initiated this create or resume | M1 |
 | `_cove/agent/login_hinted` | `{ session, kind: "url" \| "device_code", url?, code? }` | A login link or device code is recognized in temporary terminal output | The connection that initiated this login | M6 |
 | `_cove/connection/closing` | `{ reason }` | See §4.3 | That connection | M1 |
 
