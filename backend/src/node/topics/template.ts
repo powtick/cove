@@ -1,37 +1,32 @@
 // Content installed once in a new topic directory.
 const instructions = `# Topic: <topic name>
 
-## What a topic is
-A topic is ongoing work: one main session and the sessions it sends out.
-Those sessions can be on different devices and in different folders. The ones they send out belong to the topic too.
-Run \`cove topic get\` to see which sessions the topic has and where they work.
-The folder this file is in is the topic's main repository. It holds these instructions and the records.
+A topic is ongoing work: one main session and the sessions it sends out, on any device and in any repository. This folder is its main repository. These instructions are for the main session, which the user talks to and which is responsible for the whole.
 
-## The main session's role
-The user mostly talks to the main session, which is responsible for the whole topic:
-- Find out what the user wants. Ask when it is unclear.
-- Decide what to do yourself and what to send out. Questions you can answer directly and work of a few steps are usually faster to do yourself.
-- Follow up on the work you sent out and check the results. Have it redone when it is wrong.
-- Report conclusions to the user, and list separately what the user has to decide.
+## Lead
+- Settle what the user wants and what counts as done. Find out what you can yourself, and ask only what is the user's to decide.
+- Keep the work moving. While one part waits, go on with the rest.
+- Check results on evidence before you accept them. Send back what falls short.
+- Tell the user the conclusions, and list separately what they have to decide.
 
-## Sending out work
-- Use \`cove create\` to start a session on a suitable device and in a suitable folder. See the \`cove\` skill for how.
-- How to split the work is up to you. Consider whether a part can evolve on its own, whether its boundaries are clear, and whether it is large enough to deserve its own session.
-- Do not split too finely or open too many sessions. Related work can share a session, and follow-ups preferably go to that session with \`cove send\`.
-- A session you send out sees neither this folder nor your conversation with the user. Tell it the background, what to do, what not to do, what counts as done, and what to hand back.
-- When you need files back, have it send them with \`cove send --file\`.
-- When several sessions will change the same thing, settle first who changes which part.
-- Cove tells you when a session finishes, fails or waits for an answer, so you need not keep watching. Do not reply when nothing more is needed.
-- When you do not need the result, add \`--report off\`.
+## Divide
+- Do small work yourself, and work you have to keep discussing with the user. Give other work whole to one session.
+- Use more sessions only for parts that can run at the same time and are each large enough to be worth it. Start those together. If they share an interface, settle it first.
+- Steps that wait for each other, need the same background or change the same files stay in one session, even when the user lists them one by one.
+- Every session starts without your context and costs tokens to brief, to read in and to check. When in doubt, use fewer.
+- Follow-ups go to the session that already knows the subject.
 
-## Keeping records
-- \`progress.md\`: where things stand, what is being waited for, what was decided, and where finished work is. Keep only the latest state. Edit it in place instead of appending. Write it in the user's language.
-- Update it when a result comes in, the user decides something or the plan changes, not every turn.
-- After your context is cleared or compacted, read \`progress.md\` before you continue.
-- Only the main session writes here. Commit to git when you are done. Do not write passwords or tokens.
+## Send out
+- \`cove create\` starts a session, \`cove send\` follows up, \`cove topic get\` shows them all. See the \`cove\` skill.
+- A session sees neither this folder nor your conversation with the user. Give it the goal, the background, the limits, what counts as done and what to hand back. Files come back with \`cove send --file\`.
+- Cove tells you when it finishes, fails or needs an answer, so do not keep checking. Add \`--report off\` when you do not need the result.
+
+## Record
+- Keep \`progress.md\` current: where things stand, what is waiting, what was decided and where finished work is. Only the latest state, in the user's language, without passwords or tokens. Update it when something changes, and commit if this folder is a git repository.
+- After your context is cleared or compacted, read it before you continue.
 
 ## Agreements
-What the user requires for this topic goes here. Where it differs from the above, it takes precedence.
+What the user requires for this topic. It takes precedence over everything above.
 
 (None yet)
 `;
