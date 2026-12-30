@@ -113,8 +113,7 @@ function setDisk(machine: string, disk: Disk) {
 }
 
 /** ⌥⌘B and the title bar's “Files”: the panel opens, or closes (asking first about unsaved changes). */
-export function togglePanel(session: string) {
-  const id = panelKey(useStore.getState(), session);
+export function togglePanel(id: string) {
   if (panelOf(id)?.open) leave(id, () => closePanel(id));
   else openPanel(id);
 }

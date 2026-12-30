@@ -1,7 +1,7 @@
 import { ArchiveRestore, CalendarClock, ChevronDown, ChevronLeft, Copy, Ellipsis, Folder, MessageSquare, PencilLine, SquarePen, SquareTerminal, X } from "lucide-react";
 import { type ReactNode, useRef } from "react";
 import { useFilePanel } from "../files/home";
-import { togglePanel } from "../files/store";
+import { togglePanel, useFiles } from "../files/store";
 import { useT } from "../i18n";
 import { AgentMark } from "../marks/AgentMark";
 import { LightsSpacer } from "../nav/lights";
@@ -178,7 +178,7 @@ function SessionTitle({ found }: { found: Found }) {
 function FilesButton({ session }: { session: Session }) {
   const { id, machine } = session;
   const t = useT();
-  const open = !!useFilePanel(id, true);
+  const open = useFiles((s) => !!s.panels[id]?.open);
   const online = useStore((s) => connectionOf(s.snap, machine) === "online");
   return <IconButton icon={Folder} label={t("files.title")} disabled={!open && !online} pressed={open} onClick={() => togglePanel(id)} />;
 }

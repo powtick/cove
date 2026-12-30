@@ -138,6 +138,21 @@ async def editing(browser, base):
         panel_text = await pg.locator("[data-file-panel]").text_content()
         assert all(title in panel_text for title in ["进行中", "等用户定", "已完成"]), panel_text
         await shot(pg, "files")
+        await pg.set_viewport_size({"width": 1560, "height": 900})
+        await still(pg)
+        files = pg.get_by_role("button", name="文件", exact=True)
+        assert await files.get_attribute("aria-pressed") == "false"
+        await files.click()
+        await still(pg)
+        assert await files.get_attribute("aria-pressed") == "true"
+        assert (await requests(pg, "fs/list"))[-1]["session"] == create["session"]
+        await topic_menu(pg, topic["id"], "仓库")
+        await pg.get_by_role("button", name="主仓库").click()
+        await still(pg)
+        await pg.keyboard.press("Meta+Alt+KeyB")
+        await still(pg)
+        assert (await requests(pg, "fs/list"))[-1]["session"] == create["session"]
+        assert await files.get_attribute("aria-pressed") == "true"
         assert not pg.errors, pg.errors
     finally:
         await pg.context.close()
@@ -261,7 +276,18 @@ async def previous(browser, base):
     pg = await opened(browser, base, 1200, 700)
     try:
         # A cached topic can still have its home after reconnecting to a hub without the limit.
+        await topic_menu(pg, "t-export", "仓库")
+        await pg.get_by_role("button", name="主仓库").click()
+        await still(pg)
+        assert await pg.locator("[data-file-panel]").count() == 1
         await change(pg, "for (const d of snap.domains) delete d.topicRepos;")
+        assert not await pg.locator("[data-file-panel]").count()
+        assert await pg.evaluate("""async () => {
+            const { fileTarget, sampleRoot } = await import('/src/files/home.ts');
+            const snap = window.coveDebug.state().snap;
+            const id = snap.topics.find(t => t.id === 't-export').home.files;
+            return !fileTarget(snap, id) && !sampleRoot(snap, {}, id);
+        }""")
         await pg.locator("[data-topic=t-plugins]").click(button="right")
         await still(pg)
         assert "仓库" not in await pg.get_by_role("menuitem").all_inner_texts()
