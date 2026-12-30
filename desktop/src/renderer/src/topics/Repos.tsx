@@ -1,4 +1,4 @@
-import { TopicRepoInputSchema } from "@cove/backend/ops";
+import { TOPIC_REPO_NOTE_MAX_CHARS } from "@cove/backend/ops";
 import { ChevronRight, Folder, FolderPlus, House, Plus, X } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { create } from "zustand";
@@ -16,7 +16,7 @@ import { OpsBanner } from "../detail/OpsBanner";
 import { openFolders } from "../files/store";
 import { useT } from "../i18n";
 import { HardwareMark } from "../marks/HardwareMark";
-import { connectionOf, hardwareOf, type Machine, type Project, projectsOn, type Snapshot, type Topic, type TopicRepo, topicOf } from "../shared";
+import { connectionOf, hardwareOf, type Machine, type Project, projectsOn, type Snapshot, type Topic, type TopicRepo, topicOf, topicReposOn } from "../shared";
 import { recordAction, useStore } from "../store";
 import { DropMenu, MenuGroup, MenuItem } from "../ui/ContextMenu";
 import { Button, ResultDot } from "../ui/Form";
@@ -28,7 +28,6 @@ import { saveSampleRepos } from "./sample";
 
 const useEditor = create<{ id: string | null }>()(() => ({ id: null }));
 export const showRepos = (id: string) => useEditor.setState({ id });
-const NOTE_LIMIT = TopicRepoInputSchema.shape.note.unwrap().maxLength ?? undefined;
 const ROW = "flex h-option min-w-0 w-full shrink-0 items-center gap-1 px-1 text-base outline-none enabled:hover:bg-fill2 focus-visible:inset-ring focus-visible:inset-ring-ring";
 const repoOf = (machine: Machine, project: Project): TopicRepo => ({
   device: machine.id,
@@ -78,7 +77,7 @@ export function Repos({ snap, domain, repos, onChange, editor }: Props) {
   const t = useT();
   const [importing, setImporting] = useState<string>();
   const trigger = useRef<HTMLButtonElement>(null);
-  const devices = snap.machines.filter((m) => (domain ? m.domain === domain : snap.domains.some((d) => d.id === m.domain && d.topicRepos)));
+  const devices = snap.machines.filter((m) => (domain ? m.domain === domain : topicReposOn(snap, m.domain)));
   const device = devices.find((m) => m.id === importing);
   const selected = new Set(repos.map(repoKey));
   const remove = (repo: TopicRepo) => onChange(repos.filter((r) => repoKey(r) !== repoKey(repo)));
@@ -121,7 +120,7 @@ export function Repos({ snap, domain, repos, onChange, editor }: Props) {
                   aria-label={`${repo.name} · ${t("topics.repoNote")}`}
                   // design-lint: allow H13 (topic repository note, states §4)
                   placeholder={t("topics.repoNote")}
-                  maxLength={NOTE_LIMIT}
+                  maxLength={TOPIC_REPO_NOTE_MAX_CHARS}
                   className="w-full min-w-0 rounded-item border-0 bg-transparent p-0 text-small text-text2 outline-none placeholder:text-text3 focus-visible:inset-ring focus-visible:inset-ring-ring"
                   value={repo.note ?? ""}
                   onChange={(e) => onChange(repos.map((r) => (r === repo ? { ...r, note: e.target.value } : r)))}
@@ -200,13 +199,14 @@ export function TopicRepos() {
   const id = useEditor((s) => s.id);
   const snap = useStore((s) => (id ? s.snap : undefined));
   const topic = id && snap && topicOf(snap, id);
+  const open = !!(topic && snap && topicReposOn(snap, topic.domain));
   const close = () => {
     useEditor.setState({ id: null });
     if (id) useOpsState.getState().clearError(id + ":repos");
   };
   return (
-    <Modal open={!!topic} onClose={close} label={t("topics.repos")} className="h-fit max-h-full w-dialog-browse max-w-full">
-      {topic && snap && <Editor key={topic.id} snap={snap} topic={topic} close={close} />}
+    <Modal open={open} onClose={close} label={t("topics.repos")} className="h-fit max-h-full w-dialog-browse max-w-full">
+      {open && <Editor key={topic.id} snap={snap} topic={topic} close={close} />}
     </Modal>
   );
 }

@@ -27,6 +27,9 @@ import { hasChat, leadOf, nodeOf } from "./attention.js";
  * @typedef {{ node: SessionNode, open: boolean, main: boolean, kids: TopicNode[] }} TopicNode
  */
 
+/** @param {Snapshot} snap @param {string | null} domain */
+export const topicReposOn = (snap, domain) => snap.domains.some((d) => d.id === domain && d.topicRepos);
+
 /** @param {Snapshot} snap @param {string} id */
 export const topicOf = (snap, id) => snap.topics?.find((topic) => topic.id === id);
 

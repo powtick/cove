@@ -1,6 +1,6 @@
 // Topics of the browser preview: what a hub does with them, done to the sample's snapshot.
 import { replayRepos } from "../data/topic-ops";
-import { connectionOf, countedTopics, FILES, type Session, type Snapshot, type Topic, type TopicHome, type TopicRepo, takenAlong } from "../shared";
+import { connectionOf, countedTopics, FILES, type Session, type Snapshot, type Topic, type TopicHome, type TopicRepo, takenAlong, topicReposOn } from "../shared";
 import { useStore } from "../store";
 
 const all = (snap: Snapshot): Session[] => [...snap.sessions, ...snap.archived];
@@ -56,7 +56,8 @@ export function replaceSampleMain(id: string, main: string): void {
   if (!topic) return;
   const former = topic.main;
   const device = snap.sessions.find((s) => s.id === main)?.machine ?? "";
-  const next = { ...topic, main, version: topic.version + 1, ...(topic.home && { home: makeHome(snap, id, device) }) };
+  const { home: _home, repos, ...rest } = topic;
+  const next = { ...rest, main, version: topic.version + 1, ...(topicReposOn(snap, topic.domain) && { home: makeHome(snap, id, device), repos: repos ?? [] }) };
   useStore.setState((s) => ({
     snap: edit({ ...s.snap, topics: (s.snap.topics ?? []).map((topic) => (topic.id === id ? next : topic)) }, (session) =>
       session.id === main ? { ...session, topic: id, ...(next.home && homePlace(next)) } : session.id === former || session.replaced_by === former ? { ...session, replaced_by: main } : session,

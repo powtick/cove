@@ -5,7 +5,7 @@ import { NewSessionPage } from "../detail/NewSessionPage";
 import { startAgent, written } from "../detail/new-session";
 import { useT } from "../i18n";
 import { lastLooked } from "../new-from";
-import { deviceTarget, onlyDomain, type Snapshot, type TopicRepo } from "../shared";
+import { deviceTarget, onlyDomain, type Snapshot, type TopicRepo, topicReposOn } from "../shared";
 import type { NewFrom } from "../state";
 import { useStore } from "../store";
 import { nameFrom } from "../tasks/outcome";
@@ -56,7 +56,7 @@ export function NewTopic({ last }: { last: string | null }) {
   const starting: StartingTopic = {
     draft: draftOf(domain),
     name,
-    ...(snap.domains.some((d) => d.id === domain && d.topicRepos) && { repos: limited ? repos : [] }),
+    ...(topicReposOn(snap, domain) && { repos: limited ? repos : [] }),
     last,
     snap,
     onElsewhere: (machine) => {

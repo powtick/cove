@@ -241,12 +241,17 @@ async def picker(browser, base):
 async def previous(browser, base):
     pg = await opened(browser, base, 1200, 700)
     try:
-        await change(pg, """for (const t of snap.topics) { delete t.repos; delete t.home; }
-            for (const d of snap.domains) delete d.topicRepos;""")
+        # A cached topic can still have its home after reconnecting to a hub without the limit.
+        await change(pg, "for (const d of snap.domains) delete d.topicRepos;")
         await pg.locator("[data-topic=t-plugins]").click(button="right")
         await still(pg)
         assert "仓库" not in await pg.get_by_role("menuitem").all_inner_texts()
-        await pg.keyboard.press("Escape")
+        await menu(pg, "换主会话")
+        assert await pg.locator("main [data-target-row] button").count() == 2
+        await pg.locator("main textarea").press("Enter")
+        await still(pg)
+        replaced = await pg.evaluate(f"{ST}.snap.topics.find(t => t.id === 't-plugins')")
+        assert "home" not in replaced and "repos" not in replaced
         await pg.get_by_role("button", name="新话题").click()
         await still(pg)
         assert not await pg.locator("[data-repos]").count()
@@ -254,6 +259,23 @@ async def previous(browser, base):
         await still(pg)
         assert await pg.locator("main [data-target-row] button").count() == 2
         await shot(pg, "legacy")
+        assert not pg.errors, pg.errors
+    finally:
+        await pg.context.close()
+
+
+async def first_topic(browser, base):
+    pg = await open_desktop(browser, base, "data=empty&module=topics")
+    pg.set_default_timeout(5000)
+    try:
+        assert not await pg.evaluate(f"{ST}.snap.topics")
+        await pg.locator("main").get_by_role("button", name="新话题").click()
+        await still(pg)
+        assert await pg.get_by_role("button", name="添加仓库").count() == 1
+        await shot(pg, "first-topic")
+        await pg.get_by_role("button", name="下一步").click()
+        await still(pg)
+        assert await pg.locator("main [data-target-row] button").count() == 1
         assert not pg.errors, pg.errors
     finally:
         await pg.context.close()
@@ -289,6 +311,7 @@ CASES = {
     "D278": ("pending home, no projects and twenty long repository rows in a narrow window", limits),
     "D279": ("the home of an existing session is accessible even after that session closes", closed),
     "D280": ("twenty project choices with long names fit the narrow new-topic page", picker),
-    "D281": ("without homes the menu and form omit repositories and a new main session still has a place picker", previous),
+    "D281": ("without the advertised limit even a cached home leaves the menu and both place pickers unchanged", previous),
     "D282": ("the device, its menu, and an unbroken topic name fit the narrow start page", long_names),
+    "D283": ("a hub advertising repositories offers them on its very first topic", first_topic),
 }

@@ -7,7 +7,7 @@ import { call, PAGE_LIMIT } from "./cove";
 import type { HubDataRuntime } from "./hub";
 import { CoveError } from "./link";
 import { readyLinkFor } from "./session-actions";
-import { scoped, topicView, unscoped } from "./view";
+import { scoped, supportsRepos, topicView, unscoped } from "./view";
 
 /** Every session of a topic, closed ones too, page after page: the session list has only the open ones. */
 export async function listTopicSessions(runtime: HubDataRuntime, key: string, limit = PAGE_LIMIT): Promise<CoveSession[]> {
@@ -72,7 +72,9 @@ export async function saveReposOp(runtime: HubDataRuntime, base: Topic, draft: r
     if (!(error instanceof CoveError) || error.name !== "conflict") throw error;
     const parsed = SessionTopicSchema.safeParse(error.data.current);
     if (!parsed.success || parsed.data.id !== id || parsed.data.version <= base.version) throw error;
-    const current = topicView(hubId, parsed.data);
+    const domain = runtime.store.getState().domains[hubId];
+    if (!domain) throw error;
+    const current = topicView(hubId, parsed.data, supportsRepos(domain));
     if (!current.repos) throw error;
     await save(current.version, replayRepos(base.repos ?? [], draft, current.repos));
   }

@@ -47,6 +47,29 @@ function replacing(topic: Topic) {
   return { ...HERE, device: MBP, topic: { id: unscoped(topic.id)?.id ?? "", replaces: unscoped(topic.main)?.id ?? "" } };
 }
 
+test("an empty hub advertises repository support before its first topic", async () => {
+  const h = await setup([]);
+  expect(h.snap().topics).toEqual([]);
+  expect(h.snap().domains[0]?.topicRepos).toBe(true);
+  const legacy = await setup(["topic-legacy"]);
+  expect(legacy.snap().topics).toEqual([]);
+  expect(legacy.snap().domains[0]?.topicRepos).toBeUndefined();
+});
+
+test("a hello without the limit overrides cached topic homes and lists", async () => {
+  const h = await setup();
+  const key = h.topic().home?.files;
+  const entry = h.runtime.store.getState().domains[HUB_ID];
+  if (!key || !entry?.hello) throw new Error("missing home or hello");
+  const constants = { ...entry.hello.constants };
+  delete constants.topic_repos_max;
+  h.runtime.store.setState({ domains: { [HUB_ID]: { ...entry, hello: { ...entry.hello, constants } } } });
+  expect(h.snap().domains[0]?.topicRepos).toBeUndefined();
+  expect(h.topic().home).toBeUndefined();
+  expect(h.topic().repos).toBeUndefined();
+  expect(locationOf(h.runtime, key)).toBeUndefined();
+});
+
 test("a topic starts in its own workspace, hidden from projects and checkouts, named after the topic even after rename", async () => {
   const h = await setup();
   const { projects, worktrees } = h.snap();

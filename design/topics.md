@@ -45,7 +45,7 @@ Top to bottom, in the module's sidebar ([modules.md §1](modules.md#1-navigation
 
 - **Add Repository** lists imported projects by device. Each press toggles a check and keeps the menu open. A project is identified by device and workspace together. Once a project or an existing session is chosen the list belongs to that domain.
 - **Import Project…** ends each device’s group and opens its folder browser. It is unavailable on an offline device. Importing registers the project immediately and selects it. Canceling the dialog leaves that project registered.
-- A hub without repository lists keeps the ordinary directory picker. Its topic form and menu omit Repositories.
+- The presence of `hello.constants.topic_repos_max` enables repositories for the domain, even before its first topic. Without it, the form and menu omit Repositories and both launch pages keep the directory picker, even if cached topics include repository data.
 
 **With “New Session”** it goes on to the new session page ([components §11](components.md#11-new-session)) in the middle, “New Topic” the current row: the question names the topic, the target bar holds just the device, and the cursor is in the prompt. The main session starts in the main repository, even on a device with no projects. The first message starts the main session and makes the topic, in one step, and the page turns to it. A session that couldn't be started makes no topic; the reason is on the page, which stays as it was filled in.
 

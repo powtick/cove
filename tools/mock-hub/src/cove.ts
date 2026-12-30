@@ -144,13 +144,14 @@ export function handleCoveMethod(state: MockState, listeners: HubListeners, ctx:
       throw new MockError("client_outdated", `client version ${client.version} < ${minVer}`, { min_version: minVer });
     }
     if (ctx.conn) ctx.conn.coveInitialized = true;
+    const { topic_repos_max: _repos, topic_repo_note_max_chars: _notes, ...legacyConstants } = SHARED_CONSTANTS;
     const result = {
       api: negotiated,
       hub: { id: state.domain.hub_id, name: state.domain.name, version: state.domain.hub_version },
       client: { id: ctx.clientId, device: ctx.deviceId },
       modules: [...state.modules],
       server_time: nowIso(state),
-      constants: state.scenarios.has("topic-legacy") ? Object.fromEntries(Object.entries(SHARED_CONSTANTS).filter(([key]) => key !== "topic_repos_max")) : SHARED_CONSTANTS,
+      constants: state.scenarios.has("topic-legacy") ? legacyConstants : SHARED_CONSTANTS,
     };
     return assertValid("cove.hello", CONNECTION_METHODS.hello.result, result) as JsonValue;
   }

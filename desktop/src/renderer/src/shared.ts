@@ -176,6 +176,7 @@ export {
   topicCandidates,
   topicOf,
   topicOfSession,
+  topicReposOn,
   topicState,
 } from "@design/fixtures/topics.js";
 export { aroundSlot, clockTime, duration, errorSentence, fill, type Lang, makeT, relativeTime, runTimer, type Translate, toolTime, workingText } from "@design/strings/format.js";

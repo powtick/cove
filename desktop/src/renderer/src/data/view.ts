@@ -92,14 +92,19 @@ export function sessionOf(hubId: string, session: CoveSession, workspaces: reado
   };
 }
 
-/** A domain's topics, the oldest first: their ids are made in the order of time. */
-function topicsOf(hubId: string, topics: DomainEntry["data"]["topics"]): Topic[] {
-  return Object.values(topics)
-    .sort((a, b) => a.id.localeCompare(b.id))
-    .map((topic) => topicView(hubId, topic));
+/** Topic data can predate the latest hello. Only the advertised limit identifies support. */
+export function supportsRepos(entry: DomainEntry) {
+  return entry.hello?.constants.topic_repos_max !== undefined;
 }
 
-export function topicView(hubId: string, { id, name, main_session, open, closed, version, home, repos }: SessionTopic): Topic {
+/** A domain's topics, the oldest first: their ids are made in the order of time. */
+function topicsOf(hubId: string, topics: DomainEntry["data"]["topics"], withRepos: boolean): Topic[] {
+  return Object.values(topics)
+    .sort((a, b) => a.id.localeCompare(b.id))
+    .map((topic) => topicView(hubId, topic, withRepos));
+}
+
+export function topicView(hubId: string, { id, name, main_session, open, closed, version, home, repos }: SessionTopic, withRepos: boolean): Topic {
   return {
     id: scoped(hubId, id),
     domain: hubId,
@@ -108,8 +113,8 @@ export function topicView(hubId: string, { id, name, main_session, open, closed,
     open,
     closed,
     version,
-    ...(home && { home: { ...home, device: scoped(hubId, home.device), ...(home.files && { files: scoped(hubId, home.files) }) } }),
-    ...(repos && { repos: repos.map((r) => ({ ...r, device: scoped(hubId, r.device) })) }),
+    ...(withRepos && home && { home: { ...home, device: scoped(hubId, home.device), ...(home.files && { files: scoped(hubId, home.files) }) } }),
+    ...(withRepos && repos && { repos: repos.map((r) => ({ ...r, device: scoped(hubId, r.device) })) }),
   };
 }
 
@@ -191,7 +196,7 @@ export function snapshotOf(hub: HubData, now: string, timeZone: string, extraArc
     const imported = workspaces.filter((ws) => !ws.home_topic);
     snap.worktrees.push(...worktreesOf(hubId, imported, entry.data.devices));
     projects.push(...projectsOf(hubId, imported));
-    topics.push(...topicsOf(hubId, entry.data.topics));
+    topics.push(...topicsOf(hubId, entry.data.topics, topicRepos));
     const liveIds = new Set<string>();
     const archivedById = new Map<string, CoveSession>();
     for (const s of Object.values(entry.data.sessions)) {
@@ -339,8 +344,4 @@ export function settingsOf(hub: HubData, sample: SettingsData, appVersion: strin
     devices,
     clients,
   };
-}
-
-function supportsRepos(entry: DomainEntry) {
-  return !!(entry.hello && "topic_repos_max" in entry.hello.constants) || Object.values(entry.data.topics).some((t) => t.repos !== undefined || t.home !== undefined);
 }

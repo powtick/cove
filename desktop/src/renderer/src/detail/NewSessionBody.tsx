@@ -23,6 +23,7 @@ import {
   type Snapshot,
   type Target,
   type Topic,
+  topicReposOn,
 } from "../shared";
 import type { NewFrom } from "../state";
 import { useStore } from "../store";
@@ -58,7 +59,7 @@ import { FirstMessage } from "./YourMessage";
 export function useNewSession(from: NewFrom | null, domain: string | null, draft?: string, starting?: StartingTopic, replacing?: Topic) {
   const all = useStore((s) => s.snap);
   const snap = useMemo(() => (domain ? onlyDomain(all, domain) : all), [all, domain]);
-  const home = starting?.repos !== undefined || !!(replacing?.home || replacing?.repos);
+  const home = !!(starting || replacing) && topicReposOn(snap, domain);
   const draftKey = draft ?? starting?.draft ?? (domain ? newDraftKey(domain) : "new");
   const [last] = useState(() => starting?.last ?? lastLooked(useStore.getState().cursor));
   const [start] = useState(() => startOf(snap, from, last, draftKey));
@@ -87,7 +88,7 @@ export function useNewSession(from: NewFrom | null, domain: string | null, draft
     starting,
     home,
     homeName: replacing?.name ?? starting?.name,
-    source: replacing?.home,
+    source: home ? replacing?.home : undefined,
     target,
     setTarget: (next: Target) => {
       setPicked((p) => ({ ...p, target: true }));

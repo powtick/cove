@@ -8,7 +8,7 @@ import { browseFoldersOp } from "./create-ops";
 import type { HubDataRuntime } from "./hub";
 import { CoveError } from "./link";
 import { getRequestStatus, type IdGenerator, readyLinkFor, unknownRequestId } from "./session-actions";
-import { unscoped } from "./view";
+import { supportsRepos, unscoped } from "./view";
 
 type Mark = NonNullable<Entry["git"]>;
 const known = (s: string | undefined): s is Mark => s === "M" || s === "D" || s === "A" || s === "U";
@@ -19,7 +19,7 @@ export function locationOf(runtime: HubDataRuntime, key: string) {
   const domain = runtime.store.getState().domains[scope.hub];
   if (!domain) return;
   const session = domain.data.sessions[scope.id];
-  const home = !session ? Object.values(domain.data.topics).find((t) => t.home?.ready && t.home.files === scope.id)?.home : undefined;
+  const home = !session && supportsRepos(domain) ? Object.values(domain.data.topics).find((t) => t.home?.ready && t.home.files === scope.id)?.home : undefined;
   const device = home?.device ?? session?.device;
   if (!device || session?.archived_at) return;
   const workspace = session?.summary.workspace?.id;
