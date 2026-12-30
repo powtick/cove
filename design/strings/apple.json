@@ -184,6 +184,7 @@
   "there isn’t enough disk space": "磁盘空间不足",
   "files changed during the copy": "复制时文件发生了变化",
   "the copy doesn’t match the original": "复制后的文件和原文件不一致",
+  "the folder couldn’t be found": "找不到文件夹",
   "the folder couldn’t be registered": "无法登记文件夹",
   "the previous main session is still running": "原来的主会话还在运行",
   "the folder contains a path that can’t be copied safely": "文件夹里有无法安全复制的路径",

@@ -56,18 +56,23 @@ struct NewSessionView: View {
                     UserBubbleView(text: model.draftText, attachments: [], onOpenAttachment: { _ in })
                 }
                 if let copy = model.homeCopy {
-                    WorkingStatusRow(
-                        detail: String(localized: "Copying the main repository"), sinceISO: since.ISO8601Format())
-                    if let total = copy.totalBytes, total > 0 {
-                        ProgressView(value: Double(min(copy.bytes, total)), total: Double(total))
-                            .accessibilityLabel("Copying the main repository")
+                    Text("Copying the main repository")
+                        .font(CoveTheme.Typography.body)
+                        .coveShimmer()
+                    if copy.bytes > 0 {
+                        let total = copy.totalBytes.flatMap { $0 > 0 ? $0 : nil }
+                        if let total {
+                            ProgressView(value: Double(min(copy.bytes, total)), total: Double(total))
+                                .accessibilityLabel("Copying the main repository")
+                        }
+                        Text(
+                            verbatim: [copy.bytes, total].compactMap { $0 }.map {
+                                ByteCountFormatter.string(fromByteCount: Int64($0), countStyle: .file)
+                            }.joined(separator: " / ")
+                        )
+                        .font(CoveTheme.Typography.footnote).foregroundStyle(CoveTheme.Colors.text2)
+                        .accessibilityIdentifier("topic-copy-bytes")
                     }
-                    Text(
-                        verbatim: [copy.bytes, copy.totalBytes].compactMap { $0 }.map {
-                            ByteCountFormatter.string(fromByteCount: Int64($0), countStyle: .file)
-                        }.joined(separator: " / ")
-                    )
-                    .font(CoveTheme.Typography.footnote).foregroundStyle(CoveTheme.Colors.text2)
                 } else {
                     WorkingStatusRow(detail: String(localized: "Creating session"), sinceISO: since.ISO8601Format())
                 }

@@ -48,7 +48,7 @@ public struct SessionFailure: Hashable, Sendable {
         case setUpAgent(AgentSetupKind)
         case saveAutomation, changeAutomation
         case changeTopic
-        case prepareHome(String)
+        case homeFailure(code: String)
         case updateNode(String)
         /// The topic got its next main session from another device: the sentence stands alone.
         case replaced, replacedKept
@@ -166,7 +166,7 @@ public struct SessionFailure: Hashable, Sendable {
         if rpc.matches(.topicHomeFailed) {
             let code = rpc.data?.reason ?? ""
             let detail = [details(of: error), code].filter { !$0.isEmpty }.joined(separator: "\n")
-            return Self(action: .prepareHome(code), reason: nil, details: detail)
+            return Self(action: .homeFailure(code: code), reason: nil, details: detail)
         }
         if rpc.matches(.hostUnreachable) {
             return Self(action: .create, reason: .deviceOffline(machine: name), details: details(of: error))
@@ -306,7 +306,7 @@ public struct SessionFailure: Hashable, Sendable {
         case .setUpAgent(.login): NSLocalizedString("Sign-in failed", comment: "")
         case .saveAutomation: NSLocalizedString("Couldn’t save", comment: "")
         case .changeAutomation, .changeTopic: NSLocalizedString("Couldn’t complete the action", comment: "")
-        case .prepareHome(let code): homeFailureText(code)
+        case .homeFailure(let code): homeFailureText(code)
         case .updateNode(let name):
             String(format: NSLocalizedString("Update Cove on “%@” first", comment: ""), name)
         case .replaced: NSLocalizedString("The main session was replaced on another device", comment: "")
@@ -325,7 +325,7 @@ public struct SessionFailure: Hashable, Sendable {
         case "already_exists", "EEXIST": why = reasonText(.folderExists)
         case "git_init", "git_commit": why = reasonText(.gitFailed)
         case "invalid_reply": why = reasonText(.unreadableReply)
-        case "missing_home", "ENOENT": why = NSLocalizedString("Folder not found", comment: "")
+        case "missing_home", "ENOENT": why = NSLocalizedString("the folder couldn’t be found", comment: "")
         case "ENOSPC", "EDQUOT": why = NSLocalizedString("there isn’t enough disk space", comment: "")
         case "source_changed": why = NSLocalizedString("files changed during the copy", comment: "")
         case "verification_failed", "invalid_offset":

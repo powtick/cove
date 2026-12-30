@@ -363,8 +363,42 @@ extension TopicActionsTests {
         #expect(call["device"]?.stringValue == destination.deviceID && call["place"] == nil)
         let failure = try #require(page.failure)
         #expect(!failure.sentence.contains("source_changed") && failure.details.contains("source_changed"))
-        #expect(failure.action == .prepareHome("source_changed") && page.draftText == draft)
+        #expect(failure.action == .homeFailure(code: "source_changed") && page.draftText == draft)
         #expect(h.domain.topics[current.id] == current && h.domain.copyObservers.isEmpty)
+    }
+
+    @Test func copyingReportsProgressOnlyUntilTheMoveFinishes() async throws {
+        let (h, _) = try await harness(homes: true)
+        _ = home(h)
+        let page = h.coordinator.replacement(for: try #require(h.domain.topicEntries.first))
+        let other = try #require(
+            page.world?.devices.first {
+                $0.deviceID != h.row.device && $0.online && !$0.agents.isEmpty
+            })
+        page.chooseDevice(other.deviceID)
+        await page.loadModelMenu()
+        try #require(page.canSend)
+        let method = CoveOps.topicReplace.name
+        await h.server.pauseReply(to: method)
+        await h.server.reject(method, name: "topic_home_failed", reason: "missing_home")
+        let move = Task { await page.create() }
+        while await sent(method, h).isEmpty {
+            try Task.checkCancellation()
+            await Task.yield()
+        }
+        let call = try #require(await sent(method, h).first)
+        let id = try #require(call["request_id"]?.stringValue)
+        #expect(page.homeCopy?.bytes == 0 && h.domain.copyObservers[id] != nil)
+        let progress = SessionLaunchProgress.creatingSession(
+            .init(requestID: id, copy: .init(bytes: 128, totalBytes: 512)))
+        h.domain.apply(
+            .extensionNotification(
+                method: CoveNotifications.sessionLaunchProgress.name, params: try JSONValue(encoding: progress)))
+        #expect(page.homeCopy?.bytes == 128 && page.homeCopy?.totalBytes == 512)
+        await h.server.releaseReply()
+        #expect(await move.value == nil)
+        #expect(page.homeCopy == nil && h.domain.copyObservers.isEmpty)
+        #expect(page.failure?.sentence.contains("the folder couldn’t be found") == true)
     }
 
     @Test func progressBelongsOnlyToTheRequestBeingCopied() async throws {
