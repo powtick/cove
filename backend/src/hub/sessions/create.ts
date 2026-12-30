@@ -107,7 +107,11 @@ export async function sessionCreate(deps: SessionDeps, caller: SessionCaller, pa
   };
   await commitOf(deps)((tx) => recordStarted(tx, deps, { stamp, device: params.device, refs: refs.value, result }));
   deps.launches.remove(launch);
-  return ok({ result, effects: { sessions: [session.id], jobs: delegation !== undefined } });
+  return ok({ result, effects: createEffects(session.id, delegation) });
+}
+
+function createEffects(session: string, delegation: CreateStamp["delegation"]) {
+  return { sessions: [session], ...(delegation?.input && { jobs: true as const }) };
 }
 
 function initialDelegation(deps: SessionDeps, caller: SessionCaller, params: Params) {
