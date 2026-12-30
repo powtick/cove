@@ -1,5 +1,7 @@
 // Stable UI text for wire errors. Do not render server exception messages, stderr, or raw error codes.
+
 import { errorSentence, type Translate } from "../shared";
+import type { OpError } from "./ops-state";
 
 // Definite refusals explain why the action cannot be performed. Delivery failures
 // keep the message-specific wording (including the device name) below.
@@ -43,6 +45,7 @@ const ERROR_KEYS: Readonly<Record<string, string>> = {
   branch_exists: "errors.branchExists",
   busy: "errors.busy",
   conflict: "errors.conflict",
+  topic_home_import: "topics.homeImport",
   topic_replaced: "topics.replaced",
   topic_replaced_kept: "topics.replacedKept",
   connection_lost: "errors.connection",
@@ -99,7 +102,40 @@ export function backgroundError(t: Translate, reason: string, fallback: string) 
   return errorSentence(t, reason, fallback);
 }
 
-export function operationError(t: Translate, reason: string): string {
+const HOME_CAUSES: Readonly<Record<string, string>> = {
+  EACCES: "topics.homeAccess",
+  EPERM: "topics.homeAccess",
+  already_exists: "topics.homeExists",
+  EEXIST: "topics.homeExists",
+  git_init: "topics.homeGit",
+  git_commit: "topics.homeGit",
+  invalid_reply: "topics.homeReply",
+  missing_home: "topics.homeMissing",
+  ENOENT: "topics.homeMissing",
+  ENOSPC: "topics.homeNoSpace",
+  EDQUOT: "topics.homeNoSpace",
+  source_changed: "topics.homeChanged",
+  verification_failed: "topics.homeMismatch",
+  invalid_offset: "topics.homeMismatch",
+  register_failed: "topics.homeRegistration",
+  interrupt_failed: "topics.homeRunning",
+  still_running: "topics.homeRunning",
+  invalid_path: "topics.homeUnsafe",
+  unsupported_entry: "topics.homeUnsafe",
+  unsafe_directory: "topics.homeUnsafe",
+  io_error: "topics.homeIO",
+  short_read: "topics.homeIO",
+  short_write: "topics.homeIO",
+  EIO: "topics.homeIO",
+  EROFS: "topics.homeIO",
+};
+
+export function operationError(t: Translate, reason: OpError): string {
+  if (typeof reason !== "string") {
+    if (reason.key === "topics.homeOld") return t(reason.key, reason);
+    const cause = Object.hasOwn(HOME_CAUSES, reason.reason) && HOME_CAUSES[reason.reason];
+    return cause ? t(reason.key, { reason: t(cause) }) : t("topics.homeNotReady");
+  }
   return t(ERROR_KEYS[reason] ?? "errors.generic");
 }
 

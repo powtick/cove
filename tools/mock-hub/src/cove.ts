@@ -52,6 +52,7 @@ import {
   withdrawSeen,
 } from "./state.js";
 import { dispatchTaskOp } from "./tasks.js";
+import { fileTarget } from "./topic-homes.js";
 import { dispatchTopicOp } from "./topics.js";
 import { archivePlace, makeWorktree, rememberBranch, restoreArchive } from "./worktrees.js";
 
@@ -143,13 +144,14 @@ export function handleCoveMethod(state: MockState, listeners: HubListeners, ctx:
       throw new MockError("client_outdated", `client version ${client.version} < ${minVer}`, { min_version: minVer });
     }
     if (ctx.conn) ctx.conn.coveInitialized = true;
+    const { topic_repos_max: _repos, topic_repo_note_max_chars: _notes, ...legacyConstants } = SHARED_CONSTANTS;
     const result = {
       api: negotiated,
       hub: { id: state.domain.hub_id, name: state.domain.name, version: state.domain.hub_version },
       client: { id: ctx.clientId, device: ctx.deviceId },
       modules: [...state.modules],
       server_time: nowIso(state),
-      constants: SHARED_CONSTANTS,
+      constants: state.scenarios.has("topic-legacy") ? legacyConstants : SHARED_CONSTANTS,
     };
     return assertValid("cove.hello", CONNECTION_METHODS.hello.result, result) as JsonValue;
   }
@@ -221,7 +223,7 @@ export function handleCoveMethod(state: MockState, listeners: HubListeners, ctx:
     }
     for (const s of list) {
       try {
-        applyScenario(target, s);
+        applyScenario(target, s, listeners);
       } catch (err) {
         throw new MockError("invalid_params", err instanceof Error ? err.message : String(err));
       }
@@ -441,6 +443,7 @@ function dispatchOp(state: MockState, listeners: HubListeners, ctx: CoveCallCont
         device: device.id,
         created_by: actor,
         ...topicOf(state, actor),
+        ...(ws.home_topic && { home_topic: ws.home_topic, ...(ws.home_name && { home_name: ws.home_name }) }),
         ...(serviceId ? { service: serviceId } : {}),
         ...(wt ? { worktree: { id: wt.id, path: wt.path, ...(wt.branch ? { branch: wt.branch } : {}) } } : {}),
         ...(typeof params.subdir === "string" ? { subdir: params.subdir } : {}),
@@ -585,14 +588,13 @@ function dispatchOp(state: MockState, listeners: HubListeners, ctx: CoveCallCont
     }
 
     case "fs/search": {
-      const rec = state.sessions.get(String(params.session));
-      if (!rec) throw new MockError("not_found", "session not found");
+      const rec = fileTarget(state, String(params.session));
       const dev = state.devices.get(rec.device);
       if (dev?.node && !dev.node.online) throw new MockError("host_unreachable", "device node is offline");
       const q = String(params.query).toLowerCase();
       const limit = (params.limit as number | undefined) ?? SHARED_CONSTANTS.fs_search_default_limit;
       const items = [...state.fs.values()]
-        .filter((e) => e.kind !== "link" && e.path.toLowerCase().includes(q))
+        .filter((e) => (!rec.root || e.path.startsWith(rec.root + "/")) && e.kind !== "link" && e.path.toLowerCase().includes(q))
         .slice(0, limit)
         .map((e) => ({ path: e.path, kind: e.kind as "file" | "dir" }));
       return { items };
@@ -815,6 +817,7 @@ function dispatchOp(state: MockState, listeners: HubListeners, ctx: CoveCallCont
         {
           state,
           listeners,
+          progress: (request_id, bytes, total_bytes) => ctx.conn?.sendRpcNotification("_cove/session/launch_progress", { request_id, stage: "creating_session", copy: { bytes, total_bytes } }),
           openSession: (create) => OPS["session/create"].result.parse(dispatchOp(state, listeners, ctx, "session/create", create)),
           closeSession: (session) => endSession(state, listeners, session),
         },

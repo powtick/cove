@@ -4,8 +4,11 @@ import { type NavRow, navRows, repoChoices, rowsAbove, sortableOf } from "../../
 import { conversationsOf, emptyLayout, hardwareOf, type Layout, moveItem, navigation, navigationOf, orderKey, parseLayout, togglePin } from "../../design/fixtures/navigation.js";
 import sampleJson from "../../design/fixtures/sample.json";
 import zh from "../../design/strings/zh.json";
+import { topic_homes as homes } from "../../design/usecases/session-list.json";
 import cases from "../../design/usecases/session-rows.json";
 import { searchSnapshot } from "../src/renderer/src/search";
+
+import { loadSnapshot } from "../src/renderer/src/shared";
 
 const sample = sampleJson as Snapshot;
 function searchList(snap: Snapshot, query: string, layout = emptyLayout()) {
@@ -381,4 +384,31 @@ test("a session under another, one in a topic and one left out do not move; the 
   const unfolded = navigation(snapshotOf(cases.cases.find((c) => c.id === "sent-out-unfolded")!.input), emptyLayout());
   const shown = navRows(unfolded, { expanded: { "s:lead": true }, archiveOpen: false, searching: false });
   expect(sortableOf(unfolded, emptyLayout(), shown.find((r) => r.key === "s:kid")!, shown)).toBeNull();
+});
+
+describe("topic directories in the session list", () => {
+  for (const c of homes.cases)
+    test(c.state, () => {
+      const snap = loadSnapshot("topics", "zh");
+      const session = snap.sessions.find((s) => s.id === homes.session)!;
+      if (c.state === "dissolved") {
+        snap.topics = snap.topics?.filter((t) => t.id !== homes.topic) ?? [];
+        delete session.topic;
+      }
+      const key = `${homes.device}/${homes.home}`;
+      const layout = togglePin(emptyLayout(), key);
+      const nav = c.state === "search" ? searchList(snap, homes.name, layout) : navigation(snap, layout);
+      expect(nav.pinned.map((r) => r.key)).not.toContain(key);
+      expect(nav.topics.some((r) => r.node.session.id === session.id)).toBe(c.in_topics);
+      const rows = nav.devices.find((d) => d.key === homes.device)?.repos ?? [];
+      const home = rows.find((r) => r.key === key);
+      expect(!!home).toBe(c.at_home);
+      if (home) {
+        expect(rows.at(-1)?.key).toBe(key);
+        expect(home.group.repo).toBe(homes.name);
+        expect(home.mainBranch).toBeUndefined();
+        expect(home.branches[0]?.sessions.map((s) => s.session.id)).toContain(session.id);
+      }
+      expect(repoChoices(nav, buildTree(snap)).some((d) => d.repos.some((r) => r.key === key))).toBe(c.in_filter);
+    });
 });

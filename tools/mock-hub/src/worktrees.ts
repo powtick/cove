@@ -4,7 +4,7 @@ import { isJsonObject } from "@agent-bridge/protocol";
 import { type CoveWorkspace, checkoutOf, compareWorkspaceOrder, moveWorkspace, type NewWorktree, type Worktree, worktreeNameFor } from "@cove/backend/ops";
 
 import { MockError, toJson } from "./protocol.js";
-import { type HubListeners, type MockSessionRecord, type MockState, type MockWorkspace, nextId, nowIso, requireOnlineNode } from "./state.js";
+import { broadcastTopic, type HubListeners, type MockSessionRecord, type MockState, type MockWorkspace, nextId, nowIso, requireOnlineNode } from "./state.js";
 
 function projectsOf(state: MockState, device: string) {
   return [...state.workspaces.values()].filter((ws) => ws.device === device).sort(compareWorkspaceOrder);
@@ -54,6 +54,14 @@ export function changeProjects(state: MockState, listeners: HubListeners, op: "r
     entry.projects.set(ws.device, ws);
     state.fs.set(ws.path, entry);
     state.workspaces.delete(id);
+    for (const topic of state.topics.values()) {
+      const repo = topic.repos?.find((r) => r.workspace === id && r.device === ws.device);
+      if (!repo) continue;
+      repo.removed = true;
+      topic.version++;
+      topic.updated_at = nowIso(state);
+      broadcastTopic(state, listeners, topic);
+    }
   }
   const upserts = next.flatMap((item, position) => (item.position === position ? [] : [{ ...item, position }]));
   if (!removing && upserts.length === 0) return;

@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { SessionStateSchema } from "@agent-bridge/protocol";
-import { COVE_EXT, SETTING_DEFAULTS } from "@cove/backend/ops";
+import { COVE_EXT, SETTING_DEFAULTS, SHARED_CONSTANTS } from "@cove/backend/ops";
 import { attentionOf } from "../../design/fixtures/attention.js";
 import settingsJson from "../../design/fixtures/settings.json";
 import { memoryBackend } from "../src/renderer/src/data/cache";
@@ -30,7 +30,7 @@ describe("the screens' view of the hub data", () => {
     const snap = snapshotOf(hub, NOW, "Asia/Shanghai");
     const entry = hub.domains[HUB_ID];
     if (!entry) throw new Error("no domain");
-    expect(snap.domains).toEqual([{ id: HUB_ID, name: entry.data.domain?.name ?? "" }]);
+    expect(snap.domains).toEqual([{ id: HUB_ID, name: entry.data.domain?.name ?? "", topicRepos: { max: SHARED_CONSTANTS.topic_repos_max, noteMax: SHARED_CONSTANTS.topic_repo_note_max_chars } }]);
     const nodes = Object.values(entry.data.devices).filter((d) => d.node);
     expect(snap.machines.map((m) => m.id).sort()).toEqual(nodes.map((d) => scoped(HUB_ID, d.id)).sort());
     for (const m of snap.machines) expect(m.status === "offline").toBe(nodes.find((d) => scoped(HUB_ID, d.id) === m.id)?.node?.online === false);

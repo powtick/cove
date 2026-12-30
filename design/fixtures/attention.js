@@ -42,6 +42,8 @@ export const UI_AGENTS = /** @type {const} */ (["claude", "codex", "agy", "shell
  * @property {string} [task]     the scheduled task that opened it (its title bar names the task)
  * @property {boolean} [branch_gone] archived: its worktree was deleted and the branch is gone too
  * @property {string} [project]  the id of the project it runs in (unique sample names can serve as their own id)
+ * @property {string} [home_path]  the sample session’s own directory, also after dissolution
+ * @property {string} [home_topic]  the topic whose directory this session uses
  * @property {string} [topic]    the topic it is in (topics.js)
  * @property {string} [by]       the session that sent it out
  * @property {string} [replaced_by] the session that took over from it as the main one of its topic
@@ -50,7 +52,7 @@ export const UI_AGENTS = /** @type {const} */ (["claude", "codex", "agy", "shell
 /**
  * A domain. `hub`: why it cannot be used (modules §5 “When a domain is unavailable”), absent while it can. `logo`: its
  * picture (on a hub the file's ref, in the samples its address), absent while it has none.
- * @typedef {{ id: string, name: string, logo?: string, hub?: "unreachable" | "client_outdated" | "hub_outdated" }} Domain
+ * @typedef {{ id: string, name: string, logo?: string, topicRepos?: { max: number, noteMax: number }, hub?: "unreachable" | "client_outdated" | "hub_outdated" }} Domain
  */
 /**
  * A device that runs sessions. `platform` and `model` (as its node reports them) pick its hardware mark.
@@ -99,6 +101,7 @@ export const UI_AGENTS = /** @type {const} */ (["claude", "codex", "agy", "shell
  * @property {string} key
  * @property {string} repo
  * @property {string} [project]
+ * @property {boolean} [home]  a topic directory, excluded from project actions and pickers
  * @property {Machine} machine
  * @property {Domain} domain
  * @property {BranchNode[]} branches
@@ -294,6 +297,7 @@ export function buildTree(snap) {
   for (const wt of snap.worktrees) if (inScope(wt.machine)) ensureBranch(wt);
   for (const s of snap.sessions) {
     if (!inScope(s.machine)) continue;
+    if (s.home_topic) ensureGroup(s.machine, s.repo, s.project).home = true;
     const bk = branchKey(s);
     const branch = branches.get(bk) ?? ensureBranch(checkout(s));
     branch.sessions.push(nodeOf(snap, s));
@@ -450,7 +454,7 @@ export function restoreSession(snap, id, opts = {}) {
   const restored = { ...rest, branch, phase: /** @type {Phase} */ ("stopped"), since: now, seen_at: now };
   const hasWorktree = snap.worktrees.some((w) => branchKey(w) === branchKey(restored));
   const path = `~/code/${s.repo}.worktrees/${branch.replace(/\//g, "-")}`;
-  const worktrees = hasWorktree ? snap.worktrees : [...snap.worktrees, { ...checkout(restored), path }];
+  const worktrees = hasWorktree || s.home_topic ? snap.worktrees : [...snap.worktrees, { ...checkout(restored), path }];
   return { ...snap, now, worktrees, archived: snap.archived.filter((x) => x.id !== id), sessions: [...snap.sessions, restored] };
 }
 
@@ -487,13 +491,13 @@ export function withConnection(snap, which, machineId) {
  * A session started from the new-session page: it is working on its first message and already
  * seen. A branch the snapshot has not met yet gets its worktree.
  * @param {Snapshot} snap
- * @param {{ id: string, machine: string, repo: string, project?: string, branch: string, agent: Agent, title: string, task?: string, topic?: string }} init
+ * @param {{ id: string, machine: string, repo: string, project?: string, branch: string, agent: Agent, title: string, task?: string, topic?: string, home_topic?: string }} init
  * @returns {Snapshot}
  */
 export function createSession(snap, init) {
   const now = nextNow(snap);
   const hasWorktree = snap.worktrees.some((w) => branchKey(w) === branchKey(init));
-  const worktrees = hasWorktree ? snap.worktrees : [...snap.worktrees, checkout(init)];
+  const worktrees = hasWorktree || init.home_topic ? snap.worktrees : [...snap.worktrees, checkout(init)];
   /** @type {Session} */
   const session = { ...init, phase: "running", since: now, seen_at: now, opened_at: now };
   return { ...snap, now, worktrees, sessions: [...snap.sessions, session] };

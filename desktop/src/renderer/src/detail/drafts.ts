@@ -105,11 +105,15 @@ export function restoreInputs(key: string, rows: readonly PendingInput[]) {
     .map((input) => letterText(inputText(input.parts), input.ext))
     .filter(Boolean)
     .join("\n");
-  putBack(
+  restoreDraft(
     key,
     text,
     rows.flatMap((input) => recalledFiles(key, input)),
   );
+}
+
+export function restoreDraft(key: string, text: string, files: Picked[]) {
+  putBack(key, text, files);
   useRestoredDraft.setState((s) => ({ [key]: (s[key] ?? 0) + 1 }));
 }
 

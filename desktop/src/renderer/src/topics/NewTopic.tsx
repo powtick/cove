@@ -5,7 +5,7 @@ import { NewSessionPage } from "../detail/NewSessionPage";
 import { startAgent, written } from "../detail/new-session";
 import { useT } from "../i18n";
 import { lastLooked } from "../new-from";
-import { deviceTarget, type Snapshot } from "../shared";
+import { deviceTarget, onlyDomain, type Snapshot, type TopicRepo, topicReposOn } from "../shared";
 import type { NewFrom } from "../state";
 import { useStore } from "../store";
 import { nameFrom } from "../tasks/outcome";
@@ -16,6 +16,8 @@ import { useTopicsSnapshot } from "./use-topics";
 export interface StartingTopic {
   /** Where its message is written: apart from the new-session page's own draft in that domain. */
   readonly draft: string;
+  readonly repos?: TopicRepo[];
+  readonly name: string;
   /** The session it starts at the place of. */
   readonly last: string | null;
   /** Every domain a topic can be in, with its devices. */
@@ -41,14 +43,21 @@ export const leftIn = (snap: Snapshot) => snap.domains.find((d) => written(draft
  */
 export function NewTopic({ last }: { last: string | null }) {
   const t = useT();
-  const snap = useTopicsSnapshot();
+  const shown = useTopicsSnapshot();
+  const repos = useNewTopic((s) => s.repos);
+  const all = useStore((s) => s.snap);
+  const given = useNewTopic((s) => s.name.trim() || s.first);
+  const limited = domainOf(all, repos[0]?.device);
+  const snap = limited ? onlyDomain(all, limited) : shown;
   const [at, setAt] = useState(() => startsIn(snap, last));
   const [making, setMaking] = useState<string | null>(null);
   // The filter may take the page's domain away.
-  const domain = snap.domains.find((d) => d.id === at.domain)?.id ?? snap.domains[0]?.id ?? "";
+  const domain = limited ?? snap.domains.find((d) => d.id === at.domain)?.id ?? snap.domains[0]?.id ?? "";
   useEffect(() => useNewTopic.setState({ first: nameFrom(drafts.get(draftOf(domain)) ?? "") }), [domain]);
   const starting: StartingTopic = {
     draft: draftOf(domain),
+    name: making ?? given,
+    ...(topicReposOn(snap, domain) && { repos: limited ? repos : [] }),
     last,
     snap,
     onElsewhere: (machine) => {
@@ -65,14 +74,14 @@ export function NewTopic({ last }: { last: string | null }) {
       return name;
     },
     end: (made) => {
-      if (made) useNewTopic.setState({ name: "", first: "" });
+      if (made) useNewTopic.setState({ name: "", first: "", repos: [] });
       else setMaking(null);
     },
   };
   return (
     <main data-pane="" className="flex h-full min-w-0 flex-1 flex-col bg-win">
       <TitleBar>
-        <Name making={making} />
+        <span className="min-w-0 flex-1 truncate px-1 text-base font-semibold text-text">{starting.name || t("topics.new")}</span>
       </TitleBar>
       <NewSessionPage key={domain} from={at.domain === domain ? at.from : null} domain={domain} starting={starting} />
     </main>
@@ -84,11 +93,4 @@ function startsIn(snap: Snapshot, last: string | null): { domain: string | undef
   const { domain: working, cursor } = useStore.getState();
   const looked = last ?? lastLooked(cursor);
   return { domain: leftIn(snap) ?? domainOf(snap, snap.sessions.find((s) => s.id === looked)?.machine) ?? working ?? undefined, from: null };
-}
-
-/** What the topic is going to be called: the name given in the dialog, else the first words of the message as they are written. */
-function Name({ making }: { making: string | null }) {
-  const t = useT();
-  const given = useNewTopic((s) => s.name.trim() || s.first);
-  return <span className="min-w-0 flex-1 truncate px-1 text-base font-semibold text-text">{making ?? (given || t("topics.new"))}</span>;
 }

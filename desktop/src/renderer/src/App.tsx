@@ -22,6 +22,7 @@ import { Sidebar } from "./sidebar/Sidebar";
 import { WindowControls } from "./sidebar/WindowControls";
 import { hasSidebar, useStore } from "./store";
 import { TasksPage } from "./tasks/TasksPage";
+import { TopicRepos } from "./topics/Repos";
 import { TopicForm } from "./topics/TopicForm";
 import { TopicsPage } from "./topics/TopicsPage";
 import { ConfirmHost } from "./ui/Confirm";
@@ -192,6 +193,7 @@ export function App() {
       </div>
       <ConfirmHost />
       <TopicForm />
+      <TopicRepos />
       {showPanel && <DevPanel />}
       <SystemNotice />
     </div>

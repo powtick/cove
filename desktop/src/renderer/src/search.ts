@@ -26,7 +26,7 @@ export function searchSnapshot(snap: Snapshot, query: string, hits: SearchHits, 
   const domainOf = (machine: string) => machines.get(machine)?.domain ?? "";
   const placeHit = (machine: string) => hit(machines.get(machine)?.name) || hit(domainName.get(domainOf(machine)));
   const kept = (s: Session) => {
-    if (placeHit(s.machine) || (!s.title && !hasChat(s.agent) && hit(terminalTitle))) return true;
+    if (placeHit(s.machine) || (s.home_topic && hit(s.repo)) || (!s.title && !hasChat(s.agent) && hit(terminalTitle))) return true;
     if (hits.searched.has(hits.domainOf?.(s.id) ?? domainOf(s.machine))) return hits.ids.has(s.id);
     return hit(s.title) || hit(s.repo) || hit(s.branch);
   };

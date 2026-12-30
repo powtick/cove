@@ -34,6 +34,8 @@
       "notify_heartbeat_ms": 30000,
       "presence_report_interval_ms": 30000,
       "push_escalate_ms": 180000,
+      "topic_repos_max": 200,
+      "topic_repo_note_max_chars": 1024,
       "domain_logo_max_bytes": 524288
     }
   },
