@@ -134,7 +134,7 @@ export class NodeLauncher implements Launcher {
 
   /** The visible screen of a session's terminal, as the node's emulator has it (`session/screen`). */
   screen(session: string): ScreenSnapshot | undefined {
-    return this.#terminals.snapshot(session);
+    return this.#terminals.snapshot(session, "viewer");
   }
 
   /** Deleting a checkout affects every descendant. Unregistering a project only concerns its own sessions. */

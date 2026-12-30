@@ -101,16 +101,15 @@ export class SessionTerminals implements Terminals {
     if (hostRecord.state !== "live") {
       const left = await this.#cleanup.left(record, hostRecord);
       await this.#cleanup.removeFinished(record, hostRecord);
-      return beforeAttachExit(params, hostRecord, left, this.#callbacks.onOutput);
+      return beforeAttachExit(params, hostRecord, left, this.#callbacks);
     }
     const live = liveTerminal(record, hostRecord, this.#records.lastDisplay);
     const { screen } = live;
     this.#bindings.track(live);
     try {
-      const { firstScreen } = await this.#attachAndPaint(live, screen);
-      if (firstScreen.length > 0) this.#callbacks.onOutput?.(params.session, firstScreen, screen.snapshot());
+      const { firstScreen } = await this.#attachAndPaint(live, screen, "launch");
       await this.#records.upsert(live.record);
-      return { ...(hostRecord.pid === undefined ? {} : { pid: hostRecord.pid }), cols: screen.cols, rows: screen.rows, alive: true, firstScreen, snapshot: screen.snapshot() };
+      return { ...(hostRecord.pid === undefined ? {} : { pid: hostRecord.pid }), cols: screen.cols, rows: screen.rows, alive: true, firstScreen, snapshot: screen.frame() };
     } catch (error) {
       this.#bindings.untrack(live);
       screen.dispose();
@@ -121,7 +120,7 @@ export class SessionTerminals implements Terminals {
       }
       const left = await this.#cleanup.left(record);
       await this.#cleanup.removeFinished(record);
-      return beforeAttachExit(params, hostRecord, { ...live.exit, ...left }, this.#callbacks.onOutput);
+      return beforeAttachExit(params, hostRecord, { ...live.exit, ...left }, this.#callbacks);
     }
   }
 
@@ -172,7 +171,7 @@ export class SessionTerminals implements Terminals {
       this.#bindings.track(live);
       try {
         const { firstScreen } = await this.#attachAndPaint(live, screen);
-        out.push({ session: record.session, record: live.record, cols: screen.cols, rows: screen.rows, alive: true, firstScreen, snapshot: screen.snapshot() });
+        out.push({ session: record.session, record: live.record, cols: screen.cols, rows: screen.rows, alive: true, firstScreen, snapshot: screen.frame() });
       } catch (error) {
         this.#bindings.untrack(live);
         screen.dispose();
@@ -278,8 +277,9 @@ export class SessionTerminals implements Terminals {
 
   // ------------------------------------------------------------------ node use
 
-  snapshot(session: string): ScreenSnapshot | undefined {
-    return this.#bindings.sessions.get(session)?.screen.snapshot();
+  snapshot(session: string, target: "bridge" | "viewer" = "bridge"): ScreenSnapshot | undefined {
+    const screen = this.#bindings.sessions.get(session)?.screen;
+    return target === "bridge" ? screen?.frame() : screen?.snapshot();
   }
 
   modeBytes(session: string): Uint8Array | undefined {
@@ -380,8 +380,9 @@ export class SessionTerminals implements Terminals {
 
   // ------------------------------------------------------------------ attaching
 
-  async #attachAndPaint(live: LiveTerminal, screen: NodeTerminal) {
-    const paint = await attachAndPaint(this.#host, this.#callbacks, (info) => this.#onStreamClosed(live, info), live, screen);
+  async #attachAndPaint(live: LiveTerminal, screen: NodeTerminal, mode: "launch" | "reattach" = "reattach") {
+    const onClosed = this.#onStreamClosed.bind(this, live);
+    const paint = await attachAndPaint(this.#host, live, screen, { scheduler: this.#scheduler, callbacks: this.#callbacks, onClosed, mode });
     for (const bytes of live.pendingInput.splice(0)) await this.write(activeRecord(live).session, bytes);
     return paint;
   }
@@ -396,7 +397,11 @@ export class SessionTerminals implements Terminals {
     if (event.type === "resize") {
       const live = this.#bindings.terminals.get(event.terminal);
       if (live === undefined) return;
-      live.screen.resize(event.cols, event.rows, () => this.#callbacks.onResized?.(activeRecord(live).session, event.cols, event.rows, live.screen.snapshot()));
+      const { screen } = live;
+      screen.resize(event.cols, event.rows, () => {
+        this.#callbacks.onResized?.(activeRecord(live).session, event.cols, event.rows);
+        screen.publishFrame();
+      });
       return;
     }
     const live = this.#bindings.terminals.get(event.terminal);
@@ -416,7 +421,7 @@ export class SessionTerminals implements Terminals {
     if (!waitForStream || (live.attachment === undefined && !live.opening)) this.#finishExit(live);
   }
 
-  #onStreamClosed(live: LiveTerminal, info: { readonly reason?: string; readonly exitCode?: number; readonly signal?: number | string }): void {
+  #onStreamClosed(live: LiveTerminal, info: ExitFacts & { readonly reason?: string }): void {
     // Our own connection loss closes every stream as `connection_closed`; the host reconnects and repairs.
     const ended = info.reason !== "connection_closed" && (info.reason !== undefined || info.exitCode !== undefined || info.signal !== undefined);
     live.complete = ended;
@@ -481,16 +486,10 @@ export class SessionTerminals implements Terminals {
     try {
       live.attachment?.close();
       live.attachment = undefined;
-      await this.#resync(live, record);
+      await this.#attachAndPaint(live, new NodeTerminal(record.cols, record.rows));
     } catch (error) {
       this.#log.warn("terminal_repair_failed", { session: live.session, code: errorCodeForLog(error, "terminal_repair_failed") });
     }
-  }
-
-  async #resync(live: LiveTerminal, record: TerminalRecord): Promise<void> {
-    const screen = new NodeTerminal(record.cols, record.rows);
-    await this.#attachAndPaint(live, screen);
-    this.#callbacks.onSnapshot?.(activeRecord(live).session, screen.snapshot());
   }
 
   #enqueue(name: string, task: () => Promise<void>): void {

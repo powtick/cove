@@ -42,7 +42,8 @@ public enum BridgeInput: Codable, Hashable, Sendable {
     case terminalResized(BridgeInput.TerminalResized)
     /// The product's local window for the terminal has this size (`local_first`).
     case terminalViewResized(BridgeInput.TerminalViewResized)
-    /// The current screen from the product's emulator.
+    /// A complete frame from the product's emulator. During synchronized output, wait for the end
+    /// marker or the emulator's safety timeout.
     case screen(BridgeInput.Screen)
     /// Someone typed at the local terminal (the product writes the keys itself).
     case localInput(BridgeInput.LocalInput)
@@ -1297,7 +1298,8 @@ public enum BridgeInput: Codable, Hashable, Sendable {
         }
     }
 
-    /// The current screen from the product's emulator.
+    /// A complete frame from the product's emulator. During synchronized output, wait for the end
+    /// marker or the emulator's safety timeout.
     public struct Screen: Codable, Hashable, Sendable {
         /// Session id.
         public var session: String

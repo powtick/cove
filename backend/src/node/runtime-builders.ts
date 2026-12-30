@@ -152,8 +152,8 @@ export async function buildOutboxAndStore(paths: NodePaths, loadedIdentity: Node
 
 export function createTerminalCallbacks(refs: LateRefs, host: TerminalHost): TerminalSessionCallbacks {
   return {
-    onOutput: (session, bytes, snapshot) => {
-      refs.setup?.onOutput(session, bytes, snapshot.cols);
+    onOutput: (session, bytes, cols) => {
+      refs.setup?.onOutput(session, bytes, cols);
       const bridge = refs.bridge;
       if (!bridge?.engine.session(session)) {
         // The emulator owns the paint until registration. Never answer its queries later.
@@ -167,15 +167,13 @@ export function createTerminalCallbacks(refs: LateRefs, host: TerminalHost): Ter
           if (replies && replies.length > 0) return refs.terminals?.write(session, replies);
         }),
       );
-      runDetached("bridge_screen", bridge.onScreen(session, snapshot));
     },
     onModes: (session, bytes) => {
       if (refs.bridge?.engine.session(session)) runDetached("bridge_term_modes", refs.bridge.onTerminalOutput(session, bytes));
     },
-    onResized: (session, cols, rows, snapshot) => {
+    onResized: (session, cols, rows) => {
       if (!refs.bridge?.engine.session(session)) return;
       runDetached("bridge_term_resize", refs.bridge.onTerminalResized(session, cols, rows));
-      runDetached("bridge_screen", refs.bridge.onScreen(session, snapshot));
     },
     onSnapshot: (session, snapshot) => {
       if (refs.bridge?.engine.session(session)) runDetached("bridge_screen", refs.bridge.onScreen(session, snapshot));

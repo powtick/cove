@@ -230,7 +230,7 @@ async function setups(kept?: Kept) {
     openSession: async ({ id }: { id: string }) => {
       sessions.add(id);
     },
-    engine: { session: (id: string) => ({ ...(closing.has(id) && { close: { at: "now" } }) }) },
+    engine: { session: (id: string) => ({ ...(closing.has(id) && { close: { at: "now" } }) }), lastScreen: () => undefined },
     onTerminalOutput: async () => undefined,
     onScreen: async () => undefined,
     onTerminalResized: async () => undefined,
@@ -246,7 +246,7 @@ async function setups(kept?: Kept) {
     host,
     scheduler,
     callbacks: {
-      onOutput: (session, bytes, snapshot) => manager.onOutput(session, bytes, snapshot.cols),
+      onOutput: (session, bytes, cols) => manager.onOutput(session, bytes, cols),
       onExited: (session, info) => manager.onSessionExited(session, info),
     },
   });

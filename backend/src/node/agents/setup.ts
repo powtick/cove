@@ -11,7 +11,7 @@ import { errorCodeForLog, type Logger, noopLogger } from "../../shared/log.js";
 import type { DeviceAgent } from "../../shared/schemas/device.js";
 import { type AgentSetupParams, AgentSetupParamsSchema } from "../../shared/schemas/node.js";
 import type { OpCallOutcome } from "../hub-link/control.js";
-import { openTerminalSession } from "../terminal/bridge.js";
+import { openTerminalSession, sendTerminalFrame } from "../terminal/bridge.js";
 import { exitReason, type ReattachedTerminal, type SessionTerminals, type TerminalExit } from "../terminal/sessions.js";
 import { AGENT_CATALOG, type AgentDescriptor, type AgentSetupCommand } from "./catalog.js";
 import { type LoginHint, LoginHintScanner } from "./login-hints.js";
@@ -188,7 +188,7 @@ export class AgentSetupManager {
         terminal: { writable: true, cols: started.cols, rows: started.rows, screen: true },
       });
 
-      if (started.alive) await bridge.onScreen(sessionId, this.#terminals.snapshot(sessionId) ?? started.snapshot);
+      if (started.alive) await sendTerminalFrame(bridge, this.#terminals, sessionId);
 
       this.#prober.refreshReport();
       this.#log.info("agent_setup_started", { session: sessionId, agent, kind, pid: started.pid });
@@ -235,7 +235,7 @@ export class AgentSetupManager {
     });
     await bridge.onTerminalResized(terminal.session, terminal.cols, terminal.rows);
     await this.#terminals.settled(terminal.session);
-    await bridge.onScreen(terminal.session, this.#terminals.snapshot(terminal.session) ?? terminal.snapshot);
+    await sendTerminalFrame(bridge, this.#terminals, terminal);
     this.#prober.refreshReport();
 
     if (!terminal.alive) await this.onSessionExited(terminal.session, terminal);

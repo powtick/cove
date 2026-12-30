@@ -459,6 +459,8 @@ interface S {
   summarySentMs: number;
   readonly idem: Map<string, IdempotencyEntry>;
   readonly deliveryDeadlines: Map<string, { stage: DeliveryStage; atMs: number }>;
+  /** Native rows whose only evidence of promotion was disappearing from the queue. */
+  readonly inferredSteers: Set<string>;
   /** Queued input ids, in order. */
   queue: string[];
   /** Native rows already attributed on the previous screen, including rows awaiting redraw after delivery. */
@@ -783,6 +785,11 @@ export class BridgeEngine {
     return this.#sessions.get(id)?.status;
   }
 
+  /** The latest screen applied to the session, including live frames received during registration. */
+  lastScreen(id: string): ScreenSnapshot | undefined {
+    return this.#sessions.get(id)?.screen;
+  }
+
   /** How the product's terminal emulator should treat the agent's terminal queries (8.5). */
   terminalQuirks(id: string): TerminalQuirks | undefined {
     const s = this.#sessions.get(id);
@@ -1101,6 +1108,7 @@ export class BridgeEngine {
       summarySentMs: 0,
       idem: new Map(),
       deliveryDeadlines: new Map(),
+      inferredSteers: new Set(),
       queue: [],
       inputPlans: new Map(),
       terminalRows: new Set(),
@@ -1399,6 +1407,10 @@ export class BridgeEngine {
       .filter((i) => i.state === "queued")
       .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
       .map((i) => i.id);
+    for (const id of s.inferredSteers) {
+      const input = s.tl.inputs.get(id);
+      if (!input?.native || input.state !== "sending") s.inferredSteers.delete(id);
+    }
     // The surviving terminal owns its queue. Reconstruct pending plans without retyping them.
     for (const input of s.tl.openInputs()) {
       if (input.native && live) {
@@ -2035,7 +2047,7 @@ export class BridgeEngine {
     for (const follow of output.follow ?? []) this.#follow(s, follow);
     for (const native of output.bases ?? []) this.#readBase(s, native);
     for (const id of output.taken ?? []) {
-      if (this.#queueCard(s)?.recall) this.#native(s, id, s.inputPlans.get(id)?.kind === "steer");
+      if (this.#queueCard(s)?.recall) this.#native(s, id, s.inputPlans.get(id)?.kind === "steer" ? "steering" : "native");
       else this.#awaitDelivery(s, id, "taken");
     }
     if (output.taken?.length) this.#advanceQueue(s);
@@ -2378,14 +2390,20 @@ export class BridgeEngine {
     // How far each followed file was stored; a file read again from its start (replaced or cut) starts over.
     if (record.channel === "transcript" && record.file && !record.label?.startsWith("base:")) s.storedStarts.set(record.file.path, record.file.offset);
     if (record.channel === "transcript" && record.label === "file_reset") s.storedStarts.delete(rawRecordText(record) ?? "");
-    if (record.channel === "input" && (record.label === "queued" || record.label === "terminal_queue")) {
+    if (record.channel === "input" && (record.label === "queued" || record.label === "terminal_queue" || record.label === "delivery")) {
       const text = rawRecordText(record);
       const data = text === undefined ? undefined : parseJson(text);
       const value = data?.ok && isJsonObject(data.value) ? data.value : undefined;
-      if (record.label === "terminal_queue" && typeof value?.input_id === "string") s.terminalRows.add(value.input_id);
-      const command = value && isJsonObject(value.command) && typeof value.command.name === "string" ? (value.command as unknown as InputPlan["command"]) : undefined;
-      const action = value && isJsonObject(value.action) && typeof value.action.id === "string" ? (value.action as unknown as InputPlan["action"]) : undefined;
-      if (typeof value?.input_id === "string" && (command || action)) s.queuedPlans.set(value.input_id, command ? { kind: "command", command } : { kind: "action", action: action! });
+      if (typeof value?.input_id !== "string") return;
+      if (record.label === "delivery") {
+        if (value.action === "steering" && value.inferred === true) s.inferredSteers.add(value.input_id);
+        else s.inferredSteers.delete(value.input_id);
+        return;
+      }
+      if (record.label === "terminal_queue") s.terminalRows.add(value.input_id);
+      const command = isJsonObject(value.command) && typeof value.command.name === "string" ? (value.command as unknown as InputPlan["command"]) : undefined;
+      const action = isJsonObject(value.action) && typeof value.action.id === "string" ? (value.action as unknown as InputPlan["action"]) : undefined;
+      if (command || action) s.queuedPlans.set(value.input_id, command ? { kind: "command", command } : { kind: "action", action: action! });
     }
     if (record.channel === "transcript" && record.label === "imported") {
       const text = rawRecordText(record);
@@ -2890,7 +2908,10 @@ export class BridgeEngine {
     if (next.state !== "failed") delete next.retryable;
     if (next.state !== "failed" && next.state !== "unknown" && change.error === undefined) delete next.error;
     this.#emit(s, { type: "input_updated", input: next });
-    if (next.state !== "sending") s.deliveryDeadlines.delete(id);
+    if (next.state !== "sending") {
+      s.deliveryDeadlines.delete(id);
+      s.inferredSteers.delete(id);
+    }
     // Start or cancel the decoder's late match window at the same point on replay.
     if ((input.state === "sending" && next.state === "unknown") || ((input.state === "unknown" || input.native) && next.state === "cancelled")) {
       this.#appendRaw(s, "input", { text: JSON.stringify({ kind: "delivery", input_id: id, action: next.state }) }, { label: "delivery" });
@@ -2990,21 +3011,39 @@ export class BridgeEngine {
     });
   }
 
-  #native(s: S, id: string, steer: boolean): void {
+  #native(s: S, id: string, evidence: "native" | "missing" | "steering", index?: number): void {
     const input = s.tl.inputs.get(id);
-    if (!input || !(input.state === "sending" || (input.native && input.state === "queued")) || (input.native && (input.state === "sending") === steer)) return;
+    if (!input || !(input.state === "sending" || (input.native && input.state === "queued"))) return;
+    const steer = evidence !== "native";
+    const unchanged = input.native && (input.state === "sending") === steer;
+    // A lingering preview cannot undo a promotion key or a row seen in the steering area.
+    if (input.native && input.state === "sending" && !s.inferredSteers.has(id)) return;
+    if (unchanged && evidence !== "steering") return;
     const action = steer ? "steering" : "native";
-    this.#appendRaw(s, "input", { text: JSON.stringify({ kind: "delivery", input_id: id, action }) }, { label: "delivery" });
+    const inferred = evidence === "missing";
+    if (inferred) s.inferredSteers.add(id);
+    else s.inferredSteers.delete(id);
+    this.#appendRaw(s, "input", { text: JSON.stringify({ kind: "delivery", input_id: id, action, ...(inferred && { inferred }) }) }, { label: "delivery" });
+    // Confirmation changes what a later redraw can do, without renewing a delivery deadline.
+    if (unchanged) return;
     s.deliveryDeadlines.delete(id);
     if (steer) {
       this.#setInput(s, id, { state: "sending", native: true });
       this.#awaitDelivery(s, id, "taken");
     } else {
-      const at = this.#nativeRows(s).length;
+      const at = index ?? this.#nativeRows(s).length;
       s.queue.splice(at, 0, id);
       this.#setInput(s, id, { state: "queued", native: true, position: at + 1 });
     }
     this.#renumber(s);
+  }
+
+  /** A group shortcut also promotes rows missing from the latest preview. A single-row shortcut only affects its target. */
+  #confirmPromotion(s: S, target: string): void {
+    const all = this.#queueCard(s)?.recall === "all";
+    for (const row of s.tl.openInputs()) {
+      if (row.id === target || (all && row.native && (row.state === "queued" || s.inferredSteers.has(row.id)))) this.#native(s, row.id, "steering");
+    }
   }
 
   #releaseNative(s: S, input: PendingInput): void {
@@ -3046,6 +3085,7 @@ export class BridgeEngine {
     const native = this.#nativeRows(s);
     const used = new Set<string>();
     const visible: { id: string; text: string }[] = [];
+    let insertAt = 0;
     for (const [index, text] of rows.entries()) {
       const old = previous[index];
       const same = old && old.text === text && !used.has(old.id) && (previous.length === rows.length || s.tl.inputs.get(old.id)?.state === "queued");
@@ -3056,32 +3096,21 @@ export class BridgeEngine {
         const sent = writes.find((i) => this.#rowMatches(s, i, text)) ?? (!allowLocal ? writes.find((i) => !i.native && s.deliveryDeadlines.has(i.id)) : undefined);
         if (!sent && !allowLocal) {
           const hidden = native.find((i) => !used.has(i.id) && !rows.slice(index + 1).some((row) => this.#rowMatches(s, i, row)));
-          if (hidden) {
-            used.add(hidden.id);
-            visible.push({ id: hidden.id, text });
-          }
-          continue;
+          if (!hidden) continue;
+          id = hidden.id;
+        } else {
+          id = sent?.id ?? this.#terminalRow(s, text, index, "prompt");
+          this.#native(s, id, "native", insertAt);
         }
-        id = sent?.id ?? this.#terminalRow(s, text, index, "prompt");
-        if (!sent?.native) this.#native(s, id, false);
       }
+      // Missing rows remain until both areas have been matched. The last queued row's
+      // one-based position is the next insertion index. Promoted previews have no position.
+      insertAt = s.tl.inputs.get(id)?.position ?? insertAt;
       used.add(id);
       visible.push({ id, text });
     }
     s.visibleQueue = visible;
-    const missing = native.filter((i) => !used.has(i.id) && previous.some((row) => row.id === i.id));
     const steering = screen.queue?.steering ?? [];
-    if (missing.length) {
-      const matched = queueDraftMatches(screen.input, missing.map((i) => this.#rowText(s, i)).join("\n"), "observe");
-      // A recall began with an empty composer. Even an unreadable new draft
-      // accounts for the vanished targets, but cannot be cleared or returned.
-      for (const i of missing) {
-        const inDraft = screen.input.empty === false && recalled.some((row) => row.id === i.id) && !steering.some((text) => this.#rowMatches(s, i, text));
-        if (matched || inDraft) this.#setInput(s, i.id, { state: "cancelled" });
-        else this.#native(s, i.id, true);
-      }
-      this.#renumber(s);
-    }
     s.visibleSteering = steering.flatMap((text, index) => {
       const old = s.visibleSteering?.[index];
       const same = old && old.text === text && !used.has(old.id) && (s.visibleSteering?.length === steering.length || s.tl.inputs.get(old.id)?.state === "sending");
@@ -3092,10 +3121,23 @@ export class BridgeEngine {
       const write = match ?? (!allowLocal ? open.find((i) => i.state === "sending" && !i.native && !used.has(i.id) && s.deliveryDeadlines.has(i.id)) : undefined);
       if (!same && !write && !allowLocal) return [];
       const id = same ? old.id : (write?.id ?? this.#terminalRow(s, text, index, "steer"));
-      this.#native(s, id, true);
+      this.#native(s, id, "steering");
       used.add(id);
       return [{ id, text }];
     });
+    // Only infer a promotion after accounting for both visible areas.
+    const missing = native.filter((i) => !used.has(i.id) && previous.some((row) => row.id === i.id));
+    if (missing.length) {
+      const matched = queueDraftMatches(screen.input, missing.map((i) => this.#rowText(s, i)).join("\n"), "observe");
+      // A recall began with an empty composer. Even an unreadable new draft
+      // accounts for the vanished targets, but cannot be cleared or returned.
+      for (const i of missing) {
+        const inDraft = screen.input.empty === false && recalled.some((row) => row.id === i.id) && !steering.some((text) => this.#rowMatches(s, i, text));
+        if (matched || inDraft) this.#setInput(s, i.id, { state: "cancelled" });
+        else this.#native(s, i.id, "missing");
+      }
+      this.#renumber(s);
+    }
     for (const i of s.tl.openInputs()) {
       if (!i.native) continue;
       if (used.has(i.id)) s.deliveryDeadlines.delete(i.id);
@@ -3149,7 +3191,7 @@ export class BridgeEngine {
         if (step.type !== "done" || !targets.some((i) => s.tl.inputs.get(i.id)?.state === "queued")) {
           this.#replyError(conn, id, abpError("input_not_editable", "the requested message was no longer queued"), s.id);
         } else if (action === "promote") {
-          if (step.queue !== "queued") for (const i of targets) this.#native(s, i.id, true);
+          if (step.queue !== "queued") this.#confirmPromotion(s, inputId);
           this.#reply(conn, id, {}, s.id);
         } else {
           this.#reply(conn, id, { returned: this.#withdraw(s, targets, false) } as unknown as JsonValue, s.id);
@@ -3448,9 +3490,8 @@ export class BridgeEngine {
         { kind, input_id: id, text: plan.text, ...(input!.ext ? { ext: input!.ext } : {}) },
         (step, run) => {
           const current = s.tl.inputs.get(id);
-          if (step.type === "done" && step.queue === "promoted" && this.#queueCard(s)?.recall === "all") {
-            for (const row of this.#nativeRows(s)) this.#native(s, row.id, true);
-            this.#native(s, id, true);
+          if (step.type === "done" && step.queue === "promoted") {
+            this.#confirmPromotion(s, id);
             return;
           }
           if (current?.state !== "sending") return;

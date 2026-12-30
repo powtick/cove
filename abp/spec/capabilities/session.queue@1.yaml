@@ -47,6 +47,7 @@ behavior:
   - A visible dialog or startup blocker holds a queued prompt. A dialog appearing during input preparation can still abort the write with `dialog_open`. A new draft at that point gives `input_draft`.
   - Submit prompts using the native queue key as soon as the composer is available. Commands and actions wait for idle.
   - Each write keeps its delivery deadline until the screen or agent confirms acceptance. Wait for confirmation before writing a follower. Native rows have no expiry while queued. Only an explicit all flag permits cancelling siblings. Local edits leave the draft untouched.
+  - If a row disappeared and reappears, restore its queue position without writing it again unless the promotion key or the steering area confirmed promotion.
   - When a recall key removes native rows into a previously empty composer, mark them `cancelled` unless delivery won the race. Leave unverifiable text in the terminal and exclude it from `returned`.
   - A failed or uncertain send or the loss of the agent process can pause the queue.
   - A matching user message within 10 minutes of the first `unknown` delivery record, or the recorded `delivery_timeout_ms` if longer, clears that input's hold and lets the next prompt go when the agent is free. Queueing a follower preserves the match. Expiry alone leaves the queue paused.

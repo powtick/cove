@@ -1,4 +1,5 @@
 import { concatBytes, type TerminalDisplay } from "@agent-bridge/protocol";
+import type { Scheduler } from "../../platform/clock.js";
 import type { AttachHandlers, AttachOptions, TerminalAttachment, TerminalHost, TerminalRecord } from "../terminal-hosts/host.js";
 import { NodeTerminal } from "./emulator.js";
 import type { TerminalSessionRecord } from "./records.js";
@@ -48,17 +49,23 @@ export function liveTerminal(record: TerminalSessionRecord, host: TerminalRecord
   };
 }
 
+interface PaintOptions {
+  readonly scheduler: Scheduler;
+  readonly callbacks: TerminalSessionCallbacks;
+  readonly onClosed: AttachHandlers["onClosed"];
+  readonly mode: "launch" | "reattach";
+}
+
 /**
- * Attaches, feeds the first paint to `screen`, and returns those bytes; later output is forwarded with
- * the screen's snapshot. A paint is a picture, not the program asking: its queries are never answered.
+ * Attaches and parses the host's initial picture without replying to its queries. Forward that paint
+ * as output only on launch. Live bytes and completed frames follow in parser order.
  * Input queued while no stream was open is written as soon as this one is.
  */
 export async function attachAndPaint(
   host: TerminalHost,
-  callbacks: TerminalSessionCallbacks,
-  onClosed: AttachHandlers["onClosed"],
   live: LiveTerminal,
   screen: NodeTerminal,
+  { scheduler, callbacks, onClosed, mode }: PaintOptions,
 ): Promise<{ readonly attachment: TerminalAttachment; readonly firstScreen: Uint8Array }> {
   const collected: Uint8Array[] = [];
   const ref: { current?: TerminalAttachment } = {};
@@ -70,7 +77,7 @@ export async function attachAndPaint(
         screen.feed(bytes);
         return;
       }
-      screen.feed(bytes, () => callbacks.onOutput?.(activeRecord(live).session, bytes, screen.snapshot()));
+      screen.feed(bytes, () => callbacks.onOutput?.(activeRecord(live).session, bytes, screen.cols));
     },
     onClosed: (info) => {
       if (live.attachment === ref.current) live.attachment = undefined;
@@ -88,20 +95,26 @@ export async function attachAndPaint(
   ref.current = attachment;
   live.attachment = attachment;
   live.opening = false;
+  const firstScreen = concatBytes(...collected);
   // Finish the paint in the parser queue. A live chunk can be parsed before an awaiting caller resumes.
   await new Promise<void>((resolve) => {
     screen.after(() => {
       screen.takeReplies();
+      screen.watchFrames(scheduler, (snapshot) => callbacks.onSnapshot?.(activeRecord(live).session, snapshot));
       if (screen !== live.screen) {
         live.screen.dispose();
         live.screen = screen;
         screen.setDisplay(live.display);
         callbacks.onModes?.(activeRecord(live).session, screen.modeBytes("existing"));
+        screen.publishFrame();
+      } else if (mode === "launch" && firstScreen.length > 0) {
+        callbacks.onOutput?.(live.session, firstScreen, screen.cols);
+        screen.publishFrame();
       }
       resolve();
     });
   });
-  return { attachment, firstScreen: concatBytes(...collected) };
+  return { attachment, firstScreen };
 }
 
 /** Serializes external writes with the foreground check. A disconnected stream queues bytes for its next verified attachment. */

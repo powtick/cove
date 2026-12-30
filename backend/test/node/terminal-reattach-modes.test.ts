@@ -64,7 +64,9 @@ async function attach(early = "", kind: "agent" | "foreground" | "setup" = "agen
   });
   const output: string[] = [];
   const shellOutput: string[] = [];
+  const frames: string[][] = [];
   bridge.onInput((input) => {
+    if (input.type === "screen" && input.session === session) frames.push(input.snapshot.lines.filter(Boolean));
     if (input.type === "terminal_output") (input.session === owner ? shellOutput : output).push(utf8Decode(input.bytes));
   });
   const attached = await terminals.reattachAll();
@@ -91,8 +93,18 @@ async function attach(early = "", kind: "agent" | "foreground" | "setup" = "agen
     return target.inputs.map(({ bytes }) => utf8Decode(bytes));
   }
 
-  return { paint, open, prompt, errors, output, shellOutput, daemon, terminals, target, store: runtime.store };
+  return { paint, open, prompt, errors, output, shellOutput, frames, daemon, terminals, target, store: runtime.store };
 }
+
+test.each(["agent", "setup", "foreground"] as const)("registration during a frame skips both the stale and partial pictures (%s)", async (kind) => {
+  const t = await attach("initial", kind);
+  await t.paint("\x1b[?2026h\x1b[2J\x1b[Hpartial");
+  await t.open();
+  expect(t.frames).toEqual([]);
+  await t.paint(" and complete\x1b[?2026l");
+  expect(t.frames).toEqual([["partial and complete"]]);
+  expect(t.errors).toEqual([]);
+});
 
 test("a large first paint can arrive after attach and before the bridge opens", async () => {
   const t = await attach();
@@ -152,24 +164,27 @@ test("a live mode change after registration can disable paste", async () => {
   expect(await t.prompt()).toEqual(plain);
 });
 
-test("output during history loading follows the mode handoff without an old paint overriding it", async () => {
-  const t = await attach(enable + composer);
+test.each(["agent", "setup", "foreground"] as const)("output during history loading hands off modes and publishes its frame once (%s)", async (kind) => {
+  const t = await attach(enable + composer, kind);
   const head = t.store.head.bind(t.store);
   const registered = Promise.withResolvers<void>();
   const finish = Promise.withResolvers<void>();
   spyOn(t.store, "head").mockImplementation(async (id) => {
+    if (id !== session) return head(id);
     registered.resolve();
     await finish.promise;
     return head(id);
   });
   const reopening = t.open();
   await registered.promise;
-  t.daemon.output(t.target.address, utf8Encode(disable));
+  const live = `${disable}\x1b[?2026h\x1b[2J\x1b[H${composer}\x1b[?2026l`;
+  t.daemon.output(t.target.address, utf8Encode(live));
   await t.terminals.settled(session);
   finish.resolve();
   await reopening;
-  expect(await t.prompt()).toEqual(plain);
-  expect(t.output.at(-1)).toBe(disable);
+  expect(t.frames).toEqual([composer.split("\r\n")]);
+  if (kind !== "setup") expect(await t.prompt()).toEqual(plain);
+  expect(t.output.at(-1)).toBe(live);
 });
 
 test("a foreground agent gets its shell's current mode and returns the updated mode on exit", async () => {

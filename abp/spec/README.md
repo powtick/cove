@@ -15,7 +15,7 @@ Status: **draft**. Everything here may change until the first dated protocol ver
 | [protocol/terminal.md](protocol/terminal.md) | Channels, the picture on attach, who decides the size, remote input and dropped frames, terminal queries |
 | [capabilities/](capabilities/) | One card per capability: its metadata; its behavior is a conformance suite |
 | [adapter.md](adapter.md) | The adapter contract: manifests, versions, requirements, decoders, sources, hooks, screens, step machines |
-| [bridge.md](bridge.md) | Between the bridge and the product: the Store, inputs and outputs, method categories, configuration, ids, lanes |
+| [bridge.md](bridge.md) | The product and bridge contract for the Store, inputs and outputs, complete terminal frames, method categories, configuration, ids and lanes |
 | [conformance.md](conformance.md) | How behavior is tested, and the standard scenarios every agent is recorded in |
 | [client-cases/](client-cases/) | Language-neutral cases every client engine must pass |
 | [versioning.md](versioning.md) | SDK, protocol, capability and agent versions; compatibility rules |

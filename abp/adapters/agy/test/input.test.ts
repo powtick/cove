@@ -490,6 +490,27 @@ describe("in the bridge", () => {
     return session;
   };
 
+  test("a residual queue after the promotion key stays promoted across reattachment", async () => {
+    const world = new World({ adapters: [agy] });
+    const session = await open(world, "00000000-0000-7000-8000-000000000003");
+    const client = await world.connect("phone");
+    await client.subscribe(session);
+    await world.output(session, "\x1b]7501;state=working:app=antigravity\x07");
+    await world.screen(session, screen("working"));
+    await client.call("session/prompt", { session, input_id: "a", parts: [{ type: "text", text: "河岸记录" }] });
+    const lines = ["▸ 河岸记录 (alt+m to send immediately)", "─".repeat(100), ">", "─".repeat(100), "  Press up to edit queued messages"];
+    const queued = { lines, cols: 100, rows: lines.length, cursor: { row: 2, col: 2 } };
+    await world.screen(session, queued);
+    await client.call("input/send_now", { session, input_id: "a" });
+    expect(world.typed(session)).toEndWith("\x1bm");
+    const next = world.restart();
+    await next.open({ ...world.specs.get(session)!, reattach: { run: client.snapshot(session).session.run!.id } });
+    await next.screen(session, queued);
+    const desk = await next.connect("desk");
+    expect((await desk.subscribe(session)).inputs).toMatchObject([{ id: "a", native: true, state: "sending" }]);
+    expect(next.typed(session)).toBe("");
+  });
+
   test("a setting relaunch keeps the same active session unless launching fails", async () => {
     const terminal = { writable: true, cols: 100, rows: 30, screen: true };
     for (const ok of [true, false]) {

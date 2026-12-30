@@ -46,7 +46,7 @@ import {
 import { buildFsOps, buildUpdater, buildWorkspaceSubsystems, createOpDispatcher } from "./runtime-ops.js";
 import type { IdentityStore } from "./storage/identity.js";
 import { createNodePaths, type NodePaths } from "./storage/paths.js";
-import { openTerminalSession } from "./terminal/bridge.js";
+import { openTerminalSession, sendTerminalFrame } from "./terminal/bridge.js";
 import { TerminalRecords } from "./terminal/records.js";
 import { exitReason, type ReattachedTerminal, SessionTerminals, sessionExit } from "./terminal/sessions.js";
 import { startupDecision } from "./terminal/startup.js";
@@ -473,7 +473,7 @@ export class NodeRuntime {
       await this.bridge.onTerminalResized(terminal.session, terminal.cols, terminal.rows);
       // The paint may have been fed while the session was being opened; take the screen after it settled.
       await this.terminals.settled(terminal.session);
-      await this.bridge.onScreen(terminal.session, this.terminals.snapshot(terminal.session) ?? terminal.snapshot);
+      await sendTerminalFrame(this.bridge, this.terminals, terminal);
       if (!terminal.alive) {
         const reason = exitReason(terminal);
         await this.launcher.onSessionEnded(terminal.session, run);

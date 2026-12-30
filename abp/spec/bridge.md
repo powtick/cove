@@ -16,7 +16,7 @@ The types named here live in [`@agent-bridge/bridge`](../packages/bridge/src/): 
 
 `BridgeEngine` is constructed with `BridgeOptions`: the `BridgeConfig` settings (see [Configuration](#configuration)), the `adapters` (definitions made with `defineAgent`), the session id generator `ids` (see [Session ids](#session-ids)) and how terminal pictures are drawn, `terminalPicture` and `drawTerminal` (see [Terminal pictures](#terminal-pictures)).
 
-`handle(input)` takes one `BridgeInput` and returns the `BridgeOutput`s to carry out, in the order they must happen. Named shorthands (`openSession`, `terminalOutput`, `hookHttp`, `clientBytes`, `tick`, …) call it. `applyPlan(plan)` asks the product to apply a configuration plan. Queries give the engine's current view: `session(id)`, `profile(id)` (the resolved capabilities), `sessions()`, `inputs(id)` (pending inputs), `openInteractions(id)`, `status(id)` (the transient status) and `terminalQuirks(id)` (how the product's terminal emulator treats the agent's queries; see [adapter.md](adapter.md#kitty-keyboard-protocol-and-terminal-queries)).
+`handle(input)` takes one `BridgeInput` and returns the `BridgeOutput`s to carry out, in the order they must happen. Named shorthands (`openSession`, `terminalOutput`, `hookHttp`, `clientBytes`, `tick`, …) call it. `applyPlan(plan)` asks the product to apply a configuration plan. Queries give the engine's current view: `session(id)`, `profile(id)` (the resolved capabilities), `sessions()`, `inputs(id)` (pending inputs), `openInteractions(id)`, `status(id)` (the transient status), `lastScreen(id)` (the latest applied terminal frame) and `terminalQuirks(id)` (how the product's terminal emulator treats the agent's queries; see [adapter.md](adapter.md#kitty-keyboard-protocol-and-terminal-queries)).
 
 The engine keeps the session table and each session's timeline; numbers raw records and events (`{epoch, seq}`); runs the adapters' decoders and step machines; holds pending inputs and the input queue; settles interactions first come, first served; answers clients over JSON-RPC; carries the terminal plane through its terminal mux; scans terminal output for OSC 7501 and tracks terminal modes; checks, records and holds hooks; reads session record files; and keeps the summary table and the timeline projection current. Timeouts (step machine waits, agent requests, held hooks, unconfirmed inputs, record polling, client pings) advance on `tick`. The input queue waits while the screen shows an unsent draft. With `session.queue@1`, the default queue policy also puts a new prompt behind that draft.
 
@@ -41,7 +41,7 @@ Every input that reports something happening now carries `now_ms`.
 | `terminal_output` | the PTY | Bytes the terminal program wrote. |
 | `terminal_resized` | the PTY | The PTY has this size now. |
 | `terminal_view_resized` | the local window | The product's local window for the terminal has this size (for `resize_policy: "local_first"`), separate from the PTY's size. |
-| `screen` | its terminal emulator | The current screen as a `ScreenSnapshot`. |
+| `screen` | its terminal emulator | A complete display frame as a `ScreenSnapshot`. |
 | `local_input` | the local terminal | Someone typed at the local terminal. The product writes those keys itself; the bridge holds remote input and step machines for a moment. |
 | `session_hook` | a product-authenticated channel | The product binds the caller to an open session and supplies its id and the raw hook body. An unknown session gets 404. |
 | `hook_http` | its hook endpoint | A hook request (`HookRequest`: headers and body, verbatim) with the product's `hook_id`. Answered with exactly one `hook_response` with the same id, possibly later. |
@@ -62,6 +62,8 @@ Every input that reports something happening now carries `now_ms`.
 | `tick` | its timer | Time passed. |
 
 The engine option `adapterFacts` supplies host-wide adapter facts such as a custom configuration directory. History discovery uses them, and each session can override them in `SessionSpec.facts`.
+
+Each `screen` wakes step machines waiting for a redraw. The product MUST supply complete frames. During synchronized output (`CSI ? 2026 h` through `CSI ? 2026 l`), keep forwarding `terminal_output` and resizes and answering [terminal queries](protocol/terminal.md#terminal-queries-who-answers) immediately. Withhold `screen`, including on attachment and resize, until the frame ends. Never repeat the previous picture to fill the gap. A read can split a marker or contain the end of one frame and the start of another. Preserve every completed picture before any further output, even a clear between frames. On registration, skip a picture already supplied by live output. If an end marker never arrives, the emulator MUST bound the wait and publish the current picture at expiry. A command that exited before attachment has already produced its final picture.
 
 The product may send `terminal_output` and `screen` between `launch` and `launch_result`. The bridge logs the bytes once in arrival order and tracks modes from the first byte, including escape sequences split across the launch result. Each launch starts with fresh modes and a fresh [terminal picture](#terminal-pictures). Existing client channels stay attached across a relaunch.
 
@@ -204,6 +206,8 @@ When the terminal still has queued input or a stored startup warning, the bridge
 - A cursor that could not be stored has the file read again from the one that was; records stored already are skipped by where they start ([adapter.md](adapter.md#reading)).
 
 A submitted write retains its ordinary deadline until the screen or an agent record acknowledges it. Hold following prompts and steers until that evidence arrives. Only a terminal input or the first screen after reattachment can introduce a new local queue row. Otherwise reconcile unmatched previews with outstanding writes in order. Retire unmatched local previews once the agent is idle and the queue is empty.
+
+A native row can disappear before its delivery is recorded. If disappearance alone suggested promotion, a matching queue row restores the input to `queued` at its screen position, ahead of held inputs, without typing again. Insert each new or returning row immediately after the preceding visible queued row, or at the front if there is none. Other rows may disappear in the same frame. A promotion key or a match in the steering area confirms promotion even when an old queue preview lingers. A group shortcut confirms the entire native queue, including rows whose promotion was only inferred. A single-row shortcut confirms only its target. Preserve that distinction through [delivery records](adapter.md#raw-records) on reattachment.
 
 During a native edit the bridge rechecks every targeted input before each step. A delivery or a local edit invalidates the operation before a recovered history entry can be cleared or submitted.
 

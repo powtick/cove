@@ -278,6 +278,8 @@ export const NODE_DEFAULT_COLS = 120;
 export const NODE_DEFAULT_ROWS = 36;
 /** Lines of scrollback the node's emulator keeps per terminal, for the picture a client gets when it attaches. */
 export const NODE_TERMINAL_SCROLLBACK = 2000;
+/** Maximum time to hold a synchronized terminal repaint if the program never ends it. */
+export const TERMINAL_FRAME_TIMEOUT_MS = SECOND_MS;
 /** Paper colors and the host's nominal cell until a viewer reports device pixels. */
 export const DEFAULT_TERMINAL_DISPLAY: TerminalDisplay = { fg: "#25272c", bg: "#ffffff", cursor: "#25272c", cell: [10, 20] };
 /** What agent terminals say they are when the inherited environment says nothing better (or `dumb`). */

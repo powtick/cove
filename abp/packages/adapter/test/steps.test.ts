@@ -237,6 +237,20 @@ describe("decoder helpers", () => {
     expect(ledger.userMessage("y")).toBeUndefined();
   });
 
+  test("a native correction undoes steering priority without duplicating the ledger entry", () => {
+    const ledger = new InputLedger();
+    for (const [i, id] of ["first", "second"].entries()) {
+      ledger.note(input(2 * i + 1, { input_id: id, text: "同一条记录" }));
+      ledger.note(input(2 * i + 2, { input_id: id, action: "native" }, "delivery"));
+    }
+    ledger.note(input(5, { input_id: "second", action: "steering" }, "delivery"));
+    ledger.note(input(6, { input_id: "second", action: "native" }, "delivery"));
+    ledger.note(input(7, {}, "local_input"));
+    expect(ledger.userMessage("同一条记录")?.input_id).toBe("first");
+    expect(ledger.userMessage("同一条记录")?.input_id).toBe("second");
+    expect(ledger.userMessage("同一条记录")).toBeUndefined();
+  });
+
   test("a non-head action cannot take a message ahead of a native prompt", () => {
     const ledger = new InputLedger();
     ledger.note(input(1, { input_id: "first", text: "queued" }));
