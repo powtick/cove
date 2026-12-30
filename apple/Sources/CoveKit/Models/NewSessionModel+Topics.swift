@@ -46,7 +46,7 @@ extension NewSessionModel {
     public var startsTopic: Bool { if case .topic = purpose { true } else { false } }
 
     var replacingHome: TopicHome? {
-        guard case .replace(let id, _) = purpose else { return nil }
+        guard case .replace(let id, _) = purpose, domain?.hasTopicHomes == true else { return nil }
         return domain?.topics[id]?.home
     }
 

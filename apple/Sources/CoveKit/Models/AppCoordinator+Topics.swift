@@ -128,7 +128,7 @@ public final class TopicFormModel: Identifiable {
     /// An existing main session fixes the domain. For a new one, let people choose it before importing.
     public var repositoryDomains: [DomainModel] {
         guard picked == nil else { return [] }
-        return coordinator.appStore.domains.filter { $0.hasModule(.topics) && $0.hasTopicHomes }
+        return coordinator.appStore.domains.filter(\.hasTopicHomes)
     }
 
     public func chooseRepositoryDomain(_ id: String) {

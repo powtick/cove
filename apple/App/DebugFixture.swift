@@ -167,6 +167,9 @@
                 hello.hub.name = name
                 // Push would ask for permission.
                 hello.modules = [.automations, .plugins] + (hasTopics ? [.topics] : []) + (hasInbox ? [.inbox] : [])
+                hello.constants.topicReposMax = hasTopics && index == 0 ? SharedConstants.defaults.topicReposMax : nil
+                hello.constants.topicRepoNoteMaxChars =
+                    hasTopics && index == 0 ? SharedConstants.defaults.topicRepoNoteMaxChars : nil
                 domain.apply(.connected(hello))
                 domain.apply(.stateChanged(.connected))
                 domain.replaceDevices(fixture.devices, cursor: nil)

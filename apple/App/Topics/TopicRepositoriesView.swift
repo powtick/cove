@@ -154,7 +154,7 @@ private struct RepositoryNote: View {
                         if await model.change(.note(row, text)) { dismiss() }
                     }
                 }
-                .disabled(model.saving || text.utf16.count > 1024)
+                .disabled(model.saving || !model.fitsNote(text))
             }
         }
         .onAppear {

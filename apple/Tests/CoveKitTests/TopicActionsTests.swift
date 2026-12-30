@@ -17,10 +17,13 @@ struct TopicActionsTests {
     }
 
     /// A domain whose hub has topics, and one of its topics on `h.row`.
-    private func harness(withTopic: Bool = true) async throws -> (h: MenuHarness, topic: TopicEntry?) {
+    private func harness(withTopic: Bool = true, homes: Bool = false) async throws -> (
+        h: MenuHarness, topic: TopicEntry?
+    ) {
         let h = try await MenuHarness.connected()
         var hello = h.server.fixture.hello
         hello.modules = [.topics]
+        hello.constants.topicReposMax = homes ? SharedConstants.defaults.topicReposMax : nil
         h.domain.apply(.connected(hello))
         h.domain.replaceTopics(withTopic ? [topic("Billing", main: h.row.summary.id)] : [], cursor: nil)
         return (h, h.domain.topicEntries.first)
@@ -226,7 +229,7 @@ extension TopicActionsTests {
     }
 
     @Test func staleNoteReplaysOnlyThatNoteOnTheHubsList() async throws {
-        let (h, entry) = try await harness()
+        let (h, entry) = try await harness(homes: true)
         let a = project("one")
         let b = project("two")
         let c = project("three", note: "Their note")
@@ -254,7 +257,7 @@ extension TopicActionsTests {
     }
 
     @Test func aConcurrentRemovalIsNotUndoneByAnEdit() async throws {
-        let (h, entry) = try await harness()
+        let (h, entry) = try await harness(homes: true)
         let row = project("one")
         let other = project("two", note: "Keep")
         var fresh = home(h, repos: [row])
@@ -271,7 +274,7 @@ extension TopicActionsTests {
     }
 
     @Test func creatingWithEitherMainCarriesTheSelection() async throws {
-        let (h, _) = try await harness()
+        let (h, _) = try await harness(homes: true)
         let made = home(h)
         let form = TopicFormModel(coordinator: h.coordinator)
         let row = project("one")
@@ -301,7 +304,7 @@ extension TopicActionsTests {
     }
 
     @Test func eachDomainKeepsItsOwnChoices() async throws {
-        let (h, _) = try await harness()
+        let (h, _) = try await harness(homes: true)
         let billing = home(h)
         let second = DomainModel(
             record: .init(id: "other", name: "Other", addresses: [], fingerprint: h.domain.record.fingerprint),
@@ -328,10 +331,9 @@ extension TopicActionsTests {
     }
 
     @Test func importIsImmediateAndOutlivesCancellation() async throws {
-        let (h, _) = try await harness()
+        let (h, _) = try await harness(homes: true)
         _ = home(h)
-        let form = TopicFormModel(coordinator: h.coordinator)
-        let model = form.repositories
+        let model = TopicFormModel(coordinator: h.coordinator).repositories
         let picker = try #require(model.importer(on: h.row.device))
         let device = try #require(picker.device)
         let project = CoveWorkspace(
@@ -361,6 +363,29 @@ extension TopicActionsTests {
         #expect(model.importer(on: device.deviceID) == nil)
     }
 
+    @Test func theFirstTopicUsesTheLimitAdvertisedByHello() async throws {
+        let (h, _) = try await harness(withTopic: false)
+        let form = TopicFormModel(coordinator: h.coordinator)
+        let page = h.coordinator.newTopic()
+        #expect(!form.repositories.available && !page.usesTopicHome)
+        var hello = try #require(h.domain.hello)
+        hello.constants.topicReposMax = 1
+        hello.constants.topicRepoNoteMaxChars = 2
+        h.domain.apply(.connected(hello))
+        #expect(form.repositories.available && !form.repositories.full)
+        #expect(form.repositories.fitsNote("  🏠 ") && !form.repositories.fitsNote("🏠x"))
+        #expect(await form.repositories.change(.add(project("first"))))
+        #expect(form.repositories.full)
+        form.start(page)
+        #expect(page.target?.place == .topicHome)
+        await page.loadModelMenu()
+        page.draftText = "First"
+        await h.server.reject(CoveOps.topicStart.name, name: "capability_missing")
+        #expect(await page.create() == nil)
+        let call = try #require(await sent(CoveOps.topicStart.name, h).first)
+        #expect(call["place"] == nil && call["repos"] != nil)
+    }
+
     @Test func aHubWithoutHomeFieldsKeepsThePlace() async throws {
         let (h, entry) = try await harness()
         let old = try #require(entry)
@@ -384,7 +409,7 @@ extension TopicActionsTests {
     }
 
     @Test func theHomeFollowsItsNameWithoutBecomingAProject() async throws {
-        let (h, _) = try await harness()
+        let (h, _) = try await harness(homes: true)
         var billing = home(h)
         var main = h.row
         main.topic = billing.id
@@ -414,7 +439,7 @@ extension TopicActionsTests {
     }
 
     @Test func filesAddressTheHomeEvenWhenTheMainSessionIsElsewhere() async throws {
-        let (h, entry) = try await harness()
+        let (h, entry) = try await harness(homes: true)
         var billing = home(h)
         let model = TopicRepositories(coordinator: h.coordinator, topic: try #require(entry?.id))
         let folder = try #require(model.files())
@@ -430,7 +455,7 @@ extension TopicActionsTests {
     }
 
     @Test func moveChecksTheSourceAndKeepsTheDraftWhenTheCopyFails() async throws {
-        let (h, _) = try await harness()
+        let (h, _) = try await harness(homes: true)
         let current = home(h)
         let page = h.coordinator.replacement(for: try #require(h.domain.topicEntries.first))
         let destination = try #require(

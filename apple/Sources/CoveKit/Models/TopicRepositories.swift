@@ -41,7 +41,8 @@ public enum TopicRepoChange: Sendable {
 
 extension DomainModel {
     var hasTopicHomes: Bool {
-        topics.values.contains { $0.home != nil || $0.repos != nil }
+        // Only a live hello can advertise creation support, including before the first topic exists.
+        hasModule(.topics) && hello?.constants.topicReposMax != nil
     }
 }
 
@@ -74,7 +75,15 @@ public final class TopicRepositories {
     public var domain: DomainModel? { domainID.flatMap(coordinator.appStore.domain(id:)) }
     public var available: Bool { domain?.hasTopicHomes == true }
     public var rows: [TopicRepo] { topic?.repos ?? domainID.flatMap { drafts[$0] } ?? [] }
-    public var full: Bool { rows.count >= 200 }
+    public var full: Bool {
+        rows.count >= (domain?.hello?.constants.topicReposMax ?? SharedConstants.defaults.topicReposMax ?? .max)
+    }
+
+    public func fitsNote(_ text: String) -> Bool {
+        text.trimmingCharacters(in: .whitespacesAndNewlines).utf16.count
+            <= (domain?.hello?.constants.topicRepoNoteMaxChars ?? SharedConstants.defaults.topicRepoNoteMaxChars ?? .max)
+    }
+
     public var world: NewSessionWorld? { domain.map(NewSessionWorld.init(domain:)) }
 
     public func online(_ device: String) -> Bool {

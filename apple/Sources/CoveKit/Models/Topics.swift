@@ -41,10 +41,12 @@ public struct TopicEntry: Identifiable, Hashable, Sendable {
         self.version = version
     }
 
-    init(domainID: String, topic: SessionTopic) {
+    @MainActor init(domain: DomainModel, topic: SessionTopic) {
+        let includeRepositories = domain.hasTopicHomes
         self.init(
-            id: ScopedTopicID(domainID: domainID, topicID: topic.id), name: topic.name, main: topic.mainSession,
-            open: topic.open, closed: topic.closed, version: topic.version, home: topic.home, repos: topic.repos)
+            id: ScopedTopicID(domainID: domain.id, topicID: topic.id), name: topic.name, main: topic.mainSession,
+            open: topic.open, closed: topic.closed, version: topic.version,
+            home: includeRepositories ? topic.home : nil, repos: includeRepositories ? topic.repos : nil)
     }
 
     /// Nothing in it is open any more.
@@ -169,7 +171,7 @@ extension DomainModel {
     /// Its topics, the oldest first.
     public var topicEntries: [TopicEntry] {
         topics.values.sorted { ($0.createdAt.rawValue, $0.id) < ($1.createdAt.rawValue, $1.id) }
-            .map { TopicEntry(domainID: id, topic: $0) }
+            .map { TopicEntry(domain: self, topic: $0) }
     }
 
     /// Replaces the topics from a fresh `_cove/topic/list` response.
