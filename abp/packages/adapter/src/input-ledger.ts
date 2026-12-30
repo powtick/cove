@@ -26,6 +26,8 @@ export interface InputRecordData {
    * and sets `action` to `native`, `steering`, `unknown` or `cancelled`.
    */
   readonly action?: string;
+  /** A steering record inferred only from a missing row. A later native record can correct it. */
+  readonly inferred?: boolean;
   /** For a finished rewind (`action: "done"`): the first turn it removed. */
   readonly to?: string;
   /** For a finished fork inside the agent's UI (`kind: "fork"`, `action: "done"`): the original session's native id. */

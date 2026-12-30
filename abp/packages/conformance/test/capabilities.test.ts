@@ -416,3 +416,134 @@ test("a promotion that recalls the draft but cannot verify it never submits or t
   expect(await prompt("A")).toMatchObject({ replayed: true, state: "cancelled" });
   expect(await prompt("B")).toMatchObject({ replayed: true, state: "cancelled" });
 });
+
+test("a clipped first preview during the second write is corrected in screen order before interrupt", async () => {
+  const world = nativeWorld();
+  const session = await echoScript.start(world);
+  const phone = await world.connect("phone");
+  await phone.subscribe(session);
+  const screen = (text: string) => world.screen(session, screenFromText(240, 24, text));
+  const first = "从码头出发，沿河步行，经过一片开满鲜花的草地，再到山脚的车站集合。".repeat(3).slice(0, 77);
+  const second = "请将今天中午的天气记录和傍晚的云层变化整理成两份简短的观察笔记。";
+  await echoScript.deliver!(world, session, "start");
+  await world.output(session, "\x1b]7501;state=working\x07");
+  await screen(">");
+  await phone.call("session/prompt", { session, input_id: "a", parts: [{ type: "text", text: first }] });
+  await screen(`queued: ${first}\n>`);
+  await phone.call("session/prompt", { session, input_id: "b", parts: [{ type: "text", text: second }] });
+  await screen(`queued: ${first}\n> ${second}`);
+  await screen(`queued: ${first.slice(0, 39)}\n> ${second}`);
+  await screen(`queued: ${first.slice(0, 58)}\nqueued: ${first.slice(0, 39)}\n> ${second}`);
+  await screen(`queued: ${first}\nqueued: ${second}\n>`);
+  await world.advance(700_000);
+  expect(phone.snapshot(session).inputs).toMatchObject([
+    { id: "a", native: true, state: "queued", position: 1 },
+    { id: "b", native: true, state: "queued", position: 2 },
+  ]);
+  expect(world.typed(session)).toBe(`${first}\t${second}\t`);
+  const id = phone.send({ method: "session/interrupt", params: { session, idempotency_key: "stop" } });
+  await world.settle();
+  await screen(`> ${first} ${second}`);
+  expect(world.typed(session)).toEndWith("\x15");
+  await screen(">");
+  expect(phone.answers.get(id)).toMatchObject({
+    ok: true,
+    value: {
+      returned: [
+        { id: "a", returned: true },
+        { id: "b", returned: true },
+      ],
+    },
+  });
+  expect(phone.snapshot(session).inputs).toEqual([]);
+});
+
+test.each(["live", "restart"])("only a disappearance without promotion evidence can be reversed (%s)", async (mode) => {
+  const { world, session, phone, screen } = await nativeSession();
+  await screen(">");
+  expect(phone.snapshot(session).inputs.map((i) => i.state)).toEqual(["sending", "sending"]);
+  await screen("steering: B\n>");
+  const current = mode === "live" ? world : world.restart();
+  if (current !== world) await current.open({ ...world.specs.get(session)!, reattach: { run: phone.snapshot(session).session.run!.id } });
+  const client = await current.connect("next");
+  await client.subscribe(session);
+  await current.screen(session, screenFromText(80, 24, "queued: A\nqueued: B\n>"));
+  expect(client.snapshot(session).inputs).toMatchObject([
+    { id: "A", state: "queued", native: true, position: 1 },
+    { id: "B", state: "sending", native: true },
+  ]);
+  expect(current.typed(session)).toBe(current === world ? "A\tB\t" : "");
+});
+
+test("an inferred promotion returns to its screen position ahead of held inputs, including on replay", async () => {
+  const { world, session, phone, screen, prompt } = await nativeSession();
+  await screen("queued: B\n> draft");
+  await prompt("C");
+  await screen("queued: A\nqueued: B\n> draft");
+  const next = world.restart();
+  await next.open({ ...world.specs.get(session)!, reattach: { run: phone.snapshot(session).session.run!.id } });
+  const desk = await next.connect("desk");
+  await desk.subscribe(session);
+  expect(desk.snapshot(session).inputs.map((i) => [i.id, i.state, i.position, !!i.native])).toEqual([
+    ["A", "queued", 1, true],
+    ["B", "queued", 2, true],
+    ["C", "queued", 3, false],
+  ]);
+  expect(next.typed(session)).toBe("");
+});
+
+test("a lingering confirmed preview does not count towards a restored row's position", async () => {
+  const { phone, screen, prompt, session } = await nativeSession();
+  await prompt("C");
+  await screen("queued: A\nqueued: B\nqueued: C\n>");
+  await screen("queued: C\nsteering: A\n>");
+  await screen("queued: A\nqueued: B\nqueued: C\n>");
+  expect(phone.snapshot(session).inputs.map((i) => [i.id, i.state, i.position])).toEqual([
+    ["A", "sending", undefined],
+    ["B", "queued", 1],
+    ["C", "queued", 2],
+  ]);
+});
+
+test.each([
+  ["B", "C"],
+  ["C", "B"],
+])("a new native row follows screen order even when an earlier row disappears (%s, %s)", async (first, second) => {
+  const { world, phone, screen, prompt, session } = await nativeSession();
+  const queued = () =>
+    phone
+      .snapshot(session)
+      .inputs.filter((i) => i.state === "queued")
+      .sort((a, b) => a.position! - b.position!)
+      .map((i) => [i.id, i.position]);
+  await prompt("C");
+  const preview = `queued: ${first}\nqueued: ${second}\n>`;
+  await screen(preview);
+  expect(queued()).toEqual([
+    [first, 1],
+    [second, 2],
+  ]);
+  await screen(`queued: A\n${preview}`);
+  expect(queued()).toEqual([
+    ["A", 1],
+    [first, 2],
+    [second, 3],
+  ]);
+  await world.output(session, "\x1b]7501;state=working\x07");
+  const stop = phone.send({ method: "session/interrupt", params: { session, idempotency_key: "stop" } });
+  await world.settle();
+  await screen(`> A ${first} ${second}`);
+  await screen(">");
+  expect(phone.answers.get(stop)).toMatchObject({ ok: true, value: { returned: [{ id: "A" }, { id: first }, { id: second }] } });
+});
+
+test("a user message delivers a restored native row without a second write", async () => {
+  const { world, phone, screen, prompt, session } = await nativeSession();
+  await screen("queued: B\n>");
+  await screen("queued: A\nqueued: B\n>");
+  expect(phone.snapshot(session).inputs[0]).toMatchObject({ id: "A", state: "queued", position: 1, native: true });
+  await echoScript.deliver!(world, session, "A");
+  expect(await prompt("A")).toMatchObject({ replayed: true, state: "delivered" });
+  expect(phone.snapshot(session).inputs).toMatchObject([{ id: "B", state: "queued", position: 1 }]);
+  expect(world.typed(session)).toBe("A\tB\t");
+});

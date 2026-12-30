@@ -73,6 +73,8 @@ test("two native prompts wait across a long tool, cancel is fenced and promotion
   expect(await client.fails("input/cancel", { session, input_id: "B" })).toBe("input_not_editable");
   await client.call("input/send_now", { session, input_id: "B" });
   expect(world.typed(session)).toBe("A\rB\r\x18\x13");
+  await world.screen(session, queuedScreen("A"));
+  await world.screen(session, queuedScreen("A", "B"));
   expect(client.snapshot(session).inputs.map((i) => i.state)).toEqual(["sending", "sending"]);
 });
 
@@ -207,6 +209,25 @@ test("a new steer promotes the entire visible group exactly once even during fur
   await world.screen(session, queuedScreen("A", "B"));
   expect(world.typed(session)).toBe("A\rB\r\x18\x13");
   expect(client.snapshot(session).inputs.map((i) => i.state)).toEqual(["sending", "sending"]);
+});
+
+test.each(["send_now", "steer"])("a group promotion confirms a previously missing row despite lingering previews (%s)", async (action) => {
+  const { world, client, session } = await workingSession("2.1.353");
+  for (const id of ["A", "B"]) await client.call("session/prompt", { session, input_id: id, parts: [{ type: "text", text: id }] });
+  await world.screen(session, queuedScreen("A"));
+  await world.screen(session, queuedScreen("A", "B"));
+  const rows = ["A", "B"];
+  if (action === "steer") {
+    await client.call("session/prompt", { session, input_id: "C", parts: [{ type: "text", text: "C" }], when_busy: "steer" });
+    rows.push("C");
+  }
+  await world.screen(session, queuedScreen("B"));
+  expect(client.snapshot(session).inputs[0]).toMatchObject({ id: "A", state: "sending", native: true });
+  if (action === "send_now") await client.call("input/send_now", { session, input_id: "B" });
+  else await world.screen(session, queuedScreen(...rows));
+  await world.screen(session, queuedScreen(...rows));
+  expect(world.typed(session)).toBe(`${rows.join("\r")}\r\x18\x13`);
+  expect(client.snapshot(session).inputs.map((i) => [i.id, i.state])).toEqual(rows.map((id) => [id, "sending"]));
 });
 
 test("a queued row without a promotion hint never sends an empty Enter", async () => {

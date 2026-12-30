@@ -205,6 +205,8 @@ When the terminal still has queued input or a stored startup warning, the bridge
 
 A submitted write retains its ordinary deadline until the screen or an agent record acknowledges it. Hold following prompts and steers until that evidence arrives. Only a terminal input or the first screen after reattachment can introduce a new local queue row. Otherwise reconcile unmatched previews with outstanding writes in order. Retire unmatched local previews once the agent is idle and the queue is empty.
 
+A native row can disappear before its delivery is recorded. If disappearance alone suggested promotion, a matching queue row restores the input to `queued` at its screen position, ahead of held inputs, without typing again. Insert each new or returning row immediately after the preceding visible queued row, or at the front if there is none. Other rows may disappear in the same frame. A promotion key or a match in the steering area confirms promotion even when an old queue preview lingers. A group shortcut confirms the entire native queue, including rows whose promotion was only inferred. A single-row shortcut confirms only its target. Preserve that distinction through [delivery records](adapter.md#raw-records) on reattachment.
+
 During a native edit the bridge rechecks every targeted input before each step. A delivery or a local edit invalidates the operation before a recovered history entry can be cleared or submitted.
 
 ### Recording while the store cannot be read
