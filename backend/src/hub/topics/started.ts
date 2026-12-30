@@ -26,7 +26,7 @@ const topicOfIntent = (intent: TopicIntent): string => ("start" in intent ? inte
 
 /** What to push and start once the session is recorded. */
 export function topicEffects(intent: TopicIntent): Effects {
-  return { topics: [topicOfIntent(intent)], jobs: true, ...("replace" in intent && { sessions: [intent.replaces] }) };
+  return { topics: [topicOfIntent(intent)], ...(intent.home && { homeNames: [topicOfIntent(intent)] }), jobs: true, ...("replace" in intent && { sessions: [intent.replaces] }) };
 }
 
 interface Ports {
@@ -45,8 +45,8 @@ export async function closeLater(tx: SqlRunner, deps: Ports, session: string, no
 export async function enterTopic(tx: SqlRunner, intent: TopicIntent, session: string, now: Date): Promise<string | undefined> {
   if ("start" in intent) {
     await insertTopic(tx, { id: intent.start, name: intent.name, main_session: session }, now);
-    if (intent.home) await recordHome(tx, intent.start, intent.home);
     if (intent.repos?.length) await saveRepos(tx, intent.start, intent.repos);
+    if (intent.home) await recordHome(tx, intent.start, intent.home);
     return intent.start;
   }
   const topic = await lockTopic(tx, intent.replace);

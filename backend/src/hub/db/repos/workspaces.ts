@@ -5,9 +5,17 @@ import { COVE_EXT } from "../../../ops/types/session.js";
 import type { SqlRow, SqlRunner } from "../../../platform/db.js";
 import { pathComparisonKey } from "../../../shared/path-forms.js";
 import { type CoveWorkspace, CoveWorkspaceSchema } from "../../../shared/schemas/workspace.js";
-import { first, int, json, text } from "./row.js";
+import { first, IDS, idList, int, json, text } from "./row.js";
 
 type PositionedWorkspace = CoveWorkspace & { position: number };
+
+const FIELDS = `w.data || coalesce((select jsonb_build_object('home_topic',h.topic,'home_name',h.name) from topic_homes h
+ where h.device=w.device_id and h.workspace=w.id),'{}'::jsonb) as data, w.position`;
+
+export async function homeWorkspaces(db: SqlRunner, topics: readonly string[]) {
+  const { rows } = await db.query(`select ${FIELDS} from device_workspaces w join topic_homes h on h.device=w.device_id and h.workspace=w.id where h.topic in ${IDS}`, [idList(topics)]);
+  return rows.map(workspace);
+}
 
 function workspace(row: SqlRow): PositionedWorkspace {
   return { ...CoveWorkspaceSchema.parse(json(row, "data")), position: int(row, "position") };
@@ -49,7 +57,7 @@ const RUNS_IN = `(s.workspace_id = w.id
 /** The repository or directory a session runs in, as its device last reported it. */
 export async function sessionWorkspace(db: SqlRunner, session: string): Promise<CoveWorkspace | undefined> {
   const { rows } = await db.query(
-    `select w.data, w.position
+    `select ${FIELDS}
        from sessions s
        join device_workspaces w on w.device_id = s.node_device_id
        left join abp_summaries su on s.workspace_id is null and su.session = s.id
@@ -103,7 +111,7 @@ export async function listWorkspaces(db: SqlRunner, page: WorkspacePage): Promis
     where += ` and (device_id, position) > ($${params.length - 1}, $${params.length}::bigint)`;
   }
   params.push(page.limit);
-  const rows = await db.query(`select data, position from device_workspaces where ${where} order by device_id, position limit $${params.length}`, params);
+  const rows = await db.query(`select ${FIELDS} from device_workspaces w where ${where} order by device_id, position limit $${params.length}`, params);
   return rows.rows.map(workspace);
 }
 
@@ -114,7 +122,7 @@ export async function workspacesOf(db: SqlRunner, device: string): Promise<Repor
 /** The worktree a session was opened in, with its workspace, when the device still reports it. */
 export async function findWorktree(db: SqlRunner, device: string, worktreeId: string): Promise<{ workspace: CoveWorkspace; worktree: CoveWorkspace["worktrees"][number] } | undefined> {
   const rows = await db.query(
-    `select data, position from device_workspaces
+    `select ${FIELDS} from device_workspaces w
      where device_id = $1 and data -> 'worktrees' @> jsonb_build_array(jsonb_build_object('id', $2::text))`,
     [device, worktreeId],
   );
@@ -139,12 +147,12 @@ export async function replaceWorkspaces(tx: SqlRunner, device: string, reported:
   const at = now.toISOString();
   const data = reported.map((ws) => ({ ...ws, device }));
   const written = await tx.query(
-    `insert into device_workspaces (device_id, id, data, position, created_at, updated_at)
+    `insert into device_workspaces as w (device_id, id, data, position, created_at, updated_at)
      select $1, entry ->> 'id', entry, ord - 1, $3, $3
      from jsonb_array_elements($2::text::jsonb) with ordinality as report(entry, ord)
      on conflict (device_id, id) do update set data = excluded.data, position = excluded.position, updated_at = excluded.updated_at
-     where (device_workspaces.data, device_workspaces.position) is distinct from (excluded.data, excluded.position)
-     returning data, position`,
+     where (w.data, w.position) is distinct from (excluded.data, excluded.position)
+     returning ${FIELDS}`,
     [device, JSON.stringify(data), at],
   );
   const upserts = written.rows.map(workspace).sort((a, b) => a.position - b.position);

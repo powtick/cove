@@ -11,6 +11,7 @@ import { sessionFacts } from "../db/repos/sessions.js";
 import { jsonObject } from "../handlers/context.js";
 import type { JobOutcome } from "../jobs/runner.js";
 import { stampExt } from "../stamp.js";
+import { admitWrite } from "../topics/moving.js";
 import { RouteSchema, recordDelegation } from "./delegations.js";
 import type { SessionDeps } from "./deps.js";
 import { sessionSummary } from "./model.js";
@@ -97,6 +98,16 @@ async function reserve(deps: SessionDeps, mail: Mail, tail: ReturnType<typeof Ro
 
 // Keep the same delivery id across retries. A continuation follows only an accepted letter.
 async function deliver(deps: SessionDeps, mail: Mail) {
+  const release = admitWrite(deps.db, mail.target);
+  if (!release) return again(deps);
+  try {
+    return await sendMail(deps, mail);
+  } finally {
+    release();
+  }
+}
+
+async function sendMail(deps: SessionDeps, mail: Mail) {
   const { db } = deps;
   const { session, turn, id, target, body } = mail;
   if (!(await letterDelivery(db, target, id))) {
@@ -136,12 +147,12 @@ function busy(summary: Awaited<ReturnType<typeof sessionSummary>>) {
 async function processReport(deps: SessionDeps, session: string, input: string, id: string): Promise<JobOutcome> {
   const { db } = deps;
   const key = [session, input];
-  const row = first((await db.query("select * from delegations where session_id=$1 and input_id=$2", key)).rows);
+  const row = first((await db.query("select route,turn_id,finished,received from delegations where session_id=$1 and input_id=$2", key)).rows);
   if (!row) return done;
   const [recipient, ...tail] = RouteSchema.parse(json(row, "route"));
   const turn = textOrNull(row, "turn_id");
   if (row.finished && (!turn || !recipient)) return done;
-  const sent = turn && first((await db.query("select * from turn_reports where session_id=$1 and turn_id=$2", [session, turn])).rows);
+  const sent = turn && first((await db.query("select input_id,target,body,sent from turn_reports where session_id=$1 and turn_id=$2", [session, turn])).rows);
   if (sent) {
     if (sent.sent || !sent.target || sent.input_id !== id) return done;
     return deliver(deps, { session, input, turn, id, target: text(sent, "target"), body: text(sent, "body") });

@@ -15,6 +15,7 @@ import { recordFork } from "../sessions/fork.js";
 import { authoredInput } from "../sessions/letter.js";
 import { modelInput, sessionImages } from "../sessions/model.js";
 import { COVE_EXT, type Stamps, stampExt } from "../stamp.js";
+import { admitWrite } from "../topics/moving.js";
 import { auditAbp } from "./calls.js";
 import { lookUp } from "./facts.js";
 import { abpErrorName, extOf, type Params, stringOf } from "./frames.js";
@@ -79,7 +80,19 @@ export class AbpCalls {
     }
     const terminate = method === "session/close" && stringOf(params, "mode") === "terminate";
     const answer = answeredCard(method, params);
-    return this.#dispatch(route, { method, category, session, terminate, answer, requestId }, params, decision.stamps);
+    return this.#admit(route, { method, category, session, terminate, answer, requestId }, params, decision.stamps);
+  }
+
+  async #admit<T>(route: Route<T>, call: ForwardedAbp, params: Params | undefined, fields: readonly Stamp[]): Promise<ForwardResult<T>> {
+    const { session, method, answer } = call;
+    if (!session || (!isSessionWrite(method) && !answer)) return this.#dispatch(route, call, params, fields);
+    const release = admitWrite(this.#deps.db, session);
+    if (!release) return refuse("conflict", { reason: "topic_moving", retryable: true });
+    try {
+      return await this.#dispatch(route, call, params, fields);
+    } finally {
+      release();
+    }
   }
 
   /** A node from before steering in one request does not know the word for it. */

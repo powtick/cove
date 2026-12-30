@@ -1,8 +1,8 @@
 # API: operations, subscriptions, HTTP and the node protocol
+
 This document is the item-by-item list of the hub's external interfaces: what clients, the command line, scheduled tasks and nodes can call, what parameters and returns look like, what is pushed and what errors are reported. The gateway, the table's rules and the reasoning behind reliable delivery are in [operations.md](operations.md); who owns what and which path goes where in [boundary.md](boundary.md); tables in [tables.md](tables.md).
 
-- **The code is the single source of truth**: the zod definitions of parameters and returns are in `ops/` (node control frames in `ops/node-control.ts`, device base types in `shared/schemas/`), and this document changes in the same commit; the table test checks that the operations listed here correspond one-to-one with the table.
-- The M column names the milestone that introduced each item; current progress is in the [roadmap](../roadmap.md).
+- **The code is the single source of truth**: the zod definitions of parameters and returns are in `ops/` (node control frames in `ops/node-control.ts`, device base types in `shared/schemas/`), and this document changes in the same commit; the table test checks that the operations listed here correspond one-to-one with the table. The M column names the milestone that introduced each item; current progress is in the [roadmap](../roadmap.md).
 - Screen names: session list (sidebar / phone home, including search and archive), session page, new session, files pane, scheduled tasks, devices, settings (general / notifications / about), onboarding (connect domain, pairing), lock-screen notifications.
 
 The node's user socket `cli.sock` accepts CLI calls and local hooks. Session identification, timeout pass-through and output rules are in [Sessions and terminals](sessions.md#how-hooks-attach-and-agents-started-by-hand).
@@ -412,7 +412,7 @@ When the `automations` module is off, all task operations return `module_disable
 - **Initial value**: `_cove/session/list { limit: 200 }`, paging through (active ascending by `opened_at`). Archived sessions are only paged when the user opens the archive (`archived: true`, descending by `archived_at`).
 - **Subscribe**: `_cove/watch { subscriptions: [{ topic: "sessions", after: cursor of the first page }] }`.
 - `CoveSession.background` in the first list and in increments shares the same source. Absence means no background information. `count` is the known number of active outermost rows, including foreground subagents, deduplicated by row even when `incomplete`. `status` prefers `waiting`, otherwise `running` when there are active rows. Counts, priority and detail pagination are in [Background in a session](sessions.md#background-in-a-session).
-- **What is pushed**: `_cove/changed { topic: "sessions", upserts: CoveSession[], removes: session_id[] }`.
+- **Home identity**: `CoveSession` and `CoveWorkspace` carry optional `home_topic` and `home_name`, retained after dissolution. **What is pushed**: `_cove/changed { topic: "sessions", upserts: CoveSession[], removes: session_id[] }`.
 - **When it is pushed**:
   - a summary field changed (state, title, last activity, latest turn) — position unchanged, clients update in place;
   - newly opened, resumed (`opened_at` changed), archived (moved out of active);
@@ -459,7 +459,7 @@ When the `automations` module is off, all task operations return `module_disable
 |---|---|---|---|---|
 | `_cove/code/used` | `{ kind: "client" \| "node", request_id }` (`CodeUsed`) | The pairing or join transaction commits successfully | All connections in this domain that completed the handshake for the client that requested the code | M7 |
 | `_cove/fs/changed` | `{ watch, paths: string[] }` (paths only, no content) | The watched directory or file changed (merged by the node within 500 ms); an agent turn ending also pushes once to refresh git status | Subscribed connections | M6 |
-| `_cove/session/launch_progress` | `{ request_id, stage, worktree_name?, agent?, copy?: { bytes, total_bytes? } }` (`SessionLaunchProgress`) | See [Create, message, queue and interrupt](sessions.md#create-message-queue-and-interrupt) | The connection that initiated this create or resume | M1 |
+| `_cove/session/launch_progress` | `{ request_id, stage, worktree_name?, agent?, copy?: { bytes, total_bytes? } }` (`SessionLaunchProgress`, total regular file bytes measured at source before transfer) | See [Create, message, queue and interrupt](sessions.md#create-message-queue-and-interrupt) | The initiating connection. Writes to a moving main return retryable `conflict { reason: "topic_moving" }` | M1 |
 | `_cove/agent/login_hinted` | `{ session, kind: "url" \| "device_code", url?, code? }` | A login link or device code is recognized in temporary terminal output | The connection that initiated this login | M6 |
 | `_cove/connection/closing` | `{ reason }` | See §4.3 | That connection | M1 |
 
@@ -510,7 +510,7 @@ All HTTPS (self-signed certificate, pinned by public key fingerprint on clients 
 | `GET /install.sh` | None | → script that downloads and verifies the platform release and installs it in `~/.cove/bin`. A five-second connection timeout advances to the next address immediately. Empty replies, stalls after connecting and HTTP 408, 429 or 5xx trigger [up to two retries at the same address](deployment.md#install-upgrade-and-uninstall). The script reads the join token from `COVE_JOIN_TOKEN` or the terminal and passes it to `cove node join --token-stdin` on standard input, never in the URL or arguments. The hub does not consume it until the join succeeds and its transaction commits | M1 |
 | `GET /install.ps1` | None | → ASCII PowerShell script for Windows x64, served as `text/plain; charset=utf-8`. Same pin, retries and token handling as the shell script. Verifies the OpenSSH signature for a signed release and installs `cove.exe` and registers the current user’s logon task | M1 |
 | `GET /releases/{version}/{os}-{arch}/cove`, `.sig`, `.sshsig` | None | → verified binary, raw Ed25519 signature or OpenSSH Ed25519 signature. `Range: bytes=N-` answers 206 with the rest of a cached file, or 416 with its size when nothing is left; other ranges are ignored. A failed on-demand pull or a wait over five minutes returns HTTP 503 with `{ error: { name: "release_check_failed", retryable: true, reason, message } }`. An unknown path or missing file without a pull failure returns 404 `not_found` | M1 |
-| `POST /node/join` | Join token (body) | `{ token, node_version, hostname, platform, arch, os_version, model?, hardware_id?, install, topic_homes?: boolean }` → `{ credential, device_id, host_id, hub: { id, addrs, fingerprint } }` (a device re-joining after removal keeps its original `device_id` and `host_id`; duplicate device names get a suffix); errors `token_expired`, `token_used`, `rate_limited` | M1 |
+| `POST /node/join` | Join token (body) | `{ token, node_version, hostname, platform, arch, os_version, model?, hardware_id?, install }` → `{ credential, device_id, host_id, hub: { id, addrs, fingerprint } }` (a device re-joining after removal keeps its original `device_id` and `host_id`; duplicate device names get a suffix); errors `token_expired`, `token_used`, `rate_limited` | M1 |
 | `GET /node` | Node credential | WebSocket upgrade, control connection (§6); when the device has been removed, a credential revoked at removal still upgrades, and the hub sends one `node_removed` then closes | M1 |
 | `GET /node/link/{link}` | Node credential | WebSocket upgrade, the raw bytes of one ABP link | M1 |
 | `PUT /node/files/uploads` | Node credential | `?name=file-name` and `Content-Length`, body is file bytes, returning the same `{ ref, kind, mime, size, name }` as client uploads | M3 |
@@ -528,7 +528,7 @@ Each frame is one JSON text message `{ type, id?, ... }`; ones requiring a reply
 
 | type | Content | When |
 |---|---|---|
-| `hello` | `{ protocol: { min, max }, node_version, hostname, platform, arch, os_version, model?, hardware_id?, install }` | First frame after connecting |
+| `hello` | `{ protocol: { min, max }, node_version, hostname, platform, arch, os_version, model?, hardware_id?, install, topic_homes?: boolean }` | First frame after connecting |
 | `archived_sessions` (reply required) | `{ sessions: string[] }` → `{ archived: string[] }` | In batches at node startup, verifying terminals still running on the host, 1 to 200 sessions per batch. The hub returns only session ids belonging to the connecting device, already archived and not temporary terminals |
 | `host_addresses` | `{ hosts: string[] }` (unicast IPs or domain names, no port) | First report after receiving `report_host_addresses: true`, and whenever the address set changes. The hub accepts it only on the current control connection of an authorized host machine |
 | `resources` | `{ sample: Resources }` | At the interval given by the hub |

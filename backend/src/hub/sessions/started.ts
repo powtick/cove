@@ -50,7 +50,7 @@ interface Started {
 }
 
 export function reportField({ delegation, created_by }: CreateStamp) {
-  if (delegation) return { report: delegation.route.length > 0 };
+  if (delegation) return { report: !!delegation.input && delegation.route.length > 0 };
   return created_by.kind === "device" && !created_by.client ? { report: false } : {};
 }
 
