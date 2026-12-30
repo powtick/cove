@@ -10,6 +10,8 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ## [Unreleased]
 
+## [0.1.24] - 2026-12-30
+
 ### Fixed
 
 - On the computer, the inbox's tabs (Needs Action, Unread, Later) can be pressed: they stood in the strip that moves the window, which took every click. The page's name and tabs now stand below that strip, as on the other pages.
@@ -473,7 +475,8 @@ This first public release has no Mac app. [Build it from source](README.md#build
   password are encrypted with a recovery key; the database dump and attachments are not. Restoring is not
   available yet.
 
-[Unreleased]: https://github.com/powtick/cove/compare/v0.1.23...HEAD
+[Unreleased]: https://github.com/powtick/cove/compare/v0.1.24...HEAD
+[0.1.24]: https://github.com/powtick/cove/compare/v0.1.23...v0.1.24
 [0.1.23]: https://github.com/powtick/cove/compare/v0.1.22...v0.1.23
 [0.1.22]: https://github.com/powtick/cove/compare/v0.1.21...v0.1.22
 [0.1.21]: https://github.com/powtick/cove/compare/v0.1.20...v0.1.21
