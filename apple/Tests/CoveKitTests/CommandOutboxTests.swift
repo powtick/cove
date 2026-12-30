@@ -13,6 +13,32 @@ struct CommandOutboxTests {
             slashCommands: commands, capabilities: .init(canUseCommands: true))
     }
 
+    @Test func movingTheHomeReturnsTheRefusedMessageToTheComposer() async throws {
+        let h = try await MenuHarness.connected()
+        try await h.load()
+        let model = h.detail
+        let method = "session/prompt"
+        await h.server.pauseReply(to: method)
+        await h.server.reject(method, name: "conflict", reason: "topic_moving")
+        model.draftText = "  Finish the export  "
+        model.attachments = [h.photo]
+        let sending = Task { await model.sendCurrentDraft() }
+        while await h.server.calls[method] == nil {
+            try Task.checkCancellation()
+            await Task.yield()
+        }
+        model.draftText = "Keep this too"
+        await h.server.releaseReply()
+        await sending.value
+        #expect(model.draftText == "  Finish the export  \nKeep this too")
+        #expect(model.attachments.map(\.id) == [h.photo.id])
+        #expect(model.sendingMessages.isEmpty && model.queuedInputs.isEmpty && !model.awaitingResend)
+        let failure = try #require(model.failure)
+        #expect(!failure.sentence.contains("topic_moving") && !failure.sentence.contains("conflict"))
+        await model.sendCurrentDraft()
+        #expect(await h.server.calls[method]?.count == 2)
+    }
+
     @Test func refusedPromptDoesNotBlockThePromptThatSwitchesProviders() async throws {
         let h = try await MenuHarness.connected()
         try await h.load()

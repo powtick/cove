@@ -109,6 +109,16 @@ actor CoordinatorMockServer {
         promptReply = nil
     }
 
+    private var pausedMethod: String?
+    private var pausedFrames: [Data] = []
+
+    func pauseReply(to method: String) { pausedMethod = method }
+
+    func releaseReply() {
+        for frame in pausedFrames { activeConnection?.pushServerFrame(frame) }
+        pausedFrames = []
+    }
+
     private var decoder = FrameDecoder()
     private var activeConnection: CoordinatorMockConnection?
 
@@ -167,7 +177,13 @@ actor CoordinatorMockServer {
             else {
                 continue
             }
-            out.append(contentsOf: respond(id: id, method: method, params: params ?? .object([:])))
+            let response = respond(id: id, method: method, params: params ?? .object([:]))
+            if method == pausedMethod {
+                pausedMethod = nil
+                pausedFrames = response
+            } else {
+                out.append(contentsOf: response)
+            }
         }
         return out
     }
