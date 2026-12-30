@@ -1,6 +1,8 @@
 import Foundation
 
 extension RepositoryGroup {
+    var isTopicHome: Bool { branches.first?.sessions.first?.isTopicHome == true }
+
     public var hasOpenSessions: Bool { branches.contains { $0.sessions.contains { $0.archivedAt == nil } } }
 }
 

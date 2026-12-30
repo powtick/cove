@@ -158,7 +158,7 @@ private struct RowList {
     private mutating func topicRows() {
         guard !nav.topics.isEmpty else { return }
         let entries = nav.topics.map(\.place.entry)
-        let open = folds.searching || (folds.expanded["topics"] ?? onScreen(entries))
+        let open = folds.expanded["topics"] ?? onScreen(entries)
         rows.append(.topics(count: entries.count, expanded: open, lead: open ? nil : NavigationRow.call(entries)))
         if open {
             rows += nav.topics.map { .session(SessionRowItem(place: $0.place, level: 2, topic: $0.topic)) }
@@ -174,7 +174,7 @@ private struct RowList {
 
     /// What a repository lists. `whole`: every session, and a row for every branch.
     private mutating func branchRows(_ repo: NavRepo, level: Int, whole: Bool) {
-        let out = whole ? [] : leftOut(repo)
+        let out = whole || repo.isTopicHome ? [] : leftOut(repo)
         for (index, branch) in repo.branches.enumerated() {
             let sessions = branch.sessions.filter { !out.contains($0.scopedID) }
             guard !sessions.isEmpty else { continue }
@@ -258,11 +258,14 @@ extension NavigationRow {
             let visible = nav.only == nil ? nav.devices.map(\.id) : [device.id]
             place = NavigationPlace(key: .devices, id: device.id, all: nav.order, visible: visible)
         case .repo(let repo, _, _, let underPins):
+            guard !repo.isTopicHome else { return nil }
             if underPins {
                 place = NavigationPlace(key: .pins, id: repo.id, all: layout.pins, visible: nav.pinned.map(\.id))
             } else {
                 place = nav.devices.first { $0.repos.contains { $0.id == repo.id } }.map {
-                    NavigationPlace(key: .repos($0.id), id: repo.id, all: $0.order, visible: $0.repos.map(\.id))
+                    NavigationPlace(
+                        key: .repos($0.id), id: repo.id, all: $0.order,
+                        visible: $0.repos.filter { !$0.isTopicHome }.map(\.id))
                 }
             }
         case .branch(let branch, let repo, _, _, _):
