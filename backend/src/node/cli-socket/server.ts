@@ -11,6 +11,7 @@ import { type CliHookReply, type CliHookRequest, type CliSocketRequest, CliSocke
 import type { NodeError } from "../../shared/schemas/node.js";
 import type { ControlLink } from "../hub-link/control.js";
 import { ControlRequestError } from "../hub-link/control.js";
+import { TopicHints } from "../topics/hint.js";
 
 export interface CliSocketServerOptions {
   readonly socketPath: string;
@@ -34,6 +35,7 @@ export class CliSocketServer {
   readonly #sessionAgent: CliSocketServerOptions["sessionAgent"];
   readonly #control: Pick<ControlLink, "requestCliCall">;
   readonly #log: Logger;
+  readonly #hints: TopicHints;
   readonly #hookTails = new Map<string, Promise<void>>();
   #server: UnixLineServer | undefined;
 
@@ -46,6 +48,7 @@ export class CliSocketServer {
     this.#receiveHook = options.receiveHook;
     this.#sessionAgent = options.sessionAgent;
     this.#control = options.control;
+    this.#hints = new TopicHints(options.control);
     this.#log = options.log ?? noopLogger;
   }
 
@@ -163,14 +166,14 @@ export class CliSocketServer {
     if (!rule) return reply({ id: req.id, ok: false, error: { name: "invalid_params", retryable: false, message: "invalid hook" } });
     const key = req.kind === "hook" ? "session:" + req.session_id : "terminal:" + req.terminal;
     const previous = this.#hookTails.get(key);
-    const next = this.#processHook(req, rule.blocking, previous, reply).finally(() => {
+    const next = this.#processHook(req, rule.blocking, rule.event, previous, reply).finally(() => {
       if (this.#hookTails.get(key) === next) this.#hookTails.delete(key);
     });
     this.#hookTails.set(key, next);
     runDetached("cli_hook", next);
   }
 
-  async #processHook(req: CliHookRequest, blocking: boolean, previous: Promise<void> | undefined, reply: (response: CliSocketResponse) => void): Promise<void> {
+  async #processHook(req: CliHookRequest, blocking: boolean, event: string, previous: Promise<void> | undefined, reply: (response: CliSocketResponse) => void): Promise<void> {
     const ack = { id: req.id, ok: true, result: { status: 200, body: "" } } as const;
     let replied = false;
     const failed = (error: unknown) => {
@@ -186,7 +189,11 @@ export class CliSocketServer {
       if (!this.#receiveHook) return reply({ id: req.id, ok: false, error: { name: "host_unreachable", retryable: true, message: "hook receiver unavailable" } });
       if (!blocking) {
         replied = true;
-        reply(ack);
+        const acknowledged = async () => {
+          const hint = req.kind === "hook" ? await this.#hints.forHook(session, event, req.body) : undefined;
+          reply(hint ? { ...ack, result: { ...ack.result, topic_hint: hint } } : ack);
+        };
+        runDetached("hook_context", acknowledged(), failed);
       }
       await previous;
       const result = this.#receiveHook(session, req.body);
@@ -194,7 +201,7 @@ export class CliSocketServer {
       else
         runDetached(
           "hook_decision",
-          result.then((response) => reply({ id: req.id, ok: true, result: response })),
+          result.then((response) => reply({ id: req.id, ok: true, result: { status: response.status, body: response.body } })),
           (_, error) => failed(error),
         );
     } catch (error) {

@@ -297,6 +297,7 @@ export class HubApp {
         db: this.#options.db,
         clock: this.#options.clock,
         hub: this.#options.hub,
+        topicsEnabled: this.gateway.deps.modules.includes("topics"),
         onHostAddresses: node.dockerHost ? this.#options.onHostAddresses : undefined,
         registry: this.registry,
         resources: this.resources,

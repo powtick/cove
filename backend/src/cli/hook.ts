@@ -11,7 +11,7 @@ import { sessionHint } from "./session-hint.js";
 type Session = NonNullable<ReturnType<typeof readHookEnvironment>>;
 export interface HookIo {
   read(): Promise<string | undefined>;
-  relay(env: Session, agent: string, body: string, timeoutMs: number): Promise<{ status: number; body: string } | undefined>;
+  relay(env: Session, agent: string, body: string, timeoutMs: number): Promise<{ status: number; body: string; topic_hint?: string | undefined } | undefined>;
   write(body: string): void;
 }
 
@@ -52,7 +52,7 @@ export async function forwardHook(name: string, env: ReturnType<typeof readHookE
     const reply = await io.relay(env, agent, body, Math.max(1, rule.timeout_s - 1) * SECOND_MS);
     if (!reply || reply.status < 200 || reply.status >= 300) return;
     // An agent the node only found in a terminal has no session number: what it would send out would not be its own.
-    const answer = rule.blocking ? reply.body : env.session === undefined ? undefined : sessionHint(agent, rule.event, body);
+    const answer = rule.blocking ? reply.body : env.session === undefined ? undefined : sessionHint(agent, rule.event, body, reply.topic_hint);
     if (answer) io.write(answer);
   } catch {
     // The agent continues locally on a refused connection, expired deadline, or failed pipe.

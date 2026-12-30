@@ -420,3 +420,13 @@ test("only one concurrent replacement may install a home", async () => {
   expect(replies.filter((r) => "result" in r)).toHaveLength(1);
   expect(replies.filter((r) => "error" in r)).toHaveLength(1);
 });
+
+test("only the main receives the current facts and a main working elsewhere gets a reading instruction", async () => {
+  supportHomes();
+  const { session } = await start();
+  const child = await sendOut(session.id);
+  const hints = await asAgent(session.id, "topic/hint", {});
+  expect(JSON.stringify(hints)).toContain("Payments");
+  expect(JSON.stringify(hints)).toContain("Read AGENTS.md");
+  expect(await asAgent(child, "topic/hint", {})).toMatchObject({ result: {} });
+});

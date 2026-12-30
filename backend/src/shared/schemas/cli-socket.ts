@@ -11,7 +11,7 @@ export const CliSocketRequestSchema = z.discriminatedUnion("kind", [
   z.strictObject({ id: Id, kind: z.literal("hook"), agent: Id, session_id: Id, hook_pid: z.int().positive().optional(), body: z.string() }),
   z.strictObject({ id: Id, kind: z.literal("terminal_hook"), agent: Id, terminal: Id, hook_pid: z.int().positive(), body: z.string() }),
 ]);
-export const CliHookReplySchema = z.object({ status: z.int().min(100).max(599), body: z.string() });
+export const CliHookReplySchema = z.object({ status: z.int().min(100).max(599), body: z.string(), topic_hint: z.string().optional() });
 export type CliHookReply = z.infer<typeof CliHookReplySchema>;
 export type CliSocketRequest = z.infer<typeof CliSocketRequestSchema>;
 export type CliHookRequest = Exclude<CliSocketRequest, { kind: "call" }>;

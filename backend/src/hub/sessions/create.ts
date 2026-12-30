@@ -68,7 +68,7 @@ export async function sessionCreate(deps: SessionDeps, caller: SessionCaller, pa
   if (!placed.ok) return placed;
   const where = placed.value;
   const launch = deps.newId();
-  deps.launches.add({ id: launch, device: params.device, workspace: where.checkout.workspace, subdir: params.subdir ?? null, ...selection, agent: params.agent, refs: refs.value });
+  deps.launches.add({ topic, id: launch, device: params.device, workspace: where.checkout.workspace, subdir: params.subdir ?? null, ...selection, agent: params.agent, refs: refs.value });
   if (request !== undefined) await markDispatched(deps.db, request.scope, request.request_id, params.device, deps.clock.now());
   const title = initialTitle(caller, params);
   if (params.first_input) params = { ...params, first_input: await authoredInput(deps.db, caller.actor, modelInput(params.first_input, selection.image_input)) };
