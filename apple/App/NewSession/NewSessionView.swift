@@ -63,6 +63,7 @@ struct NewSessionView: View {
                         let total = copy.totalBytes.flatMap { $0 > 0 ? $0 : nil }
                         if let total {
                             ProgressView(value: Double(min(copy.bytes, total)), total: Double(total))
+                                .tint(CoveTheme.Colors.text)
                                 .accessibilityLabel("Copying the main repository")
                         }
                         Text(

@@ -89,11 +89,18 @@ extension TopicsUITests {
     }
 
     /// On a phone at the largest accessibility size, the last action is below the menu's fold.
+    private func openLargeTopics() -> XCUIApplication {
+        openTopics([
+            "-UIPreferredContentSizeCategoryName", UIContentSizeCategory.accessibilityExtraExtraExtraLarge.rawValue,
+        ])
+    }
+
     private func checkDissolve(_ app: XCUIApplication, _ name: String) {
         let repositories = app.buttons["Repositories"].firstMatch
         XCTAssertTrue(repositories.waitForExistence(timeout: 5))
         let dissolve = app.buttons["Dissolve Topic"].firstMatch
-        if !dissolve.isHittable { repositories.swipeUp() }
+        // A sliver of the last row can already be hittable while its label is still clipped.
+        if UIDevice.current.userInterfaceIdiom == .phone || !dissolve.isHittable { repositories.swipeUp() }
         XCTAssertTrue(waitFor { dissolve.isHittable })
         keep(app, name)
         dissolve.tap()
@@ -107,13 +114,13 @@ extension TopicsUITests {
     }
 
     func testTopicCardMenuScroll() {
-        let app = openTopics()
+        let app = openLargeTopics()
         app.buttons["Billing export"].firstMatch.press(forDuration: 1)
         checkDissolve(app, "card-scroll")
     }
 
     func testTopicTreeMenuScroll() {
-        let app = openTopics()
+        let app = openLargeTopics()
         app.buttons["Billing export"].firstMatch.tap()
         let tree = app.buttons["topic-tree"].firstMatch
         XCTAssertTrue(tree.waitForExistence(timeout: 5))
