@@ -30,16 +30,11 @@ export async function createSessionOnHub(input: Omit<CreateSessionInput, "ids">,
     return outcome;
   }
   if (outcome.kind === "failed") {
-    // Another device was faster: its main session stands. One that had started already stays in the topic. The topic says so.
-    if (input.topic && "id" in input.topic && outcome.error instanceof CoveError && outcome.error.name === "conflict") {
-      useOpsState.getState().setError(TOPICS_OPS, outcome.error.data.session === undefined ? "topic_replaced" : "topic_replaced_kept");
-      useStore.getState().openTopic(scoped(input.hubId, input.topic.id));
-      return outcome;
-    }
+    if (handleTopicError(input, outcome.error)) return outcome;
     const face = input.form === "terminal" ? "terminal" : "chat";
     recordWriteFailure("new", {
       hubId: input.hubId,
-      op: "_cove/session/create",
+      op: input.topic ? ("name" in input.topic ? "_cove/topic/start" : "_cove/topic/replace") : "_cove/session/create",
       error: outcome.error,
       requestId: outcome.requestId,
       onDone: (res) => {
@@ -50,4 +45,26 @@ export async function createSessionOnHub(input: Omit<CreateSessionInput, "ids">,
     });
   }
   return outcome;
+}
+
+function handleTopicError(input: CreateSessionInput, error: unknown) {
+  if (!input.topic || !(error instanceof CoveError)) return false;
+  // Another device was faster: its main session stands. One that had started already stays in the topic. The topic says so.
+  if ("id" in input.topic && error.name === "conflict") {
+    useOpsState.getState().setError(TOPICS_OPS, error.data.session === undefined ? "topic_replaced" : "topic_replaced_kept");
+    useStore.getState().openTopic(scoped(input.hubId, input.topic.id));
+    return true;
+  }
+  const { name, data } = error;
+  if (name === "topic_home_failed") {
+    useOpsState.getState().setError("new", { key: "topics.homeFailed", reason: typeof data.reason === "string" ? data.reason : "" });
+    return true;
+  }
+  if (name === "capability_missing" && !input.place) {
+    const id = typeof data.device === "string" ? data.device : input.device;
+    const device = live?.store.getState().domains[input.hubId]?.data.devices[id]?.name ?? id;
+    useOpsState.getState().setError("new", { key: "topics.homeOld", device });
+    return true;
+  }
+  return false;
 }

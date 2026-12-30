@@ -22,6 +22,8 @@ import {
   projectOf,
   type Snapshot,
   type Target,
+  type Topic,
+  topicReposOn,
 } from "../shared";
 import type { NewFrom } from "../state";
 import { useStore } from "../store";
@@ -54,9 +56,10 @@ import { FirstMessage } from "./YourMessage";
  * projects and sessions arrive one after another, and what was left may be gone); an agent picked stays either way.
  * `draft`: writes in a draft of its own, not the domain's. `starting`: a topic, on any of several domains' devices.
  */
-export function useNewSession(from: NewFrom | null, domain: string | null, draft?: string, starting?: StartingTopic) {
+export function useNewSession(from: NewFrom | null, domain: string | null, draft?: string, starting?: StartingTopic, replacing?: Topic) {
   const all = useStore((s) => s.snap);
   const snap = useMemo(() => (domain ? onlyDomain(all, domain) : all), [all, domain]);
+  const home = !!(starting || replacing) && topicReposOn(snap, domain);
   const draftKey = draft ?? starting?.draft ?? (domain ? newDraftKey(domain) : "new");
   const [last] = useState(() => starting?.last ?? lastLooked(useStore.getState().cursor));
   const [start] = useState(() => startOf(snap, from, last, draftKey));
@@ -83,6 +86,9 @@ export function useNewSession(from: NewFrom | null, domain: string | null, draft
     domain,
     draftKey,
     starting,
+    home,
+    homeName: replacing?.name ?? starting?.name,
+    source: home ? replacing?.home : undefined,
     target,
     setTarget: (next: Target) => {
       setPicked((p) => ({ ...p, target: true }));
@@ -166,9 +172,8 @@ export function NewSessionBody({
   const [importing, setImporting] = useState(false);
   const withBranches = (p: Project) => (branches ? branches.of(p) : p);
   const worktree = useWorktreeForm(snap, target, withBranches, names);
-  const place = placeOf(snap, target);
   const machineName = machine?.name ?? "";
-  const reason = useStartReason(target, agent, agents, machineName);
+  const reason = useStartReason(page, agents, machineName);
 
   return (
     <div className={`flex min-h-0 flex-1 flex-col items-center ${submitted ? "pb-3" : "px-3 pb-bar"}`}>
@@ -180,13 +185,14 @@ export function NewSessionBody({
           </div>
         </div>
       ) : (
-        <NewSessionHero agent={agent} project={place.name} where={t("newSession.where", { machine: machineName, path: place.path })} />
+        <Hero page={page} machine={machineName} />
       )}
       <div ref={box} inert={!!submitted} className={`flex w-full max-w-content flex-col gap-1 ${submitted ? "px-4" : ""}`}>
         {banner}
         {!submitted && progress && <WorkingLine work={progress} />}
         {!submitted && (
           <TargetChips
+            deviceOnly={page.home}
             snap={starting?.snap ?? snap}
             target={target}
             locked={problem !== null || !reachable}
@@ -297,9 +303,10 @@ function useWorktreeForm(snap: Snapshot, target: Target, withBranches: (p: Proje
 }
 
 /** Why a session cannot start there: no project, or its agent is not installed. */
-function useStartReason(target: Target, agent: Agent, agents: readonly Agent[], machineName: string) {
+function useStartReason({ home, target, agent, source, snap }: NewSession, agents: readonly Agent[], machineName: string) {
   const t = useT();
-  if (!target.repo) return t("newSession.noProject", { machine: machineName });
+  if (source && source.device !== target.machine && connectionOf(snap, source.device) !== "online") return t("topics.homeAway");
+  if (!home && !target.repo) return t("newSession.noProject", { machine: machineName });
   if (!agents.includes(agent)) return t("newSession.notInstalled", { machine: machineName, agent: t(`agent.${agent}`) });
   return null;
 }
@@ -312,4 +319,11 @@ function scrollToPrompt(column: HTMLDivElement | null) {
   });
   observer.observe(column);
   return () => observer.disconnect();
+}
+
+function Hero({ page, machine }: { page: NewSession; machine: string }) {
+  const t = useT();
+  if (page.home) return <NewSessionHero agent={page.agent} project={page.homeName || t("topics.new")} where={machine} />;
+  const { name, path } = placeOf(page.snap, page.target);
+  return <NewSessionHero agent={page.agent} project={name} where={t("newSession.where", { machine, path })} />;
 }

@@ -1,7 +1,7 @@
 // B4 across real hub dispatch, the aggregator, NodeRuntime and the production terminal layer.
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { isJsonObject, METHODS, utf8Encode } from "@agent-bridge/protocol";
 
@@ -17,6 +17,10 @@ import { expectError, readResult } from "./case.js";
 import { branch, ids, now } from "./fixtures.js";
 import { peerCli } from "./peer-cli.js";
 import { type Subscriber, watch } from "./topics.js";
+
+function fixtureHome(f: RealHubNodeFixture) {
+  return join(realpathSync(f.homeDir), ".cove", "topics", ids.topic);
+}
 
 function launchProgress(client: Subscriber) {
   return client.peer.drain().flatMap((frame) => (isJsonObject(frame) && frame.method === opMethod("session/launch_progress") ? [SessionLaunchProgressSchema.parse(frame.params)] : []));
@@ -192,7 +196,7 @@ describe("B4 real node and hub", () => {
       expect(archived.items.find((item) => item.summary.id === session)?.summary.archived_at).toBe(archivedAt);
       readResult(await client.call(opMethod("repo/remove"), { workspace: ids.plainWorkspace }), OPS["repo/remove"].result);
       expect(readResult(await client.call(opMethod("session/resume_preview"), { session }), OPS["session/resume_preview"].result).needs).toBe("ready");
-      expect(node.repos.list()).toEqual([]);
+      expect(node.repos.list().map((w) => w.path)).toEqual([fixtureHome(f)]);
       readResult(await client.call(opMethod("session/resume"), { request_id: "resume-plain", session }), OPS["session/resume"].result);
       expect(launchProgress(client)).toEqual([{ request_id: "resume-plain", stage: "resuming_session" }]);
       expect(node.launcher.cwdOf(session)).toBe(subdir);
@@ -224,11 +228,22 @@ describe("B4 real node and hub", () => {
       const device = ids.personalDevice;
       const add = async (path: string) => readResult(await client.call(opMethod("repo/add"), { device, path }), OPS["repo/add"].result).workspace;
       const list = async () => readResult(await client.call(opMethod("worktree/list"), { device }), OPS["worktree/list"].result);
+      await f.wire.waitFor(() => node.worktrees.latest.some((w) => w.home_topic === ids.topic));
+      await f.wire.settled();
+      const homes = (await list()).items;
+      expect(homes).toMatchObject([{ home_topic: ids.topic, path: fixtureHome(f) }]);
+      const home = homes[0]!;
+      expect(home).not.toHaveProperty("position");
       const project = await add(repo);
+      expect(project.position).toBe(0);
       const other = await add(notes);
       await f.wire.settled();
       const before = await list();
-      expect(before.items.map((w) => w.id)).toEqual([project.id, other.id]);
+      expect(before.items.map((w) => [w.id, w.position])).toEqual([
+        [project.id, 0],
+        [other.id, 1],
+        [home.id, undefined],
+      ]);
       await watch(client, "worktrees", before.cursor);
       const remove = (workspace: string) => client.call(opMethod("repo/remove"), { workspace });
       expect(readResult(await remove(project.id), OPS["repo/remove"].result)).toEqual({});
@@ -236,11 +251,15 @@ describe("B4 real node and hub", () => {
         if (!isJsonObject(m) || m.method !== opMethod("changed")) return false;
         const change = ChangedParamsSchema.parse(m.params);
         if (change.topic !== "worktrees" || !("removes" in change) || !change.removes?.includes(project.id)) return false;
-        expect(change.upserts).toMatchObject([{ id: other.id, position: 0 }]);
+        expect(change.upserts).toMatchObject([
+          { id: other.id, position: 0 },
+          { id: home.id, home_topic: ids.topic },
+        ]);
+        expect(change.upserts?.[1]).not.toHaveProperty("position");
         return true;
       });
       await node.repos.load();
-      expect(node.repos.list().map((w) => w.id)).toEqual([other.id]);
+      expect(node.repos.list().map((w) => w.id)).toEqual([other.id, home.id]);
       expect(git(["-C", repo, "show", "HEAD:readme.txt"]).stdout).toBe("B4 fixture\n");
       expectError(await remove(project.id), "not_found");
       const imported = await add(repo);
@@ -249,6 +268,7 @@ describe("B4 real node and hub", () => {
       expect((await list()).items.map((w) => [w.id, w.position])).toEqual([
         [other.id, 0],
         [imported.id, 1],
+        [home.id, undefined],
       ]);
       await node.stop();
       await f.wire.settled();
@@ -332,7 +352,7 @@ describe("B4 real node and hub", () => {
       expect(preview).toMatchObject(
         choice === "switched" || choice === "reimport" ? { needs: "ready", device_online: true } : { needs: chooseLocation ? "location" : "checkout", branch: "feat/topic", device_online: true },
       );
-      if (choice === "rediscover") expect(node.repos.list()).toEqual([]);
+      if (choice === "rediscover") expect(node.repos.list().map((w) => w.path)).toEqual([fixtureHome(f)]);
       if (choice === "new_branch") {
         expect(existsSync(tree.path)).toBe(false);
         expect(git(["-C", repo, "show-ref", "--verify", "--quiet", "refs/heads/feat/topic"]).exitCode).toBe(1);
@@ -347,7 +367,7 @@ describe("B4 real node and hub", () => {
       const current = node.worktrees.latest.find((w) => w.path === repo)!;
       if (removeProject) {
         expect(current.id).not.toBe(workspace.id);
-        expect(node.repos.list()).toMatchObject([{ path: repo, source: choice === "reimport" ? "added" : "discovered" }]);
+        expect(node.repos.list()).toMatchObject([{ path: repo, source: choice === "reimport" ? "added" : "discovered" }, { path: fixtureHome(f) }]);
       } else expect(current.id).toBe(workspace.id);
       const currentTree = current.worktrees.find((w) => w.path === (choice === "main" ? repo : tree.path))!;
       if (!removeProject && choice !== "main") expect(currentTree.id).toBe(tree.id);

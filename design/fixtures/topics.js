@@ -10,10 +10,15 @@ import { hasChat, leadOf, nodeOf } from "./attention.js";
 /** @typedef {import("./attention.js").Snapshot} Snapshot */
 /** @typedef {import("./attention.js").SessionNode} SessionNode */
 
+/** Device and file target ids are scoped to their domain, like the session ids in the snapshot.
+ * @typedef {{ device: string, device_name: string, ready: boolean, path?: string | undefined, files?: string | undefined, workspace?: string | undefined }} TopicHome
+ */
+/** @typedef {{ device: string, workspace: string, device_name: string, name: string, path: string, removed: boolean, note?: string | undefined }} TopicRepo */
+
 /**
  * `main`: the session the user talks to, open or closed. `open` and `closed`: how many sessions it has, as its hub
  * counts them; the closed ones are read only once the topic is opened.
- * @typedef {{ id: string, domain: string, name: string, main: string, open: number, closed: number, version: number }} Topic
+ * @typedef {{ id: string, domain: string, name: string, main: string, home?: TopicHome, repos?: TopicRepo[], open: number, closed: number, version: number }} Topic
  */
 
 /**
@@ -21,6 +26,9 @@ import { hasChat, leadOf, nodeOf } from "./attention.js";
  * as the main one.
  * @typedef {{ node: SessionNode, open: boolean, main: boolean, kids: TopicNode[] }} TopicNode
  */
+
+/** @param {Snapshot} snap @param {string | null} domain */
+export const topicReposOn = (snap, domain) => snap.domains.some((d) => d.id === domain && d.topicRepos);
 
 /** @param {Snapshot} snap @param {string} id */
 export const topicOf = (snap, id) => snap.topics?.find((topic) => topic.id === id);

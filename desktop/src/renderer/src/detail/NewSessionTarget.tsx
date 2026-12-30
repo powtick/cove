@@ -18,6 +18,7 @@ import { ProjectFilter } from "./ProjectFilter";
  * “Import Project…”. With the device out of reach only the device can be changed.
  */
 export function TargetChips({
+  deviceOnly = false,
   snap,
   target,
   locked,
@@ -29,6 +30,7 @@ export function TargetChips({
   onImport,
 }: {
   snap: Snapshot;
+  deviceOnly?: boolean;
   target: Target;
   /** The device is out of reach: the project is seen, not changed. */
   locked: boolean;
@@ -84,7 +86,7 @@ export function TargetChips({
         }}
       >
         <span className="flex min-w-0 items-center gap-tight">
-          <span className="truncate">{m.name}</span>
+          <MiddleText className="max-w-label" text={m.name} />
           <ResultDot result={online ? "ok" : "offline"} />
           {!online && <span className="sr-only">{t("nav.labelWith", { name: "", state: t("settings.offline") })}</span>}
         </span>
@@ -96,7 +98,7 @@ export function TargetChips({
     <div className="flex min-w-0 items-center gap-tight px-1" data-target-row="">
       <DropMenu
         label={t("detail.machine")}
-        className="shrink-0 rounded-item"
+        className={deviceOnly ? "min-w-0 rounded-item" : "max-w-1/2 shrink-0 rounded-item"}
         finalFocus={finalFocus}
         onOpen={onOpen}
         trigger={<Chip icon={Monitor} text={machine?.name ?? t("detail.machine")} />}
@@ -110,57 +112,59 @@ export function TargetChips({
             : snap.machines.map(device)
         }
       />
-      <DropMenu
-        label={t("newSession.projects")}
-        className="min-w-0 rounded-item"
-        disabled={locked}
-        actions={projectMenu}
-        finalFocus={finalFocus}
-        onOpen={onOpen}
-        trigger={<Chip icon={Folder} text={where} muted={locked} missing={!target.repo && gone !== undefined} />}
-        menu={
-          <ProjectFilter
-            snap={snap}
-            target={target}
-            onPick={(next) => {
-              pick(next);
-              projectMenu.current?.close();
-            }}
-          >
-            {(openOnHover) => (
-              <>
-                {projects.map((p) =>
-                  p.git ? (
-                    <SubMenu
-                      openOnHover={openOnHover}
-                      key={p.id ?? p.name}
-                      icon={Folder}
-                      label={p.name}
-                      checked={p === current}
-                      onClick={() => {
-                        pick(mainTarget(snap, p));
-                        projectMenu.current?.close();
-                      }}
-                      finalFocus={finalFocus}
-                      menu={<Checkouts snap={snap} project={p} target={target} onPick={pick} onFresh={onFresh && openWindow(() => onFresh(p))} />}
-                    />
-                  ) : (
-                    <MenuItem key={p.id ?? p.name} icon={Folder} checked={p === current} onClick={() => pick(mainTarget(snap, p))}>
-                      {p.name}
+      {!deviceOnly && (
+        <DropMenu
+          label={t("newSession.projects")}
+          className="min-w-0 rounded-item"
+          disabled={locked}
+          actions={projectMenu}
+          finalFocus={finalFocus}
+          onOpen={onOpen}
+          trigger={<Chip icon={Folder} text={where} muted={locked} missing={!target.repo && gone !== undefined} />}
+          menu={
+            <ProjectFilter
+              snap={snap}
+              target={target}
+              onPick={(next) => {
+                pick(next);
+                projectMenu.current?.close();
+              }}
+            >
+              {(openOnHover) => (
+                <>
+                  {projects.map((p) =>
+                    p.git ? (
+                      <SubMenu
+                        openOnHover={openOnHover}
+                        key={p.id ?? p.name}
+                        icon={Folder}
+                        label={p.name}
+                        checked={p === current}
+                        onClick={() => {
+                          pick(mainTarget(snap, p));
+                          projectMenu.current?.close();
+                        }}
+                        finalFocus={finalFocus}
+                        menu={<Checkouts snap={snap} project={p} target={target} onPick={pick} onFresh={onFresh && openWindow(() => onFresh(p))} />}
+                      />
+                    ) : (
+                      <MenuItem key={p.id ?? p.name} icon={Folder} checked={p === current} onClick={() => pick(mainTarget(snap, p))}>
+                        {p.name}
+                      </MenuItem>
+                    ),
+                  )}
+                  {projects.length > 0 && onImport && <MenuSeparator />}
+                  {onImport && (
+                    <MenuItem icon={FolderPlus} onClick={openWindow(onImport)}>
+                      {t("newSession.importProject")}
                     </MenuItem>
-                  ),
-                )}
-                {projects.length > 0 && onImport && <MenuSeparator />}
-                {onImport && (
-                  <MenuItem icon={FolderPlus} onClick={openWindow(onImport)}>
-                    {t("newSession.importProject")}
-                  </MenuItem>
-                )}
-              </>
-            )}
-          </ProjectFilter>
-        }
-      />
+                  )}
+                </>
+              )}
+            </ProjectFilter>
+          }
+        />
+      )}
     </div>
   );
 }

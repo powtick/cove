@@ -43,7 +43,7 @@ export async function topicDirectories(db: SqlRunner, ids: readonly string[]) {
     `select t.id, coalesce((select jsonb_agg(case when rd.name is null then entry else entry || jsonb_build_object('device_name',rd.name) end order by n)
     from jsonb_array_elements(t.repos) with ordinality as r(entry,n) left join devices rd on rd.id=entry->>'device'),'[]') as repos, d.id as device, d.name, h.workspace, h.path from session_topics t
     join sessions s on s.id=t.main_session join devices d on d.id=s.node_device_id
-    left join topic_homes h on h.topic=t.id and h.device=d.id where t.id in ${IDS}`,
+    left join topic_homes h on h.topic=t.id and h.active and h.device=d.id where t.id in ${IDS}`,
     [idList(ids)],
   );
   const dirs = new Map<string, { home: TopicHome; repos: TopicRepo[] }>();

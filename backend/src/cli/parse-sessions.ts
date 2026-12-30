@@ -13,7 +13,7 @@ import { CLI_WAIT_DEFAULT_TIMEOUT_S } from "../shared/constants.js";
 import type { CliAction, CliWaitPlan, ParseCliOptions } from "./actions.js";
 import { errorAction } from "./actions.js";
 import { type CliGlobalMeta, parseFlags, parsePositiveInt } from "./flags.js";
-import { BRANCH_FLAGS, branchOf } from "./parse-worktrees.js";
+import { BRANCH_FLAGS, branchOf, cliDirectory } from "./parse-worktrees.js";
 import { validatedAbpCall, validatedCall, validatedOpCall } from "./validate.js";
 
 const WAIT_PLAN: CliWaitPlan = { timeoutSeconds: CLI_WAIT_DEFAULT_TIMEOUT_S };
@@ -25,7 +25,7 @@ export function buildCreatePlace(
   resolveCwd: ParseCliOptions["resolveCwd"],
 ): { ok: true; place: Record<string, unknown> } | { ok: false; message: string } {
   const { "--cwd": cwd, "--worktree": worktree } = values;
-  const here = { cwd: resolveCwd(cwd) };
+  const here = cliDirectory(cwd, resolveCwd);
   if (!fresh) {
     if (BRANCH_FLAGS.some((flag) => values[flag] !== undefined)) return { ok: false, message: "--branch, --new-branch and --base need --new-worktree" };
     return { ok: true, place: { ...here, ...(worktree === undefined ? {} : { worktree }) } };

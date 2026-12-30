@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import type { JsonObject } from "@agent-bridge/protocol";
+import { WatchedStore } from "../../../src/hub/db/abp-store/watched.js";
 import { getJobByKey } from "../../../src/hub/db/repos/jobs.js";
 import { insertSession } from "../../../src/hub/db/repos/session-writes.js";
 import { dispatchLetter } from "../../../src/hub/gateway/cli-letter.js";
 import type { NodeAnswer } from "../../../src/hub/handlers/context.js";
+import { readLetter } from "../../../src/hub/handlers/read.js";
 import { planDelegation, recordDelegation, reportWait } from "../../../src/hub/sessions/delegations.js";
 import type { SessionDeps } from "../../../src/hub/sessions/deps.js";
 import { InFlightLaunches } from "../../../src/hub/sessions/launches.js";
@@ -52,12 +54,12 @@ afterEach(async () => {
   await harness.close();
 });
 
-async function summary(id: string, activity: string) {
+async function summary(id: string, activity: string, since = now, background = 0) {
   const data = {
     id,
     agent: { id: "echo", name: "Echo", support: "supported" },
     source: "terminal",
-    state: { presence: "live", activity, since: now, fresh: true, ...(activity === "waiting" && { waiting_on: "permission" }) },
+    state: { presence: "live", activity, since, ...(background && { background: { count: background } }), fresh: true, ...(activity === "waiting" && { waiting_on: "permission" }) },
     created_at: now,
     updated_at: now,
     last_activity_at: now,
@@ -123,10 +125,7 @@ test("A delegates to B who delegates back to A. Each continuation drops exactly 
   await delegate("A", "B", "first");
   await turn("B", "first", "b1");
   const nested = await delegate("B", "A", "second");
-  expect(nested.route).toEqual([
-    { session: "B", turn: "b1" },
-    { session: "A", turn: "a1" },
-  ]);
+  expect(nested.route).toEqual([["B", "A"]]);
   await turn("A", "second", "a2");
   expect(await processInput("B", "first")).toBe("done");
   expect(JSON.stringify(sent[0])).toContain("1 delegated task");
@@ -188,7 +187,7 @@ test("waiting reports once to a replacement and an archived sender stays closed"
   expect(await processInput("B", "task")).toBe("again");
   await summary("B", "waiting");
   await deps.db.query("update sessions set archived_at=$1,replaced_by='C' where id='A'", [now]);
-  expect(await processInput("B", "task")).toBe("done");
+  expect(await processInput("B", "task")).toBe("again");
   expect(sent[0]?.session).toBe("C");
   expect(JSON.stringify(sent[0])).toContain("waiting");
   await deps.db.query("update sessions set archived_at=$1 where id='C'", [now]);
@@ -240,4 +239,149 @@ test("moving main holds reports until failure or successful redirection", async 
     expect(await processInput("B", id)).toBe("done");
     expect(sent.at(-1)?.session).toBe(replaced ? "C" : "A");
   }
+});
+
+async function finish(session: string, id: string) {
+  await deps.db.query("update abp_turns set turn=$3 where session=$1 and id=$2", [session, id, JSON.stringify({ id, status: "completed" })]);
+  await summary(session, "idle");
+}
+test("each question gets one waiting report and the same turn still reports its end", async () => {
+  await delegate("A", "B", "letter");
+  await turn("B", "letter", "t", "running");
+  for (const offset of [0, 1000]) {
+    await summary("B", "waiting", new Date(at + offset).toISOString());
+    expect(await processInput("B", "letter")).toBe("again");
+    expect(await processInput("B", "letter")).toBe("again");
+    await summary("B", "working");
+    expect(await processInput("B", "letter")).toBe("again");
+  }
+  await finish("B", "t");
+  expect(await processInput("B", "letter")).toBe("done");
+  expect(sent.map((p) => JSON.stringify(p).includes("waiting"))).toEqual([true, true, false]);
+  expect(new Set(sent.map((p) => p.input_id)).size).toBe(3);
+});
+for (const individual of [true, false])
+  test((individual ? "send --wait" : "wait") + " sees one question and still gets the final answer", async () => {
+    const input = individual ? { input_id: "letter" } : {};
+    await delegate("A", "B", "letter", true, individual);
+    await turn("B", "letter", "t", "running");
+    await summary("B", "waiting");
+    await reportWait(deps, actor("A"), { session: "B", ...input });
+    const read = await readLetter(deps.db, "B", "letter", false);
+    if (!read.ok) throw new Error("read failed");
+    const phase = read.value.result.waiting_phase;
+    await reportWait(deps, actor("A"), { session: "B", ...input, received: individual ? "letter" : "t", phase });
+    at += REPORT_WAIT_MS + 1;
+    await processInput("B", "letter");
+    expect(sent).toHaveLength(0);
+    await finish("B", "t");
+    expect(await processInput("B", "letter")).toBe("done");
+    expect(sent).toHaveLength(1);
+    expect(JSON.stringify(sent[0])).toContain("completed");
+  });
+
+test("one report per delegator per turn, including both branches after a continuation", async () => {
+  for (const [from, input] of [
+    ["A", "one"],
+    ["C", "two"],
+    ["A", "three"],
+  ] as const) {
+    await delegate(from, "B", input);
+    await turn("B", input, "shared");
+  }
+  await delegate("B", "A", "nested");
+  await turn("A", "nested", "child");
+  for (const input of ["one", "three", "two"]) expect(await processInput("B", input)).toBe("done");
+  expect(sent.map((p) => p.session).sort()).toEqual(["A", "C"]);
+  expect(await processInput("A", "nested")).toBe("done");
+  expect(sent[2]?.session).toBe("B");
+  const report = String(sent[2]?.input_id);
+  await turn("B", report, "continuation");
+  expect(await processInput("B", report)).toBe("done");
+  expect(
+    sent
+      .slice(3)
+      .map((p) => p.session)
+      .sort(),
+  ).toEqual(["A", "C"]);
+});
+
+test("one sender's printed result cannot suppress the other sender's report", async () => {
+  for (const sender of ["A", "C"]) {
+    await delegate(sender, "B", sender, true, sender === "A");
+    await turn("B", sender, "shared");
+  }
+  await reportWait(deps, actor("A"), { session: "B", received: "shared" });
+  for (const input of ["A", "C"]) expect(await processInput("B", input)).toBe("done");
+  expect(sent.map((p) => p.session)).toEqual(["C"]);
+});
+
+function hosted() {
+  return new WatchedStore(
+    deps.db,
+    () => undefined,
+    () => undefined,
+    deps,
+    () => undefined,
+  );
+}
+test("an initial report includes the number of unfinished background tasks", async () => {
+  await delegate("A", "B", "letter");
+  await turn("B", "letter", "initial");
+  await summary("B", "idle", now, 2);
+  expect(await processInput("B", "letter")).toBe("done");
+  expect(JSON.stringify(sent[0])).toContain("2 background");
+});
+test("a wake without a letter inherits all senders until a user turn intervenes", async () => {
+  const store = hosted();
+  for (const sender of ["A", "C"]) {
+    await delegate(sender, "B", sender);
+    await turn("B", sender, "initial");
+  }
+  const wake = (id: string) => ({ id, pos: ++seq, status: "completed" as const, initiator: { kind: "system" as const }, started_at: now, ended_at: now });
+  const first = wake("wake1");
+  await store.putTurn("B", 1, first);
+  await store.putTurn("B", 1, first);
+  expect(await processInput("B", "wake/1/wake1")).toBe("done");
+  expect(sent.map((p) => p.session).sort()).toEqual(["A", "C"]);
+  await store.writeBatch("B", [{ type: "store_turn", session: "B", epoch: 1, turn: wake("wake2") }]);
+  expect(await processInput("B", "wake/1/wake2")).toBe("done");
+  expect(
+    sent
+      .slice(2)
+      .map((p) => p.session)
+      .sort(),
+  ).toEqual(["A", "C"]);
+  await turn("B", "typed", "user");
+  await store.putTurn("B", 1, wake("wake3"));
+  expect(await getJobByKey(deps.db, "turn_report", JSON.stringify(["B", "wake/1/wake3"]))).toBeUndefined();
+});
+
+test("a wait on the second letter holds the merged report even when the first job runs first", async () => {
+  for (const input of ["first", "second"]) {
+    await delegate("A", "B", input, true, input === "second");
+    await turn("B", input, "merged");
+  }
+  expect(await processInput("B", "first")).toBe("again");
+  expect(sent).toHaveLength(0);
+  await reportWait(deps, actor("A"), { session: "B", input_id: "second", received: "second" });
+  at += REPORT_WAIT_MS + 1;
+  for (const input of ["first", "second"]) expect(await processInput("B", input)).toBe("done");
+  expect(sent).toHaveLength(0);
+});
+
+test("delayed questions stay ahead of the final result regardless of delivery id order", async () => {
+  await delegate("A", "B", "letter");
+  await turn("B", "letter", "t", "running");
+  await summary("A", "working");
+  await summary("B", "waiting");
+  let number = 3;
+  const reordered = { ...deps, newId: () => "report-id-" + --number };
+  const job = await getJobByKey(deps.db, "turn_report", JSON.stringify(["B", "letter"]));
+  if (!job) throw new Error("missing job");
+  expect((await reportJobHandlers(reordered).turn_report(job)).kind).toBe("again");
+  await finish("B", "t");
+  await summary("A", "idle");
+  expect((await reportJobHandlers(reordered).turn_report(job)).kind).toBe("done");
+  expect(sent.map((p) => JSON.stringify(p).includes("waiting"))).toEqual([true, false]);
 });

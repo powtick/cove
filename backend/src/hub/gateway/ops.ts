@@ -167,7 +167,7 @@ async function onFileDevice<R>(ctx: OpContext, session: string, run: (device: st
   if (!ctx.deps.modules.includes("topics")) return refuse("module_disabled", { module: "topics" });
   const { rows } = await ctx.deps.db.query(
     `select 1 from topic_homes h join session_topics t on t.id=h.topic join sessions s on s.id=t.main_session
-   where h.topic=$1 and h.device=$2 and h.device=s.node_device_id`,
+   where h.topic=$1 and h.active and h.device=$2 and h.device=s.node_device_id`,
     [target.topic, target.device],
   );
   if (!rows.length) return refuse("not_found");

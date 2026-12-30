@@ -1,9 +1,84 @@
 {
   "topics": [
-    { "id": "t-export", "domain": "studio", "name": "Billing Export", "main": "m01", "version": 1 },
-    { "id": "t-plugins", "domain": "studio", "name": "Plugin System", "main": "m02", "version": 1 },
-    { "id": "t-lists", "domain": "lab", "name": "List Performance", "main": "s08", "version": 1 },
-    { "id": "t-deps", "domain": "studio", "name": "Dependency Upgrade", "main": "a01", "version": 1 }
+    {
+      "id": "t-export",
+      "domain": "studio",
+      "name": "Billing Export",
+      "main": "m01",
+      "version": 1,
+      "home": {
+        "device": "mini",
+        "device_name": "Mac mini",
+        "ready": true,
+        "path": "/Users/mira/.cove/topics/t-export",
+        "workspace": "home-t-export",
+        "files": "files-mini-t-export"
+      },
+      "repos": [
+        {
+          "device": "mini",
+          "device_name": "Mac mini",
+          "name": "harbor",
+          "workspace": "harbor",
+          "path": "~/code/harbor",
+          "removed": false,
+          "note": "Billing and export API"
+        },
+        {
+          "device": "mbp",
+          "device_name": "MacBook Pro",
+          "name": "lantern",
+          "workspace": "lantern",
+          "path": "~/code/lantern",
+          "removed": false
+        }
+      ]
+    },
+    {
+      "id": "t-plugins",
+      "domain": "studio",
+      "name": "Plugin System",
+      "main": "m02",
+      "version": 1,
+      "home": {
+        "device": "mbp",
+        "device_name": "MacBook Pro",
+        "ready": true,
+        "path": "/Users/mira/.cove/topics/t-plugins",
+        "workspace": "home-t-plugins",
+        "files": "files-mbp-t-plugins"
+      },
+      "repos": []
+    },
+    {
+      "id": "t-lists",
+      "domain": "lab",
+      "name": "List Performance",
+      "main": "s08",
+      "version": 1,
+      "home": {
+        "device": "studio",
+        "device_name": "Mac Studio",
+        "ready": true,
+        "path": "/Users/mira/.cove/topics/t-lists",
+        "workspace": "home-t-lists",
+        "files": "files-studio-t-lists"
+      },
+      "repos": []
+    },
+    {
+      "id": "t-deps",
+      "domain": "studio",
+      "name": "Dependency Upgrade",
+      "main": "a01",
+      "version": 1,
+      "home": {
+        "device": "mini",
+        "device_name": "Mac mini",
+        "ready": false
+      },
+      "repos": []
+    }
   ],
   "inside": {
     "m01": { "topic": "t-export" },
@@ -25,14 +100,17 @@
     {
       "id": "m01",
       "machine": "mini",
-      "repo": "harbor",
-      "branch": "main",
+      "repo": "Billing Export",
+      "branch": "",
       "agent": "claude",
       "title": "Billing export: split the work and accept it",
       "opened_at": "2026-12-05T09:40:00Z",
       "phase": "running",
       "since": "2026-12-05T10:22:00Z",
-      "seen_at": "2026-12-05T10:22:00Z"
+      "seen_at": "2026-12-05T10:22:00Z",
+      "home_topic": "t-export",
+      "home_path": "/Users/mira/.cove/topics/t-export",
+      "project": "home-t-export"
     },
     {
       "id": "m02",

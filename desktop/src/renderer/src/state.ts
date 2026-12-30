@@ -171,6 +171,10 @@ export interface ActionRecord {
   /** The plugin pages': which plugin. */
   plugin?: string;
   topic?: string;
+  repos?: import("@cove/backend/ops").TopicRepoInput[];
+  place?: Target;
+  version?: number;
+  replaces?: string;
   /** The inbox's: which entry. */
   entry?: string;
   /** topic/dissolve: whether its sessions close too. */

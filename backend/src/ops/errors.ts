@@ -5,6 +5,46 @@ import * as z from "zod";
 import { WorktreeSchema } from "../shared/schemas/workspace.js";
 import { HubModuleSchema } from "./modules.js";
 
+/** Closed vocabulary for topic_home_failed.reason, including portable filesystem diagnostics. */
+export const TopicHomeReasonSchema = z.enum([
+  "already_exists",
+  "git_init",
+  "git_commit",
+  "register_failed",
+  "missing_home",
+  "unsafe_directory",
+  "unsupported_entry",
+  "invalid_path",
+  "invalid_offset",
+  "short_read",
+  "short_write",
+  "source_changed",
+  "verification_failed",
+  "invalid_reply",
+  "interrupt_failed",
+  "missing_summary",
+  "still_running",
+  "io_error",
+  "EACCES",
+  "EPERM",
+  "ENOSPC",
+  "EDQUOT",
+  "EROFS",
+  "ENOENT",
+  "EEXIST",
+  "EBUSY",
+  "ENAMETOOLONG",
+  "EMFILE",
+  "EIO",
+  "ELOOP",
+  "ENOTDIR",
+  "ENOTEMPTY",
+  "EXDEV",
+]);
+export function topicHomeReason(value: unknown) {
+  return TopicHomeReasonSchema.safeParse(value).data ?? "io_error";
+}
+
 /** Every field a Cove error may carry in `data`, besides ABP's `name`, `retryable`, `message`, `category`, `current`. */
 const FIELDS = {
   agent: z.string(),

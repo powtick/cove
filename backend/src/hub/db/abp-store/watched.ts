@@ -3,6 +3,7 @@ import { type EventEnvelope, isJsonObject, type SessionSummary } from "@agent-br
 import { ADOPTED_ORIGIN, COVE_EXT } from "../../../ops/types/session.js";
 import type { SqlDatabase } from "../../../platform/db.js";
 import { missingCreate, recordStarted, type StartDeps } from "../../sessions/started.js";
+import { recordWakes } from "../../sessions/wakes.js";
 import { insertAdoptedSession } from "../repos/session-writes.js";
 import { PostgresAbpStore } from "./store.js";
 
@@ -15,7 +16,7 @@ export class WatchedStore extends PostgresAbpStore {
     private readonly starts: StartDeps,
     private readonly hostOf: (id: string) => string | undefined,
   ) {
-    super(db);
+    super(db, (tx, session, writes) => recordWakes(tx, starts, session, writes));
   }
 
   override async putSummary(summary: SessionSummary) {
@@ -35,7 +36,7 @@ export class WatchedStore extends PostgresAbpStore {
           await this.writeSummary(tx, summary);
         });
         this.starts.launches.remove(missing.stamp.launch);
-        if (missing.stamp.delegation) this.starts.wakeJobs?.();
+        if (missing.stamp.delegation?.input) this.starts.wakeJobs?.();
         if (missing.stamp.topic) this.starts.topicStarted?.(missing.stamp.topic);
       } else await super.putSummary(summary);
     }

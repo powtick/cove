@@ -7,9 +7,9 @@ import { recordWriteFailure } from "../data/actions";
 import { live } from "../data/live";
 import { TOPICS_OPS, useOpsState } from "../data/ops-state";
 import { domainsWith } from "../data/settings-ops";
-import { dissolveTopicOp, makeTopicOp, renameTopicOp } from "../data/topic-ops";
+import { dissolveTopicOp, makeTopicOp, renameTopicOp, repoInputs } from "../data/topic-ops";
 import { unscoped } from "../data/view";
-import { connectionOf, hasChat, type Session, type Snapshot, type Topic, type Translate, topicOf, topicOfSession } from "../shared";
+import { connectionOf, hasChat, type Session, type Snapshot, type Topic, type TopicRepo, type Translate, topicOf, topicOfSession } from "../shared";
 import { recordAction, useStore } from "../store";
 import { nameFrom } from "../tasks/outcome";
 import { useConfirm } from "../ui/Confirm";
@@ -34,10 +34,11 @@ interface NewTopic {
   /** The name written; empty, the topic takes `first`, the first words of its message. */
   readonly name: string;
   readonly first: string;
+  readonly repos: TopicRepo[];
 }
 
 /** What the page that starts a topic keeps besides its draft, while the app runs. */
-export const useNewTopic = create<NewTopic>()(() => ({ name: "", first: "" }));
+export const useNewTopic = create<NewTopic>()(() => ({ name: "", first: "", repos: [] }));
 
 /** What a topic started with this message is called. */
 export const nameOfNew = (t: Translate, text: string): string => useNewTopic.getState().name.trim() || nameFrom(text) || t("tasks.untitled");
@@ -67,10 +68,11 @@ async function send(key: string, op: string, change: () => Promise<void>, at = T
 }
 
 /** Makes a topic of a session that is there, and opens it. Resolves false when the hub refused. */
-export async function makeTopic(session: string, name: string): Promise<boolean> {
-  recordAction({ action: "topic/create", session, name });
+export async function makeTopic(session: string, name: string, repos?: TopicRepo[]): Promise<boolean> {
+  const inputs = repos && repoInputs(repos);
+  recordAction({ action: "topic/create", session, name, ...(inputs && { repos: inputs }) });
   if (!live) {
-    useStore.getState().openTopic(makeSampleTopic(session, name));
+    useStore.getState().openTopic(makeSampleTopic(session, name, repos));
     return true;
   }
   const runtime = live;
@@ -78,7 +80,7 @@ export async function makeTopic(session: string, name: string): Promise<boolean>
     session,
     "topic/create",
     async () => {
-      const topic = await makeTopicOp(runtime, session, name);
+      const topic = await makeTopicOp(runtime, session, name, inputs);
       useOpsState.getState().expectOpen(session, "chat", topic);
     },
     FORM_OPS,

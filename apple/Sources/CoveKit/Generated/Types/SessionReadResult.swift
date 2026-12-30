@@ -7,6 +7,8 @@ import Foundation
 public struct SessionReadResult: Codable, Hashable, Sendable {
     public var session: String
     public var turns: [SessionReadResult.TurnSessionReadResult]
+    /// Opaque identifier for this wait within a delegated turn.
+    public var waitingPhase: String?
     /// The recipient needs a response or can no longer receive this input.
     public var waitState: SessionReadResult.WaitState?
     public var delivery: SessionReadResult.Delivery?
@@ -15,12 +17,14 @@ public struct SessionReadResult: Codable, Hashable, Sendable {
     public init(
         session: String,
         turns: [SessionReadResult.TurnSessionReadResult],
+        waitingPhase: String? = nil,
         waitState: SessionReadResult.WaitState? = nil,
         delivery: SessionReadResult.Delivery? = nil,
         screen: SessionReadResult.Screen? = nil
     ) {
         self.session = session
         self.turns = turns
+        self.waitingPhase = waitingPhase
         self.waitState = waitState
         self.delivery = delivery
         self.screen = screen
@@ -29,6 +33,7 @@ public struct SessionReadResult: Codable, Hashable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case session
         case turns
+        case waitingPhase = "waiting_phase"
         case waitState = "wait_state"
         case delivery
         case screen
@@ -38,6 +43,7 @@ public struct SessionReadResult: Codable, Hashable, Sendable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.session = try c.decode(String.self, forKey: .session)
         self.turns = try c.decode([SessionReadResult.TurnSessionReadResult].self, forKey: .turns)
+        self.waitingPhase = try c.decodeIfPresent(String.self, forKey: .waitingPhase)
         self.waitState = try c.decodeIfPresent(SessionReadResult.WaitState.self, forKey: .waitState)
         self.delivery = try c.decodeIfPresent(SessionReadResult.Delivery.self, forKey: .delivery)
         self.screen = try c.decodeIfPresent(SessionReadResult.Screen.self, forKey: .screen)
@@ -48,6 +54,7 @@ public struct SessionReadResult: Codable, Hashable, Sendable {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(self.session, forKey: .session)
         try c.encode(self.turns, forKey: .turns)
+        try c.encodeIfPresent(self.waitingPhase, forKey: .waitingPhase)
         try c.encodeIfPresent(self.waitState, forKey: .waitState)
         try c.encodeIfPresent(self.delivery, forKey: .delivery)
         try c.encodeIfPresent(self.screen, forKey: .screen)

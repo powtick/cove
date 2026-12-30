@@ -1,4 +1,4 @@
-import { type Agent, branchKey, checkoutsOf, groupKey, mainTarget, projectOf, projectsOn, type Snapshot, startTarget, type Target } from "./shared";
+import { type Agent, branchKey, checkoutsOf, deviceTarget, groupKey, mainTarget, projectOf, projectsOn, type Snapshot, startTarget, type Target } from "./shared";
 import type { NewFrom } from "./state";
 
 const sessionOf = (snap: Snapshot, id: string) => snap.sessions.find((s) => s.id === id) ?? snap.archived.find((s) => s.id === id);
@@ -13,6 +13,7 @@ const sessionOf = (snap: Snapshot, id: string) => snap.sessions.find((s) => s.id
 export function startFrom(snap: Snapshot, from: NewFrom | null, last: string | null): { target: Target; agent?: Agent } {
   if (from?.kind === "session") {
     const s = sessionOf(snap, from.id);
+    if (s?.home_topic) return { target: deviceTarget(snap, s.machine), agent: s.agent };
     if (s) {
       const target = { machine: s.machine, repo: s.repo, branch: s.branch, ...(s.project !== undefined ? { project: s.project } : {}) };
       const project = projectOf(snap, target);

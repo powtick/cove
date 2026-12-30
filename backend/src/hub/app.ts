@@ -424,7 +424,7 @@ export class HubApp {
     if (node.topicHomes && this.gateway.deps.modules.includes("topics"))
       runDetached(
         "topic_homes",
-        backfillHomes(this.sessions, node.device).then((ids) => this.gateway.publisher.topics(ids)),
+        backfillHomes(this.sessions, node.device).then((ids) => this.gateway.publisher.effects({ topics: ids, homeNames: ids })),
         (task) => this.#log.warn(task, {}),
       );
     // Connecting waits for the node to dial its links back: it runs on its own.

@@ -51,6 +51,11 @@ export const SCENARIO_NAMES = [
   "replay-reset",
   "comms",
   "topics",
+  "topic-legacy",
+  "topic-home-later",
+  "topic-home-ready",
+  "topic-copy-failed",
+  "topic-node-old",
 ] as const;
 export type ScenarioName = (typeof SCENARIO_NAMES)[number];
 
@@ -114,6 +119,8 @@ export interface MockSessionRecord {
   switches?: ServiceSwitchReceipt[];
   purpose?: "agent_setup";
   topic?: string;
+  home_topic?: string;
+  home_name?: string;
   /** The session that took over from it as the main one of its topic. */
   replaced_by?: string;
   /** How far any client has seen the session (single user). */
@@ -390,6 +397,7 @@ export function coveSessionView(rec: MockSessionRecord): CoveSession {
     ...(rec.archived_at === undefined ? {} : { archived_at: rec.archived_at }),
     ...(rec.seen_at === undefined ? {} : { seen_at: rec.seen_at }),
     ...(rec.pending_switch === undefined ? {} : { pending_switch: rec.pending_switch }),
+    ...(rec.home_topic && { home_topic: rec.home_topic, home_name: rec.home_name }),
     ...(rec.topic === undefined ? {} : { topic: rec.topic }),
     ...(rec.replaced_by === undefined ? {} : { replaced_by: rec.replaced_by }),
   };

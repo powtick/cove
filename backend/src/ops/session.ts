@@ -233,7 +233,12 @@ export const SESSION_OPS = {
   }),
   "session/report_wait": defineOp({
     description: "Renew a wait for the calling session, or acknowledge the particular turn whose result reached it.",
-    params: z.object({ session: Id, input_id: Id.optional(), received: Id.optional() }),
+    params: z.object({
+      session: Id,
+      input_id: Id.optional(),
+      received: Id.optional(),
+      phase: z.string().startsWith("waiting/").optional().describe("The waiting_phase returned with the question that was printed."),
+    }),
     result: Empty,
     callers: ["cli"],
     audit: false,
@@ -257,6 +262,7 @@ export const SESSION_OPS = {
     result: z.object({
       session: Id,
       turns: z.array(ReadTurnSchema),
+      waiting_phase: z.string().optional().describe("Opaque identifier for this wait within a delegated turn."),
       wait_state: z.enum(["waiting", "exited", "archived"]).optional().describe("The recipient needs a response or can no longer receive this input."),
       delivery: z.object({ state: InputStateSchema, returned: z.boolean().optional(), turn: TurnStatusSchema.optional(), pending_inputs: z.int(), pending_interactions: z.int() }).optional(),
       screen: ReadScreenSchema.optional(),

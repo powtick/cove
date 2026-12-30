@@ -32,7 +32,7 @@ function usePeerSession(id: string): Session | undefined {
     const key = unscoped(id);
     if (listed || !peer || !key || !live) return listed;
     const domain = live.store.getState().domains[key.hub];
-    return sessionOf(key.hub, peer, Object.values(domain?.data.workspaces ?? {}), domain?.data.devices[peer.device]?.platform);
+    return sessionOf(key.hub, peer, Object.values(domain?.data.workspaces ?? {}), domain?.data.devices[peer.device]?.platform, domain?.data.topics);
   }, [listed, peer, id]);
 }
 

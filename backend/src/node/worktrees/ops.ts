@@ -219,6 +219,9 @@ export class WorktreeOps {
     const position = workspaces.findIndex((ws) => ws.id === entry.id);
     const workspace = workspaces[position];
     if (!workspace) return fail("internal", "registered workspace missing from scan");
-    return { ok: true, result: JsonValueSchema.parse({ workspace: CoveWorkspaceSchema.parse({ ...workspace, position }), ...(reportCwd === undefined ? {} : { cwd: reportCwd }) }) };
+    return {
+      ok: true,
+      result: JsonValueSchema.parse({ workspace: CoveWorkspaceSchema.parse(workspace.home_topic ? workspace : { ...workspace, position }), ...(reportCwd === undefined ? {} : { cwd: reportCwd }) }),
+    };
   }
 }

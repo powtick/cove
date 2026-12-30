@@ -12,6 +12,7 @@ import type { HubDataRuntime } from "../data/hub";
 import { NO_LAUNCH } from "../data/launch";
 import { useOpsState } from "../data/ops-state";
 import { type Outgoing, outgoingTurn, rememberFirst } from "../data/outbox";
+import { repoInputs } from "../data/topic-ops";
 import { branchName, unscoped } from "../data/view";
 import { type Agent, hasChat, hasModel, type Project, type Topic } from "../shared";
 import type { NewFrom } from "../state";
@@ -42,14 +43,14 @@ interface Props {
 }
 
 export function HubNewSession({ runtime, from, domain, replacing, starting }: Props) {
-  const page = useNewSession(from, domain, useHandover(replacing), starting);
+  const page = useNewSession(from, domain, useHandover(replacing), starting, replacing);
   const { target, agent, draftKey } = page;
   const at = unscoped(target.machine);
   const hubId = at?.hub ?? domain ?? "";
   const device = at?.id ?? "";
   const workspaces = Object.values(useZustand(runtime.store, (s) => s.domains[hubId]?.data.workspaces) ?? NO_WORKSPACES);
   const devicePlatform = useZustand(runtime.store, (s) => s.domains[hubId]?.data.devices[device]?.platform);
-  const place = placeFor(workspaces, device, target, devicePlatform);
+  const place = page.home ? null : placeFor(workspaces, device, target, devicePlatform);
   const launch = usePageLaunch(runtime, target.machine, agent);
   const waiting = hasModel(agent) && !launch.online;
   const folders = useMemo(() => hubFolders(runtime, hubId, device), [runtime, hubId, device]);
@@ -67,7 +68,7 @@ export function HubNewSession({ runtime, from, domain, replacing, starting }: Pr
   const [boxKey, setBoxKey] = useState(0);
 
   const send = (text: string, files: Picked[]) => {
-    if (!at || !place || busy || waiting) return;
+    if (!at || (!page.home && !place) || busy || waiting) return;
     const sent = { target, agent };
     const restore = () => {
       starting?.end(false);
@@ -100,7 +101,9 @@ export function HubNewSession({ runtime, from, domain, replacing, starting }: Pr
         config: launch.values,
         text,
         files,
-        topic: starting ? { name: starting.begin(text) } : replacing && { id: unscoped(replacing.id)?.id ?? "", replaces: unscoped(replacing.main)?.id ?? "" },
+        topic: starting
+          ? { name: starting.begin(text), ...(starting.repos && { repos: repoInputs(starting.repos) }) }
+          : replacing && { id: unscoped(replacing.id)?.id ?? "", replaces: unscoped(replacing.main)?.id ?? "" },
         onMade: () => {
           madeWith(sent.agent);
           starting?.end(true);
@@ -133,7 +136,7 @@ export function HubNewSession({ runtime, from, domain, replacing, starting }: Pr
       }
       progress={progress}
       submitted={first && (busy || opening) ? outgoingTurn(first) : undefined}
-      busy={busy || opening || place === null || waiting}
+      busy={busy || opening || (!page.home && place === null) || waiting}
       boxKey={boxKey}
       chatOnly={replacing !== undefined || starting !== undefined}
       onSend={send}
@@ -179,7 +182,7 @@ async function makeSession(params: {
   hubId: string;
   device: string;
   agent: Agent;
-  place: CreatePlace;
+  place: CreatePlace | null;
   config: Readonly<Record<string, string>>;
   service: string | null;
   text: string;

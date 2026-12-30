@@ -69,7 +69,14 @@ When the topics module is enabled, `hello.constants.topic_repos_max` advertises 
 
 When ready, open the file panel with `home.files` as the `session` parameter to `fs/*` and `home.path` as the root. This opaque file target needs no running session. Both `CoveWorkspace.home_topic` and `CoveSession.home_topic` identify the topic by id. Both expose optional `home_name` with its current or last name. Keep excluding home workspaces after dissolution.
 
-During a move, `session/launch_progress` for this request carries `stage: "creating_session", copy: { bytes, total_bytes? }`. The source must be online. A node without home support answers `capability_missing` when the home is required. An unreachable node gives `host_unreachable`. Creation and transfer failures give `topic_home_failed { device, reason }`.
+During a move, `session/launch_progress` for this request carries `stage: "creating_session", copy: { bytes, total_bytes? }`. The source must be online. A node without home support answers `capability_missing` when the home is required. An unreachable node gives `host_unreachable`. Creation and transfer failures give `topic_home_failed { device, reason }`. The hub and node use `TopicHomeReasonSchema` in `ops/errors.ts`. Unknown errors map to `io_error`.
+
+| Failure | Allowed reasons |
+|---|---|
+| Creation and registration | `already_exists`, `git_init`, `git_commit`, `register_failed`, `missing_home` |
+| Transfer and validation | `unsafe_directory`, `unsupported_entry`, `invalid_path`, `invalid_offset`, `short_read`, `short_write`, `source_changed`, `verification_failed`, `invalid_reply` |
+| Session and general failures | `interrupt_failed`, `missing_summary`, `still_running`, `io_error` |
+| Filesystem | `EACCES`, `EPERM`, `ENOSPC`, `EDQUOT`, `EROFS`, `ENOENT`, `EEXIST`, `EBUSY`, `ENAMETOOLONG`, `EMFILE`, `EIO`, `ELOOP`, `ENOTDIR`, `ENOTEMPTY`, `EXDEV` |
 
 ### 4.2 Topic
 
@@ -104,7 +111,7 @@ Migration `0009_topic_homes.sql` adds `session_topics.repos` (JSON snapshots, de
 
 ## 6. Home lifecycle
 
-Nodes advertise `topic_homes` in their control hello. On connection the hub backfills missing directories for main sessions on that device. A topic made of an existing session keeps its cwd. Explicit launch locations are respected. Home creation needs the capability when no other place is specified.
+Nodes advertise `topic_homes` in their control hello. Explicit locations let a session open even when the home is unavailable. A background job after replacement and a connection from either device trigger backfill. An active row identifies the source independently of the main session. Until both devices support homes and the copy succeeds, the new device reports `ready: false` even if a stale copy exists. Only topics without a registered home can start from a template. A topic made of an existing session keeps its cwd. Explicit launch locations are respected. Home creation needs the capability when no other place is specified.
 
 The node builds `~/.cove/topics/<topic id>` once, registers the project through the same directory identity checks as `repo/add` and uses the ordinary launch and startup dialog path. Git is optional. Only the initial commit uses a fallback identity. The project setting [autoMemoryEnabled](https://code.claude.com/docs/en/memory#enable-or-disable-auto-memory) disables Claude Code's automatic memory in this project. On definite launch failure, the node compares the complete tree including Git metadata before reclaiming an untouched new directory. The node retrieves the main session’s [hook context](agent-comms.md) from the hub, including from a pending launch before the session row exists.
 
