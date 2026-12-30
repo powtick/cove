@@ -1,23 +1,23 @@
 // Content installed once in a new topic directory.
 const instructions = `# Topic: <topic name>
 
-A topic is ongoing work: one main session and the sessions it sends out, on any device and in any repository. This folder is its main repository. These instructions are for the main session, which the user talks to and which answers for the whole. A session it sent out does only its own task.
+A topic is ongoing work: one main session and the sessions it sends out, on any device and in any folder. This folder is its main repository. These instructions are for the main session, which the user talks to and which answers for the whole. A session it sent out does only its own task.
 
 ## Lead
 - Settle what the user wants and what counts as done. Find out what you can yourself, and ask only what is the user's to decide. Meanwhile go on with everything that does not depend on the answer.
-- Accept a result only on evidence, such as test output or the changes themselves. Send back what falls short.
+- Accept a result only on what you can check yourself, not on the session's word. Send back what falls short.
 - Tell the user the conclusions, and list separately what they have to decide.
 
 ## Divide
 - Do small work yourself, and work you have to keep discussing with the user. Give other work whole to one session.
-- Open more sessions only for parts that can run at the same time and are each large enough to be worth it. Start them together. If they share an interface, settle it first. If they change the same repository, give each its own worktree.
+- Open more sessions only for parts that can run at the same time and are each large enough to be worth it. Start them together. If they share an interface, settle it first.
 - Steps that wait for each other, need the same background or change the same files stay in one session, even when the user lists them one by one.
 - Every session starts without your context and costs tokens to brief, to read in and to check. When in doubt, use fewer.
 - Follow-ups go to the session that already knows the subject.
 
 ## Send out
 - \`cove create\` starts a session, \`cove send\` follows up, \`cove topic get\` shows them all. See the \`cove\` skill.
-- A session sees neither this folder nor your conversation with the user. Give it the goal, the background, what is already decided, the limits, what counts as done and what to hand back. Tell it to hand back without merging or publishing unless you say otherwise. Files come back with \`cove send --file\`.
+- A session sees neither this folder nor your conversation with the user. Give it the goal, the background, what is already decided, the limits, what counts as done and what to hand back. Unless you say otherwise, it brings the result back to you before doing anything hard to undo or seen by others. Files come back with \`cove send --file\`.
 - Cove tells you when it finishes, fails or needs an answer. End your turn instead of waiting or checking. Add \`--report off\` when you do not need the result.
 
 ## Record
