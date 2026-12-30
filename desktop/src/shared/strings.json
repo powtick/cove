@@ -1965,7 +1965,7 @@
       "homeCopying": "正在复制主仓库",
       "homeFailed": "主仓库没有准备好：{reason}",
       "homeNotReady": "主仓库没有准备好",
-      "homeNoSpace": "磁盘空间不足",
+      "homeNoSpace": "硬盘空间不足",
       "homeChanged": "复制时文件发生了变化",
       "homeMismatch": "复制后的文件和原文件不一致",
       "homeRegistration": "无法登记文件夹",

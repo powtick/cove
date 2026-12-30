@@ -224,7 +224,7 @@ test("copy with an unknown total displays bytes, then a percentage on the same c
 
 test("home errors show translated causes and keep unknown codes off screen", () => {
   const text = (reason: string, lang: "en" | "zh") => operationError(makeT(STRINGS[lang]), { key: "topics.homeFailed", reason });
-  expect(text("ENOSPC", "zh")).toBe("主仓库没有准备好：磁盘空间不足");
+  expect(text("ENOSPC", "zh")).toBe("主仓库没有准备好：硬盘空间不足");
   expect(text("interrupt_failed", "en")).toBe("Couldn’t prepare the main repository: the previous main session is still running");
   expect(text("unknown_reason", "zh")).toBe("主仓库没有准备好");
   expect(text("constructor", "en")).toBe("Couldn’t prepare the main repository");

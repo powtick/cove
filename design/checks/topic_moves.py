@@ -99,7 +99,7 @@ async def moving(browser, base):
         await pg.evaluate("moves.fail('topic_home_failed',{device:moves.target,reason:'ENOSPC'})")
         await still(pg)
         error = pg.locator("[data-ops-error=new]")
-        assert "磁盘空间不足" in await error.inner_text() and "ENOSPC" not in await error.inner_text()
+        assert "硬盘空间不足" in await error.inner_text() and "ENOSPC" not in await error.inner_text()
         assert await box.input_value() == "接手导出"
         await shot(pg, "copy-failed")
         await box.press("Enter")
