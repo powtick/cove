@@ -24,6 +24,7 @@ export interface DomainFacts {
   readonly hub_version: string;
   readonly install: Domain["install"];
   readonly addrs: readonly string[];
+  readonly lan_first?: boolean | undefined;
   readonly fingerprint: string;
   readonly name: string;
   readonly logo?: string | undefined;
@@ -53,6 +54,7 @@ export function domainView(facts: DomainFacts): Domain {
     hub_version: facts.hub_version,
     install: facts.install,
     addrs: [...facts.addrs],
+    ...(facts.lan_first && { lan_first: true }),
     fingerprint: facts.fingerprint,
     settings: {
       backup: { value: { ...facts.backup.value }, version: facts.backup.version },

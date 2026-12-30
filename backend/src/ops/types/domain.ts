@@ -69,8 +69,7 @@ export const UpdateRoundSchema = z
   .describe("One round of “update everything”: the hub first, then every node that was online.");
 export type UpdateRound = z.infer<typeof UpdateRoundSchema>;
 
-export const HUB_ADDRESSES_DESCRIPTION =
-  "Hub addresses (`host:port`). Clients start with the last successful address and try the others in parallel. They keep the first connection that passes fingerprint and connection checks and cancel the rest.";
+export const HUB_ADDRESSES_DESCRIPTION = "Hub addresses (`host:port`). With lan_first, give the first address a head start. Otherwise try all addresses in parallel.";
 
 export const ReleaseErrorSchema = z.object({
   name: z.literal("release_check_failed"),
@@ -91,6 +90,7 @@ export const DomainSchema = z
     hub_version: z.string(),
     install: InstallKindSchema,
     addrs: z.array(z.string()).describe(HUB_ADDRESSES_DESCRIPTION),
+    lan_first: z.boolean().optional().describe("The first address is the LAN endpoint. The optional second address is a relay."),
     fingerprint: Fingerprint,
     settings: z.object({
       backup: z.object({ value: BackupSettingsSchema, version: z.int().min(1) }),

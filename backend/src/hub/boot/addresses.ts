@@ -16,7 +16,7 @@ export async function prepareAddresses(config: HubConfig, machine: Pick<HubMachi
   // A restarting container can receive connections before its host node reconnects.
   const saved = docker ? await readJsonFile(cache, NetworkHostsSchema) : undefined;
   const hosts = saved?.ok ? saved.value : discover && !docker ? await machine.readNetworkHosts() : [];
-  const hub = { ...identity, addrs: addressesOf(config, hosts) };
+  const hub = { ...identity, ...(config.lan_first && { lan_first: true }), addrs: addressesOf(config, hosts) };
   let update: ((hosts: string[]) => Promise<void>) | undefined;
   return {
     hub,

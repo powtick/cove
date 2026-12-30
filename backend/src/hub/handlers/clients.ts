@@ -27,6 +27,6 @@ export async function clientCreatePairing(
 ): Promise<Outcome<Handled<OpResult<"client/create_pairing">>>> {
   if (!caller.client) return refuse("forbidden");
   const { code, expires_at } = await createPairingCode(deps, { client: caller.client, request_id: params.request_id });
-  const link = connectLink({ hub_id: deps.hub.id, addrs: [...deps.hub.addrs], fingerprint: deps.hub.fingerprint, code });
+  const link = connectLink({ hub_id: deps.hub.id, addrs: [...deps.hub.addrs], ...(deps.hub.lan_first && { lan_first: true }), fingerprint: deps.hub.fingerprint, code });
   return ok({ result: { code, link, expires_at: expires_at.toISOString() } });
 }

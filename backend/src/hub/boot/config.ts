@@ -31,6 +31,8 @@ export type ReleaseSource = z.infer<typeof ReleaseSourceSchema>;
 /** What `config.json` may hold. Keys it does not know are left alone, so an older hub reads a newer file. */
 export const HubConfigFileSchema = z.object({
   listen: z.string().optional().describe("`host:port` to listen on."),
+  lan_addr: z.string().min(1).optional(),
+  relay_addr: z.string().min(1).optional(),
   addrs: z.array(z.string().min(1)).optional().describe("Advertised host:port entries. Include auto to append discovered addresses."),
   apns: ApnsConfigSchema.optional(),
   release: ReleaseSourceSchema.optional(),
@@ -43,6 +45,8 @@ export type HubConfigFile = z.infer<typeof HubConfigFileSchema>;
 export interface HubConfigValues {
   readonly listen?: string | undefined;
   readonly addrs?: readonly string[] | undefined;
+  readonly lan_addr?: string | undefined;
+  readonly relay_addr?: string | undefined;
   readonly apns?: ApnsConfig | undefined;
   readonly release?: ReleaseSource | undefined;
   readonly modules?: readonly string[] | undefined;
@@ -53,6 +57,7 @@ export interface HubConfig {
   readonly listen: { readonly hostname: string; readonly port: number };
   /** Manual entries take priority. An empty list or an explicit auto enables discovery. */
   readonly addrs: readonly string[];
+  readonly lan_first?: boolean;
   readonly apns?: ApnsConfig;
   readonly release?: ReleaseSource;
   readonly modules: readonly HubModule[];
@@ -72,7 +77,13 @@ export function resolveHubConfig(sources: readonly HubConfigValues[]): ConfigOut
   const first = <K extends keyof HubConfigValues>(key: K): HubConfigValues[K] => sources.find((s) => s[key] !== undefined)?.[key];
   const listen = parseHostPort(first("listen") ?? DEFAULT_LISTEN);
   if (listen === undefined) return { ok: false, error: `listen must be host:port, got ${JSON.stringify(first("listen"))}` };
-  const addrs = first("addrs") ?? [];
+  // A source supplies the complete route so a CLI override cannot inherit an unwanted relay.
+  const advertised = sources.find((s) => s.addrs !== undefined || s.lan_addr !== undefined || s.relay_addr !== undefined);
+  const lan = advertised?.lan_addr;
+  const relay = advertised?.relay_addr;
+  if (lan !== undefined && (!parseHostPort(lan) || advertised?.addrs !== undefined)) return { ok: false, error: "lan_addr must be host:port and replaces addrs" };
+  if (relay !== undefined && (!lan || !parseHostPort(relay) || relay === lan)) return { ok: false, error: "relay_addr requires a distinct lan_addr and must be host:port" };
+  const addrs = lan ? (relay ? [lan, relay] : [lan]) : (advertised?.addrs ?? []);
   const bad = addrs.find((a) => a !== AUTO && parseHostPort(a) === undefined);
   if (bad !== undefined) return { ok: false, error: `every address must be host:port or auto, got ${JSON.stringify(bad)}` };
   const url = first("database_url");
@@ -81,7 +92,10 @@ export function resolveHubConfig(sources: readonly HubConfigValues[]): ConfigOut
   if (!modules.success) return { ok: false, error: "unknown hub module" };
   const apns = first("apns");
   const release = first("release");
-  return { ok: true, config: { ...(release && { release }), ...(apns && { apns }), modules: [...new Set(modules.data)], listen, addrs: [...addrs], database_url: url } };
+  return {
+    ok: true,
+    config: { ...(release && { release }), ...(apns && { apns }), modules: [...new Set(modules.data)], listen, addrs: [...addrs], ...(lan && { lan_first: true }), database_url: url },
+  };
 }
 
 /** `config.json` as read from disk; `undefined` when there is none. */

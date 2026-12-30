@@ -33,6 +33,7 @@ export async function loadDomain(deps: HandlerDeps, db: SqlRunner = deps.db): Pr
     hub_version: deps.hub.version,
     install: deps.hub.install,
     addrs: deps.hub.addrs,
+    lan_first: deps.hub.lan_first,
     fingerprint: deps.hub.fingerprint,
     name: settings.name.value.name,
     logo: await domainLogo(db),

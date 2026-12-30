@@ -219,6 +219,7 @@ export class NodeControl {
       host_id: node.host,
       hub_version: hub.version,
       addrs: [...hub.addrs],
+      ...(hub.lan_first && { lan_first: true }),
       ...(this.#deps.onHostAddresses && { report_host_addresses: true as const }),
       resources_interval_s: this.#deps.resources.intervalS,
     };

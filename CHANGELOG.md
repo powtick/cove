@@ -10,6 +10,10 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ## [Unreleased]
 
+### Changed
+
+- With a local address and a relay configured, Cove tries the local network first and checks for a way back home while using the relay. Existing pairings keep working.
+
 ### Fixed
 
 - Computers remember the hub’s new addresses after it restarts, even when the old address still works.

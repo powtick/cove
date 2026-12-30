@@ -187,7 +187,11 @@ export class HubHttp {
     const body = NODE_ROUTES["POST /node/join"].request.safeParse(await bodyOf(request));
     if (!body.success) return failure("invalid_params");
     const { hub } = this.#deps;
-    const out = await enrollNode({ ...this.#deps, limiter: this.#deps.joinLimiter, hub: { id: hub.id, addrs: [...hub.addrs], fingerprint: hub.fingerprint } }, body.data, address);
+    const out = await enrollNode(
+      { ...this.#deps, limiter: this.#deps.joinLimiter, hub: { id: hub.id, addrs: [...hub.addrs], ...(hub.lan_first && { lan_first: true }), fingerprint: hub.fingerprint } },
+      body.data,
+      address,
+    );
     if (!out.ok) return failure(out.error, out.data);
     return this.#enrolled(CODE_USED_OPS["node/create_join"], out.value);
   }
