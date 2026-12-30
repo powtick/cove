@@ -61,11 +61,11 @@ function PreviewNewSession({ from, domain, replacing, starting }: { from: NewFro
         carryChoices("new", id, agent, menu.choice);
         if (hasChat(agent)) setFirst(id, text, files);
         if (replacing) {
-          recordAction({ action: "topic/replace", topic: replacing.id, replaces: replacing.main, machine: target.machine, agent });
+          recordAction({ action: "topic/replace", topic: replacing.id, replaces: replacing.main, machine: target.machine, agent, ...(!page.home && { place: target }) });
           replaceSampleMain(replacing.id, id);
         }
         if (starting && name) {
-          recordAction({ action: "topic/start", name, machine: target.machine, agent, ...(starting.repos && { repos: repoInputs(starting.repos) }) });
+          recordAction({ action: "topic/start", name, machine: target.machine, agent, ...(starting.repos ? { repos: repoInputs(starting.repos) } : { place: target }) });
           const topic = makeSampleTopic(id, name, starting.repos, page.home);
           starting.end(true);
           useStore.getState().openTopic(topic);

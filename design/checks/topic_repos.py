@@ -9,6 +9,12 @@ async def requests(pg, action):
     return await pg.evaluate("action => window.coveDebug.log().filter(x => x.action === action)", action)
 
 
+async def once(pg, action):
+    calls = await requests(pg, action)
+    assert len(calls) == 1, calls
+    return calls[0]
+
+
 async def change(pg, body):
     await pg.evaluate("""async () => {
         const {useStore} = await import('/src/store.ts');
@@ -74,7 +80,7 @@ async def starting(browser, base):
         await box.fill("联调接口")
         await box.press("Enter")
         await still(pg)
-        [start] = await requests(pg, "topic/start")
+        start = await once(pg, "topic/start")
         assert "place" not in start and start["name"] == "联调" and start["repos"] == [
             {"device": "mini", "workspace": "~%2Fcode%2Fhomelab"}, {"device": "mbp", "workspace": "lantern"}
         ], start
@@ -108,6 +114,7 @@ async def editing(browser, base):
         await still(pg)
         assert await requests(pg, "topic/repos") == [{"action": "topic/repos", "topic": "t-export", "version": 1,
                                                        "repos": [{"device": "mini", "workspace": "harbor", "note": "看接口"}]}]
+        assert await pg.evaluate(f"{ST}.snap.topics.find(t => t.id === 't-export').repos[0].note") == "看接口"
         await pg.get_by_role("button", name="新话题").click()
         await pg.get_by_role("button", name="已有会话").click()
         await pg.get_by_role("menuitem", name="梳理 webhook 签名校验").click()
@@ -181,7 +188,7 @@ async def replacing(browser, base):
         await change(pg, "delete snap.machines.find(m => m.id === 'mini').status;")
         await pg.locator("main textarea").press("Enter")
         await still(pg)
-        [swap] = await requests(pg, "topic/replace")
+        swap = await once(pg, "topic/replace")
         assert "place" not in swap and swap["machine"] == "mbp" and swap["replaces"] == "m01", swap
         assert not pg.errors, pg.errors
     finally:
@@ -297,6 +304,8 @@ async def previous(browser, base):
         await still(pg)
         replaced = await pg.evaluate(f"{ST}.snap.topics.find(t => t.id === 't-plugins')")
         assert "home" not in replaced and "repos" not in replaced
+        swap = await once(pg, "topic/replace")
+        assert swap["place"]["repo"] and "repos" not in swap, swap
         await pg.get_by_role("button", name="新话题").click()
         await still(pg)
         assert not await pg.locator("[data-repos]").count()
@@ -304,6 +313,12 @@ async def previous(browser, base):
         await still(pg)
         assert await pg.locator("main [data-target-row] button").count() == 2
         await shot(pg, "legacy")
+        box = pg.locator("main textarea")
+        await box.fill("旧版")
+        await box.press("Enter")
+        await still(pg)
+        start = await once(pg, "topic/start")
+        assert start["place"]["repo"] and "repos" not in start, start
         assert not pg.errors, pg.errors
     finally:
         await pg.context.close()
@@ -321,6 +336,12 @@ async def first_topic(browser, base):
         await pg.get_by_role("button", name="下一步").click()
         await still(pg)
         assert await pg.locator("main [data-target-row] button").count() == 1
+        box = pg.locator("main textarea")
+        await box.fill("首个话题")
+        await box.press("Enter")
+        await still(pg)
+        start = await once(pg, "topic/start")
+        assert start["repos"] == [] and "place" not in start, start
         assert not pg.errors, pg.errors
     finally:
         await pg.context.close()
@@ -409,7 +430,7 @@ async def kept_domain(browser, base):
         assert "联调接口" in await pg.locator("[data-hero]").inner_text()
         await box.press("Enter")
         await still(pg)
-        [start] = await requests(pg, "topic/start")
+        start = await once(pg, "topic/start")
         assert start["machine"] == "mini" and start["repos"] == [{"device": "mini", "workspace": "harbor"}], start
         assert await pg.evaluate(f"{ST}.snap.topics.at(-1).domain") == "studio"
         assert not pg.errors, pg.errors
@@ -417,7 +438,26 @@ async def kept_domain(browser, base):
         await pg.context.close()
 
 
+async def interrupted_import(browser, base):
+    pg = await opened(browser, base, 1100, 750)
+    try:
+        await pg.get_by_role("button", name="新话题").click()
+        await add(pg)
+        await pg.get_by_role("menuitem", name="导入项目…").first.click()
+        await still(pg)
+        assert await pg.locator("[data-folder-browser]").count() == 1
+        await change(pg, "snap.machines.find(m => m.id === 'mini').status = 'offline';")
+        assert not await pg.locator("[data-folder-browser]").count()
+        await change(pg, "delete snap.machines.find(m => m.id === 'mini').status;")
+        assert not await pg.locator("[data-folder-browser]").count()
+        assert not await requests(pg, "import_project")
+        assert not pg.errors, pg.errors
+    finally:
+        await pg.context.close()
+
+
 CASES = {
+    "D287": ("a folder browser dismissed by disconnection stays closed on reconnect", interrupted_import),
     "D284": ("a search finds and opens the main session under its named home", home_search),
     "D285": ("dissolving keeps the session under the home name without project actions", dissolved),
     "D286": ("changing the list filter preserves a new topic's domain, repositories and draft", kept_domain),

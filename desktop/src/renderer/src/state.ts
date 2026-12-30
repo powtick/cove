@@ -172,6 +172,7 @@ export interface ActionRecord {
   plugin?: string;
   topic?: string;
   repos?: import("@cove/backend/ops").TopicRepoInput[];
+  place?: Target;
   version?: number;
   replaces?: string;
   /** The inbox's: which entry. */

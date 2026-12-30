@@ -37,7 +37,8 @@ export function saveSampleRepos(base: Topic, draft: TopicRepo[]) {
       topics: (snap.topics ?? []).map((topic) => {
         if (topic.id !== base.id) return topic;
         const repos = topic.version === base.version ? draft : replayRepos(base.repos ?? [], draft, topic.repos ?? []);
-        return { ...topic, repos, version: topic.version + 1 };
+        const saved = repos.map(({ note, ...row }) => ({ ...row, ...(note?.trim() && { note: note.trim() }) }));
+        return { ...topic, repos: saved, version: topic.version + 1 };
       }),
     },
   }));

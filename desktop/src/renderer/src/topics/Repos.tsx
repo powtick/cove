@@ -4,7 +4,6 @@ import { create } from "zustand";
 import { runDetached } from "../../../shared/detached";
 import { recordWriteFailure } from "../data/actions";
 import { addRepoOp, browseFoldersOp, type FolderSource } from "../data/create-ops";
-import { CoveError } from "../data/link";
 import { live } from "../data/live";
 import { useOpsState } from "../data/ops-state";
 import { repoInputs, repoKey, saveReposOp } from "../data/topic-ops";
@@ -48,7 +47,6 @@ function ImportRepo({ machine, onSelect, onClose }: { machine: Machine; onSelect
         browse: (path, after) => browseFoldersOp(runtime, at.hub, at.id, { ...(path && { path }), ...(after && { after }) }),
         add: async (path) => {
           const ws = await addRepoOp(runtime, at.hub, at.id, path);
-          if (ws.home_topic) throw new CoveError("invalid_params");
           return repoOf(machine, { machine: machine.id, id: ws.id, name: projectName(ws), path: ws.path });
         },
       };
@@ -88,6 +86,7 @@ export function Repos({ snap, domain, repos, onChange, editor }: Props) {
   };
   const home = editor?.topic.home;
   const online = (id: string) => snap.machines.some((m) => m.id === id) && connectionOf(snap, id) === "online";
+  if (importing && (!device || !online(device.id))) setImporting(undefined);
   const available = home?.ready && home.files && home.path && online(home.device);
   return (
     <div className="flex min-h-0 max-h-dialog-browse-h flex-col divide-y divide-hair2 overflow-y-auto rounded-card bg-fill" data-repos="">
@@ -224,6 +223,7 @@ function Editor({ topic, snap, close }: { topic: Topic; snap: Snapshot; close: (
   const key = `${topic.id}:repos`;
   const finish = async (files = false) => {
     if (saving) return;
+    const opening = useEditor.getState();
     const inputs = repoInputs(repos);
     if (JSON.stringify(inputs) !== JSON.stringify(repoInputs(base.repos ?? []))) {
       setSaving(true);
@@ -235,12 +235,13 @@ function Editor({ topic, snap, close }: { topic: Topic; snap: Snapshot; close: (
           saveSampleRepos(base, repos);
         }
       } catch (error) {
+        if (useEditor.getState() !== opening) return;
         recordWriteFailure(key, { hubId: topic.domain, op: "_cove/topic/repos", error });
         setSaving(false);
         return;
       }
     }
-    if (useEditor.getState().id !== topic.id) return;
+    if (useEditor.getState() !== opening) return;
     close();
     if (files) {
       const state = useStore.getState();

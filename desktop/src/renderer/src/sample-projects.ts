@@ -3,8 +3,9 @@ import { groupRowKey, type Project, type RemovedProject, type Snapshot, type Top
 
 function membership(topics: Topic[], project: Project, removed: boolean) {
   return topics.map((t) => {
-    const item = t.repos?.find((r) => r.device === project.machine && r.workspace === (project.id ?? project.name));
-    if (!item || !t.repos) return t;
+    if (!t.repos) return t;
+    const item = t.repos.find((r) => r.device === project.machine && r.workspace === (project.id ?? project.name));
+    if (!item) return t;
     return { ...t, version: t.version + 1, repos: t.repos.map((r) => (r === item ? { ...r, removed } : r)) };
   });
 }

@@ -232,4 +232,10 @@ test("a hub without topic homes still accepts a topic at a selected place", asyn
   expect(result.ok).toBe(true);
   expect(h.inputs("topic/start")[0]).toMatchObject({ place });
   expect(h.inputs("topic/start")[0]).not.toHaveProperty("repos");
+  const topic = h.topic();
+  const swap = await h.run(createSessionOp(h.runtime, { ...replacing(topic), device: MINI, place }));
+  expect(swap.ok).toBe(true);
+  expect(h.inputs("topic/replace")).toHaveLength(1);
+  expect(h.inputs("topic/replace")[0]).toMatchObject({ place });
+  expect(h.inputs("topic/replace")[0]).not.toHaveProperty("repos");
 });

@@ -143,6 +143,7 @@ export async function addRepoOp(runtime: HubDataRuntime, hubId: string, deviceId
   const link = runtime.link(hubId);
   if (!link?.ready) throw new CoveError("not_connected");
   const res = await call(link, "repo/add", { device: deviceId, path });
+  if (res.workspace.home_topic) throw new CoveError("path_denied");
   return res.workspace;
 }
 
