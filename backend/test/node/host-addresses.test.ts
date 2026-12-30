@@ -22,7 +22,13 @@ const vpn = "100.101.102.103";
 const lan = "192.168.1.9";
 const welcome = { type: "welcome", protocol: NODE_PROTOCOL_MIN, device_id: "d1", device_name: "Host", host_id: "h1", hub_version: "1.0.0", addrs: [local], resources_interval_s: 60 };
 
-async function startLink(cleanup: AsyncDisposableStack, readNetworkHosts: () => Promise<string[]>, wrap?: (peer: FakeWsPeer) => WsConnection, addrs: string[] = [local]) {
+async function startLink(
+  cleanup: AsyncDisposableStack,
+  readNetworkHosts: () => Promise<string[]>,
+  wrap?: (peer: FakeWsPeer) => WsConnection,
+  addrs: string[] = [local],
+  http?: import("../../src/platform/http.js").NodeHttpClient,
+) {
   const dir = await mkdtemp(join(tmpdir(), "cove-node-address-"));
   cleanup.defer(() => rm(dir, { recursive: true, force: true }));
   const clock = new FakeClock();
@@ -40,7 +46,7 @@ async function startLink(cleanup: AsyncDisposableStack, readNetworkHosts: () => 
   const store = await ShippedStore.open(new FileOutbox({ dir: paths.outboxDir }), { host: "h1", clock });
   const ledger = new RequestLedger({ path: paths.requestsFile, clock });
   await ledger.load();
-  const hub = new HubClient({ dialer, http: { download: () => Promise.reject(new Error("no download expected")) }, identity, clock, scheduler });
+  const hub = new HubClient({ dialer, http: http ?? { download: () => Promise.reject(new Error("no download expected")) }, identity, clock, scheduler });
   const link = new ControlLink({
     hub,
     scheduler,
@@ -210,4 +216,65 @@ test("a control connection that falls silent is given up after two unanswered pi
   expect(hub.addr).toBe(local);
   await scheduler.advanceBy(NODE_RECONNECT_INITIAL_MS);
   expect(dialer.history).toHaveLength(2);
+});
+
+test.each([false, true])("a Docker host without a verified loopback retains the working route (advertised local: %s)", async (listed) => {
+  await using cleanup = new AsyncDisposableStack();
+  const old = "vpn.example:443";
+  const { link, identity, dialer } = await startLink(cleanup, async () => [], undefined, listed ? [old, local] : [old]);
+  dialer.history[0]?.server.sendText(JSON.stringify({ ...welcome, addrs: [local, lan + ":47600"], report_host_addresses: true }));
+  await link.idle();
+  expect(identity.current?.hub.addrs).toEqual([lan + ":47600"]);
+  expect(identity.current?.hub.fallback).toBe(old);
+  dialer.history[0]?.server.sendText(JSON.stringify({ type: "addrs_changed", addrs: [vpn + ":47600"], fingerprint }));
+  await link.idle();
+  expect(identity.current?.hub).toMatchObject({ addrs: [vpn + ":47600"], fallback: old });
+});
+
+test("a pinned probe checks identity and an active download defers an ordinary reconnect", async () => {
+  await using cleanup = new AsyncDisposableStack();
+  const relay = "relay:8443",
+    direct = lan + ":47600";
+  const file = Promise.withResolvers<{ ok: boolean; status: number }>();
+  let id = "wrong",
+    checks = 0;
+  const { link, hub, dialer, scheduler, identity } = await startLink(cleanup, async () => [lan], undefined, [relay], {
+    async download({ url, bearerToken, fingerprint: pin, signal }) {
+      if (url.endsWith("/file")) return file.promise;
+      expect(bearerToken).toBeUndefined();
+      expect(pin).toBe(fingerprint);
+      expect(signal?.aborted).toBe(false);
+      const health = url.endsWith("/healthz");
+      if (health) checks++;
+      return {
+        ok: true,
+        status: 200,
+        bytes: Buffer.from(
+          JSON.stringify(health ? { status: "ok" } : { hub_id: id, domain_name: "d", hub_version: "1.0.0", api: { min: 1, max: 1 }, min_client: { desktop: "1", ios: "1" }, setup_done: true }),
+        ),
+      };
+    },
+  });
+  const updated = { ...welcome, addrs: [direct, relay], relay_addr: relay };
+  dialer.history[0]?.server.sendText(JSON.stringify(updated));
+  await link.idle();
+  hub.recovery.changed();
+  await flushMicrotasks();
+  expect(link.connected).toBe(true);
+  const transfer = hub.download("/file");
+  id = "hub";
+  await scheduler.advanceBy(30_000);
+  expect(checks).toBe(2);
+  expect(dialer.history.length).toBe(1);
+  expect(link.connected).toBe(true);
+  file.resolve({ ok: true, status: 200 });
+  await transfer;
+  expect(link.connected).toBe(false);
+  await scheduler.advanceBy(NODE_RECONNECT_INITIAL_MS);
+  expect(dialer.history.map((p) => new URL(p.options.url).host)).toEqual([relay, direct]);
+  link.stop();
+  await identity.load();
+  link.start();
+  await flushMicrotasks();
+  expect(dialer.history.slice(2).map((p) => new URL(p.options.url).host)).toEqual([direct]);
 });

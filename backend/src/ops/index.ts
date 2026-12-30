@@ -109,4 +109,4 @@ export const ROUTE_WRITES = new Set([
     .filter(([, category]) => category !== "read")
     .map(([name]) => name),
 ]);
-export { DirectRecovery, relayGate } from "./routes.js";
+export { DirectRecovery, PendingWrites, raceRoutes } from "./routes.js";

@@ -31,7 +31,7 @@ export const HubFrameSchema = z.union([
   z.object({ type: z.literal("request_status"), id: Id, ...HUB_REQUESTS.request_status.params.shape }),
   z.object({ type: z.literal("resources_rate"), interval_s: z.int().min(1) }),
   z.object({ type: z.literal("update"), round: Id.optional(), version: Version, sha256: z.string().regex(/^[0-9a-f]{64}$/) }),
-  z.object({ type: z.literal("addrs_changed"), addrs: z.array(z.string()), fingerprint: z.string() }),
+  z.object({ type: z.literal("addrs_changed"), addrs: z.array(z.string()), relay_addr: z.string().optional(), fingerprint: z.string() }),
   z.object({ type: z.literal("credential_rotated"), credential: z.string() }),
   z.object({ type: z.literal("closing"), reason: z.literal("hub_restarting") }),
   exactReply("launch_params", NODE_REQUESTS.launch_params.result),
@@ -48,7 +48,7 @@ export type ControlInput =
   | { readonly type: "start"; readonly addrs: readonly string[]; readonly fingerprint: string }
   | { readonly type: "stop" }
   | { readonly type: "reconnect_timer" }
-  | { readonly type: "ws_opened"; readonly facts: NodeFacts }
+  | { readonly type: "ws_opened"; readonly facts: NodeFacts; readonly local?: string | undefined }
   | { readonly type: "ws_dial_failed"; readonly reason: string }
   | { readonly type: "ws_closed"; readonly reason?: string }
   | { readonly type: "hub_message"; readonly message: HubFrame };
@@ -67,7 +67,7 @@ export type ControlOutput =
   | { readonly type: "resources_rate"; readonly interval_s: number }
   | { readonly type: "op_call"; readonly id: string; readonly op: NodeOpName; readonly params: JsonValue; readonly request_id?: string }
   | { readonly type: "request_status"; readonly id: string; readonly request_ids: readonly string[] }
-  | { readonly type: "persist_hub"; readonly addrs: readonly string[]; readonly fingerprint: string }
+  | { readonly type: "persist_hub"; readonly relay_addr?: string; readonly addrs: readonly string[]; readonly fingerprint: string }
   | { readonly type: "persist_credential"; readonly credential: string }
   | { readonly type: "update_requested"; readonly round?: string; readonly version: string; readonly sha256: string }
   | { readonly type: "outdated"; readonly min_version: string }
@@ -79,6 +79,7 @@ export class ControlLinkMachine {
   #state: ControlState = "stopped";
   #addrs: string[] = [];
   #fingerprint = "";
+  #local: string | undefined;
   #attempt = 0;
   #closingReason: "hub_restarting" | undefined;
   #welcome: WelcomeInfo | undefined;
@@ -100,6 +101,7 @@ export class ControlLinkMachine {
       case "reconnect_timer":
         return this.#onReconnectTimer();
       case "ws_opened":
+        this.#local = input.local;
         return this.#onWsOpened(input.facts);
       case "ws_dial_failed":
         return this.#onDialFailed();
@@ -185,7 +187,7 @@ export class ControlLinkMachine {
       case "resources_rate":
         return [{ type: "resources_rate", interval_s: message.interval_s }];
       case "addrs_changed":
-        return this.#updateAddresses(message.addrs, message.fingerprint);
+        return this.#updateAddresses(message.addrs, message.fingerprint, message.relay_addr);
       case "credential_rotated":
         return [{ type: "persist_credential", credential: message.credential }];
       case "closing":
@@ -219,14 +221,14 @@ export class ControlLinkMachine {
     }
   }
 
-  #updateAddresses(addrs: string[], fingerprint: string): ControlOutput[] {
+  #updateAddresses(addrs: string[], fingerprint: string, relayAddr?: string): ControlOutput[] {
     // The host keeps its published port. A starting container may know only its own loopback.
-    const local = this.#welcome?.report_host_addresses && this.#addrs.find(isLoopbackEndpoint);
-    const usable = addrs.filter((addr) => addr.trim().length > 0);
+    const local = this.#welcome?.report_host_addresses && this.#local;
+    const usable = addrs.filter((addr) => addr.trim() && (!this.#welcome?.report_host_addresses || local || !isLoopbackEndpoint(addr)));
     if (usable.length && (local || !usable.every(isLoopbackEndpoint))) this.#addrs = local ? [local] : [...new Set(usable)];
     else if (fingerprint === this.#fingerprint) return [];
     this.#fingerprint = fingerprint;
-    return [{ type: "persist_hub", addrs: this.#addrs, fingerprint }];
+    return [{ type: "persist_hub", addrs: this.#addrs, ...(relayAddr && this.#addrs.includes(relayAddr) && { relay_addr: relayAddr }), fingerprint }];
   }
 
   #onWelcome(message: Extract<HubFrame, { type: "welcome" }>): ControlOutput[] {
@@ -236,7 +238,7 @@ export class ControlLinkMachine {
     this.#closingReason = undefined;
     const { type: _type, ...welcome } = message;
     this.#welcome = welcome;
-    return [...this.#updateAddresses(message.addrs, this.#fingerprint), { type: "connected", welcome }, { type: "resources_rate", interval_s: message.resources_interval_s }];
+    return [...this.#updateAddresses(message.addrs, this.#fingerprint, message.relay_addr), { type: "connected", welcome }, { type: "resources_rate", interval_s: message.resources_interval_s }];
   }
 
   #beginDial(): ControlOutput[] {
