@@ -8,7 +8,7 @@ struct TopicRepositorySection: View {
 
     var body: some View {
         Section("Repositories") {
-            ForEach(model.rows, id: \.workspace) { row in
+            ForEach(model.rows, id: \.rowID) { row in
                 RepositoryLabel(name: row.name, detail: "\(row.deviceName) · \(row.path)")
                     .removeAction(row, in: model)
             }
@@ -36,13 +36,13 @@ struct TopicRepositoriesView: View {
             }
             Section {
                 if let home = model.topic?.home { mainRepository(home) }
-                ForEach(model.rows, id: \.workspace) { row in
+                ForEach(model.rows, id: \.rowID) { row in
                     NavigationLink {
                         RepositoryNote(model: model, row: row, text: row.note ?? "")
                     } label: {
                         RepositoryLabel(name: row.name, detail: subtitle(row))
                     }
-                    .accessibilityIdentifier("topic-repository-\(row.name)")
+                    .accessibilityIdentifier("topic-repository-\(row.rowID)")
                     .removeAction(row, in: model)
                 }
             }
@@ -145,7 +145,7 @@ private struct RepositoryNote: View {
             }
         }
         .disabled(model.saving)
-        .navigationTitle(row.name)
+        .navigationTitle(model.rows.first { $0.rowID == row.rowID }?.name ?? row.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
@@ -228,6 +228,7 @@ private struct TopicRepositoryPicker: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.coveLabelRow)
+                        .accessibilityIdentifier("topic-import-\(device.deviceID)")
                         .disabled(!device.online || model.full)
                     } header: {
                         let hardware = Hardware(
@@ -246,7 +247,7 @@ private struct TopicRepositoryPicker: View {
     }
 
     private func choice(_ row: TopicRepo) -> some View {
-        let selected = model.rows.contains { $0.device == row.device && $0.workspace == row.workspace }
+        let selected = model.rows.contains { $0.rowID == row.rowID }
         return Button {
             Task { await model.change(selected ? .remove(row) : .add(row)) }
         } label: {
@@ -257,7 +258,7 @@ private struct TopicRepositoryPicker: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.coveLabelRow)
-        .accessibilityIdentifier("topic-choice-\(row.name)")
+        .accessibilityIdentifier("topic-choice-\(row.rowID)")
         .accessibilityAddTraits(selected ? .isSelected : [])
         .disabled(!selected && model.full)
     }

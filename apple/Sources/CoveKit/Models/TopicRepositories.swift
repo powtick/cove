@@ -3,6 +3,8 @@ import Foundation
 import Observation
 
 extension TopicRepo {
+    public var rowID: String { "\(device)::\(workspace)" }
+
     var input: TopicRepoInput { .init(device: device, workspace: workspace, note: note) }
 
     public init(project: NewSessionProject, on device: NewSessionDeviceOption) {
@@ -22,7 +24,7 @@ public enum TopicRepoChange: Sendable {
     func applied(to rows: [TopicRepo]) -> [TopicRepo] {
         var result = rows
         func index(_ row: TopicRepo) -> Int? {
-            rows.firstIndex { $0.workspace == row.workspace && $0.device == row.device }
+            rows.firstIndex { $0.rowID == row.rowID }
         }
         switch self {
         case .add(let row):
@@ -96,7 +98,7 @@ public final class TopicRepositories {
     public var world: NewSessionWorld? { domain.map(NewSessionWorld.init(domain:)) }
 
     public func online(_ device: String) -> Bool {
-        domain?.isReachable == true && domain?.devices[device]?.nodeOnline == true
+        domain?.deviceAvailable(device) == true
     }
 
     public func importer(on device: String) -> NewSessionModel? {
@@ -150,6 +152,7 @@ public final class TopicRepositories {
                     retried = true
                 }
             }
+            failure = SessionFailure(action: .changeTopic, reason: .changedElsewhere)
         } catch {
             failure = coordinator.topicError(error)
         }

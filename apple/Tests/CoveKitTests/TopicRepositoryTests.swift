@@ -49,6 +49,47 @@ extension TopicActionsTests {
         #expect(model.failure == nil && !model.saving)
     }
 
+    @Test func aSecondConflictLeavesTheLatestListAndExplainsTheFailure() async throws {
+        let (h, entry) = try await harness(homes: true)
+        let row = project("one")
+        var fresh = home(h, repos: [row])
+        let model = TopicRepositories(coordinator: h.coordinator, topic: try #require(entry?.id))
+        let method = CoveOps.topicRepos.name
+        for version in [2, 3] {
+            fresh.version = version
+            fresh.repos = [project("one", note: "Version \(version)")]
+            try await h.server.reject(method, with: .init(name: "conflict", current: try JSONValue(encoding: fresh)))
+        }
+        await h.server.pauseReply(to: method)
+        let saving = Task { await model.change(.note(row, "My note")) }
+        while await sent(method, h).isEmpty {
+            try Task.checkCancellation()
+            await Task.yield()
+        }
+        #expect(model.saving)
+        #expect(await !model.change(.remove(row)))
+        await h.server.releaseReply()
+        #expect(await !saving.value)
+        #expect(await sent(method, h).count == 2)
+        #expect(!model.saving && model.rows == fresh.repos && model.topic?.version == 3)
+        let failure = try #require(model.failure)
+        #expect(failure.reason == .changedElsewhere && failure.sentence.contains("changed elsewhere"))
+    }
+
+    @Test func repositoriesWithTheSameNameAndWorkspaceOnDifferentDevicesStayDistinct() async throws {
+        let (h, entry) = try await harness(homes: true)
+        let first = project("code")
+        var second = first
+        second.device = "desktop"
+        #expect(first.rowID != second.rowID)
+        let rows = TopicRepoChange.add(second).applied(to: [first])
+        #expect(TopicRepoChange.remove(first).applied(to: rows) == [second])
+        let model = TopicRepositories(coordinator: h.coordinator, topic: try #require(entry?.id))
+        h.domain.replaceTopics([], cursor: nil)
+        #expect(await !model.change(.add(second)))
+        #expect(model.failure?.reason == .changedElsewhere)
+    }
+
     @Test func aConcurrentRemovalIsNotUndoneByAnEdit() async throws {
         let (h, entry) = try await harness(homes: true)
         let row = project("one")
@@ -118,7 +159,8 @@ extension TopicActionsTests {
         let page = h.coordinator.newTopic()
         form.start(page)
         #expect(
-            page.domainID == second.id && page.settledPurpose == .topic(name: "Release", repos: [project("two").input]))
+            page.domainID == second.id && page.settledPurpose == .topic(name: "Release")
+                && page.settledRepos == [project("two").input])
         page.chooseDomain(h.domain.id)
         #expect(TopicFormModel(coordinator: h.coordinator, draft: page).repositories.rows == [project("one")])
     }

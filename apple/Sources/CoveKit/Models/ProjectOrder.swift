@@ -7,6 +7,10 @@ extension RepositoryGroup {
 }
 
 extension DomainModel {
+    func deviceAvailable(_ id: String, fallback: Bool = false) -> Bool {
+        isReachable && (devices[id]?.nodeOnline ?? fallback)
+    }
+
     /// Home and the environment picker share the same tie-breaker while positions arrive.
     var orderedWorkspaces: [CoveWorkspace] {
         workspaces.values.filter { $0.homeTopic == nil }.sorted {
@@ -116,8 +120,7 @@ public struct ProjectFailure: Equatable, Sendable {
 
 extension AppCoordinator {
     public func deviceAvailable(domainID: String, deviceID: String) -> Bool {
-        guard let domain = appStore.domain(id: domainID), domain.isReachable else { return false }
-        return domain.devices[deviceID]?.nodeOnline == true
+        appStore.domain(id: domainID)?.deviceAvailable(deviceID) == true
     }
 
     /// List updates are authoritative. The watch may have delivered the removal before this reply.

@@ -66,6 +66,7 @@ extension AppCoordinator {
         modelSelection: ModelSelection? = nil,
         config: [String: String]? = nil,
         purpose: SessionPurpose = .itself,
+        repos: [TopicRepoInput]? = nil,
         onCopy: ((SessionLaunchProgress.CreatingSession.Copy?) -> Void)? = nil
     ) async throws -> ScopedSessionID? {
         guard let client = client(for: domainID) else {
@@ -87,7 +88,7 @@ extension AppCoordinator {
                 modelSelection: modelSelection,
                 config: config,
                 requestID: requestID,
-                purpose: purpose
+                purpose: purpose, repos: repos
             )
             if purpose == .itself { await persistDraft("", key: LocalPreferences.newSessionDraftKey) }
             if let topic = created.topic { appStore.domain(id: domainID)?.accept(topic) }

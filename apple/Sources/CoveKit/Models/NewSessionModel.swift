@@ -393,7 +393,7 @@ public final class NewSessionModel: AttachmentComposer {
                     attachments: modelAttachments,
                     modelSelection: selectedModel,
                     config: settings.isEmpty ? nil : settings,
-                    purpose: settledPurpose,
+                    purpose: settledPurpose, repos: settledRepos,
                     onCopy: { [weak self] in self?.homeCopy = $0 }
                 )
             else { return nil }

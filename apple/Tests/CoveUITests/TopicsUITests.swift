@@ -8,7 +8,7 @@ final class TopicsUITests: XCTestCase {
         continueAfterFailure = false
     }
 
-    private func launch(_ extra: [String] = []) -> XCUIApplication {
+    func launch(_ extra: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments =
             [
@@ -19,14 +19,14 @@ final class TopicsUITests: XCTestCase {
         return app
     }
 
-    private func keep(_ app: XCUIApplication, _ name: String) {
+    func keep(_ app: XCUIApplication, _ name: String) {
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         shot.name = name
         shot.lifetime = .keepAlways
         add(shot)
     }
 
-    private func button(_ start: String, in app: XCUIApplication) -> XCUIElement {
+    func button(_ start: String, in app: XCUIApplication) -> XCUIElement {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", start)).firstMatch
     }
 
@@ -149,88 +149,11 @@ final class TopicsUITests: XCTestCase {
         keep(app, "6-new")
     }
 
-    private func openTopics() -> XCUIApplication {
+    func openTopics(_ extra: [String] = []) -> XCUIApplication {
         if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
-        let app = launch()
+        let app = launch(extra)
         XCTAssertTrue(app.buttons["Billing export"].firstMatch.waitForExistence(timeout: 10))
         return app
-    }
-
-    func testTopicRepositories() {
-        let app = openTopics()
-        app.buttons["Billing export"].firstMatch.press(forDuration: 1)
-        let item = app.buttons["Repositories"].firstMatch
-        XCTAssertTrue(item.waitForExistence(timeout: 5))
-        keep(app, "menu")
-        item.tap()
-        let home = app.buttons["topic-home"].firstMatch
-        XCTAssertTrue(home.waitForExistence(timeout: 5))
-        XCTAssertTrue(home.isEnabled)
-        keep(app, "repositories")
-        let harbor = app.buttons["topic-repository-harbor"].firstMatch
-        XCTAssertTrue(harbor.waitForExistence(timeout: 5))
-        harbor.tap()
-        let note = app.descendants(matching: .any)["What it is for"].firstMatch
-        XCTAssertTrue(note.waitForExistence(timeout: 5))
-        keep(app, "note")
-        app.navigationBars["harbor"].buttons.firstMatch.tap()
-        XCTAssertTrue(home.waitForExistence(timeout: 5))
-        home.tap()
-        XCTAssertTrue(app.navigationBars["Billing export"].waitForExistence(timeout: 5))
-        keep(app, "files")
-    }
-
-    func testTopicTreeRepositories() {
-        let app = openTopics()
-        app.buttons["Billing export"].firstMatch.tap()
-        let tree = app.buttons["topic-tree"].firstMatch
-        XCTAssertTrue(tree.waitForExistence(timeout: 5))
-        keep(app, "main")
-        tree.tap()
-        let menu = app.buttons["topic-menu"].firstMatch
-        XCTAssertTrue(menu.waitForExistence(timeout: 5))
-        menu.tap()
-        let item = app.buttons["Repositories"].firstMatch
-        XCTAssertTrue(item.waitForExistence(timeout: 5))
-        keep(app, "tree-menu")
-        item.tap()
-        XCTAssertTrue(app.buttons["topic-home"].firstMatch.waitForExistence(timeout: 5))
-        XCTAssertFalse(menu.exists)
-        keep(app, "tree-repositories")
-    }
-
-    func testPickTopicRepositories() {
-        let app = openTopics()
-        app.buttons["new-topic"].firstMatch.tap()
-        let add = app.buttons["topic-add-repository"].firstMatch
-        XCTAssertTrue(add.waitForExistence(timeout: 5))
-        if !add.isHittable { app.buttons["topic-new-session"].firstMatch.swipeUp() }
-        add.tap()
-        for name in ["harbor", "lantern"] {
-            let row = app.buttons["topic-choice-\(name)"].firstMatch
-            if name == "lantern", !row.exists || !row.isHittable {
-                app.buttons["topic-choice-harbor"].firstMatch.swipeUp()
-            }
-            XCTAssertTrue(row.waitForExistence(timeout: 5))
-            row.tap()
-            XCTAssertTrue(waitFor { row.isSelected })
-        }
-        XCTAssertFalse(app.buttons["topic-choice-export"].exists)
-        keep(app, "choose")
-        app.navigationBars["Add Repository"].buttons.firstMatch.tap()
-        XCTAssertTrue(app.navigationBars["New Topic"].waitForExistence(timeout: 5))
-        if !add.exists || !add.isHittable { app.buttons["topic-new-session"].firstMatch.swipeUp() }
-        XCTAssertTrue(add.waitForExistence(timeout: 5))
-        keep(app, "form")
-        app.buttons["create-topic"].firstMatch.tap()
-        let target = app.buttons["new-target"].firstMatch
-        XCTAssertTrue(target.waitForExistence(timeout: 5))
-        XCTAssertFalse((target.value as? String ?? "").contains(" · "))
-        keep(app, "start")
-        target.tap()
-        XCTAssertTrue(app.navigationBars["Choose Environment"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["Import Project…"].exists)
-        keep(app, "devices")
     }
 
     /// A topic's menu asks before anything goes, and says what becomes of the open sessions.
@@ -407,14 +330,14 @@ final class TopicsUITests: XCTestCase {
         XCTAssertEqual(topicName(app).label, "Billing")
     }
 
-    private func waitFor(_ condition: @escaping @MainActor () -> Bool) -> Bool {
+    func waitFor(_ condition: @escaping @MainActor () -> Bool) -> Bool {
         let met = XCTNSPredicateExpectation(
             predicate: NSPredicate { _, _ in MainActor.assumeIsolated { condition() } }, object: nil)
         return XCTWaiter.wait(for: [met], timeout: 5) == .completed
     }
 
     /// Why nothing came of it: “Couldn't …”, with either apostrophe.
-    private func failure(in app: XCUIApplication) -> XCUIElement {
+    func failure(in app: XCUIApplication) -> XCUIElement {
         app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "Couldn['’]t .*")).firstMatch
     }
 

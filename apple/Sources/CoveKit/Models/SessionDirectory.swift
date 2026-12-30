@@ -63,11 +63,10 @@ extension SessionDetailModel {
     public var filesOnline: Bool {
         if topicFiles != nil {
             guard let home = fileTopic?.home, home.ready, home.files == sessionID else { return false }
-            return domainModel.isReachable && domainModel.devices[home.device]?.nodeOnline == true
+            return domainModel.deviceAvailable(home.device)
         }
         let session = domainModel.sessions[sessionID]
-        let device = domainModel.devices[session?.device ?? header.deviceID]
-        return domainModel.isReachable && (device?.nodeOnline ?? header.deviceOnline)
+        return domainModel.deviceAvailable(session?.device ?? header.deviceID, fallback: header.deviceOnline)
             && session?.archivedAt == nil && !header.isArchived
     }
 

@@ -133,7 +133,8 @@ public enum SessionWorkspaceService {
         modelSelection: ModelSelection? = nil,
         config: [String: String]? = nil,
         requestID: String = UUIDv7.generate(),
-        purpose: SessionPurpose = .itself
+        purpose: SessionPurpose = .itself,
+        repos: [TopicRepoInput]? = nil
     ) async throws -> (session: String, topic: SessionTopic?) {
         var parts: [InputPart] = []
         let trimmed = promptText.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -163,7 +164,7 @@ public enum SessionWorkspaceService {
                     requestID: requestID, device: deviceID, agent: agentID, place: place, config: settings,
                     service: service, firstInput: firstInput))
             return (result.session.id, nil)
-        case .topic(let name, let repos):
+        case .topic(let name):
             let result = try await client.call(
                 CoveOps.topicStart,
                 TopicStartParams(
