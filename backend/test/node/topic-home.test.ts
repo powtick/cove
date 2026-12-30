@@ -30,7 +30,7 @@ async function node(device: string, git = false) {
   const ledger = new RequestLedger({ path: join(nodeDir, "requests.json"), clock });
   const pathPolicy = new PathPolicy({ homeDir: home, nodeDir, platform: "linux" });
   const homes = new TopicHomes(home, runner, new WorktreeOps({ repos, scanner, ledger, runner, liveSessionsForPath, pathPolicy }));
-  return (step: JsonValue) => homes.call({ topic: "t", transfer: "transfer", step });
+  return Object.assign((step: JsonValue) => homes.call({ topic: "t", transfer: "transfer", step }), { scanner });
 }
 beforeEach(async () => {
   root = await mkdtemp(join(tmpdir(), "cove-home-"));
@@ -44,6 +44,14 @@ async function fresh(call: Awaited<ReturnType<typeof node>>) {
   if (!result.ok) throw new Error(JSON.stringify(result.error));
   return HomeReply.parse(result.result);
 }
+test("a symlinked user home still marks the canonical workspace as a topic home", async () => {
+  await mkdir(join(root, "real"));
+  await symlink(join(root, "real"), join(root, "alias"), "dir");
+  const call = await node("alias");
+  await fresh(call);
+  expect(await call.scanner.scanNow()).toMatchObject([{ home_topic: "t" }]);
+});
+
 test("fresh homes, no git, no rewrite, discard only an unmodified tree", async () => {
   const call = await node("d");
   const created = await fresh(call);
