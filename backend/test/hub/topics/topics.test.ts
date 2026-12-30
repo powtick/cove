@@ -7,6 +7,7 @@ import type * as z from "zod";
 import type { HubApp } from "../../../src/hub/app.js";
 import { getRequest } from "../../../src/hub/db/repos/requests.js";
 import { insertSession } from "../../../src/hub/db/repos/session-writes.js";
+import { replaceWorkspaces } from "../../../src/hub/db/repos/workspaces.js";
 import { jsonObject } from "../../../src/hub/handlers/context.js";
 import { JobRunner } from "../../../src/hub/jobs/runner.js";
 import { topicJobHandlers } from "../../../src/hub/topics/closing.js";
@@ -506,6 +507,22 @@ test("App, CLI and agent sends see a retryable conflict until the move releases 
   expect(await asAgent(session.id, "session/prompt", input)).toMatchObject({ ok: false, error: { name: "conflict", ...error } });
   release();
   expect(await rpc(owner)("session/prompt", input)).toHaveProperty("result");
+});
+
+test("the CLI requires an explicit directory to use a topic home, including after dissolution", async () => {
+  supportHomes();
+  const { place: _, ...params } = launch({ topic_name: "Home" });
+  const { topic } = await call("topic/start", params);
+  const device = ids.personalDevice,
+    id = String(topic.home?.workspace),
+    cwd = String(topic.home?.path);
+  await replaceWorkspaces(harness.db, device, [{ id, device, path: cwd, name: "Home", kind: "dir", worktrees: [] }], new Date(now));
+  await call("topic/dissolve", { topic: topic.id, close_sessions: false });
+  const here = { cwd, implicit_cwd: true };
+  const error = { ok: false, error: { name: "invalid_params", message: expect.stringContaining("--cwd") } };
+  expect(await node.cli({ kind: "device" }, "session/create", launch({ place: here }))).toMatchObject(error);
+  expect(await node.cli({ kind: "device" }, "worktree/create", { ...here, request_id: "from-home" })).toMatchObject(error);
+  expect(await node.cli({ kind: "device" }, "session/create", launch({ place: { cwd } }))).toMatchObject({ ok: true });
 });
 
 test("home names follow renames and survive dissolution on sessions and workspaces", async () => {

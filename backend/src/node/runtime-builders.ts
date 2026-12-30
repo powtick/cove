@@ -24,6 +24,7 @@ import { AgentProber } from "./agents/prober.js";
 import { ProgramEnv } from "./agents/program-env.js";
 import { AgentSetupManager } from "./agents/setup.js";
 import { AgentVersions, type FetchText } from "./agents/versions.js";
+import { resolveCanonicalPath } from "./fs/policy.js";
 import type { NodeFsPlatform } from "./fs/policy-rules.js";
 import { ControlLink, type OpCallHandler } from "./hub-link/control.js";
 import type { HubClient } from "./hub-link/hub-client.js";
@@ -118,7 +119,13 @@ export async function loadLocalStores(paths: NodePaths, options: NodeRuntimeOpti
     throw new MissingNodeIdentity(paths.identityFile);
   }
   const ledger = new RequestLedger({ path: paths.requestsFile, clock: options.clock });
-  const repos = new RepoRegistry({ path: paths.reposFile, clock: options.clock, generateId: makeId, platform: options.platform ?? process.platform });
+  const repos = new RepoRegistry({
+    topicsDir: await resolveCanonicalPath(join(options.homeDir, ".cove", "topics")),
+    path: paths.reposFile,
+    clock: options.clock,
+    generateId: makeId,
+    platform: options.platform ?? process.platform,
+  });
   await Promise.all([ledger.load(), repos.load()]);
   return { identity, loadedIdentity, ledger, repos };
 }

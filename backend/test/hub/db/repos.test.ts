@@ -215,6 +215,19 @@ describe("device workspaces", () => {
     expect(await replaceWorkspaces(db, a, [fresh, old], later(2))).toEqual({ upserts: [], removes: [] });
   });
 
+  test("even a home-first report leaves the first project at position zero and pages through the homes", async () => {
+    const device = "dev-homes";
+    await mac(device, "Homes");
+    const home = { ...current, device, id: "first-home", home_topic: "t" };
+    const project = { ...current, device, id: "project" };
+    const second = { ...current, device, id: "second-home", home_topic: "u" };
+    expect((await replaceWorkspaces(db, device, [home, project, second], NOW)).upserts).toEqual([{ ...project, position: 0 }, home, second]);
+    const devices = [device];
+    const page = await listWorkspaces(db, { devices, limit: 2 });
+    expect(page.map((w) => w.id)).toEqual([project.id, home.id]);
+    expect((await listWorkspaces(db, { devices, after: { device, position: page[1]!.position }, limit: 2 })).map((w) => w.id)).toEqual([second.id]);
+  });
+
   test("the same report changes nothing; a report without a workspace removes it", async () => {
     await mac("dev-w2", "Workspaces again");
     const mine = { ...current, device: "dev-w2" };

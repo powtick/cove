@@ -3,7 +3,7 @@ import { chmod, lstat, mkdir, mkdtemp, readdir, readFile, readlink, rm, symlink,
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { JsonValue } from "@agent-bridge/protocol";
-import { PathPolicy } from "../../src/node/fs/policy.js";
+import { PathPolicy, resolveCanonicalPath } from "../../src/node/fs/policy.js";
 import { RequestLedger } from "../../src/node/requests/ledger.js";
 import { inHome } from "../../src/node/topics/files.js";
 import { swapHome, TopicHomes } from "../../src/node/topics/home.js";
@@ -24,13 +24,20 @@ async function node(device: string, git = false) {
   const clock = new FakeClock();
   const nodeDir = join(home, ".cove", "node");
   await mkdir(nodeDir, { recursive: true });
-  const repos = new RepoRegistry({ path: join(nodeDir, "repos.json"), clock, generateId: () => "w" });
+  let seq = 0;
+  const repos = new RepoRegistry({
+    topicsDir: await resolveCanonicalPath(join(home, ".cove", "topics")),
+    path: join(nodeDir, "repos.json"),
+    clock,
+    generateId: () => (++seq === 1 ? "w" : "w-" + seq),
+  });
   const liveSessionsForPath = () => 0;
-  const scanner = new WorktreeScanner({ deviceId: device, repos, runner, worktreesDir: join(home, "worktrees"), topicsDir: join(home, ".cove", "topics"), liveSessionsForPath });
+  const scanner = new WorktreeScanner({ deviceId: device, repos, runner, worktreesDir: join(home, "worktrees"), liveSessionsForPath });
   const ledger = new RequestLedger({ path: join(nodeDir, "requests.json"), clock });
   const pathPolicy = new PathPolicy({ homeDir: home, nodeDir, platform: "linux" });
-  const homes = new TopicHomes(home, runner, new WorktreeOps({ repos, scanner, ledger, runner, liveSessionsForPath, pathPolicy }));
-  return Object.assign((step: JsonValue) => homes.call({ topic: "t", transfer: "transfer", step }), { scanner });
+  const ops = new WorktreeOps({ repos, scanner, ledger, runner, liveSessionsForPath, pathPolicy });
+  const homes = new TopicHomes(home, runner, ops);
+  return Object.assign((step: JsonValue) => homes.call({ topic: "t", transfer: "transfer", step }), { scanner, repos, ops });
 }
 beforeEach(async () => {
   root = await mkdtemp(join(tmpdir(), "cove-home-"));
@@ -44,6 +51,28 @@ async function fresh(call: Awaited<ReturnType<typeof node>>) {
   if (!result.ok) throw new Error(JSON.stringify(result.error));
   return HomeReply.parse(result.result);
 }
+test("a home registered before the first project has no project position and cannot be moved", async () => {
+  const call = await node("d");
+  const home = await fresh(call);
+  const add = async (path: string) => call.ops.addRepo({ device: "d", path });
+  const registered = await add(home.path);
+  expect(registered).toMatchObject({ ok: true, result: { workspace: { home_topic: "t" } } });
+  expect(registered).not.toHaveProperty("result.workspace.position");
+  for (const [position, name] of ["one", "two"].entries()) {
+    const path = join(root, "d", name);
+    await mkdir(path);
+    expect(await add(path)).toMatchObject({ ok: true, result: { workspace: { position } } });
+  }
+  const order = () => call.repos.list().map((entry) => entry.id);
+  expect(order()).toEqual(["w-2", "w-3", "w"]);
+  expect(await call.repos.move("w", "w-2")).toBe(false);
+  expect(await call.repos.move("w-2", "w")).toBe(false);
+  expect(await call.repos.move("w-2")).toBe(true);
+  await call.repos.load();
+  expect(order()).toEqual(["w-3", "w-2", "w"]);
+  expect((await call.scanner.scanNow()).map((w) => w.id)).toEqual(order());
+});
+
 test("a symlinked user home still marks the canonical workspace as a topic home", async () => {
   await mkdir(join(root, "real"));
   await symlink(join(root, "real"), join(root, "alias"), "dir");
