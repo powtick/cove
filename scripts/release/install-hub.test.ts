@@ -143,6 +143,7 @@ test("anonymous Docker setup pulls the owner's release image without downloading
   const compose = f.file("compose.yaml");
   expect(compose).toContain("image: " + image);
   expect(compose).toContain("- data:/data");
+  expect(compose.split("\n  hub:")[1]).toContain("\n    tmpfs:\n      - /var/lib/postgresql");
   expect(compose).toContain("- postgres:/var/lib/postgresql");
   expect(compose).toContain("\nvolumes:\n  data: {}\n  postgres: {}");
   expect(() => f.file("data/config.json")).toThrow();

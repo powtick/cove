@@ -77,7 +77,7 @@ backend/
   test/         mirrors src/ (hub/, node/, cli/, shared/, platform/), with Windows branches driven through injected platform and environment values, plus ops/ (table tests, including a row-by-row check against api.md), contract/ (contract tests that call each ops/ operation; the same set runs against the mock hub and a real hub), db/, support/
 tools/mock-hub/ the mock hub: development only, not in the release artifacts (see "Mock hub" below)
 deploy/
-  install-hub.sh check-hc.sh   the hub installer (Docker or direct; generates compose.yaml with named volumes for new Docker installs, preserves existing mounts); the hc check both node installers share (see deployment.md)
+  install-hub.sh check-hc.sh   the hub installer (Docker or direct; generates compose.yaml with two named volumes and a tmpfs for the unused database path on the hub, preserves existing mounts); the hc check both node installers share (see deployment.md)
   docker/       Dockerfile.hub (the release hub image), Dockerfile (a hub image built from source)
   macos/        install and uninstall scripts, launchd templates for node and the hc LaunchAgent
   linux/        install and uninstall scripts, the systemd unit for node

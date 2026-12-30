@@ -223,6 +223,9 @@ services:
       - "$bind:$port:$port"
     volumes:
       - data:/data
+    # The Hub image inherits a PostgreSQL volume but only needs the client tools.
+    tmpfs:
+      - /var/lib/postgresql
 volumes:
   data: {}
   postgres: {}

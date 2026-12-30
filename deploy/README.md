@@ -25,6 +25,8 @@ bash install-hub.sh --direct --domain studio
 
 ### Docker storage
 
+The hub image inherits a volume declaration from the PostgreSQL base image. Compose mounts a temporary filesystem at `/var/lib/postgresql` on the hub service to avoid an unused anonymous volume. The database service keeps its own named volume at that path.
+
 Keep the Compose project name and private `.env` file. Check actual volume names with `docker inspect --format '{{json .Mounts}}' $(docker compose ps -q)`. Recreating containers reuses their volumes. Avoid `docker compose down -v`, which deletes the project's volumes. Back up both the hub state and the database separately from the deployment files.
 
 Re-running the installer leaves an existing Compose file and its mounts intact. To move an older directory-based installation, follow [Moving the hub](../docs/architecture/deployment.md#deploying-and-moving-the-hub). Changing a mount alone can start an empty database or create a new identity. Restore the original Compose file and password if either is missing.
