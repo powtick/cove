@@ -37,12 +37,11 @@ function setup(
   const rec = recorder();
   const outward: unknown[] = [];
   const store = new DomainStore(memoryFile(), fakeVault());
-  const clock = new FakeClock();
   const hub = new Hub({
     ...(updates && { updates }),
     store,
     net,
-    clock,
+    clock: new FakeClock(),
     random: () => 0,
     appVersion: "0.1.0",
     client: () => ({ kind: "desktop", app_version: "0.1.0", device_name: "mac", platform: "macos", os_version: "26.1" }),
@@ -79,59 +78,10 @@ function setup(
     outward.push(result);
     return result;
   };
-  return { handlers, net, rec, outward, store, call, previews, clock };
+  return { handlers, net, rec, outward, store, call, previews };
 }
 
 describe("hub IPC", () => {
-  test("an existing pairing learns LAN priority and moves new work while in-flight transfers finish once", async () => {
-    const { call, net, rec, store, clock } = setup();
-    const probes: string[] = [];
-    Object.assign(net, {
-      health: async (target: { addr: string; fingerprint: string }) => {
-        probes.push(target.addr, target.fingerprint);
-      },
-    });
-    await call(CHANNEL.hubPair, app, LINK);
-    await call(CHANNEL.hubOpen, app, HUB);
-    await rec.changed.until(() => rec.last() === "connected");
-    await call(CHANNEL.hubAddrs, app, HUB, ["lan:1", "a:1"], true);
-    expect(store.get(HUB)?.lan_first).toBe(true);
-    expect(store.credential(HUB)).toBe(SECRET);
-    const end = Promise.withResolvers<void>();
-    const upload = net.uploadFile.bind(net);
-    const download = net.downloadFile.bind(net);
-    net.uploadFile = async (...args) => {
-      await end.promise;
-      return upload(...args);
-    };
-    net.downloadFile = async (...args) => {
-      await end.promise;
-      return download(...args);
-    };
-    const sending = call(CHANNEL.hubUploadFile, app, { hub_id: HUB, name: "a.txt", mime: "text/plain", bytes: Uint8Array.of(1) });
-    const receiving = call(CHANNEL.hubDownloadFile, app, { hub_id: HUB, ref: "ref-1" });
-    clock.next();
-    clock.next();
-    await rec.changed.until(() => rec.states.some((s) => s.kind === "connected" && s.lanCandidate === 2));
-    expect(probes).toEqual(["lan:1", FP]);
-    await call(CHANNEL.hubDrop, app, HUB, 2);
-    expect(net.links[1]?.closed).toBe(1000);
-    expect(net.links[0]?.closed).toBeUndefined();
-    net.links[0]?.deliver([1]);
-    clock.next();
-    net.links[0]?.deliver([2]);
-    clock.next();
-    await rec.changed.until(() => rec.states.some((s) => s.kind === "connected" && s.lanCandidate === 3));
-    await call(CHANNEL.hubSend, app, HUB, 3, Uint8Array.of(7));
-    expect(net.links[2]?.sent).toEqual([[7]]);
-    expect(rec.states.at(-1)).toEqual({ kind: "connected", addr: "lan:1", link: 3 });
-    end.resolve();
-    expect(await sending).toMatchObject({ ok: true });
-    expect(await receiving).toMatchObject({ ok: true });
-    await call(CHANNEL.hubDownloadFile, app, { hub_id: HUB, ref: "ref-2" });
-    expect(net.calls.filter((c) => /^(upload|download) /.test(c)).sort()).toEqual([`download a:1 ${SECRET} ref-1`, `download lan:1 ${SECRET} ref-2`, `upload a:1 ${SECRET} a.txt`]);
-  });
-
   test("only the allowlisted channels are handled, and preload uses exactly those plus the ones it listens on", () => {
     const { handlers } = setup();
     expect([...handlers.keys()].sort()).toEqual([...HUB_CHANNELS].sort());

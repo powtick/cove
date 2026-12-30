@@ -16,24 +16,18 @@ public struct DomainRecord: Identifiable, Hashable, Sendable, Codable {
             if let preferredAddress, !dialAddresses.contains(preferredAddress) { self.preferredAddress = nil }
         }
     }
-    public private(set) var lanFirst: Bool?
     public private(set) var preferredAddress: String?
 
-    public var dialAddresses: [String] {
-        HubAddress.ordered(addresses, preferred: lanFirst == true ? nil : preferredAddress)
-    }
+    public var dialAddresses: [String] { HubAddress.ordered(addresses, preferred: preferredAddress) }
 
     mutating func remember(_ address: String) {
         let value = HubAddress.normalizeAddress(address)
         if dialAddresses.contains(value) { preferredAddress = value }
     }
 
-    mutating func replaceAddresses(_ addrs: [String], lanFirst: Bool? = nil) {
+    mutating func replaceAddresses(_ addrs: [String]) {
         let next = HubAddress.ordered(addrs)
-        if !next.isEmpty {
-            self.lanFirst = lanFirst
-            addresses = next
-        }
+        if !next.isEmpty { addresses = next }
     }
 
     /// Pinned SPKI SHA-256 fingerprint of the hub's TLS certificate.
@@ -49,14 +43,12 @@ public struct DomainRecord: Identifiable, Hashable, Sendable, Codable {
         id: String,
         name: String,
         addresses: [String],
-        lanFirst: Bool? = nil,
         fingerprint: Fingerprint,
         clientID: String? = nil,
         deviceID: String? = nil
     ) {
         self.id = id
         self.name = name
-        self.lanFirst = lanFirst
         self.addresses = HubAddress.ordered(addresses)
         self.fingerprint = fingerprint
         self.clientID = clientID

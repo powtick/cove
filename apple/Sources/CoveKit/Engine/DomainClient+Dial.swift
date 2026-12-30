@@ -30,12 +30,9 @@ extension DomainClient {
         let hub = domain.id
         let probe = addresses.count > 1 ? httpTransport.map { HubAuthClient(transport: $0) } : nil
         dialOrder = addresses
-        let delay = relayDelay(domain.lanFirst == true && addresses.count > 1, sleep: sleepMs)
-        relayWait = delay
-        for (index, address) in addresses.enumerated() {
+        for address in addresses {
             let task = Task { [weak self, transport] in
                 do {
-                    if index != 0 { await delay?.value }
                     try Task.checkCancellation()
                     guard let url = HubAddress.webSocketURL(address: address) else {
                         throw ConnectionFailure.invalidAddress(address)
@@ -69,20 +66,18 @@ extension DomainClient {
                     await self?.reject(address, .failure(failure), generation: generation)
                 }
             }
-            var candidate = engine
-            if activeConnection != nil { candidate.transportClosed() }
-            dials[address] = Dial(engine: candidate, task: task)
+            dials[address] = Dial(engine: engine, task: task)
         }
     }
 
     private func register(_ socket: any WebSocketConnection, address: String, generation: UInt64) -> Bool {
-        guard !Task.isCancelled, generation == activeConnectionGeneration, dials[address] != nil else { return false }
+        guard generation == activeConnectionGeneration, dials[address] != nil else { return false }
         dials[address]?.socket = socket
         return true
     }
 
     private func receive(_ event: TransportEvent, address: String, generation: UInt64) async {
-        guard !Task.isCancelled, generation == activeConnectionGeneration else { return }
+        guard generation == activeConnectionGeneration else { return }
         if activeConnection != nil, lastDialedAddress == address {
             switch event {
             case .binary(let data):
@@ -97,7 +92,7 @@ extension DomainClient {
         let outputs: [DomainEngineOutput]
         switch event {
         case .opened:
-            if activeConnection == nil && !activeAttemptPreservesState { await setState(.handshaking) }
+            if !activeAttemptPreservesState { await setState(.handshaking) }
             guard generation == activeConnectionGeneration else { return }
             outputs = dials[address]?.engine.transportOpened() ?? []
         case .binary(let bytes):
@@ -121,14 +116,6 @@ extension DomainClient {
                     await reject(address, .failure(.protocolFatal(HubAddress.wrongHub)), generation: generation)
                     return
                 }
-                if let previous = activeConnection {
-                    guard canMoveToLAN, address == lanAddress else {
-                        await reject(address, .failure(.cancelled), generation: generation)
-                        return
-                    }
-                    receiveTask?.cancel()
-                    Task { await previous.close(code: 1000, reason: nil) }
-                }
                 guard let winner = dials.removeValue(forKey: address) else { return }
                 activeConnection = socket
                 receiveTask = winner.task
@@ -136,7 +123,6 @@ extension DomainClient {
                 engine = winner.engine
                 let losers = cancelDials()
                 for loser in losers { Task { await loser.close(code: 1000, reason: nil) } }
-                watchLAN()
                 await rememberRoute(address)
                 guard generation == activeConnectionGeneration else { return }
                 await processEngineOutputs(Array(outputs[offset...]))
@@ -154,12 +140,9 @@ extension DomainClient {
     }
 
     private func reject(_ address: String, _ rejection: Rejection, generation: UInt64) async {
-        guard !Task.isCancelled, generation == activeConnectionGeneration,
-            let rejected = dials.removeValue(forKey: address)
-        else {
+        guard generation == activeConnectionGeneration, let rejected = dials.removeValue(forKey: address) else {
             return
         }
-        if address == dialOrder.first { relayWait?.cancel() }
         rejections[address] = rejection
         if let socket = rejected.socket { await socket.close(code: 1000, reason: nil) }
         guard generation == activeConnectionGeneration, dials.isEmpty, activeConnection == nil else { return }
@@ -176,8 +159,6 @@ extension DomainClient {
 
     func cancelDials() -> [any WebSocketConnection] {
         for dial in dials.values { dial.task.cancel() }
-        relayWait?.cancel()
-        relayWait = nil
         let sockets = dials.values.compactMap(\.socket)
         dials.removeAll()
         dialOrder.removeAll()

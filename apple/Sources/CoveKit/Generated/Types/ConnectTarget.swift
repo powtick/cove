@@ -8,20 +8,19 @@ import Foundation
 /// pair; nothing that signs in.
 public struct ConnectTarget: Codable, Hashable, Sendable {
     public var hubID: String
-    /// Hub addresses (`host:port`). With lan_first, give the first address a head start. Otherwise
-    /// try all addresses in parallel.
+    /// Hub addresses (`host:port`). Clients start with the last successful address and try the
+    /// others in parallel. They keep the first connection that passes fingerprint and connection
+    /// checks and cancel the rest.
     public var addrs: [String]
-    public var lanFirst: Bool?
     /// SHA-256 of the hub certificate's public key (SPKI), standard base64; clients and nodes pin
     /// it.
     public var fingerprint: String
     /// The one-time pairing code; absent in a link that only locates the hub (`cove hub status`).
     public var code: String?
 
-    public init(hubID: String, addrs: [String], lanFirst: Bool? = nil, fingerprint: String, code: String? = nil) {
+    public init(hubID: String, addrs: [String], fingerprint: String, code: String? = nil) {
         self.hubID = hubID
         self.addrs = addrs
-        self.lanFirst = lanFirst
         self.fingerprint = fingerprint
         self.code = code
     }
@@ -29,7 +28,6 @@ public struct ConnectTarget: Codable, Hashable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case hubID = "hub_id"
         case addrs
-        case lanFirst = "lan_first"
         case fingerprint
         case code
     }
@@ -38,7 +36,6 @@ public struct ConnectTarget: Codable, Hashable, Sendable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.hubID = try c.decode(String.self, forKey: .hubID)
         self.addrs = try c.decode([String].self, forKey: .addrs)
-        self.lanFirst = try c.decodeIfPresent(Bool.self, forKey: .lanFirst)
         self.fingerprint = try c.decode(String.self, forKey: .fingerprint)
         self.code = try c.decodeIfPresent(String.self, forKey: .code)
         if self.hubID.utf16.count < 1 { throw schemaViolation("hub_id must have at least 1 characters", at: c.codingPath + [CodingKeys.hubID]) }
@@ -55,7 +52,6 @@ public struct ConnectTarget: Codable, Hashable, Sendable {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(self.hubID, forKey: .hubID)
         try c.encode(self.addrs, forKey: .addrs)
-        try c.encodeIfPresent(self.lanFirst, forKey: .lanFirst)
         try c.encode(self.fingerprint, forKey: .fingerprint)
         try c.encodeIfPresent(self.code, forKey: .code)
     }

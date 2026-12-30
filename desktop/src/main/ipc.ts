@@ -45,7 +45,7 @@ const SaveSchema = DownloadSchema.extend({
 });
 const OpenSchema = SaveSchema.extend({ app: z.string().min(1).max(4096).nullable() });
 const SendSchema = z.tuple([HubId, z.int().positive(), z.instanceof(Uint8Array)]);
-const AddrsSchema = z.tuple([HubId, Addrs, z.boolean().optional()]);
+const AddrsSchema = z.tuple([HubId, Addrs]);
 const PushSchema = z.tuple([HubId, z.boolean(), PushTimingSchema]);
 const LocalNoticeSchema = z.object({
   id: z.string().min(1).max(300),
@@ -77,7 +77,6 @@ export const HUB_CHANNELS = [
   CHANNEL.hubOpen,
   CHANNEL.hubClose,
   CHANNEL.hubSend,
-  CHANNEL.hubNetwork,
   CHANNEL.hubAddrs,
   CHANNEL.hubPush,
   CHANNEL.hubLocalNoticeShow,
@@ -281,7 +280,6 @@ export function handleHubIpc(ipc: IpcHost, hub: Hub, trusted: (url: string) => b
     const p = SendSchema.safeParse(args);
     if (p.success) hub.send(...p.data);
   });
-  post(CHANNEL.hubNetwork, () => hub.retryAll());
   post(CHANNEL.hubAddrs, (args) => {
     const p = AddrsSchema.safeParse(args);
     if (p.success) hub.setAddrs(...p.data);

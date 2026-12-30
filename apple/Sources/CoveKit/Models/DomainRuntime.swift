@@ -224,7 +224,7 @@ public final class DomainRuntime {
         _ = try? await domainStore.updateHubMetadata(
             domainID: model.id,
             name: domain.name,
-            addresses: domain.addrs, lanFirst: domain.lanFirst
+            addresses: domain.addrs
         )
     }
 

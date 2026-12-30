@@ -33,7 +33,7 @@ export interface SetupDeps {
   readonly clock: Clock;
   readonly newId: () => string;
   readonly randomBytes: (count: number) => Uint8Array;
-  readonly hub: { readonly id: string; readonly addrs: readonly string[]; readonly lan_first?: boolean | undefined; readonly fingerprint: string; readonly install?: "direct" | "docker" };
+  readonly hub: { readonly id: string; readonly addrs: readonly string[]; readonly fingerprint: string; readonly install?: "direct" | "docker" };
   readonly dockerHostOnline?: boolean;
   /** Where backups go until the domain setting is changed (`backups/` in the data directory). */
   readonly backupPath: string;
@@ -72,7 +72,7 @@ export async function setupDomain(deps: SetupDeps, req: SetupRequest | undefined
 }
 
 function linkOf(deps: SetupDeps, code: string | undefined): string {
-  return connectLink({ hub_id: deps.hub.id, addrs: [...deps.hub.addrs], ...(deps.hub.lan_first && { lan_first: true }), fingerprint: deps.hub.fingerprint, ...(code === undefined ? {} : { code }) });
+  return connectLink({ hub_id: deps.hub.id, addrs: [...deps.hub.addrs], fingerprint: deps.hub.fingerprint, ...(code === undefined ? {} : { code }) });
 }
 
 /** The recovery key: the file's when an earlier run wrote one, otherwise a new one, written before anything else. */

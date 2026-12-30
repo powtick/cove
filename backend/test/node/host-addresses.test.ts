@@ -12,9 +12,8 @@ import { RequestLedger } from "../../src/node/requests/ledger.js";
 import { IdentityStore } from "../../src/node/storage/identity.js";
 import { createNodePaths } from "../../src/node/storage/paths.js";
 import { type NodeToHub, NodeToHubSchema } from "../../src/ops/node-control.js";
-import type { NodeHttpClient } from "../../src/platform/http.js";
 import type { WsConnection } from "../../src/platform/socket.js";
-import { HUB_ADDRESS_INTERVAL_MS, HUB_CONTROL_PING_MS, LAN_RECHECK_MS, NODE_PROTOCOL_MIN, NODE_RECONNECT_INITIAL_MS } from "../../src/shared/constants.js";
+import { HUB_ADDRESS_INTERVAL_MS, HUB_CONTROL_PING_MS, NODE_PROTOCOL_MIN, NODE_RECONNECT_INITIAL_MS } from "../../src/shared/constants.js";
 import { createFakeWsPair, FakeClock, FakeScheduler, FakeWsDialer, type FakeWsPeer, flushMicrotasks } from "./helpers.js";
 
 const local = "127.0.0.1:47600";
@@ -23,7 +22,7 @@ const vpn = "100.101.102.103";
 const lan = "192.168.1.9";
 const welcome = { type: "welcome", protocol: NODE_PROTOCOL_MIN, device_id: "d1", device_name: "Host", host_id: "h1", hub_version: "1.0.0", addrs: [local], resources_interval_s: 60 };
 
-async function startLink(cleanup: AsyncDisposableStack, readNetworkHosts: () => Promise<string[]>, wrap?: (peer: FakeWsPeer) => WsConnection, addrs: string[] = [local], http?: NodeHttpClient) {
+async function startLink(cleanup: AsyncDisposableStack, readNetworkHosts: () => Promise<string[]>, wrap?: (peer: FakeWsPeer) => WsConnection, addrs: string[] = [local]) {
   const dir = await mkdtemp(join(tmpdir(), "cove-node-address-"));
   cleanup.defer(() => rm(dir, { recursive: true, force: true }));
   const clock = new FakeClock();
@@ -41,34 +40,21 @@ async function startLink(cleanup: AsyncDisposableStack, readNetworkHosts: () => 
   const store = await ShippedStore.open(new FileOutbox({ dir: paths.outboxDir }), { host: "h1", clock });
   const ledger = new RequestLedger({ path: paths.requestsFile, clock });
   await ledger.load();
-  const hub = new HubClient({ dialer, http: http ?? { download: () => Promise.reject(new Error("no download expected")) }, identity, clock, scheduler });
-  const frames: Uint8Array[] = [];
+  const hub = new HubClient({ dialer, http: { download: () => Promise.reject(new Error("no download expected")) }, identity, clock, scheduler });
   const link = new ControlLink({
     hub,
     scheduler,
     identity,
     ledger,
-    links: new LinkManager({
-      hub,
-      store,
-      getBridge: () => ({
-        onClientClosed: async () => undefined,
-        onClientConnected: async () => undefined,
-        onClientBytes: async (_link, data) => {
-          frames.push(data);
-        },
-        storeConnected: async () => undefined,
-      }),
-    }),
+    links: new LinkManager({ hub, store, getBridge: () => undefined }),
     readFacts: async () => ({ node_version: "1.0.0", hostname: "Host", platform: "macos", arch: "arm64", os_version: "26", install: "direct" }),
     readNetworkHosts,
-    requestTimeoutMs: LAN_RECHECK_MS * 2,
     onOpCall: async () => ({ ok: true, result: {} }),
   });
   cleanup.defer(() => link.stop());
   link.start();
   await flushMicrotasks();
-  return { link, hub, dialer, scheduler, identity, paths, frames };
+  return { link, hub, dialer, scheduler, identity, paths };
 }
 
 test("a welcome saves the new list once, keeps the pin and retires the last route after a successful restart", async () => {
@@ -224,89 +210,4 @@ test("a control connection that falls silent is given up after two unanswered pi
   expect(hub.addr).toBe(local);
   await scheduler.advanceBy(NODE_RECONNECT_INITIAL_MS);
   expect(dialer.history).toHaveLength(2);
-});
-
-test("a LAN return keeps open bridge streams and lets transfers and requests finish once", async () => {
-  await using cleanup = new AsyncDisposableStack();
-  const direct = lan + ":47600";
-  const relay = "relay.example:22013";
-  const reply = Promise.withResolvers<{ ok: boolean; status: number }>();
-  const calls: string[] = [];
-  let healthy = false;
-  const hellos: NodeToHub[] = [];
-  const { dialer, scheduler, link, hub, frames } = await startLink(
-    cleanup,
-    async () => [],
-    (peer) => {
-      peer.server.onText((text) => {
-        const message = NodeToHubSchema.parse(JSON.parse(text));
-        if (message.type === "hello") hellos.push(message);
-      });
-      return peer.client;
-    },
-    [relay],
-    {
-      download: async (request) => {
-        calls.push(request.url);
-        if (!request.url.endsWith("/healthz")) return reply.promise;
-        expect(request.bearerToken).toBeUndefined();
-        expect(request.fingerprint).toBe(fingerprint);
-        return { ok: true, status: 200, bytes: Buffer.from(healthy ? '{"status":"ok"}' : "{}") };
-      },
-      upload: (request) => {
-        calls.push(request.url);
-        return reply.promise;
-      },
-    },
-  );
-  const announce = JSON.stringify({ ...welcome, lan_first: true, addrs: [direct, relay] });
-  const first = dialer.history[0]!.server;
-  first.sendText(announce);
-  await link.idle();
-  first.sendText(JSON.stringify({ type: "link_open", kind: "bridge", link: "session" }));
-  await flushMicrotasks();
-  const bridge = dialer.history[1]!.server;
-  bridge.sendBinary(Uint8Array.of(1));
-  let ended = false;
-  bridge.onClose(() => {
-    ended = true;
-  });
-  await scheduler.advanceBy(LAN_RECHECK_MS);
-  expect(hub.addr).toBe(relay);
-  healthy = true;
-  const download = hub.download("/file");
-  const upload = hub.upload("/send", {
-    body: (async function* () {
-      yield new Uint8Array(1);
-    })(),
-    size: 1,
-    contentType: "text/plain",
-  });
-  await scheduler.advanceBy(LAN_RECHECK_MS);
-  expect(hub.addr).toBe(relay);
-  reply.resolve({ ok: true, status: 200 });
-  await Promise.all([download, upload]);
-  const messages: string[] = [];
-  first.onText((text) => messages.push(JSON.parse(text).id));
-  const request = link.archivedSessions(["session"]);
-  await scheduler.advanceBy(LAN_RECHECK_MS);
-  expect(hub.addr).toBe(relay);
-  first.sendText(JSON.stringify({ type: "archived_sessions_result", id: messages[0], ok: true, result: { archived: [] } }));
-  expect(await request).toEqual([]);
-  await scheduler.advanceBy(LAN_RECHECK_MS);
-  expect(hub.addr).toBe(direct);
-  const next = dialer.history[2]!.server;
-  first.close();
-  expect(hellos).toHaveLength(2);
-  expect(hellos[1]).toMatchObject({ type: "hello", lan_handoff: true });
-  next.sendText(JSON.stringify({ ...welcome, lan_first: true, addrs: [direct, relay], lan_handoff: true }));
-  await link.idle();
-  expect(link.connected).toBe(true);
-  expect(ended).toBe(false);
-  bridge.sendBinary(Uint8Array.of(2));
-  expect(frames).toEqual([Uint8Array.of(1), Uint8Array.of(2)]);
-  expect(messages).toHaveLength(1);
-  expect(calls).toEqual([`https://${direct}/healthz`, `https://${relay}/file`, `https://${relay}/send`, `https://${direct}/healthz`]);
-  await scheduler.advanceBy(LAN_RECHECK_MS);
-  expect(calls).toHaveLength(4);
 });

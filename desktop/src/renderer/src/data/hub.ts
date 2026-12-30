@@ -199,10 +199,10 @@ class Domain {
     this.#cache?.note(changes);
     // The hub moved (api.md §4.3): the main process keeps the new addresses for the next connection, once.
     if (!changes.some((change) => change.topic === "domain")) return;
-    const key = (d: Pick<DomainInfo, "addrs" | "lan_first">) => JSON.stringify([!!d.lan_first, d.addrs]);
-    if (data.domain?.addrs.length && key(data.domain) !== (this.#addrs ?? key(this.#entry().info))) {
-      this.#addrs = key(data.domain);
-      this.#o.bridge.setAddrs(this.#hubId, [...data.domain.addrs], data.domain.lan_first);
+    const addrs = data.domain?.addrs.join("\n");
+    if (data.domain && addrs && addrs !== (this.#addrs ?? this.#entry().info.addrs.join("\n"))) {
+      this.#addrs = addrs;
+      this.#o.bridge.setAddrs(this.#hubId, [...data.domain.addrs]);
     }
   }
 

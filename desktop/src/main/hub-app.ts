@@ -16,7 +16,7 @@ import { systemClock } from "./clock";
 import { RENDERER_DEV_URL } from "./config";
 import { DomainStore, type ListFile, type Vault } from "./domains";
 import { downloadFile, uploadFile } from "./files";
-import { authInfo, type CoveClientInfo, health, logout, openAbp, openNotify, pair, presence } from "./http";
+import { authInfo, type CoveClientInfo, logout, openAbp, openNotify, pair, presence } from "./http";
 import { Hub, type HubOptions } from "./hub";
 import { NoticeBoard } from "./notices";
 import { systemNotices } from "./system-notices";
@@ -79,7 +79,7 @@ export async function startHub(target: () => BrowserWindow | null, openNotice: (
   return new Hub({
     store,
     updates,
-    net: { info: authInfo, health, open: openAbp, notify: openNotify, presence, pair, logout, uploadFile, downloadFile },
+    net: { info: authInfo, open: openAbp, notify: openNotify, presence, pair, logout, uploadFile, downloadFile },
     clock: systemClock,
     random: Math.random,
     appVersion: app.getVersion(),

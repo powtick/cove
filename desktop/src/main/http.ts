@@ -5,7 +5,7 @@
 import { randomBytes } from "node:crypto";
 import { type IncomingHttpHeaders, type IncomingMessage, request } from "node:http";
 import type { Duplex } from "node:stream";
-import { type AuthInfoSchema, CLIENT_ROUTES, type CoveClientInfoSchema, HttpErrorBodySchema, NODE_ROUTES } from "@cove/backend/ops";
+import { type AuthInfoSchema, CLIENT_ROUTES, type CoveClientInfoSchema, HttpErrorBodySchema } from "@cove/backend/ops";
 import type * as z from "zod";
 import { hostHeader, openPinned, parseAddr } from "./pin";
 import { acceptKey, type WsHandlers, WsLink } from "./ws";
@@ -255,11 +255,6 @@ export async function openNotify(target: HubTarget, credential: string): Promise
 
 export type AuthInfo = z.output<typeof AuthInfoSchema>;
 export type CoveClientInfo = z.input<typeof CoveClientInfoSchema>;
-
-export async function health(target: HubTarget): Promise<void> {
-  const route = NODE_ROUTES["GET /healthz"];
-  expectJson(await hubRequest(target, { method: route.method, path: route.path }), route.response);
-}
 
 /** GET /auth/info: who the hub is and which clients it takes. Needs no credential. */
 export async function authInfo(target: HubTarget): Promise<AuthInfo> {

@@ -13,7 +13,6 @@ export const NodeIdentitySchema = z.object({
     id: z.string().min(1),
     addrs: z.array(z.string().min(1)).min(1),
     fingerprint: z.string().min(1),
-    lan_first: z.boolean().optional(),
     fallback: z.string().min(1).optional(),
   }),
 });
@@ -63,7 +62,7 @@ export class IdentityStore {
     return this.#enqueue(() => writeJsonAtomic(this.#path, validated));
   }
 
-  updateHub(addrs: readonly string[], fingerprint: string, fallback?: string, lanFirst = false): Promise<NodeIdentity> {
+  updateHub(addrs: readonly string[], fingerprint: string, fallback?: string): Promise<NodeIdentity> {
     if (!this.#current) return Promise.reject(new Error("cannot update hub info before node identity is loaded"));
     const updated: NodeIdentity = {
       ...this.#current,
@@ -72,7 +71,6 @@ export class IdentityStore {
         addrs: [...addrs],
         fingerprint,
         fallback,
-        lan_first: lanFirst || undefined,
       },
     };
     this.#current = updated;

@@ -68,8 +68,6 @@ struct PendingCallTable {
     private var continuations: [RequestID: CheckedContinuation<JSONValue, any Error>] = [:]
     private var timeoutTasks: [RequestID: Task<Void, Never>] = [:]
 
-    var isEmpty: Bool { continuations.isEmpty }
-
     mutating func register(
         _ requestID: RequestID,
         continuation: CheckedContinuation<JSONValue, any Error>,

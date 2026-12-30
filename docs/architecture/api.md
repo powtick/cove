@@ -121,7 +121,7 @@ Client  = { id, kind: "desktop" | "ios", app_version, paired_at, last_seen_at?, 
 
 Domain  = {
   hub_id, name, logo?: ref, hub_version, install: "docker" | "direct",   // name: at most 16 wide, a Chinese character counts as 2 (design/usecases/domain-name.json)
-  addrs: string[], lan_first?: boolean, fingerprint,               // fingerprint: SHA-256 of the hub certificate public key SPKI, standard base64 (§2 pairing link)
+  addrs: string[], fingerprint,               // fingerprint: SHA-256 of the hub certificate public key SPKI, standard base64 (§2 pairing link)
   settings: {                                 // one key per category, each with its own version (tables.md `domain_settings`)
     backup:     { value: { auto: boolean, path, keep_daily: int, keep_weekly: int }, version: int },
     connection: { value: { attachment_max_bytes: int }, version: int }, automations?: { value: { paused: boolean }, version: int },
@@ -198,7 +198,7 @@ client                                   hub
 ```
 
 - **Pairing link** (returned by `client/create_pairing`, and the QR code printed by the command line on the hub device, see [deployment.md](deployment.md#pairing-and-authentication); `connectLink()` / `parseConnectLink()` in `ops/link.ts`): `cove://connect?v=1&hub=<hub_id>&fp=<fingerprint>&addr=<host:port>&addr=…&code=<pairing-code>`.
-  - With `lan_first=1` the first `addr` is the LAN endpoint and the optional second one a relay. The relay waits for LAN failure or a two-second head start. Unmarked lists race in parallel. The fingerprint is the SHA-256 of the hub certificate public key (DER-encoded SPKI), standard base64, the same string as `curl --pinnedpubkey 'sha256//<fingerprint>'` uses. Parameter values are URL-encoded.
+  - there may be multiple `addr`s. Clients try the last successful address first, attempt other candidates in parallel, use the first connection passing fingerprint and connection checks, and cancel the rest. The fingerprint is the SHA-256 of the hub certificate public key (DER-encoded SPKI), standard base64, the same string as `curl --pinnedpubkey 'sha256//<fingerprint>'` uses. Parameter values are URL-encoded.
   - `code` is a one-time pairing code: valid for 10 minutes, usable once, stored on the hub only as a hash; after verifying the fingerprint, clients exchange it via `POST /auth/pair` for a long-lived credential. The link contains no long-lived credential.
   - unrecognized parameters are ignored, and later parameters do not bump `v`; only bump it when an old app would misread, and reading a `v` newer than the app → hint to update the app; failing to read → "not a Cove pairing link".
 - **`GET /auth/info`** → `{ hub_id, domain_name, hub_version, api: { min, max }, min_client: { desktop, ios }, latest_client?, setup_done }`. If the QR code's `hub_id` differs → the client reports "not this domain". Signed hubs include `latest_client: { ios: { version }, desktop?: { version, target: "macos-arm64", size, sha256 } }`. Both versions equal `hub_version`. Desktop requires a cached, verified ZIP. Its size is in bytes and its SHA-256 is 64 lowercase hex digits. Discovery reads memory even before pairing and never triggers a release check.
@@ -451,7 +451,7 @@ When the `automations` module is off, all task operations return `module_disable
 
 - **Client credential revoked** (`client/revoke`, restore): first push `_cove/connection/closing { reason: "credential_revoked" }` then close the connection (`/notify` likewise pushes then closes). Clients delete this domain's cache and credential and return to pairing. Those that miss this (offline at the time) get `401` from `/abp` and `/notify` on reconnecting, with the same error name `credential_revoked`.
 - **Hub restarting (upgrade)**: push `_cove/connection/closing { reason: "hub_restarting" }`, and clients reconnect with backoff as usual.
-- **Hub address changed**: the `domain` topic carries `addrs` and optional `lan_first`. Clients save them together and follow [Networking and TLS](deployment.md#networking-and-tls).
+- **Hub address changed**: the `domain` topic pushes the new `addrs`, and clients update the saved address list. The open connection and the address it runs on stay. The next connection tries the last successful address first, attempts other candidates in parallel, the first to pass verification wins, and the rest are cancelled.
 
 ### 4.4 Other notifications
 
@@ -510,7 +510,7 @@ All HTTPS (self-signed certificate, pinned by public key fingerprint on clients 
 | `GET /install.sh` | None | → script that downloads and verifies the platform release and installs it in `~/.cove/bin`. A five-second connection timeout advances to the next address immediately. Empty replies, stalls after connecting and HTTP 408, 429 or 5xx trigger [up to two retries at the same address](deployment.md#install-upgrade-and-uninstall). The script reads the join token from `COVE_JOIN_TOKEN` or the terminal and passes it to `cove node join --token-stdin` on standard input, never in the URL or arguments. The hub does not consume it until the join succeeds and its transaction commits | M1 |
 | `GET /install.ps1` | None | → ASCII PowerShell script for Windows x64, served as `text/plain; charset=utf-8`. Same pin, retries and token handling as the shell script. Verifies the OpenSSH signature for a signed release and installs `cove.exe` and registers the current user’s logon task | M1 |
 | `GET /releases/{version}/{os}-{arch}/cove`, `.sig`, `.sshsig` | None | → verified binary, raw Ed25519 signature or OpenSSH Ed25519 signature. `Range: bytes=N-` answers 206 with the rest of a cached file, or 416 with its size when nothing is left; other ranges are ignored. A failed on-demand pull or a wait over five minutes returns HTTP 503 with `{ error: { name: "release_check_failed", retryable: true, reason, message } }`. An unknown path or missing file without a pull failure returns 404 `not_found` | M1 |
-| `POST /node/join` | Join token (body) | `{ token, node_version, hostname, platform, arch, os_version, model?, hardware_id?, install }` → `{ credential, device_id, host_id, hub: { id, addrs, lan_first?, fingerprint } }` (a device re-joining after removal keeps its original `device_id` and `host_id`; duplicate device names get a suffix); errors `token_expired`, `token_used`, `rate_limited` | M1 |
+| `POST /node/join` | Join token (body) | `{ token, node_version, hostname, platform, arch, os_version, model?, hardware_id?, install }` → `{ credential, device_id, host_id, hub: { id, addrs, fingerprint } }` (a device re-joining after removal keeps its original `device_id` and `host_id`; duplicate device names get a suffix); errors `token_expired`, `token_used`, `rate_limited` | M1 |
 | `GET /node` | Node credential | WebSocket upgrade, control connection (§6); when the device has been removed, a credential revoked at removal still upgrades, and the hub sends one `node_removed` then closes | M1 |
 | `GET /node/link/{link}` | Node credential | WebSocket upgrade, the raw bytes of one ABP link | M1 |
 | `PUT /node/files/uploads` | Node credential | `?name=file-name` and `Content-Length`, body is file bytes, returning the same `{ ref, kind, mime, size, name }` as client uploads | M3 |
@@ -528,7 +528,7 @@ Each frame is one JSON text message `{ type, id?, ... }`; ones requiring a reply
 
 | type | Content | When |
 |---|---|---|
-| `hello` | `{ protocol: { min, max }, lan_handoff?: true, node_version, hostname, platform, arch, os_version, model?, hardware_id?, install }` | First frame after connecting |
+| `hello` | `{ protocol: { min, max }, node_version, hostname, platform, arch, os_version, model?, hardware_id?, install }` | First frame after connecting |
 | `archived_sessions` (reply required) | `{ sessions: string[] }` → `{ archived: string[] }` | In batches at node startup, verifying terminals still running on the host, 1 to 200 sessions per batch. The hub returns only session ids belonging to the connecting device, already archived and not temporary terminals |
 | `host_addresses` | `{ hosts: string[] }` (unicast IPs or domain names, no port) | First report after receiving `report_host_addresses: true`, and whenever the address set changes. The hub accepts it only on the current control connection of an authorized host machine |
 | `resources` | `{ sample: Resources }` | At the interval given by the hub |
@@ -547,7 +547,7 @@ Each frame is one JSON text message `{ type, id?, ... }`; ones requiring a reply
 
 | type | Content |
 |---|---|
-| `welcome` | `{ protocol, lan_handoff?: true, device_id, device_name, host_id, hub_version, addrs, lan_first?, resources_interval_s, report_host_addresses?: true }` (`protocol` is the version both sides use; the node reports the ABP host name with `device_name`) |
+| `welcome` | `{ protocol, device_id, device_name, host_id, hub_version, addrs, resources_interval_s, report_host_addresses?: true }` (`protocol` is the version both sides use; the node reports the ABP host name with `device_name`) |
 | `node_outdated` | `{ min_version }`: the node fetches the new version from `/releases`, verifies the signature and self-upgrades (terminals are in the terminal manager and are not stopped) |
 | `node_removed` | `{}`: the node deletes its credential and stops the service; before stopping it ends all agents it is running, and after they exit and wrap up, discards these sessions' unsent records and locally stored launch files (history is already on the hub, and re-joining the same machine will not re-upload) |
 | `link_open`, `link_close` | `{ link, kind: "bridge" \| "store" }`, `{ link }` |
@@ -555,7 +555,7 @@ Each frame is one JSON text message `{ type, id?, ... }`; ones requiring a reply
 | `request_status` (reply required) | `{ request_ids: string[] }` → `{ requests: { request_id, state: "done" \| "failed", result?, error? }[] }` (only what the node remembers): after the node reconnects, the hub verifies request numbers dispatched to it whose results are unknown (`unknown`) (§1.4) |
 | `resources_rate` | `{ interval_s }` |
 | `update` | `{ round?, version, sha256 }`: downloads from `/releases`, verifies the signature, swaps the binary, restarts. Asked again for the version it is already downloading, as after a reconnect, the node goes on and reports to the newer round |
-| `addrs_changed` | `{ addrs, lan_first?, fingerprint }` |
+| `addrs_changed` | `{ addrs, fingerprint }` |
 | `credential_rotated` | `{ credential }` (node credential rotation, from M7) |
 | `closing` | `{ reason: "hub_restarting" }`: the connection is then closed |
 

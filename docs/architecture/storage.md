@@ -23,7 +23,7 @@ The node has no database; everything lives in `~/.cove/node/` (directory 0700, f
 
 | File | Content | Written by | Milestone |
 |---|---|---|---|
-| `identity.json` | `{ format, device_id, host_id, credential, hub: { id, addrs[], fingerprint, lan_first?, fallback? } }` | On join, credential rotation or a change from `welcome` or `addrs_changed` | M1 |
+| `identity.json` | `{ format, device_id, host_id, credential, hub: { id, addrs[], fingerprint, fallback? } }` | On join, credential rotation or a change from `welcome` or `addrs_changed` | M1 |
 | `run.json` | `{ format, pid, started_at, stopped_at? }`, only the most recent, `stopped_at` omitted while running, written only after a clean stop | node startup and exit | M1 |
 | `outbox/` | The ABP `ShippedStore` outbox (format owned by ABP; deleted on hub confirmation) | Bridge | M1 |
 | `repos.json` | `{ format, repos: [{ id, path, added_at, source: "discovered" \| "added" }] }`: array order is the device's project order. Newly registered directories are appended to the end, and re-registration keeps the original position. `repo/move` atomically writes the new order; `repo/remove` removes only the corresponding registration, leaving the directory and Git content unchanged. Registering the same path again generates a new id. The node reports the full list in array order, and worktrees are read live by `git worktree list` | `repo/add` manual import; automatic registration by path (`source: "discovered"`) on first session creation, adoption, or resuming an archived session of a removed project | M1 |

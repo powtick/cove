@@ -56,8 +56,7 @@ public enum ConnectLink {
         if let code, code.isEmpty {
             return .invalid
         }
-        let lanFirst: Bool? = items.first(where: { $0.name == "lan_first" })?.value == "1" ? true : nil
-        return .valid(ConnectTarget(hubID: hubID, addrs: addrs, lanFirst: lanFirst, fingerprint: fpRaw, code: code))
+        return .valid(ConnectTarget(hubID: hubID, addrs: addrs, fingerprint: fpRaw, code: code))
     }
 
     /// Formats a ``ConnectTarget`` into the canonical `cove://connect?v=1&...` URL string.
@@ -70,7 +69,6 @@ public enum ConnectLink {
         for addr in target.addrs {
             pairs.append(("addr", addr))
         }
-        if target.lanFirst == true { pairs.append(("lan_first", "1")) }
         if let code = target.code, !code.isEmpty {
             pairs.append(("code", code))
         }

@@ -9,7 +9,6 @@ extension DomainClient {
         switch connectionState {
         case .connected:
             await probeActiveConnectionOnForeground()
-            await checkLAN()
         case .reconnecting(_, _, let lastFailure):
             guard credential != nil, isRecoverableFailure(lastFailure) else { return }
             await start()
@@ -125,7 +124,6 @@ extension DomainClient {
     }
 
     private func resetLivenessState() {
-        lanWatch = nil
         cancelWatchdogTask()
         lastInboundAtMs = nil
         foregroundProbeTask?.cancel()
@@ -137,7 +135,6 @@ extension DomainClient {
         let hadForegroundProbe = foregroundProbeGeneration == activeConnectionGeneration
         activeConnectionGeneration &+= 1
         resetLivenessState()
-        for socket in cancelDials() { Task { await socket.close(code: 1000, reason: nil) } }
         engine.transportClosed()
         pendingCalls.failAll(with: CoveCallError.disconnected)
         activeConnection = nil

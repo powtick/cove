@@ -15,10 +15,7 @@
         "type": "string",
         "minLength": 1
       },
-      "description": "Hub addresses (`host:port`). With lan_first, give the first address a head start. Otherwise try all addresses in parallel."
-    },
-    "lan_first": {
-      "type": "boolean"
+      "description": "Hub addresses (`host:port`). Clients start with the last successful address and try the others in parallel. They keep the first connection that passes fingerprint and connection checks and cancel the rest."
     },
     "fingerprint": {
       "type": "string",

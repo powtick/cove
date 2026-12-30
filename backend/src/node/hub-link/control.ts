@@ -6,6 +6,7 @@ import { callTimeoutMs } from "../../ops/call-timeout.js";
 import { cliWriteId, lostCliReply } from "../../ops/cli-session.js";
 import { NODE_REQUESTS, type NodeToHub, NodeToHubSchema } from "../../ops/node-control.js";
 import type { Scheduler, TimerHandle } from "../../platform/clock.js";
+import { watchNetwork } from "../../platform/network.js";
 import type { WsConnection } from "../../platform/socket.js";
 import { NODE_REQUEST_TIMEOUT_MS } from "../../shared/constants.js";
 import { runDetached } from "../../shared/detached.js";
@@ -15,10 +16,10 @@ import type { CoveWorkspace } from "../../shared/schemas/workspace.js";
 import type { RequestLedger, RequestStatusResult } from "../requests/ledger.js";
 import type { IdentityStore } from "../storage/identity.js";
 import { ControlLinkMachine, type ControlOutput, HubFrameSchema, type NodeError, type NodeFacts, type NodeOpName, type WelcomeInfo } from "./control-machine.js";
+import { watchHeartbeat } from "./heartbeat.js";
 import { type HubClient, HubDialError } from "./hub-client.js";
 import type { LinkManager } from "./links.js";
 import type { OutboxStateUpdate } from "./outbox.js";
-import { NodeRoutes, observeSocket } from "./routes.js";
 
 /** An op's answer. `memo` is kept in the request ledger beside the result and never sent to the hub. */
 export type OpCallOutcome = { readonly ok: true; readonly result: JsonValue; readonly memo?: JsonValue } | { readonly ok: false; readonly error: NodeError };
@@ -74,6 +75,8 @@ export class ControlLink {
   readonly #links: LinkManager;
   readonly #ledger: RequestLedger;
   readonly #readFacts: () => Promise<NodeFacts>;
+  readonly #readNetworkHosts: ControlLinkOptions["readNetworkHosts"];
+  #network: ReturnType<typeof watchNetwork> | undefined;
   readonly #onOpCall: OpCallHandler;
   readonly #callbacks: ControlLinkCallbacks;
   readonly #requestTimeoutMs: number;
@@ -83,9 +86,7 @@ export class ControlLink {
   #reconnectTimer: TimerHandle | undefined;
   #heartbeat: TimerHandle | undefined;
   #nextReqId = 1;
-  readonly #routes: NodeRoutes;
-  #activeOps = 0;
-  #facts: NodeFacts | undefined;
+  #addressWriteFailed = false;
   readonly #pending = new Map<string, PendingRequest>();
   #inFlightOps: Promise<void> = Promise.resolve();
 
@@ -96,20 +97,11 @@ export class ControlLink {
     this.#links = options.links;
     this.#ledger = options.ledger;
     this.#readFacts = options.readFacts;
+    this.#readNetworkHosts = options.readNetworkHosts;
     this.#onOpCall = options.onOpCall;
     this.#callbacks = options.callbacks ?? {};
     this.#requestTimeoutMs = options.requestTimeoutMs ?? NODE_REQUEST_TIMEOUT_MS;
     this.#log = options.log ?? noopLogger;
-    this.#routes = new NodeRoutes(
-      options,
-      this.#log,
-      () => this.connected && !this.#activeOps && !this.#pending.size,
-      (socket) => {
-        this.#routes.stop();
-        this.#bind(socket);
-        if (this.#facts) this.#apply(this.#machine.handle({ type: "ws_opened", facts: this.#facts, returning: true }));
-      },
-    );
   }
 
   get state() {
@@ -127,7 +119,7 @@ export class ControlLink {
   /** Resolves once all in-flight op_call handlers and identity writes have settled. */
   async idle(): Promise<void> {
     await this.#inFlightOps;
-    await this.#routes.idle();
+    await this.#network?.idle();
     await this.#identity.idle();
   }
 
@@ -138,10 +130,29 @@ export class ControlLink {
   }
 
   stop(): void {
-    this.#routes.stop();
+    this.#stopReporting();
     this.#rejectAllPending("control link stopped");
     this.#apply(this.#machine.handle({ type: "stop" }));
   }
+
+  #startReporting(): void {
+    if (!this.#readNetworkHosts) return;
+    this.#network = watchNetwork({
+      scheduler: this.#scheduler,
+      read: this.#readNetworkHosts,
+      publish: (hosts) => {
+        this.#sendIfConnected({ type: "host_addresses", hosts });
+      },
+      onError: () => this.#log.warn("host_addresses_failed"),
+    });
+  }
+
+  #stopReporting(): void {
+    if (this.#network) runDetached("stop_network", this.#network.stop());
+    this.#network = undefined;
+  }
+
+  // ------------------------------------------------------------------ node → hub notifications
 
   sendResources(sample: Resources): boolean {
     return this.#sendIfConnected({ type: "resources", sample });
@@ -199,6 +210,8 @@ export class ControlLink {
     });
   }
 
+  // ------------------------------------------------------------------ node → hub requests
+
   async archivedSessions(sessions: readonly string[]): Promise<string[]> {
     const params = NODE_REQUESTS.archived_sessions.params.parse({ sessions });
     const result = await this.#request("archived_sessions", params, NODE_REQUESTS.archived_sessions.result);
@@ -217,6 +230,8 @@ export class ControlLink {
   reconcileRequests(requestIds: readonly string[]): RequestStatusResult {
     return this.#ledger.lookup(requestIds);
   }
+
+  // ------------------------------------------------------------------ internals
 
   #sendIfConnected(frame: NodeToHub): boolean {
     if (!this.connected || !this.#ws) return false;
@@ -268,7 +283,7 @@ export class ControlLink {
 
   #disconnected(reason?: string): void {
     this.#log.info("hub_control_disconnected", { reason: errorCodeForLog(reason, "control_closed") });
-    this.#routes.stop();
+    this.#stopReporting();
     this.#rejectAllPending(reason ?? "hub disconnected");
     this.#callbacks.onDisconnected?.(reason);
   }
@@ -279,7 +294,6 @@ export class ControlLink {
         runDetached("control_dial", this.#dial(output.addrs, output.fingerprint));
         return;
       case "close_ws":
-        this.#routes.stop();
         this.#heartbeat?.cancel();
         this.#ws?.close(1000, output.reason);
         this.#ws = undefined;
@@ -303,9 +317,8 @@ export class ControlLink {
         return;
       case "connected":
         this.#log.info("hub_control_connected", { device: output.welcome.device_id, addr: this.#hub.addr });
-        if (output.welcome.report_host_addresses) this.#routes.report((hosts) => this.#sendIfConnected({ type: "host_addresses", hosts }));
-        else this.#routes.watch();
-        if (!output.welcome.lan_handoff) this.#callbacks.onConnected?.(output.welcome);
+        if (output.welcome.report_host_addresses) this.#startReporting();
+        this.#callbacks.onConnected?.(output.welcome);
         return;
       case "disconnected":
         this.#disconnected(output.reason);
@@ -319,16 +332,19 @@ export class ControlLink {
       case "resources_rate":
         this.#callbacks.onResourcesRate?.(output.interval_s);
         return;
-      case "op_call":
-        return this.#dispatchOp(output);
+      case "op_call": {
+        const task = this.#handleOpCall(output.id, output.op, output.params, output.request_id);
+        this.#inFlightOps = this.#inFlightOps.then(() => task).catch(() => undefined);
+        runDetached("op_call", task);
+        return;
+      }
       case "request_status": {
         const result = this.#ledger.lookup(output.request_ids);
         this.#sendIfConnected({ type: "request_status_result", id: output.id, ok: true, result });
         return;
       }
       case "persist_hub":
-        this.#routes.save(output, !!this.welcome?.report_host_addresses);
-        return this.#routes.watch();
+        return this.#persistHub(output);
       case "persist_credential":
         runDetached("persist_credential", this.#identity.rotateCredential(output.credential));
         return;
@@ -340,12 +356,12 @@ export class ControlLink {
         });
         return;
       case "outdated":
-        this.#routes.stop();
+        this.#stopReporting();
         this.#rejectAllPending("node_outdated");
         this.#callbacks.onOutdated?.(output.min_version);
         return;
       case "removed":
-        this.#routes.stop();
+        this.#stopReporting();
         this.#rejectAllPending("node_removed");
         runDetached(
           "identity_remove",
@@ -358,17 +374,21 @@ export class ControlLink {
     }
   }
 
-  #dispatchOp(output: Extract<ControlOutput, { type: "op_call" }>): void {
-    this.#activeOps++;
-    const task = this.#handleOpCall(output.id, output.op, output.params, output.request_id).finally(() => {
-      this.#activeOps--;
+  #persistHub(output: Extract<ControlOutput, { type: "persist_hub" }>): void {
+    const saved = this.#identity.current?.hub;
+    const active = this.#hub.addr;
+    const { addrs, fingerprint } = output;
+    const fallback = !this.welcome?.report_host_addresses && active && saved?.fingerprint === fingerprint && !addrs.includes(active) ? active : undefined;
+    if (!this.#addressWriteFailed && saved?.fingerprint === fingerprint && saved.fallback === fallback && saved.addrs.length === addrs.length && addrs.every((addr, i) => addr === saved.addrs[i]))
+      return;
+    this.#addressWriteFailed = false;
+    runDetached("persist_hub", this.#identity.updateHub(addrs, fingerprint, fallback), (_, error) => {
+      this.#addressWriteFailed = true;
+      this.#log.warn("persist_hub_failed", { code: errorCodeForLog(error, "write_failed") });
     });
-    this.#inFlightOps = this.#inFlightOps.then(() => task).catch(() => undefined);
-    runDetached("op_call", task);
   }
 
   #lost(reason?: string): void {
-    this.#routes.stop();
     this.#heartbeat?.cancel();
     this.#ws = undefined;
     this.#apply(this.#machine.handle({ type: "ws_closed", ...(reason === undefined ? {} : { reason }) }));
@@ -391,23 +411,26 @@ export class ControlLink {
       return;
     }
 
-    this.#bind(conn);
+    this.#ws = conn;
+    conn.onText((text) => {
+      if (this.#ws !== conn) return;
+      this.#onTextFrame(text);
+    });
+    conn.onClose((info) => {
+      if (this.#ws !== conn) return;
+      this.#lost(info.reason);
+    });
+    this.#heartbeat = watchHeartbeat(conn, this.#scheduler, () => {
+      if (this.#ws !== conn) return;
+      // First: its own close must not count as a second loss.
+      this.#ws = undefined;
+      conn.close(1001, "heartbeat_timeout");
+      this.#lost("heartbeat_timeout");
+    });
+
     const facts = await this.#readFacts();
     if (this.#ws !== conn) return;
-    this.#facts = facts;
     this.#apply(this.#machine.handle({ type: "ws_opened", facts }));
-  }
-
-  #bind(conn: WsConnection): void {
-    this.#heartbeat?.cancel();
-    this.#ws = conn;
-    this.#heartbeat = observeSocket(
-      conn,
-      this.#scheduler,
-      () => this.#ws === conn,
-      (text) => this.#onTextFrame(text),
-      (reason) => this.#lost(reason),
-    );
   }
 
   #onTextFrame(text: string): void {

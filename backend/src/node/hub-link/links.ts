@@ -9,7 +9,7 @@ import type { HubClient } from "./hub-client.js";
 export interface LinkManagerOptions {
   readonly hub: Pick<HubClient, "dial">;
   readonly store: ShippedStore;
-  readonly getBridge: () => Pick<Bridge, "onClientClosed" | "onClientConnected" | "onClientBytes" | "storeConnected"> | undefined;
+  readonly getBridge: () => Bridge | undefined;
   readonly onStoreLinked?: () => void;
   readonly log?: Logger;
 }
@@ -22,7 +22,7 @@ interface ActiveLink {
 export class LinkManager {
   readonly #hub: LinkManagerOptions["hub"];
   readonly #store: ShippedStore;
-  readonly #getBridge: LinkManagerOptions["getBridge"];
+  readonly #getBridge: () => Bridge | undefined;
   readonly #onStoreLinked: (() => void) | undefined;
   readonly #log: Logger;
   readonly #links = new Map<string, ActiveLink>();

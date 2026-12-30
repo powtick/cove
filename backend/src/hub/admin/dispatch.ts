@@ -49,7 +49,7 @@ export function adminDispatch(deps: AdminDeps): (text: string) => Promise<unknow
 
 async function dispatch(deps: AdminDeps, request: AdminRequest) {
   const { db, app, hub } = deps;
-  const target = { hub_id: hub.id, addrs: [...hub.addrs], ...(hub.lan_first && { lan_first: true }), fingerprint: hub.fingerprint };
+  const target = { hub_id: hub.id, addrs: [...hub.addrs], fingerprint: hub.fingerprint };
   switch (request.op) {
     case "release_token":
       if (!deps.pull) return refuse("internal");

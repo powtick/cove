@@ -72,8 +72,6 @@ function errors(): string {
 function constants(): string {
   const fields = Object.entries(ops.SHARED_CONSTANTS).map(([key, value]) => `${camelSnake(key)}: ${value}`);
   return `extension SharedConstants {
-    public static let lanConnectMs = ${ops.LAN_CONNECT_MS}
-    public static let lanRecheckMs = ${ops.LAN_RECHECK_MS}
     public static let sessionTailTurns = ${ops.SESSION_TAIL_TURNS}
     public static let sessionTailMax = ${ops.SESSION_TAIL_MAX}
     /// Used until \`_cove/hello\` gives the hub's.\n    public static let defaults = SharedConstants(${fields.join(", ")})\n}\n`;

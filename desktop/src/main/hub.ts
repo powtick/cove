@@ -78,20 +78,14 @@ export class Hub {
   }
 
   /** Race read-only probes. Only the selected address receives a pairing code or a file operation. */
-  async #probe(domain: Pick<DomainInfo, "hub_id" | "addrs" | "lan_first" | "fingerprint">, pairing = false) {
-    const result = await firstRoute(
-      this.#o.store.routes(domain),
-      this.#o.net,
-      (target, info) => {
-        if (pairing) {
-          checkVersion(info, this.#o.appVersion, target);
-          if (!info.setup_done) throw new RejectedHub("setup_not_done", info);
-        }
-        return undefined;
-      },
-      undefined,
-      this.#o.clock,
-    );
+  async #probe(domain: Pick<DomainInfo, "hub_id" | "addrs" | "fingerprint">, pairing = false) {
+    const result = await firstRoute(this.#o.store.routes(domain), this.#o.net, (target, info) => {
+      if (pairing) {
+        checkVersion(info, this.#o.appVersion, target);
+        if (!info.setup_done) throw new RejectedHub("setup_not_done", info);
+      }
+      return undefined;
+    });
     if (result.ok) return result;
     const { errors } = result;
     throw errors.find((e) => e instanceof HubHttpError || e instanceof RejectedHub) ?? errors.find((e) => e instanceof PinError) ?? errors.at(-1);
@@ -111,18 +105,18 @@ export class Hub {
   }
 
   /** A connect link's target, checked against the hub it names (pinned TLS, GET /auth/info). */
-  async #verifyLink(link: string): Promise<HubResult<{ hubId: string; addrs: string[]; lan_first: boolean | undefined; target: HubTarget; info: AuthInfo; code: string }>> {
+  async #verifyLink(link: string): Promise<HubResult<{ hubId: string; addrs: string[]; target: HubTarget; info: AuthInfo; code: string }>> {
     const outdated = this.#o.updates?.beginPairing();
     const parsed = parseConnectLink(link.trim());
     if (!parsed.ok) return fail(parsed.reason === "newer" ? "link_newer" : "link_invalid");
-    const { hub_id: hubId, fingerprint, code, lan_first } = parsed.target;
+    const { hub_id: hubId, fingerprint, code } = parsed.target;
     // `cove hub status` prints a link that only locates the hub: only one with a code can pair.
     if (code === undefined) return fail("link_invalid");
     const addrs = [...new Set(parsed.target.addrs.filter((a) => parseAddr(a) !== null))];
-    if (addrs.length === 0 || (lan_first && addrs[0] !== parsed.target.addrs[0])) return fail("link_invalid");
+    if (addrs.length === 0) return fail("link_invalid");
     try {
-      const { target, info } = await this.#probe({ hub_id: hubId, addrs, lan_first, fingerprint }, true);
-      return { ok: true, value: { hubId, addrs, lan_first, target, info, code } };
+      const { target, info } = await this.#probe({ hub_id: hubId, addrs, fingerprint }, true);
+      return { ok: true, value: { hubId, addrs, target, info, code } };
     } catch (error) {
       if (error instanceof RejectedHub && error.reason === "client_outdated" && error.target) outdated?.(error.target, error.info);
       return { ok: false, error: failureOf(error) };
@@ -137,12 +131,12 @@ export class Hub {
   async pair(link: string): Promise<HubResult<{ domain: DomainInfo }>> {
     const verified = await this.#verifyLink(link);
     if (!verified.ok) return verified;
-    const { hubId, addrs, lan_first, target, info, code } = verified.value;
+    const { hubId, addrs, target, info, code } = verified.value;
     const { fingerprint } = target;
     const joined = this.#o.store.get(hubId);
     if (joined?.fingerprint === fingerprint && joined.signed_in) {
       // Already paired here: the link's name and addresses are the freshest.
-      const domain = this.#o.store.add({ hub_id: hubId, name: info.domain_name, addrs, lan_first, fingerprint });
+      const domain = this.#o.store.add({ hub_id: hubId, name: info.domain_name, addrs, fingerprint });
       this.#o.store.remember(hubId, target);
       this.#o.updates?.dismissPairing();
       this.#o.updates?.observe(target, info);
@@ -157,7 +151,7 @@ export class Hub {
     } catch (error) {
       return { ok: false, error: failureOf(error) };
     }
-    this.#o.store.add({ hub_id: hubId, name: info.domain_name, addrs, lan_first, fingerprint });
+    this.#o.store.add({ hub_id: hubId, name: info.domain_name, addrs, fingerprint });
     this.#o.store.remember(hubId, target);
     await this.#o.store.saveCredential(hubId, paired.credential, { client_id: paired.client_id });
     this.#connections.get(hubId)?.close();
@@ -278,12 +272,9 @@ export class Hub {
     this.#connections.get(hubId)?.drop(link);
   }
 
-  setAddrs(hubId: string, addrs: readonly string[], lanFirst?: boolean): void {
+  setAddrs(hubId: string, addrs: readonly string[]): void {
     const valid = addrs.filter((a) => parseAddr(a) !== null);
-    if (!valid.length || (lanFirst && valid[0] !== addrs[0])) return;
-    this.#o.store.setAddrs(hubId, valid, lanFirst);
-    this.#connections.get(hubId)?.routesChanged();
-    this.#streams.get(hubId)?.followRoute();
+    if (valid.length > 0) this.#o.store.setAddrs(hubId, valid);
   }
 
   #connection(hubId: string): Connection {
@@ -299,7 +290,6 @@ export class Hub {
       discovered: (target, info) => this.#o.updates?.observe(target, info),
       state: (state) => {
         if (state.kind === "closed" || state.kind === "waiting" || state.kind === "signed_out") this.#o.updates?.forget(hubId);
-        if ((state.kind === "connected" && !state.lanCandidate) || state.kind === "closed") this.#streams.get(hubId)?.followRoute();
         emit.state(hubId, state);
       },
       frame: (link, bytes) => emit.frame(hubId, link, bytes),
@@ -349,7 +339,7 @@ export class Hub {
       route: this.#address(hubId),
       target: () => {
         const domain = store.get(hubId);
-        return domain && { ...store.routes(domain), clock: this.#o.clock, credential: store.credential(hubId) };
+        return domain && { ...store.routes(domain), credential: store.credential(hubId) };
       },
       remember: (target) => store.remember(hubId, target),
     };

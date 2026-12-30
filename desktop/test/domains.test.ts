@@ -109,17 +109,3 @@ describe("domain store", () => {
     }
   });
 });
-
-test("a domain announcement can change just the policy without replacing credentials", async () => {
-  const file = memoryFile();
-  const store = new DomainStore(file, fakeVault());
-  store.add(entry);
-  await store.saveCredential(HUB, SECRET, WHO);
-  store.setAddrs(HUB, entry.addrs, true);
-  const again = new DomainStore(file, fakeVault());
-  await again.ready;
-  expect(again.routes(again.get(HUB)!).lan_first).toBe(true);
-  expect(again.credential(HUB)).toBe(SECRET);
-  again.setAddrs(HUB, entry.addrs);
-  expect(again.get(HUB)?.lan_first).toBeUndefined();
-});

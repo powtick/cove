@@ -109,7 +109,6 @@ function reply<T extends string, R extends z.ZodType>(type: T, result: R) {
 export const NodeToHubSchema = z.union([
   z.object({
     type: z.literal("hello"),
-    lan_handoff: z.literal(true).optional(),
     protocol: z.object({ min: z.int().min(1), max: z.int().min(1) }),
     ...NodeFactsSchema.shape,
   }),
@@ -133,14 +132,12 @@ export type NodeToHub = z.infer<typeof NodeToHubSchema>;
 
 export const NodeWelcomeSchema = z.object({
   type: z.literal("welcome"),
-  lan_handoff: z.literal(true).optional(),
   protocol: z.int().min(1).describe("The protocol version both use."),
   device_id: Id,
   device_name: z.string(),
   host_id: Id.describe("The node's ABP host id."),
   hub_version: Version,
   addrs: z.array(z.string()),
-  lan_first: z.boolean().optional(),
   report_host_addresses: z.literal(true).optional(),
   resources_interval_s: z.int().min(1),
 });
@@ -155,7 +152,7 @@ export const HubToNodeSchema = z.union([
   request("request_status", HUB_REQUESTS.request_status.params),
   z.object({ type: z.literal("resources_rate"), interval_s: z.int().min(1) }),
   z.object({ type: z.literal("update"), round: Id.optional(), version: Version, sha256: z.string().regex(/^[0-9a-f]{64}$/) }),
-  z.object({ type: z.literal("addrs_changed"), addrs: z.array(z.string()), lan_first: z.boolean().optional(), fingerprint: z.string() }),
+  z.object({ type: z.literal("addrs_changed"), addrs: z.array(z.string()), fingerprint: z.string() }),
   z.object({ type: z.literal("credential_rotated"), credential: z.string() }),
   z.object({ type: z.literal("closing"), reason: z.literal("hub_restarting") }).describe("The hub closes the connection next."),
   reply("launch_params", NODE_REQUESTS.launch_params.result),

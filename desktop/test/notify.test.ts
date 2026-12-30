@@ -3,7 +3,7 @@
 // gone, the hub's list reconciled with Notification Center across reconnects and restarts.
 
 import { describe, expect, test } from "bun:test";
-import { LAN_RECHECK_MS, NOTIFY_HEARTBEAT_MS, type Posted } from "@cove/backend/ops";
+import { NOTIFY_HEARTBEAT_MS, type Posted } from "@cove/backend/ops";
 import { DomainStore } from "../src/main/domains";
 import { HubHttpError } from "../src/main/http";
 import { Hub } from "../src/main/hub";
@@ -177,35 +177,6 @@ describe("one /notify per domain while its hub has push on", () => {
     expect(t.net.notifyLinks.filter((l) => l.started)).toEqual([live]);
     expect(t.os.ids()).toEqual([]);
     expect(t.clock.pending()).toEqual([]);
-  });
-
-  test("a relay stream follows the window home and can return on its own while the window is closed", async () => {
-    const t = await setup();
-    const lan = "lan:1";
-    const relay = "relay:1";
-    let home = false;
-    const probes: string[] = [];
-    t.net.infoAnswer = (a) => (a === lan && !home ? new Error("offline") : info());
-    Object.assign(t.net, {
-      health: async ({ addr }: { addr: string }) => {
-        probes.push(addr);
-      },
-    });
-    t.hub.setAddrs(HUB, [lan, relay], true);
-    t.hub.setPush(HUB, true);
-    const remote = await t.nth(1);
-    expect(t.notifyCalls()).toEqual([`notify ${relay} ${SECRET}`]);
-    home = true;
-    expect(t.clock.next()).toBe(LAN_RECHECK_MS);
-    await t.nth(2);
-    expect(remote.closed).toBe(true);
-    expect(probes).toEqual([lan]);
-    expect(t.notifyCalls().at(-1)).toBe(`notify ${lan} ${SECRET}`);
-    home = false;
-    t.hub.open(HUB);
-    await t.nth(3);
-    expect(t.notifyCalls().at(-1)).toBe(`notify ${relay} ${SECRET}`);
-    t.hub.stop();
   });
 
   test("it goes where the window's connection is, and looks for an address itself only without one", async () => {

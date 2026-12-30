@@ -406,8 +406,6 @@ extension CoveErrorName {
 }
 
 extension SharedConstants {
-    public static let lanConnectMs = 2000
-    public static let lanRecheckMs = 30000
     public static let sessionTailTurns = 20
     public static let sessionTailMax = 1000
     /// Used until `_cove/hello` gives the hub's.
