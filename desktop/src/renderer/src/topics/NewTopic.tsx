@@ -45,9 +45,10 @@ export function NewTopic({ last }: { last: string | null }) {
   const t = useT();
   const shown = useTopicsSnapshot();
   const repos = useNewTopic((s) => s.repos);
-  const name = useNewTopic((s) => s.name);
-  const limited = domainOf(shown, repos[0]?.device);
-  const snap = limited ? onlyDomain(shown, limited) : shown;
+  const all = useStore((s) => s.snap);
+  const given = useNewTopic((s) => s.name.trim() || s.first);
+  const limited = domainOf(all, repos[0]?.device);
+  const snap = limited ? onlyDomain(all, limited) : shown;
   const [at, setAt] = useState(() => startsIn(snap, last));
   const [making, setMaking] = useState<string | null>(null);
   // The filter may take the page's domain away.
@@ -55,7 +56,7 @@ export function NewTopic({ last }: { last: string | null }) {
   useEffect(() => useNewTopic.setState({ first: nameFrom(drafts.get(draftOf(domain)) ?? "") }), [domain]);
   const starting: StartingTopic = {
     draft: draftOf(domain),
-    name,
+    name: making ?? given,
     ...(topicReposOn(snap, domain) && { repos: limited ? repos : [] }),
     last,
     snap,
@@ -80,7 +81,7 @@ export function NewTopic({ last }: { last: string | null }) {
   return (
     <main data-pane="" className="flex h-full min-w-0 flex-1 flex-col bg-win">
       <TitleBar>
-        <Name making={making} />
+        <span className="min-w-0 flex-1 truncate px-1 text-base font-semibold text-text">{starting.name || t("topics.new")}</span>
       </TitleBar>
       <NewSessionPage key={domain} from={at.domain === domain ? at.from : null} domain={domain} starting={starting} />
     </main>
@@ -92,11 +93,4 @@ function startsIn(snap: Snapshot, last: string | null): { domain: string | undef
   const { domain: working, cursor } = useStore.getState();
   const looked = last ?? lastLooked(cursor);
   return { domain: leftIn(snap) ?? domainOf(snap, snap.sessions.find((s) => s.id === looked)?.machine) ?? working ?? undefined, from: null };
-}
-
-/** What the topic is going to be called: the name given in the dialog, else the first words of the message as they are written. */
-function Name({ making }: { making: string | null }) {
-  const t = useT();
-  const given = useNewTopic((s) => s.name.trim() || s.first);
-  return <span className="min-w-0 flex-1 truncate px-1 text-base font-semibold text-text">{making ?? (given || t("topics.new"))}</span>;
 }

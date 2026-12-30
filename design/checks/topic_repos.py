@@ -322,7 +322,34 @@ async def long_names(browser, base):
         await pg.context.close()
 
 
+async def kept_domain(browser, base):
+    pg = await opened(browser, base, 1152, 750)
+    try:
+        await pg.get_by_role("button", name="新话题").click()
+        await add(pg)
+        await pg.get_by_role("menuitem", name="harbor").first.click()
+        await pg.keyboard.press("Escape")
+        await still(pg)
+        await pg.get_by_role("button", name="下一步").click()
+        await still(pg)
+        box = pg.locator("main textarea")
+        await box.fill("联调接口")
+        await pg.evaluate(f"{ST}.setScope('lab')")
+        await still(pg)
+        assert await box.input_value() == "联调接口"
+        assert "联调接口" in await pg.locator("[data-hero]").inner_text()
+        await box.press("Enter")
+        await still(pg)
+        [start] = await requests(pg, "topic/start")
+        assert start["machine"] == "mini" and start["repos"] == [{"device": "mini", "workspace": "harbor"}], start
+        assert await pg.evaluate(f"{ST}.snap.topics.at(-1).domain") == "studio"
+        assert not pg.errors, pg.errors
+    finally:
+        await pg.context.close()
+
+
 CASES = {
+    "D286": ("changing the list filter preserves a new topic's domain, repositories and draft", kept_domain),
     "D275": ("import from the topic form, cancel, then select two projects and start on a device without a directory", starting),
     "D276": ("save a topic list and use the separate home file target of a topic made from an existing session", editing),
     "D277": ("rename the home, change devices for a replacement, and block sending while its source is offline", replacing),
