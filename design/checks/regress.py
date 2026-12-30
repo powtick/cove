@@ -803,7 +803,8 @@ async def desktop(browser, base: str) -> None:
         and escaped == [1, "项目"]
         and keyed == (["Mac mini", "harbor · fix/retry-backoff"], "提示词")
         and clicked == (["Mac mini", "harbor"], "提示词")
-        and [(x["text"], x["dot"], x["off"]) for x in devices[0]] == [("Mac mini", "offline", True), ("MacBook Pro", "ok", False)],
+        # A device name is cut in the middle when it is long: the title has all of it.
+        and [(x["end"], x["dot"], x["off"]) for x in devices[0]] == [("Mac mini", "offline", True), ("MacBook Pro", "ok", False)],
         walked or (first, second, escaped, keyed, clicked, devices),
     )
 
