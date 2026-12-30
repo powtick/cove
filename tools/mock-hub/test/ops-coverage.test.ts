@@ -224,8 +224,9 @@ describe("mock-hub complete OPS coverage", () => {
     expect(updates.items).toContainEqual(expect.objectContaining({ type: SESSION_EVENT_TYPES.changed, session: target.session }));
     expect(updates.items).toContainEqual(expect.objectContaining({ type: SESSION_EVENT_TYPES.timeline, envelope: expect.objectContaining(target) }));
     expect(OPS["session/get"].result.parse(callOk("session/get", target, MOCK_DEFAULTS.defaultToken, cli)).session.id).toBe(target.session);
+    expect(callOk("session/report_wait", target, MOCK_DEFAULTS.defaultToken, cli)).toEqual({});
     const keys = { ...target, keys: ["enter"], request_id: "mock-keys" };
-    for (const op of ["session/events", "session/get", "session/keys"] as const) {
+    for (const op of ["session/events", "session/get", "session/keys", "session/report_wait"] as const) {
       callErr(op, [], "forbidden");
       expect(hub.callOp(op, [], MOCK_DEFAULTS.defaultToken, cli)).toMatchObject({ ok: false, error: { name: "invalid_params" } });
     }
@@ -440,7 +441,7 @@ describe("mock-hub complete OPS coverage", () => {
     const dup = callOk<{ task: { id: string } }>("task/duplicate", { request_id: "0190a8ff-0000-7000-8000-000000000115", task: newTask.task.id });
     callOk("task/delete", { task: dup.task.id });
 
-    // Topics (list, start, get, create, replace, rename, dissolve)
+    // Topics (list, start, get, create, replace, repos, rename, dissolve)
     const launch = { device: MOCK_DEFAULTS.deviceMiniId, agent: "claude-code", place: { workspace: wsList.items[0]!.id } };
     const begun = callOk<{ session: { id: string }; topic: { id: string } }>("topic/start", { ...launch, request_id: "0190a8ff-0000-7000-8000-0000000001a7", topic_name: "Payments" });
     expect(callOk<{ items: unknown[] }>("topic/list", {}).items).toHaveLength(1);
@@ -448,7 +449,9 @@ describe("mock-hub complete OPS coverage", () => {
     const replacing = { ...launch, request_id: "0190a8ff-0000-7000-8000-0000000001a8", topic: begun.topic.id, replaces: begun.session.id };
     const taken = callOk<{ session: { id: string }; topic: { version: number } }>("topic/replace", replacing);
     callErr("topic/replace", { ...replacing, request_id: "0190a8ff-0000-7000-8000-0000000001a9" }, "conflict");
-    callOk("topic/rename", { topic: begun.topic.id, name: "Billing", version: taken.topic.version });
+    const saved = callOk<{ topic: { version: number } }>("topic/repos", { topic: begun.topic.id, version: taken.topic.version, repos: [{ device: launch.device, workspace: launch.place.workspace }] });
+    expect(saved.topic.version).toBe(taken.topic.version + 1);
+    callOk("topic/rename", { topic: begun.topic.id, name: "Billing", version: saved.topic.version });
     const { sessions } = callOk<{ sessions: { id: string; main: boolean; status: string }[] }>("topic/get", { topic: begun.topic.id });
     expect(sessions.map(({ id, main, status }) => [id, main, status])).toEqual([
       [taken.session.id, true, "idle"],

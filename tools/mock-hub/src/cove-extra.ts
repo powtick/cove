@@ -129,6 +129,9 @@ export function dispatchExtendedOp(
         },
       };
     }
+    case "session/report_wait":
+      requireSession(state, String(params.session));
+      return { handled: true, result: {} };
     case "session/keys": {
       const rec = requireSession(state, String(params.session));
       if (rec.archived_at) throw new MockError("archived", "session is archived");
