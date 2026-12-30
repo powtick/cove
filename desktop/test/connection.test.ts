@@ -1,12 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { COVE_API_VERSION } from "@cove/backend/ops";
+import { COVE_API_VERSION, LAN_CONNECT_MS } from "@cove/backend/ops";
 import { Connection, compatibility, olderThan, PING_MS, PROBE_MS, retryDelay } from "../src/main/connection";
 import { HubHttpError } from "../src/main/http";
 import { PinError } from "../src/main/pin";
 import { HubRoute } from "../src/main/routes";
 import { FakeClock, FakeNet, FP, HUB, info, recorder, SECRET } from "./hub-fakes";
 
-function setup(options: { addrs?: string[]; preferred?: string; credential?: string | undefined; appVersion?: string } = {}) {
+function setup(options: { lanFirst?: boolean; addrs?: string[]; preferred?: string; credential?: string | undefined; appVersion?: string } = {}) {
   const clock = new FakeClock();
   const net = new FakeNet();
   const rec = recorder();
@@ -14,6 +14,7 @@ function setup(options: { addrs?: string[]; preferred?: string; credential?: str
   const discovered: unknown[] = [];
   const target = {
     hub_id: HUB,
+    lan_first: options.lanFirst,
     preferred: options.preferred,
     addrs: options.addrs ?? ["a:1", "b:1"],
     fingerprint: FP,
@@ -360,4 +361,27 @@ describe("a live connection", () => {
     connection.close();
     expect(route.target).toBeUndefined();
   });
+});
+
+test("explicit LAN beats a saved relay and a stall releases that relay after two seconds", async () => {
+  const local = setup({ lanFirst: true, preferred: "b:1" });
+  local.connection.open();
+  await local.until("connected");
+  expect(local.net.calls).toEqual(["info a:1", `open a:1 ${SECRET}`]);
+  expect(local.clock.pending()).toEqual([PING_MS]);
+
+  const { net, clock, connection, until } = setup({ lanFirst: true });
+  const stall = Promise.withResolvers<ReturnType<typeof info>>();
+  net.infoAnswer = (a) => (a === "a:1" ? stall.promise : info());
+  connection.open();
+  expect(net.calls).toEqual(["info a:1"]);
+  expect(clock.next()).toEqual(LAN_CONNECT_MS);
+  await until("connected");
+  stall.resolve(info());
+  expect(net.calls).toEqual(["info a:1", "info b:1", `open b:1 ${SECRET}`]);
+  const fast = setup({ lanFirst: true });
+  fast.net.infoAnswer = (a) => (a === "a:1" ? new Error("refused") : info());
+  fast.connection.open();
+  await fast.until("connected");
+  expect(fast.route.target?.addr).toBe("b:1");
 });

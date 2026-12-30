@@ -105,6 +105,7 @@ export class DomainLink {
   #engine: ClientEngine | undefined;
   #link = 0;
   #ready = false;
+  readonly #terminals = new Set<string>();
   readonly #pending = new Map<number, Pending>();
   #stopTick: (() => void) | undefined;
 
@@ -124,6 +125,12 @@ export class DomainLink {
   /** A state of this domain's connection from the main process. */
   onState(state: LinkState): void {
     if (state.kind === "connected") {
+      if (state.lanCandidate !== undefined) {
+        const busy = !this.#ready || this.#link !== state.link || this.#pending.size || this.launches.store.getState().requests.size;
+        for (const id of this.#terminals) if (this.#engine?.terminalChannel(id) === undefined) this.#terminals.delete(id);
+        if (busy || this.#terminals.size) return this.#o.transport.drop(state.lanCandidate);
+        return this.#start(state.lanCandidate);
+      }
       if (state.link !== this.#link || !this.#engine) this.#start(state.link);
     } else this.#stop();
   }
@@ -147,6 +154,8 @@ export class DomainLink {
   command(command: Command): Promise<JsonValue> {
     const engine = this.engine;
     if (!engine) return Promise.reject(new CoveError("not_connected"));
+    if (command.method === "terminal/attach" || command.method === "terminal/take_control" || (command.method === "session/subscribe" && command.params.terminal))
+      this.#terminals.add(command.params.session);
     return this.#await(engine.command(command));
   }
 
@@ -219,6 +228,7 @@ export class DomainLink {
     this.#ready = false;
     const pending = [...this.#pending.values()];
     this.#pending.clear();
+    this.#terminals.clear();
     this.launches.disconnected();
     for (const p of pending) p.reject(new CoveError("connection_lost"));
     if (wasReady) this.#o.emit({ kind: "down" });

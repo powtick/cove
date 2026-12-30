@@ -1,8 +1,8 @@
 // One domain's connection to its hub (docs/architecture/boundary.md): GET /auth/info, then GET /abp upgraded
-// to a WebSocket, racing the addresses; ABP bytes go both ways untouched. Lost connections come back with
+// to a WebSocket, following the hub's route policy; ABP bytes go both ways untouched. Lost connections come back with
 // backoff, dead ones are found by ping. Time and the network come in from outside, so tests drive both.
 
-import { COVE_API_VERSION } from "@cove/backend/ops";
+import { COVE_API_VERSION, LAN_RECHECK_MS } from "@cove/backend/ops";
 import { compareVersions } from "@cove/backend/release";
 import type { LinkError, LinkState } from "../shared/bridge";
 import { runDetached } from "../shared/detached";
@@ -21,6 +21,7 @@ export interface Link {
 
 /** The network as a connection uses it; http.ts in the app, a stand-in in tests. */
 export interface Dial extends Probe {
+  health?(target: HubTarget): Promise<void>;
   open(target: HubTarget, credential: string, handlers: WsHandlers): Promise<Link>;
 }
 
@@ -36,6 +37,7 @@ export interface ConnectionOptions extends RouteOptions {
   /** In [0, 1), for the jitter. */
   readonly random: () => number;
   readonly appVersion: string;
+  readonly moved?: () => void;
   readonly discovered?: (target: HubTarget, info: AuthInfo) => void;
   readonly state: (state: LinkState) => void;
   readonly frame: (link: number, bytes: Uint8Array) => void;
@@ -100,7 +102,11 @@ export class Connection {
   #dial: AbortController | undefined;
   /** Failed tries in a row. */
   #attempt = 0;
+  #sequence = 0;
   #linkId = 0;
+  #lanTimer: (() => void) | undefined;
+  #checking: AbortController | undefined;
+  #candidate: { id: number; link: Link; target: HubTarget; info: AuthInfo } | undefined;
   #link: Link | undefined;
   #connectedAt = 0;
   #lastSeen = 0;
@@ -137,8 +143,10 @@ export class Connection {
   retryNow(): void {
     if (!this.#wanted) return;
     const kind = this.#state.kind;
-    if (kind === "connected") this.#probe();
-    else if (kind !== "connecting") {
+    if (kind === "connected") {
+      this.#probe();
+      this.#checkLan();
+    } else if (kind !== "connecting") {
       this.#stopTimer();
       this.#start();
     }
@@ -170,6 +178,7 @@ export class Connection {
    * and connect again as after any drop, after the backoff unless it had been up long enough.
    */
   drop(link: number): void {
+    if (link === this.#candidate?.id) return this.routesChanged();
     const open = this.#link;
     if (link !== this.#linkId || !open) return;
     this.#dropped(link);
@@ -178,12 +187,25 @@ export class Connection {
 
   /** Sends on the connection `link`; false when that one is gone. */
   send(link: number, bytes: Uint8Array): boolean {
+    // Only the renderer knows when its last request has settled. Its initialize on the offered link accepts it.
+    if (link === this.#candidate?.id) {
+      const next = this.#candidate;
+      this.#candidate = undefined;
+      const old = this.#link;
+      this.#stopTimer();
+      this.#adopt(next.id, next);
+      old?.close(1000);
+      this.#o.moved?.();
+    }
     if (link !== this.#linkId || !this.#link) return false;
     return this.#link.send(bytes);
   }
 
   #set(state: LinkState): void {
-    if (state.kind !== "connected") this.#o.route.release(this);
+    if (state.kind !== "connected") {
+      this.#o.route.release(this);
+      this.#stopLan();
+    }
     this.#state = state;
     this.#o.state(state);
   }
@@ -205,7 +227,7 @@ export class Connection {
     if (!target) return this.close();
     const { credential } = target;
     if (!credential) return this.#set({ kind: "signed_out", reason: "no_credential" });
-    const linkId = this.#linkId + 1;
+    const linkId = ++this.#sequence;
     const result = await firstRoute(
       target,
       this.#o.dial,
@@ -214,6 +236,7 @@ export class Connection {
         return this.#o.dial.open(candidate, credential, this.#handlers(linkId, candidate.signal));
       },
       cancel,
+      this.#o.clock,
     );
     if (cancel.aborted) {
       if (result.ok) result.link.close(1000);
@@ -221,6 +244,10 @@ export class Connection {
     }
     this.#dial = undefined;
     if (!result.ok) return this.#failed(result.errors);
+    this.#adopt(linkId, result);
+  }
+
+  #adopt(linkId: number, result: { target: HubTarget; info: AuthInfo; link: Link }): void {
     this.#o.discovered?.(result.target, result.info);
     this.#o.remember(result.target);
     this.#o.route.hold(this, result.target);
@@ -249,7 +276,77 @@ export class Connection {
     this.#lastSeen = this.#connectedAt;
     this.#set({ kind: "connected", link: linkId, addr });
     link.start();
-    if (this.#link === link) this.#armPing();
+    if (this.#link === link) {
+      this.#armPing();
+      this.routesChanged();
+    }
+  }
+
+  routesChanged(): void {
+    this.#stopLan();
+    const target = this.#o.target();
+    if (this.#state.kind !== "connected" || !target?.lan_first || this.#state.addr === target.addrs[0] || !this.#o.dial.health) return;
+    this.#lanTimer = this.#o.clock.after(LAN_RECHECK_MS, () => {
+      this.#lanTimer = undefined;
+      this.#checkLan();
+    });
+  }
+
+  #stopLan(): void {
+    this.#lanTimer?.();
+    this.#lanTimer = undefined;
+    this.#checking?.abort();
+    this.#checking = undefined;
+    this.#discard();
+  }
+
+  #discard(): void {
+    const pending = this.#candidate;
+    this.#candidate = undefined;
+    pending?.link.close(1000);
+  }
+
+  #checkLan(): void {
+    const target = this.#o.target();
+    const addr = target?.lan_first && target.addrs[0];
+    const state = this.#state;
+    if (!addr || !target.credential || !this.#o.dial.health || state.kind !== "connected" || addr === state.addr || this.#checking || this.#candidate) return;
+    this.#lanTimer?.();
+    this.#lanTimer = undefined;
+    const check = new AbortController();
+    this.#checking = check;
+    const { signal } = check;
+    const { credential, fingerprint } = target;
+    runDetached(
+      "lan_probe",
+      this.#o.dial
+        .health({ addr, fingerprint, signal })
+        .then(async () => {
+          if (signal.aborted) return;
+          const id = ++this.#sequence;
+          const result = await firstRoute(
+            { ...target, addrs: [addr] },
+            this.#o.dial,
+            (candidate, info) => {
+              checkVersion(info, this.#o.appVersion, candidate);
+              return this.#o.dial.open(candidate, credential, this.#handlers(id, candidate.signal));
+            },
+            signal,
+          );
+          if (!result.ok) return;
+          if (signal.aborted || this.#state !== state) return result.link.close(1000);
+          this.#candidate = { id, ...result };
+          this.#o.state({ ...state, lanCandidate: id });
+        })
+        .catch(() => {
+          // A failed probe leaves the live relay alone.
+        })
+        .finally(() => {
+          if (this.#checking !== check) return;
+          this.#checking = undefined;
+          if (!this.#candidate) this.routesChanged();
+        }),
+    );
   }
 
   #handlers(linkId: number, signal: AbortSignal): WsHandlers {
@@ -267,6 +364,7 @@ export class Connection {
   }
 
   #dropped(linkId: number): void {
+    if (this.#candidate?.id === linkId) return this.routesChanged();
     if (linkId !== this.#linkId || !this.#link) return;
     this.#link = undefined;
     this.#stopTimer();

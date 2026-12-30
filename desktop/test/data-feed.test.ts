@@ -362,6 +362,22 @@ describe("the terminal of the session on screen", () => {
     return { ...h, screen, off, count };
   }
 
+  test("a LAN offer waits for a pending message and keeps the terminal receiving input", async () => {
+    const h = await setup();
+    await h.open(S.idle);
+    const offer = () => h.link().onState({ kind: "connected", link: h.wire.link, addr: "relay:1", lanCandidate: 2 });
+    const sent = h.prompt(S.idle, "send once", 99);
+    offer();
+    await sent;
+    expect(h.wire.methods.filter((m) => m === "session/prompt")).toHaveLength(1);
+    const shellView = await shell(true);
+    shellView.link().onState({ kind: "connected", link: shellView.wire.link, addr: "relay:1", lanCandidate: 2 });
+    shellView.feed.type(utf8Encode("echo kept\r"));
+    await shellView.wire.settle();
+    expect(shellView.screen.join("")).toContain("echo kept");
+    expect(shellView.count("initialize")).toBe(1);
+  });
+
   test("a new picture on a new channel is drawn even when it comes in the same read as the answer naming the channel", async () => {
     const h = await shell(true);
     const first = h.feed.store.getState().terminal?.channel;
