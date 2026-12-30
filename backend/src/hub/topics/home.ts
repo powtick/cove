@@ -1,6 +1,6 @@
 // Prepare the directory before launching. Only the launch transaction changes the active copy.
 import type * as z from "zod";
-import { Empty, type SessionTopic } from "../../ops/index.js";
+import { Empty, type SessionTopic, topicHomeReason } from "../../ops/index.js";
 import type { SqlRunner } from "../../platform/db.js";
 import { HomeChunk, HomeReply, type HomeRequest } from "../../shared/topic-home.js";
 import { lockTopic } from "../db/repos/topics.js";
@@ -31,7 +31,7 @@ function control(deps: SessionDeps, topic: string) {
     if (!support) throw new Refused(support === false ? "capability_missing" : "host_unreachable", { device });
     const answer = await deps.nodes.call(device, "topic/home", jsonObject({ topic, transfer, step }));
     if (answer.kind === "lost" || answer.kind === "unreachable") throw new Refused("host_unreachable", { device });
-    if (answer.kind === "error") throw new Refused("topic_home_failed", { device, reason: answer.data.reason ?? answer.name });
+    if (answer.kind === "error") throw new Refused("topic_home_failed", { device, reason: topicHomeReason(answer.data.reason) });
     const result = schema.safeParse(answer.result);
     if (!result.success) throw new Refused("topic_home_failed", { device, reason: "invalid_reply" });
     return result.data;

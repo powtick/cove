@@ -183,3 +183,8 @@ for (const capable of [true, false])
     expect(actions).toEqual(["session/create", "send", "receive", "send", "install", "verify"]);
     expect(await backfillHomes(deps, target, "topic")).toEqual([]);
   });
+
+test("unknown node errors never leak ad hoc reasons to the client", async () => {
+  deps.nodes.call = async () => ({ kind: "error", name: "internal", data: { reason: "unexpected_internal_detail" } });
+  expect(await topicReplace(deps, caller, params)).toMatchObject({ error: "topic_home_failed", data: { reason: "io_error", device: source } });
+});
