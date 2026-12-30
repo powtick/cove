@@ -1,11 +1,10 @@
 // What the gateway writes into `ext._cove` (api.md §1.5). The `_cove` a caller sends is always dropped:
 // calls cannot set product metadata. Other namespaces are carried through as they came.
 
-import type { Ext, JsonValue } from "@agent-bridge/protocol";
+import { type Ext, JsonObjectSchema, type JsonValue } from "@agent-bridge/protocol";
 import type { CoveActor, Stamp } from "../ops/index.js";
 import type { Checkout } from "../ops/types/checkout.js";
 import { COVE_EXT } from "../ops/types/session.js";
-import { jsonObject } from "./handlers/context.js";
 import type { CreateStamp } from "./sessions/started.js";
 import type { TopicIntent } from "./topics/started.js";
 
@@ -79,6 +78,11 @@ function actorFields(actor: CoveActor): Record<string, JsonValue> {
   return { kind: actor.kind };
 }
 
+// Optional fields in launch metadata must be absent on the wire.
+function metadata(value: object) {
+  return JsonObjectSchema.parse(JSON.parse(JSON.stringify(value)));
+}
+
 function sessionFields(session: SessionStamp): Record<string, JsonValue> {
   const fields: Record<string, JsonValue> = { created_by: actorFields(session.created_by) };
   if (session.request_id !== undefined) fields.request_id = session.request_id;
@@ -95,8 +99,8 @@ function sessionFields(session: SessionStamp): Record<string, JsonValue> {
     fields.checkout = { workspace, path, ...(project_path !== undefined && { project_path }), ...(branch !== undefined && { branch }) };
   }
   if (session.purpose !== undefined) fields.purpose = session.purpose;
-  if (session.delegation) fields.delegation = jsonObject(session.delegation);
-  if (session.topic !== undefined) fields.topic = jsonObject(session.topic);
+  if (session.delegation) fields.delegation = metadata(session.delegation);
+  if (session.topic !== undefined) fields.topic = metadata(session.topic);
   return fields;
 }
 

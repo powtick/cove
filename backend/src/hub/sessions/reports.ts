@@ -136,12 +136,12 @@ function busy(summary: Awaited<ReturnType<typeof sessionSummary>>) {
 async function processReport(deps: SessionDeps, session: string, input: string, id: string): Promise<JobOutcome> {
   const { db } = deps;
   const key = [session, input];
-  const row = first((await db.query("select * from delegations where session_id=$1 and input_id=$2", key)).rows);
+  const row = first((await db.query("select route,turn_id,finished,received from delegations where session_id=$1 and input_id=$2", key)).rows);
   if (!row) return done;
   const [recipient, ...tail] = RouteSchema.parse(json(row, "route"));
   const turn = textOrNull(row, "turn_id");
   if (row.finished && (!turn || !recipient)) return done;
-  const sent = turn && first((await db.query("select * from turn_reports where session_id=$1 and turn_id=$2", [session, turn])).rows);
+  const sent = turn && first((await db.query("select input_id,target,body,sent from turn_reports where session_id=$1 and turn_id=$2", [session, turn])).rows);
   if (sent) {
     if (sent.sent || !sent.target || sent.input_id !== id) return done;
     return deliver(deps, { session, input, turn, id, target: text(sent, "target"), body: text(sent, "body") });
