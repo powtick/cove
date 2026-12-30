@@ -10,6 +10,8 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ## [Unreleased]
 
+## [0.1.25] - 2026-12-30
+
 ### Changed
 
 - A computer that runs agents tries all of the hub's addresses at once and keeps the first that answers, as the apps do. Everything between it and the hub then uses that one address until the connection is lost; in the apps too, files and notifications no longer look for an address each time. At home that is the local network, away from home whatever gets through.
@@ -485,7 +487,8 @@ This first public release has no Mac app. [Build it from source](README.md#build
   password are encrypted with a recovery key; the database dump and attachments are not. Restoring is not
   available yet.
 
-[Unreleased]: https://github.com/powtick/cove/compare/v0.1.24...HEAD
+[Unreleased]: https://github.com/powtick/cove/compare/v0.1.25...HEAD
+[0.1.25]: https://github.com/powtick/cove/compare/v0.1.24...v0.1.25
 [0.1.24]: https://github.com/powtick/cove/compare/v0.1.23...v0.1.24
 [0.1.23]: https://github.com/powtick/cove/compare/v0.1.22...v0.1.23
 [0.1.22]: https://github.com/powtick/cove/compare/v0.1.21...v0.1.22
