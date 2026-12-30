@@ -73,6 +73,16 @@ export class HubClient {
     const bearerToken = this.#o.identity.current?.credential;
     if (bearerToken === undefined) throw new HubUnreachable();
     const failures: Record<string, string> = {};
+    const { fallback } = this.#o.identity.current?.hub ?? {};
+    try {
+      return await this.#race(addrs, bearerToken, fingerprint, failures);
+    } catch {
+      if (fallback && !addrs.includes(fallback)) return this.#race([fallback], bearerToken, fingerprint, failures);
+      throw new HubDialError(failures);
+    }
+  }
+
+  async #race(addrs: readonly string[], bearerToken: string, fingerprint: string, failures: Record<string, string>): Promise<WsConnection> {
     const attempts = addrs.map((addr) => ({ addr, abort: new AbortController() }));
     let winner: AbortController | undefined;
     try {

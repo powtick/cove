@@ -185,9 +185,7 @@ export class ControlLinkMachine {
       case "resources_rate":
         return [{ type: "resources_rate", interval_s: message.interval_s }];
       case "addrs_changed":
-        this.#updateAddresses(message.addrs, this.#welcome);
-        this.#fingerprint = message.fingerprint;
-        return [{ type: "persist_hub", addrs: this.#addrs, fingerprint: message.fingerprint }];
+        return this.#updateAddresses(message.addrs, message.fingerprint);
       case "credential_rotated":
         return [{ type: "persist_credential", credential: message.credential }];
       case "closing":
@@ -221,11 +219,14 @@ export class ControlLinkMachine {
     }
   }
 
-  #updateAddresses(addrs: string[], welcome: WelcomeInfo | undefined): void {
-    if (!addrs.length) return;
-    // The Docker host can always reach the published loopback port, even during a Wi-Fi handoff.
-    const local = welcome?.report_host_addresses && this.#addrs.find(isLoopbackEndpoint);
-    this.#addrs = local ? [local] : [...addrs];
+  #updateAddresses(addrs: string[], fingerprint: string): ControlOutput[] {
+    // The host keeps its published port. A starting container may know only its own loopback.
+    const local = this.#welcome?.report_host_addresses && this.#addrs.find(isLoopbackEndpoint);
+    const usable = addrs.filter((addr) => addr.trim().length > 0);
+    if (usable.length && (local || !usable.every(isLoopbackEndpoint))) this.#addrs = local ? [local] : [...new Set(usable)];
+    else if (fingerprint === this.#fingerprint) return [];
+    this.#fingerprint = fingerprint;
+    return [{ type: "persist_hub", addrs: this.#addrs, fingerprint }];
   }
 
   #onWelcome(message: Extract<HubFrame, { type: "welcome" }>): ControlOutput[] {
@@ -233,13 +234,9 @@ export class ControlLinkMachine {
     this.#state = "connected";
     this.#attempt = 0;
     this.#closingReason = undefined;
-    this.#updateAddresses(message.addrs, message);
     const { type: _type, ...welcome } = message;
     this.#welcome = welcome;
-    return [
-      { type: "connected", welcome },
-      { type: "resources_rate", interval_s: message.resources_interval_s },
-    ];
+    return [...this.#updateAddresses(message.addrs, this.#fingerprint), { type: "connected", welcome }, { type: "resources_rate", interval_s: message.resources_interval_s }];
   }
 
   #beginDial(): ControlOutput[] {

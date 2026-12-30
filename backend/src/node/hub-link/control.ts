@@ -86,6 +86,7 @@ export class ControlLink {
   #reconnectTimer: TimerHandle | undefined;
   #heartbeat: TimerHandle | undefined;
   #nextReqId = 1;
+  #addressWriteFailed = false;
   readonly #pending = new Map<string, PendingRequest>();
   #inFlightOps: Promise<void> = Promise.resolve();
 
@@ -343,8 +344,7 @@ export class ControlLink {
         return;
       }
       case "persist_hub":
-        runDetached("persist_hub", this.#identity.updateHub(output.addrs, output.fingerprint));
-        return;
+        return this.#persistHub(output);
       case "persist_credential":
         runDetached("persist_credential", this.#identity.rotateCredential(output.credential));
         return;
@@ -372,6 +372,20 @@ export class ControlLink {
         this.#resolvePending(output);
         return;
     }
+  }
+
+  #persistHub(output: Extract<ControlOutput, { type: "persist_hub" }>): void {
+    const saved = this.#identity.current?.hub;
+    const active = this.#hub.addr;
+    const { addrs, fingerprint } = output;
+    const fallback = !this.welcome?.report_host_addresses && active && saved?.fingerprint === fingerprint && !addrs.includes(active) ? active : undefined;
+    if (!this.#addressWriteFailed && saved?.fingerprint === fingerprint && saved.fallback === fallback && saved.addrs.length === addrs.length && addrs.every((addr, i) => addr === saved.addrs[i]))
+      return;
+    this.#addressWriteFailed = false;
+    runDetached("persist_hub", this.#identity.updateHub(addrs, fingerprint, fallback), (_, error) => {
+      this.#addressWriteFailed = true;
+      this.#log.warn("persist_hub_failed", { code: errorCodeForLog(error, "write_failed") });
+    });
   }
 
   #lost(reason?: string): void {

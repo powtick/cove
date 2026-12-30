@@ -12,6 +12,7 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ### Fixed
 
+- Computers remember the hub’s new addresses after it restarts, even when the old address still works.
 - A computer that catches up after a failed update now clears its error and counts toward the completed updates, even after the hub restarts.
 
 ## [0.1.25] - 2026-12-30
