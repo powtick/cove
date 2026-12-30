@@ -470,7 +470,7 @@ public final class DomainModel: Identifiable {
     private func syncRecord(from domain: Domain) {
         guard domain.hubID == record.id else { return }
         if !domain.name.isEmpty { record.name = domain.name }
-        record.replaceAddresses(domain.addrs)
+        record.replaceAddresses(domain.addrs, relayAddr: domain.relayAddr)
     }
 
     private func decodeItems<T: Decodable>(_ items: [CachedTopicItem]) -> [String: T] {

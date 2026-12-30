@@ -26,8 +26,10 @@ extension AppCoordinator {
             domainLogos[domainID] = DomainLogo(ref: ref, data: kept)
             return
         }
-        guard let fileTransferClient, let runtime = runtimes[domainID],
-            let context = try? await runtime.client.fileTransferContext(),
+        guard let fileTransferClient, let runtime = runtimes[domainID] else { return }
+        await runtime.client.beginTransfer()
+        defer { Task { await runtime.client.endTransfer() } }
+        guard let context = try? await runtime.client.fileTransferContext(),
             let file = try? await fileTransferClient.download(
                 ref: ref, address: context.address, bearerToken: context.bearerToken,
                 pinnedFingerprint: context.fingerprint),
@@ -44,6 +46,8 @@ extension AppCoordinator {
         var logo: DomainLogo?
         if let picture {
             let square = try PhotoProcessor.squareLogo(data: picture)
+            await runtime.client.beginTransfer()
+            defer { Task { await runtime.client.endTransfer() } }
             guard let fileTransferClient, let context = try await runtime.client.fileTransferContext() else {
                 throw CoveCallError.notConnected
             }

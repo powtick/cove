@@ -221,10 +221,10 @@ public final class AppCoordinator {
             }
         )
         runtimes[record.id] = runtime
-
         for (topicKey, cursor) in model.cursors where topicKey.topic.supportsReplay {
             await runtime.client.updateTopicCursor(cursor, for: topicKey)
         }
+        if !isAppActive { await runtime.client.setForeground(false) }
         if connect { await runtime.client.start() }
     }
 
@@ -492,6 +492,7 @@ public final class AppCoordinator {
             id: target.hubID,
             name: config.domainName,
             addresses: target.addrs,
+            relayAddr: target.relayAddr,
             fingerprint: fingerprint
         )
         try? await domainStore.upsert(record, credential: DomainCredential(token: config.bearerToken))

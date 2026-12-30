@@ -6,6 +6,7 @@ extension DomainClient {
     /// `ping` and immediately tears down and redials if it fails; resets backoff and dials at once
     /// if disconnected or waiting on a recoverable reconnect.
     public func resumeOnForeground() async {
+        setForeground(true)
         switch connectionState {
         case .connected:
             await probeActiveConnectionOnForeground()
@@ -124,6 +125,7 @@ extension DomainClient {
     }
 
     private func resetLivenessState() {
+        stopDirect()
         cancelWatchdogTask()
         lastInboundAtMs = nil
         foregroundProbeTask?.cancel()

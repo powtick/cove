@@ -150,15 +150,27 @@ struct SessionDirectoryTests {
         try await h.server.reply(CoveOps.fsWatch.name, with: FsWatchResult(watch: "w"))
         try await h.server.reply(CoveOps.fsUnwatch.name, with: Empty())
         var updates = 0
-        let task = Task {
-            await h.detail.watchFile("/path") { updates += 1 }
+        func visiblePage() -> Task<Void, Never> {
+            Task { await h.detail.watchFile("/path") { updates += 1 } }
         }
+        try await h.server.reply(CoveOps.fsWatch.name, with: FsWatchResult(watch: "next"))
+        let first = visiblePage()
         while h.domain.fileWatches["w"] == nil {
             try Task.checkCancellation()
             await Task.yield()
         }
-        h.domain.apply(.fsChanged(.init(watch: "other", paths: ["/path"])))
+        h.domain.apply(.stateChanged(.connecting(address: "lan", attempt: 1)))
+        await first.value
+        #expect(!h.detail.filesOnline && h.domain.fileWatches.isEmpty)
+        h.domain.apply(.stateChanged(.connected))
+        // A visible page starts a task again when filesOnline changes.
+        let task = visiblePage()
+        while h.domain.fileWatches["next"] == nil {
+            try Task.checkCancellation()
+            await Task.yield()
+        }
         h.domain.apply(.fsChanged(.init(watch: "w", paths: ["/path"])))
+        h.domain.apply(.fsChanged(.init(watch: "next", paths: ["/path"])))
         while updates == 0 {
             try Task.checkCancellation()
             await Task.yield()
@@ -167,6 +179,7 @@ struct SessionDirectoryTests {
         await task.value
         #expect(updates == 1 && h.domain.fileWatches.isEmpty)
         let calls = await h.server.calls
-        #expect(calls[CoveOps.fsUnwatch.name]?.first?["watch"]?.stringValue == "w")
+        #expect(calls[CoveOps.fsWatch.name]?.count == 2)
+        #expect(calls[CoveOps.fsUnwatch.name]?.first?["watch"]?.stringValue == "next")
     }
 }
