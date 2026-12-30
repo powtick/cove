@@ -14,6 +14,7 @@ import { getUpdateTargets, latestNodeProgress } from "../../../src/hub/db/repos/
 import { ResourceBoard } from "../../../src/hub/devices/resources.js";
 import { initialSettings } from "../../../src/hub/domain/settings.js";
 import type { Commit } from "../../../src/hub/handlers/context.js";
+import { deviceGet } from "../../../src/hub/handlers/devices.js";
 import { domainGet } from "../../../src/hub/handlers/domain.js";
 import { nodeRemove } from "../../../src/hub/handlers/nodes.js";
 import {
@@ -206,6 +207,9 @@ describe("all-device update rounds, hub rollback, retry, and standalone offline 
     expect(reconciled?.round.finished_at).toBe(NOW.toISOString());
     expect(pushed).toHaveLength(0);
 
+    await onNodeConnectedUpdates(deps, { device_id: "dev-hub", platform: "linux", arch: "arm64", version: "0.3.0" });
+    expect(await loadLatestUpdateRound(deps)).toEqual(reconciled?.round);
+
     // Hub device has BOTH a hub row and a node row in update_targets.
     const targets = await getUpdateTargets(db, started.result.round.id);
     expect(
@@ -321,12 +325,56 @@ describe("all-device update rounds, hub rollback, retry, and standalone offline 
     // Node already on 0.3.0 gets no auto-upgrade frame.
     expect(await onNodeConnectedUpdates(newHubDeps, { device_id: "dev-mac", version: "0.3.0", platform: "macos", arch: "arm64" })).toBeUndefined();
 
-    // Standalone update_status (no `round`) does NOT alter the finished round!
+    // A standalone report from a node outside the round leaves it alone.
     const standalone = await onNodeUpdateStatus(newHubDeps, "dev-offline", { type: "update_status", version: "0.3.0", state: "done" });
     expect(standalone).toEqual({ standalone: true, effects: { devices: ["dev-offline"] } });
     const domainAfter = unwrap(await domainGet(newHubDeps)).result.domain;
     expect(domainAfter.update.round?.id).toBe(retried.id);
     expect(domainAfter.update.round?.total).toBe(1);
+  });
+
+  test("a failed round catches up from a standalone completion and simultaneous reconnects without restarting", async () => {
+    await using fixture = await openSchemaDatabase();
+    const db = fixture.db;
+    await insertSettings(db, initialSettings({ name: "Lab", backup_path: "/data/backups", recovery: "random" }), NOW);
+    const version = "0.3.0";
+    const deps = makeDeps({ db, hub: { ...makeDeps().hub, version } });
+    for (const id of onlineDevices) {
+      await insertDevice(db, { id, name: id, hardware_id: id, platform: "linux", arch: "arm64", is_hub: id === "dev-hub" }, NOW);
+      await insertNode(db, { device_id: id, host_id: id, version: "0.2.0", protocol: 1, install: "direct" }, NOW);
+    }
+    const { id } = unwrap(await updateStart(deps, { request_id: "fail", version })).result.round;
+    const later = { ...deps, clock: { now: () => new Date("2026-12-07T19:00:00Z") } };
+    const effects: unknown[] = [];
+    const hello = (deviceId: string, v = version) =>
+      onNodeConnectedUpdates(later, { device_id: deviceId, version: v, platform: "linux", arch: "arm64" }, async (effect) => {
+        effects.push(effect);
+      });
+    for (const device of onlineDevices) {
+      await onNodeUpdateStatus(deps, device, { type: "update_status", round: id, version, state: "failed", error: "download_failed" });
+      if (device === "dev-hub") expect(await hello(device)).toBeUndefined();
+    }
+    const failed = { id, state: "failed", done: 0, failed: 3, finished_at: NOW.toISOString() };
+    expect(await loadLatestUpdateRound(deps)).toMatchObject(failed);
+    expect(await hello("dev-mac", "0.3.0-beta.1")).toMatchObject({ type: "update", version });
+    await onNodeUpdateStatus(later, "dev-mac", { type: "update_status", version, state: "updating" });
+    await onNodeUpdateStatus(later, "dev-mac", { type: "update_status", version: "0.2.0", state: "done" });
+    expect(await loadLatestUpdateRound(deps)).toMatchObject(failed);
+    expect(effects).toEqual([]);
+    const result = await onNodeUpdateStatus(later, "dev-mac", { type: "update_status", version, state: "done" });
+    expect(result.effects).toEqual({ domain: true, devices: ["dev-mac"] });
+    expect(await loadLatestUpdateRound(deps)).toMatchObject({ ...failed, done: 1, failed: 2 });
+    expect(await Promise.all([hello("dev-win", "0.10.0"), hello("dev-hub"), hello("dev-hub")])).toEqual([undefined, undefined, undefined]);
+    expect(effects).toHaveLength(2);
+    for (const device of ["dev-win", "dev-hub"]) expect(effects).toContainEqual({ domain: true, devices: [device] });
+    const restarted = makeDeps({ db, hub: deps.hub });
+    expect(await onHubStartedUpdates(restarted)).toBeUndefined();
+    expect(unwrap(await domainGet(restarted)).result.domain.update.round).toMatchObject({ ...failed, state: "done", done: 3, failed: 0 });
+    for (const device of onlineDevices) {
+      const node = unwrap(await deviceGet(restarted, { scope: "person" }, { device })).result.device.node;
+      expect(node?.update).toBe("done");
+      expect(node?.update_error).toBeUndefined();
+    }
   });
 
   test("post-restart hub boot leaves not-yet-reconnected targets pending until they reconnect with round id", async () => {
@@ -366,6 +414,8 @@ describe("all-device update rounds, hub rollback, retry, and standalone offline 
     expect(removed.effects?.domain).toBe(true);
     const final = unwrap(await domainGet(emptyLiveDeps)).result.domain.update.round;
     expect(final).toMatchObject({ id: started.id, state: "failed", done: 2, failed: 1 });
+    await onNodeConnectedUpdates(emptyLiveDeps, { device_id: "dev-win", version: "0.4.0", platform: "windows", arch: "x64" });
+    expect(await loadLatestUpdateRound(emptyLiveDeps)).toEqual(final);
     const stale = await onNodeUpdateStatus(emptyLiveDeps, "dev-win", { type: "update_status", round: started.id, version: "0.4.0", state: "updating" });
     expect(stale.effects).toEqual({});
   });

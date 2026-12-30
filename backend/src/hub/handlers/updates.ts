@@ -6,7 +6,17 @@ import type { SqlRunner } from "../../platform/db.js";
 import { releaseTarget } from "../../shared/release.js";
 import { hubDevice } from "../db/repos/devices.js";
 import { deleteJobByKey, insertJob } from "../db/repos/jobs.js";
-import { finishUpdateRound, getLatestUpdate, getRunningUpdate, getUpdateTargets, insertUpdateRound, listActiveNodesWithDevice, recordDispatch, updateTargetState } from "../db/repos/updates.js";
+import {
+  finishUpdateRound,
+  getLatestUpdate,
+  getRunningUpdate,
+  getUpdateTargets,
+  insertUpdateRound,
+  listActiveNodesWithDevice,
+  reconcileFailedNode,
+  recordDispatch,
+  updateTargetState,
+} from "../db/repos/updates.js";
 import { JOB_KINDS } from "../jobs/kinds.js";
 import { type Outcome, ok, Refused, refusal, refuse } from "../outcome.js";
 import { type ReleaseStore, verifyStoredRelease } from "../updates/releases.js";
@@ -274,12 +284,13 @@ export async function onHubStartedUpdates(deps: UpdateHandlerDeps): Promise<{ re
 
 /**
  * Consumes a node's `update_status` message on `/node`.
- * - Without `round` (standalone update on reconnect): does NOT touch any round.
+ * - A successful standalone update can settle a node failure in the last finished round.
  * - With `round`: updates the matching node target row, closes the round if all targets are terminal, and emits `domain` + `devices` effects.
  */
 export async function onNodeUpdateStatus(deps: UpdateHandlerDeps, deviceId: string, message: Extract<NodeToHub, { type: "update_status" }>): Promise<NodeUpdateReportResult> {
   if (message.round === undefined) {
-    return { standalone: true, effects: { devices: [deviceId] } };
+    const repaired = message.state === "done" && (await deps.db.transaction((tx) => reconcileFailedNode(tx, deviceId, message.version, deps.clock.now())));
+    return { standalone: true, effects: { ...(repaired && { domain: true }), devices: [deviceId] } };
   }
   const running = await getRunningUpdate(deps.db);
   if (running === undefined || running.id !== message.round || running.version !== message.version || running.version !== deps.hub.version) {
@@ -334,6 +345,8 @@ export async function onNodeConnectedUpdates(
       await publish?.({ domain: true, devices: [node.device_id] });
       return signed.frame;
     }
+  } else if (await deps.db.transaction((tx) => reconcileFailedNode(tx, node.device_id, node.version, deps.clock.now()))) {
+    await publish?.({ domain: true, devices: [node.device_id] });
   }
   if (!shouldAutoUpgradeNode(node.version, deps.hub.version)) return undefined;
   const signed = await buildSignedUpdateFrame(deps, deps.hub.version, node.platform, node.arch, undefined);
