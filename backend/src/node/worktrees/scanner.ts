@@ -1,10 +1,9 @@
 // Scans registered local workspaces and git worktrees, reporting `ReportedWorkspace[]` only when changed.
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { type ReportedWorkspace, ReportedWorkspaceSchema } from "../../ops/types/checkout.js";
 import { sha256Hex } from "../../platform/crypto.js";
 import type { CommandRunner } from "../../platform/process.js";
 import { GIT_INSPECT_TIMEOUT_MS } from "../../shared/constants.js";
-import { samePathFor } from "../../shared/path-forms.js";
 import type { Worktree } from "../../shared/schemas/workspace.js";
 import { resolveCanonicalPath } from "../fs/policy.js";
 import { countGitStatusChanges, parseGitRemote, parseGitWorktreePorcelain } from "./git-parse.js";
@@ -16,7 +15,6 @@ export interface WorktreeScannerOptions {
   readonly runner: CommandRunner;
   /** The device's worktree root: new worktrees go in `<root>/<the repository's directory>/<name>`. */
   readonly worktreesDir: string;
-  readonly topicsDir?: string;
   readonly physicalPath?: (path: string) => Promise<string>;
   readonly liveSessionsForPath: (absPath: string) => number;
   readonly platform?: NodeJS.Platform;
@@ -33,7 +31,6 @@ export class WorktreeScanner {
   readonly physicalPath: (path: string) => Promise<string>;
   readonly platform: NodeJS.Platform;
   readonly #deviceId: string;
-  readonly #topicsDir: string | undefined;
   readonly #repos: RepoRegistry;
   readonly #runner: CommandRunner;
   readonly #worktreesDir: string;
@@ -47,7 +44,6 @@ export class WorktreeScanner {
 
   constructor(options: WorktreeScannerOptions) {
     this.#deviceId = options.deviceId;
-    this.#topicsDir = options.topicsDir;
     this.#repos = options.repos;
     this.#runner = options.runner;
     this.#worktreesDir = resolve(options.worktreesDir);
@@ -118,13 +114,10 @@ export class WorktreeScanner {
     }
   }
 
-  async #topic(root: string) {
-    return this.#topicsDir && samePathFor(this.platform, dirname(root), await this.physicalPath(this.#topicsDir)) ? { home_topic: basename(root) } : {};
-  }
-
   async scanOne(entry: Pick<RepoEntry, "id" | "path">): Promise<ReportedWorkspace> {
     const rootPath = resolve(entry.path);
-    const home = await this.#topic(rootPath);
+    const topic = this.#repos.homeTopic(rootPath);
+    const home = topic ? { home_topic: topic } : {};
     const listRun = await this.#runner.exec("git", ["-C", rootPath, "worktree", "list", "--porcelain"], { timeoutMs: GIT_INSPECT_TIMEOUT_MS });
     if (listRun.exitCode !== 0) {
       return ReportedWorkspaceSchema.parse({
@@ -145,9 +138,7 @@ export class WorktreeScanner {
 
     const refs = await this.#runner.exec("git", ["-C", rootPath, "for-each-ref", "--format=%(refname:lstrip=2)", "refs/heads"], { timeoutMs: GIT_INSPECT_TIMEOUT_MS });
     const worktrees: Worktree[] = [];
-    for (let i = 0; i < parsed.length; i++) {
-      const wt = parsed[i];
-      if (!wt) continue;
+    for (const [i, wt] of parsed.entries()) {
       const absWt = resolve(wt.path);
       const statusRun = await this.#runner.exec("git", ["-C", absWt, "status", "--porcelain"], { timeoutMs: GIT_INSPECT_TIMEOUT_MS });
       const uncommitted = statusRun.exitCode === 0 ? countGitStatusChanges(statusRun.stdout) : undefined;

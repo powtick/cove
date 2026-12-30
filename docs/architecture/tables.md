@@ -302,7 +302,7 @@ Domains have no user profile any more, and no operation reads or writes this tab
 | `device_id` | `text` | FK → `devices(id)` on delete restrict |
 | `id` | `text` | workspace id (= ABP workspace id) |
 | `data` | `jsonb` | not null, the projects and checkouts reported by the node |
-| `position` | `integer` | not null, ≥ 0, equal to the project's index in this report's array. Index `(device_id, position)` for ordered pagination |
+| `position` | `integer` | not null, ≥ 0, report order within the device with topic homes grouped last. Only ordinary projects expose this index as their position. Index `(device_id, position)` for ordered pagination |
 | `path` | `text` | A stored column generated from `data.path`, not null; index `(device_id, path)` for matching the directory page |
 
 - `repo/remove` checks unarchived ordinary sessions by device and project. The hub checks in-flight launches before and after querying the database, matching by `sessions.workspace_id`. Sessions without this value, such as adopted ones, are matched by the summary written in the same transaction or by the `worktree_id` under the project. Removing the registration only updates the project cache; archived rows and summaries are kept, and resume resolves by the original path and writes back the new project and checkout id.

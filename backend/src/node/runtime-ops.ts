@@ -97,7 +97,6 @@ export function buildWorkspaceSubsystems(deps: {
   const fsPlatform = deps.options.fsPlatform ?? fsPlatformOf(platform);
   const worktrees = new WorktreeScanner({
     deviceId: deps.deviceId,
-    topicsDir: join(deps.options.homeDir, ".cove", "topics"),
     repos: deps.repos,
     runner: deps.runner,
     worktreesDir: deps.options.worktreesDir ?? join(deps.options.homeDir, ".cove", "worktrees"),
