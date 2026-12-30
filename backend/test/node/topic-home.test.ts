@@ -67,6 +67,7 @@ test("copy preserves the old tree, git, dirty files, executable bits, links and 
   await writeFile(join(dir("a"), "outputs", "large"), Buffer.alloc(FS_CHUNK_BYTES + 10, 18));
   await chmod(join(dir("a"), "outputs", "large"), 0o755);
   await symlink("/outside", join(dir("a"), "link"));
+  await symlink("plans", join(dir("a"), "dir-link"), "dir");
   let parts = 0;
   for (;;) {
     const got = await a({ action: "send" });
@@ -76,6 +77,7 @@ test("copy preserves the old tree, git, dirty files, executable bits, links and 
       expect(await b({ action: "install", digest: chunk.digest })).toMatchObject({ ok: true });
       break;
     }
+    if (chunk.part.path === "dir-link") expect(chunk.part).toMatchObject({ directory: true, target: "plans" });
     if (chunk.part.path === "outputs/large") parts++;
     expect(await b({ action: "receive", part: chunk.part })).toMatchObject({ ok: true });
   }
@@ -111,4 +113,26 @@ test("the panel binds canonical reads and writes to the home without a live sess
   expect((await check(join(dir("d"), "progress.md"))).ok).toBe(true);
   expect((await check(join(dir("d"), "escape", "new.txt"))).ok).toBe(false);
   expect((await check(join(dir("d"), "..", "sibling"))).ok).toBe(false);
+});
+
+test("a registered directory that vanished cannot be silently regenerated", async () => {
+  const call = await node("d");
+  await fresh(call);
+  await rm(dir("d"), { recursive: true });
+  expect(await call({ ...ensure, required: true })).toMatchObject({ ok: false, error: { reason: "missing_home" } });
+});
+
+test("changing an earlier file while streaming invalidates the source snapshot", async () => {
+  const call = await node("d");
+  await fresh(call);
+  for (;;) {
+    const got = await call({ action: "send" });
+    if (!got.ok) {
+      expect(got.error).toMatchObject({ reason: "source_changed" });
+      break;
+    }
+    const part = HomeChunk.parse(got.result);
+    if ("digest" in part) throw new Error("accepted changed source");
+    if (part.part.path === "AGENTS.md") await writeFile(join(dir("d"), "AGENTS.md"), "changed");
+  }
 });

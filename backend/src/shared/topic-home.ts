@@ -16,7 +16,7 @@ export const HomePart = z.discriminatedUnion("kind", [
 ]);
 export type HomePart = z.infer<typeof HomePart>;
 export const HomeStep = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("ensure"), name: z.string(), existing: z.boolean() }),
+  z.object({ action: z.literal("ensure"), name: z.string(), existing: z.boolean(), required: z.boolean().optional() }),
   z.object({ action: z.literal("discard"), fingerprint: z.string(), workspace: z.string() }),
   z.object({ action: z.literal("send") }),
   z.object({ action: z.literal("receive"), part: HomePart }),

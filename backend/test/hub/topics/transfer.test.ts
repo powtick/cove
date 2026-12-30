@@ -1,0 +1,111 @@
+import { afterEach, beforeEach, expect, test } from "bun:test";
+import { insertSession } from "../../../src/hub/db/repos/session-writes.js";
+import { getTopic, insertTopic } from "../../../src/hub/db/repos/topics.js";
+import type { SessionDeps } from "../../../src/hub/sessions/deps.js";
+import { InFlightLaunches } from "../../../src/hub/sessions/launches.js";
+import { recordHome } from "../../../src/hub/topics/home.js";
+import { topicReplace } from "../../../src/hub/topics/ops.js";
+import { HomeRequest } from "../../../src/shared/topic-home.js";
+import { agent, ids, now } from "../../contract/fixtures.js";
+import { hubDatabaseTemplate } from "../../contract/hub-database.js";
+import { type TestDatabase, useDatabaseTemplate } from "../../db/database.js";
+
+const open = useDatabaseTemplate(hubDatabaseTemplate);
+const source = ids.personalDevice,
+  target = ids.linuxDevice;
+const caller = { actor: { kind: "device" as const, device: source, client: ids.ownerClient } };
+const params = { request_id: "move", topic: "topic", replaces: "old", device: target, agent };
+let harness: TestDatabase;
+let deps: SessionDeps;
+let actions: string[];
+let progress: number[];
+let drop: boolean;
+beforeEach(async () => {
+  harness = await open();
+  const db = harness.db;
+  const clock = { now: () => new Date(now) };
+  let seq = 0;
+  drop = false;
+  actions = [];
+  progress = [];
+  await insertSession(db, { id: "old", device: source, created_by: caller.actor }, clock.now());
+  await insertTopic(db, { id: "topic", main_session: "old", name: "Topic" }, clock.now());
+  await recordHome(db, "topic", { device: source, workspace: "project", path: "/source" });
+  const session = {
+    id: "old",
+    agent: { id: "echo", name: "Echo", support: "supported" },
+    source: "terminal",
+    state: { presence: "live", activity: "working", since: now, fresh: true },
+    capabilities: {},
+    created_at: now,
+    updated_at: now,
+    last_activity_at: now,
+    pending_interactions: 0,
+    pending_inputs: 0,
+    read_only: false,
+  };
+  await db.query("insert into abp_summaries(session,archived,last_activity_at,summary) values('old',false,$1,$2)", [now, JSON.stringify(session)]);
+  deps = {
+    db,
+    clock,
+    newId: () => "test-" + ++seq,
+    launches: new InFlightLaunches(clock),
+    launchProgress: (p) => {
+      if (p.stage === "creating_session" && p.copy) progress.push(p.copy.bytes);
+    },
+    nodes: {
+      homes: () => true,
+      call: async (device, op, raw) => {
+        expect(op).toBe("topic/home");
+        const { step } = HomeRequest.parse(raw);
+        actions.push(step.action);
+        if (step.action === "send") {
+          expect(device).toBe(source);
+          return { kind: "ok", result: actions.includes("receive") ? { digest: "checked" } : { part: { kind: "file", mode: 420, bytes: "YQ==", last: true, offset: 0, path: "file" } } };
+        }
+        if (step.action === "receive" && drop) return { kind: "lost" };
+        if (step.action === "install") {
+          expect(device).toBe(target);
+          expect(step.digest).toBe("checked");
+          return { kind: "ok", result: { workspace: "received", path: "/target" } };
+        }
+        return { kind: "ok", result: {} };
+      },
+    },
+    abp: {
+      call: async (method, p) => {
+        actions.push(method);
+        if (method === "session/interrupt") {
+          session.state.activity = "idle";
+          await db.query("update abp_summaries set summary=$1 where session='old'", [JSON.stringify(session)]);
+          return { kind: "ok", result: {} };
+        }
+        expect(p.workspace).toBe("received");
+        return { kind: "ok", result: { session: { ...session, id: "new" } } };
+      },
+    },
+  };
+});
+afterEach(async () => {
+  await harness.close();
+});
+
+test("interrupt precedes transfer and the new session selects the verified copy", async () => {
+  const outcome = await topicReplace(deps, caller, params);
+  expect(actions).toEqual(["session/interrupt", "send", "receive", "send", "install", "session/create"]);
+  expect(progress).toEqual([0, 1]);
+  expect(outcome).toMatchObject({ ok: true, value: { result: { topic: { main_session: "new", home: { path: "/target", device: target, ready: true } } } } });
+});
+test("a disconnect aborts both halves and keeps the original main and home", async () => {
+  drop = true;
+  expect(await topicReplace(deps, caller, params)).toMatchObject({ ok: false, error: "host_unreachable" });
+  expect(actions).toEqual(["session/interrupt", "send", "receive", "abort", "abort"]);
+  expect((await getTopic(deps.db, "topic"))?.main_session).toBe("old");
+  expect((await deps.db.query("select path from topic_homes where topic='topic'")).rows).toEqual([{ path: "/source" }]);
+});
+test("an offline source with a pending registration cannot be replaced by an empty copy", async () => {
+  await deps.db.query("delete from topic_homes where topic='topic'");
+  deps.nodes.homes = (device) => (device === target ? true : undefined);
+  expect(await topicReplace(deps, caller, params)).toMatchObject({ ok: false, error: "host_unreachable" });
+  expect(actions).toEqual([]);
+});

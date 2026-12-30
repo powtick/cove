@@ -12,6 +12,20 @@ export async function plainDirectory(path: string) {
   if (!dir.isDirectory() || (await realpath(path)) !== resolve(path)) throw new Error("unsafe_directory");
 }
 
+// Windows needs the kind of link at creation. Inspect only targets inside the tree,
+// without walking through other links or entering a linked directory.
+async function directoryLink(root: string, parent: string, target: string) {
+  const path = resolve(parent, target);
+  if (!isPathWithin(path, root)) return false;
+  if (path === root) return true;
+  try {
+    await plainDirectory(dirname(path));
+    return (await lstat(path)).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
 async function* walk(root: string, relative: string, strict: boolean, modes: Map<string, number>): AsyncGenerator<HomePart> {
   const parent = join(root, relative);
   await plainDirectory(parent);
@@ -23,7 +37,7 @@ async function* walk(root: string, relative: string, strict: boolean, modes: Map
     const identity = strict ? { mtime: info.mtimeMs, ino: info.ino, links: info.nlink } : undefined;
     if (info.isSymbolicLink()) {
       const target = await readlink(local);
-      const directory = false;
+      const directory = await directoryLink(root, dirname(local), target);
       yield { kind: "link", path, mode, target, directory, ...(identity && { identity }) };
     } else if (info.isDirectory()) {
       yield { kind: "dir", path, mode, ...(identity && { identity }) };

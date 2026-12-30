@@ -85,6 +85,8 @@ export class TopicHomes {
         const item = await stream.next();
         if (!item.done) return { part: item.value };
         this.#out.delete(key);
+        // A writer may have touched an earlier file after its last chunk.
+        if (item.value !== (await fingerprint(path, false, await windowsModes(path)))) throw new Error("source_changed");
         return { digest: item.value };
       }
       case "receive": {
@@ -113,12 +115,13 @@ export class TopicHomes {
     return staging;
   }
 
-  async #ensure(path: string, step: { name: string; existing: boolean }) {
+  async #ensure(path: string, step: { name: string; existing: boolean; required?: boolean | undefined }) {
     if (await exists(path)) {
       await plainDirectory(path);
       if (!step.existing) throw new Error("already_exists");
       return this.#register(path);
     }
+    if (step.required) throw new Error("missing_home");
     const temp = await mkdtemp(`${path}.initial-`);
     try {
       await initialize(temp, step.name, this.#runner);

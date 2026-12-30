@@ -37,8 +37,8 @@ function control(deps: SessionDeps, topic: string) {
   };
 }
 
-export async function ensureHome(deps: SessionDeps, topic: string, name: string, device: string, existing: boolean) {
-  const reply = await control(deps, topic)(device, { action: "ensure", name, existing }, HomeReply);
+export async function ensureHome(deps: SessionDeps, topic: string, name: string, device: string, policy: "create" | "backfill" | "require") {
+  const reply = await control(deps, topic)(device, { action: "ensure", name, existing: policy !== "create", ...(policy === "require" && { required: true }) }, HomeReply);
   return { location: { device, path: reply.path, workspace: reply.workspace }, fingerprint: reply.fingerprint };
 }
 
@@ -58,7 +58,7 @@ export async function backfillHomes(deps: SessionDeps, device: string, only?: st
   for (const row of rows) {
     const id = String(row.id);
     try {
-      const { location } = await ensureHome(deps, id, String(row.name), device, true);
+      const { location } = await ensureHome(deps, id, String(row.name), device, "backfill");
       await deps.db.transaction(async (tx) => {
         const t = await lockTopic(tx, id);
         if (t?.main_session === row.main_session) await recordHome(tx, id, location);
@@ -85,7 +85,18 @@ async function stopTurn(deps: SessionDeps, session: string) {
   throw new Refused("topic_home_failed", { reason: "still_running" });
 }
 
-export async function copyHome(deps: SessionDeps, topic: SessionTopic, device: string, requestId: string): Promise<HomeLocation> {
+export async function replacementHome(deps: SessionDeps, current: SessionTopic, device: string, request: string, provision: boolean) {
+  const source = current.home;
+  if (source && source.device !== device) {
+    const capable = deps.nodes.homes?.(source.device);
+    if (capable === undefined) throw new Refused("host_unreachable", { device: source.device });
+    if (capable && !source.ready) await ensureHome(deps, current.id, current.name, source.device, "backfill");
+    if (source.ready || capable) return copyHome(deps, current, device, request);
+  }
+  if (provision) return (await ensureHome(deps, current.id, current.name, device, source?.ready ? "require" : "backfill")).location;
+}
+
+async function copyHome(deps: SessionDeps, topic: SessionTopic, device: string, requestId: string): Promise<HomeLocation> {
   const source = topic.home?.device;
   if (!source || !deps.nodes.homes?.(source)) throw new Refused("host_unreachable", { device: source ?? device });
   if (!deps.nodes.homes?.(device)) throw new Refused(deps.nodes.homes?.(device) === false ? "capability_missing" : "host_unreachable", { device });

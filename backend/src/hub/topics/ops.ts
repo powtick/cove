@@ -8,7 +8,7 @@ import { type CallRequest, commitTx, type Handled, type HandlerDeps, jsonObject 
 import { type Outcome, ok, Refused, refusal, refuse } from "../outcome.js";
 import { sessionCreate } from "../sessions/create.js";
 import type { SessionCaller, SessionDeps } from "../sessions/deps.js";
-import { backfillHomes, copyHome, discardHome, ensureHome } from "./home.js";
+import { backfillHomes, discardHome, ensureHome, replacementHome } from "./home.js";
 import { resolveRepos, saveRepos } from "./repos.js";
 import { closeLater, type TopicIntent, topicEffects, topicOutcome } from "./started.js";
 import { topicMembers, topicViews } from "./view.js";
@@ -62,7 +62,7 @@ export function topicStart(deps: SessionDeps, caller: SessionCaller, p: z.output
   return refusal(async () => {
     const list = await resolveRepos(deps.db, repos);
     const start = deps.newId();
-    const prepared = !place || deps.nodes.homes?.(p.device) ? await ensureHome(deps, start, name, p.device, false) : undefined;
+    const prepared = !place || deps.nodes.homes?.(p.device) ? await ensureHome(deps, start, name, p.device, "create") : undefined;
     const home = prepared?.location;
     const selected = place ?? (home && { workspace: home.workspace });
     if (!selected) return refuse("capability_missing");
@@ -86,13 +86,7 @@ export async function topicReplace(deps: SessionDeps, caller: SessionCaller, p: 
     return await refusal(async () => {
       const current = await viewOf(deps, await getTopic(deps.db, topic));
       if (current?.main_session !== replaces) return changed(deps, topic);
-      const source = current.home;
-      const home =
-        source?.ready && source.device !== p.device
-          ? await copyHome(deps, current, p.device, p.request_id)
-          : locked
-            ? (await ensureHome(deps, topic, current.name, p.device, true)).location
-            : undefined;
+      const home = await replacementHome(deps, current, p.device, p.request_id, !!locked);
       const selected = place ?? (home && { workspace: home.workspace });
       if (!selected) return refuse("capability_missing");
       return opened(deps, caller, { ...rest, place: selected }, { replace: topic, replaces, home }, request);
