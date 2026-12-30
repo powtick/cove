@@ -8,7 +8,7 @@ final class TopicsUITests: XCTestCase {
         continueAfterFailure = false
     }
 
-    private func launch(_ extra: [String] = []) -> XCUIApplication {
+    func launch(_ extra: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments =
             [
@@ -19,14 +19,14 @@ final class TopicsUITests: XCTestCase {
         return app
     }
 
-    private func keep(_ app: XCUIApplication, _ name: String) {
+    func keep(_ app: XCUIApplication, _ name: String) {
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         shot.name = name
         shot.lifetime = .keepAlways
         add(shot)
     }
 
-    private func button(_ start: String, in app: XCUIApplication) -> XCUIElement {
+    func button(_ start: String, in app: XCUIApplication) -> XCUIElement {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", start)).firstMatch
     }
 
@@ -147,6 +147,13 @@ final class TopicsUITests: XCTestCase {
         newTopicPage(app)
         XCTAssertTrue(card.isHittable)
         keep(app, "6-new")
+    }
+
+    func openTopics(_ extra: [String] = []) -> XCUIApplication {
+        if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
+        let app = launch(extra)
+        XCTAssertTrue(app.buttons["Billing export"].firstMatch.waitForExistence(timeout: 10))
+        return app
     }
 
     /// A topic's menu asks before anything goes, and says what becomes of the open sessions.
@@ -323,14 +330,14 @@ final class TopicsUITests: XCTestCase {
         XCTAssertEqual(topicName(app).label, "Billing")
     }
 
-    private func waitFor(_ condition: @escaping @MainActor () -> Bool) -> Bool {
+    func waitFor(_ condition: @escaping @MainActor () -> Bool) -> Bool {
         let met = XCTNSPredicateExpectation(
             predicate: NSPredicate { _, _ in MainActor.assumeIsolated { condition() } }, object: nil)
         return XCTWaiter.wait(for: [met], timeout: 5) == .completed
     }
 
     /// Why nothing came of it: “Couldn't …”, with either apostrophe.
-    private func failure(in app: XCUIApplication) -> XCUIElement {
+    func failure(in app: XCUIApplication) -> XCUIElement {
         app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "Couldn['’]t .*")).firstMatch
     }
 

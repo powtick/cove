@@ -127,13 +127,14 @@ public enum SessionWorkspaceService {
         client: DomainClient,
         deviceID: String,
         agentID: String,
-        place: Place,
+        place: Place?,
         promptText: String,
         attachments: [DraftAttachmentItem] = [],
         modelSelection: ModelSelection? = nil,
         config: [String: String]? = nil,
         requestID: String = UUIDv7.generate(),
-        purpose: SessionPurpose = .itself
+        purpose: SessionPurpose = .itself,
+        repos: [TopicRepoInput]? = nil
     ) async throws -> (session: String, topic: SessionTopic?) {
         var parts: [InputPart] = []
         let trimmed = promptText.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -156,6 +157,7 @@ public enum SessionWorkspaceService {
         let service = modelSelection?.service
         switch purpose {
         case .itself:
+            guard let place else { throw CoveCallError.encodingFailed("A session needs a place") }
             let result = try await client.call(
                 CoveOps.sessionCreate,
                 SessionCreateParams(
@@ -167,7 +169,7 @@ public enum SessionWorkspaceService {
                 CoveOps.topicStart,
                 TopicStartParams(
                     requestID: requestID, device: deviceID, agent: agentID, place: place, config: settings,
-                    service: service, firstInput: firstInput, topicName: name))
+                    service: service, firstInput: firstInput, topicName: name, repos: repos))
             return (result.session.id, result.topic)
         case .replace(let topic, let main):
             let result = try await client.call(

@@ -45,6 +45,29 @@ extension NewSessionModel {
 
     public var startsTopic: Bool { if case .topic = purpose { true } else { false } }
 
+    var replacingHome: TopicHome? {
+        guard case .replace(let id, _) = purpose, domain?.hasTopicHomes == true else { return nil }
+        return domain?.topics[id]?.home
+    }
+
+    public var usesTopicHome: Bool {
+        switch purpose {
+        case .itself: false
+        case .topic: domain?.hasTopicHomes == true
+        case .replace: replacingHome != nil
+        }
+    }
+
+    var movesHome: Bool {
+        guard let home = replacingHome, home.ready, let device = target?.deviceID else { return false }
+        return home.device != device
+    }
+
+    var homeAway: Bool {
+        guard movesHome, let home = replacingHome else { return false }
+        return domain?.deviceAvailable(home.device) != true
+    }
+
     /// The name written for the topic.
     public var topicName: String {
         get { if case .topic(let name) = purpose { name } else { "" } }
@@ -66,8 +89,15 @@ extension NewSessionModel {
         return .topic(name: String(name.prefix(Self.longestTopicName)))
     }
 
+    var settledRepos: [TopicRepoInput]? {
+        guard startsTopic, usesTopicHome, let domainID else { return nil }
+        return (repoDrafts[domainID] ?? []).map(\.input)
+    }
+
     /// Whether there is something to come back to: a message written, or on its way.
-    public var isUnderWay: Bool { domain != nil && (isCreating || hasDraft) }
+    public var isUnderWay: Bool {
+        domain != nil && (isCreating || hasDraft || repoDrafts.values.contains { !$0.isEmpty })
+    }
 
     /// The domains the topic can be in; none on any other page.
     public var topicDomains: [DomainModel] {

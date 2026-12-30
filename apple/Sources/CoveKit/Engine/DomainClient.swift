@@ -194,12 +194,23 @@ public actor DomainClient {
         }
     }
 
+    #if DEBUG
+        private var sample: (@Sendable (String, JSONValue) async throws -> JSONValue)?
+
+        func setSample(_ handler: @escaping @Sendable (String, JSONValue) async throws -> JSONValue) {
+            sample = handler
+        }
+    #endif
+
     /// Calls a raw JSON-RPC method (`_cove/*` or ABP method) and awaits its JSON result.
     public func callRaw(
         method: String,
         params: JSONValue = .object([:]),
         timeoutMs: Int = 30_000
     ) async throws -> JSONValue {
+        #if DEBUG
+            if let sample { return try await sample(method, params) }
+        #endif
         guard engine.phase == .ready, activeConnection != nil else {
             throw CoveCallError.notConnected
         }

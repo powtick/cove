@@ -29,14 +29,16 @@ struct EnvironmentSheet: View {
             Group {
                 if let browser = Binding($importBrowser) {
                     ImportProjectView(
-                        model: model, browser: browser, onChosen: onChosen,
+                        model: model, browser: browser, onChosen: { _ in onChosen() },
                         onBack: { importBrowser = nil }
                     )
                     .id(browser.wrappedValue.location)
                 } else {
-                    searchablePage
-                        .navigationTitle("Choose Environment")
-                        .navigationBarTitleDisplayMode(.inline)
+                    Group {
+                        if model.usesTopicHome { rootPage } else { searchablePage }
+                    }
+                    .navigationTitle("Choose Environment")
+                    .navigationBarTitleDisplayMode(.inline)
                 }
             }
             .toolbar {
@@ -135,22 +137,16 @@ struct EnvironmentSheet: View {
     }
 
     @ViewBuilder private var browser: some View {
-        let domains = model.topicDomains
-        if domains.count > 1 {
-            Section {
-                Picker(
-                    "Domain",
-                    selection: Binding(get: { model.domainID }, set: { if let id = $0 { model.chooseDomain(id) } })
-                ) {
-                    ForEach(domains) { Text(verbatim: $0.record.name).tag(String?.some($0.id)) }
-                }
-            }
-        }
+        TopicDomainPicker(domains: model.topicDomains, domainID: model.domainID, choose: model.chooseDomain)
         Section {
             devicePills
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
         }
+        if !model.usesTopicHome { projectSection }
+    }
+
+    private var projectSection: some View {
         Section {
             let current = model.target?.place.projectID
             let locked = offline

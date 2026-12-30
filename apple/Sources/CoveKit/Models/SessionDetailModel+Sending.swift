@@ -235,6 +235,21 @@ extension SessionDetailModel {
                     originalAttachments: originalAttachments, originalText: originalText)
                 return
             }
+            if let rpc = SessionFailure.rpcError(error), rpc.matches(.conflict), rpc.data?.reason == "topic_moving" {
+                // The hub refused this input before delivery. Keep both it and any edits made in flight.
+                if change == nil {
+                    draftText = [originalText ?? bubble.text, draftText].filter { !$0.isEmpty }.joined(separator: "\n")
+                    attachments = originalAttachments + attachments
+                }
+                unsent[bubble.id] = nil
+                localQueue.removeAll { $0.bubble.id == bubble.id }
+                queuedInputs.removeAll { $0.id == bubble.id }
+                localSendingMessages.removeAll { $0.id == bubble.id }
+                sendingMessages.removeAll { $0.id == bubble.id }
+                sendFailures += 1
+                failure = SessionFailure(action: .send, error: error, machine: header.deviceName)
+                return
+            }
             if change != nil {
                 // A lost acknowledgement is not proof that the hub rolled back. Keep its input id
                 // on the normal unsent bubble rather than allowing a fresh submission.

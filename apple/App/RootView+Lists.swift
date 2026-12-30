@@ -15,21 +15,22 @@ extension RootView {
             open: { topic in show(topic.main, in: topic) },
             openSession: { session, topic in show(session, in: topic) },
             openTree: { openRoute(.topicTree($0.id)) },
+            repositories: { openRoute(.topicRepositories($0.id)) },
             replaceMain: { topic in
                 replacement = coordinator.replacement(for: topic)
                 openRoute(.replaceMain(topic.id))
             },
             start: {
-                let left = newTopic.flatMap { $0.isUnderWay ? $0.topicName : nil }
-                topicForm = TopicFormModel(coordinator: coordinator, left: left ?? "")
+                let draft = newTopic.flatMap { $0.isUnderWay ? $0 : nil }
+                topicForm = TopicFormModel(coordinator: coordinator, left: draft?.topicName ?? "", draft: draft)
             },
             make: { topicForm = TopicFormModel(coordinator: coordinator, from: $0) })
     }
 
     /// Left with something written, the page is as it was, under the name on the sheet.
-    private func openNewTopic(named name: String) {
+    private func openNewTopic(_ form: TopicFormModel) {
         if newTopic?.isUnderWay != true { newTopic = coordinator.newTopic() }
-        if newTopic?.isCreating != true { newTopic?.topicName = name }
+        if let newTopic { form.start(newTopic) }
         openRoute(.newTopic)
     }
 

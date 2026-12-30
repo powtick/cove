@@ -33,6 +33,7 @@ public struct NewSessionPlaceName: Hashable, Sendable {
 
 /// Why the page cannot start, said once under the box, the first that applies (components §11 unavailable targets).
 public enum NewSessionUnavailableReason: Hashable, Sendable {
+    case homeAway
     case noProjects(machine: String)
     case notInstalled(machine: String, agent: String)
 }
@@ -145,7 +146,7 @@ public enum NewSessionRules {
         let device = world.machineName(for: target.deviceID)
         let project = target.place.projectID.flatMap(world.project)
         switch target.place {
-        case .nowhere:
+        case .nowhere, .topicHome:
             return NewSessionTargetLabel(device: device, project: nil, last: nil)
         case .directory:
             return NewSessionTargetLabel(device: device, project: project?.name, last: nil)
@@ -163,7 +164,7 @@ public enum NewSessionRules {
     public static func placeName(_ world: NewSessionWorld, target: NewSessionTarget) -> NewSessionPlaceName? {
         guard let project = target.place.projectID.flatMap(world.project) else { return nil }
         switch target.place {
-        case .nowhere:
+        case .nowhere, .topicHome:
             return nil
         case .directory:
             return NewSessionPlaceName(name: project.name, path: project.path)
@@ -198,7 +199,7 @@ public enum NewSessionRules {
     /// The `place` of `session/create` for a target; nil while it has none.
     public static func createPlace(_ place: NewSessionPlace) -> Place? {
         switch place {
-        case .nowhere:
+        case .nowhere, .topicHome:
             return nil
         case .checkout(_, let worktreeID):
             return .worktree(worktreeID)

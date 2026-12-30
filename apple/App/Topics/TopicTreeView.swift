@@ -307,6 +307,10 @@ struct TopicTreeButton: View {
                             routes.openSession(id, topic)
                         },
                         openTree: routes.openTree,
+                        repositories: { topic in
+                            shows = false
+                            routes.repositories(topic)
+                        },
                         replaceMain: { topic in
                             shows = false
                             routes.replaceMain(topic)

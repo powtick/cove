@@ -10,23 +10,26 @@ import Testing
 struct TopicActionsTests {
     private static let made = "2026-12-29T00:00:00.000Z"
 
-    private func topic(_ name: String, main: String, version: Int = 1) -> SessionTopic {
+    func topic(_ name: String, main: String, version: Int = 1) -> SessionTopic {
         SessionTopic(
             id: "t1", name: name, mainSession: main, open: 1, waiting: 0, closed: 0, version: version,
             createdAt: .init(rawValue: Self.made), updatedAt: .init(rawValue: Self.made))
     }
 
     /// A domain whose hub has topics, and one of its topics on `h.row`.
-    private func harness(withTopic: Bool = true) async throws -> (h: MenuHarness, topic: TopicEntry?) {
+    func harness(withTopic: Bool = true, homes: Bool = false) async throws -> (
+        h: MenuHarness, topic: TopicEntry?
+    ) {
         let h = try await MenuHarness.connected()
         var hello = h.server.fixture.hello
         hello.modules = [.topics]
+        hello.constants.topicReposMax = homes ? SharedConstants.defaults.topicReposMax : nil
         h.domain.apply(.connected(hello))
         h.domain.replaceTopics(withTopic ? [topic("Billing", main: h.row.summary.id)] : [], cursor: nil)
         return (h, h.domain.topicEntries.first)
     }
 
-    private func sent(_ method: String, _ h: MenuHarness) async -> [JSONValue] { await h.server.calls[method] ?? [] }
+    func sent(_ method: String, _ h: MenuHarness) async -> [JSONValue] { await h.server.calls[method] ?? [] }
 
     @Test func aSessionThatIsThereBecomesTheMainOne() async throws {
         let (h, _) = try await harness(withTopic: false)

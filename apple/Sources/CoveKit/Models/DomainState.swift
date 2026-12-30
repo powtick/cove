@@ -40,6 +40,7 @@ public final class DomainModel: Identifiable {
     let now: @Sendable () -> Date
     /// Watches are connection-scoped. Only visible pages keep a continuation.
     @ObservationIgnored var fileWatches: [String: AsyncStream<Void>.Continuation] = [:]
+    @ObservationIgnored var copyObservers: [String: (SessionLaunchProgress.CreatingSession.Copy?) -> Void] = [:]
     public private(set) var hello: HelloResult?
     public private(set) var constants: SharedConstants = .defaults {
         didSet { refreshErrorState() }
@@ -134,7 +135,7 @@ public final class DomainModel: Identifiable {
                 deviceName: device?.name ?? session.device,
                 domainReachable: isReachable,
                 deviceOnline: device?.online ?? true,
-                matchedWorktree: matched
+                matchedWorktree: matched, homeName: homeName(for: session)
             )
         }
     }
@@ -143,7 +144,7 @@ public final class DomainModel: Identifiable {
 
     /// Projects this domain's cached/live worktrees into ``WorktreeListEntry`` items.
     public var worktreeListEntries: [WorktreeListEntry] {
-        workspaces.values.flatMap { workspace in
+        workspaces.values.filter { $0.homeTopic == nil }.flatMap { workspace in
             let deviceName = deviceSummaries[workspace.device]?.name ?? workspace.device
             return WorktreeListEntry.entries(
                 domainID: id,
@@ -364,7 +365,15 @@ public final class DomainModel: Identifiable {
             fileWatches[event.watch]?.yield(())
         case .agentLoginHinted(let params):
             agentSetups.hinted(params)
-        case .abpEvent, .extensionNotification:
+        case .extensionNotification(let method, let params):
+            let progress = CoveNotifications.sessionLaunchProgress
+            guard method == progress.name, let params, let step = try? progress.decodeParams(params) else { break }
+            switch step {
+            case .creatingSession(let stage): copyObservers[stage.requestID]?(stage.copy)
+            case .startingAgent(let stage): copyObservers[stage.requestID]?(nil)
+            default: break
+            }
+        case .abpEvent:
             break
         }
     }

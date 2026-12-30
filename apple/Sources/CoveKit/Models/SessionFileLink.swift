@@ -189,6 +189,15 @@ extension SessionDetailModel {
     }
 
     public var fileRoot: String? {
+        if topicFiles != nil {
+            guard let home = fileTopic?.home, home.ready, home.files == sessionID else { return nil }
+            return home.path
+        }
+        if let id = domainModel.sessions[sessionID]?.homeTopic, let home = domainModel.topics[id]?.home,
+            home.ready, home.device == fileDeviceID, let path = home.path
+        {
+            return path
+        }
         let session = domainModel.sessions[sessionID]
         if let path = session?.worktree?.path ?? header.worktreePath { return path }
         guard let id = session?.summary.workspace?.id ?? header.workspaceID else { return nil }

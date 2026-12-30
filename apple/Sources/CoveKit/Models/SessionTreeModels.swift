@@ -27,6 +27,7 @@ public struct SessionListEntry: Identifiable, Hashable, Sendable {
     public let deviceName: String
     public let workspaceID: String
     public let worktreeID: String?
+    public let isTopicHome: Bool
     public let repoName: String
     public let branch: String
     public let title: String
@@ -59,6 +60,7 @@ public struct SessionListEntry: Identifiable, Hashable, Sendable {
         deviceName: String,
         workspaceID: String,
         worktreeID: String? = nil,
+        isTopicHome: Bool = false,
         repoName: String,
         branch: String,
         title: String,
@@ -80,6 +82,7 @@ public struct SessionListEntry: Identifiable, Hashable, Sendable {
         self.deviceName = deviceName
         self.workspaceID = workspaceID
         self.worktreeID = worktreeID
+        self.isTopicHome = isTopicHome
         self.repoName = repoName
         self.branch = branch
         self.title = title
@@ -105,7 +108,7 @@ public struct SessionListEntry: Identifiable, Hashable, Sendable {
         deviceName: String,
         domainReachable: Bool,
         deviceOnline: Bool,
-        matchedWorktree: WorktreeListEntry? = nil
+        matchedWorktree: WorktreeListEntry? = nil, homeName: String? = nil
     ) {
         let location = session.location(matchedProjectID: matchedWorktree?.workspaceID)
         var sender: String?
@@ -123,8 +126,11 @@ public struct SessionListEntry: Identifiable, Hashable, Sendable {
             deviceName: deviceName,
             workspaceID: location.workspaceID ?? session.worktree?.id ?? session.device,
             worktreeID: location.worktreeID,
-            repoName: matchedWorktree?.repoName ?? workspace?.projectName ?? deviceName,
-            branch: branch,
+            isTopicHome: session.homeTopic != nil,
+            repoName: session.homeTopic == nil
+                ? (matchedWorktree?.repoName ?? workspace?.projectName ?? deviceName)
+                : (homeName ?? session.homeName ?? NSLocalizedString("Main Repository", comment: "")),
+            branch: session.homeTopic == nil ? branch : "",
             title: session.summary.title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "",
             agent: session.summary.agent.id,
             agentName: session.summary.agent.name ?? session.summary.agent.id,

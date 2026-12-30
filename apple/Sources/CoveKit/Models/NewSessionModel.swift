@@ -20,6 +20,8 @@ public final class NewSessionModel: AttachmentComposer {
 
     /// What the session it makes is for: a topic's first and its next main session have models of their own.
     var purpose = SessionPurpose.itself
+    var repoDrafts: [String: [TopicRepo]] = [:]
+    public private(set) var homeCopy: SessionLaunchProgress.CreatingSession.Copy?
     var entry: NewSessionEntry = .home
     public internal(set) var domainID: String?
     var sourceSessionID: ScopedSessionID?
@@ -157,6 +159,12 @@ public final class NewSessionModel: AttachmentComposer {
     /// entry as the hub's lists arrive.
     public var target: NewSessionTarget? {
         guard let world else { return nil }
+        if usesTopicHome,
+            let id = pickedDeviceID ?? replacingHome?.device ?? source?.deviceID
+                ?? world.devices.first(where: \.online)?.deviceID ?? world.devices.first?.deviceID
+        {
+            return NewSessionTarget(domainID: world.domainID, deviceID: id, place: .topicHome)
+        }
         if let pickedDeviceID {
             guard let pickedPlace else { return NewSessionRules.deviceTarget(world, deviceID: pickedDeviceID) }
             return NewSessionTarget(domainID: world.domainID, deviceID: pickedDeviceID, place: pickedPlace)
@@ -233,6 +241,7 @@ public final class NewSessionModel: AttachmentComposer {
     /// The reason line under the box.
     public var unavailableReason: NewSessionUnavailableReason? {
         guard let world, let target else { return nil }
+        if homeAway { return .homeAway }
         return NewSessionRules.unavailableReason(world, target: target, agent: agent)
     }
 
@@ -241,7 +250,7 @@ public final class NewSessionModel: AttachmentComposer {
     }
 
     public var canSend: Bool {
-        guard !isCreating, !modelMenu.loading, composerNotice == nil, let target, target.place != .nowhere,
+        guard !isCreating, !homeAway, !modelMenu.loading, composerNotice == nil, let target, target.place != .nowhere,
             agent?.installed == true
         else { return false }
         if let notice = unknownRequest {
@@ -347,9 +356,9 @@ public final class NewSessionModel: AttachmentComposer {
     /// One `session/create` (a new worktree made in the same call). Returns the new session, or nil when it did
     /// not start: the failure is said under the box, or an unknown result waits in the coordinator's banner.
     public func create() async -> ScopedSessionID? {
-        guard canSend, let coordinator, let target, let agent,
-            let place = NewSessionRules.createPlace(target.place)
-        else { return nil }
+        guard canSend, let coordinator, let target, let agent else { return nil }
+        let place = NewSessionRules.createPlace(target.place)
+        guard place != nil || target.place == .topicHome else { return nil }
         var expected = modelTarget
         if !modelMenu.isCurrent(expected) {
             await loadModelMenu()
@@ -368,7 +377,11 @@ public final class NewSessionModel: AttachmentComposer {
         let settings = NewSessionRules.launchSettings(agent.launchConfig, picks: picks)
         creatingSince = domain?.now()
         failure = nil
-        defer { creatingSince = nil }
+        if movesHome { homeCopy = .init(bytes: 0) }
+        defer {
+            creatingSince = nil
+            homeCopy = nil
+        }
         do {
             guard
                 let created = try await coordinator.createSession(
@@ -380,16 +393,24 @@ public final class NewSessionModel: AttachmentComposer {
                     attachments: modelAttachments,
                     modelSelection: selectedModel,
                     config: settings.isEmpty ? nil : settings,
-                    purpose: settledPurpose
+                    purpose: settledPurpose, repos: settledRepos,
+                    onCopy: { [weak self] in self?.homeCopy = $0 }
                 )
             else { return nil }
             await coordinator.rememberLastAgent(agent.id)
             topicName = ""
+            repoDrafts = [:]
             reset()
             return created
         } catch {
             if purpose.lostToAnother(error) {
                 failure = .replacedElsewhere(error)
+                return nil
+            }
+            if target.place == .topicHome,
+                let home = SessionFailure.home(error, domain: domain, device: target.deviceID)
+            {
+                failure = home
                 return nil
             }
             let result = SessionFailure.creating(error: error, machine: machine)

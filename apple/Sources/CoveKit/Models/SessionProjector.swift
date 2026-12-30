@@ -247,7 +247,7 @@ public enum SessionProjector {
         }
 
         let workspace = abpSession?.workspace ?? summary?.workspace
-        let branch = coveSession?.worktree?.branch ?? workspace?.branch ?? ""
+        let branch = coveSession?.homeTopic == nil ? (coveSession?.worktree?.branch ?? workspace?.branch ?? "") : ""
         let repoName = workspace?.projectName ?? deviceName
 
         return SessionHeaderProjection(

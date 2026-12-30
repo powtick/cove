@@ -5,7 +5,7 @@ import SwiftUI
 /// is picked, from a menu or already the one it was opened on. With a new one it goes on to the page that is started on.
 struct TopicForm: View {
     @Bindable var model: TopicFormModel
-    let onNew: (_ name: String) -> Void
+    let onNew: (TopicFormModel) -> Void
     let onCreated: (ScopedSessionID) -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -32,6 +32,9 @@ struct TopicForm: View {
                         new
                         there
                     }
+                }
+                if model.repositories.available {
+                    TopicRepositorySection(form: model)
                 }
             }
             .disabled(model.saving)
@@ -61,7 +64,7 @@ struct TopicForm: View {
         // On a session the name is all there is to write; else what leads it comes first.
         .onAppear { naming = model.from != nil }
         .interactiveDismissDisabled(model.saving)
-        .presentationDetents([.medium, .large])
+        .presentationDetents(model.repositories.available ? [.large] : [.medium, .large])
     }
 
     private func proceed() {
@@ -74,7 +77,7 @@ struct TopicForm: View {
             return
         }
         dismiss()
-        onNew(model.givenName)
+        onNew(model)
     }
 
     private var new: some View {
