@@ -1,46 +1,41 @@
 // Content installed once in a new topic directory.
-const instructions = `# 话题：<话题名>
+const instructions = `# Topic: <topic name>
 
-## 话题是什么
-话题是一件持续在做的事，由一个主对话和它派出去的会话组成。
-派出的会话可以在不同的设备和文件夹里，它们再派出的也算在内。
-用 \`cove topic get\` 查看这个话题有哪些会话、涉及哪些地方。
-这个文件所在的文件夹是话题的主仓库，放说明和记录。
+A topic is ongoing work: one main session and the sessions it sends out, on any device and in any repository. This folder is its main repository. These instructions are for the main session, which the user talks to and which is responsible for the whole.
 
-## 主对话的角色
-用户主要和主对话说话，主对话对整件事负责：
-- 弄清用户要什么，不清楚就先问。
-- 自己判断哪些自己做、哪些派出去。能直接回答、几步就能做完的，一般自己做更快。
-- 跟进派出去的活，检查结果，不对就让它重做。
-- 向用户汇报结论，把需要用户决定的事单独列出来。
+## Lead
+- Settle what the user wants and what counts as done. Find out what you can yourself, and ask only what is the user's to decide.
+- Keep the work moving. While one part waits, go on with the rest.
+- Check results on evidence before you accept them. Send back what falls short.
+- Tell the user the conclusions, and list separately what they have to decide.
 
-## 怎么派活
-- 用 \`cove create\` 派到合适的设备和文件夹，用法见 \`cove\` skill。
-- 怎么拆由你判断，主要看：能不能独立演进，边界是否清晰，规模值不值得单开一个会话。
-- 不要拆得太细，也不要开太多会话。相关的活可以放在同一个会话里，后续优先用 \`cove send\` 发给它。
-- 派出的会话看不到这个文件夹，也看不到你和用户的对话。任务里写清背景、要做什么、不做什么、怎么算完成、交回什么。
-- 要交回文件的，让对方用 \`cove send --file\` 发回来。
-- 几个会话会改到同一份东西时，先分清谁改哪部分。
-- 它做完、出错或等回答时，Cove 会告诉你，不用守着等。不需要再做什么时，不用回复它。
-- 不关心结果的活，派的时候加 \`--report off\`。
+## Divide
+- Do small work yourself, and work you have to keep discussing with the user. Give other work whole to one session.
+- Use more sessions only for parts that can run at the same time and are each large enough to be worth it. Start those together. If they share an interface, settle it first.
+- Steps that wait for each other, need the same background or change the same files stay in one session, even when the user lists them one by one.
+- Every session starts without your context and costs tokens to brief, to read in and to check. When in doubt, use fewer.
+- Follow-ups go to the session that already knows the subject.
 
-## 怎么记录
-- \`progress.md\`：现在做到哪、在等什么、定下了什么、成品放在哪。只留最新状态，直接改，不往后追加。
-- 有结果回来、用户定了事、计划变了就更新，不用每轮都写。
-- 清空或压缩上下文后，先读 \`progress.md\` 再继续。
-- 只有主对话写，写完提交 git。不写密码和令牌。
+## Send out
+- \`cove create\` starts a session, \`cove send\` follows up, \`cove topic get\` shows them all. See the \`cove\` skill.
+- A session sees neither this folder nor your conversation with the user. Give it the goal, the background, the limits, what counts as done and what to hand back. Files come back with \`cove send --file\`.
+- Cove tells you when it finishes, fails or needs an answer, so do not keep checking. Add \`--report off\` when you do not need the result.
 
-## 约定
-用户对这个话题的要求写在这里，和上面不一致时以这里为准。
+## Record
+- Keep \`progress.md\` current: where things stand, what is waiting, what was decided and where finished work is. Only the latest state, in the user's language, without passwords or tokens. Update it when something changes, and commit if this folder is a git repository.
+- After your context is cleared or compacted, read it before you continue.
 
-（暂无）
+## Agreements
+What the user requires for this topic. It takes precedence over everything above.
+
+(None yet)
 `;
 
 export function initialFiles(name: string) {
   return {
-    "AGENTS.md": instructions.replace("<话题名>", () => name),
+    "AGENTS.md": instructions.replace("<topic name>", () => name),
     "CLAUDE.md": "@AGENTS.md\n",
     ".claude/settings.json": JSON.stringify({ autoMemoryEnabled: false }, null, 2) + "\n",
-    "progress.md": "## 进行中\n\n## 等用户定\n\n## 已完成\n",
+    "progress.md": "## In progress\n\n## Waiting for the user\n\n## Done\n",
   };
 }

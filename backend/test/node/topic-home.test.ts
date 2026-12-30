@@ -84,7 +84,7 @@ test("a symlinked user home still marks the canonical workspace as a topic home"
 test("fresh homes, no git, no rewrite, discard only an unmodified tree", async () => {
   const call = await node("d");
   const created = await fresh(call);
-  expect(await readFile(join(created.path, "AGENTS.md"), "utf8")).toStartWith("# 话题：设计 $&");
+  expect(await readFile(join(created.path, "AGENTS.md"), "utf8")).toStartWith("# Topic: 设计 $&");
   expect(JSON.parse(await readFile(join(created.path, ".claude", "settings.json"), "utf8"))).toEqual({ autoMemoryEnabled: false });
   expect(await call({ action: "discard", workspace: "w", fingerprint: created.fingerprint ?? "" })).toMatchObject({ result: { discarded: true } });
   expect(await readdir(join(root, "d", ".cove", "topics"))).toEqual([]);
