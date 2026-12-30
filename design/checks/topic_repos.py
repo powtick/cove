@@ -2,7 +2,7 @@
 
 from harness import ST, open_desktop, still
 from session_rows import KEYS, SHOWN, row
-from topics import TOPICS, menu, opened, shot, topic_menu
+from topics import TOPICS, menu, opened, rename_topic, shot, topic_menu
 
 
 async def requests(pg, action):
@@ -168,9 +168,7 @@ async def editing(browser, base):
 async def replacing(browser, base):
     pg = await opened(browser, base, 1200, 750)
     try:
-        await topic_menu(pg, "t-export", "重命名")
-        await pg.keyboard.type("导出")
-        await pg.keyboard.press("Enter")
+        await rename_topic(pg, "t-export", "导出")
         await still(pg)
         main = await pg.evaluate(f"{ST}.snap.sessions.find(s => s.id === 'm01')")
         assert main["repo"] == "导出" and not main["branch"], main
