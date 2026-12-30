@@ -1,5 +1,6 @@
-// The node's one way to its hub. The control connection tries every address at once and the first that answers is
-// kept until it has to be opened again; every other link, download and upload goes to that same address.
+// The control connection selects a route shared by new links and transfers.
+import { NODE_ROUTES } from "../../ops/http.js";
+import { waitForLan } from "../../ops/lan.js";
 import type { Clock, Scheduler } from "../../platform/clock.js";
 import { type NodeDownloadResponse, type NodeHttpClient, type NodeUploadRequest, type NodeUploadResponse, PartialBody } from "../../platform/http.js";
 import type { WsConnection, WsDialer } from "../../platform/socket.js";
@@ -57,6 +58,7 @@ export class HubClient {
   readonly #o: HubClientOptions;
   readonly #log: Logger;
   #addr: string | undefined;
+  #transfers = 0;
 
   constructor(options: HubClientOptions) {
     this.#o = options;
@@ -68,26 +70,31 @@ export class HubClient {
     return this.#o.identity.current && this.#addr;
   }
 
-  /** Opens the control connection: all addresses at once, and the first to answer becomes the address in use. */
+  /** The LAN gets a head start only when the hub explicitly identifies it. */
   async connect(addrs: readonly string[], fingerprint: string): Promise<WsConnection> {
     const bearerToken = this.#o.identity.current?.credential;
     if (bearerToken === undefined) throw new HubUnreachable();
     const failures: Record<string, string> = {};
-    const { fallback } = this.#o.identity.current?.hub ?? {};
+    const { fallback, lan_first } = this.#o.identity.current?.hub ?? {};
     try {
-      return await this.#race(addrs, bearerToken, fingerprint, failures);
+      return await this.#race(addrs, bearerToken, fingerprint, failures, lan_first);
     } catch {
       if (fallback && !addrs.includes(fallback)) return this.#race([fallback], bearerToken, fingerprint, failures);
       throw new HubDialError(failures);
     }
   }
 
-  async #race(addrs: readonly string[], bearerToken: string, fingerprint: string, failures: Record<string, string>): Promise<WsConnection> {
+  async #race(addrs: readonly string[], bearerToken: string, fingerprint: string, failures: Record<string, string>, lanFirst = false): Promise<WsConnection> {
     const attempts = addrs.map((addr) => ({ addr, abort: new AbortController() }));
+    const gate = lanFirst && attempts.length > 1 ? waitForLan((ms, run) => this.#o.scheduler.scheduleOnce(run, ms).cancel) : undefined;
     let winner: AbortController | undefined;
     try {
       return await Promise.any(
-        attempts.map(async ({ addr, abort }) => {
+        attempts.map(async ({ addr, abort }, i) => {
+          if (i && gate) {
+            await gate.ready;
+            abort.signal.throwIfAborted();
+          }
           try {
             const conn = await this.#o.dialer.dial({ url: hubUrl(addr, "/node", "wss"), bearerToken, fingerprint, signal: abort.signal });
             if (winner === undefined) {
@@ -97,6 +104,7 @@ export class HubClient {
             }
             conn.close(1000, "superseded");
           } catch (error) {
+            if (i === 0) gate?.release();
             failures[addr] = errorCodeForLog(error, "control_dial_failed");
             throw error;
           }
@@ -107,7 +115,22 @@ export class HubClient {
       throw new HubDialError(failures);
     } finally {
       for (const { abort } of attempts) if (abort !== winner) abort.abort();
+      gate?.release();
     }
+  }
+
+  /** Prepare the pinned socket before handing off. The old control connection stays in service until the dial succeeds. */
+  async tryLan(lan: string, valid: () => boolean, adopt: (socket: WsConnection) => void): Promise<void> {
+    const id = this.#o.identity.current;
+    if (this.#transfers || !id || id.hub.addrs[0] !== lan || !id.hub.lan_first) return;
+    const route = NODE_ROUTES["GET /healthz"];
+    const fingerprint = id.hub.fingerprint;
+    const response = await this.#o.http.download({ url: hubUrl(lan, route.path, "https"), fingerprint });
+    if (response.status !== 200 || !response.bytes || !route.response.safeParse(JSON.parse(new TextDecoder().decode(response.bytes))).success || !valid()) return;
+    const socket = await this.#o.dialer.dial({ url: hubUrl(lan, "/node", "wss"), fingerprint, bearerToken: id.credential });
+    if (this.#transfers || !valid() || this.#o.identity.current !== id) return socket.close(1000, "superseded");
+    this.#addr = lan;
+    adopt(socket);
   }
 
   /** Opens another WebSocket next to the control connection. */
@@ -119,10 +142,24 @@ export class HubClient {
   async upload(path: string, request: HubUpload): Promise<NodeUploadResponse> {
     const { addr, bearerToken, fingerprint } = this.#target();
     if (!this.#o.http.upload) throw new Error("this transport cannot upload");
-    return this.#o.http.upload({ ...request, url: hubUrl(addr, path, "https"), bearerToken, fingerprint });
+    this.#transfers++;
+    try {
+      return await this.#o.http.upload({ ...request, url: hubUrl(addr, path, "https"), bearerToken, fingerprint });
+    } finally {
+      this.#transfers--;
+    }
   }
 
-  async download(path: string, { anonymous = false, resume = false }: HubDownloadOptions = {}): Promise<NodeDownloadResponse> {
+  async download(path: string, options?: HubDownloadOptions): Promise<NodeDownloadResponse> {
+    this.#transfers++;
+    try {
+      return await this.#download(path, options);
+    } finally {
+      this.#transfers--;
+    }
+  }
+
+  async #download(path: string, { anonymous = false, resume = false }: HubDownloadOptions = {}): Promise<NodeDownloadResponse> {
     const { clock, http } = this.#o;
     const partial = resume ? new PartialBody() : undefined;
     let received = 0;

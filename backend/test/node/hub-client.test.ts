@@ -3,7 +3,7 @@ import { expect, test } from "bun:test";
 import { HubClient, HubDialError, HubUnreachable } from "../../src/node/hub-link/hub-client.js";
 import type { NodeDownloadRequest, NodeDownloadResponse, NodeUploadRequest } from "../../src/platform/http.js";
 import type { WsConnection, WsDialOptions } from "../../src/platform/socket.js";
-import { HUB_DOWNLOAD_RETRY_MS, HUB_DOWNLOAD_STALL_MS } from "../../src/shared/constants.js";
+import { HUB_DOWNLOAD_RETRY_MS, HUB_DOWNLOAD_STALL_MS, LAN_CONNECT_MS } from "../../src/shared/constants.js";
 import { createLogger } from "../../src/shared/log.js";
 import { createFakeWsPair, FakeClock, FakeScheduler, flushMicrotasks } from "./helpers.js";
 
@@ -215,4 +215,45 @@ test("an address may be a name, IPv6 or a whole URL", async () => {
   hub.connect(["hub.local:47600", "[::1]:47600", "https://hub.example:1", "ws://127.0.0.1:2"], pin).catch(() => undefined);
   expect([...dials.values()].map(({ options }) => options.url)).toEqual(["wss://hub.local:47600/node", "wss://[::1]:47600/node", "wss://hub.example:1/node", "ws://127.0.0.1:2/node"]);
   for (const dial of dials.values()) dial.fail("ECONNREFUSED");
+});
+
+test("a marked LAN delays the relay until failure or timeout", async () => {
+  for (const reason of ["success", "failure", "timeout"]) {
+    const { hub, dials, dialed, scheduler, identity } = fixture();
+    Object.assign(identity.current.hub, { lan_first: true, addrs: [lan, relay] });
+    const connected = hub.connect([lan, relay], pin);
+    expect([...dials.keys()]).toEqual([lan]);
+    if (reason === "success") {
+      dialed(lan).answer();
+      await connected;
+      await scheduler.advanceBy(LAN_CONNECT_MS);
+      expect([...dials.keys()]).toEqual([lan]);
+    } else {
+      if (reason === "failure") {
+        dialed(lan).fail("ECONNREFUSED");
+        await flushMicrotasks();
+      } else {
+        await scheduler.advanceBy(LAN_CONNECT_MS - 1);
+        expect(dials.has(relay)).toBe(false);
+        await scheduler.advanceBy(1);
+      }
+      dialed(relay).answer();
+      await connected;
+      expect(hub.addr).toBe(relay);
+    }
+    expect(scheduler.pendingCount()).toBe(0);
+  }
+});
+
+test("a retired route is used only if the new addresses all fail", async () => {
+  const { hub, dials, dialed, identity } = fixture();
+  Object.assign(identity.current.hub, { fallback: virtual });
+  const connected = hub.connect([lan, relay], pin);
+  expect(dials.has(virtual)).toBe(false);
+  dialed(lan).fail("ECONNREFUSED");
+  dialed(relay).fail("ECONNREFUSED");
+  await flushMicrotasks();
+  dialed(virtual).answer();
+  await connected;
+  expect(hub.addr).toBe(virtual);
 });

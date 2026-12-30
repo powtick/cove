@@ -69,6 +69,7 @@ export { type Caller, COVE_PREFIX, defineOp, type Milestone, OP_NAME_RE, type Op
 export { domainLabel, domainNameFits, domainTint } from "./domain-name.js";
 export * from "./errors.js";
 export { AuthInfoSchema, CLIENT_ROUTES, CoveClientInfoSchema, HttpErrorBodySchema, type HttpRoute, type LatestClient, LatestClientSchema, NODE_ROUTES, UploadDoneSchema } from "./http.js";
+export { waitForLan } from "./lan.js";
 export { letterText } from "./letter.js";
 export { CONNECT_LINK_PREFIX, CONNECT_LINK_SCHEME, CONNECT_LINK_VERSION, type ConnectTarget, ConnectTargetSchema, connectLink, type ParsedConnectLink, parseConnectLink } from "./link.js";
 export { configureProvider, includesSecret, keyHint, nativeOptions, providerTable } from "./model-config.js";
