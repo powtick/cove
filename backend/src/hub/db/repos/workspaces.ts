@@ -123,7 +123,7 @@ export async function listWorkspaces(db: SqlRunner, page: WorkspacePage): Promis
 }
 
 export async function workspacesOf(db: SqlRunner, device: string): Promise<ReportedWorkspace[]> {
-  return (await db.query("select data from device_workspaces where device_id = $1 order by position", [device])).rows.map((row) => ReportedWorkspaceSchema.parse(json(row, "data")));
+  return (await db.query(`select ${FIELDS} from device_workspaces w where device_id = $1 order by position`, [device])).rows.map((row) => ReportedWorkspaceSchema.parse(json(row, "data")));
 }
 
 /** The worktree a session was opened in, with its workspace, when the device still reports it. */
