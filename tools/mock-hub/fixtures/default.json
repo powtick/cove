@@ -17,14 +17,7 @@
       "id": "0190a8f0-0000-7000-8000-000000000030",
       "device": "0190a8f0-0000-7000-8000-000000000021"
     },
-    "modules": [
-      "push",
-      "automations",
-      "plugins",
-      "topics",
-      "inbox",
-      "backup"
-    ],
+    "modules": ["push", "automations", "plugins", "topics", "inbox", "backup"],
     "server_time": "2026-12-07T02:00:00.000Z",
     "constants": {
       "resource_warn_percent": 70,
@@ -51,9 +44,7 @@
     "name": "Studio",
     "hub_version": "0.2.0",
     "install": "docker",
-    "addrs": [
-      "127.0.0.1:47601"
-    ],
+    "addrs": ["127.0.0.1:47601"],
     "fingerprint": "P5ocDl0nuERh8Mmj59JbGEasD5PS51sYxAlvo7HifUI=",
     "settings": {
       "backup": {
@@ -117,41 +108,25 @@
             "models": [
               {
                 "name": "opus",
-                "efforts": [
-                  "low",
-                  "medium",
-                  "high"
-                ],
+                "efforts": ["low", "medium", "high"],
                 "default_effort": "high",
                 "image_input": true
               },
               {
                 "name": "fable",
-                "efforts": [
-                  "low",
-                  "medium",
-                  "high"
-                ],
+                "efforts": ["low", "medium", "high"],
                 "default_effort": "high",
                 "image_input": true
               },
               {
                 "name": "sonnet",
-                "efforts": [
-                  "low",
-                  "medium",
-                  "high"
-                ],
+                "efforts": ["low", "medium", "high"],
                 "default_effort": "high",
                 "image_input": true
               },
               {
                 "name": "haiku",
-                "efforts": [
-                  "low",
-                  "medium",
-                  "high"
-                ],
+                "efforts": ["low", "medium", "high"],
                 "default_effort": "high",
                 "image_input": true
               }
@@ -172,21 +147,13 @@
             "models": [
               {
                 "name": "gpt-6.2-sol",
-                "efforts": [
-                  "low",
-                  "medium",
-                  "high"
-                ],
+                "efforts": ["low", "medium", "high"],
                 "default_effort": "high",
                 "image_input": true
               },
               {
                 "name": "gpt-6.2-sol-mini",
-                "efforts": [
-                  "low",
-                  "medium",
-                  "high"
-                ],
+                "efforts": ["low", "medium", "high"],
                 "default_effort": "high",
                 "image_input": true
               }
@@ -207,21 +174,13 @@
             "models": [
               {
                 "name": "gemini-4-neon",
-                "efforts": [
-                  "low",
-                  "medium",
-                  "high"
-                ],
+                "efforts": ["low", "medium", "high"],
                 "default_effort": "high",
                 "image_input": true
               },
               {
                 "name": "gemini-4-carbon",
-                "efforts": [
-                  "low",
-                  "medium",
-                  "high"
-                ],
+                "efforts": ["low", "medium", "high"],
                 "default_effort": "high",
                 "image_input": true
               }
@@ -248,21 +207,8 @@
       "clients": [],
       "resources": {
         "cpu": {
-          "per_core": [
-            22,
-            31,
-            18,
-            25,
-            19,
-            28,
-            15,
-            20
-          ],
-          "load": [
-            1.4,
-            1.2,
-            1.1
-          ]
+          "per_core": [22, 31, 18, 25, 19, 28, 15, 20],
+          "load": [1.4, 1.2, 1.1]
         },
         "memory": {
           "used_bytes": 12884901888,
@@ -304,41 +250,25 @@
             "models": [
               {
                 "name": "opus",
-                "efforts": [
-                  "low",
-                  "medium",
-                  "high"
-                ],
+                "efforts": ["low", "medium", "high"],
                 "default_effort": "high",
                 "image_input": true
               },
               {
                 "name": "fable",
-                "efforts": [
-                  "low",
-                  "medium",
-                  "high"
-                ],
+                "efforts": ["low", "medium", "high"],
                 "default_effort": "high",
                 "image_input": true
               },
               {
                 "name": "sonnet",
-                "efforts": [
-                  "low",
-                  "medium",
-                  "high"
-                ],
+                "efforts": ["low", "medium", "high"],
                 "default_effort": "high",
                 "image_input": true
               },
               {
                 "name": "haiku",
-                "efforts": [
-                  "low",
-                  "medium",
-                  "high"
-                ],
+                "efforts": ["low", "medium", "high"],
                 "default_effort": "high",
                 "image_input": true
               }
@@ -359,21 +289,13 @@
             "models": [
               {
                 "name": "gpt-6.2-sol",
-                "efforts": [
-                  "low",
-                  "medium",
-                  "high"
-                ],
+                "efforts": ["low", "medium", "high"],
                 "default_effort": "high",
                 "image_input": true
               },
               {
                 "name": "gpt-6.2-sol-mini",
-                "efforts": [
-                  "low",
-                  "medium",
-                  "high"
-                ],
+                "efforts": ["low", "medium", "high"],
                 "default_effort": "high",
                 "image_input": true
               }
@@ -394,21 +316,13 @@
             "models": [
               {
                 "name": "gemini-4-neon",
-                "efforts": [
-                  "low",
-                  "medium",
-                  "high"
-                ],
+                "efforts": ["low", "medium", "high"],
                 "default_effort": "high",
                 "image_input": true
               },
               {
                 "name": "gemini-4-carbon",
-                "efforts": [
-                  "low",
-                  "medium",
-                  "high"
-                ],
+                "efforts": ["low", "medium", "high"],
                 "default_effort": "high",
                 "image_input": true
               }
@@ -446,21 +360,8 @@
       ],
       "resources": {
         "cpu": {
-          "per_core": [
-            45,
-            72,
-            30,
-            58,
-            41,
-            33,
-            29,
-            36
-          ],
-          "load": [
-            2.8,
-            2.3,
-            2
-          ]
+          "per_core": [45, 72, 30, 58, 41, 33, 29, 36],
+          "load": [2.8, 2.3, 2]
         },
         "memory": {
           "used_bytes": 27917287424,
@@ -501,41 +402,25 @@
             "models": [
               {
                 "name": "opus",
-                "efforts": [
-                  "low",
-                  "medium",
-                  "high"
-                ],
+                "efforts": ["low", "medium", "high"],
                 "default_effort": "high",
                 "image_input": true
               },
               {
                 "name": "fable",
-                "efforts": [
-                  "low",
-                  "medium",
-                  "high"
-                ],
+                "efforts": ["low", "medium", "high"],
                 "default_effort": "high",
                 "image_input": true
               },
               {
                 "name": "sonnet",
-                "efforts": [
-                  "low",
-                  "medium",
-                  "high"
-                ],
+                "efforts": ["low", "medium", "high"],
                 "default_effort": "high",
                 "image_input": true
               },
               {
                 "name": "haiku",
-                "efforts": [
-                  "low",
-                  "medium",
-                  "high"
-                ],
+                "efforts": ["low", "medium", "high"],
                 "default_effort": "high",
                 "image_input": true
               }
@@ -573,17 +458,8 @@
       "clients": [],
       "resources": {
         "cpu": {
-          "per_core": [
-            12,
-            18,
-            10,
-            14
-          ],
-          "load": [
-            0.6,
-            0.5,
-            0.4
-          ]
+          "per_core": [12, 18, 10, 14],
+          "load": [0.6, 0.5, 0.4]
         },
         "memory": {
           "used_bytes": 19327352832,
@@ -869,9 +745,7 @@
               "version": "1.5.30",
               "support": "supported",
               "unavailable": {
-                "reasons": [
-                  "auth_required"
-                ]
+                "reasons": ["auth_required"]
               }
             },
             {
@@ -1311,9 +1185,7 @@
               ],
               "support": "supported",
               "unavailable": {
-                "reasons": [
-                  "not_installed"
-                ]
+                "reasons": ["not_installed"]
               }
             },
             {
@@ -2428,12 +2300,7 @@
           "input.attachments@1": {
             "images": true,
             "files": true,
-            "image_formats": [
-              "image/png",
-              "image/jpeg",
-              "image/webp",
-              "image/gif"
-            ],
+            "image_formats": ["image/png", "image/jpeg", "image/webp", "image/gif"],
             "image_max_bytes": 5242880,
             "max_count": 10
           },
@@ -2608,10 +2475,7 @@
             }
           ],
           "state": "pending",
-          "answerable": [
-            "client",
-            "terminal"
-          ],
+          "answerable": ["client", "terminal"],
           "created_at": "2026-12-07T01:54:00.000Z",
           "source": {
             "decoder": "mock/terminal",
@@ -2885,12 +2749,7 @@
           "input.attachments@1": {
             "images": true,
             "files": true,
-            "image_formats": [
-              "image/png",
-              "image/jpeg",
-              "image/webp",
-              "image/gif"
-            ],
+            "image_formats": ["image/png", "image/jpeg", "image/webp", "image/gif"],
             "image_max_bytes": 5242880,
             "max_count": 10
           },
@@ -3203,12 +3062,7 @@
           "input.attachments@1": {
             "images": true,
             "files": true,
-            "image_formats": [
-              "image/png",
-              "image/jpeg",
-              "image/webp",
-              "image/gif"
-            ],
+            "image_formats": ["image/png", "image/jpeg", "image/webp", "image/gif"],
             "image_max_bytes": 5242880,
             "max_count": 10
           },
@@ -3497,12 +3351,7 @@
           "input.attachments@1": {
             "images": true,
             "files": true,
-            "image_formats": [
-              "image/png",
-              "image/jpeg",
-              "image/webp",
-              "image/gif"
-            ],
+            "image_formats": ["image/png", "image/jpeg", "image/webp", "image/gif"],
             "image_max_bytes": 5242880,
             "max_count": 10
           },
@@ -3611,10 +3460,7 @@
             }
           ],
           "state": "pending",
-          "answerable": [
-            "client",
-            "terminal"
-          ],
+          "answerable": ["client", "terminal"],
           "created_at": "2026-12-07T01:57:00.000Z",
           "source": {
             "decoder": "mock/terminal",
@@ -3812,12 +3658,7 @@
           "input.attachments@1": {
             "images": true,
             "files": true,
-            "image_formats": [
-              "image/png",
-              "image/jpeg",
-              "image/webp",
-              "image/gif"
-            ],
+            "image_formats": ["image/png", "image/jpeg", "image/webp", "image/gif"],
             "image_max_bytes": 5242880,
             "max_count": 10
           },
@@ -4119,12 +3960,7 @@
           "input.attachments@1": {
             "images": true,
             "files": true,
-            "image_formats": [
-              "image/png",
-              "image/jpeg",
-              "image/webp",
-              "image/gif"
-            ],
+            "image_formats": ["image/png", "image/jpeg", "image/webp", "image/gif"],
             "image_max_bytes": 5242880,
             "max_count": 10
           },
@@ -4254,10 +4090,7 @@
             }
           ],
           "state": "pending",
-          "answerable": [
-            "client",
-            "terminal"
-          ],
+          "answerable": ["client", "terminal"],
           "created_at": "2026-12-07T01:58:00.000Z",
           "source": {
             "decoder": "mock/terminal",
@@ -4461,12 +4294,7 @@
           "input.attachments@1": {
             "images": true,
             "files": true,
-            "image_formats": [
-              "image/png",
-              "image/jpeg",
-              "image/webp",
-              "image/gif"
-            ],
+            "image_formats": ["image/png", "image/jpeg", "image/webp", "image/gif"],
             "image_max_bytes": 5242880,
             "max_count": 10
           },
@@ -4599,10 +4427,7 @@
             }
           ],
           "state": "pending",
-          "answerable": [
-            "client",
-            "terminal"
-          ],
+          "answerable": ["client", "terminal"],
           "created_at": "2026-12-07T01:59:00.000Z",
           "source": {
             "decoder": "mock/terminal",
@@ -4799,12 +4624,7 @@
           "input.attachments@1": {
             "images": true,
             "files": true,
-            "image_formats": [
-              "image/png",
-              "image/jpeg",
-              "image/webp",
-              "image/gif"
-            ],
+            "image_formats": ["image/png", "image/jpeg", "image/webp", "image/gif"],
             "image_max_bytes": 5242880,
             "max_count": 10
           },
@@ -5065,12 +4885,7 @@
           "input.attachments@1": {
             "images": true,
             "files": true,
-            "image_formats": [
-              "image/png",
-              "image/jpeg",
-              "image/webp",
-              "image/gif"
-            ],
+            "image_formats": ["image/png", "image/jpeg", "image/webp", "image/gif"],
             "image_max_bytes": 5242880,
             "max_count": 10
           },
@@ -5170,11 +4985,7 @@
     {
       "name": "deepseek-flash",
       "context_window": 1048576,
-      "efforts": [
-        "low",
-        "high",
-        "max"
-      ],
+      "efforts": ["low", "high", "max"],
       "default_effort": "high",
       "image_input": true,
       "id": "0190a8f0-0000-7000-8000-000000000302",
@@ -5188,41 +4999,25 @@
         "items": [
           {
             "name": "opus",
-            "efforts": [
-              "low",
-              "medium",
-              "high"
-            ],
+            "efforts": ["low", "medium", "high"],
             "default_effort": "high",
             "image_input": true
           },
           {
             "name": "fable",
-            "efforts": [
-              "low",
-              "medium",
-              "high"
-            ],
+            "efforts": ["low", "medium", "high"],
             "default_effort": "high",
             "image_input": true
           },
           {
             "name": "sonnet",
-            "efforts": [
-              "low",
-              "medium",
-              "high"
-            ],
+            "efforts": ["low", "medium", "high"],
             "default_effort": "high",
             "image_input": true
           },
           {
             "name": "haiku",
-            "efforts": [
-              "low",
-              "medium",
-              "high"
-            ],
+            "efforts": ["low", "medium", "high"],
             "default_effort": "high",
             "image_input": true
           }
@@ -5234,11 +5029,7 @@
         "items": [
           {
             "name": "deepseek-flash",
-            "efforts": [
-              "low",
-              "high",
-              "max"
-            ],
+            "efforts": ["low", "high", "max"],
             "default_effort": "high",
             "image_input": true
           }
@@ -5252,21 +5043,13 @@
         "items": [
           {
             "name": "gpt-6.2-sol",
-            "efforts": [
-              "low",
-              "medium",
-              "high"
-            ],
+            "efforts": ["low", "medium", "high"],
             "default_effort": "high",
             "image_input": true
           },
           {
             "name": "gpt-6.2-sol-mini",
-            "efforts": [
-              "low",
-              "medium",
-              "high"
-            ],
+            "efforts": ["low", "medium", "high"],
             "default_effort": "high",
             "image_input": true
           }
@@ -5280,21 +5063,13 @@
         "items": [
           {
             "name": "gemini-4-neon",
-            "efforts": [
-              "low",
-              "medium",
-              "high"
-            ],
+            "efforts": ["low", "medium", "high"],
             "default_effort": "high",
             "image_input": true
           },
           {
             "name": "gemini-4-carbon",
-            "efforts": [
-              "low",
-              "medium",
-              "high"
-            ],
+            "efforts": ["low", "medium", "high"],
             "default_effort": "high",
             "image_input": true
           }
@@ -5492,13 +5267,8 @@
             "name": "GitHub",
             "description": "Receives CI results, reviews and issues, searches code and comments",
             "version": "1.4.2",
-            "server": [
-              "bun",
-              "src/server.ts"
-            ],
-            "hosts": [
-              "api.github.com"
-            ],
+            "server": ["bun", "src/server.ts"],
+            "hosts": ["api.github.com"],
             "login": true,
             "config": [
               {
@@ -5562,9 +5332,7 @@
                       "description": "What to look for"
                     }
                   },
-                  "required": [
-                    "query"
-                  ]
+                  "required": ["query"]
                 }
               },
               {
@@ -5584,10 +5352,7 @@
                       "description": "Markdown"
                     }
                   },
-                  "required": [
-                    "number",
-                    "body"
-                  ]
+                  "required": ["number", "body"]
                 }
               }
             ]
@@ -5601,13 +5366,8 @@
             "name": "Linear",
             "description": "Receives issues assigned to you and changes their status",
             "version": "1.0.0",
-            "server": [
-              "bun",
-              "src/server.ts"
-            ],
-            "hosts": [
-              "api.linear.app"
-            ],
+            "server": ["bun", "src/server.ts"],
+            "hosts": ["api.linear.app"],
             "login": true,
             "config": [],
             "events": [
@@ -5632,9 +5392,7 @@
                       "description": "Its id"
                     }
                   },
-                  "required": [
-                    "issue"
-                  ]
+                  "required": ["issue"]
                 }
               }
             ]
@@ -5651,10 +5409,7 @@
             "icon": "icon.png",
             "version": "0.1.0",
             "cove": "0.1.18",
-            "server": [
-              "bun",
-              "src/server.ts"
-            ],
+            "server": ["bun", "src/server.ts"],
             "runs_on": "hub",
             "skill": "skill/SKILL.md",
             "hosts": [],
@@ -5713,9 +5468,7 @@
                       "minLength": 1
                     }
                   },
-                  "required": [
-                    "text"
-                  ]
+                  "required": ["text"]
                 }
               }
             ]
@@ -5729,10 +5482,7 @@
             "name": "RSS",
             "description": "Follows sites and blogs",
             "version": "1.0.0",
-            "server": [
-              "bun",
-              "src/server.ts"
-            ],
+            "server": ["bun", "src/server.ts"],
             "hosts": [],
             "login": false,
             "config": [
@@ -5762,13 +5512,8 @@
             "name": "Sentry",
             "description": "Receives new errors and reads their details",
             "version": "0.4.0",
-            "server": [
-              "bun",
-              "src/server.ts"
-            ],
-            "hosts": [
-              "sentry.io"
-            ],
+            "server": ["bun", "src/server.ts"],
+            "hosts": ["sentry.io"],
             "login": true,
             "config": [],
             "events": [
@@ -5793,9 +5538,7 @@
                       "description": "Its id"
                     }
                   },
-                  "required": [
-                    "id"
-                  ]
+                  "required": ["id"]
                 }
               }
             ]
