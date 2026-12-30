@@ -86,7 +86,7 @@ export function TargetChips({
         }}
       >
         <span className="flex min-w-0 items-center gap-tight">
-          <span className="truncate">{m.name}</span>
+          <MiddleText className="max-w-label" text={m.name} />
           <ResultDot result={online ? "ok" : "offline"} />
           {!online && <span className="sr-only">{t("nav.labelWith", { name: "", state: t("settings.offline") })}</span>}
         </span>
@@ -98,7 +98,7 @@ export function TargetChips({
     <div className="flex min-w-0 items-center gap-tight px-1" data-target-row="">
       <DropMenu
         label={t("detail.machine")}
-        className="shrink-0 rounded-item"
+        className={deviceOnly ? "min-w-0 rounded-item" : "max-w-1/2 shrink-0 rounded-item"}
         finalFocus={finalFocus}
         onOpen={onOpen}
         trigger={<Chip icon={Monitor} text={machine?.name ?? t("detail.machine")} />}

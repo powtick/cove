@@ -259,6 +259,29 @@ async def previous(browser, base):
         await pg.context.close()
 
 
+async def long_names(browser, base):
+    pg = await open_desktop(browser, base, TOPICS + "&theme=dark", 420, 600)
+    pg.set_default_timeout(5000)
+    try:
+        await change(pg, "snap.machines.find(m => m.id === 'mini').name = 'unusually-long-name-'.repeat(10);")
+        await pg.get_by_role("button", name="新话题").click()
+        await pg.get_by_label("话题名").fill("ReleaseVersion" * 7)
+        await pg.get_by_role("button", name="下一步").click()
+        await still(pg)
+        await shot(pg, "long-title")
+        sizes = await pg.locator("[data-hero], [data-target-row]").evaluate_all(
+            "es => es.map(e => [e.clientWidth, e.scrollWidth, Math.ceil(e.getBoundingClientRect().right)])")
+        assert len(sizes) == 2 and all(w >= sw and right <= 420 for w, sw, right in sizes), sizes
+        await pg.get_by_label("设备", exact=True).click()
+        await still(pg)
+        bounds = await pg.get_by_role("menu").bounding_box()
+        assert bounds["x"] >= 0 and bounds["x"] + bounds["width"] <= 420, bounds
+        await shot(pg, "long-device")
+        assert not pg.errors, pg.errors
+    finally:
+        await pg.context.close()
+
+
 CASES = {
     "D275": ("import from the topic form, cancel, then select two projects and start on a device without a directory", starting),
     "D276": ("save a topic list and use the separate home file target of a topic made from an existing session", editing),
@@ -267,4 +290,5 @@ CASES = {
     "D279": ("the home of an existing session is accessible even after that session closes", closed),
     "D280": ("twenty project choices with long names fit the narrow new-topic page", picker),
     "D281": ("without homes the menu and form omit repositories and a new main session still has a place picker", previous),
+    "D282": ("the device, its menu, and an unbroken topic name fit the narrow start page", long_names),
 }

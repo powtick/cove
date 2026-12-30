@@ -306,6 +306,8 @@ iPhone doesn't attach a PTY and doesn't change its size. A plain terminal opens 
 
 For a new main session or its replacement, the main repository determines the directory. Only the device appears in the target bar, and the box still offers the agent and its settings. A main repository never supplies the default project for an ordinary session.
 
+Long device names truncate in the middle, leaving the menu arrow visible and room for the project when present. The question can wrap within an unbroken name. Hide it if it no longer fits above the prompt.
+
 Creating doesn't use an overlay but a **new session page** (like the Codex app): Mac / iPad full screen replaces the details area with it, the sidebar's “New Session” becoming the current row; iPhone / iPad split screen pushes a page, back at the top-left. Only when choosing the target on iPhone is a sheet used, “Choose Environment” (below). “New Topic” and “Replace Main Session” are this page too ([topics §4](topics.md#4-making-a-topic), [§5](topics.md#5-changing-a-topic)).
 
 ```
