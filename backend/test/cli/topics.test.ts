@@ -6,7 +6,7 @@ const options = { resolveCwd: (path = ".") => path, generateRequestId: () => "re
 const parse = (...args: string[]) => parseCliArgs(["topic", ...args], options);
 const terminal = { json: false, isTTY: true };
 
-test("topics are only looked at: ls and get, a name in several words without quotes", () => {
+test("ls and get, a name in several words without quotes", () => {
   expect(parse("ls", "--limit", "5")).toMatchObject({ kind: "call", op: "topic/list", params: { limit: 5 } });
   expect(parse("get", "Inbox", "redesign")).toMatchObject({ kind: "call", op: "topic/get", params: { topic: "Inbox redesign" } });
   for (const args of [[], ["get"], ["create", "s1", "Mine"], ["rename", "t1", "Mine"], ["rm", "t1"]]) expect(parse(...args)).toMatchObject({ kind: "error" });
@@ -38,4 +38,12 @@ test("what is sent to a replaced session names the one that took over", () => {
   const error = { name: "session_replaced", retryable: false, session: "s9" };
   expect(formatCliError(error, terminal)).toContain("This session was replaced by s9. Send it there instead.");
   expect(JSON.parse(formatCliError(error, { json: true, isTTY: false }))).toMatchObject({ hint: "This session was replaced by s9. Send it there instead." });
+});
+
+test("topic defaults and repo edits keep remote paths on their device", () => {
+  const current = (...args: string[]) => parseCliArgs(["topic", ...args], { ...options, sessionId: "s", resolveCwd: (path) => `/here/${path}` });
+  expect(current("get")).toMatchObject({ op: "topic/get", params: {} });
+  expect(current("repo", "add", "dir", "--note", "Tests")).toMatchObject({ kind: "topic_repo", add: true, ref: "/here/dir", note: "Tests" });
+  expect(current("repo", "add", "D:\\test", "--on", "PC")).toMatchObject({ device: "PC", ref: "D:\\test" });
+  expect(parse("repo", "rm", "Tools", "--topic", "Work")).toMatchObject({ kind: "topic_repo", add: false, ref: "Tools", topic: "Work" });
 });

@@ -116,9 +116,12 @@ export class WorktreeScanner {
 
   async scanOne(entry: Pick<RepoEntry, "id" | "path">): Promise<ReportedWorkspace> {
     const rootPath = resolve(entry.path);
+    const topic = this.#repos.homeTopic(rootPath);
+    const home = topic ? { home_topic: topic } : {};
     const listRun = await this.#runner.exec("git", ["-C", rootPath, "worktree", "list", "--porcelain"], { timeoutMs: GIT_INSPECT_TIMEOUT_MS });
     if (listRun.exitCode !== 0) {
       return ReportedWorkspaceSchema.parse({
+        ...home,
         id: entry.id,
         device: this.#deviceId,
         kind: "dir",
@@ -135,9 +138,7 @@ export class WorktreeScanner {
 
     const refs = await this.#runner.exec("git", ["-C", rootPath, "for-each-ref", "--format=%(refname:lstrip=2)", "refs/heads"], { timeoutMs: GIT_INSPECT_TIMEOUT_MS });
     const worktrees: Worktree[] = [];
-    for (let i = 0; i < parsed.length; i++) {
-      const wt = parsed[i];
-      if (!wt) continue;
+    for (const [i, wt] of parsed.entries()) {
       const absWt = resolve(wt.path);
       const statusRun = await this.#runner.exec("git", ["-C", absWt, "status", "--porcelain"], { timeoutMs: GIT_INSPECT_TIMEOUT_MS });
       const uncommitted = statusRun.exitCode === 0 ? countGitStatusChanges(statusRun.stdout) : undefined;
@@ -154,6 +155,7 @@ export class WorktreeScanner {
     }
 
     return ReportedWorkspaceSchema.parse({
+      ...home,
       id: entry.id,
       device: this.#deviceId,
       kind: "git",

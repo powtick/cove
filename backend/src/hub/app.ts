@@ -55,6 +55,7 @@ import type { SessionDeps } from "./sessions/deps.js";
 import { SessionFollower } from "./sessions/follower.js";
 import { InFlightLaunches } from "./sessions/launches.js";
 import { SwitchCoordinator } from "./sessions/switch-coordinator.js";
+import { backfillHomes } from "./topics/home.js";
 import { topicEffects } from "./topics/started.js";
 import { PeerEvents } from "./watch/peer-events.js";
 
@@ -187,6 +188,7 @@ export class HubApp {
         ...options.update,
         onUpgradeError: (error) => this.#log.error("hub_upgrade_failed", { code: errorCodeForLog(error) }),
         dispatchToNode: (device, frame) => this.registry.get(device)?.send(frame),
+        pause: (ms) => new Promise<void>((resolve) => scheduler.scheduleOnce(resolve, ms)),
         nodeProtocol: (device) => this.registry.get(device)?.protocol,
         db,
         clock,
@@ -295,6 +297,7 @@ export class HubApp {
         db: this.#options.db,
         clock: this.#options.clock,
         hub: this.#options.hub,
+        topicsEnabled: this.gateway.deps.modules.includes("topics"),
         onHostAddresses: node.dockerHost ? this.#options.onHostAddresses : undefined,
         registry: this.registry,
         resources: this.resources,
@@ -418,6 +421,12 @@ export class HubApp {
 
   async #online(node: OnlineNode, name: string): Promise<void> {
     await this.gateway.publisher.devices([node.device]);
+    if (node.topicHomes && this.gateway.deps.modules.includes("topics"))
+      runDetached(
+        "topic_homes",
+        backfillHomes(this.sessions, node.device).then((ids) => this.gateway.publisher.effects({ topics: ids, homeNames: ids })),
+        (task) => this.#log.warn(task, {}),
+      );
     // Connecting waits for the node to dial its links back: it runs on its own.
     runDetached("upstream_connect", this.#host(node.host, name), (task, error) => this.#log.warn(task, { error: error instanceof Error ? error.message : String(error) }));
   }
@@ -453,7 +462,13 @@ export class HubApp {
         if (events.some(concernsInbox)) this.inboxTimeline?.written(session);
         this.schedules?.written(session, events);
       },
-      { launches: this.launches, clock: this.#options.clock, newId: this.#options.newId, topicStarted: (intent) => this.#publish("topic_started", topicEffects(intent)) },
+      {
+        launches: this.launches,
+        clock: this.#options.clock,
+        newId: this.#options.newId,
+        wakeJobs: this.#options.wakeJobs,
+        topicStarted: (intent) => this.#publish("topic_started", topicEffects(intent)),
+      },
       (id) => this.aggregator.engine.hostOf(id),
     );
   }

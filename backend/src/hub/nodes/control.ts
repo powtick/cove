@@ -11,7 +11,6 @@
 //   on this same node, a command that itself needs an `op_call` from the node) must not hold up the `launch_params`
 //   or the answer it is waiting for. They start after the reports received before them, so they see that state.
 import { type JsonObject, type JsonValue, parseJson } from "@agent-bridge/protocol";
-
 import { isCliAbpMethod, opMethod } from "../../ops/index.js";
 import { HUB_REQUESTS, type HubToNode, NODE_REQUESTS, type NodeToHub, NodeToHubSchema } from "../../ops/node-control.js";
 import type { SecretBox } from "../../platform/crypto.js";
@@ -35,6 +34,7 @@ import type { UpdateHandlerDeps } from "../handlers/updates.js";
 import { onNodeConnectedUpdates, onNodeUpdateStatus } from "../handlers/updates.js";
 import { type LaunchParamsDeps, launchParams } from "../sessions/launch-params.js";
 import type { InFlightLaunches } from "../sessions/launches.js";
+import { mainHint } from "../topics/hint.js";
 import type { NodeIdentity } from "./authenticate.js";
 import { cliPrincipal } from "./cli.js";
 import { type ControlSink, type NodeRegistry, OnlineNode } from "./registry.js";
@@ -49,6 +49,7 @@ export interface ControlDeps {
   readonly db: SqlDatabase;
   readonly clock: Clock;
   readonly hub: HubIdentity;
+  readonly topicsEnabled?: boolean;
   readonly onHostAddresses?: ((hosts: string[]) => Promise<void>) | undefined;
   readonly registry: NodeRegistry;
   readonly resources: ResourceBoard;
@@ -204,6 +205,7 @@ export class NodeControl {
     };
     await db.transaction((tx) => nodeConnected(tx, this.#id.device, facts, clock.now()));
     const node = new OnlineNode(this.#id.device, this.#id.host, this.#sink, this.#id.dockerHost, protocol);
+    node.topicHomes = hello.topic_homes === true;
     this.#node = node;
     const replaced = registry.attach(node);
     this.#log.info("node_control_connected");
@@ -302,6 +304,15 @@ export class NodeControl {
       if (!isOpen()) return;
       return this.#reply(request, out.ok ? { ok: true, result: jsonObject(out.value) } : { ok: false, error: errorData(out.error, out.data) });
     }
+    if (request.op === "topic/hint" && request.identity.kind === "session") {
+      const hint = this.#deps.topicsEnabled ? await mainHint(this.#deps.db, this.#deps.launches, node.device, request.identity.session) : undefined;
+      if (isOpen()) this.#reply(request, { ok: true, result: hint ? { hint } : {} });
+      return;
+    }
+    return this.#cli(node, request, isOpen);
+  }
+
+  async #cli(node: OnlineNode, request: Extract<Request, { type: "cli_call" }>, isOpen: () => boolean) {
     const principal = await cliPrincipal(this.#deps.db, node.device, request.identity);
     if (!isOpen()) return;
     if (principal === undefined) return this.#reply(request, { ok: false, error: errorData("forbidden") });

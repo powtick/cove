@@ -5,12 +5,23 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import type * as z from "zod";
 import { CLI_ABP_METHODS } from "../../src/ops/abp-policy.js";
-import { ABP_POLICY, type Caller, CLIENT_ROUTES, isErrorName, NODE_ROUTES, NOTIFICATIONS, OPS, type OpSpec, type Scope, TOPICS } from "../../src/ops/index.js";
+import { ABP_POLICY, type Caller, CLIENT_ROUTES, isErrorName, NODE_ROUTES, NOTIFICATIONS, OPS, type OpSpec, type Scope, TOPICS, TopicHomeReasonSchema } from "../../src/ops/index.js";
 import { HubToNodeSchema, NodeToHubSchema } from "../../src/ops/node-control.js";
 import { explicitErrors, generalErrors } from "./explicit-errors.js";
 
 const read = (name: string) => readFileSync(new URL(`../../../docs/architecture/${name}`, import.meta.url), "utf8");
 const DOC = read("api.md");
+test("the API title stands alone and home support belongs to the control hello", () => {
+  expect(DOC).toMatch(/^# [^\n]+\n\n/);
+  expect(DOC.split("\n").find((line) => line.startsWith("| `POST /node/join`"))).not.toContain("topic_homes");
+  expect(DOC.split("\n").find((line) => line.startsWith("| `hello` | `{ protocol:"))).toContain("topic_homes");
+});
+
+test("the topic failure table documents the full wire vocabulary", () => {
+  const section = read("topics.md").split("| Failure | Allowed reasons |")[1]?.split("\n\n")[0] ?? "";
+  expect(Array.from(section.matchAll(/`([^`]+)`/g), (m) => m[1])).toEqual(TopicHomeReasonSchema.options);
+});
+
 const SCOPES: readonly Scope[] = ["self"];
 
 interface Row {

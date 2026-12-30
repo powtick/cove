@@ -21,6 +21,8 @@ import {
   PUSH_ESCALATE_MS,
   RESOURCE_CRITICAL_PERCENT,
   RESOURCE_WARN_PERCENT,
+  TOPIC_REPO_NOTE_MAX_CHARS,
+  TOPIC_REPOS_MAX,
 } from "../../shared/constants.js";
 import { InstallKindSchema, UpdateTargetStateSchema } from "../../shared/schemas/device.js";
 import { CoveActorSchema } from "./actor.js";
@@ -132,6 +134,8 @@ export const SharedConstantsSchema = z
     notify_heartbeat_ms: z.int().positive().optional(),
     presence_report_interval_ms: z.int().positive().optional(),
     push_escalate_ms: z.int().positive().optional(),
+    topic_repos_max: z.int().positive().optional().describe("Maximum projects per topic. Presence indicates support for topic homes and project lists."),
+    topic_repo_note_max_chars: z.int().positive().optional().describe("Maximum UTF-16 code units in a trimmed topic project note."),
     domain_logo_max_bytes: z.int().positive().optional().describe("The largest domain logo. A hub without `domain/set_logo` leaves it out."),
   })
   .describe("Thresholds and limits clients need.");
@@ -153,6 +157,8 @@ export const SHARED_CONSTANTS = {
   notify_heartbeat_ms: NOTIFY_HEARTBEAT_MS,
   presence_report_interval_ms: PRESENCE_REPORT_INTERVAL_MS,
   push_escalate_ms: PUSH_ESCALATE_MS,
+  topic_repos_max: TOPIC_REPOS_MAX,
+  topic_repo_note_max_chars: TOPIC_REPO_NOTE_MAX_CHARS,
   domain_logo_max_bytes: DOMAIN_LOGO_MAX_BYTES,
 } satisfies SharedConstants;
 

@@ -11,6 +11,15 @@
     "name": {
       "type": "string"
     },
+    "home": {
+      "$ref": "TopicHome.json"
+    },
+    "repos": {
+      "type": "array",
+      "items": {
+        "$ref": "TopicRepo.json"
+      }
+    },
     "main_session": {
       "type": "string",
       "minLength": 1,
@@ -47,7 +56,7 @@
     "updated_at": {
       "type": "string",
       "format": "date-time",
-      "description": "Last renamed or given another main session."
+      "description": "Last renamed, given another main session or saved with a repository list."
     }
   },
   "required": [

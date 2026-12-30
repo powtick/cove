@@ -20,6 +20,10 @@ public struct SharedConstants: Codable, Hashable, Sendable {
     public var notifyHeartbeatMs: Int?
     public var presenceReportIntervalMs: Int?
     public var pushEscalateMs: Int?
+    /// Maximum projects per topic. Presence indicates support for topic homes and project lists.
+    public var topicReposMax: Int?
+    /// Maximum UTF-16 code units in a trimmed topic project note.
+    public var topicRepoNoteMaxChars: Int?
     /// The largest domain logo. A hub without `domain/set_logo` leaves it out.
     public var domainLogoMaxBytes: Int?
 
@@ -38,6 +42,8 @@ public struct SharedConstants: Codable, Hashable, Sendable {
         notifyHeartbeatMs: Int? = nil,
         presenceReportIntervalMs: Int? = nil,
         pushEscalateMs: Int? = nil,
+        topicReposMax: Int? = nil,
+        topicRepoNoteMaxChars: Int? = nil,
         domainLogoMaxBytes: Int? = nil
     ) {
         self.resourceWarnPercent = resourceWarnPercent
@@ -54,6 +60,8 @@ public struct SharedConstants: Codable, Hashable, Sendable {
         self.notifyHeartbeatMs = notifyHeartbeatMs
         self.presenceReportIntervalMs = presenceReportIntervalMs
         self.pushEscalateMs = pushEscalateMs
+        self.topicReposMax = topicReposMax
+        self.topicRepoNoteMaxChars = topicRepoNoteMaxChars
         self.domainLogoMaxBytes = domainLogoMaxBytes
     }
 
@@ -72,6 +80,8 @@ public struct SharedConstants: Codable, Hashable, Sendable {
         case notifyHeartbeatMs = "notify_heartbeat_ms"
         case presenceReportIntervalMs = "presence_report_interval_ms"
         case pushEscalateMs = "push_escalate_ms"
+        case topicReposMax = "topic_repos_max"
+        case topicRepoNoteMaxChars = "topic_repo_note_max_chars"
         case domainLogoMaxBytes = "domain_logo_max_bytes"
     }
 
@@ -91,6 +101,8 @@ public struct SharedConstants: Codable, Hashable, Sendable {
         self.notifyHeartbeatMs = try c.decodeIfPresent(Int.self, forKey: .notifyHeartbeatMs)
         self.presenceReportIntervalMs = try c.decodeIfPresent(Int.self, forKey: .presenceReportIntervalMs)
         self.pushEscalateMs = try c.decodeIfPresent(Int.self, forKey: .pushEscalateMs)
+        self.topicReposMax = try c.decodeIfPresent(Int.self, forKey: .topicReposMax)
+        self.topicRepoNoteMaxChars = try c.decodeIfPresent(Int.self, forKey: .topicRepoNoteMaxChars)
         self.domainLogoMaxBytes = try c.decodeIfPresent(Int.self, forKey: .domainLogoMaxBytes)
         if self.resourceWarnPercent < -9007199254740991 { throw schemaViolation("resource_warn_percent must be at least -9007199254740991", at: c.codingPath + [CodingKeys.resourceWarnPercent]) }
         if self.resourceWarnPercent > 9007199254740991 { throw schemaViolation("resource_warn_percent must be at most 9007199254740991", at: c.codingPath + [CodingKeys.resourceWarnPercent]) }
@@ -132,6 +144,14 @@ public struct SharedConstants: Codable, Hashable, Sendable {
             if v <= 0 { throw schemaViolation("push_escalate_ms must be more than 0", at: c.codingPath + [CodingKeys.pushEscalateMs]) }
             if v > 9007199254740991 { throw schemaViolation("push_escalate_ms must be at most 9007199254740991", at: c.codingPath + [CodingKeys.pushEscalateMs]) }
         }
+        if let v = self.topicReposMax {
+            if v <= 0 { throw schemaViolation("topic_repos_max must be more than 0", at: c.codingPath + [CodingKeys.topicReposMax]) }
+            if v > 9007199254740991 { throw schemaViolation("topic_repos_max must be at most 9007199254740991", at: c.codingPath + [CodingKeys.topicReposMax]) }
+        }
+        if let v = self.topicRepoNoteMaxChars {
+            if v <= 0 { throw schemaViolation("topic_repo_note_max_chars must be more than 0", at: c.codingPath + [CodingKeys.topicRepoNoteMaxChars]) }
+            if v > 9007199254740991 { throw schemaViolation("topic_repo_note_max_chars must be at most 9007199254740991", at: c.codingPath + [CodingKeys.topicRepoNoteMaxChars]) }
+        }
         if let v = self.domainLogoMaxBytes {
             if v <= 0 { throw schemaViolation("domain_logo_max_bytes must be more than 0", at: c.codingPath + [CodingKeys.domainLogoMaxBytes]) }
             if v > 9007199254740991 { throw schemaViolation("domain_logo_max_bytes must be at most 9007199254740991", at: c.codingPath + [CodingKeys.domainLogoMaxBytes]) }
@@ -154,6 +174,8 @@ public struct SharedConstants: Codable, Hashable, Sendable {
         try c.encodeIfPresent(self.notifyHeartbeatMs, forKey: .notifyHeartbeatMs)
         try c.encodeIfPresent(self.presenceReportIntervalMs, forKey: .presenceReportIntervalMs)
         try c.encodeIfPresent(self.pushEscalateMs, forKey: .pushEscalateMs)
+        try c.encodeIfPresent(self.topicReposMax, forKey: .topicReposMax)
+        try c.encodeIfPresent(self.topicRepoNoteMaxChars, forKey: .topicRepoNoteMaxChars)
         try c.encodeIfPresent(self.domainLogoMaxBytes, forKey: .domainLogoMaxBytes)
     }
 }

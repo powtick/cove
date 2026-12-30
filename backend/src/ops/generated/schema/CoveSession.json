@@ -101,6 +101,15 @@
     "pending_switch": {
       "$ref": "PendingSwitch.json"
     },
+    "home_topic": {
+      "description": "Topic whose home this session runs in, including dissolved topics.",
+      "type": "string",
+      "minLength": 1
+    },
+    "home_name": {
+      "description": "Current topic name or last name at dissolution.",
+      "type": "string"
+    },
     "topic": {
       "description": "The topic it is in. One that is not in `topic/list` any more counts as none.",
       "type": "string",

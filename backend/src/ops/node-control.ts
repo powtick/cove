@@ -50,6 +50,7 @@ export const NODE_REQUESTS = {
 
 /** Operations the hub hands to a node with `op_call`. */
 export const NODE_OPS = [
+  "topic/home",
   "worktree/create",
   "worktree/discard",
   "worktree/restore",
@@ -111,6 +112,7 @@ export const NodeToHubSchema = z.union([
     type: z.literal("hello"),
     protocol: z.object({ min: z.int().min(1), max: z.int().min(1) }),
     ...NodeFactsSchema.shape,
+    topic_homes: z.boolean().optional(),
   }),
   z.object({ type: z.literal("host_addresses"), hosts: NetworkHostsSchema }),
   z.object({ type: z.literal("resources"), sample: ResourcesSchema }),

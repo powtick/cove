@@ -1,6 +1,6 @@
 // Persistent registry of local workspace directories (`~/.cove/node/repos.json`, format 1, mode 0600).
 // Worktrees themselves are read live via `git worktree list`, never cached here.
-import { resolve } from "node:path";
+import { basename, dirname, resolve } from "node:path";
 import { TimestampSchema } from "@agent-bridge/protocol";
 import * as z from "zod";
 
@@ -27,12 +27,14 @@ export class RepoRegistry {
   readonly #path: string;
   readonly #clock: Clock;
   readonly #generateId: () => string;
+  readonly #topicsDir: string | undefined;
   readonly #platform: NodeJS.Platform;
   #writing: Promise<unknown> = Promise.resolve();
   #byId = new Map<string, RepoEntry>();
 
-  constructor(options: { readonly path: string; readonly clock: Clock; readonly generateId: () => string; readonly platform?: NodeJS.Platform }) {
+  constructor(options: { readonly path: string; readonly clock: Clock; readonly generateId: () => string; readonly topicsDir?: string; readonly platform?: NodeJS.Platform }) {
     this.#path = options.path;
+    this.#topicsDir = options.topicsDir;
     this.#clock = options.clock;
     this.#generateId = options.generateId;
     this.#platform = options.platform ?? process.platform;
@@ -42,8 +44,21 @@ export class RepoRegistry {
     return this.#write(async () => {
       const res = await readJsonFile(this.#path, ReposFileSchema);
       if (!res.ok && res.kind !== "missing") throw new Error(res.message);
-      this.#byId = new Map((res.ok ? res.value.repos : []).map((repo) => [repo.id, repo]));
+      const { projects, homes } = this.#split(res.ok ? res.value.repos : []);
+      this.#byId = new Map([...projects, ...homes].map((repo) => [repo.id, repo]));
     });
+  }
+
+  /** Both the registry and the scanner use physical paths, including when the user home is a symlink. */
+  homeTopic(path: string): string | undefined {
+    return this.#topicsDir && samePathFor(this.#platform, dirname(path), this.#topicsDir) ? basename(path) : undefined;
+  }
+
+  #split(entries: readonly RepoEntry[]) {
+    const projects: RepoEntry[] = [];
+    const homes: RepoEntry[] = [];
+    for (const entry of entries) (this.homeTopic(entry.path) ? homes : projects).push(entry);
+    return { projects, homes };
   }
 
   list(): RepoEntry[] {
@@ -71,7 +86,8 @@ export class RepoRegistry {
       const entry = { id: preferredId ?? this.#generateId(), path: normalized, added_at: new Date(this.#clock.now()).toISOString(), source };
       const next = new Map(this.#byId);
       next.set(entry.id, entry);
-      await this.#persist([...next.values()]);
+      const { projects, homes } = this.#split([...next.values()]);
+      await this.#persist([...projects, ...homes]);
       return entry;
     });
   }
@@ -86,10 +102,10 @@ export class RepoRegistry {
 
   move(id: string, before?: string): Promise<boolean> {
     return this.#write(async () => {
-      const current = this.list();
-      const next = moveWorkspace(current, id, before);
+      const { projects, homes } = this.#split(this.list());
+      const next = moveWorkspace(projects, id, before);
       if (!next) return false;
-      if (next !== current) await this.#persist(next);
+      if (next !== projects) await this.#persist([...next, ...homes]);
       return true;
     });
   }

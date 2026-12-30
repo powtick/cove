@@ -8,7 +8,7 @@ import type { NodeAnswer, NodeCalls } from "../handlers/context.js";
 import type { InFlightLaunches } from "./launches.js";
 
 /** ABP methods the hub calls as itself, on its own connection to the aggregator. */
-export type HubAbpMethod = "session/create" | "session/resume" | "session/set_meta" | "session/close" | "session/prompt" | "session/subscribe" | "session/unsubscribe";
+export type HubAbpMethod = "session/interrupt" | "session/create" | "session/resume" | "session/set_meta" | "session/close" | "session/prompt" | "session/subscribe" | "session/unsubscribe";
 
 /**
  * The hub's own calls to the aggregator. Answers like a node call: `unreachable` when the node's bridge is not
@@ -32,6 +32,7 @@ export interface SessionDeps {
   readonly nodes: NodeCalls;
   readonly abp: HubAbp;
   readonly launches: InFlightLaunches;
+  readonly pause?: (ms: number) => Promise<void>;
   readonly launchProgress?: ((progress: SessionLaunchProgress) => void) | undefined;
   readonly commit?: Commit | undefined;
 }

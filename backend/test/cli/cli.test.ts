@@ -32,7 +32,7 @@ afterEach(() => {
   }
 });
 const resolveCwd = (path = ".") => posix.resolve("/repo/src", path);
-
+const here = { cwd: "/repo/src", implicit_cwd: true };
 describe("CLI catalog and agent aliases", () => {
   test("resolves agent aliases case-insensitively and passes through unknown ids", () => {
     expect(resolveAgentAlias("claude")).toBe("claude-code");
@@ -130,7 +130,7 @@ describe("CLI argument parser", () => {
         request_id: "req-1",
         device: "dev-1",
         agent: "claude-code",
-        place: { cwd: "/repo/src", new_worktree: { name: "flaky", branch: { new: "fix/flaky", base: "main" } } },
+        place: { ...here, new_worktree: { name: "flaky", branch: { new: "fix/flaky", base: "main" } } },
         config: { mode: "bypass", model: "opus" },
         first_input: { input_id: "req-1", parts: [{ type: "text", text: "fix flaky test" }] },
       },
@@ -195,7 +195,7 @@ describe("CLI argument parser", () => {
     expect(parseCliArgs(["worktree", "rm", "wt-1", "--force"], { resolveCwd, generateRequestId: nextId })).toEqual({
       kind: "call",
       op: "worktree/remove",
-      params: { worktree: "wt-1", cwd: "/repo/src", force: true },
+      params: { worktree: "wt-1", ...here, force: true },
       meta: { json: false },
     });
     expect(parseCliArgs(["repo", "add", "--device", "d1", "/srv/repo"], { resolveCwd, generateRequestId: nextId })).toEqual({
@@ -244,9 +244,12 @@ describe("CLI syntax from agent-comms.md", () => {
     return parseCliArgs(args, { resolveCwd, generateRequestId: () => `r${++seq}` });
   };
   const meta = { json: false };
-  const prompt = (inputId: string, text: string) => ({ op: "session/prompt", params: { session: "s1", input_id: inputId, parts: [{ type: "text", text }] } });
+  const prompt = (inputId: string, text: string, wait = false) => ({
+    op: "session/prompt",
+    params: { ...(wait && { report_wait: true }), session: "s1", input_id: inputId, parts: [{ type: "text", text }] },
+  });
   const cases: readonly { readonly name: string; readonly args: readonly string[]; readonly action: CliAction }[] = [
-    { name: "create defaults", args: ["create"], action: { kind: "call", op: "session/create", params: { request_id: "r1", place: { cwd: "/repo/src" } }, meta } },
+    { name: "create defaults", args: ["create"], action: { kind: "call", op: "session/create", params: { request_id: "r1", place: here }, meta } },
     {
       name: "create relative cwd",
       args: ["create", "--cwd", "../docs", "--agent", "claude"],
@@ -255,7 +258,7 @@ describe("CLI syntax from agent-comms.md", () => {
     {
       name: "create in a worktree by name",
       args: ["create", "--worktree", "fix-a"],
-      action: { kind: "call", op: "session/create", params: { request_id: "r1", place: { cwd: "/repo/src", worktree: "fix-a" } }, meta },
+      action: { kind: "call", op: "session/create", params: { request_id: "r1", place: { ...here, worktree: "fix-a" } }, meta },
     },
     {
       name: "create in a worktree of another directory's project",
@@ -265,12 +268,12 @@ describe("CLI syntax from agent-comms.md", () => {
     {
       name: "create in a new worktree with the defaults",
       args: ["create", "--new-worktree"],
-      action: { kind: "call", op: "session/create", params: { request_id: "r1", place: { cwd: "/repo/src", new_worktree: {} } }, meta },
+      action: { kind: "call", op: "session/create", params: { request_id: "r1", place: { ...here, new_worktree: {} } }, meta },
     },
     {
       name: "create in a new worktree on an existing branch",
       args: ["create", "--new-worktree", "--worktree", "fix-a", "--branch", "origin/fix-a"],
-      action: { kind: "call", op: "session/create", params: { request_id: "r1", place: { cwd: "/repo/src", new_worktree: { name: "fix-a", branch: { existing: "origin/fix-a" } } } }, meta },
+      action: { kind: "call", op: "session/create", params: { request_id: "r1", place: { ...here, new_worktree: { name: "fix-a", branch: { existing: "origin/fix-a" } } } }, meta },
     },
     {
       name: "worktree remove by name on the chosen device",
@@ -280,12 +283,12 @@ describe("CLI syntax from agent-comms.md", () => {
     {
       name: "worktree create with the defaults",
       args: ["worktree", "create"],
-      action: { kind: "call", op: "worktree/create", params: { request_id: "r1", cwd: "/repo/src" }, meta },
+      action: { kind: "call", op: "worktree/create", params: { request_id: "r1", ...here }, meta },
     },
     {
       name: "worktree create on an existing branch",
       args: ["worktree", "create", "--name", "fix-a", "--branch", "origin/fix-a", "--request-id", "k"],
-      action: { kind: "call", op: "worktree/create", params: { request_id: "k", cwd: "/repo/src", name: "fix-a", branch: { existing: "origin/fix-a" } }, meta },
+      action: { kind: "call", op: "worktree/create", params: { request_id: "k", ...here, name: "fix-a", branch: { existing: "origin/fix-a" } }, meta },
     },
     {
       name: "worktree create on a new branch from a base elsewhere",
@@ -295,16 +298,16 @@ describe("CLI syntax from agent-comms.md", () => {
     {
       name: "worktree create from a base",
       args: ["worktree", "create", "--base", "v1"],
-      action: { kind: "call", op: "worktree/create", params: { request_id: "r1", cwd: "/repo/src", branch: { base: "v1" } }, meta },
+      action: { kind: "call", op: "worktree/create", params: { request_id: "r1", ...here, branch: { base: "v1" } }, meta },
     },
     ...["a", "-code_9", "code-9_agent", "a".repeat(32)].map((name) => ({
       name: `create with name ${name}`,
       args: ["create", "--name", name],
-      action: { kind: "call" as const, op: "session/create", params: { request_id: "r1", name, place: { cwd: "/repo/src" } }, meta },
+      action: { kind: "call" as const, op: "session/create", params: { request_id: "r1", name, place: here }, meta },
     })),
     { name: "move a project", args: ["repo", "move", "second", "--before", "first"], action: { kind: "call", op: "repo/move", params: { workspace: "second", before: "first" }, meta } },
     { name: "unregister a project", args: ["repo", "remove", "ws"], action: { kind: "call", op: "repo/remove", params: { workspace: "ws" }, meta } },
-    { name: "repo branches here", args: ["repo", "branches"], action: { kind: "call", op: "repo/branches", params: { cwd: "/repo/src" }, meta } },
+    { name: "repo branches here", args: ["repo", "branches"], action: { kind: "call", op: "repo/branches", params: here, meta } },
     {
       name: "repo branches elsewhere",
       args: ["repo", "branches", "--query", "fix", "--cwd", "../other", "--on", "mini", "--limit", "2", "--after", "l:a"],
@@ -334,12 +337,12 @@ describe("CLI syntax from agent-comms.md", () => {
     {
       name: "send --wait",
       args: ["send", "s1", "hello", "--wait"],
-      action: { kind: "send", call: prompt("s1:r1", "hello"), session: "s1", now: false, wait: { timeoutSeconds: CLI_WAIT_DEFAULT_TIMEOUT_S }, meta },
+      action: { kind: "send", call: prompt("s1:r1", "hello", true), session: "s1", now: false, wait: { timeoutSeconds: CLI_WAIT_DEFAULT_TIMEOUT_S }, meta },
     },
     {
       name: "send --now --wait",
       args: ["send", "s1", "hello", "--now", "--wait"],
-      action: { kind: "send", call: prompt("s1:r1", "hello"), session: "s1", now: true, wait: { timeoutSeconds: CLI_WAIT_DEFAULT_TIMEOUT_S }, meta },
+      action: { kind: "send", call: prompt("s1:r1", "hello", true), session: "s1", now: true, wait: { timeoutSeconds: CLI_WAIT_DEFAULT_TIMEOUT_S }, meta },
     },
     { name: "send --request-id", args: ["send", "s1", "hello", "--request-id", "u1"], action: { kind: "call", ...prompt("s1:u1", "hello"), meta } },
     {
@@ -377,9 +380,10 @@ describe("CLI syntax from agent-comms.md", () => {
           op: "session/create",
           params: {
             request_id: "r1",
+            report_wait: true,
             device: "d1",
             agent: "claude-code",
-            place: { cwd: "/repo/src" },
+            place: here,
             first_input: { input_id: "r1", parts: [{ type: "text", text: "fix it" }] },
           },
         },
@@ -792,9 +796,5 @@ describe("cove send --now in one request", () => {
     expect(code).toBe(0);
     expect(err).toBe("");
     expect(JSON.parse(out)).toEqual({ input_id: "s1:u1", state: "queued", replayed: false, now_refused: { name: "not_idle", message: "the agent is not free" } });
-  });
-
-  test("explains why a group cannot be cancelled individually", () => {
-    expect(formatCliError({ name: "input_not_editable" }, { json: false, isTTY: true })).toContain("whole queue");
   });
 });

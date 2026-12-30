@@ -81,7 +81,10 @@ export class PostgresAbpStore implements Store {
   readonly #db: SqlDatabase;
   readonly #writes = new Map<string, Promise<void>>();
 
-  constructor(db: SqlDatabase) {
+  constructor(
+    db: SqlDatabase,
+    private readonly onBatch?: (tx: SqlRunner, session: string, writes: readonly StoreWrite[]) => Promise<(() => void) | undefined>,
+  ) {
     this.#db = db;
   }
 
@@ -308,13 +311,16 @@ export class PostgresAbpStore implements Store {
 
   /** Take a place in session order before the pool can hand a later write a connection first. */
   #write(session: string, writes: readonly StoreWrite[]): Promise<void> {
-    const run = () =>
-      this.#db.transaction(async (tx) => {
+    const run = async () => {
+      const afterCommit = await this.#db.transaction(async (tx) => {
         const { rows } = await tx.query<{ epoch: number }>(LOCK_SESSION, [session]);
         const state = rows[0];
         if (!state) throw new Error("could not lock the stored session");
         await this.#apply(tx, session, state, writes);
+        return this.onBatch?.(tx, session, writes);
       });
+      afterCommit?.();
+    };
     const previous = this.#writes.get(session);
     const written = previous === undefined ? run() : previous.then(run, run);
     this.#writes.set(session, written);

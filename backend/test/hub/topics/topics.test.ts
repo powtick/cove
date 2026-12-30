@@ -4,17 +4,20 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import type { World } from "@agent-bridge/conformance";
 import { isJsonObject, type JsonObject } from "@agent-bridge/protocol";
 import type * as z from "zod";
-
 import type { HubApp } from "../../../src/hub/app.js";
 import { getRequest } from "../../../src/hub/db/repos/requests.js";
 import { insertSession } from "../../../src/hub/db/repos/session-writes.js";
+import { replaceWorkspaces } from "../../../src/hub/db/repos/workspaces.js";
 import { jsonObject } from "../../../src/hub/handlers/context.js";
 import { JobRunner } from "../../../src/hub/jobs/runner.js";
 import { topicJobHandlers } from "../../../src/hub/topics/closing.js";
+import { backfillHomes } from "../../../src/hub/topics/home.js";
+import { beginMove } from "../../../src/hub/topics/moving.js";
 import { type CoveActor, OPS, type OpName, type OpResult, opMethod } from "../../../src/ops/index.js";
 import { TOPIC_CLOSE_RETRY_MS } from "../../../src/shared/constants.js";
+import { runDetached } from "../../../src/shared/detached.js";
 import { type ContractPeer, expectError, readResult, rpc } from "../../contract/case.js";
-import { agent, ids, now } from "../../contract/fixtures.js";
+import { agent, ids, now, version } from "../../contract/fixtures.js";
 import { hello, initialize as initializeParams } from "../../contract/gateway.js";
 import { hubDatabaseTemplate } from "../../contract/hub-database.js";
 import { clientPeer, FakeNode } from "../../contract/hub-peers.js";
@@ -314,7 +317,7 @@ describe("taking a topic away", () => {
 });
 
 describe("what agents can do with topics", () => {
-  test("look them up by name or id, and nothing else", async () => {
+  test("look up topics and edit projects while the App controls the main session", async () => {
     const { topic, session } = await start("Inbox redesign");
     const child = await sendOut(session.id);
     await whole(topic.id);
@@ -330,6 +333,10 @@ describe("what agents can do with topics", () => {
           ],
         },
       });
+    expect(await asAgent(child, "topic/repos", { topic: topic.id, version: topic.version, repos: [{ device: ids.personalDevice, workspace: ids.workspace }] })).toMatchObject({
+      ok: true,
+      result: { topic: { version: topic.version + 1 } },
+    });
     await start("Inbox redesign");
     expect(await asAgent(ids.session, "topic/get", { topic: "Inbox redesign" })).toMatchObject({ ok: false, error: { name: "conflict" } });
     for (const [op, params] of [
@@ -355,4 +362,187 @@ test("the user writes to a former main session as to any other: while it runs, n
   jobs.wake();
   await until(() => closed(old.id));
   expectError(await rpc(owner)("session/prompt", input("too-late")), "archived");
+});
+
+test("project snapshots, optimistic list saves, authenticated defaults and removed projects", async () => {
+  const project = { device: ids.personalDevice, workspace: ids.workspace, note: "Backend" };
+  const { topic, session } = await call("topic/start", launch({ topic_name: "Many", repos: [project] }));
+  expect(topic.repos).toMatchObject([{ ...project, removed: false }]);
+  expect(topic.home).toMatchObject({ device: ids.personalDevice, ready: false });
+  expect(await asAgent(session.id, "topic/get", {})).toMatchObject({ ok: true, result: { topic: { id: topic.id } } });
+  const save = { topic: topic.id, version: 1, repos: [{ ...project, note: "Docs" }] };
+  expect((await call("topic/repos", save)).topic).toMatchObject({ version: 2, repos: [{ note: "Docs" }] });
+  expectError(await rpc(phone)(opMethod("topic/repos"), save), "conflict", { current: { version: 2 } });
+  await harness.db.query("delete from device_workspaces where id=$1", [ids.workspace]);
+  expect((await whole(topic.id)).topic.repos).toMatchObject([{ removed: true, note: "Docs", path: topic.repos?.[0]?.path }]);
+  expect((await call("topic/repos", { ...save, version: 2, repos: [] })).topic.repos).toEqual([]);
+  expectError(await rpc(phone)(opMethod("topic/repos"), { ...save, version: 3 }), "not_found");
+});
+
+function supportHomes() {
+  const online = app.registry.get(ids.personalDevice);
+  if (!online) throw new Error("fixture offline");
+  online.topicHomes = true;
+  const steps: string[] = [];
+  node.onFrame((frame) => {
+    if (frame.type !== "op_call" || frame.op !== "topic/home" || !isJsonObject(frame.params) || !isJsonObject(frame.params.step)) return;
+    const { topic, step } = frame.params;
+    steps.push(String(step.action));
+    const result = step.action === "discard" ? { discarded: true } : { path: `/topics/${topic}`, workspace: `ws-${topic}`, fingerprint: "original" };
+    runDetached("reply", node.send({ type: "op_call_result", id: frame.id, ok: true, result }));
+  });
+  return steps;
+}
+
+test("home-aware nodes open at the home and reclaim a failed launch", async () => {
+  const steps = supportHomes();
+  const { place: _, ...request } = launch({ topic_name: "Home" });
+  const { topic, session } = await call("topic/start", request);
+  expect(topic.home).toMatchObject({ ready: true, device: ids.personalDevice, path: `/topics/${topic.id}`, files: `topic-home:${topic.id}:${ids.personalDevice}` });
+  await whole(topic.id);
+  expect((await listed(session.id))?.home_topic).toBe(topic.id);
+  failing = true;
+  expectError(await rpc(owner)(opMethod("topic/start"), { ...request, request_id: "failed" }), "launch_failed");
+  expect(steps).toEqual(["ensure", "ensure", "discard"]);
+});
+test("a node without homes still accepts explicit locations, then backfills on upgrade", async () => {
+  const { topic } = await start();
+  expect(topic.home?.ready).toBe(false);
+  supportHomes();
+  expect(await backfillHomes(app.sessions, ids.personalDevice, topic.id)).toEqual([topic.id]);
+  expect(await backfillHomes(app.sessions, ids.personalDevice, topic.id)).toEqual([]);
+  expect((await whole(topic.id)).topic.home?.ready).toBe(true);
+  const existing = await call("topic/create", { session: ids.session, name: "Existing" });
+  expect(existing.topic.home?.ready).toBe(true);
+});
+test("only one concurrent replacement may install a home", async () => {
+  supportHomes();
+  const { topic } = await start();
+  const request = () => {
+    const { place: _, ...p } = launch({ topic: topic.id, replaces: topic.main_session });
+    return p;
+  };
+  const replies = await Promise.all([owner, phone].map((peer) => rpc(peer)(opMethod("topic/replace"), request())));
+  expect(replies.filter((r) => "result" in r)).toHaveLength(1);
+  expect(replies.filter((r) => "error" in r)).toHaveLength(1);
+});
+
+test("only the main receives the current facts and a main working elsewhere gets a reading instruction", async () => {
+  supportHomes();
+  const { session } = await start();
+  const child = await sendOut(session.id);
+  const hints = await asAgent(session.id, "topic/hint", {});
+  expect(JSON.stringify(hints)).toContain("Payments");
+  expect(JSON.stringify(hints)).toContain("Read AGENTS.md");
+  expect(await asAgent(child, "topic/hint", {})).toMatchObject({ result: {} });
+});
+
+test("creating without a first input stores the default but promises no report", async () => {
+  const { session } = await start();
+  const created = await asAgent(session.id, "session/create", launch({}));
+  expect(created).toMatchObject({ ok: true, result: { report: false } });
+  if (!created.ok || !isJsonObject(created.result) || !isJsonObject(created.result.session)) throw new Error("missing child");
+  const child = String(created.result.session.id);
+  expect(await asAgent(session.id, "session/prompt", { session: child, input_id: "first", parts: [{ type: "text", text: "task" }] })).toMatchObject({ ok: true, result: { report: true } });
+});
+
+test("create and send expose actual defaults through the authenticated CLI", async () => {
+  const { session } = await start();
+  for (const report of [true, false]) {
+    const firstInput = { input_id: "first-" + report, parts: [{ type: "text", text: "test" }] };
+    const created = await asAgent(session.id, "session/create", launch({ first_input: firstInput, ...(!report && { report }) }));
+    expect(created).toMatchObject({ ok: true, result: { report } });
+    if (!created.ok || !isJsonObject(created.result) || !isJsonObject(created.result.session)) throw new Error("missing child");
+    const child = String(created.result.session.id);
+    expect((await harness.db.query("select report_default from sessions where id=$1", [child])).rows[0]?.report_default).toBe(report);
+    const input = { session: child, input_id: "next-" + report, parts: firstInput.parts };
+    expect(await asAgent(session.id, "session/prompt", input)).toMatchObject({ ok: true, result: { report } });
+    expect(await asAgent(session.id, "session/report_wait", { session: child })).toMatchObject({ ok: true });
+    const direct = await node.cli({ kind: "device" }, "session/prompt", { ...input, input_id: "direct-" + report, report: true });
+    expect(direct).toMatchObject({ ok: true, result: { report: false } });
+  }
+});
+
+test("the panel can reach an active home by its own handle and loses access on dissolution", async () => {
+  supportHomes();
+  const { topic } = await start("Files");
+  const home = topic.home;
+  if (!home?.files || !home.path) throw new Error("missing file target");
+  const params = { session: home.files, path: home.path };
+  node.onFrame((frame) => {
+    if (frame.type !== "op_call" || frame.op !== "fs/list") return;
+    expect(frame.params).toEqual(params);
+    runDetached("reply", node.send({ type: "op_call_result", id: frame.id, ok: true, result: { items: [] } }));
+  });
+  expect(await call("fs/list", params)).toEqual({ items: [] });
+  await call("topic/dissolve", { topic: topic.id, close_sessions: false });
+  expectError(await rpc(phone)(opMethod("fs/list"), params), "not_found");
+});
+
+test("device rename pushes the current home and removed project device names", async () => {
+  const project = { device: ids.personalDevice, workspace: ids.workspace };
+  const { topic } = await call("topic/start", launch({ topic_name: "Names", repos: [project] }));
+  await harness.db.query("delete from device_workspaces where id=$1", [ids.workspace]);
+  const { cursor } = await call("topic/list", {});
+  await rpc(owner)("_cove/watch", { subscriptions: [{ topic: "session_topics", after: jsonObject(cursor) }] });
+  topicsSeen(owner);
+  await call("device/rename", { device: project.device, version, name: "Changed" });
+  await app.idle();
+  expect(topicsSeen(owner)).toContainEqual(
+    expect.objectContaining({
+      upserts: expect.arrayContaining([
+        expect.objectContaining({ id: topic.id, home: expect.objectContaining({ device_name: "Changed" }), repos: [expect.objectContaining({ device_name: "Changed", removed: true })] }),
+      ]),
+    }),
+  );
+});
+
+test("App, CLI and agent sends see a retryable conflict until the move releases the session", async () => {
+  const { session } = await start();
+  const input = { session: session.id, input_id: "kept", parts: [{ type: "text", text: "Keep my text" }] };
+  const release = beginMove(harness.db, session.id, ids.personalDevice);
+  const error = { reason: "topic_moving", retryable: true };
+  expect(await rpc(owner)("session/prompt", input)).toMatchObject({ error: { data: { name: "conflict", ...error } } });
+  expect(await node.cli({ kind: "device" }, "session/prompt", input)).toMatchObject({ ok: false, error: { name: "conflict", ...error } });
+  expect(await asAgent(session.id, "session/prompt", input)).toMatchObject({ ok: false, error: { name: "conflict", ...error } });
+  release();
+  expect(await rpc(owner)("session/prompt", input)).toHaveProperty("result");
+});
+
+test("the CLI requires an explicit directory to use a topic home, including after dissolution", async () => {
+  supportHomes();
+  const { place: _, ...params } = launch({ topic_name: "Home" });
+  const { topic } = await call("topic/start", params);
+  const device = ids.personalDevice,
+    id = String(topic.home?.workspace),
+    cwd = String(topic.home?.path);
+  await replaceWorkspaces(harness.db, device, [{ id, device, path: cwd, name: "Home", kind: "dir", worktrees: [] }], new Date(now));
+  await call("topic/dissolve", { topic: topic.id, close_sessions: false });
+  const here = { cwd, implicit_cwd: true };
+  const error = { ok: false, error: { name: "invalid_params", message: expect.stringContaining("--cwd") } };
+  expect(await node.cli({ kind: "device" }, "session/create", launch({ place: here }))).toMatchObject(error);
+  expect(await node.cli({ kind: "device" }, "worktree/create", { ...here, request_id: "from-home" })).toMatchObject(error);
+  expect(await node.cli({ kind: "device" }, "session/create", launch({ place: { cwd } }))).toMatchObject({ ok: true });
+});
+
+test("home names follow renames and survive dissolution on sessions and workspaces", async () => {
+  supportHomes();
+  const { place: _, ...params } = launch({ topic_name: "Initial" });
+  const { topic, session } = await call("topic/start", params);
+  const device = ids.personalDevice,
+    workspace = String(topic.home?.workspace);
+  const data = { id: workspace, device, kind: "dir", path: topic.home?.path, name: "Folder", worktrees: [] };
+  await harness.db.query("insert into device_workspaces(device_id,id,data,position,created_at,updated_at) values($1,$2,$3::text::jsonb,5,$4,$4)", [device, workspace, JSON.stringify(data), now]);
+  const check = async (name: string) => {
+    const expected = { home_topic: topic.id, home_name: name };
+    expect(await listed(session.id)).toMatchObject(expected);
+    expect((await call("worktree/list", { device })).items.find((w) => w.id === workspace)).toMatchObject(expected);
+  };
+  await check("Initial");
+  await call("topic/rename", { topic: topic.id, name: "Final", version: topic.version });
+  await check("Final");
+  await call("topic/dissolve", { topic: topic.id, close_sessions: false });
+  await check("Final");
+  const other = await start("Other");
+  expectError(await rpc(owner)(opMethod("topic/repos"), { topic: other.topic.id, version: other.topic.version, repos: [{ device, workspace }] }), "not_found");
 });

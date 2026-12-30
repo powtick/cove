@@ -302,11 +302,11 @@ Domains have no user profile any more, and no operation reads or writes this tab
 | `device_id` | `text` | FK → `devices(id)` on delete restrict |
 | `id` | `text` | workspace id (= ABP workspace id) |
 | `data` | `jsonb` | not null, the projects and checkouts reported by the node |
-| `position` | `integer` | not null, ≥ 0, equal to the project's index in this report's array. Index `(device_id, position)` for ordered pagination |
+| `position` | `integer` | not null, ≥ 0, report order within the device with topic homes grouped last. Only ordinary projects expose this index as their position. Index `(device_id, position)` for ordered pagination |
 | `path` | `text` | A stored column generated from `data.path`, not null; index `(device_id, path)` for matching the directory page |
 
 - `repo/remove` checks unarchived ordinary sessions by device and project. The hub checks in-flight launches before and after querying the database, matching by `sessions.workspace_id`. Sessions without this value, such as adopted ones, are matched by the summary written in the same transaction or by the `worktree_id` under the project. Removing the registration only updates the project cache; archived rows and summaries are kept, and resume resolves by the original path and writes back the new project and checkout id.
-- PK `(device_id, id)`. On receiving `worktrees` it updates positions and data in one transaction and removes absent projects. A position-only change also pushes that project. A Git project's `data.local_branches` keeps the last reported local branch names, used to judge while the node is offline whether an archived session's original branch still exists. When the CLI creates a session it matches directories and checkouts among these registrations for the target device. The source of truth is the node's local `repos.json` ([storage.md](storage.md#node-local-files)).
+- PK `(device_id, id)`. On receiving `worktrees` it updates positions and data in one transaction and removes absent projects. A position-only change also pushes that project. A Git project's `data.local_branches` keeps the last reported local branch names, used to judge while the node is offline whether an archived session's original branch still exists. CLI directory lookup includes retained home identities so that implicit directory selection skips topic homes even after dissolution. The source of truth is the node's local `repos.json` ([storage.md](storage.md#node-local-files)).
 
 #### `backups`: backup records
 
@@ -342,7 +342,7 @@ Domains have no user profile any more, and no operation reads or writes this tab
 - Kinds (names written in `hub/jobs/kinds.ts`):
   - M1: `backup_daily`, `cleanup_uploads`, `cleanup_requests`, `cleanup_tokens`, `cleanup_audit`, `cleanup_terminal_log`, `cleanup_migration_backups`, `backfill_<n>`;
   - M2: `push_send`, `push_withdraw`, `push_escalate`, `cleanup_notifications`;
-  - scheduled tasks: `task_due` (one row per task that has a next time, `dedupe_key` = the task id, replaced with a new row whenever that time changes), `cleanup_task_runs`; topics: `topic_close` (`dedupe_key` = the session to close);
+  - scheduled tasks: `task_due` (one row per task that has a next time, `dedupe_key` = the task id, replaced with a new row whenever that time changes), `cleanup_task_runs`; topics: `topic_home` (backfill after explicit replacement, keyed by the new session), `topic_close` (`dedupe_key` = the session to close);
   - M7: `update_round`.
 - M1's kinds are resident: one row each (`dedupe_key` an empty string), not deleted when done but `run_at` changed to schedule the next. The cleanups are written at the hub's first startup and run once immediately; `backup_daily` is written only after the domain is created, first running at the next local 3 a.m. A cleanup batch that deletes a full `CLEANUP_BATCH` rows runs again immediately, otherwise after `CLEANUP_INTERVAL_MS` (1 hour); `cleanup_uploads` and `cleanup_terminal_log` skip this round when a backup is running.
 - After a failure it backs off per the rule the kind declares (`JOB_RETRY_FIRST_MS` = starts at 1 minute and doubles, up to `JOB_RETRY_MAX_MS` = 1 hour); resident kinds never give up, and `last_error` stays until the next success; ones with an attempt limit or past `deadline_at` are recorded as `failed` and deleted after `FAILED_JOB_KEEP_MS` (7 days). The hub takes only kinds it recognizes; other kinds written by a newer hub are left alone.
@@ -549,10 +549,10 @@ When one transaction locks several tables, **follow the order below**, and withi
 
 ```
 domain_settings → devices → nodes → clients → credentials → one_time_tokens
-→ providers → provider_models → session_topics → sessions → session_switches → tasks → task_runs → files → domain_profiles → uploads → file_uses
+→ providers → provider_models → session_topics → topic_homes → sessions → session_switches → tasks → task_runs → files → domain_profiles → uploads → file_uses
 → plugin_libraries → plugins → plugin_events
 → updates → update_targets → backups → push_registrations → notifications → notification_deliveries → notification_receipts
-→ device_agents → device_workspaces → requests → jobs → audit_log
+→ device_agents → device_workspaces → turn_reports → delegations → requests → jobs → audit_log
 ```
 
 Pairing and node joining lock the code row first, then register devices and credentials in the order above, and finally mark the locked code as used.
@@ -580,8 +580,6 @@ ABP hosted tables are written only in `abp-store/`'s own transactions, never in 
 - A deadlock or lock timeout returns `db_busy` (`retryable`), and only operations carrying a request number are retried once by the entry point.
 - The database structure is verified with a Postgres advisory lock (key `SCHEMA_ADVISORY_LOCK_KEY`).
 
----
-
 ## 5. Migration files
 
 Baseline migrations are in `hub/db/migrations/`, executed by sequence number.
@@ -596,5 +594,6 @@ Baseline migrations are in `hub/db/migrations/`, executed by sequence number.
 | `0006_task_options.sql` | The options of a task added after its first release (§3.4) |
 | `0007_topics.sql` | `session_topics`, and `topic_id` and `replaced_by` of `sessions` ([topics.md](topics.md#5-table)) |
 | `0008_inbox.sql` | `inbox_entries`, `inbox_epoch`, `inbox_seq` and `inbox_since` of `sessions` ([inbox.md](inbox.md#5-table)), `report` of `tasks` (§3.4) |
+| `0009_topic_homes.sql` | [Topic homes and projects](topics.md) with retained names and one active copy per topic, `sessions.report_default`, `delegations` keyed by session and input with immutable return paths, optional wake epoch and a renewable wait, and `turn_reports` keyed by session, turn, recipient and phase (question occurrence or final), with receipt or stable input ID, destination, body and send status. A `turn_report` job per delegated input retries pending mail in `seq_id` order across restarts. |
 
 - Change tables in a new migration; shipped files are append-only, see [database.md §4](database.md#4-migrations-on-upgrade). `schema_migrations` is maintained by the migration program, with `version integer` as the positive integer primary key, and required `checksum text` and `applied_at timestamptz`.

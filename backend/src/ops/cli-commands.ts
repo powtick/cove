@@ -92,9 +92,9 @@ export const HUB_ADMIN_COMMANDS: readonly CommandGuide[] = [
 export const CLI_SUBCOMMANDS: readonly CommandGuide[] = [
   {
     usage:
-      'cove create "task" [--agent claude|codex|agy] [--on device] [--cwd dir] [--worktree name] [--new-worktree [--branch existing | --new-branch new] [--base ref]] [--name name] [--title title] [--mode mode] [--service provider] [--model model] [--effort level] [--wait]',
+      'cove create "task" [--agent claude|codex|agy] [--on device] [--cwd dir] [--worktree name] [--new-worktree [--branch existing | --new-branch new] [--base ref]] [--name name] [--title title] [--mode mode] [--service provider] [--model model] [--effort level] [--report on|off] [--wait]',
     summary:
-      "Start a session on the selected device and send it the task. Use --name for the address and --title for a display title that agent titles cannot replace. The agent defaults to the calling session's agent. Without a session ID, supply --agent. --on selects a node. Use --worktree to select a checkout by name or ID. With --new-worktree, --worktree instead names the checkout to create before launch. Use --branch for an existing local or remote branch, or --new-branch for a new branch from --base. Use --service to select a provider by ID or exact name. Without it, Cove uses the agent's own login on the target device and never inherits the caller's service. If cove device get shows login required or expired, pass --service. --model and --effort select a model and its reasoning level. --terminal requests a plain terminal.",
+      "Start a session on the selected device and send it the task. In a session, --report defaults to on. Cove sends a letter on completion, failure or a pause for input. Each report starts another turn and consumes usage. A result collected by wait is acknowledged automatically. Use --name for the address and --title for a display title that agent titles cannot replace. The agent defaults to the calling session's agent. Without a session ID, supply --agent. --on selects a node. In a topic home, pass --cwd to choose a project or --cwd . to use that home. Use --worktree to select a checkout by name or ID. With --new-worktree, --worktree instead names the checkout to create before launch. Use --branch for an existing local or remote branch, or --new-branch for a new branch from --base. Use --service to select a provider by ID or exact name. Without it, Cove uses the agent's own login on the target device and never inherits the caller's service. If cove device get shows login required or expired, pass --service. --model and --effort select a model and its reasoning level. --terminal requests a plain terminal.",
     output: "Session ID and first-input receipt. --wait adds the first turn's state and any text it produced.",
     errors: ["invalid_params", "agent_unavailable", "name_taken", ...WORKTREE_LOOKUP_ERRORS, "worktree_created_session_failed"],
   },
@@ -135,9 +135,9 @@ export const CLI_SUBCOMMANDS: readonly CommandGuide[] = [
     errors: ["not_found", "no_terminal", "host_unreachable"],
   },
   {
-    usage: 'cove send <session> "message" [--file path]... [--now] [--wait] [--request-id <id>]',
+    usage: 'cove send <session> "message" [--file path]... [--now] [--report on|off] [--wait] [--request-id <id>]',
     summary:
-      "Queue on the receiving agent when busy. --now steers immediately or sends normally when idle. --wait follows the turn that receives this letter. Repeat --file to attach local files in order.",
+      "Queue on the receiving agent when busy. --report defaults to the setting you chose when creating this session, or off for other sessions. Override it for this letter only. A terminal without a calling session never receives reports. JSON includes report. --now steers immediately or sends normally when idle. --wait follows the turn that receives this letter. Repeat --file to attach local files in order.",
     output: "Letter ID and state, queue_reason if queued, now_refused if steering was blocked. Waiting reports the receiving turn and its reply, cancellation or return.",
     errors: ["archived", "input_draft", "result_unknown"],
   },

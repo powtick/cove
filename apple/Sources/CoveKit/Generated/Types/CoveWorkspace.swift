@@ -9,6 +9,10 @@ public struct CoveWorkspace: Codable, Hashable, Sendable {
     /// The ABP workspace id.
     public var id: String
     public var device: String
+    /// Current topic name or last name at dissolution, supplied by the hub.
+    public var homeName: String?
+    /// Topic id when this workspace is a topic home. Exclude it from repository pickers.
+    public var homeTopic: String?
     /// Zero-based position in this device’s project list.
     public var position: Int?
     public var kind: CoveWorkspace.Kind
@@ -24,6 +28,8 @@ public struct CoveWorkspace: Codable, Hashable, Sendable {
     public init(
         id: String,
         device: String,
+        homeName: String? = nil,
+        homeTopic: String? = nil,
         position: Int? = nil,
         kind: CoveWorkspace.Kind,
         name: String,
@@ -34,6 +40,8 @@ public struct CoveWorkspace: Codable, Hashable, Sendable {
     ) {
         self.id = id
         self.device = device
+        self.homeName = homeName
+        self.homeTopic = homeTopic
         self.position = position
         self.kind = kind
         self.name = name
@@ -46,6 +54,8 @@ public struct CoveWorkspace: Codable, Hashable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case id
         case device
+        case homeName = "home_name"
+        case homeTopic = "home_topic"
         case position
         case kind
         case name
@@ -59,6 +69,8 @@ public struct CoveWorkspace: Codable, Hashable, Sendable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.id = try c.decode(String.self, forKey: .id)
         self.device = try c.decode(String.self, forKey: .device)
+        self.homeName = try c.decodeIfPresent(String.self, forKey: .homeName)
+        self.homeTopic = try c.decodeIfPresent(String.self, forKey: .homeTopic)
         self.position = try c.decodeIfPresent(Int.self, forKey: .position)
         self.kind = try c.decode(CoveWorkspace.Kind.self, forKey: .kind)
         self.name = try c.decode(String.self, forKey: .name)
@@ -76,6 +88,8 @@ public struct CoveWorkspace: Codable, Hashable, Sendable {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(self.id, forKey: .id)
         try c.encode(self.device, forKey: .device)
+        try c.encodeIfPresent(self.homeName, forKey: .homeName)
+        try c.encodeIfPresent(self.homeTopic, forKey: .homeTopic)
         try c.encodeIfPresent(self.position, forKey: .position)
         try c.encode(self.kind, forKey: .kind)
         try c.encode(self.name, forKey: .name)

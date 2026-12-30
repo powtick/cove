@@ -21,6 +21,11 @@ export function branchOf(values: Readonly<Record<string, string>>): { ok: true; 
   return { ok: true, branch: { ...(name === undefined ? {} : { new: name }), ...(base === undefined ? {} : { base }) } };
 }
 
+/** Keep the distinction between the caller's default directory and an explicit --cwd, even for --cwd . */
+export function cliDirectory(cwd: string | undefined, resolveCwd: ParseCliOptions["resolveCwd"]) {
+  return { cwd: resolveCwd(cwd), ...(cwd === undefined && { implicit_cwd: true }) };
+}
+
 function parseWorktreeCreate(rest: readonly string[], meta: CliGlobalMeta, opts: ParseCliOptions): CliAction {
   const f = parseFlags(rest, { valueFlags: ["--name", ...BRANCH_FLAGS, "--cwd", "--on", "--request-id"] });
   if (!f.ok) return errorAction(f.message);
@@ -30,7 +35,7 @@ function parseWorktreeCreate(rest: readonly string[], meta: CliGlobalMeta, opts:
   const { "--name": name, "--on": device } = f.values;
   const params = {
     request_id: f.values["--request-id"] ?? opts.generateRequestId(),
-    cwd: opts.resolveCwd(f.values["--cwd"]),
+    ...cliDirectory(f.values["--cwd"], opts.resolveCwd),
     ...(device === undefined ? {} : { device }),
     ...(name === undefined ? {} : { name }),
     ...(picked.branch === undefined ? {} : { branch: picked.branch }),
@@ -47,7 +52,7 @@ function parseWorktreeRemove(rest: readonly string[], meta: CliGlobalMeta, opts:
   return validatedCall(
     "worktree/remove",
     CliWorktreeRemoveParamsSchema,
-    { worktree, cwd: opts.resolveCwd(f.values["--cwd"]), ...(device !== undefined && { device }), ...(f.bools.has("--force") ? { force: true } : {}) },
+    { worktree, ...cliDirectory(f.values["--cwd"], opts.resolveCwd), ...(device !== undefined && { device }), ...(f.bools.has("--force") ? { force: true } : {}) },
     meta,
   );
 }
@@ -68,7 +73,7 @@ function parseBranches(rest: readonly string[], meta: CliGlobalMeta, opts: Parse
   if (!limit.ok) return errorAction(limit.message);
   const { "--query": query, "--on": device, "--after": after } = f.values;
   const params = {
-    cwd: opts.resolveCwd(f.values["--cwd"]),
+    ...cliDirectory(f.values["--cwd"], opts.resolveCwd),
     ...(device === undefined ? {} : { device }),
     ...(query === undefined ? {} : { query }),
     ...(limit.value === undefined ? {} : { limit: limit.value }),

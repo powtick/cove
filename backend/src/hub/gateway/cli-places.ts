@@ -94,13 +94,19 @@ function placeAt(dir: Directory, where: { readonly worktree?: string | undefined
 }
 
 /** The device the CLI names (`--on`), or the caller's own. */
-async function cliDevice(db: SqlRunner, principal: Principal, target: string | undefined): Promise<string | undefined> {
+export async function cliDevice(db: SqlRunner, principal: Principal, target: string | undefined): Promise<string | undefined> {
   return target === undefined ? deviceOf(principal) : nodeDeviceByRef(db, target);
 }
 
 /** The directory the CLI runs in on that device: its physical path when the device is the caller's own. */
 function cliCwd(principal: Principal, device: string, here: { readonly cwd: string; readonly local_cwd?: string | undefined }): string {
   return device === deviceOf(principal) ? (here.local_cwd ?? here.cwd) : here.cwd;
+}
+
+function selectedDirectory(dir: Directory | undefined, here: CliHere): Outcome<Directory> {
+  if (!dir) return refuse("not_found");
+  if (here.implicit_cwd && dir.workspace.home_topic !== undefined) return refuse("invalid_params", { message: "Choose a project with --cwd. Use --cwd . to work in the topic home." });
+  return ok(dir);
 }
 
 /** The registered root the CLI's directory is in, on the device it names. */
@@ -111,7 +117,7 @@ async function cliDirectory(db: SqlRunner, principal: Principal, here: CliHere):
   const cwd = cliCwd(principal, device, here);
   if (!isAbsolutePathFor(platform, cwd)) return refuse("invalid_params");
   const closest = closestDirectory(await workspacesOf(db, device), cwd, platform);
-  return closest === undefined ? refuse("not_found") : ok(closest);
+  return selectedDirectory(closest, here);
 }
 
 export async function cliCreateParams(deps: NodeDeps & { db: SqlRunner }, principal: Principal, raw: JsonValue): Promise<Outcome<OpParams<"session/create">>> {
@@ -135,16 +141,17 @@ export async function cliCreateParams(deps: NodeDeps & { db: SqlRunner }, princi
     if (!found.ok) return found;
     const registered = found.value.result;
     dir = closestDirectory([registered.workspace], registered.cwd, platform);
-    if (dir === undefined) return refuse("not_found");
   }
-  const where = placeAt(dir, place);
+  const selected = selectedDirectory(dir, place);
+  if (!selected.ok) return selected;
+  const where = placeAt(selected.value, place);
   return where.ok ? ok({ ...rest, device, agent, ...where.value }) : where;
 }
 
 export async function cliRepoBranchesParams(db: SqlRunner, principal: Principal, raw: JsonValue): Promise<Outcome<OpParams<"repo/branches">>> {
   const parsed = CliRepoBranchesParamsSchema.safeParse(raw);
   if (!parsed.success) return refuse("invalid_params");
-  const { device: _device, cwd: _cwd, local_cwd: _local, ...rest } = parsed.data;
+  const { device: _device, cwd: _cwd, local_cwd: _local, implicit_cwd: _implicit, ...rest } = parsed.data;
   const dir = await cliDirectory(db, principal, parsed.data);
   return dir.ok ? ok({ ...rest, workspace: dir.value.workspace.id }) : dir;
 }
@@ -152,7 +159,7 @@ export async function cliRepoBranchesParams(db: SqlRunner, principal: Principal,
 export async function cliWorktreeCreateParams(db: SqlRunner, principal: Principal, raw: JsonValue): Promise<Outcome<OpParams<"worktree/create">>> {
   const parsed = CliWorktreeCreateParamsSchema.safeParse(raw);
   if (!parsed.success) return refuse("invalid_params");
-  const { device: _device, cwd: _cwd, local_cwd: _local, request_id, ...wanted } = parsed.data;
+  const { device: _device, cwd: _cwd, local_cwd: _local, implicit_cwd: _implicit, request_id, ...wanted } = parsed.data;
   const dir = await cliDirectory(db, principal, parsed.data);
   if (!dir.ok) return dir;
   const made = newWorktreeIn(dir.value, wanted);
@@ -163,7 +170,7 @@ export async function cliWorktreeCreateParams(db: SqlRunner, principal: Principa
 export async function cliWorktreeRemoveParams(db: SqlRunner, principal: Principal, raw: JsonValue): Promise<Outcome<OpParams<"worktree/remove">>> {
   const parsed = CliWorktreeRemoveParamsSchema.safeParse(raw);
   if (!parsed.success) return refuse("invalid_params");
-  const { device, cwd: _cwd, local_cwd: _local, ...params } = parsed.data;
+  const { device, cwd: _cwd, local_cwd: _local, implicit_cwd: _implicit, ...params } = parsed.data;
   const owner = await worktreeDevice(db, params.worktree);
   if (owner !== undefined) return device === undefined || owner === (await cliDevice(db, principal, device)) ? ok(params) : refuse("not_found");
   const dir = await cliDirectory(db, principal, parsed.data);

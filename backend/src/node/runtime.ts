@@ -43,7 +43,7 @@ import {
   type NodeRuntimeOptions,
   resolvePlatformDeps,
 } from "./runtime-builders.js";
-import { buildFsOps, buildUpdater, buildWorkspaceSubsystems, createOpDispatcher } from "./runtime-ops.js";
+import { buildFsOps, buildNodeOps, buildUpdater, buildWorkspaceSubsystems } from "./runtime-ops.js";
 import type { IdentityStore } from "./storage/identity.js";
 import { createNodePaths, type NodePaths } from "./storage/paths.js";
 import { openTerminalSession, sendTerminalFrame } from "./terminal/bridge.js";
@@ -217,8 +217,8 @@ export class NodeRuntime {
     const bridge = buildBridge({ options, adapterFacts, defaultAdapters: DEFAULT_AGENT_ADAPTERS, host, store, agentFs, terminals, links, launcher, attachments, agents, refs, makeId });
     refs.bridge = bridge;
 
-    const onOpCall = createOpDispatcher({ terminalHost: options.terminalHost, worktreeOps, pathPolicy, scheduler: options.scheduler, fsOps, setup, runner, launcher, agents, refs, reconcileFiles });
-    const control = buildControlLink({ options, hub, identity, host, links, ledger, runner, resources, agents, worktrees, outbox, refs, onOpCall, onDisconnected: () => fsOps.stop(), log });
+    const { onOpCall, onDisconnected } = buildNodeOps({ options, worktreeOps, pathPolicy, fsOps, setup, runner, launcher, agents, refs, reconcileFiles });
+    const control = buildControlLink({ options, hub, identity, host, links, ledger, runner, resources, agents, worktrees, outbox, refs, onOpCall, onDisconnected, log });
     refs.control = control;
 
     const takeover = new TerminalTakeover({

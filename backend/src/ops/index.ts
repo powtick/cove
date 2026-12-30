@@ -54,6 +54,8 @@ export {
   TASK_RECENT_RUNS,
   TASK_RUNNING_MAX,
   TOPIC_NAME_MAX_CHARS,
+  TOPIC_REPO_NOTE_MAX_CHARS,
+  TOPIC_REPOS_MAX,
 } from "../shared/constants.js";
 export { DESKTOP_TARGET, DESKTOP_ZIP, releaseUrlPath } from "../shared/release-path.js";
 export { agentUnavailableReasons } from "../shared/schemas/device.js";

@@ -162,7 +162,12 @@ export class WorktreeOps {
   async addRepo(rawParams: JsonValue): Promise<OpCallOutcome> {
     const parsed = OPS["repo/add"].params.safeParse(rawParams);
     if (!parsed.success) return fail("invalid_params", parsed.error.message);
-    return this.#withDirectory(parsed.data.path, (path, verify) => this.#registerVerifiedRepo(path, verify, { source: "added" }));
+    return this.registerDirectory(parsed.data.path);
+  }
+
+  /** Local paths have already been routed to this device. Validate their identity just as for repo/add. */
+  registerDirectory(directory: string): Promise<OpCallOutcome> {
+    return this.#withDirectory(directory, (path, verify) => this.#registerVerifiedRepo(path, verify, { source: "added" }));
   }
 
   async discoverRepo(rawParams: JsonValue): Promise<OpCallOutcome> {
@@ -214,6 +219,9 @@ export class WorktreeOps {
     const position = workspaces.findIndex((ws) => ws.id === entry.id);
     const workspace = workspaces[position];
     if (!workspace) return fail("internal", "registered workspace missing from scan");
-    return { ok: true, result: JsonValueSchema.parse({ workspace: CoveWorkspaceSchema.parse({ ...workspace, position }), ...(reportCwd === undefined ? {} : { cwd: reportCwd }) }) };
+    return {
+      ok: true,
+      result: JsonValueSchema.parse({ workspace: CoveWorkspaceSchema.parse(workspace.home_topic ? workspace : { ...workspace, position }), ...(reportCwd === undefined ? {} : { cwd: reportCwd }) }),
+    };
   }
 }

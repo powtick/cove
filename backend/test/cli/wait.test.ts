@@ -233,3 +233,37 @@ test("an archived session is settled as archived", async () => {
   const outcome = await run([{ active: [], archived: [archived] }]);
   expect(outcome.items[0]).toMatchObject({ state: "archived", settled: true });
 });
+
+test("a long letter wait renews the lease without acknowledging a timeout", async () => {
+  const clock = new FakeClock(Date.parse(now));
+  const scheduler = new CliPollScheduler(clock);
+  let renewed = 0;
+  const call: CliCaller = {
+    reports: true,
+    async call(op, params) {
+      if (op === "session/report_wait") {
+        expect(params).toEqual({ session: "s", input_id: "s:i" });
+        renewed++;
+        return { ok: true, result: {} };
+      }
+      return { ok: true, result: { session: "s", turns: [] } };
+    },
+  };
+  const result = await scheduler.finish(waitForLetter({ call, scheduler, now: () => clock.now(), timeoutMs: 9000 }, "s", "s:i"));
+  expect(result).toMatchObject({ timedOut: true });
+  expect(renewed).toBe(3);
+});
+
+test("send --wait preserves the exact question identifier while the delivered turn is running", async () => {
+  const clock = new FakeClock(Date.parse(now));
+  const scheduler = new CliPollScheduler(clock);
+  const call: CliCaller = {
+    async call() {
+      return {
+        ok: true,
+        result: { session: "s", turns: [], waiting_phase: "waiting/card-2", wait_state: "waiting", delivery: { state: "delivered", turn: "running", pending_inputs: 0, pending_interactions: 1 } },
+      };
+    },
+  };
+  expect(await waitForLetter({ call, scheduler, now: () => clock.now(), timeoutMs: 10000 }, "s", "s:i")).toMatchObject({ waiting_phase: "waiting/card-2", timedOut: false });
+});

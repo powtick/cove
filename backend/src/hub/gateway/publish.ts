@@ -12,6 +12,7 @@ import { sessionLookup } from "../db/repos/sessions.js";
 import { runsById } from "../db/repos/task-runs.js";
 import { tasksById } from "../db/repos/tasks.js";
 import { topicsById } from "../db/repos/topics.js";
+import { homeWorkspaces } from "../db/repos/workspaces.js";
 import { type Effects, type HandlerDeps, jsonObject } from "../handlers/context.js";
 import { sessionViews } from "../handlers/sessions.js";
 import { devicesChange, domainChange, resourcesChange } from "../handlers/topics.js";
@@ -65,6 +66,10 @@ export class Publisher {
     if (effects.domain === true) await this.domain();
     if (effects.sessions !== undefined) await this.sessions(effects.sessions);
     if (effects.topics !== undefined) await this.topics(effects.topics);
+    if (effects.homeNames) {
+      const upserts = await homeWorkspaces(this.#db, effects.homeNames);
+      if (upserts.length) this.#watchers.publish({ topic: "worktrees", upserts: upserts.map(jsonObject) });
+    }
     if (effects.tasks !== undefined) await this.tasks(effects.tasks);
     if (effects.task_runs !== undefined) await this.taskRuns(effects.task_runs);
     if (effects.plugins !== undefined) await this.plugins(effects.plugins);
@@ -172,10 +177,12 @@ export class Publisher {
   }
 
   /** What a node reported about its workspaces. */
-  async worktrees(_device: string, upserts: readonly CoveWorkspace[], removes: readonly string[]): Promise<void> {
+  async worktrees(device: string, upserts: readonly CoveWorkspace[], removes: readonly string[]): Promise<void> {
     if (upserts.length === 0 && removes.length === 0) return;
     const change: Change = { topic: "worktrees", ...(upserts.length > 0 ? { upserts: upserts.map(jsonObject) } : {}), ...(removes.length > 0 ? { removes: [...removes] } : {}) };
     this.#watchers.publish(change);
+    const { rows } = await this.#db.query("select id from session_topics where repos @> jsonb_build_array(jsonb_build_object('device',$1::text))", [device]);
+    if (rows.length) await this.topics(rows.map((row) => String(row.id)));
   }
 }
 

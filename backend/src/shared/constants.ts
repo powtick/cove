@@ -119,11 +119,16 @@ export const NODE_PROTOCOL_STEER = 4;
 /** `_cove` lists: default and largest page. */
 export const PAGE_DEFAULT_LIMIT = 50;
 export const PAGE_MAX_LIMIT = 200;
-/** Retained task output and individual monitor texts, in UTF-16 code units. */
 /** A session a topic let go of whose device was out of reach is asked to close again after this long. */
 export const TOPIC_CLOSE_RETRY_MS = MINUTE_MS;
 /** A topic's name, as long as a session title is cut to. */
 export const TOPIC_NAME_MAX_CHARS = 80;
+/** Topic project list length and each trimmed note's length in UTF-16 code units. */
+export const TOPIC_REPOS_MAX = 200;
+export const TOPIC_REPO_NOTE_MAX_CHARS = 1024;
+/** Allow a full home transfer or repository initialization before timing out a launch. */
+export const TOPIC_LAUNCH_TIMEOUT_MS = HOUR_MS;
+/** Retained task output and individual monitor texts, in UTF-16 code units. */
 export const TASK_OUTPUT_MAX_CHARS = 64 * 1024;
 export const MONITOR_EVENT_MAX_CHARS = 4096;
 /** Maximum UTF-8 bytes a client reads back for one tool field (diff or output). */
@@ -400,3 +405,8 @@ export const PLUGIN_STOP_GRACE_MS = 5 * SECOND_MS;
 export const PLUGIN_PACKAGES_TIMEOUT_MS = 2 * MINUTE_MS;
 /** Reading a repository: each request. */
 export const PLUGIN_FETCH_TIMEOUT_MS = MINUTE_MS;
+
+/** Poll the hosted turn, allowing several missed CLI wait renewals before delivery. */
+export const REPORT_POLL_MS = 3000;
+export const REPORT_WAIT_MS = 12000;
+export const REPORT_REPLY_CHARS = 2000;

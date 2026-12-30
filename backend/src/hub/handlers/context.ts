@@ -91,6 +91,7 @@ export interface Effects {
   /** Sessions whose list entry changed. */
   readonly sessions?: readonly string[];
   /** Topics that changed or are gone. */
+  readonly homeNames?: readonly string[];
   readonly topics?: readonly string[];
   /** Background work was written: the worker looks now. */
   readonly jobs?: boolean;
@@ -125,6 +126,7 @@ export interface CallRequest {
 
 /** Work the hub hands to a node over its control connection. */
 export interface NodeCalls {
+  homes?(device: string): boolean | undefined;
   call(device: string, op: NodeOp, params: JsonValue, request?: CallRequest): Promise<NodeAnswer>;
 }
 
