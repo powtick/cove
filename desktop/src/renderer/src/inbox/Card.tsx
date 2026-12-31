@@ -178,6 +178,7 @@ export function Card({
   title,
   covered,
   above = false,
+  preview,
   body,
   onClose,
   children,
@@ -194,6 +195,7 @@ export function Card({
   covered: boolean;
   /** It was opened from the session in the drawer and lies over that one. */
   above?: boolean;
+  preview?: ReactNode;
   body: RefObject<HTMLDivElement | null>;
   onClose: () => void;
   children: ReactNode;
@@ -215,17 +217,20 @@ export function Card({
       style={{ width }}
       aria-label={title}
     >
-      <TitleBar aside end={<IconButton icon={X} label={t("detail.closeBeside")} onClick={onClose} />}>
-        <PluginIcon domain={domain} icon={icon} />
-        <span className="min-w-0 flex-1 truncate text-small" title={whose}>
-          {whose}
-        </span>
-      </TitleBar>
-      <div ref={body} tabIndex={-1} data-card-body="" className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2 text-base wrap-anywhere outline-none select-text">
-        <h2 className="text-h2 font-semibold">{title}</h2>
-        {children}
+      {preview}
+      <div className={preview ? "hidden" : "contents"}>
+        <TitleBar aside end={<IconButton icon={X} label={t("detail.closeBeside")} onClick={onClose} />}>
+          <PluginIcon domain={domain} icon={icon} />
+          <span className="min-w-0 flex-1 truncate text-small" title={whose}>
+            {whose}
+          </span>
+        </TitleBar>
+        <div ref={body} tabIndex={-1} data-card-body="" className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2 text-base wrap-anywhere outline-none select-text">
+          <h2 className="text-h2 font-semibold">{title}</h2>
+          {children}
+        </div>
+        <div className="flex shrink-0 flex-col gap-1 border-t border-hair p-2">{footer}</div>
       </div>
-      <div className="flex shrink-0 flex-col gap-1 border-t border-hair p-2">{footer}</div>
       {!over && (
         <ResizeHandle
           label={t("detail.resizeBeside")}

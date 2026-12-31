@@ -10,7 +10,7 @@ import { leaveEvent, useEventPanel } from "./events/panel";
 import { isEnlarged, restoreEnlarged } from "./files/enlarge";
 import { panelKey } from "./files/home";
 import { canCheckOrSave, panelOf, saveFile, togglePanel } from "./files/store";
-import { openDecision } from "./inbox/store";
+import { backFromFile, openDecision } from "./inbox/store";
 import { moduleOn } from "./nav/modules";
 import { canGoBack, forward, watchNavigation } from "./navigation";
 import { activeJump } from "./opening";
@@ -134,6 +134,7 @@ function back(s: Store): boolean {
     return true;
   }
   if (s.module === "inbox" && !hasBeside(s)) {
+    if (backFromFile()) return true;
     openDecision(undefined);
     return true;
   }
@@ -238,6 +239,7 @@ function onWindowKey(e: KeyboardEvent): boolean {
   if (target?.closest("input:not([type=radio], [type=checkbox]), textarea, .xterm")) return false;
   // An enlarged file panel or attachment goes back beside the conversation, from its tree or editor too.
   if (restoreEnlarged()) return true;
+  if (useStore.getState().module === "inbox" && !hasBeside(useStore.getState()) && backFromFile()) return true;
   // Otherwise the file panel's tree and editor keep theirs.
   if (target?.closest(".cm-editor, [data-file-tree]")) return false;
   return onEscape();

@@ -10,6 +10,10 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ## [Unreleased]
 
+### Added
+
+- Plugin tools can take files from the calling device. On desktop and iPhone, open each file from the approval card to review the exact copy the plugin will use.
+
 ### Changed
 
 - In a topic's tree, on the computer and on iPhone, the main session reads “Main conversation”, or the name you gave it, in full color even while it is idle. It is no longer marked as the current one; only the other session you are looking at is. Every row still shows where it works.

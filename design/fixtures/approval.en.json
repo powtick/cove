@@ -30,6 +30,18 @@
       {
         "kind": "text",
         "text": "Hi Lee,\n\nThe export is ready. Can we review it together at 2 pm on Friday?\n\nThanks,\nAri"
+      },
+      {
+        "kind": "list",
+        "label": "Attachments",
+        "items": [
+          {
+            "text": "Review notes.txt",
+            "file": "tool-demo",
+            "size": 36,
+            "type": "text/plain"
+          }
+        ]
       }
     ]
   },
@@ -148,6 +160,18 @@
           {
             "text": "Ari",
             "note": "ari@example.net"
+          }
+        ]
+      },
+      {
+        "kind": "list",
+        "label": "Attachments",
+        "items": [
+          {
+            "text": "Review notes.txt",
+            "file": "tool-demo",
+            "size": 36,
+            "type": "text/plain"
           }
         ]
       }

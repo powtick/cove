@@ -5,6 +5,7 @@ import SwiftUI
 struct PluginBlocks: View {
     let blocks: [CardBlock]
     @Binding var selections: [String: [String]]
+    var openFile: ((TimelineAttachment) -> Void)?
     private func when(_ value: String) -> String {
         TimeFormatter.parseISO8601(value)?.formatted(date: .abbreviated, time: .shortened) ?? value
     }
@@ -53,12 +54,30 @@ struct PluginBlocks: View {
                     ForEach(list.items.indices, id: \.self) { j in
                         if j > 0 { Divider() }
                         let item = list.items[j]
-                        // The note is measured first and has up to half the row; the text makes room.
-                        HStack(alignment: .firstTextBaseline, spacing: CoveTheme.Space.s1) {
-                            Text(verbatim: item.text).font(
-                                item.format == .code ? CoveTheme.Typography.code : CoveTheme.Typography.body
-                            ).frame(maxWidth: .infinity, alignment: .leading)
-                            if let note = item.note { heading(note).multilineTextAlignment(.trailing) }
+                        if let ref = item.file, let size = item.size, let openFile {
+                            Button {
+                                openFile(
+                                    .init(
+                                        id: ref, ref: ref, name: item.text, mime: item.type,
+                                        isImage: item.type?.hasPrefix("image/") == true, sizeBytes: Int64(size)))
+                            } label: {
+                                HStack(alignment: .firstTextBaseline, spacing: CoveTheme.Space.s1) {
+                                    Text(verbatim: item.text).multilineTextAlignment(.leading)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                    Text(Int64(size), format: .byteCount(style: .file))
+                                        .font(CoveTheme.Typography.footnote)
+                                        .foregroundStyle(CoveTheme.Colors.text2)
+                                        .fixedSize(horizontal: true, vertical: false)
+                                }.frame(minHeight: CoveTheme.Size.hit).contentShape(Rectangle())
+                            }.buttonStyle(.plain).accessibilityIdentifier("approval-file-" + ref)
+                        } else {
+                            // The note is measured first and has up to half the row; the text makes room.
+                            HStack(alignment: .firstTextBaseline, spacing: CoveTheme.Space.s1) {
+                                Text(verbatim: item.text).font(
+                                    item.format == .code ? CoveTheme.Typography.code : CoveTheme.Typography.body
+                                ).frame(maxWidth: .infinity, alignment: .leading)
+                                if let note = item.note { heading(note).multilineTextAlignment(.trailing) }
+                            }
                         }
                     }
                 }.padding(CoveTheme.Space.s1).overlay(

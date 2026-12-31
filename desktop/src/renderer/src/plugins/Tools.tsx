@@ -9,7 +9,7 @@ import { ask, newRequestId } from "./api";
 import { Chevron, DisclosureButton } from "./Disclosure";
 import { Part, RowFailure } from "./Parts";
 import { attempt, usePluginPages } from "./store";
-import { argumentsOf, blankArguments, parsedArguments } from "./tool-arguments";
+import { argumentsOf, blankArguments, canTry, parsedArguments } from "./tool-arguments";
 
 /** The tools agents get from a plugin; one opens in place to its arguments, to try it by hand. */
 export function Tools({ domain, plugin, tools }: { domain: string; plugin: Plugin; tools: readonly PluginTool[] }) {
@@ -22,14 +22,14 @@ export function Tools({ domain, plugin, tools }: { domain: string; plugin: Plugi
         {tools.map((tool) => (
           <li key={tool.name} className="flex flex-col">
             <div className="relative -mx-1 flex min-h-option items-center gap-1 rounded-row px-1 hover:bg-fill">
-              <DisclosureButton label={tool.title} open={open === tool.name} onClick={() => setOpen(open === tool.name ? null : tool.name)} />
+              {canTry(tool.input_schema) && <DisclosureButton label={tool.title} open={open === tool.name} onClick={() => setOpen(open === tool.name ? null : tool.name)} />}
               <span className="pointer-events-none flex min-w-0 flex-1 items-center gap-1">
                 <span className="min-w-0 truncate text-base text-text">{tool.title}</span>
                 <code className="min-w-0 truncate font-mono text-code text-text3">{`${plugin.key}__${tool.name}`}</code>
               </span>
-              <Chevron open={open === tool.name} />
+              {canTry(tool.input_schema) && <Chevron open={open === tool.name} />}
             </div>
-            {open === tool.name && <TryTool domain={domain} plugin={plugin} tool={tool} />}
+            {open === tool.name && canTry(tool.input_schema) && <TryTool domain={domain} plugin={plugin} tool={tool} />}
           </li>
         ))}
       </ul>

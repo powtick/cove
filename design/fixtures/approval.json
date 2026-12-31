@@ -30,6 +30,18 @@
       {
         "kind": "text",
         "text": "小林，你好！\n\n导出功能已经准备好了。周五下午两点方便一起验收吗？\n\n阿宁"
+      },
+      {
+        "kind": "list",
+        "label": "附件",
+        "items": [
+          {
+            "text": "验收记录.txt",
+            "file": "tool-demo",
+            "size": 36,
+            "type": "text/plain"
+          }
+        ]
       }
     ]
   },
@@ -148,6 +160,18 @@
           {
             "text": "Ari",
             "note": "ari@example.net"
+          }
+        ]
+      },
+      {
+        "kind": "list",
+        "label": "附件",
+        "items": [
+          {
+            "text": "验收记录.txt",
+            "file": "tool-demo",
+            "size": 36,
+            "type": "text/plain"
           }
         ]
       }

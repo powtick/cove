@@ -328,6 +328,40 @@ async def card_draft(browser, base):
         await pg.close()
 
 
+async def card_attachment(browser, base):
+    """The attachment viewer covers a pending request without consuming or resetting it."""
+    for theme in ("light", "dark"):
+        pg = await opened(browser, base, "data=demo&module=inbox&lang=en&card=choice&theme=" + theme, height=440)
+        try:
+            await pg.locator(CARD_ROW).click()
+            card = pg.locator("[data-approval]")
+            radio, checkbox = card.get_by_role("radio").last, card.get_by_role("checkbox").last
+            await radio.check()
+            await checkbox.check()
+            await card.get_by_role("textbox").fill("Monday")
+            file = card.locator("[data-approval-file]")
+            await file.scroll_into_view_if_needed()
+            assert await file.inner_text() == "Review notes.txt"
+            body = card.locator("[data-card-body]")
+            position = await body.evaluate("e => e.scrollTop")
+            assert position > 0
+            await file.click()
+            page = pg.locator("[data-attachment-page]")
+            await page.get_by_text("Review the billing export on Friday.", exact=False).first.wait_for()
+            if theme == "light":
+                await page.get_by_role("button", name="Back", exact=True).click()
+            else:
+                await pg.keyboard.press("Escape")
+            await file.wait_for()
+            assert await radio.is_checked() and await checkbox.is_checked()
+            assert await card.get_by_role("textbox").input_value() == "Monday"
+            assert await body.evaluate("e => e.scrollTop") == position
+            assert await file.evaluate("e => document.activeElement === e")
+            assert await pg.locator(CARD_ROW).count() == 1
+        finally:
+            await pg.close()
+
+
 async def card_covered(browser, base):
     """The session opened from a card lies over it with × where the card has it: Back shows the card as it was, × closes both."""
     pg = await opened(browser, base, "data=demo&module=inbox&lang=en&card=reply", height=420)
@@ -776,6 +810,7 @@ async def event_earlier(browser, base):
 
 
 CASES = {
+    "D309": ("attachment preview preserves the pending card, scroll, choices and revision", card_attachment),
     "D308": ("a card's earlier events come ten at a time, and the arrows stay where they were pressed on the last page", event_earlier),
     "D305": ("one more event of a thread while its card is open: the card does not move, Done leaves the new one on the row, and Undo brings the rest back", event_arrives),
     "D301": ("long words in a plugin card's choices and lists: the tag and the note stay whole, the marks line up with the title", card_long),

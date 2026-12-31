@@ -14,6 +14,7 @@ struct PluginDecision: View {
     @State private var card: PluginApprovalResult?
     @State private var unread: PluginFailure?
     @State private var opened: ScopedSessionID?
+    @State private var file: TimelineAttachment?
 
     var body: some View {
         NavigationStack {
@@ -23,7 +24,8 @@ struct PluginDecision: View {
                 title: card?.title ?? item.text, opened: $opened, conversation: conversation, jump: { _ in onJump() }
             ) {
                 if let card {
-                    PluginBlocks(blocks: card.blocks, selections: edited(\.selections)).disabled(draft.sending)
+                    PluginBlocks(blocks: card.blocks, selections: edited(\.selections), openFile: { file = $0 })
+                        .disabled(draft.sending)
                 } else if item.kind != .pending {
                     Text(verbatim: item.text)
                 } else {
@@ -42,6 +44,11 @@ struct PluginDecision: View {
                     answer.disabled(card == nil || draft.sending).opacity(card == nil ? 0 : 1)
                         .accessibilityHidden(card == nil)
                 }
+            }
+            .navigationDestination(item: $file) { attachment in
+                AttachmentFilePage(attachment: attachment) { ref in
+                    try await coordinator.approvalAttachment(domain: item.id.domainID, ref: ref)
+                }.toolbar(.visible, for: .navigationBar)
             }
         }
         .onAppear { inbox.openCard(item) }

@@ -1,6 +1,8 @@
 import type { CardBlock } from "@cove/backend/ops";
+import type { Attachment } from "../conversation";
 import { useWhen } from "../devices/model";
 import { useT } from "../i18n";
+import { fileSize } from "../ui/file-size";
 
 type Selections = Record<string, string | string[]>;
 export function selection(block: Extract<CardBlock, { kind: "choice" }>, choices: Selections = {}) {
@@ -12,11 +14,13 @@ export function Blocks({
   choices,
   locked = false,
   pick,
+  openFile,
 }: {
   blocks: CardBlock[];
   choices?: Selections | undefined;
   /** What was picked is on its way. */
   locked?: boolean;
+  openFile?: (file: Attachment) => void;
   pick?: (id: string, v: string | string[]) => void;
 }) {
   const t = useT();
@@ -68,6 +72,17 @@ export function Blocks({
             <ul className="divide-y divide-hair rounded-row border border-hair">
               {b.items.map((item, j) => {
                 const itemKey = item.text + "-" + j;
+                if (item.file && item.size !== undefined && openFile) {
+                  const file = { name: item.text, size: item.size, ref: item.file, ...(item.type && { mime: item.type }) };
+                  return (
+                    <li key={itemKey} className="flex items-baseline gap-1 px-2 py-1">
+                      <button type="button" className="min-w-0 flex-1 cursor-pointer text-left hover:underline" disabled={locked} onClick={() => openFile(file)} data-approval-file={item.file}>
+                        {item.text}
+                      </button>
+                      <span className="shrink-0 text-text2">{fileSize(item.size)}</span>
+                    </li>
+                  );
+                }
                 return (
                   <li key={itemKey} className="flex items-baseline gap-1 px-2 py-1">
                     <span className={`min-w-0 flex-1 ${item.format === "code" ? "font-mono" : ""}`}>{item.text}</span>

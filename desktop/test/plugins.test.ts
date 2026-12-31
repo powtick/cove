@@ -6,7 +6,7 @@ import { CoveError } from "../src/renderer/src/data/link";
 import { additions } from "../src/renderer/src/plugins/additions";
 import { readPicture, usePictures } from "../src/renderer/src/plugins/pictures";
 import { failureText, pluginTool, troubleOf } from "../src/renderer/src/plugins/text";
-import { argumentsOf, blankArguments, parsedArguments } from "../src/renderer/src/plugins/tool-arguments";
+import { argumentsOf, blankArguments, canTry, parsedArguments } from "../src/renderer/src/plugins/tool-arguments";
 import strings from "../src/shared/strings.json";
 
 const t = makeT(strings.zh);
@@ -106,4 +106,17 @@ test("a plugin's picture is read once and is there at once from then on; one tha
   await readPicture("hash", read("AA"));
   await readPicture("hash", read("BB"));
   expect([shown(), asked]).toEqual(["data:image/png;base64,AA", 2]);
+});
+
+test("trying a tool omits optional file fields and requires a device when a file is mandatory", () => {
+  const file = { type: "string", format: "file" };
+  const schema = { type: "object", properties: { copy: file, docs: { type: "array", items: file }, note: { type: "string" } }, required: ["note"] };
+  expect(canTry(schema)).toBe(true);
+  expect(argumentsOf(schema)).toEqual([{ name: "note", text: "" }]);
+  expect(JSON.parse(blankArguments(schema))).toEqual({ note: "" });
+  for (const key of ["copy", "docs"]) {
+    const required = { ...schema, required: [key] };
+    expect(canTry(required)).toBe(false);
+    expect(blankArguments(required)).toBe("{}");
+  }
 });

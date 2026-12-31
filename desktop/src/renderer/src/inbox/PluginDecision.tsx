@@ -1,8 +1,9 @@
 import type { OpResult } from "@cove/backend/ops";
-import { useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { runDetached } from "../../../shared/detached";
 import { CoveError } from "../data/link";
 import { live } from "../data/live";
+import { AttachmentPage } from "../files/AttachmentPage";
 import { useT } from "../i18n";
 import { ask } from "../plugins/api";
 import { failureText } from "../plugins/text";
@@ -12,7 +13,7 @@ import { Button } from "../ui/Form";
 import { Blocks, selection } from "./Blocks";
 import { Card, CardBox, CardFailure, CardRoom, CardSession, Unread, useCardRead } from "./Card";
 import { moveSample } from "./sample";
-import { type Decision, openDecision, updateDecision, useInbox } from "./store";
+import { backFromFile, type Decision, openDecision, updateDecision, useInbox } from "./store";
 
 function close(id: string) {
   if (useInbox.getState().approval === id) openDecision(undefined);
@@ -24,7 +25,15 @@ export function PluginDecision({ entry, decision, covered }: { entry: Matter; de
   const t = useT();
   const body = useRef<HTMLDivElement>(null);
   const out = useStore((s) => s.snap.domains.find((d) => d.id === domain)?.hub !== undefined);
-  const { busy } = decision;
+  const { busy, file } = decision;
+  const pressed = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    if (file) body.current?.closest("aside")?.querySelector<HTMLElement>("[data-attachment-page] button")?.focus({ preventScroll: true });
+    else if (pressed.current) {
+      pressed.current.focus({ preventScroll: true });
+      pressed.current = null;
+    }
+  }, [file]);
   const { card, error: unread, again } = useCardRead(domain, request + kind, kind === "pending" ? () => ask(domain, "plugin/approval", { approval: request }) : null);
   // Only a newer App can show all of what it asks.
   const unknown = unread instanceof CoveError && unread.name === "bad_response";
@@ -62,6 +71,7 @@ export function PluginDecision({ entry, decision, covered }: { entry: Matter; de
       account={card?.account}
       title={card?.title ?? entry.preview ?? entry.title}
       covered={covered}
+      preview={file && <AttachmentPage docked={false} file={file} onClose={backFromFile} />}
       body={body}
       onClose={() => close(id)}
       footer={
@@ -79,7 +89,16 @@ export function PluginDecision({ entry, decision, covered }: { entry: Matter; de
       {unknown ? (
         t("inbox.updateCard")
       ) : card ? (
-        <Blocks blocks={card.blocks} choices={decision.choices} locked={busy} pick={(key, value) => updateDecision(id, { choices: { ...decision.choices, [key]: value } })} />
+        <Blocks
+          blocks={card.blocks}
+          openFile={(input) => {
+            pressed.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+            updateDecision(id, { file: { ...input, hubId: domain, ...(!live && input.ref === "tool-demo" && { previewText: "Review the billing export on Friday." }) } });
+          }}
+          choices={decision.choices}
+          locked={busy}
+          pick={(key, value) => updateDecision(id, { choices: { ...decision.choices, [key]: value } })}
+        />
       ) : kind === "pending" ? (
         <Unread error={unread} again={again} />
       ) : (

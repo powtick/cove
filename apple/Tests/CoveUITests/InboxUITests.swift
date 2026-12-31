@@ -313,6 +313,62 @@ final class InboxUITests: XCTestCase {
         }
     }
 
+    func testApprovalAttachment() throws {
+        try XCTSkipIf(wide, "Inbox tab on iPhone")
+        for style in ["light", "dark", "largest"] {
+            let extra =
+                style == "dark"
+                ? ["-cove-ui-dark"]
+                : style == "largest"
+                    ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] : []
+            let app = launch(["-cove-ui-approval"] + extra)
+            open(app)
+            let request = row("Invite Lee", in: app)
+            reveal(request, in: app)
+            XCTAssertTrue(request.waitForExistence(timeout: 5))
+            request.tap()
+            let radio = app.buttons["approval-option-second"]
+            XCTAssertTrue(radio.waitForExistence(timeout: 5))
+            reveal(radio, in: app)
+            radio.tap()
+            let revision = app.descendants(matching: .any)["plugin-revision"].firstMatch
+            revision.tap()
+            revision.typeText("Monday")
+            XCTAssertTrue(app.buttons["Return for changes"].waitForExistence(timeout: 5))
+            // Dismiss the software keyboard before comparing the sheet's scroll position.
+            app.buttons["Close"].firstMatch.tap()
+            XCTAssertTrue(radio.waitForNonExistence(timeout: 5))
+            request.tap()
+            XCTAssertTrue(radio.waitForExistence(timeout: 5))
+            let file = app.buttons["approval-file-tool-demo"].firstMatch
+            XCTAssertTrue(file.waitForExistence(timeout: 5))
+            let session = app.buttons["View session here"].firstMatch
+            // XCTest can report a row underneath the pinned footer as hittable.
+            for _ in 0..<6 {
+                if file.isHittable && file.frame.maxY < session.frame.minY - 4 { break }
+                let start = session.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 50, dy: -40))
+                start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -230)))
+            }
+            XCTAssertTrue(file.isHittable)
+            XCTAssertLessThan(file.frame.maxY, session.frame.minY)
+            let before = file.frame.minY
+            keep("file-" + style)
+            file.tap()
+            let back = app.navigationBars.buttons["BackButton"].firstMatch
+            XCTAssertTrue(back.waitForExistence(timeout: 5))
+            XCTAssertTrue(back.isHittable)
+            keep("preview-" + style)
+            back.tap()
+            XCTAssertTrue(file.waitForExistence(timeout: 5))
+            XCTAssertTrue(radio.isSelected)
+            XCTAssertTrue((revision.value as? String)?.contains("Monday") == true)
+            XCTAssertTrue(file.isHittable)
+            XCTAssertEqual(file.frame.minY, before, accuracy: 5)
+            keep("returned-" + style)
+            app.terminate()
+        }
+    }
+
     func testPluginApproval() throws {
         try XCTSkipIf(wide, "Inbox and Manage tabs on iPhone")
         for dark in [false, true] {

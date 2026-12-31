@@ -3,6 +3,7 @@
 
 import { create } from "zustand";
 import { runDetached } from "../../../shared/detached";
+import type { Attachment } from "../conversation";
 import { recordWriteFailure } from "../data/actions";
 import type { HubData } from "../data/hub";
 import { entriesOf, Marks, markOp } from "../data/inbox";
@@ -15,6 +16,7 @@ import { moveSample, sampleEntries, watchSample } from "./sample";
 
 /** What was picked and written on a plugin request's card, and where sending it stands. */
 export interface Decision {
+  readonly file?: Attachment | undefined;
   readonly choices?: Record<string, string | string[]>;
   readonly reason: string;
   readonly busy: boolean;
@@ -45,7 +47,7 @@ export function openDecision(id: string | undefined) {
   useInbox.setState((s) => {
     if (s.approval === id) return s;
     if (id === undefined) return { approval: undefined };
-    const { error, ...draft } = s.decisions[id] ?? EMPTY;
+    const { error, file: _file, ...draft } = s.decisions[id] ?? EMPTY;
     return { approval: id, decisions: { ...s.decisions, [id]: error === undefined ? draft : { ...draft, busy: false } } };
   });
 }
@@ -140,4 +142,11 @@ export function moveShown(entry: Matter, to: Moved["to"], { through, title, at, 
 export function undo(id: string): void {
   const moved = useInbox.getState().moves[id];
   if (moved) move({ ...moved, back: true }, moved.entry.state);
+}
+
+export function backFromFile() {
+  const { approval, decisions } = useInbox.getState();
+  if (!approval || !decisions[approval]?.file) return false;
+  updateDecision(approval, { file: undefined });
+  return true;
 }
