@@ -60,7 +60,7 @@ struct TopicsView: View {
                         .foregroundStyle(CoveTheme.Colors.text2)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .buttonStyle(.coveLabelRow)
+                    .buttonStyle(.covePlainRow)
                     .accessibilityValue(showsOver ? String(localized: "Expanded") : String(localized: "Collapsed"))
                     .listRowBackground(Color.clear)
                 }

@@ -73,15 +73,17 @@ struct BackgroundRow: View {
             .contentShape(Rectangle())
             .overlay { if card { shape.strokeBorder(CoveTheme.Colors.hair, lineWidth: CoveTheme.Size.hairline) } }
         }
-        .buttonStyle(card ? .coveInset(CoveTheme.Radius.card, selected: model.path.last == entry.id) : .coveListRow)
         .accessibilityElement(children: .combine)
         .accessibilityValue(entry.dot == .error ? Text("Failed") : Text(verbatim: ""))
         .accessibilityIdentifier("background.\(inList ? "row" : "card").\(entry.id)")
         if card {
-            button.accessibilityLabel("Agent, \(entry.displayName), \(entry.accessibilityState)")
+            button.buttonStyle(.coveSurface(CoveTheme.Radius.card, selected: model.path.last == entry.id))
+                .accessibilityLabel("Agent, \(entry.displayName), \(entry.accessibilityState)")
                 .padding(.vertical, CoveTheme.Space.tight / 2)
+        } else if inList {
+            button.buttonStyle(.coveLabelRow)
         } else {
-            button
+            button.buttonStyle(.coveListRow)
         }
     }
 

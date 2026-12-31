@@ -50,7 +50,7 @@ struct DirectoryPage: View {
                 } else if folder.failure == nil && model.filesOnline {
                     if folder.hasNext {
                         Button("Load More") { Task { await folder.reload(more: true) } }
-                            .buttonStyle(.coveTintedRow)
+                            .buttonStyle(.covePlainTintedRow)
                             .frame(minHeight: CoveTheme.Size.hit)
                     } else if folder.rows.isEmpty {
                         Text(folder.onlyChanged ? "No changes" : "No files")

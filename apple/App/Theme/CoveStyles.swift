@@ -13,6 +13,7 @@ struct CovePressStyle<S: Shape>: ButtonStyle {
     /// A face of its own is dimmed as well: on the accent the wash alone does not show.
     var dims = false
     var lit = false
+    var grouped = false
 
     func makeBody(configuration: Configuration) -> some View {
         PressedFace(style: self, lit: lit || configuration.isPressed) { configuration.label }
@@ -29,10 +30,10 @@ private struct PressedFace<S: Shape, Label: View>: View {
         label
             .opacity(lit && style.dims ? CoveTheme.Opacity.subtle : 1)
             .background {
-                if style.selected { style.shape.fill(CoveTheme.Colors.sel).padding(style.insets) }
+                if style.selected { wash(CoveTheme.Colors.sel) }
             }
             .overlay {
-                style.shape.fill(CoveTheme.Colors.press).padding(style.insets).opacity(lit ? 1 : 0)
+                wash(CoveTheme.Colors.press).opacity(lit ? 1 : 0)
                     .allowsHitTesting(false)
             }
             // motion: Press on iPhone and iPad
@@ -40,6 +41,49 @@ private struct PressedFace<S: Shape, Label: View>: View {
             .frame(minWidth: style.minimumHit, minHeight: style.minimumHit)
             .frame(minHeight: style.minimumHeight, alignment: .top)
             .contentShape(Rectangle())
+    }
+    @ViewBuilder private func wash(_ color: Color) -> some View {
+        if style.grouped {
+            GroupedRowWash(color: color)
+        } else {
+            style.shape.fill(color).padding(style.insets)
+        }
+    }
+}
+
+/// List and Form own the margins, corner mask and separators. Measure the content view in the
+/// button's coordinates so the wash travels with a swipe and never changes a sibling's hit area.
+private struct GroupedRowWash: UIViewRepresentable {
+    let color: Color
+
+    final class Wash: UIView {
+        let fill = UIView()
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            var ancestor = superview
+            while let view = ancestor {
+                if let cell = view as? UICollectionViewCell {
+                    let content = cell.contentView
+                    fill.frame = convert(content.bounds, from: content)
+                    return
+                }
+                ancestor = view.superview
+            }
+            fill.frame = bounds
+        }
+    }
+
+    func makeUIView(context: Context) -> Wash {
+        let view = Wash()
+        view.isUserInteractionEnabled = false
+        view.addSubview(view.fill)
+        return view
+    }
+
+    func updateUIView(_ view: Wash, context: Context) {
+        view.fill.backgroundColor = UIColor(color)
+        view.setNeedsLayout()
     }
 }
 
@@ -82,7 +126,11 @@ struct CoveButtonStyle<S: Shape>: PrimitiveButtonStyle {
 extension PrimitiveButtonStyle where Self == CoveButtonStyle<RoundedRectangle> {
     static var cove: Self { .init(look: .init(shape: RoundedRectangle(cornerRadius: CoveTheme.Radius.row))) }
 
-    static var coveCard: Self { .init(look: .init(shape: RoundedRectangle(cornerRadius: CoveTheme.Radius.card))) }
+    static var coveCard: Self { coveSurface(CoveTheme.Radius.card) }
+
+    static func coveSurface(_ radius: CGFloat, selected: Bool = false) -> Self {
+        .init(look: .init(shape: RoundedRectangle(cornerRadius: radius), selected: selected))
+    }
 
     /// Rows at a surface edge keep the stroke clear, with concentric corners.
     static func coveInset(_ outerRadius: CGFloat, selected: Bool = false) -> Self {
@@ -140,8 +188,8 @@ extension ButtonStyle where Self == CovePressStyle<Circle> {
 /// destroys, grey while it can't be pressed) and take the press of the others.
 struct CoveSystemStyle: PrimitiveButtonStyle {
     let tinted: Bool
-    /// A row of its own is pressed as wide as its cell; its label has the cell's margins around it.
-    let row: Bool
+    enum Placement { case words, plain, grouped }
+    let placement: Placement
     @Environment(\.isEnabled) private var enabled
 
     func makeBody(configuration: Configuration) -> some View {
@@ -153,7 +201,7 @@ struct CoveSystemStyle: PrimitiveButtonStyle {
                     configuration.label
                 }
             }
-            .frame(maxWidth: row ? .infinity : nil, alignment: .leading)
+            .frame(maxWidth: placement == .words ? nil : .infinity, alignment: .leading)
         }
         .buttonStyle(CoveButtonStyle(look: look))
     }
@@ -163,21 +211,24 @@ struct CoveSystemStyle: PrimitiveButtonStyle {
         return role == .destructive ? AnyShapeStyle(CoveTheme.Colors.err) : AnyShapeStyle(.tint)
     }
 
-    private var look: CovePressStyle<RoundedRectangle> {
+    var look: CovePressStyle<RoundedRectangle> {
+        let row = placement != .words
         let out = row ? -CoveTheme.Space.s1 : -CoveTheme.Space.tight
         return .init(
             shape: RoundedRectangle(cornerRadius: row ? CoveTheme.Radius.row : CoveTheme.Radius.item),
-            insets: EdgeInsets(top: out, leading: out, bottom: out, trailing: out))
+            insets: EdgeInsets(top: out, leading: out, bottom: out, trailing: out), grouped: placement == .grouped)
     }
 }
 
 extension PrimitiveButtonStyle where Self == CoveSystemStyle {
     /// Words or a small mark in a line of text, in the colors they have.
-    static var coveWords: Self { .init(tinted: false, row: false) }
-    static var coveTintedWords: Self { .init(tinted: true, row: false) }
-    /// A list's row whose label is lower than its cell, in the colors it has.
-    static var coveLabelRow: Self { .init(tinted: false, row: true) }
-    static var coveTintedRow: Self { .init(tinted: true, row: true) }
+    static var coveWords: Self { .init(tinted: false, placement: .words) }
+    static var coveTintedWords: Self { .init(tinted: true, placement: .words) }
+    static var covePlainRow: Self { .init(tinted: false, placement: .plain) }
+    static var covePlainTintedRow: Self { .init(tinted: true, placement: .plain) }
+    /// A whole row in a grouped list or form.
+    static var coveLabelRow: Self { .init(tinted: false, placement: .grouped) }
+    static var coveTintedRow: Self { .init(tinted: true, placement: .grouped) }
 }
 
 extension CoveTheme.Size {

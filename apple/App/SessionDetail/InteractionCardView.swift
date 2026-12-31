@@ -42,7 +42,7 @@ struct InteractionCardView: View {
                     .padding(.horizontal, CoveTheme.Space.s2)
                     .frame(minHeight: CoveTheme.Size.hit)
                 }
-                .buttonStyle(.coveInset(CoveTheme.Radius.ask))
+                .buttonStyle(.coveSurface(CoveTheme.Radius.ask))
             } else {
                 CappedCardColumn(cap: layout?.limit) { column }
             }

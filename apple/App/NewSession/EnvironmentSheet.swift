@@ -216,7 +216,7 @@ struct EnvironmentSheet: View {
                     .frame(minHeight: CoveTheme.Size.hit)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.coveListRow)
+                .buttonStyle(.coveLabelRow)
                 .listRowInsets(.vertical, 0)
                 .disabled(disabled)
                 .accessibilityAddTraits(current ? .isSelected : [])
@@ -298,7 +298,7 @@ struct EnvironmentSheet: View {
             .frame(maxWidth: .infinity, minHeight: CoveTheme.Size.hit, alignment: .leading)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.coveListRow)
+        .buttonStyle(.coveLabelRow)
         .listRowInsets(.vertical, 0)
         .disabled(offline)
         .accessibilityAddTraits(current ? .isSelected : [])
@@ -384,7 +384,7 @@ private struct ProjectCheckoutsPage: View {
             .frame(maxWidth: .infinity, minHeight: CoveTheme.Size.hit, alignment: .leading)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.coveListRow)
+        .buttonStyle(.coveLabelRow)
         .listRowInsets(.vertical, 0)
         .accessibilityAddTraits(current ? .isSelected : [])
     }

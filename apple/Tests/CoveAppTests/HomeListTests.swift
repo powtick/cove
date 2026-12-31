@@ -16,6 +16,45 @@ final class HomeListTests: XCTestCase {
         let device, repo, branch, session: CGRect
     }
 
+    func testGroupedPressFillsOnlyItsCell() throws {
+        var style = CoveSystemStyle.coveLabelRow.look
+        style.lit = true
+        let root = List {
+            Button {
+            } label: {
+                Text(verbatim: "First")
+            }.buttonStyle(.coveTintedRow)
+            Button {
+            } label: {
+                Color.clear.frame(height: 22)
+            }.buttonStyle(style)
+            Button {
+            } label: {
+                Text(verbatim: "Last")
+            }.buttonStyle(.coveLabelRow)
+        }.listStyle(.insetGrouped)
+        let host = UIHostingController(rootView: root)
+        let window = try testWindow()
+        window.overrideUserInterfaceStyle = .light
+        window.rootViewController = host
+        window.isHidden = false
+        defer { window.isHidden = true }
+        window.layoutIfNeeded()
+        let list = try XCTUnwrap(collection(in: host.view))
+        list.layoutIfNeeded()
+        let pixels = try snapshot(list)
+        let cell = try XCTUnwrap(list.cellForItem(at: IndexPath(item: 1, section: 0)))
+        let frame = cell.convert(cell.bounds, to: list).offsetBy(dx: 0, dy: -list.bounds.minY)
+        let middle = pixels[Int(frame.midY)][Int(frame.midX)]
+        XCTAssertLessThan(middle, 245)
+        for x in [frame.minX + 3, frame.midX, frame.maxX - 3] {
+            for y in [frame.minY + 3, frame.midY, frame.maxY - 3] {
+                XCTAssertEqual(pixels[Int(y)][Int(x)], middle, accuracy: 2)
+            }
+            XCTAssertGreaterThan(pixels[Int(frame.maxY + 4)][Int(x)], 250)
+        }
+    }
+
     func testRowGeometryWithoutSeparators() throws {
         try withList(typeSize: .large) { list, frames in
             let row = CoveTheme.Size.row

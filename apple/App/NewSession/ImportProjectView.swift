@@ -140,7 +140,7 @@ struct ImportProjectView: View {
             .frame(minHeight: CoveTheme.Size.hit)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.coveListRow)
+        .buttonStyle(.coveLabelRow)
         .listRowInsets(.vertical, 0)
         .disabled(!folder.isSelectable)
         .accessibilityValue(folder.isGitRepo ? String(localized: "Git repository") : "")
