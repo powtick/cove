@@ -1,0 +1,1362 @@
+{
+  "session": {
+    "id": "01a2cda4-9fae-7ac5-a9db-76fb77852385",
+    "agent": {
+      "id": "codex",
+      "name": "Codex",
+      "version": "0.180.0",
+      "support": "supported"
+    },
+    "source": "terminal",
+    "state": {
+      "presence": "exited",
+      "activity": "idle",
+      "since": "2026-12-31T19:47:53.938Z",
+      "fresh": true,
+      "evidence": "hook"
+    },
+    "capabilities": {
+      "history.fold@1": {},
+      "interaction.release@1": {},
+      "item.full_content@1": {},
+      "item.subagent@1": {},
+      "session.adopt@1": {},
+      "session.fork@1": {
+        "at_turn": true
+      },
+      "session.meta@1": {},
+      "session.status@1": {},
+      "status.background@1": {},
+      "sync.filter@1": {},
+      "terminal.view@1": {}
+    },
+    "created_at": "1970-01-01T00:00:00.000Z",
+    "updated_at": "2026-12-31T19:48:06.641Z",
+    "last_activity_at": "2026-12-31T19:47:53.938Z",
+    "title": "Plan how to create a file named plan.txt cont...",
+    "title_source": "agent",
+    "withheld": [
+      {
+        "capability": "input.attachments@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "input.mentions@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.dialog@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.edit_input@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "interaction.form@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "interaction.permission@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.plan_approval@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.question@1",
+        "reasons": [
+          "read_only_terminal",
+          "untested_version"
+        ]
+      },
+      {
+        "capability": "item.monitor@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "item.schedule@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "session.actions@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.agent_message@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "session.background_stop@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.background_wake@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "session.commands@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.config@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.interrupt@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.prompt@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.queue@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.queue_edit@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.rewind@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.steering@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.todos@1",
+        "reasons": [
+          "condition_failed"
+        ]
+      },
+      {
+        "capability": "stream.delta@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "terminal.input@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      }
+    ],
+    "commands": [
+      {
+        "name": "agents",
+        "description": "Open the agent command center",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "approve",
+        "description": "Approve one retry of a recent auto-review denial",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "archive",
+        "description": "Archive this session",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "cd",
+        "description": "Change the current working directory",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "clear",
+        "description": "Clear the terminal and start a new chat",
+        "source": "builtin"
+      },
+      {
+        "name": "compact",
+        "description": "Summarize the conversation to prevent hitting the context limit",
+        "source": "builtin"
+      },
+      {
+        "name": "config",
+        "description": "Configure Codex preferences",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "copy",
+        "description": "Copy the last response or part of it",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "daemon",
+        "description": "Manage the local background server",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "delete",
+        "description": "Permanently delete this session",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "diff",
+        "description": "Show the git diff (including untracked files)",
+        "source": "builtin"
+      },
+      {
+        "name": "exit",
+        "description": "Exit Codex",
+        "source": "builtin"
+      },
+      {
+        "name": "experimental",
+        "description": "Toggle experimental features",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "export",
+        "description": "Export the conversation as Markdown",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "fast",
+        "description": "Toggle the faster service tier",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "feedback",
+        "description": "Send logs to the maintainers",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "fork",
+        "description": "Fork the current chat",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "goal",
+        "description": "Set or view the goal for a long-running task",
+        "source": "builtin"
+      },
+      {
+        "name": "hooks",
+        "description": "View and manage lifecycle hooks",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "ide",
+        "description": "Include context from the IDE",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "import",
+        "description": "Import setup and chats from another agent",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "init",
+        "description": "Create an AGENTS.md file with instructions for Codex",
+        "source": "builtin"
+      },
+      {
+        "name": "keymap",
+        "description": "Remap TUI shortcuts",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "logout",
+        "description": "Log out of Codex",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "mcp",
+        "description": "List MCP tools",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "memories",
+        "description": "Configure memory use and generation",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "mention",
+        "description": "Mention a file",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "model",
+        "description": "Choose the model and reasoning effort",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "new",
+        "description": "Start a new chat",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "permissions",
+        "description": "Choose what Codex is allowed to do",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "pets",
+        "description": "Choose or hide the terminal pet",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "plan",
+        "description": "Switch to plan mode",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "plugins",
+        "description": "Browse plugins",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "presets",
+        "description": "Run or save reusable prompts and slash commands",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "ps",
+        "description": "List background terminals",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "pwd",
+        "description": "Show the current working directory",
+        "source": "builtin"
+      },
+      {
+        "name": "quit",
+        "description": "Exit Codex",
+        "source": "builtin"
+      },
+      {
+        "name": "raw",
+        "description": "Toggle raw scrollback mode",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "recap",
+        "description": "Summarize the current conversation now",
+        "source": "builtin"
+      },
+      {
+        "name": "rename",
+        "description": "Rename the current thread",
+        "source": "builtin"
+      },
+      {
+        "name": "resume",
+        "description": "Resume a saved chat",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "review",
+        "description": "Review the current changes and find issues",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "side",
+        "description": "Start a side conversation in an ephemeral fork",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "skills",
+        "description": "Use skills",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "status",
+        "description": "Show the session configuration and token usage",
+        "source": "builtin"
+      },
+      {
+        "name": "statusline",
+        "description": "Configure the status line",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "stop",
+        "description": "Stop all background terminals",
+        "source": "builtin"
+      },
+      {
+        "name": "subagents",
+        "description": "Switch between this session's sub-agents",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "theme",
+        "description": "Choose a syntax highlighting theme",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "title",
+        "description": "Configure the terminal title",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "tui",
+        "description": "Choose the TUI mode for the next launch",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "usage",
+        "description": "View account usage",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "vim",
+        "description": "Toggle Vim mode for the input box",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "voice",
+        "description": "Start or stop voice input",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "warnings",
+        "description": "View retained warnings",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "worktree",
+        "description": "Start or continue a conversation in a new worktree",
+        "source": "builtin",
+        "interactive": true
+      }
+    ],
+    "actions": [
+      {
+        "id": "compact",
+        "kind": "compact",
+        "label": "Compact the conversation",
+        "available": true
+      },
+      {
+        "id": "clear",
+        "kind": "clear",
+        "label": "Clear the conversation",
+        "description": "Start a new thread with an empty context; the agent's own session id changes",
+        "available": true
+      },
+      {
+        "id": "review",
+        "kind": "review",
+        "label": "Review the uncommitted changes",
+        "available": true
+      }
+    ],
+    "config": [
+      {
+        "id": "mode",
+        "category": "mode",
+        "label": "Permissions",
+        "value": "never/workspace-write",
+        "value_source": "reported",
+        "choices": [
+          {
+            "value": "read-only",
+            "label": "Read Only"
+          },
+          {
+            "value": "ask",
+            "label": "Ask for approval"
+          },
+          {
+            "value": "approve-for-me",
+            "label": "Approve for me"
+          },
+          {
+            "value": "full-access",
+            "label": "Full Access",
+            "full_access": true
+          }
+        ],
+        "settable": true,
+        "applies": "now"
+      },
+      {
+        "id": "collaboration",
+        "category": "mode",
+        "label": "Collaboration mode",
+        "value": "default",
+        "value_source": "reported",
+        "choices": [
+          {
+            "value": "default",
+            "label": "Default"
+          },
+          {
+            "value": "plan",
+            "label": "Plan mode"
+          }
+        ],
+        "settable": true,
+        "applies": "now"
+      },
+      {
+        "id": "model",
+        "category": "model",
+        "label": "Model",
+        "value": "gpt-6-luna",
+        "value_source": "screen",
+        "settable": true,
+        "applies": "now"
+      },
+      {
+        "id": "effort",
+        "category": "effort",
+        "label": "Reasoning effort",
+        "value": "low",
+        "value_source": "screen",
+        "choices": [
+          {
+            "value": "low"
+          },
+          {
+            "value": "medium"
+          },
+          {
+            "value": "high"
+          },
+          {
+            "value": "xhigh"
+          },
+          {
+            "value": "max"
+          }
+        ],
+        "settable": true,
+        "applies": "now"
+      }
+    ],
+    "native": {
+      "id": "01a2cda4-a59b-7890-8008-3fe6bc893aed",
+      "confidence": "confirmed"
+    },
+    "context": {
+      "used_tokens": 17577,
+      "window_tokens": 258400,
+      "source": "agent",
+      "updated_at": "2026-12-31T19:47:53.854Z"
+    },
+    "limits": [
+      {
+        "name": "7d",
+        "used_percent": 84,
+        "resets_at": "2027-01-06T02:57:01.000Z",
+        "state": "warning"
+      }
+    ],
+    "resumable": true
+  },
+  "cursor": {
+    "epoch": 1,
+    "seq": 104
+  },
+  "turns": [
+    {
+      "id": "01a2cda4-aa83-7643-8213-66896c4333f1",
+      "pos": 12,
+      "initiator": {
+        "kind": "user"
+      },
+      "status": "completed",
+      "started_at": "2026-12-31T19:47:30.571Z",
+      "ended_at": "2026-12-31T19:47:35.729Z",
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 4914,
+        "output_tokens": 147,
+        "cache_read_tokens": 24620,
+        "cache_write_tokens": 0,
+        "completeness": "complete"
+      },
+      "duration_ms": 5158
+    },
+    {
+      "id": "screen-45",
+      "pos": 31,
+      "initiator": {
+        "kind": "system"
+      },
+      "status": "completed",
+      "started_at": "2026-12-31T19:47:36.044Z",
+      "ended_at": "2026-12-31T19:47:37.599Z"
+    },
+    {
+      "id": "01a2cda4-c5f2-7181-84f7-6b3a352eb595",
+      "pos": 43,
+      "initiator": {
+        "kind": "user"
+      },
+      "status": "completed",
+      "started_at": "2026-12-31T19:47:37.599Z",
+      "ended_at": "2026-12-31T19:47:42.330Z",
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 379,
+        "output_tokens": 109,
+        "cache_read_tokens": 30062,
+        "cache_write_tokens": 0,
+        "completeness": "complete"
+      },
+      "duration_ms": 4731
+    },
+    {
+      "id": "01a2cda4-e362-7db2-945b-8dfb8b0b6865",
+      "pos": 64,
+      "initiator": {
+        "kind": "user"
+      },
+      "status": "completed",
+      "started_at": "2026-12-31T19:47:45.135Z",
+      "ended_at": "2026-12-31T19:47:47.360Z",
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 1870,
+        "output_tokens": 75,
+        "cache_read_tokens": 15265,
+        "cache_write_tokens": 0,
+        "completeness": "complete"
+      },
+      "duration_ms": 2225
+    },
+    {
+      "id": "screen-105",
+      "pos": 72,
+      "initiator": {
+        "kind": "system"
+      },
+      "status": "completed",
+      "started_at": "2026-12-31T19:47:47.676Z",
+      "ended_at": "2026-12-31T19:47:49.134Z"
+    },
+    {
+      "id": "01a2cda4-f302-7c82-a6d6-bf4fa9533b72",
+      "pos": 84,
+      "initiator": {
+        "kind": "user"
+      },
+      "status": "completed",
+      "started_at": "2026-12-31T19:47:49.134Z",
+      "ended_at": "2026-12-31T19:47:53.874Z",
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 397,
+        "output_tokens": 126,
+        "cache_read_tokens": 34553,
+        "cache_write_tokens": 0,
+        "completeness": "complete"
+      },
+      "duration_ms": 4739
+    }
+  ],
+  "items": [
+    {
+      "id": "01a2cda4-ac77-7b62-8c43-66fa37c5dde7",
+      "turn": "01a2cda4-aa83-7643-8213-66896c4333f1",
+      "pos": 16,
+      "rev": 1,
+      "actor": {
+        "kind": "user"
+      },
+      "created_at": "2026-12-31T19:47:31.065Z",
+      "final": true,
+      "fallback": "Plan how to create a file named plan.txt containing the word planned. One step is enough; do not ask me questions.",
+      "body": {
+        "type": "user_message",
+        "text": "Plan how to create a file named plan.txt containing the word planned. One step is enough; do not ask me questions.",
+        "delivery": "prompt",
+        "origin": "terminal"
+      },
+      "source": {
+        "decoder": "codex/terminal",
+        "decoder_version": "1.1.13",
+        "channel": "transcript",
+        "records": [
+          24
+        ]
+      }
+    },
+    {
+      "id": "msg_000f946fb0f512f8016b36b153c88887d290eedf26797c27f1",
+      "turn": "01a2cda4-aa83-7643-8213-66896c4333f1",
+      "pos": 18,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-31T19:47:32.669Z",
+      "final": true,
+      "fallback": "I’ll check the repository context, then give you the one step to create the file.",
+      "body": {
+        "type": "agent_message",
+        "text": "I’ll check the repository context, then give you the one step to create the file.",
+        "phase": "commentary"
+      },
+      "source": {
+        "decoder": "codex/terminal",
+        "decoder_version": "1.1.13",
+        "channel": "transcript",
+        "records": [
+          26
+        ]
+      }
+    },
+    {
+      "id": "call_8bc919d22a7443aa9e289e6415b30bd3",
+      "turn": "01a2cda4-aa83-7643-8213-66896c4333f1",
+      "pos": 19,
+      "rev": 5,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-31T19:47:33.511Z",
+      "updated_at": "2026-12-31T19:47:33.720Z",
+      "final": true,
+      "fallback": "Run pwd && rg --files -g 'AGENTS.md' -g '!node_modules' | head -30 && ls -la",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_8bc919d22a7443aa9e289e6415b30bd3",
+        "name": "exec",
+        "kind": "execute",
+        "title": "Run pwd && rg --files -g 'AGENTS.md' -g '!node_modules' | head -30 && ls -la",
+        "status": "completed",
+        "input": "const r = await tools.exec_command({cmd:\"pwd && rg --files -g 'AGENTS.md' -g '!node_modules' | head -30 && ls -la\",max_output_tokens:2000});\ntext(r.output);\n",
+        "content": [
+          {
+            "type": "command",
+            "command": "pwd && rg --files -g 'AGENTS.md' -g '!node_modules' | head -30 && ls -la",
+            "exit_code": 0,
+            "output": {
+              "text": "/path/to/repo\ntotal 12\ndrwx------ 6 user user 4096 Dec 31 19:47 .\ndrwx------ 3 user user 4096 Dec 31 19:47 ..\ndr-xr-xr-x 2 user user   40 Dec 31 19:47 .agents\ndr-xr-xr-x 2 user user   40 Dec 31 19:47 .aws\ndr-xr-xr-x 2 user user   40 Dec 31 19:47 .codex\ndrwx------ 8 user user 4096 Dec 31 19:47 .git",
+              "bytes": 298
+            },
+            "cwd": {
+              "path": "."
+            }
+          }
+        ],
+        "output": {
+          "text": "/path/to/repo\ntotal 12\ndrwx------ 6 user user 4096 Dec 31 19:47 .\ndrwx------ 3 user user 4096 Dec 31 19:47 ..\ndr-xr-xr-x 2 user user   40 Dec 31 19:47 .agents\ndr-xr-xr-x 2 user user   40 Dec 31 19:47 .aws\ndr-xr-xr-x 2 user user   40 Dec 31 19:47 .codex\ndrwx------ 8 user user 4096 Dec 31 19:47 .git",
+          "bytes": 298
+        },
+        "started_at": "2026-12-31T19:47:33.511Z",
+        "ended_at": "2026-12-31T19:47:33.720Z",
+        "duration_ms": 0
+      },
+      "source": {
+        "decoder": "codex/terminal",
+        "decoder_version": "1.1.13",
+        "channel": "transcript",
+        "records": [
+          29,
+          30,
+          32,
+          33,
+          35
+        ]
+      }
+    },
+    {
+      "id": "01a2cda4-ac98-7bd3-9980-badf003e52c1",
+      "turn": "01a2cda4-aa83-7643-8213-66896c4333f1",
+      "pos": 27,
+      "rev": 2,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-31T19:47:35.690Z",
+      "final": true,
+      "fallback": "# Create `plan.txt`",
+      "body": {
+        "type": "plan_document",
+        "text": "# Create `plan.txt`\n\n## Summary\n\nCreate `plan.txt` in the repository root containing the word `planned`.\n\n## Implementation\n\n- Write `planned` to `plan.txt`.\n\n## Test Plan\n\n- Confirm the file contains exactly `planned`.\n",
+        "status": "approved"
+      },
+      "source": {
+        "decoder": "codex/terminal",
+        "decoder_version": "1.1.13",
+        "channel": "transcript",
+        "records": [
+          38
+        ]
+      }
+    },
+    {
+      "id": "i-plan_approval-45",
+      "turn": "screen-45",
+      "pos": 36,
+      "rev": 1,
+      "actor": {
+        "kind": "system"
+      },
+      "created_at": "2026-12-31T19:47:36.044Z",
+      "final": true,
+      "fallback": "Implement this plan?",
+      "body": {
+        "type": "interaction",
+        "interaction": "plan_approval-45"
+      },
+      "source": {
+        "decoder": "codex/terminal",
+        "decoder_version": "1.1.13",
+        "channel": "screen",
+        "records": [
+          45
+        ]
+      }
+    },
+    {
+      "id": "01a2cda4-c627-7021-b58c-56949d2b8588",
+      "turn": "01a2cda4-c5f2-7181-84f7-6b3a352eb595",
+      "pos": 45,
+      "rev": 1,
+      "actor": {
+        "kind": "user"
+      },
+      "created_at": "2026-12-31T19:47:37.641Z",
+      "final": true,
+      "fallback": "Implement the plan.",
+      "body": {
+        "type": "user_message",
+        "text": "Implement the plan.",
+        "delivery": "prompt",
+        "origin": "terminal"
+      },
+      "source": {
+        "decoder": "codex/terminal",
+        "decoder_version": "1.1.13",
+        "channel": "transcript",
+        "records": [
+          57
+        ]
+      }
+    },
+    {
+      "id": "msg_000f946fb0f512f8016b36b15b3d9487d29070685ccfcdfb59",
+      "turn": "01a2cda4-c5f2-7181-84f7-6b3a352eb595",
+      "pos": 49,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-31T19:47:40.106Z",
+      "final": true,
+      "fallback": "I’ll create `plan.txt` in the repository root with exactly `planned`, then verify its contents.",
+      "body": {
+        "type": "agent_message",
+        "text": "I’ll create `plan.txt` in the repository root with exactly `planned`, then verify its contents.",
+        "phase": "commentary"
+      },
+      "source": {
+        "decoder": "codex/terminal",
+        "decoder_version": "1.1.13",
+        "channel": "transcript",
+        "records": [
+          60
+        ]
+      }
+    },
+    {
+      "id": "call_670e80029e454f4ebf2d55bdffa4eeae",
+      "turn": "01a2cda4-c5f2-7181-84f7-6b3a352eb595",
+      "pos": 50,
+      "rev": 4,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-31T19:47:40.227Z",
+      "updated_at": "2026-12-31T19:47:40.382Z",
+      "final": true,
+      "fallback": "Run printf 'planned' > plan.txt && cat plan.txt",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_670e80029e454f4ebf2d55bdffa4eeae",
+        "name": "exec",
+        "kind": "execute",
+        "title": "Run printf 'planned' > plan.txt && cat plan.txt",
+        "status": "completed",
+        "input": "const r = await tools.exec_command({cmd:\"printf 'planned' > plan.txt && cat plan.txt\",max_output_tokens:2000});\ntext(r.output);\n",
+        "content": [
+          {
+            "type": "command",
+            "command": "printf 'planned' > plan.txt && cat plan.txt",
+            "exit_code": 0,
+            "output": {
+              "text": "planned",
+              "bytes": 7
+            },
+            "cwd": {
+              "path": "."
+            }
+          }
+        ],
+        "output": {
+          "text": "planned",
+          "bytes": 7
+        },
+        "started_at": "2026-12-31T19:47:40.227Z",
+        "ended_at": "2026-12-31T19:47:40.382Z",
+        "duration_ms": 0
+      },
+      "source": {
+        "decoder": "codex/terminal",
+        "decoder_version": "1.1.13",
+        "channel": "transcript",
+        "records": [
+          63,
+          65,
+          67,
+          69
+        ]
+      }
+    },
+    {
+      "id": "msg_000f946fb0f512f8016b36b15d61e087d29957dcd8da06ab73",
+      "turn": "01a2cda4-c5f2-7181-84f7-6b3a352eb595",
+      "pos": 56,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-31T19:47:42.293Z",
+      "final": true,
+      "fallback": "Created [plan.txt](/path/to/repo/plan.txt) with exactly `planned`.",
+      "body": {
+        "type": "agent_message",
+        "text": "Created [plan.txt](/path/to/repo/plan.txt) with exactly `planned`.",
+        "phase": "final"
+      },
+      "source": {
+        "decoder": "codex/terminal",
+        "decoder_version": "1.1.13",
+        "channel": "transcript",
+        "records": [
+          72
+        ]
+      }
+    },
+    {
+      "id": "01a2cda4-e398-7ad1-a448-3bb780e669eb",
+      "turn": "01a2cda4-e362-7db2-945b-8dfb8b0b6865",
+      "pos": 67,
+      "rev": 1,
+      "actor": {
+        "kind": "user"
+      },
+      "created_at": "2026-12-31T19:47:45.178Z",
+      "final": true,
+      "fallback": "Plan how to append the line again to plan.txt. One step is enough; do not ask me questions.",
+      "body": {
+        "type": "user_message",
+        "text": "Plan how to append the line again to plan.txt. One step is enough; do not ask me questions.",
+        "delivery": "prompt",
+        "origin": "terminal"
+      },
+      "source": {
+        "decoder": "codex/terminal",
+        "decoder_version": "1.1.13",
+        "channel": "transcript",
+        "records": [
+          95
+        ]
+      }
+    },
+    {
+      "id": "01a2cda4-e3b5-7522-8a38-20fef4d131d1",
+      "turn": "01a2cda4-e362-7db2-945b-8dfb8b0b6865",
+      "pos": 68,
+      "rev": 2,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-31T19:47:47.321Z",
+      "final": true,
+      "fallback": "# Append to `plan.txt`",
+      "body": {
+        "type": "plan_document",
+        "text": "# Append to `plan.txt`\n\n## Summary\n\nAppend one line containing `planned` to the existing `plan.txt`.\n\n## Implementation\n\n- Add `planned` followed by a newline at the end of the file.\n\n## Test Plan\n\n- Confirm the file ends with the newly appended `planned` line.\n",
+        "status": "approved"
+      },
+      "source": {
+        "decoder": "codex/terminal",
+        "decoder_version": "1.1.13",
+        "channel": "transcript",
+        "records": [
+          98
+        ]
+      }
+    },
+    {
+      "id": "i-plan_approval-105",
+      "turn": "screen-105",
+      "pos": 77,
+      "rev": 1,
+      "actor": {
+        "kind": "system"
+      },
+      "created_at": "2026-12-31T19:47:47.676Z",
+      "final": true,
+      "fallback": "Implement this plan?",
+      "body": {
+        "type": "interaction",
+        "interaction": "plan_approval-105"
+      },
+      "source": {
+        "decoder": "codex/terminal",
+        "decoder_version": "1.1.13",
+        "channel": "screen",
+        "records": [
+          105
+        ]
+      }
+    },
+    {
+      "id": "01a2cda4-f337-79d2-bfe0-84c617c114ad",
+      "turn": "01a2cda4-f302-7c82-a6d6-bf4fa9533b72",
+      "pos": 86,
+      "rev": 1,
+      "actor": {
+        "kind": "user"
+      },
+      "created_at": "2026-12-31T19:47:49.177Z",
+      "final": true,
+      "fallback": "Implement the plan.",
+      "body": {
+        "type": "user_message",
+        "text": "Implement the plan.",
+        "delivery": "prompt",
+        "origin": "terminal"
+      },
+      "source": {
+        "decoder": "codex/terminal",
+        "decoder_version": "1.1.13",
+        "channel": "transcript",
+        "records": [
+          117
+        ]
+      }
+    },
+    {
+      "id": "msg_000f946fb0f512f8016b36b165c07c87d2b0574f865cf7f84e",
+      "turn": "01a2cda4-f302-7c82-a6d6-bf4fa9533b72",
+      "pos": 90,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-31T19:47:50.647Z",
+      "final": true,
+      "fallback": "I’ll append one `planned` line to `plan.txt` and verify the result.",
+      "body": {
+        "type": "agent_message",
+        "text": "I’ll append one `planned` line to `plan.txt` and verify the result.",
+        "phase": "commentary"
+      },
+      "source": {
+        "decoder": "codex/terminal",
+        "decoder_version": "1.1.13",
+        "channel": "transcript",
+        "records": [
+          120
+        ]
+      }
+    },
+    {
+      "id": "call_51184cf2a2f84fd9934b1eecd9d1a9f9",
+      "turn": "01a2cda4-f302-7c82-a6d6-bf4fa9533b72",
+      "pos": 91,
+      "rev": 4,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-31T19:47:52.004Z",
+      "updated_at": "2026-12-31T19:47:52.133Z",
+      "final": true,
+      "fallback": "Run printf '\\nplanned\\n' >> plan.txt && tail -n 3 plan.txt",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_51184cf2a2f84fd9934b1eecd9d1a9f9",
+        "name": "exec",
+        "kind": "execute",
+        "title": "Run printf '\\nplanned\\n' >> plan.txt && tail -n 3 plan.txt",
+        "status": "completed",
+        "input": "const r = await tools.exec_command({cmd:\"printf '\\\\nplanned\\\\n' >> plan.txt && tail -n 3 plan.txt\",max_output_tokens:2000});\ntext(r.output);\n",
+        "content": [
+          {
+            "type": "command",
+            "command": "printf '\\nplanned\\n' >> plan.txt && tail -n 3 plan.txt",
+            "exit_code": 0,
+            "output": {
+              "text": "planned\nplanned",
+              "bytes": 15
+            },
+            "cwd": {
+              "path": "."
+            }
+          }
+        ],
+        "output": {
+          "text": "planned\nplanned",
+          "bytes": 15
+        },
+        "started_at": "2026-12-31T19:47:52.004Z",
+        "ended_at": "2026-12-31T19:47:52.133Z",
+        "duration_ms": 0
+      },
+      "source": {
+        "decoder": "codex/terminal",
+        "decoder_version": "1.1.13",
+        "channel": "transcript",
+        "records": [
+          123,
+          126,
+          127,
+          129
+        ]
+      }
+    },
+    {
+      "id": "msg_000f946fb0f512f8016b36b168abf087d2b683aa7d09fb5251",
+      "turn": "01a2cda4-f302-7c82-a6d6-bf4fa9533b72",
+      "pos": 97,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-31T19:47:53.837Z",
+      "final": true,
+      "fallback": "Appended `planned` as a new line in [plan.txt](/path/to/repo/plan.txt). Verified the file ends with the appended line.",
+      "body": {
+        "type": "agent_message",
+        "text": "Appended `planned` as a new line in [plan.txt](/path/to/repo/plan.txt). Verified the file ends with the appended line.",
+        "phase": "final"
+      },
+      "source": {
+        "decoder": "codex/terminal",
+        "decoder_version": "1.1.13",
+        "channel": "transcript",
+        "records": [
+          133
+        ]
+      }
+    }
+  ],
+  "interactions": [
+    {
+      "id": "plan_approval-45",
+      "occurrence": "plan_approval-45#1",
+      "rev": 4,
+      "turn": "screen-45",
+      "kind": "plan_approval",
+      "title": "Implement this plan?",
+      "prompt": "Implement this plan?",
+      "subject": {
+        "plan": "# Create `plan.txt`\n\n## Summary\n\nCreate `plan.txt` in the repository root containing the word `planned`.\n\n## Implementation\n\n- Write `planned` to `plan.txt`.\n\n## Test Plan\n\n- Confirm the file contains exactly `planned`.\n"
+      },
+      "options": [
+        {
+          "id": "yes_implement_this_plan",
+          "label": "Yes, implement this plan",
+          "kind": "allow_once",
+          "next_mode": "default"
+        },
+        {
+          "id": "yes_clear_context_and_implement",
+          "label": "Yes, clear context and implement",
+          "kind": "allow_once",
+          "next_mode": "default"
+        },
+        {
+          "id": "no_stay_in_plan_mode",
+          "label": "No, stay in Plan mode",
+          "kind": "deny",
+          "description": "Stays in plan mode"
+        },
+        {
+          "id": "tell_codex_what_to_change",
+          "label": "Tell Codex what to change",
+          "kind": "deny",
+          "description": "Stays in plan mode, then sends the feedback as the next message",
+          "requires_text": true
+        }
+      ],
+      "state": "resolved",
+      "answerable": [
+        "client",
+        "terminal"
+      ],
+      "resolution": {
+        "outcome": "allowed",
+        "option": "yes_implement_this_plan",
+        "by": {
+          "route": "client"
+        },
+        "at": "2026-12-31T19:47:37.972Z"
+      },
+      "created_at": "2026-12-31T19:47:36.044Z",
+      "source": {
+        "decoder": "codex/terminal",
+        "decoder_version": "1.1.13",
+        "channel": "screen",
+        "records": [
+          45
+        ]
+      }
+    },
+    {
+      "id": "plan_approval-105",
+      "occurrence": "plan_approval-105#2",
+      "rev": 4,
+      "turn": "screen-105",
+      "kind": "plan_approval",
+      "title": "Implement this plan?",
+      "prompt": "Implement this plan?",
+      "subject": {
+        "plan": "# Append to `plan.txt`\n\n## Summary\n\nAppend one line containing `planned` to the existing `plan.txt`.\n\n## Implementation\n\n- Add `planned` followed by a newline at the end of the file.\n\n## Test Plan\n\n- Confirm the file ends with the newly appended `planned` line.\n"
+      },
+      "options": [
+        {
+          "id": "yes_implement_this_plan",
+          "label": "Yes, implement this plan",
+          "kind": "allow_once",
+          "next_mode": "default"
+        },
+        {
+          "id": "yes_clear_context_and_implement",
+          "label": "Yes, clear context and implement",
+          "kind": "allow_once",
+          "next_mode": "default"
+        },
+        {
+          "id": "no_stay_in_plan_mode",
+          "label": "No, stay in Plan mode",
+          "kind": "deny",
+          "description": "Stays in plan mode"
+        },
+        {
+          "id": "tell_codex_what_to_change",
+          "label": "Tell Codex what to change",
+          "kind": "deny",
+          "description": "Stays in plan mode, then sends the feedback as the next message",
+          "requires_text": true
+        }
+      ],
+      "state": "resolved",
+      "answerable": [
+        "client",
+        "terminal"
+      ],
+      "resolution": {
+        "outcome": "allowed",
+        "option": "yes_implement_this_plan",
+        "by": {
+          "route": "client"
+        },
+        "at": "2026-12-31T19:47:49.507Z"
+      },
+      "created_at": "2026-12-31T19:47:47.676Z",
+      "source": {
+        "decoder": "codex/terminal",
+        "decoder_version": "1.1.13",
+        "channel": "screen",
+        "records": [
+          105
+        ]
+      }
+    }
+  ],
+  "inputs": [],
+  "has_more_before": false
+}

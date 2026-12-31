@@ -1,0 +1,21 @@
+{
+  "agent": "codex",
+  "agent_version": "0.180.0",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "Input added early in a tool call that runs longer than 15 seconds; it is taken only when the tool call ends.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "gpt-6-luna low",
+  "permissions": "allow",
+  "session": "01a2cda5-995a-798e-b658-8f939a894a39",
+  "notes": [
+    "animations off (tui.animations=false)",
+    "session/steer: ok"
+  ]
+}

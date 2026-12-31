@@ -1,0 +1,959 @@
+{
+  "session": {
+    "id": "01a2cdf6-a2c9-744c-84b0-ef339b87433e",
+    "agent": {
+      "id": "codex",
+      "name": "Codex",
+      "version": "0.180.0",
+      "support": "supported"
+    },
+    "source": "terminal",
+    "state": {
+      "presence": "exited",
+      "activity": "idle",
+      "since": "2026-12-31T21:17:13.812Z",
+      "fresh": true,
+      "evidence": "hook"
+    },
+    "capabilities": {
+      "history.fold@1": {},
+      "interaction.release@1": {},
+      "item.full_content@1": {},
+      "item.subagent@1": {},
+      "session.adopt@1": {},
+      "session.fork@1": {
+        "at_turn": true
+      },
+      "session.meta@1": {},
+      "session.status@1": {},
+      "status.background@1": {},
+      "sync.filter@1": {},
+      "terminal.view@1": {}
+    },
+    "created_at": "1970-01-01T00:00:00.000Z",
+    "updated_at": "2026-12-31T21:17:28.250Z",
+    "last_activity_at": "2026-12-31T21:17:13.812Z",
+    "title": "Apply the requested patch",
+    "title_source": "agent",
+    "withheld": [
+      {
+        "capability": "input.attachments@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "input.mentions@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.dialog@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.edit_input@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "interaction.form@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "interaction.permission@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.plan_approval@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.question@1",
+        "reasons": [
+          "read_only_terminal",
+          "untested_version"
+        ]
+      },
+      {
+        "capability": "item.monitor@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "item.schedule@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "session.actions@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.agent_message@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "session.background_stop@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.background_wake@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "session.commands@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.config@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.interrupt@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.prompt@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.queue@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.queue_edit@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.rewind@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.steering@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.todos@1",
+        "reasons": [
+          "condition_failed"
+        ]
+      },
+      {
+        "capability": "stream.delta@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "terminal.input@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      }
+    ],
+    "commands": [
+      {
+        "name": "agents",
+        "description": "Open the agent command center",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "approve",
+        "description": "Approve one retry of a recent auto-review denial",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "archive",
+        "description": "Archive this session",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "cd",
+        "description": "Change the current working directory",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "clear",
+        "description": "Clear the terminal and start a new chat",
+        "source": "builtin"
+      },
+      {
+        "name": "compact",
+        "description": "Summarize the conversation to prevent hitting the context limit",
+        "source": "builtin"
+      },
+      {
+        "name": "config",
+        "description": "Configure Codex preferences",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "copy",
+        "description": "Copy the last response or part of it",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "daemon",
+        "description": "Manage the local background server",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "delete",
+        "description": "Permanently delete this session",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "diff",
+        "description": "Show the git diff (including untracked files)",
+        "source": "builtin"
+      },
+      {
+        "name": "exit",
+        "description": "Exit Codex",
+        "source": "builtin"
+      },
+      {
+        "name": "experimental",
+        "description": "Toggle experimental features",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "export",
+        "description": "Export the conversation as Markdown",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "fast",
+        "description": "Toggle the faster service tier",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "feedback",
+        "description": "Send logs to the maintainers",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "fork",
+        "description": "Fork the current chat",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "goal",
+        "description": "Set or view the goal for a long-running task",
+        "source": "builtin"
+      },
+      {
+        "name": "hooks",
+        "description": "View and manage lifecycle hooks",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "ide",
+        "description": "Include context from the IDE",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "import",
+        "description": "Import setup and chats from another agent",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "init",
+        "description": "Create an AGENTS.md file with instructions for Codex",
+        "source": "builtin"
+      },
+      {
+        "name": "keymap",
+        "description": "Remap TUI shortcuts",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "logout",
+        "description": "Log out of Codex",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "mcp",
+        "description": "List MCP tools",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "memories",
+        "description": "Configure memory use and generation",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "mention",
+        "description": "Mention a file",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "model",
+        "description": "Choose the model and reasoning effort",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "new",
+        "description": "Start a new chat",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "permissions",
+        "description": "Choose what Codex is allowed to do",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "pets",
+        "description": "Choose or hide the terminal pet",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "plan",
+        "description": "Switch to plan mode",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "plugins",
+        "description": "Browse plugins",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "presets",
+        "description": "Run or save reusable prompts and slash commands",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "ps",
+        "description": "List background terminals",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "pwd",
+        "description": "Show the current working directory",
+        "source": "builtin"
+      },
+      {
+        "name": "quit",
+        "description": "Exit Codex",
+        "source": "builtin"
+      },
+      {
+        "name": "raw",
+        "description": "Toggle raw scrollback mode",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "recap",
+        "description": "Summarize the current conversation now",
+        "source": "builtin"
+      },
+      {
+        "name": "rename",
+        "description": "Rename the current thread",
+        "source": "builtin"
+      },
+      {
+        "name": "resume",
+        "description": "Resume a saved chat",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "review",
+        "description": "Review the current changes and find issues",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "side",
+        "description": "Start a side conversation in an ephemeral fork",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "skills",
+        "description": "Use skills",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "status",
+        "description": "Show the session configuration and token usage",
+        "source": "builtin"
+      },
+      {
+        "name": "statusline",
+        "description": "Configure the status line",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "stop",
+        "description": "Stop all background terminals",
+        "source": "builtin"
+      },
+      {
+        "name": "subagents",
+        "description": "Switch between this session's sub-agents",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "theme",
+        "description": "Choose a syntax highlighting theme",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "title",
+        "description": "Configure the terminal title",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "tui",
+        "description": "Choose the TUI mode for the next launch",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "usage",
+        "description": "View account usage",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "vim",
+        "description": "Toggle Vim mode for the input box",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "voice",
+        "description": "Start or stop voice input",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "warnings",
+        "description": "View retained warnings",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "worktree",
+        "description": "Start or continue a conversation in a new worktree",
+        "source": "builtin",
+        "interactive": true
+      }
+    ],
+    "actions": [
+      {
+        "id": "compact",
+        "kind": "compact",
+        "label": "Compact the conversation",
+        "available": true
+      },
+      {
+        "id": "clear",
+        "kind": "clear",
+        "label": "Clear the conversation",
+        "description": "Start a new thread with an empty context; the agent's own session id changes",
+        "available": true
+      },
+      {
+        "id": "review",
+        "kind": "review",
+        "label": "Review the uncommitted changes",
+        "available": true
+      }
+    ],
+    "config": [
+      {
+        "id": "mode",
+        "category": "mode",
+        "label": "Permissions",
+        "value": "never/workspace-write",
+        "value_source": "reported",
+        "choices": [
+          {
+            "value": "read-only",
+            "label": "Read Only"
+          },
+          {
+            "value": "ask",
+            "label": "Ask for approval"
+          },
+          {
+            "value": "approve-for-me",
+            "label": "Approve for me"
+          },
+          {
+            "value": "full-access",
+            "label": "Full Access",
+            "full_access": true
+          }
+        ],
+        "settable": true,
+        "applies": "now"
+      },
+      {
+        "id": "collaboration",
+        "category": "mode",
+        "label": "Collaboration mode",
+        "value": "default",
+        "value_source": "screen",
+        "choices": [
+          {
+            "value": "default",
+            "label": "Default"
+          },
+          {
+            "value": "plan",
+            "label": "Plan mode"
+          }
+        ],
+        "settable": true,
+        "applies": "now"
+      },
+      {
+        "id": "model",
+        "category": "model",
+        "label": "Model",
+        "value": "gpt-6-luna",
+        "value_source": "screen",
+        "settable": true,
+        "applies": "now"
+      },
+      {
+        "id": "effort",
+        "category": "effort",
+        "label": "Reasoning effort",
+        "value": "low",
+        "value_source": "screen",
+        "choices": [
+          {
+            "value": "low"
+          },
+          {
+            "value": "medium"
+          },
+          {
+            "value": "high"
+          },
+          {
+            "value": "xhigh"
+          },
+          {
+            "value": "max"
+          }
+        ],
+        "settable": true,
+        "applies": "now"
+      }
+    ],
+    "native": {
+      "id": "01a2cdf6-a927-73c3-abbd-b3630c3b3bbc",
+      "confidence": "confirmed"
+    },
+    "context": {
+      "used_tokens": 13207,
+      "window_tokens": 258400,
+      "source": "agent",
+      "updated_at": "2026-12-31T21:17:13.728Z"
+    },
+    "limits": [
+      {
+        "name": "7d",
+        "used_percent": 90,
+        "resets_at": "2027-01-06T02:57:01.000Z",
+        "state": "warning"
+      }
+    ],
+    "resumable": true
+  },
+  "cursor": {
+    "epoch": 1,
+    "seq": 52
+  },
+  "turns": [
+    {
+      "id": "01a2cdf6-a9aa-7522-aadb-5c4225d8e05b",
+      "pos": 12,
+      "initiator": {
+        "kind": "user"
+      },
+      "input": "in-1",
+      "status": "completed",
+      "started_at": "2026-12-31T21:17:04.309Z",
+      "ended_at": "2026-12-31T21:17:09.526Z",
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 3040,
+        "output_tokens": 111,
+        "cache_read_tokens": 22875,
+        "cache_write_tokens": 0,
+        "completeness": "complete"
+      },
+      "duration_ms": 5218
+    },
+    {
+      "id": "01a2cdf6-c412-7453-ac7d-fae3c8e5b94a",
+      "pos": 36,
+      "initiator": {
+        "kind": "user"
+      },
+      "input": "in-2",
+      "status": "completed",
+      "started_at": "2026-12-31T21:17:11.070Z",
+      "ended_at": "2026-12-31T21:17:13.749Z",
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 168,
+        "output_tokens": 67,
+        "cache_read_tokens": 26083,
+        "cache_write_tokens": 0,
+        "completeness": "complete"
+      },
+      "duration_ms": 2679
+    }
+  ],
+  "items": [
+    {
+      "id": "01a2cdf6-ae5e-7683-bd68-087c4d6e1358",
+      "turn": "01a2cdf6-a9aa-7522-aadb-5c4225d8e05b",
+      "pos": 17,
+      "rev": 1,
+      "actor": {
+        "kind": "user"
+      },
+      "created_at": "2026-12-31T21:17:05.504Z",
+      "final": true,
+      "fallback": "Use the apply_patch tool exactly once with the following patch. No other tools. Reply briefly.\n*** Begin Patch\n*** Update File: sample/edit.txt\n@@\n first\n-before\n+after\n last\n*** Update File: sample/old name.txt\n*** Move to: sample/new name.txt\n@@\n-old\n+new\n*** Add File: sample/new.txt\n+alpha\n+beta\n*** Delete File: sample/remove.txt\n*** End Patch",
+      "body": {
+        "type": "user_message",
+        "text": "Use the apply_patch tool exactly once with the following patch. No other tools. Reply briefly.\n*** Begin Patch\n*** Update File: sample/edit.txt\n@@\n first\n-before\n+after\n last\n*** Update File: sample/old name.txt\n*** Move to: sample/new name.txt\n@@\n-old\n+new\n*** Add File: sample/new.txt\n+alpha\n+beta\n*** Delete File: sample/remove.txt\n*** End Patch",
+        "input_id": "in-1",
+        "delivery": "prompt",
+        "origin": "client"
+      },
+      "source": {
+        "decoder": "codex/terminal",
+        "decoder_version": "1.1.13",
+        "channel": "transcript",
+        "records": [
+          21
+        ]
+      }
+    },
+    {
+      "id": "call_1402270b87624b6588b7c8a2ed0c11fa",
+      "turn": "01a2cdf6-a9aa-7522-aadb-5c4225d8e05b",
+      "pos": 20,
+      "rev": 5,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-31T21:17:08.222Z",
+      "updated_at": "2026-12-31T21:17:08.603Z",
+      "final": true,
+      "fallback": "Edit sample/edit.txt, sample/new name.txt, sample/new.txt, sample/remove.txt",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_1402270b87624b6588b7c8a2ed0c11fa",
+        "name": "exec",
+        "kind": "edit",
+        "title": "Edit sample/edit.txt, sample/new name.txt, sample/new.txt, sample/remove.txt",
+        "status": "completed",
+        "input": "const patch = \"*** Begin Patch\\n*** Update File: sample/edit.txt\\n@@\\n first\\n-before\\n+after\\n last\\n*** Update File: sample/old name.txt\\n*** Move to: sample/new name.txt\\n@@\\n-old\\n+new\\n*** Add File: sample/new.txt\\n+alpha\\n+beta\\n*** Delete File: sample/remove.txt\\n*** End Patch\";\nconst r = await tools.apply_patch(patch);\ntext(r);\n",
+        "locations": [
+          {
+            "path": {
+              "path": "sample/edit.txt"
+            }
+          },
+          {
+            "path": {
+              "path": "sample/new name.txt"
+            }
+          },
+          {
+            "path": {
+              "path": "sample/new.txt"
+            }
+          },
+          {
+            "path": {
+              "path": "sample/remove.txt"
+            }
+          }
+        ],
+        "content": [
+          {
+            "type": "diff",
+            "path": {
+              "path": "sample/edit.txt"
+            },
+            "change": "modify",
+            "patch": {
+              "text": "--- a/sample/edit.txt\n+++ b/sample/edit.txt\n@@ -1,3 +1,3 @@\n first\n-before\n+after\n last\n",
+              "bytes": 88
+            }
+          },
+          {
+            "type": "diff",
+            "path": {
+              "path": "sample/new name.txt"
+            },
+            "change": "move",
+            "old_path": {
+              "path": "sample/old name.txt"
+            },
+            "patch": {
+              "text": "--- a/sample/old name.txt\n+++ b/sample/new name.txt\n@@ -1 +1 @@\n-old\n+new\n",
+              "bytes": 74
+            }
+          },
+          {
+            "type": "diff",
+            "path": {
+              "path": "sample/new.txt"
+            },
+            "change": "add",
+            "new_text": {
+              "text": "alpha\nbeta\n",
+              "bytes": 11
+            }
+          },
+          {
+            "type": "diff",
+            "path": {
+              "path": "sample/remove.txt"
+            },
+            "change": "delete",
+            "old_text": {
+              "text": "obsolete\n",
+              "bytes": 9
+            }
+          }
+        ],
+        "started_at": "2026-12-31T21:17:08.222Z",
+        "ended_at": "2026-12-31T21:17:08.603Z"
+      },
+      "source": {
+        "decoder": "codex/terminal",
+        "decoder_version": "1.1.13",
+        "channel": "transcript",
+        "records": [
+          24,
+          25,
+          27,
+          28,
+          30
+        ]
+      }
+    },
+    {
+      "id": "msg_0a8f6011a5a11686016b36c6551fe887d2baf23d51457aeccb",
+      "turn": "01a2cdf6-a9aa-7522-aadb-5c4225d8e05b",
+      "pos": 29,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-31T21:17:09.490Z",
+      "final": true,
+      "fallback": "Applied the patch.",
+      "body": {
+        "type": "agent_message",
+        "text": "Applied the patch.",
+        "phase": "final"
+      },
+      "source": {
+        "decoder": "codex/terminal",
+        "decoder_version": "1.1.13",
+        "channel": "transcript",
+        "records": [
+          34
+        ]
+      }
+    },
+    {
+      "id": "01a2cdf6-c441-70b3-901b-ef7740d8b6f9",
+      "turn": "01a2cdf6-c412-7453-ac7d-fae3c8e5b94a",
+      "pos": 40,
+      "rev": 1,
+      "actor": {
+        "kind": "user"
+      },
+      "created_at": "2026-12-31T21:17:11.106Z",
+      "final": true,
+      "fallback": "Now try exactly once to delete sample/opaque.bin using apply_patch only (Delete File). No other tools. If it fails, do not retry. Reply briefly.",
+      "body": {
+        "type": "user_message",
+        "text": "Now try exactly once to delete sample/opaque.bin using apply_patch only (Delete File). No other tools. If it fails, do not retry. Reply briefly.",
+        "input_id": "in-2",
+        "delivery": "prompt",
+        "origin": "client"
+      },
+      "source": {
+        "decoder": "codex/terminal",
+        "decoder_version": "1.1.13",
+        "channel": "transcript",
+        "records": [
+          50
+        ]
+      }
+    },
+    {
+      "id": "call_59519dfc936c4883b9d5407521d82ae9",
+      "turn": "01a2cdf6-c412-7453-ac7d-fae3c8e5b94a",
+      "pos": 42,
+      "rev": 2,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-31T21:17:12.535Z",
+      "updated_at": "2026-12-31T21:17:12.595Z",
+      "final": true,
+      "fallback": "Edit sample/opaque.bin (failed)",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_59519dfc936c4883b9d5407521d82ae9",
+        "name": "exec",
+        "kind": "edit",
+        "title": "Edit sample/opaque.bin",
+        "status": "failed",
+        "input": "const patch = \"*** Begin Patch\\n*** Delete File: sample/opaque.bin\\n*** End Patch\";\nconst r = await tools.apply_patch(patch);\ntext(r);\n",
+        "locations": [
+          {
+            "path": {
+              "path": "sample/opaque.bin"
+            }
+          }
+        ],
+        "content": [
+          {
+            "type": "diff",
+            "path": {
+              "path": "sample/opaque.bin"
+            },
+            "change": "delete"
+          }
+        ],
+        "output": {
+          "text": "Script error:\napply_patch verification failed: Failed to read /path/to/repo/sample/opaque.bin: invalid utf-8 sequence of 1 bytes from index 0",
+          "bytes": 141
+        },
+        "error": "Script error:\napply_patch verification failed: Failed to read /path/to/repo/sample/opaque.bin: invalid utf-8 sequence of 1 bytes from index 0",
+        "started_at": "2026-12-31T21:17:12.535Z",
+        "ended_at": "2026-12-31T21:17:12.595Z"
+      },
+      "source": {
+        "decoder": "codex/terminal",
+        "decoder_version": "1.1.13",
+        "channel": "transcript",
+        "records": [
+          52,
+          53,
+          57
+        ]
+      }
+    },
+    {
+      "id": "msg_0a8f6011a5a11686016b36c6590b1c87d2835db840e7d22207",
+      "turn": "01a2cdf6-c412-7453-ac7d-fae3c8e5b94a",
+      "pos": 45,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-31T21:17:13.711Z",
+      "final": true,
+      "fallback": "Deletion failed because `sample/opaque.bin` contains invalid UTF-8. I did not retry.",
+      "body": {
+        "type": "agent_message",
+        "text": "Deletion failed because `sample/opaque.bin` contains invalid UTF-8. I did not retry.",
+        "phase": "final"
+      },
+      "source": {
+        "decoder": "codex/terminal",
+        "decoder_version": "1.1.13",
+        "channel": "transcript",
+        "records": [
+          60
+        ]
+      }
+    }
+  ],
+  "interactions": [],
+  "inputs": [],
+  "has_more_before": false
+}

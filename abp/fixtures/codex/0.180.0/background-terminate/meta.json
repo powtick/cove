@@ -1,0 +1,29 @@
+{
+  "agent": "codex",
+  "agent_version": "0.180.0",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "A client terminates the session with background work still running.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true,
+    "lifecycle": {
+      "agents": [
+        {
+          "id": "codex",
+          "version": "0.180.0"
+        }
+      ]
+    },
+    "hook_url": "http://127.0.0.1:47600/hooks"
+  },
+  "model": "gpt-6-luna low",
+  "permissions": "allow",
+  "session": "01a2cdf1-2268-7fd2-8af8-c8cc379c8f40",
+  "notes": [
+    "animations off (tui.animations=false)"
+  ]
+}

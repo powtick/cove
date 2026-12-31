@@ -611,6 +611,29 @@ describe("feedback sent by a client's answer", () => {
   });
 });
 
+describe("reasoning choices", () => {
+  function choices(model: string, version?: string, learned?: "banner" | "metadata") {
+    const log = new Log();
+    log.records.push({ seq: 1, channel: "screen", data: { text: JSON.stringify({ input: { ready: true, empty: true }, observed: { model, effort: "low" } }) } });
+    if (learned === "metadata") log.line("session_meta", { id: THREAD, cli_version: "0.180.0" });
+    if (learned === "banner")
+      log.records.push({ seq: 2, channel: "screen", data: { text: JSON.stringify({ input: { ready: true, empty: true }, observed: { model, effort: "low", version: "0.180.0" } }) } });
+    const decoder = codexDecoder(decoderName(codex, "terminal"), version);
+    const snap = decodeSnapshot(decoder, blankSession("s", "terminal", { id: "codex", support: "supported" }), log.records);
+    return snap.session.config?.find((c) => c.id === "effort")?.choices?.map((c) => c.value);
+  }
+
+  test("0.180 offers Ultra and Persistent only on models that list them", () => {
+    const base = ["low", "medium", "high", "xhigh", "max"];
+    expect(choices("gpt-6.3-astra", "0.179.0")).toEqual(base);
+    expect(choices("gpt-6-luna", "0.180.0")).toEqual(base);
+    expect(choices("gpt-6.1-sol", "0.180.0")).toEqual([...base, "ultra"]);
+    expect(choices("gpt-6.3-astra", "0.180.0")).toEqual([...base, "ultra", "persistent"]);
+    expect(choices("gpt-6.3-astra", undefined, "banner")).toEqual([...base, "ultra", "persistent"]);
+    expect(choices("gpt-6.3-astra", undefined, "metadata")).toEqual([...base, "ultra", "persistent"]);
+  });
+});
+
 describe("slash commands", () => {
   test("/clear: a turn with the command and a boundary; the native id changes", () => {
     const next = "01a20000-0000-7000-8000-000000000002";
@@ -660,6 +683,7 @@ describe("slash commands", () => {
     };
     expect(actionIds("0.177.4")).toEqual(["set_goal", "clear_goal", "compact", "clear", "review"]);
     expect(actionIds("0.179.0")).toEqual(["compact", "clear", "review"]);
+    expect(actionIds("0.180.0")).toEqual(["compact", "clear", "review"]);
   });
 
   test("a 0.179 version learned from the screen after construction withdraws the goal actions", () => {
@@ -976,6 +1000,16 @@ test("the command lifecycle has no wake and a signal exit alone cannot prove /st
   expect(commands.every((t) => t.command && t.duration_ms && t.tool_call)).toBe(true);
 });
 
+test("the subagent recording attributes the shell command to a completed child", () => {
+  const records = raw("subagent");
+  expect(records.filter((r) => r.channel === "hook" && (r.label === "SubagentStart" || r.label === "SubagentStop")).map((r) => r.label)).toEqual(["SubagentStart", "SubagentStop"]);
+  const snap = decode(records);
+  expect(snap.session.state.subagents).toMatchObject([{ status: "completed" }]);
+  const child = snap.session.state.subagents![0]!;
+  const command = snap.items.find((i) => i.body.type === "tool_call" && i.body.kind === "execute");
+  expect(command).toMatchObject({ actor: { kind: "subagent", id: child.id }, body: { status: "completed", content: [{ command: "echo from-subagent" }] } });
+});
+
 test("parent completion leaves the child permission open until the child is interrupted", () => {
   const records = raw("permission-subagent");
   const prefix = records.slice(
@@ -1036,19 +1070,28 @@ test("a follow-up reopens the same child only once its new turn starts", () => {
 });
 
 test.each([1, -1, 143])("identical terminals exit with code %i before or after the /stop acknowledgement", (code) => {
-  const records = raw("background-identical").map((record) => {
-    const text = rawRecordText(record);
-    if (record.channel !== "transcript" || !text?.includes('"CommandExecution"')) return record;
-    const event = JSON.parse(text);
-    event.payload.item.exit_code = code;
-    return { ...record, data: { text: JSON.stringify(event) } };
-  });
-  const ack = records.findIndex((r) => r.channel === "screen" && rawRecordText(r)?.includes("Stopping all background terminals."));
-  const draft = records.findIndex((r) => r.channel === "screen" && rawRecordText(r)?.includes('"/stop"'));
+  const original = raw("background-identical");
+  const ack = original.findIndex((r) => r.channel === "screen" && rawRecordText(r)?.includes("Stopping all background terminals."));
+  const draft = original.findIndex((r) => r.channel === "screen" && rawRecordText(r)?.includes('"/stop"'));
+  // Exercise both observed rollout timings independently of the recording host.
+  const exitsAt = (frame: number) =>
+    original.map((record) => {
+      const text = rawRecordText(record);
+      if (record.channel !== "transcript" || !text?.includes('"CommandExecution"')) return record;
+      const event = JSON.parse(text);
+      event.payload.item.exit_code = code;
+      return { ...record, term_seq: frame, data: { text: JSON.stringify(event) } };
+    });
+  const records = exitsAt(original[ack]!.term_seq!);
   const before = decode(records.slice(0, draft)).session.state.background!.tasks!;
   expect(before.map((t) => t.command)).toEqual(["cat gate", "cat gate"]);
   expect(new Set(before.map((t) => t.id)).size).toBe(2);
   const statuses = (log: RawRecord[]) => decode(log).session.state.background!.ended!.map((t) => t.status);
+  expect(statuses(original)).toEqual(["cancelled", "cancelled"]);
+  const early = exitsAt(original[draft]!.term_seq!).map((r, i) => (i === ack ? { ...r, term_seq: original[draft]!.term_seq! + 1 } : r));
+  expect(statuses(early)).toEqual(code === 143 ? ["cancelled", "cancelled"] : ["failed", "failed"]);
+  expect(statuses(early.map((r, i) => (i === ack ? { ...r, term_seq: r.term_seq! + 1 } : r)))).toEqual(["failed", "failed"]);
+  expect(statuses(early.filter((_, i) => i !== draft))).toEqual(["failed", "failed"]);
   expect(statuses(records.slice(0, ack))).toEqual(["failed", "failed"]);
   expect(statuses(records.filter((_, i) => i !== draft))).toEqual(["failed", "failed"]);
   expect(statuses(records.map((r, i) => (i === ack ? { ...r, term_seq: r.term_seq! + 1 } : r)))).toEqual(["failed", "failed"]);

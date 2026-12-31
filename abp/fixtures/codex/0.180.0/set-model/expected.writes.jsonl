@@ -1,0 +1,13 @@
+{"type":"hook_response","hook_id":"h1","status":200,"headers":{},"body":""}
+{"type":"hook_response","hook_id":"h2","status":200,"headers":{},"body":""}
+{"type":"hook_response","hook_id":"h3","status":200,"headers":{},"body":""}
+{"type":"hook_response","hook_id":"h4","status":200,"headers":{},"body":""}
+{"type":"hook_response","hook_id":"h5","status":200,"headers":{},"body":""}
+{"type":"terminal_write","session":"01a2cdac-36c9-70c3-a042-ece513bc5500","bytes":"G1syMDB+L21vZGVsG1syMDF+"}
+{"type":"terminal_write","session":"01a2cdac-36c9-70c3-a042-ece513bc5500","bytes":"DQ=="}
+{"type":"terminal_write","session":"01a2cdac-36c9-70c3-a042-ece513bc5500","bytes":"G1tB"}
+{"type":"terminal_write","session":"01a2cdac-36c9-70c3-a042-ece513bc5500","bytes":"G1tB"}
+{"type":"terminal_write","session":"01a2cdac-36c9-70c3-a042-ece513bc5500","bytes":"G1tB"}
+{"type":"terminal_write","session":"01a2cdac-36c9-70c3-a042-ece513bc5500","bytes":"DQ=="}
+{"type":"terminal_write","session":"01a2cdac-36c9-70c3-a042-ece513bc5500","bytes":"cw=="}
+{"type":"hook_response","hook_id":"h6","status":200,"headers":{},"body":""}

@@ -1,0 +1,20 @@
+{
+  "agent": "codex",
+  "agent_version": "0.180.0",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "Approve one child command on the parent, or open the child thread and decline.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "gpt-6-luna low",
+  "permissions": "ask",
+  "session": "01a2cdf5-651e-71f2-9871-e89260ed63f6",
+  "notes": [
+    "animations off (tui.animations=false)"
+  ]
+}

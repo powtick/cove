@@ -119,3 +119,40 @@ test("exiting a created Codex session waits for idle after the first reply’s S
   await profile.exit(run, "created");
   expect(writes).toEqual(["ctrl+c while idle"]);
 });
+
+test("the recorder waits for the parsed effort, and only the actual /plan command row permits Enter", async () => {
+  const profile = (await recordProfiles()).find((p) => p.adapter.id === "codex")!;
+  const writes: string[] = [];
+  let effort = "default";
+  let plan = false;
+  const lines = () => ["› ", `  GPT-6 Luna ${effort} · /lab/ws/plan-approval/repo`, plan ? "  ← for agents · ? for shortcuts    Plan mode (shift+tab to cycle)" : "  ? for shortcuts"];
+  const run = {
+    p: () => ({ emulator: { snapshot: () => ({ cols: 100, rows: 3, lines: lines(), cursor: { row: 0, col: 2 } }) } }),
+    screen: () => lines().join("\n"),
+    rec: {
+      async until(_what: string, found: () => boolean) {
+        if (effort === "default") {
+          expect(found()).toBe(false);
+          effort = "low";
+        }
+        expect(found()).toBe(true);
+      },
+    },
+    type: (s: string) => writes.push(s),
+    waitScreen(re: RegExp) {
+      expect(re.test(lines().join("\n"))).toBe(false);
+      expect(re.test("› /plan\n  tab to queue message")).toBe(false);
+      expect(re.test("› /plan  switch to Plan mode\n› /plan")).toBe(true);
+      writes.push("offered");
+    },
+    keys(key: string) {
+      writes.push(key);
+      plan = true;
+    },
+    async quiet() {},
+    async ready() {},
+  } as unknown as Run;
+  await profile.dialect.afterStart!(run);
+  await profile.dialect.planMode(run);
+  expect(writes).toEqual(["/plan", "offered", "enter"]);
+});

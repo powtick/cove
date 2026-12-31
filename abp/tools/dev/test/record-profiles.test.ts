@@ -84,11 +84,20 @@ test("Codex records ordinary and plan turns at low effort on the same model", as
       screen: () => `  ${status}`,
       p: () => ({ emulator: { snapshot: () => ({ cols: 100, rows: 4, lines: ["› ", ...`  ${status}`.split("\n")] }) } }),
       snap() {},
-      slash() {},
+      type(command: string) {
+        expect(command).toBe("/plan");
+      },
+      waitScreen(row: RegExp) {
+        expect(row.test("› /plan  switch to Plan mode")).toBe(true);
+      },
+      keys(key: string) {
+        expect(key).toBe("enter");
+      },
       ready() {},
       async quiet() {},
       note() {},
     } as unknown as Run);
+  await plan("GPT-6 Luna low · /path/to/repo\n  ← for agents · ? for shortcuts     Plan mode");
   await plan("GPT-6-Luna low · /path/to/repo\n ← for agents     Plan mode (⇧tab to cycle)");
   await plan("GPT-6-Luna low · /path/to/repo · A fairly long\n  title\n  ← for agents · ? for shortcuts     Plan mode · ⚠ 3 warnings");
   await expect(plan("GPT-6-Luna medium · /path/to/repo      Plan mode")).rejects.toThrow("gpt-6-luna low");

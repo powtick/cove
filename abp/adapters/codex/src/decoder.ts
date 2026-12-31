@@ -76,8 +76,10 @@ import {
   goalAction,
   hasAdvancedReasoning,
   hasGoals,
+  hasModelEfforts,
   internalContext,
   mcpName,
+  modelEfforts,
   num,
   obj,
   PERMISSION_PRESETS,
@@ -94,7 +96,7 @@ import {
 import { STOPPING_TERMINALS } from "./screen.js";
 
 /** Version of the terminal decoder, stamped into item sources. */
-export const DECODER_VERSION = "1.1.12";
+export const DECODER_VERSION = "1.1.13";
 
 /** How long a plan menu that left the screen waits for what Codex does next (implement, or stay in plan mode). */
 export const PLAN_ANSWER_MS = 5_000;
@@ -106,7 +108,7 @@ const OUTPUT_CAP = 65_536;
 
 /** Efforts the `/model` picker offers for this session (and `-c model_reasoning_effort` takes). */
 // The recorded 0.167 picker does not offer Max; the 0.174 picker puts it under Advanced Reasoning.
-const LEGACY_EFFORTS = EFFORT_LEVELS.filter((level) => level !== "minimal" && level !== "max" && level !== "ultra");
+const LEGACY_EFFORTS = EFFORT_LEVELS.filter((level) => level !== "minimal" && level !== "max" && level !== "ultra" && level !== "persistent");
 export const MODE_CHOICES = PERMISSION_PRESETS.map((p) => ({ value: p.value, label: p.label, ...(p.value === "full-access" ? { full_access: true } : {}) }));
 const COLLABORATION_CHOICES = COLLABORATION_MODES.map((value) => ({ value, label: value === "plan" ? "Plan mode" : "Default" }));
 
@@ -260,7 +262,7 @@ class CodexDecoder implements Decoder {
   #tools = new Map<string, ToolState>();
   /** A rollout read and the screen parse for the same terminal frame can arrive in either order. */
   readonly #stopping = new Map<string, number | undefined>();
-  #pendingStop: Map<string, number | undefined> | undefined;
+  #pendingStop: { draft: number | undefined; exits: Map<string, { frame: number; signal: boolean } | undefined> } | undefined;
   #exiting = false;
   readonly #earlyTools = new Map<string, { turn: string | undefined; agent: string | undefined; seq: number } & ({ name: "Bash" | "apply_patch"; command: string } | { name: "request_user_input" })>();
   /** Nested tool call id → the cell that made it. */
@@ -304,12 +306,14 @@ class CodexDecoder implements Decoder {
   #replaying = false;
 
   #advancedEffort: boolean;
+  #modelEfforts: boolean;
   #goals: boolean;
 
   constructor(name: string, agentVersion?: string) {
     // A rollout accounts for observed launches only, including when resuming.
     this.#core = new DecoderCore(name, DECODER_VERSION, new BackgroundWork({ incomplete: true }));
     this.#advancedEffort = hasAdvancedReasoning(agentVersion);
+    this.#modelEfforts = hasModelEfforts(agentVersion);
     this.#goals = hasGoals(agentVersion);
   }
 
@@ -808,7 +812,9 @@ class CodexDecoder implements Decoder {
     if (id === undefined) return;
     if (this.#native === undefined) this.#native = id;
     if (id !== this.#native || this.#replaying) return;
-    this.#learnGoals(str(payload.cli_version));
+    const version = str(payload.cli_version);
+    if (hasModelEfforts(version)) this.#configure({}, "reported", version);
+    else this.#learnGoals(version);
     const base = baseRef(obj(payload.history_base));
     if (base === undefined || file === undefined) return;
     if (rolloutName(file)?.segment !== undefined) {
@@ -934,8 +940,11 @@ class CodexDecoder implements Decoder {
     const next = { ...this.#config, ...change };
     const advanced = !this.#advancedEffort && hasAdvancedReasoning(version);
     if (advanced) this.#advancedEffort = true;
+    const extended = !this.#modelEfforts && hasModelEfforts(version);
+    if (extended) this.#modelEfforts = true;
     this.#learnGoals(version);
-    if (!advanced && jsonEqual(next, this.#config)) return;
+    const choicesChanged = (advanced || extended) && next.effort !== undefined;
+    if (!choicesChanged && jsonEqual(next, this.#config)) return;
     for (const key of ["model", "effort", "mode", "collaboration"] as const) if (change[key] !== undefined && change[key] !== this.#config[key]) this.#configSource[key] = source;
     this.#config = next;
     if (change.mode !== undefined) this.#core.out.fact("permission_mode", change.mode);
@@ -948,7 +957,12 @@ class CodexDecoder implements Decoder {
     add("mode", "mode", "Permissions", MODE_CHOICES);
     add("collaboration", "mode", "Collaboration mode", COLLABORATION_CHOICES);
     add("model", "model", "Model");
-    const levels = this.#advancedEffort || next.effort === "max" ? [...LEGACY_EFFORTS, "max"] : LEGACY_EFFORTS;
+    const levels: string[] = [...LEGACY_EFFORTS];
+    if (this.#advancedEffort || next.effort === "max") levels.push("max");
+    if (this.#modelEfforts) {
+      levels.push(...modelEfforts(next.model));
+      if (next.effort && !levels.includes(next.effort)) levels.push(next.effort);
+    }
     add(
       "effort",
       "effort",
@@ -1620,7 +1634,7 @@ class CodexDecoder implements Decoder {
     const silent = item.source === "unified_exec_startup" && item.status === "failed" && output === "" && (done.exit_code === 1 || done.exit_code === -1);
     const sameFrame = record.term_seq !== undefined && this.#stopping.get(id) === record.term_seq;
     const cancelled = this.#stopping.delete(id) && (signal || (silent && sameFrame));
-    if ((signal || silent) && this.#pendingStop?.has(id)) this.#pendingStop.set(id, record.term_seq);
+    if ((signal || silent) && record.term_seq !== undefined && this.#pendingStop?.exits.has(id)) this.#pendingStop.exits.set(id, { frame: record.term_seq, signal });
     const failed = item.status === "failed" || (done.exit_code ?? 0) !== 0;
     if (
       this.#core.work.end(id, cancelled ? "cancelled" : failed ? "failed" : "completed", at, {
@@ -2079,11 +2093,17 @@ class CodexDecoder implements Decoder {
   #confirmStop(record: RawRecord): void {
     for (const task of this.#core.state.background?.tasks ?? []) {
       if (task.kind !== "shell" || this.#stopping.has(task.id)) continue;
-      const requested = this.#exiting || this.#pendingStop?.has(task.id);
+      const requested = this.#exiting || this.#pendingStop?.exits.has(task.id);
       this.#stopping.set(task.id, requested ? record.term_seq : undefined);
     }
     if (this.#pendingStop && record.term_seq !== undefined) {
-      for (const [id, frame] of this.#pendingStop) if (frame === record.term_seq) this.#core.work.confirmCancellation(id);
+      // A signal can reach the rollout while /stop is still painted, immediately before
+      // its acknowledgement. A generic failure still requires the acknowledgement frame.
+      const { draft, exits } = this.#pendingStop;
+      for (const [id, exit] of exits) {
+        if (!exit) continue;
+        if (exit.frame === record.term_seq || (exit.signal && exit.frame === draft && exit.frame + 1 === record.term_seq)) this.#core.work.confirmCancellation(id);
+      }
     }
   }
 
@@ -2097,7 +2117,8 @@ class CodexDecoder implements Decoder {
     const observed = obj(state.observed);
     if (input?.ready === true) {
       if (input.empty === true && observed?.activity === STOPPING_TERMINALS) this.#confirmStop(record);
-      this.#pendingStop = input.text === "/stop" ? new Map(this.#core.state.background?.tasks?.filter((t) => t.kind === "shell").map((t) => [t.id, undefined])) : undefined;
+      this.#pendingStop =
+        input.text === "/stop" ? { draft: record.term_seq, exits: new Map(this.#core.state.background?.tasks?.filter((t) => t.kind === "shell").map((t) => [t.id, undefined])) } : undefined;
     }
     if (input?.ready === true && observed) {
       const title = str(observed.title);

@@ -1,0 +1,20 @@
+{
+  "agent": "codex",
+  "agent_version": "0.180.0",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "A client sends an ordinary file with a space in its name. Only its staged path goes into the prompt.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "gpt-6-luna low",
+  "permissions": "allow",
+  "session": "01a2cdad-2753-7db6-9b58-81477b1264ff",
+  "notes": [
+    "animations off (tui.animations=false)"
+  ]
+}

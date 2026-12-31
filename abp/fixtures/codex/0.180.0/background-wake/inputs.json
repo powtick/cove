@@ -1,0 +1,29 @@
+{
+  "actions": [
+    {
+      "at_ms": 1606,
+      "session": "01a2cda9-090e-7ab6-a680-1bcb60cde3fa",
+      "action": "paste",
+      "text": "Use exec_command with yield_time_ms=100 to run this exact command: cat release; echo FINISHED-OUTPUT. This named pipe will be released externally. Do not poll or wait. Reply RUNNING and include terminal id.",
+      "bytes": "G1syMDB+VXNlIGV4ZWNfY29tbWFuZCB3aXRoIHlpZWxkX3RpbWVfbXM9MTAwIHRvIHJ1biB0aGlzIGV4YWN0IGNvbW1hbmQ6IGNhdCByZWxlYXNlOyBlY2hvIEZJTklTSEVELU9VVFBVVC4gVGhpcyBuYW1lZCBwaXBlIHdpbGwgYmUgcmVsZWFzZWQgZXh0ZXJuYWxseS4gRG8gbm90IHBvbGwgb3Igd2FpdC4gUmVwbHkgUlVOTklORyBhbmQgaW5jbHVkZSB0ZXJtaW5hbCBpZC4bWzIwMX4="
+    },
+    {
+      "at_ms": 1619,
+      "session": "01a2cda9-090e-7ab6-a680-1bcb60cde3fa",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 7123,
+      "session": "01a2cda9-090e-7ab6-a680-1bcb60cde3fa",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}

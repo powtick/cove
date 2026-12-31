@@ -1,0 +1,28 @@
+{
+  "agent": "codex",
+  "agent_version": "0.180.0",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "A client rewinds through the bridge (preview, then confirm): once the conversation only, once with the files restored too where the agent can; in the agent's own UI for an agent without the rewind step machine (the client's preview is recorded).",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "gpt-6-luna low",
+  "permissions": "allow",
+  "session": "01a2cdea-6836-7d1f-8832-0f707f1ac833",
+  "notes": [
+    "animations off (tui.animations=false)",
+    "session/rewind: ok",
+    "preview: files [\"keep\"], gives back \"Overwrite keep.txt so it contains: three\"",
+    "session/rewind: ok",
+    "keep.txt after the rewind (files keep): three",
+    "session/rewind: ok",
+    "preview: files [\"keep\"], gives back \"Overwrite keep.txt so it contains: two\"",
+    "session/rewind: ok",
+    "keep.txt after the rewind (files keep): three"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "actions": [
+    {
+      "at_ms": 3386,
+      "session": "01a2cde9-84e8-7db8-bf43-50f1ae381a49",
+      "action": "paste",
+      "text": "Use spawn_agent to delegate to one subagent named echo_child. Ask the child to run the shell command `echo from-subagent` and report its output. Do not run the command yourself. Wait for the child with wait_agent and reply with its output only.",
+      "bytes": "G1syMDB+VXNlIHNwYXduX2FnZW50IHRvIGRlbGVnYXRlIHRvIG9uZSBzdWJhZ2VudCBuYW1lZCBlY2hvX2NoaWxkLiBBc2sgdGhlIGNoaWxkIHRvIHJ1biB0aGUgc2hlbGwgY29tbWFuZCBgZWNobyBmcm9tLXN1YmFnZW50YCBhbmQgcmVwb3J0IGl0cyBvdXRwdXQuIERvIG5vdCBydW4gdGhlIGNvbW1hbmQgeW91cnNlbGYuIFdhaXQgZm9yIHRoZSBjaGlsZCB3aXRoIHdhaXRfYWdlbnQgYW5kIHJlcGx5IHdpdGggaXRzIG91dHB1dCBvbmx5LhtbMjAxfg=="
+    },
+    {
+      "at_ms": 3396,
+      "session": "01a2cde9-84e8-7db8-bf43-50f1ae381a49",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 16060,
+      "session": "01a2cde9-84e8-7db8-bf43-50f1ae381a49",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 31061,
+      "session": "01a2cde9-84e8-7db8-bf43-50f1ae381a49",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}
