@@ -1,0 +1,70 @@
+// The delivery receipt outlives the source events. Only the lookup links expire with them.
+import { isJsonObject, type JsonObject } from "@agent-bridge/protocol";
+import { sha256Hex } from "../../../platform/crypto.js";
+import type { SqlRunner } from "../../../platform/db.js";
+import { eventRow } from "./plugin-events.js";
+import { first, IDS, idList, int, json, text, textOrNull } from "./row.js";
+
+export async function deliveryEvents(tx: SqlRunner, ids: string[]) {
+  const read = await tx.query(`select * from plugin_events where id in ${IDS} order by id for update`, [idList(ids)]);
+  return read.rows.map((row) => ({ event: eventRow(row), external: text(row, "event_id"), entry: textOrNull(row, "inbox_entry") }));
+}
+
+export async function deliveryEntry(tx: SqlRunner, entry: string, version: number, ids: string[]) {
+  const row = first((await tx.query("select version, state from inbox_entries where id=$1 and interaction_kind='plugin_event' for update", [entry])).rows);
+  if (!row || int(row, "version") !== version || !["open", "later"].includes(text(row, "state"))) return false;
+  const members = (await tx.query("select id from plugin_events where inbox_entry=$1", [entry])).rows;
+  const wanted = new Set(ids);
+  return members.length === wanted.size && members.every((row) => wanted.has(text(row, "id")));
+}
+
+export async function previousDelivery(tx: SqlRunner, ids: string[]) {
+  const row = first(
+    (
+      await tx.query(
+        `select m.session_id,m.input_id from plugin_event_links l join plugin_event_messages m using(input_id)
+    where l.event_id in ${IDS} and l.manual limit 1`,
+        [idList(ids)],
+      )
+    ).rows,
+  );
+  return row && { session: textOrNull(row, "session_id"), input_id: text(row, "input_id") };
+}
+
+interface Delivery {
+  id: string;
+  request: string;
+  scope: string;
+  run?: string;
+  caption: string;
+  body: string;
+  cards: JsonObject[];
+  ids: string[];
+  now: Date;
+}
+
+export async function recordMessage(tx: SqlRunner, v: Delivery) {
+  await tx.query(
+    `insert into plugin_event_messages(input_id,scope,request_id,run_id,digest,caption,cards,created_at)
+    values($1,$2,$3,$4,$5,$6,$7::text::jsonb,$8)`,
+    [v.id, v.scope, v.request, v.run ?? null, sha256Hex(v.body), v.caption, JSON.stringify(v.cards), v.now.toISOString()],
+  );
+  await tx.query(`insert into plugin_event_links(event_id,input_id,manual) select jsonb_array_elements_text($1::text::jsonb),$2,$3`, [idList(v.ids), v.id, !v.run]);
+}
+
+export async function failedMessage(tx: SqlRunner, input: string) {
+  await tx.query("delete from plugin_event_messages where input_id=$1 and session_id is null", [input]);
+}
+
+export async function sentMessage(tx: SqlRunner, input: string, session: string) {
+  await tx.query("update plugin_event_messages set session_id=$2 where input_id=$1 and session_id is null", [input, session]);
+}
+
+/** Only the hub may attach these cards. Compare the complete text, even when the id was replayed. */
+export async function eventStamp(db: SqlRunner, input: string, scope: string, body: string): Promise<JsonObject | undefined> {
+  const row = first((await db.query("select caption,cards from plugin_event_messages where input_id=$1 and scope=$2 and digest=$3", [input, scope, sha256Hex(body)])).rows);
+  if (!row) return;
+  const cards = json(row, "cards");
+  if (!Array.isArray(cards) || !cards.every(isJsonObject)) throw new Error("Invalid event receipt.");
+  return { text: text(row, "caption"), cards };
+}

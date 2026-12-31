@@ -1,6 +1,7 @@
 // Which handler answers each `_cove` operation this hub implements. Each entry checks its params against the
 // operation's schema first (the boundary), so a handler only ever sees valid input. Operations of later milestones
 // are in the table of `ops/` but not here yet; the gateway answers them `method_not_found`.
+
 import type { JsonValue } from "@agent-bridge/protocol";
 import type * as z from "zod";
 import { type CoveActor, type HubModule, OPS, type OpName, type OpParams, type OpResult } from "../../ops/index.js";
@@ -82,6 +83,8 @@ import { sessionResume, sessionResumePreview } from "../sessions/resume.js";
 import type { SwitchCoordinator } from "../sessions/switch-coordinator.js";
 import { topicCreate, topicDissolve, topicGet, topicList, topicRename, topicReplace, topicStart } from "../topics/ops.js";
 import type { PeerEvents } from "../watch/peer-events.js";
+import { deliverEvents } from "./delivery.js";
+import type { Gateway } from "./gateway.js";
 import type { HubSelf } from "./self.js";
 
 /** The hub's own ABP calls and its launches in flight: what the session handlers need beyond `HandlerDeps`. */
@@ -107,6 +110,7 @@ export type OpDeps = UpdateHandlerDeps &
     readonly switchCoordinator: SwitchCoordinator;
     readonly fsDownloads: FsDownloadRegistry;
     readonly fsWatches: FsWatchHub;
+    readonly gateway?: () => Gateway;
     readonly reads: SessionReads;
     readonly peerEvents: PeerEvents;
     readonly peer: Pick<HubSelf, "scoped">;
@@ -333,6 +337,7 @@ export const OP_HANDLERS: ReadonlyMap<OpName, OpRun> = new Map([
   entry("plugin/events", OPS["plugin/events"].params, (c, p) => onPlugins(c, (deps) => pluginEvents(deps, p))),
   entry("plugin/send_test", OPS["plugin/send_test"].params, (c, p) => onPlugins(c, (deps) => pluginSendTest(deps, p))),
   entry("plugin/tools", OPS["plugin/tools"].params, (c) => onPlugins(c, pluginTools)),
+  entry("plugin/deliver", OPS["plugin/deliver"].params, (c, p) => (c.deps.gateway ? deliverEvents(c, p, c.deps.gateway()) : refuse("internal"))),
   entry("plugin/approval", OPS["plugin/approval"].params, async (c, p) =>
     c.caller.client ? (c.deps.plugins?.approvals?.get(p.approval) ?? refuse("module_disabled", { module: "inbox" })) : refuse("forbidden"),
   ),

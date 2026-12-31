@@ -1,8 +1,8 @@
 // Plugins as clients see them (docs/architecture/plugins.md).
 import { openEnum, TimestampSchema } from "@agent-bridge/protocol";
 import * as z from "zod";
-
 import { Id, Version } from "./common.js";
+import { CardBlockSchema } from "./plugin-card.js";
 import { PluginAccountSchema, PluginActorSchema, PluginKey, PluginLinkSchema, PluginLoginStepSchema, PluginManifestSchema, PluginToolSchema } from "./plugin-manifest.js";
 
 /** `starting` to `running` is the way up; the others say what stopped it, and what helps. */
@@ -79,6 +79,11 @@ export const PluginEventSchema = z.object({
   title: z.string(),
   summary: z.string().optional(),
   body: z.string().optional(),
+  blocks: z
+    .array(CardBlockSchema)
+    .refine((blocks): boolean => blocks.every((b) => b.kind !== "choice"))
+    .optional(),
+  session: Id.optional().describe("The latest session which received the event."),
   link: PluginLinkSchema.optional(),
   actor: PluginActorSchema.optional(),
   test: z.boolean().optional(),

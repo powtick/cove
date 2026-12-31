@@ -3,7 +3,17 @@
 import type { JsonObject, JsonValue } from "@agent-bridge/protocol";
 import * as z from "zod";
 
-import { type Plugin, type PluginAccount, type PluginEvent, PluginEventInputSchema, type PluginOption, PluginOptionSchema, type PluginSkill, type PluginToolEntry } from "../../../ops/index.js";
+import {
+  type Plugin,
+  type PluginAccount,
+  type PluginEvent,
+  type PluginEventInput,
+  PluginEventInputSchema,
+  type PluginOption,
+  PluginOptionSchema,
+  type PluginSkill,
+  type PluginToolEntry,
+} from "../../../ops/index.js";
 import type { SpawnChild } from "../../../platform/child.js";
 import type { Scheduler } from "../../../platform/clock.js";
 import { type SecretBox, sha256Hex } from "../../../platform/crypto.js";
@@ -33,6 +43,7 @@ import {
   pluginsToRun,
 } from "../../db/repos/plugins.js";
 import { type Outcome, ok, refuse } from "../../outcome.js";
+import { eventBlocks } from "./cards.js";
 import type { PluginFiles } from "./files.js";
 import type { Unpacked } from "./libraries.js";
 import { PluginLog } from "./log.js";
@@ -186,7 +197,12 @@ export class Plugins {
     const reply = await this.call(id, "events/recent", {});
     if (!reply.ok && reply.reason === "timeout") return refuse("plugin_timeout");
     const receivedAt = this.#deps.clock.now().toISOString();
-    const events = (reply.ok ? (Recent.safeParse(reply.result).data?.events ?? []) : []).map(({ cursor: _, ...event }) => ({ ...event, plugin: id, received_at: receivedAt }));
+    const events = (reply.ok ? (Recent.safeParse(reply.result).data?.events ?? []) : []).map(({ cursor: _, blocks, ...event }) => ({
+      ...event,
+      blocks: eventBlocks(blocks),
+      plugin: id,
+      received_at: receivedAt,
+    }));
     return ok({ result: { events } });
   }
 
@@ -405,12 +421,12 @@ export class Plugins {
   }
 
   /** Stores an event together with where to go on from. `undefined` for a type the plugin does not have, `null` for one it sent before. */
-  async keep(id: string, event: Parameters<typeof insertPluginEvent>[1]["event"], test: boolean): Promise<PluginEvent | null | undefined> {
+  async keep(id: string, event: PluginEventInput, test: boolean): Promise<PluginEvent | null | undefined> {
     const { db, newId, clock } = this.#deps;
     const kept = await db.transaction(async (tx) => {
       const row = await lockPlugin(tx, id);
       if (row?.manifest.events.some((one) => one.type === event.type) !== true) return undefined;
-      const stored = await insertPluginEvent(tx, { id: newId(), plugin: id, event, test }, clock.now());
+      const stored = await insertPluginEvent(tx, { id: newId(), plugin: id, event: { ...event, blocks: eventBlocks(event.blocks) }, test }, clock.now());
       if (event.cursor !== undefined) await moveCursor(tx, id, event.cursor);
       return stored ?? null;
     });

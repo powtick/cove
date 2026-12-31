@@ -535,12 +535,17 @@ Index `(session_id, id desc)` for paging history. On a successful switch, the ga
 | `event_id` | `text` | not null (the plugin's own id of the event) |
 | `type`, `title` | `text` | not null |
 | `happened_at`, `received_at` | `timestamptz` | not null |
-| `source`, `link`, `actor` | `jsonb` | Nullable |
+| `source`, `link`, `actor`, `blocks` | `jsonb` | Nullable |
+| `inbox_entry` | `text` | Nullable FK → `inbox_entries(id)` on delete set null, indexed with time and id |
 | `key`, `summary`, `body` | `text` | Nullable |
 | `test` | `boolean` | not null |
 
 - unique `(plugin_id, event_id)`: a repeated event is kept once. Indexes `(plugin_id, id desc)`, `(plugin_id, type, id desc)`, `(received_at)`.
 - Kept for 30 days, cleaned by `jobs`' `cleanup_plugin_events`. `check_plugin_libraries` looks for new versions once a day.
+
+**`plugin_event_messages`** stores `input_id text` (primary key), a unique pair of `scope` and `request_id`, optional `run_id` and `session_id`, a SHA-256 digest of the full input, the caption, display cards in JSON and `created_at`. The session index supports history lookups. Receipts survive plugin removal and event expiry. **`plugin_event_links`** joins events to these inputs with cascading foreign keys, an input index, and one manual delivery per event enforced by a partial unique index. Lock the events in id order before allocating a receipt. Device I/O starts only after commit.
+
+**`plugin_inbox_types`** stores the enabled pairs of installation id (cascading FK) and event type as the primary key. `sources jsonb` is null for all sources. Event entries carry indexed `event_group` and `event_notice` identifiers plus `event_details jsonb` for a compact summary.
 
 **`plugin_approvals`** has a text primary key `id` shared with the inbox, a frozen `snapshot jsonb` (installation, tool, account, arguments, caller and plain-text card), `state text` constrained to pending or running, and `expires_at timestamptz` indexed on pending rows. All are required. The snapshot survives plugin removal until the hub records a result. Recovery decodes each row separately so a malformed snapshot cannot block the others.
 
@@ -596,5 +601,6 @@ ABP hosted tables are written only in `abp-store/`'s own transactions, never in 
 | `0008_inbox.sql` | `inbox_entries`, `inbox_epoch`, `inbox_seq` and `inbox_since` of `sessions` ([inbox.md](inbox.md#5-table)), `report` of `tasks` (§3.4) |
 | `0009_plugin_approvals.sql` | `plugin_approvals` and a plugin request without a session or task in `notifications` and `inbox_entries` |
 | `0010_inbox_plugins.sql` | Inbox entries retain the plugin id and display name. Read the icon from the current installation. |
+| `0011_plugin_events.sql` | Event blocks, delivery receipts and inbox routing (`3.10). |
 
 - Change tables in a new migration; shipped files are append-only, see [database.md §4](database.md#4-migrations-on-upgrade). `schema_migrations` is maintained by the migration program, with `version integer` as the positive integer primary key, and required `checksum text` and `applied_at timestamptz`.

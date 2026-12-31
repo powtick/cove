@@ -119,6 +119,7 @@ export const OP_USAGE = {
   "plugin/events": "To look back at what a plugin received.",
   "plugin/send_test": "To try what an event would do.",
   "plugin/tools": "To offer the tools to an agent (cove mcp).",
+  "plugin/deliver": "When the person sends plugin events to a session.",
   "plugin/approval": "When opening a plugin request in the inbox.",
   "plugin/answer": "When the person approves or rejects a tool request.",
   "plugin/call_tool": "To act on or read from the connected service.",

@@ -31,10 +31,11 @@ The schema is `PluginManifestSchema` in `ops/types/plugin-manifest.ts`.
 
 ### An event
 
-`PluginEventInputSchema`: `id`, `at` and `type` and `title` always; `cursor`, `source { id, name }`, `key`, `summary`, `body` (Markdown), `link`, `actor { id, name, me?, trusted? }` when there is one.
+`PluginEventInputSchema`: `id`, `at` and `type` and `title` always; `cursor`, `source { id, name }`, `key`, `summary`, `body` (Markdown), `blocks` (optional read-only card blocks), `link`, `actor { id, name, me?, trusted? }` when there is one.
 
 - Events of the same kind share four things: the plugin's `kind`, the account's id, `source.id` and `type`. Ids are compared, never names. Without a `source` the whole account is the source.
 - `key` names the thing the event is about (a thread, a pull request).
+- Use `fields`, `source`, `text` and `list` blocks under the card limits below. A choice or invalid block discards the block list and leaves the event and its body available.
 - Text that is too long is cut, not refused: title 200 characters, summary 500, body 64 KB. A link that is not `http(s)` is dropped.
 
 ## 2. The protocol

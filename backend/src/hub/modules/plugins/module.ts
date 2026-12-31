@@ -14,6 +14,7 @@ import { getFile } from "../../db/repos/files.js";
 import type { AttachmentStore } from "../../files/store.js";
 import { type Outcome, ok, refuse } from "../../outcome.js";
 import { type ApprovalPorts, Approvals } from "./approvals.js";
+import { Deliveries } from "./deliver.js";
 import { PluginFiles } from "./files.js";
 import { Libraries } from "./libraries.js";
 import type { RepositoryHttp } from "./repository.js";
@@ -32,6 +33,7 @@ export interface PluginMachine {
 
 export interface PluginModule {
   readonly plugins: Plugins;
+  readonly deliveries: Deliveries;
   readonly approvals: Approvals | undefined;
   readonly libraries: Libraries;
   readonly files: PluginFiles;
@@ -62,6 +64,7 @@ export function pluginModule(machine: PluginMachine, deps: PluginModuleDeps): Pl
     files,
     changed,
     plugins,
+    deliveries: new Deliveries(deps),
     approvals: deps.approval && new Approvals({ ...deps, ...deps.approval }, plugins),
     libraries: new Libraries({ db, clock, newId, files, hubVersion, http: machine.http }),
     upload: async (ref) => {

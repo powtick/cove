@@ -3,9 +3,9 @@ import { type PluginEvent, type PluginEventInput, PluginEventSchema } from "../.
 import type { SqlRow, SqlRunner } from "../../../platform/db.js";
 import { first, flag, iso, json, text, textOrNull } from "./row.js";
 
-const COLUMNS = "id, plugin_id, type, happened_at, received_at, source, key, title, summary, body, link, actor, test";
+const COLUMNS = "id, plugin_id, type, happened_at, received_at, source, key, title, summary, body, link, actor, test, blocks";
 
-function eventRow(row: SqlRow): PluginEvent {
+export function eventRow(row: SqlRow): PluginEvent {
   const optional = (name: string, value: unknown) => (value === null || value === undefined ? {} : { [name]: value });
   return PluginEventSchema.parse({
     id: text(row, "id"),
@@ -17,6 +17,8 @@ function eventRow(row: SqlRow): PluginEvent {
     ...optional("key", textOrNull(row, "key")),
     title: text(row, "title"),
     ...optional("summary", textOrNull(row, "summary")),
+    ...optional("blocks", json(row, "blocks")),
+    ...optional("session", textOrNull(row, "delivered_session")),
     ...optional("body", textOrNull(row, "body")),
     ...optional("link", json(row, "link")),
     ...optional("actor", json(row, "actor")),
@@ -27,14 +29,14 @@ function eventRow(row: SqlRow): PluginEvent {
 /** Keeps an event; `undefined` when this plugin sent the same one before. `id` orders the events. */
 export async function insertPluginEvent(
   tx: SqlRunner,
-  row: { readonly id: string; readonly plugin: string; readonly event: PluginEventInput; readonly test: boolean },
+  row: { readonly id: string; readonly plugin: string; readonly event: PluginEventInput | Omit<PluginEvent, "plugin" | "test" | "received_at">; readonly test: boolean },
   now: Date,
 ): Promise<PluginEvent | undefined> {
   const { id, plugin, event, test } = row;
-  const jsonOf = (value: object | undefined) => (value === undefined ? null : JSON.stringify(value));
+  const jsonOf = (value: unknown) => (value === undefined ? null : JSON.stringify(value));
   const { rows } = await tx.query(
-    `insert into plugin_events (id, plugin_id, event_id, type, happened_at, received_at, source, key, title, summary, body, link, actor, test)
-     values ($1, $2, $3, $4, $5, $6, $7::text::jsonb, $8, $9, $10, $11, $12::text::jsonb, $13::text::jsonb, $14)
+    `insert into plugin_events (id, plugin_id, event_id, type, happened_at, received_at, source, key, title, summary, body, link, actor, test, blocks)
+     values ($1, $2, $3, $4, $5, $6, $7::text::jsonb, $8, $9, $10, $11, $12::text::jsonb, $13::text::jsonb, $14, $15::text::jsonb)
      on conflict (plugin_id, event_id) do nothing returning ${COLUMNS}`,
     [
       id,
@@ -51,6 +53,7 @@ export async function insertPluginEvent(
       jsonOf(event.link),
       jsonOf(event.actor),
       test,
+      jsonOf(event.blocks),
     ],
   );
   const kept = first(rows);
@@ -63,12 +66,10 @@ export async function listPluginEvents(
   plugin: string,
   page: { readonly type?: string | undefined; readonly after?: string | undefined; readonly limit: number },
 ): Promise<PluginEvent[]> {
-  const { rows } = await db.query(`select ${COLUMNS} from plugin_events where plugin_id = $1 and ($2::text is null or type = $2) and ($3::text is null or id < $3) order by id desc limit $4`, [
-    plugin,
-    page.type ?? null,
-    page.after ?? null,
-    page.limit,
-  ]);
+  const { rows } = await db.query(
+    `select ${COLUMNS}, (select m.session_id from plugin_event_links l join plugin_event_messages m using(input_id) where l.event_id=plugin_events.id and m.session_id is not null order by m.created_at desc limit 1) as delivered_session from plugin_events where plugin_id = $1 and ($2::text is null or type = $2) and ($3::text is null or id < $3) order by id desc limit $4`,
+    [plugin, page.type ?? null, page.after ?? null, page.limit],
+  );
   return rows.map(eventRow);
 }
 

@@ -40,6 +40,17 @@
     "body": {
       "type": "string"
     },
+    "blocks": {
+      "type": "array",
+      "items": {
+        "$ref": "CardBlock.json"
+      }
+    },
+    "session": {
+      "description": "The latest session which received the event.",
+      "type": "string",
+      "minLength": 1
+    },
     "link": {
       "$ref": "PluginLink.json"
     },

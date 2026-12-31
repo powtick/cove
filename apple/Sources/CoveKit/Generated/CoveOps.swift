@@ -275,6 +275,8 @@ public enum CoveOps {
     public static let pluginSendTest = CoveMethod<PluginSendTestParams, PluginSendTestResult>(name: "_cove/plugin/send_test")
     /// The tools agents can call now. `revision` changes whenever they do.
     public static let pluginTools = CoveMethod<PluginToolsParams, PluginToolsResult>(name: "_cove/plugin/tools")
+    /// Send stored plugin events to a session or the current lead of a topic, optionally starting one.
+    public static let pluginDeliver = CoveMethod<PluginDeliverParams, PluginDeliverResult>(name: "_cove/plugin/deliver")
     /// The complete plain text of one outstanding tool request.
     public static let pluginApproval = CoveMethod<PluginApprovalParams, PluginApprovalResult>(name: "_cove/plugin/approval")
     /// Decides once on the arguments already stored by the hub.

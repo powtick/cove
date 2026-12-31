@@ -3,6 +3,7 @@ import { JsonObjectSchema } from "@agent-bridge/protocol";
 import * as z from "zod";
 
 import { defineOp } from "./define.js";
+import { SESSION_OPS } from "./session.js";
 import {
   cardSelections,
   Empty,
@@ -21,6 +22,7 @@ import {
   page,
   pageParams,
   RequestId,
+  TopicNameSchema,
   Version,
   watchedPage,
 } from "./types/index.js";
@@ -32,6 +34,14 @@ const app = { ...write, callers: ["client"] } as const;
 const Ref = Id.describe("The plugin's id or short name.");
 const PluginResult = z.object({ plugin: PluginSchema });
 const Settings = JsonObjectSchema.describe("By field key: a string (`text`, `select`), a boolean (`switch`) or a list of strings (`list`).");
+
+const launch = SESSION_OPS["session/create"].params.omit({ request_id: true, first_input: true, form: true });
+const destination = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("session"), session: Id }),
+  z.strictObject({ kind: z.literal("topic"), topic: Id }),
+  launch.extend({ kind: z.literal("new_session") }).strict(),
+  launch.extend({ kind: z.literal("new_topic"), topic_name: TopicNameSchema.optional() }).strict(),
+]);
 
 export const PLUGIN_OPS = {
   "plugin/list": defineOp({
@@ -169,6 +179,13 @@ export const PLUGIN_OPS = {
     result: z.object({ revision: z.string(), tools: z.array(PluginToolEntrySchema) }),
     ...read,
     callers: ["cli"],
+  }),
+  "plugin/deliver": defineOp({
+    description: "Send stored plugin events to a session or the current lead of a topic, optionally starting one.",
+    params: z.strictObject({ request_id: RequestId, events: z.array(Id).min(1), text: z.string().optional(), target: destination, entry: Id.optional(), version: Version.optional() }),
+    result: z.object({ session: Id, input_id: Id }),
+    errors: ["conflict", "not_found", "not_resumable", "location_required", "service_removed", "already_live", ...SESSION_OPS["session/create"].errors],
+    ...app,
   }),
   "plugin/approval": defineOp({
     description: "The complete plain text of one outstanding tool request.",

@@ -70,6 +70,10 @@ The hub validates the arguments and requests a side-effect-free preview. It stor
 
 Only an authenticated app can fetch the complete card and answer it. The hub supplies the plugin name and account. Cards built from arguments without a preview omit `verb` so the app can label the approval button in its own language. It keeps the tool schema with the snapshot, checks any selections against the offered options and revalidates the merged arguments before claiming the request. Invalid choices leave it pending. The agent receives the selections with the result. The installation key and tool identifier stay in the tool protocol. A conditional update claims one pending, unexpired id. The hub serializes execution with changes to the plugin. It checks the installation, enabled state, login, account and tool again and calls it once with the stored arguments and a separate 60-second budget from dispatch. With a note the app returns the request for revision and passes the note verbatim. A claimed request found on startup has an uncertain outcome and is never run again. Recovery logs a failed scan or individual receipt without exposing its contents. Other requests and hub startup continue.
 
+Only an app may deliver a group manually. A target names a session, a topic (resolved to its current main session), or a new session or topic with the usual agent launch settings. Live inputs queue when busy. An archived target must resume successfully. Simultaneous deliveries serialize on overlapping event ids and the later request gets `conflict` with the winning session. A rejected launch frees the reservation. An unknown result keeps it to prevent duplicate work.
+
+The caption precedes chronological event data inside a fresh, escaped boundary with a warning about external content. The input budget is 6 MiB. On overflow the newest stays intact, earlier titles replace earlier bodies and the message counts omissions. If even the newest event and caption cannot fit, delivery fails.
+
 App clients give `plugin/answer` 105 seconds for tool execution and possible delivery of a late result. A client timeout leaves the outcome unknown. The hub returns a late result through `session/prompt` with `when_busy: queue` and the request id as input id. If there is no live destination or the prompt fails, the inbox retains a receipt. Errors and uncertain outcomes stay there even when delivered. Finishing removes the snapshot and withdraws the pending notification.
 
 ### Skills
@@ -109,6 +113,7 @@ The columns are those of [api.md §3](api.md#3-operations), [§4.2](api.md#42-_c
 | `plugin/send_test` | `{ plugin, type }` → `{ event }` | — | C | — | Plugins (detail) |
 | `plugin/tools` | `{}` → `{ revision, tools: PluginToolEntry[] }` | — | CLI | — | `cove mcp` |
 | `plugin/approval` | `{ approval }` → `{ plugin, account?, device?, title, verb?, danger?, blocks }` | `expired` | C | — | Inbox |
+| `plugin/deliver` | `{ request_id, events, text?, target, entry?, version? }` → `{ session, input_id }` | `conflict`, `not_found`, launch and resume errors | C | keyed | Send stored events to an agent |
 | `plugin/answer` | `{ approval, allow, reason?, choices? }` → `{}` | `expired`, `invalid_arguments` | C | — | Inbox |
 | `plugin/call_tool` | `{ request_id, plugin, tool, arguments }` → `{ content, isError? }` | `plugin_not_running`, `plugin_timeout`, `invalid_arguments { reason }` | C·CLI | — | Agents; Plugins (try a tool) |
 | `plugin/logs` | `{ plugin }` → `{ lines: { at, text }[] }` | — | C·CLI | — | Plugins (log) |

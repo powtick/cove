@@ -446,6 +446,14 @@ export function mockPluginOps(state: MockState, listeners: HubListeners, op: OpN
         );
       return { revision: JSON.stringify(tools), tools };
     }
+    case "plugin/deliver": {
+      const p = raw as OpParams<typeof op>;
+      const events = [...state.plugins.installed.values()].flatMap((plugin) => plugin.events);
+      if (!p.events.every((id) => events.some((event) => event.id === id))) throw new MockError("not_found", "No such event");
+      const session = p.target.kind === "session" ? p.target.session : p.request_id;
+      for (const event of events) if (p.events.includes(event.id)) event.session = session;
+      return { session, input_id: "event/" + p.request_id };
+    }
     case "plugin/approval":
     case "plugin/answer":
       if (raw.approval !== "fixture-approval") throw new MockError("expired", "No such approval");

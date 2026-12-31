@@ -206,6 +206,7 @@ export class HubApp {
         launches: this.launches,
         fsDownloads: this.fsDownloads,
         fsWatches: this.fsWatches,
+        gateway: () => this.gateway,
         reads: sessionReads(store),
         wakeJobs: wake,
       },

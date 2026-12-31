@@ -48,6 +48,7 @@ export interface SessionStamp {
 export interface Stamps {
   /** The author of an input. */
   readonly from?: CoveActor;
+  readonly delivery?: JsonValue | undefined;
   /** Who answered a card or requested an interrupt or close, and which route they used (`via`). */
   readonly by?: { readonly actor: CoveActor; readonly via: "app" | "cli" };
   /** A session being started. */
@@ -59,7 +60,10 @@ export interface Stamps {
 function coveOf(stamps: readonly Stamp[], values: Stamps): Record<string, JsonValue> {
   const cove: Record<string, JsonValue> = {};
   for (const stamp of stamps) {
-    if (stamp === "from" && values.from !== undefined) cove.from = actorFields(values.from);
+    if (stamp === "from" && values.from !== undefined) {
+      cove.from = actorFields(values.from);
+      if (values.delivery) cove.delivery = values.delivery;
+    }
     if (stamp === "by" && values.by !== undefined) cove.by = { ...actorFields(values.by.actor), via: values.by.via };
     if (stamp === "launch" && values.launch !== undefined) cove.launch = values.launch;
     if (stamp === "session" && values.session !== undefined) Object.assign(cove, sessionFields(values.session));

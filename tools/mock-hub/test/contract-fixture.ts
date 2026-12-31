@@ -26,7 +26,7 @@ import {
   type Variant,
   version,
 } from "../../../backend/test/contract/fixtures.js";
-import { account, iconPng, libraryUrl, newLibraryUrl, otherManifest, packageRef, pluginKey, pluginManifest, pluginSettings } from "../../../backend/test/contract/plugin-fixture.js";
+import { account, iconPng, libraryUrl, newLibraryUrl, otherManifest, packageRef, pluginEvent, pluginKey, pluginManifest, pluginSettings } from "../../../backend/test/contract/plugin-fixture.js";
 import { firstResources, linuxResources, workspace } from "../../../backend/test/contract/topic-fixtures.js";
 import type { MockState } from "../src/index.js";
 import { nodeHost } from "../src/state.js";
@@ -275,7 +275,7 @@ export function seedMock(state: MockState, seed: Seed): void {
           created_at: now,
           settings: structuredClone(pluginSettings),
           state: "running",
-          events: [],
+          events: [{ id: ids.pluginEvent, plugin: ids.plugin, type: pluginEvent.type, title: pluginEvent.title, at: now, received_at: now, test: false }],
           version,
           library: { id: ids.pluginLibrary, path: "plugins/fixture" },
         },

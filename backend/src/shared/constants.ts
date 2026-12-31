@@ -355,6 +355,8 @@ export const PLUGIN_FIELDS_MAX = 100;
 export const PLUGIN_CLONE_TIMEOUT_MS = 2 * MINUTE_MS;
 export const PLUGIN_ICON_MAX_BYTES = 128 * 1024;
 export const PLUGIN_SKILL_MAX_BYTES = 32 * 1024;
+/** Bound the whole input, including the instruction, envelope and any title-only history. */
+export const PLUGIN_EVENT_INPUT_MAX_BYTES = 6 * MIB;
 export const PLUGIN_EVENT_TITLE_MAX_CHARS = 200;
 export const PLUGIN_EVENT_SUMMARY_MAX_CHARS = 500;
 export const PLUGIN_EVENT_BODY_MAX_CHARS = 64 * 1024;

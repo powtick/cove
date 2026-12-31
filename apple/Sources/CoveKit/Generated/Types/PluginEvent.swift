@@ -17,6 +17,9 @@ public struct PluginEvent: Codable, Hashable, Sendable {
     public var title: String
     public var summary: String?
     public var body: String?
+    public var blocks: [CardBlock]?
+    /// The latest session which received the event.
+    public var session: String?
     public var link: PluginLink?
     public var actor: PluginActor?
     public var test: Bool?
@@ -32,6 +35,8 @@ public struct PluginEvent: Codable, Hashable, Sendable {
         title: String,
         summary: String? = nil,
         body: String? = nil,
+        blocks: [CardBlock]? = nil,
+        session: String? = nil,
         link: PluginLink? = nil,
         actor: PluginActor? = nil,
         test: Bool? = nil
@@ -46,6 +51,8 @@ public struct PluginEvent: Codable, Hashable, Sendable {
         self.title = title
         self.summary = summary
         self.body = body
+        self.blocks = blocks
+        self.session = session
         self.link = link
         self.actor = actor
         self.test = test
@@ -62,6 +69,8 @@ public struct PluginEvent: Codable, Hashable, Sendable {
         case title
         case summary
         case body
+        case blocks
+        case session
         case link
         case actor
         case test
@@ -79,11 +88,16 @@ public struct PluginEvent: Codable, Hashable, Sendable {
         self.title = try c.decode(String.self, forKey: .title)
         self.summary = try c.decodeIfPresent(String.self, forKey: .summary)
         self.body = try c.decodeIfPresent(String.self, forKey: .body)
+        self.blocks = try c.decodeIfPresent([CardBlock].self, forKey: .blocks)
+        self.session = try c.decodeIfPresent(String.self, forKey: .session)
         self.link = try c.decodeIfPresent(PluginLink.self, forKey: .link)
         self.actor = try c.decodeIfPresent(PluginActor.self, forKey: .actor)
         self.test = try c.decodeIfPresent(Bool.self, forKey: .test)
         if self.id.utf16.count < 1 { throw schemaViolation("id must have at least 1 characters", at: c.codingPath + [CodingKeys.id]) }
         if self.plugin.utf16.count < 1 { throw schemaViolation("plugin must have at least 1 characters", at: c.codingPath + [CodingKeys.plugin]) }
+        if let v = self.session {
+            if v.utf16.count < 1 { throw schemaViolation("session must have at least 1 characters", at: c.codingPath + [CodingKeys.session]) }
+        }
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -98,6 +112,8 @@ public struct PluginEvent: Codable, Hashable, Sendable {
         try c.encode(self.title, forKey: .title)
         try c.encodeIfPresent(self.summary, forKey: .summary)
         try c.encodeIfPresent(self.body, forKey: .body)
+        try c.encodeIfPresent(self.blocks, forKey: .blocks)
+        try c.encodeIfPresent(self.session, forKey: .session)
         try c.encodeIfPresent(self.link, forKey: .link)
         try c.encodeIfPresent(self.actor, forKey: .actor)
         try c.encodeIfPresent(self.test, forKey: .test)
