@@ -248,6 +248,12 @@ async def plugin_approval(browser, base):
         await pg.close()
 
 
+async def check_session_origin(pg, entry):
+    await pg.locator("[data-beside] [data-pane]").wait_for()
+    selected = await pg.locator("[data-entry][data-on]").evaluate_all("rows => rows.map(row => row.dataset.entry)")
+    assert selected == [entry], selected
+
+
 async def card_choices(browser,base):
     for key, lang in (("choice", "en"), ("unknown", "en"), ("fallback", "en"), ("fallback", "zh"), ("trash", "en"), ("reply", "zh")):
         pg = await opened(browser,base,f"data=demo&module=inbox&lang={lang}&card={key}")
@@ -262,7 +268,7 @@ async def card_choices(browser,base):
                 await card.get_by_role("checkbox").last.check()
                 await card.get_by_role("textbox").fill("Later")
                 await card.get_by_role("button",name="View session here").click()
-                await pg.locator("[data-beside] [data-pane]").wait_for()
+                await check_session_origin(pg, "plugin-approval")
                 await pg.get_by_role("button",name="Back to card").click()
                 assert await card.get_by_role("textbox").input_value()=="Later"
                 assert await radio.is_checked() and await card.get_by_role("checkbox").last.is_checked()
@@ -283,6 +289,8 @@ async def card_choices(browser,base):
                 stamp = "Dec 30 10:01" if lang == "en" else "12月30日 10:01"
                 assert stamp in text, text
                 assert not await card.locator("a").count()
+                await pg.locator("[data-entry=i1] [data-row]").click()
+                await check_session_origin(pg, "i1")
             assert not pg.errors,pg.errors
         finally:
             await pg.close()
