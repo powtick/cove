@@ -719,18 +719,18 @@ async def event_search(browser, base):
         hits = found.get_by_role("menuitem")
         before = await hits.all_inner_texts()
         assert len(before) > 8, before
-        await pg.evaluate("hub.hold('targets:web')")
+        await pg.evaluate("hub.hold('targets:w')")
         await pg.evaluate("hub.hold('targets:webhook')")
-        await pg.keyboard.type("web")
-        await pg.wait_for_function("hub.held['targets:web'].asked")
-        await pg.keyboard.type("hook")
+        await pg.keyboard.type("w")
+        await pg.wait_for_function("hub.held['targets:w'].asked")
+        await pg.keyboard.type("ebhook")
         await pg.wait_for_function("hub.held['targets:webhook'].asked")
         await pg.keyboard.press("Enter")
         assert await hits.all_inner_texts() == before
         await pg.evaluate("hub.go('targets:webhook')")
         await pg.wait_for_function("document.querySelectorAll('[data-destination-list] [role=menuitem]').length === 1")
         now = await hits.all_inner_texts()
-        await pg.evaluate("hub.go('targets:web', 'internal')")
+        await pg.evaluate("hub.go('targets:w')")
         await still(pg)
         assert await hits.all_inner_texts() == now and "webhook" in now[0].lower()
         assert not pg.errors, pg.errors

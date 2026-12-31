@@ -25,7 +25,6 @@ import { rememberStart, targetOf, useStart } from "./start";
 
 /** The box is being written in, until the focus is out of the action area and of every menu it opened with nothing written. */
 function useWriting(draft: { readonly text: string }, prompt: string | undefined) {
-  const area = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const [writing, write] = useState(false);
   // The plugin's suggestion stands in the box while it is written in, selected; left as it is it was never written.
@@ -36,7 +35,6 @@ function useWriting(draft: { readonly text: string }, prompt: string | undefined
     if (suggested) box.current?.querySelector("textarea")?.select();
   }, [suggested]);
   return {
-    area,
     box,
     field,
     text: suggested ? (prompt ?? "") : draft.text,
@@ -54,13 +52,14 @@ function useWriting(draft: { readonly text: string }, prompt: string | undefined
       write(false);
       suggest(false);
     },
+    // From one part of the area to another, a menu's too, the focus comes back in the same frame.
     held: {
       onFocus: () => cancelAnimationFrame(leaving.current),
       onBlur: () => {
         cancelAnimationFrame(leaving.current);
         leaving.current = requestAnimationFrame(() => {
           // Another window or app has it: it comes back here.
-          if (!document.hasFocus() || area.current?.contains(document.activeElement)) return;
+          if (!document.hasFocus()) return;
           write(false);
           suggest(false);
         });
@@ -94,7 +93,7 @@ export function EventAnswer({
   const enabled = useModuleDomains("topics");
   const out = useStore((s) => s.snap.domains.find((d) => d.id === domain)?.hub !== undefined);
   const progress = useZustand(live?.link(domain)?.launches.store ?? NO_LAUNCH, (s) => (draft.last ? s.requests.get(draft.last.params.request_id) : undefined));
-  const { area, box, field, text, writing, begin, typed, end, held } = useWriting(draft, info.manifest.events.find((one) => one.type === current.type)?.prompt);
+  const { box, field, text, writing, begin, typed, end, held } = useWriting(draft, info.manifest.events.find((one) => one.type === current.type)?.prompt);
   const written = text.trim() !== "";
   const target = targetOf(to, start);
 
@@ -133,7 +132,7 @@ export function EventAnswer({
   };
   const failure = draft.error === undefined ? null : failureText(t, draft.error, "eventsUI.unsent");
   return (
-    <div ref={area} className="flex flex-col gap-1" {...held}>
+    <div className="flex flex-col gap-1" {...held}>
       {progress && <WorkingLine work={progress} />}
       {(writing || written || busy) && (
         <fieldset disabled={busy} className="flex min-w-0 flex-wrap items-center gap-tight disabled:opacity-40">
