@@ -83,6 +83,18 @@ final class InboxUITests: XCTestCase {
         received.tap()
     }
 
+    private func selectBilling(_ app: XCUIApplication) {
+        let choice = app.buttons.matching(
+            NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "Billing export", "harbor")
+        ).firstMatch
+        XCTAssertTrue(choice.waitForExistence(timeout: 5))
+        choice.tap()
+        XCTAssertTrue(app.searchFields.firstMatch.waitForNonExistence(timeout: 5))
+        let selected = app.buttons["event-existing"].firstMatch
+        XCTAssertTrue(selected.waitForExistence(timeout: 5))
+        XCTAssertTrue(selected.label.contains("Billing export"))
+    }
+
     func testEventAutomation() throws {
         try XCTSkipIf(wide, "Inbox and Manage tabs on iPhone")
         for style in ["light", "dark", "largest"] {
@@ -107,12 +119,7 @@ final class InboxUITests: XCTestCase {
             keep(style + "-automation")
             menu.tap()
             app.buttons["Existing Topic"].firstMatch.tap()
-            let billing = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Billing export")).firstMatch
-            XCTAssertTrue(billing.waitForExistence(timeout: 5))
-            billing.tap()
-            let selected = app.buttons["event-existing"].firstMatch
-            XCTAssertTrue(selected.waitForExistence(timeout: 5))
-            XCTAssertTrue(selected.label.contains("Billing export"))
+            selectBilling(app)
             keep(style + "-automation-topic")
             app.terminate()
         }
@@ -149,7 +156,7 @@ final class InboxUITests: XCTestCase {
             app.buttons["event-destination"].firstMatch.tap()
             app.buttons["Topic"].firstMatch.tap()
             app.buttons["Existing"].firstMatch.tap()
-            app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Billing export")).firstMatch.tap()
+            selectBilling(app)
             app.buttons["Send"].firstMatch.tap()
             XCTAssertTrue(
                 app.staticTexts["Check the schedule and draft a reply."].firstMatch.waitForExistence(timeout: 6))
@@ -197,7 +204,7 @@ final class InboxUITests: XCTestCase {
             keep(style + "-topics")
             search.tap()
             search.typeText("Billing")
-            app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Billing export")).firstMatch.tap()
+            selectBilling(app)
             XCTAssertTrue(app.buttons["Send"].firstMatch.waitForExistence(timeout: 4))
             app.buttons["Send"].firstMatch.tap()
             XCTAssertTrue(

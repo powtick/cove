@@ -133,6 +133,7 @@ private struct DestinationResults: View {
                                 Image(systemName: "checkmark").foregroundStyle(CoveTheme.Colors.accent)
                             }
                         }
+                        .contentShape(Rectangle())
                     }.buttonStyle(.plain)
                         .task { await list.reached(item, in: domain, using: coordinator) }
                 }
