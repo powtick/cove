@@ -59,10 +59,24 @@ final class TextViewFocusTests: XCTestCase {
         await nextUpdate()
         XCTAssertFalse(view.isFirstResponder)
         render(true)
-        view.removeFromSuperview()
-        window.addSubview(view)
+        window.rootViewController = UIViewController()
         await nextUpdate()
+        XCTAssertNil(view.window)
         XCTAssertFalse(view.isFirstResponder)
+    }
+
+    func testPendingFocusIsDiscardedEvenIfTheEditorRejoinsTheWindow() async throws {
+        let window = try show(UIHostingController(rootView: EmptyView()))
+        defer { window.isHidden = true }
+        // Keep SwiftUI from issuing fresh focus requests during the move.
+        let editor = DraftTextView()
+        window.addSubview(editor)
+        editor.requestFocus { true }
+        editor.removeFromSuperview()
+        XCTAssertNil(editor.window)
+        window.addSubview(editor)
+        await nextUpdate()
+        XCTAssertFalse(editor.isFirstResponder)
     }
 
     func testFileFocusOnAttachmentAndConflictIsDeferred() async throws {
