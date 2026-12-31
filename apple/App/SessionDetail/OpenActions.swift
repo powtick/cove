@@ -81,8 +81,13 @@ struct OpenInPresenter: UIViewRepresentable {
         controller.delegate = context.coordinator
         context.coordinator.controller = controller
         if !controller.presentOpenInMenu(from: view.bounds, in: view, animated: true) {
-            context.coordinator.done()
-            unavailable()
+            DispatchQueue.main.async { [weak coordinator = context.coordinator] in
+                guard let coordinator, coordinator.controller === controller, self.file?.file === file.file else {
+                    return
+                }
+                coordinator.done()
+                unavailable()
+            }
         }
     }
 

@@ -113,7 +113,12 @@ struct FileRenderView: UIViewRepresentable {
         private func loadShell(_ rendering: FileRendering, in view: WKWebView) {
             loadingShell = true
             navigation = view.loadHTMLString(Self.shell(for: rendering), baseURL: nil)
-            if navigation == nil { onRendered(.failed) }
+            if navigation == nil {
+                DispatchQueue.main.async { [weak self, request = generation] in
+                    guard let self, generation == request else { return }
+                    onRendered(.failed)
+                }
+            }
         }
 
         func draw(_ rendering: FileRendering, in view: WKWebView) {
