@@ -1,0 +1,38 @@
+{
+  "actions": [
+    {
+      "at_ms": 352,
+      "session": "01a2cdb6-672a-7cff-946b-594fa368bbcc",
+      "action": "paste",
+      "text": "Use Bash tool with run_in_background=true exactly once for: cat back; exit 3. Do not wait for the command. Reply STARTED immediately.",
+      "bytes": "G1syMDB+VXNlIEJhc2ggdG9vbCB3aXRoIHJ1bl9pbl9iYWNrZ3JvdW5kPXRydWUgZXhhY3RseSBvbmNlIGZvcjogY2F0IGJhY2s7IGV4aXQgMy4gRG8gbm90IHdhaXQgZm9yIHRoZSBjb21tYW5kLiBSZXBseSBTVEFSVEVEIGltbWVkaWF0ZWx5LhtbMjAxfg=="
+    },
+    {
+      "at_ms": 389,
+      "session": "01a2cdb6-672a-7cff-946b-594fa368bbcc",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 2477,
+      "session": "01a2cdb6-672a-7cff-946b-594fa368bbcc",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 2485,
+      "session": "01a2cdb6-672a-7cff-946b-594fa368bbcc",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}

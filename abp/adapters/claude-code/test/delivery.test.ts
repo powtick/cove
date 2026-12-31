@@ -172,8 +172,13 @@ test("only send_now steers the follower past a retry awaiting its transcript, an
   await client.call("input/resume", { session, retry: { input_id: failed.id, expected_rev: failed.rev } });
   await world.output(session, "\x1b]7501;state=working:app=claude-code\x07");
   const transcript = raw.findIndex((r) => r.channel === "transcript" && recordObject(r).type === "user");
-  expect(raw.some((r) => r.label === "steer")).toBe(true);
-  await kit.play(world, session, raw.slice(0, transcript));
+  const steer = raw.findIndex((r) => r.channel === "input" && r.label === "steer");
+  expect(steer).toBeGreaterThan(0);
+  expect(transcript).toBeGreaterThan(0);
+  // The second write can precede the first user line. Hold both the retry's transcript and the
+  // follower's enqueue until this client has sent the steer that the enqueue acknowledges.
+  const pending = Math.min(transcript, steer);
+  await kit.play(world, session, raw.slice(0, pending));
   expect(world.typed(session)).not.toContain("Add green.");
   await world.screen(session, ready);
   await client.call("input/send_now", { session, input_id: "second" });
@@ -184,7 +189,7 @@ test("only send_now steers the follower past a retry awaiting its transcript, an
     { kind: "steer", input_id: "second" },
   ]);
   const dequeue = raw.findIndex((r) => recordObject(r).operation === "dequeue");
-  await kit.play(world, session, raw.slice(transcript, dequeue));
+  await kit.play(world, session, raw.slice(pending, dequeue));
   await world.advance(210_000);
   expect(view().inputs).toMatchObject([{ id: "second", state: "sending" }]);
   expect(view().session.queue_paused).toBeUndefined();

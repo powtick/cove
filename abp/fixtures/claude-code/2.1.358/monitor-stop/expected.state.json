@@ -1,0 +1,893 @@
+{
+  "session": {
+    "id": "01a2cdb7-3446-7b4d-a693-087a5bf03364",
+    "agent": {
+      "id": "claude-code",
+      "name": "Claude Code",
+      "version": "2.1.358",
+      "support": "supported"
+    },
+    "source": "terminal",
+    "state": {
+      "presence": "exited",
+      "activity": "idle",
+      "background": {
+        "count": 0,
+        "tasks": [],
+        "ended": [
+          {
+            "id": "btx1qyoyz",
+            "kind": "monitor",
+            "status": "cancelled",
+            "label": "Watch Orchard",
+            "command": "cat channel",
+            "description": "Watch Orchard",
+            "started_at": "2026-12-31T20:07:47.512Z",
+            "ended_at": "2026-12-31T20:07:48.234Z",
+            "tool_call": "call_00_ET_bKoDcAPwNUJv0C9kFXWI7526",
+            "events": 0,
+            "expires_at": "2026-12-31T20:09:47.512Z",
+            "stoppable": false
+          }
+        ]
+      },
+      "since": "2026-12-31T20:07:48.662Z",
+      "fresh": true,
+      "evidence": "hook"
+    },
+    "capabilities": {
+      "history.fold@1": {},
+      "interaction.release@1": {},
+      "item.full_content@1": {},
+      "item.monitor@1": {},
+      "item.subagent@1": {},
+      "session.adopt@1": {},
+      "session.background_wake@1": {},
+      "session.fork@1": {
+        "at_turn": true
+      },
+      "session.meta@1": {},
+      "session.status@1": {},
+      "status.background@1": {},
+      "sync.filter@1": {},
+      "terminal.view@1": {}
+    },
+    "created_at": "1970-01-01T00:00:00.000Z",
+    "updated_at": "2026-12-31T20:07:49.238Z",
+    "last_activity_at": "2026-12-31T20:07:48.662Z",
+    "title": "Orchard channel Monitor",
+    "title_source": "agent",
+    "withheld": [
+      {
+        "capability": "input.attachments@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "input.mentions@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.dialog@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.edit_input@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.form@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.permission@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.plan_approval@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.question@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "item.schedule@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "session.actions@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.agent_message@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.background_stop@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.commands@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.config@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.interrupt@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.prompt@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.queue@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.queue_edit@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.rewind@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.steering@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.todos@1",
+        "reasons": [
+          "condition_failed"
+        ]
+      },
+      {
+        "capability": "stream.delta@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "terminal.input@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      }
+    ],
+    "commands": [
+      {
+        "name": "add-dir",
+        "description": "Add a working directory",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "agents",
+        "description": "Manage sub-agents",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "clear",
+        "description": "Start over with an empty context",
+        "source": "builtin"
+      },
+      {
+        "name": "compact",
+        "description": "Summarize the conversation to free context",
+        "source": "builtin"
+      },
+      {
+        "name": "config",
+        "description": "Open the settings",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "context",
+        "description": "Show the context usage",
+        "source": "builtin"
+      },
+      {
+        "name": "cost",
+        "description": "Show the cost and usage of the session",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "effort",
+        "description": "Set the reasoning effort",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "exit",
+        "description": "Leave Claude Code",
+        "source": "builtin"
+      },
+      {
+        "name": "export",
+        "description": "Export the conversation",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "goal",
+        "description": "Set a goal to work towards until it is met",
+        "source": "builtin"
+      },
+      {
+        "name": "help",
+        "description": "Show help and the commands",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "hooks",
+        "description": "Manage hooks",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "mcp",
+        "description": "Manage MCP servers",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "memory",
+        "description": "Edit memory files",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "model",
+        "description": "Choose the model",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "permissions",
+        "description": "Manage permission rules",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "plan",
+        "description": "Enter plan mode",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "rename",
+        "description": "Rename the session",
+        "source": "builtin"
+      },
+      {
+        "name": "resume",
+        "description": "Resume another session",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "review",
+        "description": "Review the changes",
+        "source": "builtin"
+      },
+      {
+        "name": "rewind",
+        "description": "Rewind the conversation or the code",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "status",
+        "description": "Show the status: version, model, account",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "tasks",
+        "description": "List the background tasks",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "usage",
+        "description": "Show the plan usage and limits",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "dataviz",
+        "source": "skill"
+      },
+      {
+        "name": "update-config",
+        "source": "skill"
+      },
+      {
+        "name": "keybindings-help",
+        "source": "skill"
+      },
+      {
+        "name": "code-review",
+        "source": "skill"
+      },
+      {
+        "name": "simplify",
+        "source": "skill"
+      },
+      {
+        "name": "fewer-permission-prompts",
+        "source": "skill"
+      },
+      {
+        "name": "loop",
+        "source": "skill"
+      },
+      {
+        "name": "claude-api",
+        "source": "skill"
+      },
+      {
+        "name": "workflow-authoring",
+        "source": "skill"
+      },
+      {
+        "name": "run",
+        "source": "skill"
+      },
+      {
+        "name": "plugin-authoring",
+        "source": "skill"
+      },
+      {
+        "name": "init",
+        "source": "skill"
+      },
+      {
+        "name": "security-review",
+        "source": "skill"
+      }
+    ],
+    "native": {
+      "id": "01a2cdb7-3446-7b4d-a693-087a5bf03364",
+      "confidence": "confirmed"
+    },
+    "actions": [
+      {
+        "id": "set_goal",
+        "kind": "set_goal",
+        "label": "Set a goal",
+        "description": "Work towards a condition until it is met (/goal)",
+        "params": [
+          {
+            "id": "text",
+            "label": "Condition",
+            "type": "text",
+            "required": true
+          }
+        ],
+        "available": true
+      },
+      {
+        "id": "clear_goal",
+        "kind": "clear_goal",
+        "label": "Clear the goal",
+        "available": false,
+        "unavailable_reason": "no goal is set"
+      },
+      {
+        "id": "compact",
+        "kind": "compact",
+        "label": "Compact the conversation",
+        "available": true
+      },
+      {
+        "id": "clear",
+        "kind": "clear",
+        "label": "Clear the conversation",
+        "description": "Start over with an empty context; the agent's own session id changes",
+        "available": true
+      },
+      {
+        "id": "review",
+        "kind": "review",
+        "label": "Review the changes",
+        "available": true
+      }
+    ],
+    "config": [
+      {
+        "id": "model",
+        "category": "model",
+        "label": "Model",
+        "value": "deepseek-flash",
+        "value_source": "reported",
+        "settable": true,
+        "applies": "restart"
+      },
+      {
+        "id": "mode",
+        "category": "mode",
+        "label": "Permission mode",
+        "value": "default",
+        "value_source": "screen",
+        "choices": [
+          {
+            "value": "default",
+            "label": "Manual"
+          },
+          {
+            "value": "acceptEdits",
+            "label": "Accept edits"
+          },
+          {
+            "value": "plan",
+            "label": "Plan"
+          },
+          {
+            "value": "auto",
+            "label": "Auto"
+          }
+        ],
+        "settable": true,
+        "applies": "now"
+      },
+      {
+        "id": "effort",
+        "category": "effort",
+        "label": "Effort",
+        "value": "low",
+        "value_source": "reported",
+        "choices": [
+          {
+            "value": "low"
+          },
+          {
+            "value": "medium"
+          },
+          {
+            "value": "high"
+          },
+          {
+            "value": "xhigh"
+          },
+          {
+            "value": "max"
+          }
+        ],
+        "settable": true,
+        "applies": "now"
+      }
+    ],
+    "context": {
+      "used_tokens": 16254,
+      "window_tokens": 1000000,
+      "source": "agent",
+      "updated_at": "2026-12-31T20:07:48.635Z"
+    },
+    "resumable": true
+  },
+  "cursor": {
+    "epoch": 1,
+    "seq": 53
+  },
+  "turns": [
+    {
+      "id": "692e610c-b93d-4167-b109-bbea85b6ef61",
+      "pos": 11,
+      "initiator": {
+        "kind": "user"
+      },
+      "status": "completed",
+      "started_at": "2026-12-31T20:07:45.889Z",
+      "ended_at": "2026-12-31T20:07:48.161Z",
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 15813,
+        "output_tokens": 213,
+        "cache_read_tokens": 29440,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 77,
+        "completeness": "complete"
+      },
+      "duration_ms": 2288
+    },
+    {
+      "id": "20dd682b-ce40-4fa4-a2e6-601a7820d724",
+      "pos": 40,
+      "initiator": {
+        "kind": "user"
+      },
+      "status": "completed",
+      "started_at": "2026-12-31T20:07:48.279Z",
+      "ended_at": "2026-12-31T20:07:48.662Z",
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 380,
+        "output_tokens": 2,
+        "cache_read_tokens": 15872,
+        "cache_write_tokens": 0,
+        "completeness": "complete"
+      },
+      "duration_ms": 391
+    }
+  ],
+  "items": [
+    {
+      "id": "6d877558-e68d-45ef-9a49-6f88cd1e649b",
+      "turn": "692e610c-b93d-4167-b109-bbea85b6ef61",
+      "pos": 14,
+      "rev": 1,
+      "actor": {
+        "kind": "user"
+      },
+      "created_at": "2026-12-31T20:07:45.889Z",
+      "final": true,
+      "fallback": "Call the Monitor tool once (not Bash). Set description to Watch Orchard, command to 'cat channel', timeout_ms to 120000. This streams a named pipe the test controls. Reply WATCHING immediately. Do not inspect files.",
+      "body": {
+        "type": "user_message",
+        "text": "Call the Monitor tool once (not Bash). Set description to Watch Orchard, command to 'cat channel', timeout_ms to 120000. This streams a named pipe the test controls. Reply WATCHING immediately. Do not inspect files.",
+        "delivery": "prompt",
+        "origin": "terminal"
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.17",
+        "channel": "transcript",
+        "records": [
+          12
+        ]
+      }
+    },
+    {
+      "id": "1a37c38c-7ab6-460d-ae01-6e2709922812",
+      "turn": "692e610c-b93d-4167-b109-bbea85b6ef61",
+      "pos": 19,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-31T20:07:46.613Z",
+      "final": true,
+      "fallback": "The user asks me to call the Monitor tool once, but Monitor is a deferred tool. I need to load its schema via ToolSearch first. But they said \"Call the Monitor tool once (not Bash). ... Reply WATCHING immediately. Do not inspect files.\"\n\nI need to ToolSearch for Monitor to get its schema, then call it. Let me do ToolSearch first.",
+      "body": {
+        "type": "reasoning",
+        "text": "The user asks me to call the Monitor tool once, but Monitor is a deferred tool. I need to load its schema via ToolSearch first. But they said \"Call the Monitor tool once (not Bash). ... Reply WATCHING immediately. Do not inspect files.\"\n\nI need to ToolSearch for Monitor to get its schema, then call it. Let me do ToolSearch first.",
+        "summary": false,
+        "tokens": 77
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.17",
+        "channel": "transcript",
+        "records": [
+          36
+        ]
+      }
+    },
+    {
+      "id": "call_00_WB9HnHKJBCSOxAhjQqlM4096",
+      "turn": "692e610c-b93d-4167-b109-bbea85b6ef61",
+      "pos": 21,
+      "rev": 2,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-31T20:07:46.668Z",
+      "updated_at": "2026-12-31T20:07:46.720Z",
+      "final": true,
+      "fallback": "Load tools",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_00_WB9HnHKJBCSOxAhjQqlM4096",
+        "name": "ToolSearch",
+        "kind": "other",
+        "title": "Load tools",
+        "status": "completed",
+        "input": {
+          "query": "select:Monitor",
+          "max_results": 1
+        },
+        "output": {
+          "text": "Monitor",
+          "bytes": 7
+        },
+        "started_at": "2026-12-31T20:07:46.689Z",
+        "ended_at": "2026-12-31T20:07:46.720Z",
+        "duration_ms": 1
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.17",
+        "channel": "transcript",
+        "records": [
+          33,
+          34,
+          37,
+          38
+        ]
+      }
+    },
+    {
+      "id": "499de5d3-cf9a-475a-acf5-9a7cf5d8232e",
+      "turn": "692e610c-b93d-4167-b109-bbea85b6ef61",
+      "pos": 25,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-31T20:07:47.394Z",
+      "final": true,
+      "fallback": "Thinking",
+      "body": {
+        "type": "reasoning",
+        "summary": false,
+        "redacted": true
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.17",
+        "channel": "transcript",
+        "records": [
+          51
+        ]
+      }
+    },
+    {
+      "id": "call_00_ET_bKoDcAPwNUJv0C9kFXWI7526",
+      "turn": "692e610c-b93d-4167-b109-bbea85b6ef61",
+      "pos": 27,
+      "rev": 3,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-31T20:07:47.487Z",
+      "updated_at": "2026-12-31T20:07:47.589Z",
+      "final": true,
+      "fallback": "Monitor Watch Orchard",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_00_ET_bKoDcAPwNUJv0C9kFXWI7526",
+        "name": "Monitor",
+        "kind": "monitor",
+        "title": "Monitor Watch Orchard",
+        "status": "completed",
+        "input": {
+          "description": "Watch Orchard",
+          "command": "cat channel",
+          "timeout_ms": 120000
+        },
+        "content": [
+          {
+            "type": "command",
+            "command": "cat channel",
+            "output": {
+              "text": "",
+              "bytes": 0
+            }
+          }
+        ],
+        "output": {
+          "text": "Monitor started (task btx1qyoyz, expires in 2m unless the source ends first; you get one notice at expiry — re-arm if you still need the watch). You will be notified on each event. Keep working — do not poll or sleep. Events may arrive while you are waiting for the user — an event is not their reply.",
+          "bytes": 307
+        },
+        "background": true,
+        "started_at": "2026-12-31T20:07:47.512Z",
+        "ended_at": "2026-12-31T20:07:47.589Z",
+        "duration_ms": 27
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.17",
+        "channel": "transcript",
+        "records": [
+          48,
+          52,
+          54,
+          56
+        ]
+      }
+    },
+    {
+      "id": "71f8dc1d-160b-4bce-bbe8-d3d424b83179",
+      "turn": "692e610c-b93d-4167-b109-bbea85b6ef61",
+      "pos": 35,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-31T20:07:48.125Z",
+      "final": true,
+      "fallback": "Thinking",
+      "body": {
+        "type": "reasoning",
+        "summary": false,
+        "redacted": true
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.17",
+        "channel": "transcript",
+        "records": [
+          69
+        ]
+      }
+    },
+    {
+      "id": "47f36fbe-c6ce-4df5-961a-30eddfa9bfd0",
+      "turn": "692e610c-b93d-4167-b109-bbea85b6ef61",
+      "pos": 37,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-31T20:07:48.135Z",
+      "final": true,
+      "fallback": "WATCHING",
+      "body": {
+        "type": "agent_message",
+        "text": "WATCHING",
+        "phase": "final"
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.17",
+        "channel": "transcript",
+        "records": [
+          70
+        ]
+      }
+    },
+    {
+      "id": "2ce814ba-e1a8-40be-b150-86119358e2a1",
+      "turn": "20dd682b-ce40-4fa4-a2e6-601a7820d724",
+      "pos": 43,
+      "rev": 1,
+      "actor": {
+        "kind": "user"
+      },
+      "created_at": "2026-12-31T20:07:48.279Z",
+      "final": true,
+      "fallback": "Only reply OK.",
+      "body": {
+        "type": "user_message",
+        "text": "Only reply OK.",
+        "delivery": "prompt",
+        "origin": "terminal"
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.17",
+        "channel": "transcript",
+        "records": [
+          76
+        ]
+      }
+    },
+    {
+      "id": "c27bd373-29ec-4c78-9a7c-6d2c553f3efa",
+      "turn": "20dd682b-ce40-4fa4-a2e6-601a7820d724",
+      "pos": 44,
+      "rev": 1,
+      "actor": {
+        "kind": "system"
+      },
+      "created_at": "2026-12-31T20:07:48.234Z",
+      "final": true,
+      "fallback": "Task \"Watch Orchard\" was stopped by the user",
+      "body": {
+        "kind": "monitor",
+        "task": "btx1qyoyz",
+        "type": "background_event",
+        "text": "Task \"Watch Orchard\" was stopped by the user"
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.17",
+        "channel": "transcript",
+        "records": [
+          77
+        ]
+      }
+    },
+    {
+      "id": "01130982-0ae1-4821-9bc3-e7607afd10cb",
+      "turn": "20dd682b-ce40-4fa4-a2e6-601a7820d724",
+      "pos": 48,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-31T20:07:48.624Z",
+      "final": true,
+      "fallback": "Thinking",
+      "body": {
+        "type": "reasoning",
+        "summary": false,
+        "redacted": true
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.17",
+        "channel": "transcript",
+        "records": [
+          86
+        ]
+      }
+    },
+    {
+      "id": "336c0abc-1817-4c41-b827-692afaff6f01",
+      "turn": "20dd682b-ce40-4fa4-a2e6-601a7820d724",
+      "pos": 50,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-31T20:07:48.635Z",
+      "final": true,
+      "fallback": "OK",
+      "body": {
+        "type": "agent_message",
+        "text": "OK",
+        "phase": "final"
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.17",
+        "channel": "transcript",
+        "records": [
+          87
+        ]
+      }
+    }
+  ],
+  "interactions": [],
+  "inputs": [],
+  "has_more_before": false
+}

@@ -1,12 +1,38 @@
 import { expect, test } from "bun:test";
 import { agentLab, scrubRules } from "../../../tools/dev/src/record/lab.js";
 import type { Run } from "../../../tools/dev/src/record/profile.js";
-import { recordProfiles } from "../../../tools/dev/src/record/profiles.js";
+import { KIT, recordProfiles } from "../../../tools/dev/src/record/profiles.js";
 import { Scrubber } from "../../../tools/dev/src/record/scrub.js";
+
+import record from "./record.js";
 
 async function profile() {
   return (await recordProfiles()).find((p) => p.adapter.id === "claude-code")!;
 }
+
+test.each(["queue", "steer-while-working", "steer-long-tool", "steer-with-image"])("%s starts the first prompt without taking local control", async (name) => {
+  const agent = record({ ...KIT, background: { ...KIT.background, pipe: () => async () => {} } });
+  const calls: string[] = [];
+  const started = () => {
+    throw new Error("waiting for work");
+  };
+  const run = {
+    agent,
+    main: "session",
+    launch() {},
+    ready() {},
+    snap() {},
+    oscMark: () => 0,
+    hookMark: () => 0,
+    client(method: string, params: { input_id: string }) {
+      calls.push(method, params.input_id);
+    },
+    waitOsc: started,
+    toolRunning: started,
+  } as unknown as Run;
+  await expect(agent.scenarios!.find((s) => s.name === name)!.run(run)).rejects.toThrow("waiting for work");
+  expect(calls).toEqual(["session/prompt", "foreground"]);
+});
 
 test("a child's creation prompt settles before the recorder declines by label", async () => {
   const agent = await profile();
@@ -53,10 +79,10 @@ test.each([
   expect(new Scrubber(rules, patterns).text(original)).toBe(scrubbed);
 });
 
-test("a Stop hook can arrive while the terminal still interprets Ctrl-C as interrupt", async () => {
+test.each(["working", "clear"])("after Stop, wait for idle while the last OSC state is %s", async (state) => {
   const agent = await profile();
   const calls: string[] = [];
-  const process = { state: "working", alive: true };
+  const process: { state: string; alive: boolean } = { state, alive: true };
   const run = {
     p: () => process,
     async ready(_timeout: number, session: string) {

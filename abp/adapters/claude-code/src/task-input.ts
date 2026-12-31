@@ -41,7 +41,7 @@ function blocked(lines: string[]): boolean {
 
 function taskRows(lines: string[]) {
   return lines.slice(lines.lastIndexOf("Background") + 1).flatMap((line) => {
-    const match = /^(❯ )?[⏺✔✖◯] (.+?) (running|done|stopped|failed)(?: · .*)?$/.exec(line);
+    const match = /^(❯ )?[⏺●✔✖◯] (.+?) (running|done|stopped|failed)(?: · .*)?$/.exec(line);
     return match ? [{ selected: !!match[1], text: match[2]!, running: match[3] === "running" }] : [];
   });
 }
@@ -96,7 +96,7 @@ export function messageChild(ctx: InputContext, { agent, text }: { agent: string
   return screenSteps((lines, obs) => {
     // Use the two footer columns as drawn. A prefix of a longer name is not a match.
     const footer = obs.screen?.lines.find((l) => {
-      const row = /^\s*⏺ (\S+)\s{2,}(.+?)\s{2,}\S/.exec(l);
+      const row = /^\s*[⏺●] (\S+)\s{2,}(.+?)\s{2,}\S/.exec(l);
       return row && row[1] === child.type && flat(row[2]!) === name;
     });
     const input = lines[lastIndex(lines, (l) => l.startsWith("❯"))];

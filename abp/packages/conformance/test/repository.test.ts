@@ -101,17 +101,25 @@ test.each(["before", "after"])("a child's question opened %s parent completion s
 
 test("a late update to a completed turn preserves the child's permission until session close", () => {
   const { agent, inputs, settings } = recorded("claude-code", "permission-subagent");
-  // The Stop hook ended the turn. Deliver its recorded duration after the child's permission hook.
+  // The child's permission hook can arrive before or after parent Stop and its transcript read.
+  // Replay Stop, then the permission, then the late duration in either recording order.
   const duration = inputs.findIndex((i) => i.type === "file_read" && utf8Decode(i.bytes).includes("turn_duration"));
   const permission = inputs.findIndex((i) => i.type === "hook_http" && utf8Decode(i.request.body).includes("PermissionRequest"));
   const hook = inputs[permission];
-  const [read] = inputs.splice(duration, 1);
-  if (read?.type !== "file_read" || hook?.type !== "hook_http" || permission <= duration) throw new Error("missing duration before permission hook");
-  inputs.splice(permission, 0, { ...read, now_ms: hook.now_ms });
+  const read = inputs[duration];
+  if (read?.type !== "file_read" || hook?.type !== "hook_http") throw new Error("missing duration or permission hook");
+  const now_ms = Math.max(read.now_ms, hook.now_ms);
+  const before = inputs.slice(0, Math.max(duration, permission)).filter((i) => i !== read && i !== hook);
   // Close before the recorded refusal so the child still needs an answer when the session ends.
   const close = inputs.find((i) => i.type === "close_session");
   if (!close) throw new Error("missing session close");
-  const { events } = replayBridge(agent, [...inputs.slice(0, permission + 1), close], settings);
+  const { events } = replayBridge(agent, [...before, { ...hook, now_ms }, { ...read, now_ms }, close], settings);
+  const order = events.flatMap(({ event }) => {
+    const e = knownEvent(event);
+    if (e?.type === "turn_updated" && e.turn.status === "completed") return ["completed"];
+    return e?.type === "interaction_opened" ? ["opened"] : [];
+  });
+  expect(order).toEqual(["completed", "opened", "completed"]);
   const atUpdate = stateFromEvents(events.slice(0, lastIndex(events, ({ event }) => event.type === "turn_updated") + 1))!;
   const card = atUpdate.interactions[0]!;
   expect(atUpdate.turns).toMatchObject([{ id: card.turn, status: "completed" }]);

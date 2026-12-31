@@ -1,0 +1,38 @@
+{
+  "actions": [
+    {
+      "at_ms": 360,
+      "session": "01a2cdae-e052-7524-9000-8fbeda9267f4",
+      "action": "paste",
+      "text": "Use your task tools (TaskCreate, TaskUpdate) to track two steps: \"say one\" and \"say two\". Do both steps (just say the words), marking each one completed as you go.",
+      "bytes": "G1syMDB+VXNlIHlvdXIgdGFzayB0b29scyAoVGFza0NyZWF0ZSwgVGFza1VwZGF0ZSkgdG8gdHJhY2sgdHdvIHN0ZXBzOiAic2F5IG9uZSIgYW5kICJzYXkgdHdvIi4gRG8gYm90aCBzdGVwcyAoanVzdCBzYXkgdGhlIHdvcmRzKSwgbWFya2luZyBlYWNoIG9uZSBjb21wbGV0ZWQgYXMgeW91IGdvLhtbMjAxfg=="
+    },
+    {
+      "at_ms": 398,
+      "session": "01a2cdae-e052-7524-9000-8fbeda9267f4",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 6261,
+      "session": "01a2cdae-e052-7524-9000-8fbeda9267f4",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 6269,
+      "session": "01a2cdae-e052-7524-9000-8fbeda9267f4",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}

@@ -1,0 +1,1204 @@
+{
+  "session": {
+    "id": "01a2cdae-e052-7524-9000-8fbeda9267f4",
+    "agent": {
+      "id": "claude-code",
+      "name": "Claude Code",
+      "version": "2.1.358",
+      "support": "supported"
+    },
+    "source": "terminal",
+    "state": {
+      "presence": "exited",
+      "activity": "idle",
+      "since": "2026-12-31T19:58:44.265Z",
+      "fresh": true,
+      "evidence": "hook"
+    },
+    "capabilities": {
+      "history.fold@1": {},
+      "interaction.release@1": {},
+      "item.full_content@1": {},
+      "item.monitor@1": {},
+      "item.subagent@1": {},
+      "session.adopt@1": {},
+      "session.background_wake@1": {},
+      "session.fork@1": {
+        "at_turn": true
+      },
+      "session.meta@1": {},
+      "session.status@1": {},
+      "session.todos@1": {},
+      "status.background@1": {},
+      "sync.filter@1": {},
+      "terminal.view@1": {}
+    },
+    "created_at": "1970-01-01T00:00:00.000Z",
+    "updated_at": "2026-12-31T19:58:46.518Z",
+    "last_activity_at": "2026-12-31T19:58:44.265Z",
+    "title": "Two-step task tracking with TaskCreate",
+    "title_source": "agent",
+    "withheld": [
+      {
+        "capability": "input.attachments@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "input.mentions@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.dialog@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.edit_input@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.form@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.permission@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.plan_approval@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.question@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "item.schedule@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "session.actions@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.agent_message@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.background_stop@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.commands@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.config@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.interrupt@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.prompt@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.queue@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.queue_edit@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.rewind@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.steering@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "stream.delta@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "terminal.input@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      }
+    ],
+    "commands": [
+      {
+        "name": "add-dir",
+        "description": "Add a working directory",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "agents",
+        "description": "Manage sub-agents",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "clear",
+        "description": "Start over with an empty context",
+        "source": "builtin"
+      },
+      {
+        "name": "compact",
+        "description": "Summarize the conversation to free context",
+        "source": "builtin"
+      },
+      {
+        "name": "config",
+        "description": "Open the settings",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "context",
+        "description": "Show the context usage",
+        "source": "builtin"
+      },
+      {
+        "name": "cost",
+        "description": "Show the cost and usage of the session",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "effort",
+        "description": "Set the reasoning effort",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "exit",
+        "description": "Leave Claude Code",
+        "source": "builtin"
+      },
+      {
+        "name": "export",
+        "description": "Export the conversation",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "goal",
+        "description": "Set a goal to work towards until it is met",
+        "source": "builtin"
+      },
+      {
+        "name": "help",
+        "description": "Show help and the commands",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "hooks",
+        "description": "Manage hooks",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "mcp",
+        "description": "Manage MCP servers",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "memory",
+        "description": "Edit memory files",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "model",
+        "description": "Choose the model",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "permissions",
+        "description": "Manage permission rules",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "plan",
+        "description": "Enter plan mode",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "rename",
+        "description": "Rename the session",
+        "source": "builtin"
+      },
+      {
+        "name": "resume",
+        "description": "Resume another session",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "review",
+        "description": "Review the changes",
+        "source": "builtin"
+      },
+      {
+        "name": "rewind",
+        "description": "Rewind the conversation or the code",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "status",
+        "description": "Show the status: version, model, account",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "tasks",
+        "description": "List the background tasks",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "usage",
+        "description": "Show the plan usage and limits",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "dataviz",
+        "source": "skill"
+      },
+      {
+        "name": "update-config",
+        "source": "skill"
+      },
+      {
+        "name": "keybindings-help",
+        "source": "skill"
+      },
+      {
+        "name": "code-review",
+        "source": "skill"
+      },
+      {
+        "name": "simplify",
+        "source": "skill"
+      },
+      {
+        "name": "fewer-permission-prompts",
+        "source": "skill"
+      },
+      {
+        "name": "loop",
+        "source": "skill"
+      },
+      {
+        "name": "claude-api",
+        "source": "skill"
+      },
+      {
+        "name": "workflow-authoring",
+        "source": "skill"
+      },
+      {
+        "name": "run",
+        "source": "skill"
+      },
+      {
+        "name": "plugin-authoring",
+        "source": "skill"
+      },
+      {
+        "name": "init",
+        "source": "skill"
+      },
+      {
+        "name": "security-review",
+        "source": "skill"
+      }
+    ],
+    "native": {
+      "id": "01a2cdae-e052-7524-9000-8fbeda9267f4",
+      "confidence": "confirmed"
+    },
+    "actions": [
+      {
+        "id": "set_goal",
+        "kind": "set_goal",
+        "label": "Set a goal",
+        "description": "Work towards a condition until it is met (/goal)",
+        "params": [
+          {
+            "id": "text",
+            "label": "Condition",
+            "type": "text",
+            "required": true
+          }
+        ],
+        "available": true
+      },
+      {
+        "id": "clear_goal",
+        "kind": "clear_goal",
+        "label": "Clear the goal",
+        "available": false,
+        "unavailable_reason": "no goal is set"
+      },
+      {
+        "id": "compact",
+        "kind": "compact",
+        "label": "Compact the conversation",
+        "available": true
+      },
+      {
+        "id": "clear",
+        "kind": "clear",
+        "label": "Clear the conversation",
+        "description": "Start over with an empty context; the agent's own session id changes",
+        "available": true
+      },
+      {
+        "id": "review",
+        "kind": "review",
+        "label": "Review the changes",
+        "available": true
+      }
+    ],
+    "config": [
+      {
+        "id": "model",
+        "category": "model",
+        "label": "Model",
+        "value": "deepseek-flash",
+        "value_source": "reported",
+        "settable": true,
+        "applies": "restart"
+      },
+      {
+        "id": "mode",
+        "category": "mode",
+        "label": "Permission mode",
+        "value": "default",
+        "value_source": "screen",
+        "choices": [
+          {
+            "value": "default",
+            "label": "Manual"
+          },
+          {
+            "value": "acceptEdits",
+            "label": "Accept edits"
+          },
+          {
+            "value": "plan",
+            "label": "Plan"
+          },
+          {
+            "value": "auto",
+            "label": "Auto"
+          }
+        ],
+        "settable": true,
+        "applies": "now"
+      },
+      {
+        "id": "effort",
+        "category": "effort",
+        "label": "Effort",
+        "value": "low",
+        "value_source": "reported",
+        "choices": [
+          {
+            "value": "low"
+          },
+          {
+            "value": "medium"
+          },
+          {
+            "value": "high"
+          },
+          {
+            "value": "xhigh"
+          },
+          {
+            "value": "max"
+          }
+        ],
+        "settable": true,
+        "applies": "now"
+      }
+    ],
+    "context": {
+      "used_tokens": 15781,
+      "window_tokens": 1000000,
+      "source": "agent",
+      "updated_at": "2026-12-31T19:58:44.238Z"
+    },
+    "todos": {
+      "entries": [
+        {
+          "id": "1",
+          "text": "say one",
+          "status": "completed",
+          "active_text": "Saying one"
+        },
+        {
+          "id": "2",
+          "text": "say two",
+          "status": "completed",
+          "active_text": "Saying two"
+        }
+      ],
+      "item": "call_00_ET_FbopvVzRYunTOqJQRxxl9825",
+      "turn": "9d770222-dbed-4436-a0a6-16fedd405c38",
+      "updated_at": "2026-12-31T19:58:43.771Z"
+    },
+    "resumable": true
+  },
+  "cursor": {
+    "epoch": 1,
+    "seq": 70
+  },
+  "turns": [
+    {
+      "id": "9d770222-dbed-4436-a0a6-16fedd405c38",
+      "pos": 11,
+      "initiator": {
+        "kind": "user"
+      },
+      "status": "completed",
+      "started_at": "2026-12-31T19:58:40.105Z",
+      "ended_at": "2026-12-31T19:58:44.265Z",
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 16121,
+        "output_tokens": 472,
+        "cache_read_tokens": 75264,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 28,
+        "completeness": "complete"
+      },
+      "duration_ms": 4178
+    }
+  ],
+  "items": [
+    {
+      "id": "7de07c78-566f-484d-ae3d-9bc515cee4d6",
+      "turn": "9d770222-dbed-4436-a0a6-16fedd405c38",
+      "pos": 14,
+      "rev": 1,
+      "actor": {
+        "kind": "user"
+      },
+      "created_at": "2026-12-31T19:58:40.105Z",
+      "final": true,
+      "fallback": "Use your task tools (TaskCreate, TaskUpdate) to track two steps: \"say one\" and \"say two\". Do both steps (just say the words), marking each one completed as you go.",
+      "body": {
+        "type": "user_message",
+        "text": "Use your task tools (TaskCreate, TaskUpdate) to track two steps: \"say one\" and \"say two\". Do both steps (just say the words), marking each one completed as you go.",
+        "delivery": "prompt",
+        "origin": "terminal"
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.17",
+        "channel": "transcript",
+        "records": [
+          12
+        ]
+      }
+    },
+    {
+      "id": "37d9b1c8-edc1-45dd-8b1e-92973f7d622d",
+      "turn": "9d770222-dbed-4436-a0a6-16fedd405c38",
+      "pos": 20,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-31T19:58:40.817Z",
+      "final": true,
+      "fallback": "We need to use task tools. They're deferred; load via ToolSearch. TaskCreate/TaskUpdate. Let's fetch schemas.",
+      "body": {
+        "type": "reasoning",
+        "text": "We need to use task tools. They're deferred; load via ToolSearch. TaskCreate/TaskUpdate. Let's fetch schemas.",
+        "summary": false,
+        "tokens": 28
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.17",
+        "channel": "transcript",
+        "records": [
+          37
+        ]
+      }
+    },
+    {
+      "id": "call_00_8Gyy8xeCRhdny9Fdv7De5450",
+      "turn": "9d770222-dbed-4436-a0a6-16fedd405c38",
+      "pos": 22,
+      "rev": 2,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-31T19:58:40.885Z",
+      "updated_at": "2026-12-31T19:58:40.945Z",
+      "final": true,
+      "fallback": "Load tools",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_00_8Gyy8xeCRhdny9Fdv7De5450",
+        "name": "ToolSearch",
+        "kind": "other",
+        "title": "Load tools",
+        "status": "completed",
+        "input": {
+          "query": "select:TaskCreate,TaskUpdate",
+          "max_results": 2
+        },
+        "output": {
+          "text": "TaskCreate\nTaskUpdate",
+          "bytes": 21
+        },
+        "started_at": "2026-12-31T19:58:40.914Z",
+        "ended_at": "2026-12-31T19:58:40.945Z",
+        "duration_ms": 1
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.17",
+        "channel": "transcript",
+        "records": [
+          33,
+          35,
+          38,
+          39
+        ]
+      }
+    },
+    {
+      "id": "c664ab9e-817d-49b6-bba1-3c557a6e420c",
+      "turn": "9d770222-dbed-4436-a0a6-16fedd405c38",
+      "pos": 26,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-31T19:58:41.501Z",
+      "final": true,
+      "fallback": "Thinking",
+      "body": {
+        "type": "reasoning",
+        "summary": false,
+        "redacted": true
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.17",
+        "channel": "transcript",
+        "records": [
+          56
+        ]
+      }
+    },
+    {
+      "id": "call_00_ET_AWzrOZoApi3yeXt4aeud2983",
+      "turn": "9d770222-dbed-4436-a0a6-16fedd405c38",
+      "pos": 28,
+      "rev": 2,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-31T19:58:41.596Z",
+      "updated_at": "2026-12-31T19:58:41.850Z",
+      "final": true,
+      "fallback": "Update to-dos",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_00_ET_AWzrOZoApi3yeXt4aeud2983",
+        "name": "TaskCreate",
+        "kind": "todo",
+        "title": "Update to-dos",
+        "status": "completed",
+        "input": {
+          "subject": "say one",
+          "description": "Say the word \"one\".",
+          "activeForm": "Saying one"
+        },
+        "content": [
+          {
+            "type": "todo",
+            "entries": [
+              {
+                "id": "1",
+                "text": "say one",
+                "status": "pending",
+                "active_text": "Saying one"
+              }
+            ]
+          }
+        ],
+        "output": {
+          "text": "Task #1 created successfully: say one",
+          "bytes": 37
+        },
+        "started_at": "2026-12-31T19:58:41.661Z",
+        "ended_at": "2026-12-31T19:58:41.850Z",
+        "duration_ms": 72
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.17",
+        "channel": "transcript",
+        "records": [
+          49,
+          52,
+          57,
+          61
+        ]
+      }
+    },
+    {
+      "id": "call_01_ET_GJENM8Eu5TKpFDbCF11h1695",
+      "turn": "9d770222-dbed-4436-a0a6-16fedd405c38",
+      "pos": 31,
+      "rev": 3,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-31T19:58:41.694Z",
+      "updated_at": "2026-12-31T19:58:42.019Z",
+      "final": true,
+      "fallback": "Update to-dos",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_01_ET_GJENM8Eu5TKpFDbCF11h1695",
+        "name": "TaskCreate",
+        "kind": "todo",
+        "title": "Update to-dos",
+        "status": "completed",
+        "input": {
+          "subject": "say two",
+          "description": "Say the word \"two\".",
+          "activeForm": "Saying two"
+        },
+        "content": [
+          {
+            "type": "todo",
+            "entries": [
+              {
+                "id": "1",
+                "text": "say one",
+                "status": "pending",
+                "active_text": "Saying one"
+              },
+              {
+                "id": "2",
+                "text": "say two",
+                "status": "pending",
+                "active_text": "Saying two"
+              }
+            ]
+          }
+        ],
+        "output": {
+          "text": "Task #2 created successfully: say two",
+          "bytes": 37
+        },
+        "started_at": "2026-12-31T19:58:41.902Z",
+        "ended_at": "2026-12-31T19:58:42.019Z",
+        "duration_ms": 41
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.17",
+        "channel": "transcript",
+        "records": [
+          54,
+          58,
+          60,
+          62
+        ]
+      }
+    },
+    {
+      "id": "86f8ac13-5df4-4b66-8133-aeea2f70dfd9",
+      "turn": "9d770222-dbed-4436-a0a6-16fedd405c38",
+      "pos": 37,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-31T19:58:42.441Z",
+      "final": true,
+      "fallback": "Thinking",
+      "body": {
+        "type": "reasoning",
+        "summary": false,
+        "redacted": true
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.17",
+        "channel": "transcript",
+        "records": [
+          68
+        ]
+      }
+    },
+    {
+      "id": "call_00_ET_pR1bP1k2CBAjyat0j9WL5891",
+      "turn": "9d770222-dbed-4436-a0a6-16fedd405c38",
+      "pos": 39,
+      "rev": 2,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-31T19:58:42.497Z",
+      "updated_at": "2026-12-31T19:58:42.562Z",
+      "final": true,
+      "fallback": "Update to-dos",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_00_ET_pR1bP1k2CBAjyat0j9WL5891",
+        "name": "TaskUpdate",
+        "kind": "todo",
+        "title": "Update to-dos",
+        "status": "completed",
+        "input": {
+          "taskId": "1",
+          "status": "in_progress"
+        },
+        "content": [
+          {
+            "type": "todo",
+            "entries": [
+              {
+                "id": "1",
+                "text": "say one",
+                "status": "in_progress",
+                "active_text": "Saying one"
+              },
+              {
+                "id": "2",
+                "text": "say two",
+                "status": "pending",
+                "active_text": "Saying two"
+              }
+            ]
+          }
+        ],
+        "output": {
+          "text": "Updated task #1 status",
+          "bytes": 22
+        },
+        "started_at": "2026-12-31T19:58:42.526Z",
+        "ended_at": "2026-12-31T19:58:42.562Z",
+        "duration_ms": 12
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.17",
+        "channel": "transcript",
+        "records": [
+          64,
+          66,
+          69,
+          70
+        ]
+      }
+    },
+    {
+      "id": "4fe20f77-a0ab-48aa-b2ba-854292991c66",
+      "turn": "9d770222-dbed-4436-a0a6-16fedd405c38",
+      "pos": 43,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-31T19:58:43.025Z",
+      "final": true,
+      "fallback": "Thinking",
+      "body": {
+        "type": "reasoning",
+        "summary": false,
+        "redacted": true
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.17",
+        "channel": "transcript",
+        "records": [
+          79
+        ]
+      }
+    },
+    {
+      "id": "afb8ff68-b9df-42de-ab9b-162e8809716f",
+      "turn": "9d770222-dbed-4436-a0a6-16fedd405c38",
+      "pos": 45,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-31T19:58:43.047Z",
+      "final": true,
+      "fallback": "one",
+      "body": {
+        "type": "agent_message",
+        "text": "one",
+        "phase": "commentary"
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.17",
+        "channel": "transcript",
+        "records": [
+          80
+        ]
+      }
+    },
+    {
+      "id": "call_00_ET_7glLQg20BLywqijjXyI76889",
+      "turn": "9d770222-dbed-4436-a0a6-16fedd405c38",
+      "pos": 47,
+      "rev": 2,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-31T19:58:43.112Z",
+      "updated_at": "2026-12-31T19:58:43.166Z",
+      "final": true,
+      "fallback": "Update to-dos",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_00_ET_7glLQg20BLywqijjXyI76889",
+        "name": "TaskUpdate",
+        "kind": "todo",
+        "title": "Update to-dos",
+        "status": "completed",
+        "input": {
+          "taskId": "1",
+          "status": "completed"
+        },
+        "content": [
+          {
+            "type": "todo",
+            "entries": [
+              {
+                "id": "1",
+                "text": "say one",
+                "status": "completed",
+                "active_text": "Saying one"
+              },
+              {
+                "id": "2",
+                "text": "say two",
+                "status": "pending",
+                "active_text": "Saying two"
+              }
+            ]
+          }
+        ],
+        "output": {
+          "text": "Updated task #1 status",
+          "bytes": 22
+        },
+        "started_at": "2026-12-31T19:58:43.133Z",
+        "ended_at": "2026-12-31T19:58:43.166Z",
+        "duration_ms": 10
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.17",
+        "channel": "transcript",
+        "records": [
+          72,
+          73,
+          81,
+          82
+        ]
+      }
+    },
+    {
+      "id": "call_01_ET_gNeD2mnYn8fKluvXn59K1765",
+      "turn": "9d770222-dbed-4436-a0a6-16fedd405c38",
+      "pos": 51,
+      "rev": 2,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-31T19:58:43.180Z",
+      "updated_at": "2026-12-31T19:58:43.234Z",
+      "final": true,
+      "fallback": "Update to-dos",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_01_ET_gNeD2mnYn8fKluvXn59K1765",
+        "name": "TaskUpdate",
+        "kind": "todo",
+        "title": "Update to-dos",
+        "status": "completed",
+        "input": {
+          "taskId": "2",
+          "status": "in_progress"
+        },
+        "content": [
+          {
+            "type": "todo",
+            "entries": [
+              {
+                "id": "1",
+                "text": "say one",
+                "status": "completed",
+                "active_text": "Saying one"
+              },
+              {
+                "id": "2",
+                "text": "say two",
+                "status": "in_progress",
+                "active_text": "Saying two"
+              }
+            ]
+          }
+        ],
+        "output": {
+          "text": "Updated task #2 status",
+          "bytes": 22
+        },
+        "started_at": "2026-12-31T19:58:43.202Z",
+        "ended_at": "2026-12-31T19:58:43.234Z",
+        "duration_ms": 11
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.17",
+        "channel": "transcript",
+        "records": [
+          76,
+          77,
+          83,
+          84
+        ]
+      }
+    },
+    {
+      "id": "562bf249-7681-4e82-8973-3c0bb21f725c",
+      "turn": "9d770222-dbed-4436-a0a6-16fedd405c38",
+      "pos": 55,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-31T19:58:43.640Z",
+      "final": true,
+      "fallback": "Thinking",
+      "body": {
+        "type": "reasoning",
+        "summary": false,
+        "redacted": true
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.17",
+        "channel": "transcript",
+        "records": [
+          92
+        ]
+      }
+    },
+    {
+      "id": "efbe11b2-298f-4665-9112-f71c57be1e17",
+      "turn": "9d770222-dbed-4436-a0a6-16fedd405c38",
+      "pos": 57,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-31T19:58:43.662Z",
+      "final": true,
+      "fallback": "two",
+      "body": {
+        "type": "agent_message",
+        "text": "two",
+        "phase": "commentary"
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.17",
+        "channel": "transcript",
+        "records": [
+          93
+        ]
+      }
+    },
+    {
+      "id": "call_00_ET_FbopvVzRYunTOqJQRxxl9825",
+      "turn": "9d770222-dbed-4436-a0a6-16fedd405c38",
+      "pos": 59,
+      "rev": 2,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-31T19:58:43.715Z",
+      "updated_at": "2026-12-31T19:58:43.774Z",
+      "final": true,
+      "fallback": "Update to-dos",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_00_ET_FbopvVzRYunTOqJQRxxl9825",
+        "name": "TaskUpdate",
+        "kind": "todo",
+        "title": "Update to-dos",
+        "status": "completed",
+        "input": {
+          "taskId": "2",
+          "status": "completed"
+        },
+        "content": [
+          {
+            "type": "todo",
+            "entries": [
+              {
+                "id": "1",
+                "text": "say one",
+                "status": "completed",
+                "active_text": "Saying one"
+              },
+              {
+                "id": "2",
+                "text": "say two",
+                "status": "completed",
+                "active_text": "Saying two"
+              }
+            ]
+          }
+        ],
+        "output": {
+          "text": "Updated task #2 status",
+          "bytes": 22
+        },
+        "started_at": "2026-12-31T19:58:43.738Z",
+        "ended_at": "2026-12-31T19:58:43.774Z",
+        "duration_ms": 11
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.17",
+        "channel": "transcript",
+        "records": [
+          88,
+          89,
+          94,
+          95
+        ]
+      }
+    },
+    {
+      "id": "66264945-e895-4901-a6ca-04941768c9ff",
+      "turn": "9d770222-dbed-4436-a0a6-16fedd405c38",
+      "pos": 65,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-31T19:58:44.163Z",
+      "final": true,
+      "fallback": "Thinking",
+      "body": {
+        "type": "reasoning",
+        "summary": false,
+        "redacted": true
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.17",
+        "channel": "transcript",
+        "records": [
+          105
+        ]
+      }
+    },
+    {
+      "id": "cdb35c52-cd3c-4691-8a0b-ad291022e1d6",
+      "turn": "9d770222-dbed-4436-a0a6-16fedd405c38",
+      "pos": 67,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-31T19:58:44.238Z",
+      "final": true,
+      "fallback": "Both steps done: \"one\" and \"two\" said, each task marked completed.",
+      "body": {
+        "type": "agent_message",
+        "text": "Both steps done: \"one\" and \"two\" said, each task marked completed.",
+        "phase": "final"
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.17",
+        "channel": "transcript",
+        "records": [
+          106
+        ]
+      }
+    }
+  ],
+  "interactions": [],
+  "inputs": [],
+  "has_more_before": false
+}

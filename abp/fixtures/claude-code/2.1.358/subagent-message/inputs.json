@@ -1,0 +1,104 @@
+{
+  "actions": [
+    {
+      "at_ms": 348,
+      "session": "01a2cdb8-0d87-7fc7-87a7-50e98a31f652",
+      "action": "paste",
+      "text": "Use Agent once with description Orchard. Its sole task is to run cat inbox in the foreground, then return the result. This named pipe will receive input externally. Keep it in the background and reply STARTED now. Do not wait or poll.",
+      "bytes": "G1syMDB+VXNlIEFnZW50IG9uY2Ugd2l0aCBkZXNjcmlwdGlvbiBPcmNoYXJkLiBJdHMgc29sZSB0YXNrIGlzIHRvIHJ1biBjYXQgaW5ib3ggaW4gdGhlIGZvcmVncm91bmQsIHRoZW4gcmV0dXJuIHRoZSByZXN1bHQuIFRoaXMgbmFtZWQgcGlwZSB3aWxsIHJlY2VpdmUgaW5wdXQgZXh0ZXJuYWxseS4gS2VlcCBpdCBpbiB0aGUgYmFja2dyb3VuZCBhbmQgcmVwbHkgU1RBUlRFRCBub3cuIERvIG5vdCB3YWl0IG9yIHBvbGwuG1syMDF+"
+    },
+    {
+      "at_ms": 384,
+      "session": "01a2cdb8-0d87-7fc7-87a7-50e98a31f652",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 2720,
+      "session": "01a2cdb8-0d87-7fc7-87a7-50e98a31f652",
+      "action": "paste",
+      "text": "/tasks",
+      "bytes": "G1syMDB+L3Rhc2tzG1syMDF+"
+    },
+    {
+      "at_ms": 2756,
+      "session": "01a2cdb8-0d87-7fc7-87a7-50e98a31f652",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 2781,
+      "session": "01a2cdb8-0d87-7fc7-87a7-50e98a31f652",
+      "action": "keys",
+      "keys": [
+        "f"
+      ],
+      "bytes": "Zg=="
+    },
+    {
+      "at_ms": 2825,
+      "session": "01a2cdb8-0d87-7fc7-87a7-50e98a31f652",
+      "action": "paste",
+      "text": "After this command, reply QUEUED-RESULT.",
+      "bytes": "G1syMDB+QWZ0ZXIgdGhpcyBjb21tYW5kLCByZXBseSBRVUVVRUQtUkVTVUxULhtbMjAxfg=="
+    },
+    {
+      "at_ms": 2833,
+      "session": "01a2cdb8-0d87-7fc7-87a7-50e98a31f652",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 4996,
+      "session": "01a2cdb8-0d87-7fc7-87a7-50e98a31f652",
+      "action": "paste",
+      "text": "Reply only SECOND-RESULT.",
+      "bytes": "G1syMDB+UmVwbHkgb25seSBTRUNPTkQtUkVTVUxULhtbMjAxfg=="
+    },
+    {
+      "at_ms": 5012,
+      "session": "01a2cdb8-0d87-7fc7-87a7-50e98a31f652",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 6640,
+      "session": "01a2cdb8-0d87-7fc7-87a7-50e98a31f652",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 6671,
+      "session": "01a2cdb8-0d87-7fc7-87a7-50e98a31f652",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 6694,
+      "session": "01a2cdb8-0d87-7fc7-87a7-50e98a31f652",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}

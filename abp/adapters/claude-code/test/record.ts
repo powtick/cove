@@ -11,7 +11,7 @@ import { join } from "node:path";
 
 import { HOOK_AGENT_HEADER, HOOK_TOKEN_HEADER, type HookEndpoint } from "@agent-bridge/adapter";
 import { base64Decode, knownItemBody } from "@agent-bridge/protocol";
-import type { RecordKit, RecordProfile } from "../../../tools/dev/src/record/profile.js";
+import type { RecordKit, RecordProfile, Run } from "../../../tools/dev/src/record/profile.js";
 import claudeCode, { hooks } from "../src/index.js";
 import { backgroundScenarios } from "./background-record.js";
 
@@ -31,15 +31,65 @@ function extraHooks(endpoint: HookEndpoint): Record<string, unknown[]> {
   return Object.fromEntries(EXTRA_HOOKS.map((event) => [event, [{ hooks: [{ type: "http", url: endpoint.url, headers, timeout: 5 }] }]]));
 }
 
+/** A fast reply or PreToolUse can arrive during the local typing hold. Send both inputs from the client. */
+async function clientPrompt(r: Run, text: string) {
+  const mark = r.oscMark();
+  const hooks = r.hookMark();
+  await r.client("session/prompt", { session: r.main, input_id: "foreground", parts: [{ type: "text", text }] });
+  return { mark, hooks };
+}
+
+function queueDuringReply({ capture, observed }: RecordKit["background"]) {
+  return capture("queue", "A client queues a second prompt while Claude Code writes a reply without tools.", async (r) => {
+    const { mark, hooks } = await clientPrompt(r, "Write the numbers from 1 to 400, separated by spaces, and nothing else.");
+    await r.waitOsc("working", mark, 60_000);
+    await r.rec.until("the bridge to see the agent work", () => r.rec.engine.session(r.main)?.state.activity === "working", 30_000);
+    const parts = [{ type: "text", text: "Reply with the word SECOND." }];
+    const result = (await r.client("session/prompt", { session: r.main, input_id: "queued-1", parts, when_busy: "queue" })) as { state: string };
+    if (result.state !== "queued") throw new Error(`expected a queued prompt, got ${result.state}`);
+    await observed(r, /"operation":"enqueue".*SECOND/);
+    await r.snap("queued");
+    await r.rec.until("the second turn", () => r.rec.hooks.slice(hooks).filter((h) => h.event === "Stop").length >= 2, 240_000);
+    await r.quiet();
+    await r.snap("answered");
+  });
+}
+
+async function foreground(r: Run, text: string) {
+  const { mark, hooks } = await clientPrompt(r, text);
+  await r.toolRunning(mark, hooks);
+  await r.snap("working");
+  r.proc.flushScreen();
+  await r.rec.settle();
+  return { mark, hooks };
+}
+
+const GATED_COMMAND = "Run 'cat gate' once in the foreground with Bash. This named pipe is controlled by the test. Reply only with its output.";
+
+function steerDuringTool({ capture, pipe, observed }: RecordKit["background"], long: boolean) {
+  const name = long ? "steer-long-tool" : "steer-while-working";
+  const word = long ? "KIWI" : "BANANA";
+  const command = long ? "Run the shell command `python3 -c 'import time; time.sleep(20)' && echo slept-20`, then reply with the word DONE." : GATED_COMMAND;
+  return capture(name, long ? "A client steers early in a 20-second command." : "A client steers just before the foreground tool returns.", async (r) => {
+    const release = long ? undefined : pipe(r, "gate");
+    const { mark, hooks } = await foreground(r, command);
+    const parts = [{ type: "text", text: `Also add the word ${word} after DONE.` }];
+    await r.client("session/steer", { session: r.main, input_id: `steer-${word.toLowerCase()}`, parts, turn: r.rec.engine.session(r.main)?.state.turn });
+    await observed(r, new RegExp(`"operation":"enqueue".*${word}`));
+    if (long) await r.quiet(500);
+    await r.snap("steered");
+    await release?.("DONE");
+    await r.turnDone(mark, hooks, ["done", "idle"], long ? 300_000 : 240_000);
+    await r.quiet();
+    await r.snap("answered");
+  });
+}
+
 /** Hold the foreground command until Claude Code has queued the uploaded image. */
 function steerWithImage({ capture, pipe, observed }: RecordKit["background"]) {
   return capture("steer-with-image", "A client sends a queued text and image immediately during a foreground tool call.", async (r) => {
     const release = pipe(r, "gate");
-    const mark = r.oscMark();
-    const hooks = r.hookMark();
-    await r.submit("Run 'cat gate' once in the foreground with Bash. This named pipe is controlled by the test. Reply only with its output.");
-    await r.toolRunning(mark, hooks);
-    await r.snap("working");
+    const { mark, hooks } = await foreground(r, GATED_COMMAND);
 
     const upload = join(r.ws.parent, "pixel.png");
     writeFileSync(upload, base64Decode("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEklEQVR4nGP4z8DAAMIM/4EAAB/uBfsL2WiLAAAAAElFTkSuQmCC")!);
@@ -53,12 +103,17 @@ function steerWithImage({ capture, pipe, observed }: RecordKit["background"]) {
     ];
     const queued = (await r.client("session/prompt", { ...input, parts, when_busy: "queue" })) as { state: string };
     if (queued.state !== "queued") throw new Error(`expected a queued image, got ${queued.state}`);
-    await r.client("input/send_now", input);
     await observed(r, /"operation":"enqueue".*PIXEL/);
+    const phone = await r.phone();
+    await r.rec.until("the image in the native queue", () => phone.engine.session(r.main)?.inputs.some((i) => i.id === input.input_id && i.native && i.state === "queued") ?? false);
+    await r.waitScreen(/Queued .*to send now/i, 10_000);
+    r.proc.flushScreen();
+    await r.rec.settle();
+    await r.snap("queued");
+    await r.client("input/send_now", input);
     await r.snap("steered");
     await release("DONE");
     await r.turnDone(mark, hooks);
-    const phone = await r.phone();
     await r.rec.until("the image delivered as a steer", () => {
       const snapshot = phone.engine.session(r.main);
       if (!snapshot || snapshot.inputs.some((i) => i.id === input.input_id)) return false;
@@ -90,7 +145,13 @@ export default function record(kit: RecordKit): RecordProfile {
   });
 
   const profile: RecordProfile = {
-    scenarios: [steerWithImage(kit.background), ...backgroundScenarios(kit.background)],
+    scenarios: [
+      queueDuringReply(kit.background),
+      steerDuringTool(kit.background, false),
+      steerDuringTool(kit.background, true),
+      steerWithImage(kit.background),
+      ...backgroundScenarios(kit.background),
+    ],
     adapter: claudeCode,
     short: "claude",
     // A copy of the executable pinned for a recording run is named by ABP_RECORD_CLAUDE (inside the lab, so the sandbox sees it).
@@ -172,8 +233,9 @@ export default function record(kit: RecordKit): RecordProfile {
     },
     mcp: (_r, server) => ["--mcp-config", JSON.stringify({ mcpServers: { form: { command: server.command, args: server.args } } }), "--allowedTools", "mcp__form__ask_details"],
     async exit(r, s) {
-      // The Stop hook precedes the idle report. Until then Ctrl-C interrupts the turn.
-      if (r.p(s).state === "working") await r.ready(5000, s).catch(() => undefined);
+      // A wake can clear the OSC status before Stop. Until the idle report Ctrl-C interrupts the turn.
+      const state = r.p(s).state;
+      if (state === "working" || state === "clear") await r.ready(5000, s).catch(() => undefined);
       await kit.quitWithCtrlC(r, s, /again to exit/i);
       // With work in the background Claude Code asks first: stop it and exit.
       await r.waitScreen(/Background work is running/, 3_000, s).then(
