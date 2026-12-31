@@ -56,15 +56,15 @@ import {
   strategy,
   submitCommand,
   type TextInputRequest,
-  type TypeInputOptions,
   toPresses,
   typeInput,
   until,
+  verifiedInput,
   workingByDefault,
 } from "@agent-bridge/adapter";
 import type { Answer, Interaction, Question } from "@agent-bridge/protocol";
 import { MODES } from "./records.js";
-import { forkedFrom, interrupted, rewindView } from "./screen.js";
+import { attachedMedia, forkedFrom, interrupted, rewindView } from "./screen.js";
 import { stopTask } from "./task-input.js";
 
 /** How long a dialog may stay on screen after its answer was typed: while agy works its spinner keeps the screen changing, and a product reads it every few seconds then. */
@@ -74,20 +74,28 @@ const paste = (text: string): Action => ({ type: "paste", text, bracketed: true 
 const abort = (reason: string, message?: string): Step => ({ type: "abort", abort: message === undefined ? { reason } : { reason, message } });
 
 /** How many images the screen says are attached to the message being written. */
-const attachedImages = (obs: Observation): number => {
-  for (const line of obs.screen?.lines ?? []) {
-    const m = /📎 (\d+) media(?:\(s\))? attached/i.exec(line);
-    if (m) return Number(m[1]);
-  }
-  return 0;
-};
+const attachedImages = (obs: Observation): number => attachedMedia(obs.screen);
 
 /**
  * How agy takes an input ({@link typeInput}): once it has signed in, each
  * staged image as its path pasted on its own (agy attaches it, and the
  * screen says so), then Enter or `submit`.
  */
-const typing = (submit?: readonly string[]): TypeInputOptions => ({ before: signedIn(), attachedImages, ...(submit ? { submit } : {}) });
+const typing = (submit?: readonly string[]) => ({ before: signedIn(), attachedImages, ...(submit ? { submit } : {}) });
+
+/** agy folds long pastes into numbered markers. It counts Unicode code points after trimming final line breaks. */
+function foldedPaste(visible: string, expected: string): boolean {
+  const marker = /^\[Pasted text #\d+ (?:\+(\d+) lines|(\d+) chars)\]$/.exec(visible);
+  if (!marker) return false;
+  const text = expected.replace(/\r\n?/g, "\n").replace(/\n+$/, "");
+  const lines = text.split("\n").length;
+  return marker[1] ? lines > 15 && Number(marker[1]) === lines : Number(marker[2]) > 1000 && Number(marker[2]) === [...text].length;
+}
+
+function message(ctx: InputContext, request: TextInputRequest, submit: readonly string[]): InputStrategy {
+  const options = typing(submit);
+  return ctx.wait_for_prompt ? verifiedInput(request, { ...options, clear: ["ctrl+u"], foldedPaste }) : typeInput(request, options);
+}
 
 /**
  * agy loads its hooks once it has signed in, a few seconds after it
@@ -536,8 +544,8 @@ function returnedMedia(images: number, texts: string[]): InputStrategy {
 /** agy's step machines. */
 export const input: InputFactories = {
   background_stop: stopTask,
-  prompt: (ctx, request) => typeInput(request, typing(request.queue && ctx.facts?.agy_submit === "steer" ? ["alt+m"] : ["enter"])),
-  steer: (ctx, request) => typeInput(request, typing(ctx.screen_state?.queue?.promote ?? [ctx.facts?.agy_submit === "steer" ? "enter" : "alt+m"])),
+  prompt: (ctx, request) => message(ctx, request, request.queue && ctx.facts?.agy_submit === "steer" ? ["alt+m"] : ["enter"]),
+  steer: (ctx, request) => message(ctx, request, ctx.screen_state?.queue?.promote ?? [ctx.facts?.agy_submit === "steer" ? "enter" : "alt+m"]),
   editQueue: (ctx, { action, texts, images, plain }) => {
     if (action === "promote") return sendKeys(ctx.screen_state?.queue?.promote ?? [ctx.facts?.agy_submit === "steer" ? "enter" : "alt+m"]);
     if (images) return action === "return" && plain ? returnedMedia(images, plain) : refuse("input_not_editable", "clearing attached media would interrupt this turn");

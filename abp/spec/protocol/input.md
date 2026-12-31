@@ -143,7 +143,9 @@ The enum is open; the fallback is `unknown`. A user sees four outcomes: in progr
 
 ## Delivery and idempotency
 
-**Store before typing.** The bridge stores `input_updated` with `sending` before the first byte of the input reaches the terminal. Each step of the input's step machine also stores an `input` raw record with the `input_id` and what the step did; the first one also holds the text typed and the input's `ext`. The decoder copies that `ext` into the matched `user_message` (`Item.ext`) and, when the input started a turn, into `Turn.ext`. Decoding again reads it from the raw record, not from the pending list.
+**Store before typing.** The bridge stores `input_updated` with `sending` before the first byte of the input reaches the terminal. Each step of the input's step machine also stores an `input` raw record with the `input_id` and what the step did; the first non-draft step also holds the text typed and the input's `ext`. The decoder copies that `ext` into the matched `user_message` (`Item.ext`) and, when the input started a turn, into `Turn.ext`. Decoding again reads it from the raw record, not from the pending list.
+
+**Verifying a draft.** An adapter can check the text in the composer before submitting. Only preparatory steps can be repeated, within the adapter's deadline and attempt limit. The bridge records one delivery candidate when the adapter submits. If the draft cannot be verified, the input stays visible as `unknown` with `paste_unconfirmed`. No submit key was sent and there is no candidate for late confirmation. Local input interrupts preparation and leaves the draft alone. These outcomes leave later inputs free to proceed when the composer is ready and empty.
 
 **Confirmation comes from the agent's own records**, never from "the keys were written":
 
@@ -164,7 +166,7 @@ The enum is open; the fallback is `unknown`. A user sees four outcomes: in progr
 
 **Delivery deadlines.** The bridge uses its own clock for both waits.
 
-- Without a match or evidence of acceptance by `delivery_timeout_ms` (default 15 000) after typing, the input becomes `unknown` with error name `timed_out` and pauses the queue.
+- Without a match or evidence of acceptance by `delivery_timeout_ms` (default 15 000) after submission, the input becomes `unknown` with error name `timed_out`. A submission with a verified draft leaves later inputs free to proceed once the composer is available. Other writes pause the queue.
 - A native queue acknowledgement suspends both deadlines until the agent releases the row. Otherwise the first `taken` from the decoder suspends the candidate's age limit and replaces the ordinary deadline. The input stays `sending` for up to 10 minutes from that acknowledgement, or `delivery_timeout_ms` if longer. Repeated acknowledgements do not extend the wait.
 - If the decoder reports `unmatched` (local typing or a different user message consumed the candidate), the bridge immediately marks the taken input `unknown` with error name `taken_unmatched`. It does the same at the first tick at or past the deadline if the input is still `sending`. This outcome leaves the queue free to advance when the agent is ready and preserves any other hold.
 
@@ -189,7 +191,7 @@ Every accepted `input_id` ends as exactly one `user_message`, or stays `failed`,
 
 ## The queue (`session.queue@1`)
 
-All clients see native rows first, then inputs the bridge holds. A row promoted to `sending` solely because it disappeared from the queue returns to `queued` at its visible position if it reappears. A promotion key or a visible steering entry keeps it `sending` through a delayed queue repaint. A busy prompt uses the adapter's queue key as soon as startup, drafts, local typing, dialogs, interactions and earlier writes allow. The ordinary write deadline applies until a visible queue row or the agent’s record confirms acceptance. Wait for that evidence before the next queued write or steer. Commands and actions wait for idle and hold later prompts behind them. The queue pauses on failed writes (`send_failed`), uncertainty (`delivery_unknown`, except `taken_unmatched`) and loss of a process with queued inputs (`exited`). Restoring a session never automatically resends those inputs.
+All clients see native rows first, then inputs the bridge holds. A row promoted to `sending` solely because it disappeared from the queue returns to `queued` at its visible position if it reappears. A promotion key or a visible steering entry keeps it `sending` through a delayed queue repaint. A busy prompt uses the adapter's queue key as soon as startup, drafts, local typing, dialogs, interactions and earlier writes allow. The ordinary write deadline applies until a visible queue row or the agent’s record confirms acceptance. Wait for that evidence or the delivery deadline before the next queued write or steer. Commands and actions wait for idle and hold later prompts behind them. The queue pauses on failed writes (`send_failed`), uncertainty (`delivery_unknown`, except during draft verification, after a verified submit or on `taken_unmatched`) and loss of a process with queued inputs (`exited`). Restoring a session never automatically resends those inputs.
 
 - For `send_failed` and `delivery_unknown`, new prompts go to the end even if the agent is idle and the queue empty. Rejecting busy prompts, steering or bypassing this hold with `input/send_now` gives `not_idle`. Other pauses still allow a new prompt when idle.
 - For a retry, find `queue_paused.input_id` in the snapshot's inputs. Call `input/resume { session, retry: { input_id, expected_rev } }` with that input's current `rev`. A different id or revision or an expired pause gives `stale_request`. Read the current snapshot before acting again.

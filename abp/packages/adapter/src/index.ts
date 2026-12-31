@@ -32,6 +32,7 @@ export * from "./steps.js";
 export * from "./task-menu.js";
 export * from "./terminal.js";
 export * from "./transcript.js";
+export * from "./verified-input.js";
 
 import { DiagnosticSchema } from "./diagnostics.js";
 import { HookDecisionSchema, HookEndpointSchema, HookIdentitySchema, HookTargetSchema, InstallPlanSchema, RequiredHookSchema } from "./hooks.js";

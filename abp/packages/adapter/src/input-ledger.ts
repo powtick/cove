@@ -15,7 +15,7 @@ export interface InputRecordData {
    * strategy ended with {@link sentAsMessage}).
    */
   readonly text?: string;
-  /** The product's explicit delivery timeout on the first step, for deterministic replay. */
+  /** The product's explicit delivery timeout on the first text step, for deterministic replay. */
   readonly delivery_timeout_ms?: number;
   /**
    * What was done in this step. Two records mark the end of a client's
@@ -120,7 +120,7 @@ export class InputLedger {
       }
       return;
     }
-    // Only the first step carries text. A queued plan or subsequent keystroke opens nothing.
+    // The first non-draft step carries text. Queueing and preparing a draft open nothing.
     if (typeof data.input_id !== "string" || typeof data.text !== "string") return;
     if (this.#pending.some((p) => p.message.input?.input_id === data.input_id)) return;
     const input = { input_id: data.input_id, ...(data.kind === "terminal_queue" && { terminal: true }), ...(ext ? { ext } : {}) };

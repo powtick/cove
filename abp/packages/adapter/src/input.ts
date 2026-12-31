@@ -142,7 +142,9 @@ export interface Abort {
 /**
  * Next step of a strategy:
  *
- * - `do`: perform these actions, then call `step` again;
+ * - `do`: perform these actions, then call `step` again. With `draft`,
+ *   the actions only prepare an unsubmitted draft. The first non-draft
+ *   step after it submits the verified input;
  * - `wait`: call `step` again when the condition holds, or after `timeout_ms` with `timed_out` set;
  * - `done`: finished; `value` becomes the result where the method returns
  *   one; `sent` is what an answer sent as a message of its own (see
@@ -150,7 +152,7 @@ export interface Abort {
  * - `abort`: gave up.
  */
 export type Step =
-  | { readonly type: "do"; readonly actions: readonly Action[] }
+  | { readonly type: "do"; readonly actions: readonly Action[]; readonly draft?: true }
   | { readonly type: "wait"; readonly condition: Condition; readonly timeout_ms: number }
   | { readonly type: "done"; readonly value?: JsonValue; readonly sent?: SentMessage; readonly queue?: "promoted" | "queued" }
   | { readonly type: "abort"; readonly abort: Abort };

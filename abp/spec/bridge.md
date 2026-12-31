@@ -383,7 +383,7 @@ What ABP gives is a classification: every method a client may call has exactly o
 | `input_retention` | 1000 | Inputs per session whose ids and states are remembered for idempotency. |
 | `status_min_interval_ms` | 250 | Shortest interval between `session/status` notifications. |
 | `idempotency_ttl_ms` | 10 minutes | How long idempotency keys are remembered. |
-| `startup_timeout_ms` | off | For screen sources with `waitForPrompt`, hold prompts until the input box is ready after launch. After this delay an unexplained wait sets `state.startup_blocked`. Recognized interactions restart the timer. |
+| `startup_timeout_ms` | off | For screen sources with `waitForPrompt`, hold prompts until the input box is ready after launch. Adapters can also verify each draft using the product's screen snapshots before submitting it. After this delay an unexplained wait sets `state.startup_blocked`. Recognized interactions restart the timer. |
 | `delivery_timeout_ms` | 15 000 | An input without confirmation or acceptance within this interval becomes `unknown`. The wait from first acceptance and the [late confirmation window](protocol/input.md#delivery-and-idempotency) from the first `unknown` record each last up to 10 minutes or this interval if longer. A late match clears the input's own queue hold. |
 | `queue_max` | 10 | Pending inputs the bridge holds per session. |
 | `permission_hold` | `on` | Hold permission hooks for remote answers (the budget comes from the adapter). `off` makes every `hook_hold:` requirement fail. |

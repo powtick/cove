@@ -1,8 +1,8 @@
 /**
- * agy's screen (1.5), as far as the bridge cares: the dialog waiting for an
+ * agy's screen, as far as the bridge cares: the dialog waiting for an
  * answer (found by its text, never by its position), the input box, the
  * status line under it, and the screens in the way of input (folder trust,
- * the login selector and first-run onboarding).
+ * the history picker, the login selector and first-run onboarding).
  *
  * agy has no permission hook: the screen (with OSC 7501 `blocked`) is how
  * a permission request shows, with its options. Its other dialogs: a
@@ -34,8 +34,8 @@ import type { ScreenSnapshot } from "@agent-bridge/term";
 
 import { EFFORT_LEVELS, MODES, modelOfLabel } from "./records.js";
 
-/** Version of the screen rules (agy 1.5). */
-export const SCREEN_RULES = "1";
+/** Version of the screen rules. */
+export const SCREEN_RULES = "2";
 
 /** agy's dialogs: `>` marks the selected row, a number chooses it; a dialog is told apart by its title too. */
 const STYLE: DialogStyle = { version: SCREEN_RULES, marker: ">", numberKeys: true, identity: { title: true } };
@@ -225,7 +225,7 @@ const EFFORTS: readonly string[] = EFFORT_LEVELS;
  * starting with `>`; a panel of background tasks may follow under a rule of
  * its own. The status line is the line under the last rule.
  */
-function findInput(texts: readonly string[], cols: number): { box: NonNullable<ScreenState["input"]>; status?: number } | undefined {
+function findInput(texts: readonly string[], cols: number): { box: NonNullable<ScreenState["input"]>; media: number; status?: number } | undefined {
   const full = (t: string) => RULE.test(t) && [...t].length >= Math.min(cols, 100) - 1;
   const rules = texts.flatMap((t, i) => (full(t) ? [i] : []));
   if (rules.length < 2) return undefined;
@@ -240,15 +240,28 @@ function findInput(texts: readonly string[], cols: number): { box: NonNullable<S
     if (clipped) text = text.slice(text.indexOf("\n") + 1);
     if (PLACEHOLDER.test(text)) text = "";
     const last = rules.at(-1)!;
-    const media =
-      texts.slice(Math.max(0, top - 2), top).some((line) => /📎 \d+ media(?:\(s\))? attached/i.test(line)) ||
-      (/ctrl\+o to collapse/i.test(texts[top - 1] ?? "") && texts.slice(0, top).some((line) => /📎 \d+ Media\(s\) attached/.test(line)));
+    const expanded = /ctrl\+o to collapse/i.test(texts[top - 1] ?? "");
+    const marker = expanded ? /📎 (\d+) Media\(s\) attached/ : /📎 (\d+) media(?:\(s\))? attached/i;
+    let media = 0;
+    for (let i = top - 1; i >= (expanded ? 0 : Math.max(0, top - 2)); i--) {
+      const count = marker.exec(texts[i]!);
+      if (count) {
+        media = Number(count[1]);
+        break;
+      }
+    }
     return {
+      media,
       box: { ready: true, ...(clipped && { clipped: true as const }), empty: !media && text.trim() === "", ...(text.trim() === "" ? {} : { text: text.replace(/^\s+/, "") }) },
       ...(last + 1 < texts.length ? { status: last + 1 } : {}),
     };
   }
   return undefined;
+}
+
+/** Count only attachments on the current composer, excluding earlier messages. */
+export function attachedMedia(screen: ScreenSnapshot | undefined): number {
+  return screen ? (findInput(screen.lines, screen.cols)?.media ?? 0) : 0;
 }
 
 /** What the status line and the header show: the model, the effort, the agent mode, agy's version, background tasks. */
@@ -304,6 +317,13 @@ export function parseScreen(screen: ScreenSnapshot): ScreenState {
     return { input: { ready: false }, ...(observed ? { observed } : {}), ...(busy ? { busy } : {}) };
   }
   const observed = observe(texts, input.status);
+  // The history picker leaves the composer on screen. Pasting here searches
+  // conversations, even while the list is still loading. Ignore transcript text.
+  const footer = input.status === undefined ? [] : texts.slice(input.status);
+  const loading = footer.find((line) => /^Loading conversations(?:\.\.\.|…)$/u.test(line.trim()));
+  if (loading || (footer.some((line) => line.trim() === "Conversations") && footer.some((line) => /^Keyboard: .*esc Go back/i.test(line)))) {
+    return { input: { ...input.box, ready: false }, blocker: { kind: loading ? "loading" : "history", text: loading?.trim() ?? "Conversations" }, ...(observed ? { observed } : {}), busy };
+  }
   const queue = nativeQueue(texts);
   return { ...(queue ? { queue } : {}), input: view ? { ...input.box, ready: false } : input.box, ...(observed ? { observed } : {}), busy };
 }
