@@ -17,7 +17,7 @@ The schema is `PluginManifestSchema` in `ops/types/plugin-manifest.ts`.
 | `version` | Three numbers. A higher one in the library is an update |
 | `cove` | The oldest hub it runs on |
 | `server` | The command, run in the plugin's folder. `bun` means the one inside Cove, so TypeScript needs nothing installed. The Docker image has no Python or Node.js: anything else has to be a program for the hub's platform |
-| `skill` | A `SKILL.md` in the folder, at most 32 KB: when and how agents use the tools. Its header needs a `description` on one line, which every session reads, in Codex only its first 200 characters or so; Cove sets the `name` |
+| `skill` | A `SKILL.md` in the folder, at most 32 KB: when and how agents use the tools. Its header needs a `description` on one line, which agents list with the skill's name; Codex leaves it out once there are many skills. Cove sets the `name` |
 | `hosts` | The addresses it uses, shown before installing. Not enforced |
 | `login` | Whether it needs an account |
 | `config[]` | `key`, `label`, `type` (`text`, `list`, `switch`, `select`), `required`, fixed `options` |

@@ -10,6 +10,10 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ## [Unreleased]
 
+### Changed
+
+- The description of a plugin's skill reaches agents only as part of the skill. It no longer stands in front of the plugins' tools as well. Codex, which lists many skills by name only, may therefore need a line in your own `AGENTS.md` to use a plugin unasked.
+
 ## [0.1.25] - 2026-12-30
 
 ### Changed
