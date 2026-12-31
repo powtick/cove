@@ -76,6 +76,8 @@ export const RECOVERY_SCRYPT = { n: 2 ** 17, r: 8, p: 1 } as const;
 export const BACKUP_DAILY_LOCAL_HOUR = 3;
 
 /** Scheduled tasks keep this many of their latest finished runs. */
+export const TASK_EVENT_LIMIT = 30;
+export const TASK_EVENT_WINDOW_MS = HOUR_MS;
 export const TASK_RUNS_KEPT = 500;
 /** Most runs of one scheduled task at the same time. */
 export const TASK_RUNNING_MAX = 10;

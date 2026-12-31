@@ -6,18 +6,22 @@ import Foundation
 
 public struct TaskUpdateParams: Codable, Hashable, Sendable {
     public var task: String
+    /// Explicitly replace an event trigger or remove a topic destination.
+    public var explicitChange: Bool?
     public var changes: TaskUpdateParams.Changes
     /// The object's version as last read; a different one gets `conflict`.
     public var version: Int
 
-    public init(task: String, changes: TaskUpdateParams.Changes, version: Int) {
+    public init(task: String, explicitChange: Bool? = nil, changes: TaskUpdateParams.Changes, version: Int) {
         self.task = task
+        self.explicitChange = explicitChange
         self.changes = changes
         self.version = version
     }
 
     private enum CodingKeys: String, CodingKey {
         case task
+        case explicitChange = "explicit_change"
         case changes
         case version
     }
@@ -25,6 +29,7 @@ public struct TaskUpdateParams: Codable, Hashable, Sendable {
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.task = try c.decode(String.self, forKey: .task)
+        self.explicitChange = try c.decodeIfPresent(Bool.self, forKey: .explicitChange)
         self.changes = try c.decode(TaskUpdateParams.Changes.self, forKey: .changes)
         self.version = try c.decode(Int.self, forKey: .version)
         if self.task.utf16.count < 1 { throw schemaViolation("task must have at least 1 characters", at: c.codingPath + [CodingKeys.task]) }
@@ -35,6 +40,7 @@ public struct TaskUpdateParams: Codable, Hashable, Sendable {
     public func encode(to encoder: any Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(self.task, forKey: .task)
+        try c.encodeIfPresent(self.explicitChange, forKey: .explicitChange)
         try c.encode(self.changes, forKey: .changes)
         try c.encode(self.version, forKey: .version)
     }

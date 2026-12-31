@@ -12,11 +12,11 @@ The interface calls them "Automations" (「自动化」) and is specified in [de
 A **task** is stored in the hub's Postgres, table `tasks`, with these fields:
 
 - **Name**.
-- **Triggers**: a list, so that other kinds can join later. For now a task has exactly one, a schedule: a time rule and its time zone (IANA name, by default the creating client's).
+- **Triggers**: exactly one schedule (time rule and IANA time zone) or one event filter (`plugin` installation id, nonempty `types`, optional `sources` matched by id).
 - **Time rule**, six kinds: daily; weekdays; weekly (choose days); every N minutes or N hours; once (date plus time); cron (5 fields). Several times a day are written as cron.
 - **What to do**, two kinds:
   - **Open a new session**: device, agent (or terminal), directory (or "new worktree each time"), permission mode, service (subscription if not chosen, see [models.md](models.md)), model, first message, attachments. The model stores the real model id plus service id, not levels such as "default / fast / deep". The session's title is the task's name. A new worktree starts from the repository's current branch and gets an automatic name.
-  - **Send to an existing session**: session, message, attachments. Only the command line offers it; the clients show and keep it.
+  - **Send to an existing session**: session, message, attachments. A topic adds `topic` to `send`. Saving and changing the main session both refresh `session` for older clients. Dispatch resolves the lead again. Losing a topic target or replacing an event filter with a schedule requires `explicit_change` on update.
   - Attachments are uploaded files. The hub keeps each one's own file name with the task, whatever name the client sent.
 - **`max_running`**: how many of its runs may go on at once, 1 to 10. With 1, the default, a run waits for the previous one. A task that sends to a session always has 1.
 - **`when_full`**: what becomes of a due time while that many go on: `queue`, the default, or `skip`.
@@ -56,9 +56,11 @@ States: `queued`, `running`, `ok`, `failed`, `stopped` (the user interrupted or 
 - **All paused** (domain setting `automations`): the same for every task, each keeping its own paused state.
 - **Run now** works on a paused task too, and does not wait behind a held queue.
 - **One-time tasks** are paused (`once_done`) once their time has passed, run or missed. A new time arms them again.
-- **The session a task sends to is closed**: it is not resumed, the run fails with `session_closed`.
+- **Archived targets** resume with the message. Failure to resume an explicit destination fails the run. A dissolved topic fails with `topic_gone`.
+- **Plugin events** join a run in the transaction that records each page, including catch-up after downtime. Self-authored events and events received during a pause stay out of the queue. A skip or pause leaves the event eligible for Inbox. Only queued runs for the same installation, source and nonempty key merge. Run Now uses a specified matching event or the latest match and reports `no_matching_event` when empty. It leaves the inbox untouched.
+- A run keeps the event title and ids. The hub freezes the input before dispatch and reuses the run id for the request and message after a restart. A failure links to the task with the event title. Exceeding `TASK_EVENT_LIMIT` runs for the same key in `TASK_EVENT_WINDOW_MS` pauses that automation and reports `event_limit`. Uninstalling a plugin leaves its automations in place.
 
-Reasons (`TASK_RUN_REASONS`): `hub_offline`, `still_running`, `hub_restarted`, `cancelled`, `interrupted`, `host_unreachable`, `device_removed`, `node_outdated`, `workspace_gone`, `service_removed`, `agent_unavailable`, `launch_failed`, `session_closed`, `session_error`, `command_failed`. A launch can also fail with the name of another error from `ops/errors.ts`; clients show those as a failed launch.
+Reasons (`TASK_RUN_REASONS`): `topic_gone`, `event_limit`, `event_expired`, `plugin_gone`, `hub_offline`, `still_running`, `hub_restarted`, `cancelled`, `interrupted`, `host_unreachable`, `device_removed`, `node_outdated`, `workspace_gone`, `service_removed`, `agent_unavailable`, `launch_failed`, `session_closed`, `session_error`, `command_failed`. A launch can also fail with the name of another error from `ops/errors.ts`; clients show those as a failed launch.
 
 **One session for every run** (`same_session`): the first run opens it, later ones send their message there with `when_busy: queue`.
 - One in the archive, whoever closed it, is resumed with the message. If it cannot be resumed (`REPLACED` in `launch.ts`: its worktree and branch are gone, its record is lost) the run opens a new one and the task goes on in that. What would stop a new session too, such as a device out of reach, fails the run.

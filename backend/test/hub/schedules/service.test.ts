@@ -414,8 +414,8 @@ describe("event action validation", () => {
     const hub = await start();
     const task = await hub.create(every(10), command);
     await hub.db.query("update tasks set triggers=$2::text::jsonb,next_at=null where id=$1", [task.id, JSON.stringify(triggers)]);
-    await hub.run(task.id);
+    expect(await hub.schedules.runNow(task.id)).toMatchObject({ ok: false, error: "invalid_params" });
     expect(hub.launched).toEqual([]);
-    expect(await hub.runs(task.id)).toMatchObject([{ state: "failed", reason: "invalid_params" }]);
+    expect(await hub.runs(task.id)).toEqual([]);
   });
 });

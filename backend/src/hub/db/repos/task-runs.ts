@@ -1,13 +1,17 @@
 // `task_runs` (docs/architecture/tables.md §3.4): one row per run, from the queue to its result. Whoever adds, starts
 // or ends a run holds the lock of its task, so the number running is never over `max_running`.
+import * as z from "zod";
 import type { SqlRow, SqlRunner } from "../../../platform/db.js";
 import { TASK_RECENT_RUNS } from "../../../shared/constants.js";
-import { first, IDS, idList, int, intOrNull, iso, isoOrNull, text, textOrNull } from "./row.js";
+import { first, IDS, idList, int, intOrNull, iso, isoOrNull, json, text, textOrNull } from "./row.js";
 
 export type RunState = "queued" | "running" | "ok" | "failed" | "stopped" | "skipped";
-export type RunTrigger = "schedule" | "manual";
+export type RunTrigger = "schedule" | "manual" | "event";
+export const EventRunSchema = z.object({ ids: z.array(z.string()), plugin: z.string(), key: z.string().optional(), source: z.string().optional(), title: z.string() });
+export type EventRun = z.infer<typeof EventRunSchema>;
 
 export interface RunRow {
+  readonly event?: EventRun;
   readonly id: string;
   readonly task_id: string;
   readonly planned_at: string;
@@ -34,7 +38,7 @@ export interface RunResult {
   readonly closes?: boolean | undefined;
 }
 
-const COLUMNS = "id, task_id, planned_at, trigger, state, reason, session_id, turn_id, summary, exit_code, started_at, finished_at, created_at";
+const COLUMNS = "id, task_id, planned_at, trigger, event_data,state, reason, session_id, turn_id, summary, exit_code, started_at, finished_at, created_at";
 const STATES: readonly RunState[] = ["queued", "running", "ok", "failed", "stopped", "skipped"];
 
 function runRow(row: SqlRow): RunRow {
@@ -42,9 +46,10 @@ function runRow(row: SqlRow): RunRow {
   if (state === undefined) throw new Error("unknown run state");
   return {
     id: text(row, "id"),
+    ...(row.event_data != null && { event: EventRunSchema.parse(json(row, "event_data")) }),
     task_id: text(row, "task_id"),
     planned_at: iso(row, "planned_at"),
-    trigger: row.trigger === "manual" ? "manual" : "schedule",
+    trigger: row.trigger === "event" ? "event" : row.trigger === "manual" ? "manual" : "schedule",
     state,
     reason: textOrNull(row, "reason"),
     session_id: textOrNull(row, "session_id"),
@@ -78,6 +83,7 @@ export function insertRun(
     readonly task: string;
     readonly planned_at: string;
     readonly trigger: RunTrigger;
+    readonly event?: EventRun | undefined;
     readonly state: "queued" | "running" | "skipped";
     readonly reason?: string | undefined;
     readonly session?: string | undefined;
@@ -87,10 +93,22 @@ export function insertRun(
   const at = now.toISOString();
   return one(
     tx,
-    `insert into task_runs (id, task_id, planned_at, trigger, state, reason, session_id, started_at, finished_at, created_at, updated_at)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10)
+    `insert into task_runs (id, task_id, planned_at, trigger, state, reason, session_id, started_at, finished_at, created_at, updated_at,event_data)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10,$11::text::jsonb)
      on conflict (task_id, planned_at) where trigger = 'schedule' do nothing returning ${COLUMNS}`,
-    [run.id, run.task, run.planned_at, run.trigger, run.state, run.reason ?? null, run.session ?? null, run.state === "running" ? at : null, run.state === "skipped" ? at : null, at],
+    [
+      run.id,
+      run.task,
+      run.planned_at,
+      run.trigger,
+      run.state,
+      run.reason ?? null,
+      run.session ?? null,
+      run.state === "running" ? at : null,
+      run.state === "skipped" ? at : null,
+      at,
+      run.event ? JSON.stringify(run.event) : null,
+    ],
   );
 }
 
@@ -104,30 +122,25 @@ export async function openRuns(tx: SqlRunner, task: string): Promise<OpenRuns> {
   const { rows } = await tx.query("select id, trigger, state from task_runs where task_id = $1 and state in ('queued', 'running') order by created_at, id", [task]);
   return {
     running: rows.filter((row) => row.state === "running").length,
-    queued: rows.filter((row) => row.state === "queued").map((row) => ({ id: text(row, "id"), trigger: row.trigger === "manual" ? "manual" : "schedule" })),
+    queued: rows.filter((row) => row.state === "queued").map((row) => ({ id: text(row, "id"), trigger: row.trigger === "event" ? "event" : row.trigger === "manual" ? "manual" : "schedule" })),
   };
 }
 
 export function startRun(tx: SqlRunner, id: string, session: string | undefined, now: Date): Promise<RunRow | undefined> {
-  return one(tx, `update task_runs set state = 'running', started_at = $2, session_id = $3, updated_at = $2 where id = $1 and state = 'queued' returning ${COLUMNS}`, [
-    id,
-    now.toISOString(),
-    session ?? null,
-  ]);
+  return one(
+    tx,
+    `update task_runs set state = 'running', started_at = $2, session_id = case when event_data is null then $3 end, updated_at = $2 where id = $1 and state = 'queued' returning ${COLUMNS}`,
+    [id, now.toISOString(), session ?? null],
+  );
 }
 
 /** Ends a run that is still in state `from`; `undefined` when something else ended it first. */
 export function endRun(tx: SqlRunner, id: string, from: "queued" | "running", result: RunResult, now: Date): Promise<RunRow | undefined> {
-  return one(tx, `update task_runs set state = $3, reason = $4, summary = $5, exit_code = $6, finished_at = $7, updated_at = $7, closes = $8 where id = $1 and state = $2 returning ${COLUMNS}`, [
-    id,
-    from,
-    result.state,
-    result.reason ?? null,
-    result.summary ?? null,
-    result.exit_code ?? null,
-    now.toISOString(),
-    result.closes === true,
-  ]);
+  return one(
+    tx,
+    `update task_runs set state = $3,event_input=null, reason = $4, summary = $5, exit_code = $6, finished_at = $7, updated_at = $7, closes = $8 where id = $1 and state = $2 returning ${COLUMNS}`,
+    [id, from, result.state, result.reason ?? null, result.summary ?? null, result.exit_code ?? null, now.toISOString(), result.closes === true],
+  );
 }
 
 /** Runs that ended by then and whose session is still to be closed. */
@@ -155,7 +168,7 @@ export async function leftOutSince(tx: SqlRunner, task: string, reason: string):
 }
 
 export function attachSession(db: SqlRunner, id: string, session: string, now: Date): Promise<RunRow | undefined> {
-  return one(db, `update task_runs set session_id = $2, updated_at = $3 where id = $1 and state = 'running' returning ${COLUMNS}`, [id, session, now.toISOString()]);
+  return one(db, `update task_runs set session_id = $2, event_input=null,updated_at = $3 where id = $1 and state = 'running' returning ${COLUMNS}`, [id, session, now.toISOString()]);
 }
 
 /** The run's session, if the launch made one although its answer never came. */

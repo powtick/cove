@@ -8,6 +8,10 @@
       "type": "string",
       "minLength": 1
     },
+    "explicit_change": {
+      "description": "Explicitly replace an event trigger or remove a topic destination.",
+      "type": "boolean"
+    },
     "changes": {
       "type": "object",
       "properties": {

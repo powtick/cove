@@ -393,7 +393,7 @@ Letters and agents' operation records are defined separately in M3 per agent-com
 | `when_full` | `text` | not null, default `queue`; check `in ('queue', 'skip')`. What becomes of a due time while `max_running` runs go on |
 | `close_session`, `same_session`, `report` | `boolean` | not null; the first two default false, `report` true |
 | `session_id` | `text` | FK → `sessions(id)` on delete set null, indexed. The session a task with `same_session` goes on in |
-| `paused_reason` | `text` | Nullable; check `in ('user', 'once_done', 'restored')`. A task is paused when it has one |
+| `paused_reason` | `text` | Nullable; check `in ('user', 'once_done', 'restored', 'event_limit')`. A task is paused when it has one |
 | `next_at` | `timestamptz` | Nullable. The `task_due` job with another time is not this task's any more |
 | `failure_seen_at` | `timestamptz` | Nullable ("unseen failure" = the last failure's `finished_at` later than it, with no success after that failure) |
 | `created_by`, `updated_by` | `jsonb` | not null (`Actor`) |
@@ -406,7 +406,8 @@ Letters and agents' operation records are defined separately in M3 per agent-com
 | `id` | `text` | PK. Also the request id and the message id of what the run sends |
 | `task_id` | `text` | not null; FK → `tasks(id)` on delete cascade |
 | `planned_at` | `timestamptz` | not null |
-| `trigger` | `text` | not null; check `in ('schedule', 'manual')` |
+| `trigger` | `text` | not null; check `in ('schedule', 'manual', 'event')` |
+| `event_data`, `event_input` | `jsonb` | Nullable. Event ids, latest title and grouping fields survive source cleanup. Keep the prepared input only until launch resolves |
 | `state` | `text` | not null; check `in ('queued', 'running', 'ok', 'failed', 'stopped', 'skipped')` |
 | `reason` | `text` | Nullable (`TASK_RUN_REASONS`, or the name of the error a launch met) |
 | `session_id` | `text` | FK → `sessions(id)` on delete set null |

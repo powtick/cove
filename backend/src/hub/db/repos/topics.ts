@@ -108,6 +108,11 @@ export async function setTopicName(tx: SqlRunner, topic: string, name: string, v
 }
 
 export async function setMainSession(tx: SqlRunner, topic: string, session: string, now: Date): Promise<void> {
+  await tx.query("update tasks set action=jsonb_set(action,'{session}',to_jsonb($2::text)), version=version+1,updated_at=$3 where action->>'topic'=$1 and action->>'kind'='send'", [
+    topic,
+    session,
+    now.toISOString(),
+  ]);
   await tx.query("update session_topics set main_session = $2, version = version + 1, updated_at = $3 where id = $1", [topic, session, now.toISOString()]);
 }
 

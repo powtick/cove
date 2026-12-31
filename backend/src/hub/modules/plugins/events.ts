@@ -4,6 +4,7 @@ import type { Clock } from "../../../shared/clock.js";
 import { insertPluginEvents } from "../../db/repos/plugin-events.js";
 import { expireEvents, groupEvents, setInboxRule } from "../../db/repos/plugin-inbox.js";
 import { changePlugin, lockPlugin, moveCursor } from "../../db/repos/plugins.js";
+import type { Schedules } from "../../schedules/service.js";
 import { eventBlocks } from "./cards.js";
 
 export interface EventInbox {
@@ -16,6 +17,7 @@ export interface EventPorts {
   readonly newId: () => string;
   readonly clock: Clock;
   readonly received: (events: readonly PluginEvent[]) => void;
+  readonly schedules?: Pick<Schedules, "admit" | "admitted"> | undefined;
   readonly eventInbox?: EventInbox | undefined;
 }
 
@@ -108,7 +110,8 @@ export class PluginEvents {
         now,
       );
       const eligible = events.filter((e) => !e.actor?.me);
-      const accepted = eligible.length ? await eventInbox?.accept?.(tx, eligible) : undefined;
+      const admissions = eligible.length && row.enabled ? await this.deps.schedules?.admit(tx, eligible) : undefined;
+      const accepted = admissions?.accepted ?? (eligible.length ? await eventInbox?.accept?.(tx, eligible) : undefined);
       const ids = eventInbox
         ? await groupEvents(
             tx,
@@ -120,8 +123,9 @@ export class PluginEvents {
         : [];
       const cursor = valid.reverse().find((i) => i.event.cursor !== undefined)?.event.cursor;
       if (cursor !== undefined) await moveCursor(tx, plugin, cursor);
-      return { events, ids, types };
+      return { events, ids, types, admissions };
     });
+    if (result?.admissions) this.deps.schedules?.admitted(result.admissions);
     if (result?.events.length) received(result.events);
     if (result?.ids.length) await eventInbox?.changed(result.ids, true);
     return result;

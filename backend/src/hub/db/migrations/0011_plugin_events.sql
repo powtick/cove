@@ -48,3 +48,13 @@ create index inbox_event_notice on inbox_entries(event_notice) where event_notic
 -- Source ids and thread keys are external text of unbounded length. Keep the index entries fixed size.
 create index plugin_events_source on plugin_events(plugin_id,hashtext(source->>'id'),type,id desc);
 create index plugin_events_thread on plugin_events(plugin_id,hashtext(key),id desc) where key is not null;
+
+-- A trigger belongs to the installation id, even after removal. Queued runs keep their event ids and titles.
+alter table task_runs drop constraint task_runs_trigger_check;
+alter table task_runs add constraint task_runs_trigger_check check (trigger in ('schedule','manual','event'));
+alter table tasks drop constraint tasks_paused_reason_check;
+alter table tasks add constraint tasks_paused_reason_check check (paused_reason in ('user','once_done','restored','event_limit'));
+alter table task_runs add column event_data jsonb, add column event_input jsonb;
+create index task_event_trigger on tasks ((triggers->0->>'plugin')) where triggers->0->>'kind'='event';
+create index task_event_window on task_runs(task_id,created_at) where trigger='event';
+create index tasks_by_topic on tasks ((action->>'topic')) where action->>'topic' is not null;

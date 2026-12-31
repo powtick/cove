@@ -3,6 +3,7 @@ import type * as z from "zod";
 import type { OPS, OpName, OpParams, OpResult, SessionTopic } from "../../ops/index.js";
 import { pageToken, readPageToken } from "../../ops/page-token.js";
 import { PAGE_DEFAULT_LIMIT } from "../../shared/constants.js";
+import { tasksForTopic } from "../db/repos/tasks.js";
 import { deleteTopic, gatherTopic, getTopic, insertTopic, listTopics, lockTopic, openMembers, setTopicName, type TopicRow } from "../db/repos/topics.js";
 import { type CallRequest, commitTx, type Handled, type HandlerDeps, jsonObject } from "../handlers/context.js";
 import { type Outcome, ok, Refused, refusal, refuse } from "../outcome.js";
@@ -61,7 +62,10 @@ async function opened(deps: SessionDeps, caller: SessionCaller, params: Create, 
   const answer = await topicOutcome(deps.db, intent, result);
   if (!answer.ok) return answer;
   const changes = topicEffects(intent);
-  return ok({ result: answer.value, effects: { ...changes, sessions: [...(effects?.sessions ?? []), ...(changes.sessions ?? [])] } });
+  return ok({
+    result: answer.value,
+    effects: { ...changes, ...("replace" in intent && { tasks: await tasksForTopic(deps.db, intent.replace) }), sessions: [...(effects?.sessions ?? []), ...(changes.sessions ?? [])] },
+  });
 }
 
 export function topicStart(deps: SessionDeps, caller: SessionCaller, p: z.output<(typeof OPS)["topic/start"]["params"]>, request?: CallRequest): Reply<"topic/start"> {

@@ -155,10 +155,10 @@ MenuModel = { name, efforts: string[], default_effort: string | null, image_inpu
 ModelFields = MenuModel + { context_window: int, other?: string }
 ProviderModel = ModelFields + { id, provider, version }
 
-Task    = { id, name, triggers: TaskTrigger[], paused: boolean, paused_reason?: "user" | "once_done" | "restored",
+Task    = { id, name, triggers: TaskTrigger[], paused: boolean, paused_reason?: "user" | "once_done" | "restored" | "event_limit",
             action: TaskAction, max_running: 1..10, when_full?: "queue" | "skip", close_session?: boolean, same_session?: boolean, report?: boolean, created_at, updated_at, created_by: Actor, updated_by: Actor, next_at?,
             last_run?: TaskRun, recent_runs: TaskRun[], queued: int, unseen_failure: boolean, version: int }   // last_run: the latest that started. recent_runs: up to 12, newest first, without the queued ones
-TaskTrigger = { kind: "schedule", rule: Rule, timezone }   // a task has one; kinds a client does not know are kept
+TaskTrigger = { kind: "schedule", rule: Rule, timezone } | { kind: "event", plugin, types: string[], sources?: {id,name}[] }  // exactly one
 Rule    = { kind: "daily" | "weekdays", time }         // time = "HH:MM"
         | { kind: "weekly", days: int[], time }        // 0 = Sunday
         | { kind: "every", minutes: int }              // aligned to the hour
@@ -167,8 +167,8 @@ Rule    = { kind: "daily" | "weekdays", time }         // time = "HH:MM"
 TaskAction = { kind: "create", device, agent, form?: "terminal", workspace, worktree?: worktree_id,
                new_worktree: boolean, subdir?, service?: provider_id, config: Record<string, string>,
                prompt: string, attachments: { ref, as: "image" | "attachment", name? }[] }
-           | { kind: "send", session, prompt: string, attachments: { ref, as: "image" | "attachment", name? }[] }
-TaskRun = { id, task, planned_at, trigger: "schedule" | "manual", state: "queued" | "running" | "ok" | "failed" | "stopped" | "skipped",
+           | { kind: "send", session, topic?, prompt: string, attachments: { ref, as: "image" | "attachment", name? }[] }
+TaskRun = { id, task, planned_at, trigger: "schedule" | "manual" | "event", event?: {id,title,count}, state: "queued" | "running" | "ok" | "failed" | "stopped" | "skipped",
             reason?: string, session?, summary?: string, exit_code?: int, started_at?, finished_at? }   // summary: the answer's first sentence, a command's last line, or what went wrong
 ```
 
@@ -376,13 +376,13 @@ When the `automations` module is off, all task operations return `module_disable
 |---|---|---|---|---|---|
 | `task/list` | `{ after?, limit? }` → `{ items: Task[], next?, cursor }` | — | C·CLI | Paginated | Scheduled tasks (list, sidebar rows, red dot) |
 | `task/get` | `{ task }` → `{ task, next_runs: timestamp[] }` (the next 3 computed by the hub) | — | C·CLI | — | Scheduled tasks (task page) |
-| `task/create` | `{ request_id, name, triggers, action, max_running?, when_full?, close_session?, same_session?, report?, paused?: boolean }` → `{ task }` (`max_running` defaults to 1, and stays 1 for a task that writes to a session; `when_full` to `queue`; `close_session` and `same_session` to false: only a task that opens sessions with an agent can set them, and one session needs `max_running` 1) | `invalid_rule { reason }`, `device_not_usable`, `archived`, `attachment_unavailable` | C·CLI | — | Scheduled tasks (create) |
-| `task/update` | `{ task, changes: Partial<{ name, triggers, action, max_running, when_full, close_session, same_session, report }>, version }` → `{ task }` | `invalid_rule`, `device_not_usable`, `archived`, `attachment_unavailable` | C·CLI | — | Scheduled tasks (edit) |
+| `task/create` | `{ request_id, name, triggers, action, max_running?, when_full?, close_session?, same_session?, report?, paused?: boolean }` → `{ task }` (`max_running` defaults to 1, and stays 1 for a task that writes to a session; `when_full` to `queue`; `close_session` and `same_session` to false: only a task that opens sessions with an agent can set them, and one session needs `max_running` 1) | `invalid_rule { reason }`, `device_not_usable`, `attachment_unavailable` | C·CLI | — | Scheduled tasks (create) |
+| `task/update` | `{ task, changes: Partial<{ name, triggers, action, max_running, when_full, close_session, same_session, report }>, version, explicit_change? }` → `{ task }` (set the flag to remove an event trigger or topic) | `invalid_rule`, `device_not_usable`, `attachment_unavailable` | C·CLI | — | Scheduled tasks (edit) |
 | `task/delete` | `{ task }` → `{}` (deletes run records too) | — | C·CLI | — | Scheduled tasks |
 | `task/duplicate` | `{ request_id, task }` → `{ task }` (a paused copy) | — | C | — | Scheduled tasks |
 | `task/pause` | `{ task }` → `{ task }` (stops immediately) | — | C·CLI | — | Scheduled tasks |
 | `task/resume` | `{ task }` → `{ task }` (a one-time task whose time has passed cannot be resumed) | `once_done` | C·CLI | — | Scheduled tasks |
-| `task/run` | `{ request_id, task }` → `{ run }` (over `max_running` it is `queued`) | — | C·CLI | — | Scheduled tasks (run now) |
+| `task/run` | `{ request_id, task, event? }` → `{ run }` (event tasks default to the latest match) | `no_matching_event` | C·CLI | — | Scheduled tasks (run now) |
 | `task/cancel_run` | `{ run }` → `{ run }` (takes a queued run out of the queue: `skipped`, reason `cancelled`) | `run_started` | C·CLI | — | Scheduled tasks (queued runs) |
 | `task/runs` | `{ task, after?, limit? }` → `{ items: TaskRun[], next?, cursor }` (newest first) | — | C·CLI | Paginated | Scheduled tasks (run records) |
 | `task/preview` | `{ rule, timezone, count?: 1..10 }` → `{ next: timestamp[] }` (default 3; clients do not compute it themselves) | `invalid_rule { reason }` | C | — | Scheduled tasks (create, edit) |

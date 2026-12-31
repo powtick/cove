@@ -97,9 +97,9 @@ export async function markEntry(tx: SqlRunner, entry: { readonly id: string; rea
 const VIEW = `select e.id, e.version, ${COLUMNS.split(", ")
   .map((c) => `e.${c}`)
   .join(", ")}, e.event_details, p.icon as plugin_icon, s.topic_id, d.name as device,
-    coalesce(t.name, abp_projection(su.summary)->>'title', s.name, s.id, e.reason, 'Cove') as title, coalesce(abp_projection(su.summary)->'agent'->>'id', t.action->>'agent') as agent,
+    coalesce(t.name || ' · ' || (tr.event_data->>'title'), t.name, abp_projection(su.summary)->>'title', s.name, s.id, e.reason, 'Cove') as title, coalesce(abp_projection(su.summary)->'agent'->>'id', t.action->>'agent') as agent,
     coalesce(s.seen_at >= e.event_at, false) or coalesce(t.failure_seen_at >= e.event_at, false) as seen
-  from inbox_entries e left join plugins p on p.id=e.plugin_id left join tasks t on t.id = e.task_id left join sessions s on s.id = e.session_id
+  from inbox_entries e left join plugins p on p.id=e.plugin_id left join tasks t on t.id = e.task_id left join task_runs tr on tr.id=e.request_id and tr.task_id=t.id and e.kind='error' left join sessions s on s.id = e.session_id
   left join devices d on d.id = coalesce(s.node_device_id, t.action->>'device') left join abp_summaries su on su.session = s.id`;
 
 export interface EntryView {

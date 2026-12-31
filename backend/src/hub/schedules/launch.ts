@@ -46,7 +46,9 @@ export async function launch(ports: LaunchPorts, { task, run, goesOnIn }: Launch
   if (!(await allowsEventInput(ports.db, task, goesOnIn?.session))) return { ok: false, error: "invalid_params" };
   const as: Principal = { kind: "task", task: task.id, run };
   if (action.kind === "send") {
-    return ports.prompt(as, jsonObject({ session: action.session, input_id: run, parts: await messageParts(ports.db, action), when_busy: "queue" }));
+    const input = { input_id: run, parts: await messageParts(ports.db, action) };
+    if ((await sessionFacts(ports.db, action.session))?.archived) return ports.resume(as, { session: action.session, request_id: run, first_input: input });
+    return ports.prompt(as, jsonObject({ session: action.session, ...input, when_busy: "queue" }));
   }
   const parts = await messageParts(ports.db, action);
   const answer = goesOnIn && (await goOn(ports, as, goesOnIn, { input_id: run, parts }));
@@ -87,6 +89,9 @@ export const MOVING: ReadonlySet<string> = new Set(["archived", "not_live", "alr
  * again before dispatch, including restored tasks and a reused session. */
 export async function allowsEventInput(db: SqlRunner, { triggers, action }: Pick<TaskDefinition, "triggers" | "action">, continued?: string): Promise<boolean> {
   if (!triggers.some((trigger) => trigger.kind === "event")) return true;
+  return acceptsMessages(db, action, continued);
+}
+export async function acceptsMessages(db: SqlRunner, action: TaskAction, continued?: string) {
   if (action.kind === "create" && (isCommand(action) || action.config.command !== undefined)) return false;
   const target = action.kind === "send" ? action.session : continued;
   if (!target) return true;

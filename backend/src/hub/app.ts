@@ -164,10 +164,10 @@ export class HubApp {
     const wake = options.wakeJobs ?? (() => undefined);
     this.push = modules.includes("push") ? new PushCoordinator({ db, clock, scheduler, domain: options.hub.id, newId, box: this.#secretBox, wake, mobile, presence: this.presence }) : undefined;
     this.inbox = modules.includes("inbox") ? this.#makeInbox(options) : undefined;
-    this.plugins = modules.includes("plugins") ? this.#makePlugins(options) : undefined;
     this.schedules = modules.includes("automations")
       ? wireSchedules({ db, clock, scheduler, newId, push: this.push, inbox: this.inbox, wake, log: this.#log, gateway: () => this.gateway, capabilities: (device) => this.#capabilities(device) })
       : undefined;
+    this.plugins = modules.includes("plugins") ? this.#makePlugins(options) : undefined;
     const peerEvents = new PeerEvents(options.epoch);
     const store = this.#watchStore(db, peerEvents);
     this.pushTimeline = new SessionFollower(db, store, pushReader(db, this.push, options.hub.id), (session) => this.#log.error("push_timeline_failed", { session }));
@@ -228,7 +228,7 @@ export class HubApp {
   #makePlugins({ plugins, db, clock, scheduler, newId, attachmentStore: attachments, hub }: HubAppOptions) {
     if (!plugins) return;
     const runtime = { db, clock, scheduler, newId, attachments, hubVersion: hub.version, secretBox: this.#secretBox, log: this.#log };
-    return wirePlugins(plugins, { ...runtime, push: this.push, inbox: this.inbox, gateway: () => this.gateway });
+    return wirePlugins(plugins, { ...runtime, schedules: this.schedules, push: this.push, inbox: this.inbox, gateway: () => this.gateway });
   }
 
   #makeInbox({ db, clock, newId, hub }: HubAppOptions) {
