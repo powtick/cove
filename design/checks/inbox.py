@@ -755,7 +755,28 @@ async def event_search(browser, base):
         await pg.close()
 
 
+async def event_earlier(browser, base):
+    """Twelve earlier events come ten at a time; on the shorter last page the arrows are where they were pressed."""
+    pg = await opened(browser, base, EVENTS)
+    try:
+        await pg.locator("[data-entry]", has_text="Nightly build #412").locator("[data-row]").click()
+        card = pg.locator("[data-event-card]")
+        await card.get_by_role("button", name="12 earlier").click()
+        await card.get_by_text("1–10 / 12").wait_for()
+        await still(pg)
+        more = card.get_by_role("button", name="Next Page")
+        place = await more.bounding_box()
+        await more.click()
+        await card.get_by_text("11–12 / 12").wait_for()
+        assert await more.bounding_box() == place and await more.evaluate("(e) => e === document.activeElement")
+        assert await card.locator("ul[data-paged] > li").count() == 2
+        assert not pg.errors, pg.errors
+    finally:
+        await pg.close()
+
+
 CASES = {
+    "D294": ("a card's earlier events come ten at a time, and the arrows stay where they were pressed on the last page", event_earlier),
     "D291": ("one more event of a thread while its card is open: the card does not move, Done leaves the new one on the row, and Undo brings the rest back", event_arrives),
     "D286": ("long words in a plugin card's choices and lists: the tag and the note stay whole, the marks line up with the title", card_long),
     "D284": ("a plugin card that is read, sent, refused or unanswered: nothing moves, what was sent is locked, and the reason stands in it", card_waits),

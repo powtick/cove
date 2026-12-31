@@ -16,7 +16,7 @@ import { IconButton } from "../ui/IconButton";
 import { ask, useEventsChanged, useReady } from "./api";
 import { Chevron, DisclosureButton } from "./Disclosure";
 import { EventSettings, type RuleRead } from "./EventSettings";
-import { PAGE, Pager, usePages } from "./Pager";
+import { PAGE, Pager, paged, usePages } from "./Pager";
 import { Part, RowFailure } from "./Parts";
 import { attempt, leaveAt, usePluginPages } from "./store";
 
@@ -95,7 +95,7 @@ function Received({ domain, plugin, type, rule }: { domain: string; plugin: Plug
       {page?.items.length === 0 && <p className="m-0 py-1 text-base text-text3">{t("plugins.noEvents")}</p>}
       {page && (
         <>
-          <ul className="event-history m-0 list-none p-0" data-paged={page.trail.length > 1 || page.next !== undefined ? "" : undefined}>
+          <ul className="event-history m-0 list-none p-0" {...paged(page)}>
             {page.items.map((event) => (
               <EventRow key={event.id} domain={domain} plugin={plugin} event={event} />
             ))}

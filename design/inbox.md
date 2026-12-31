@@ -56,7 +56,7 @@ Events appear in Plugins after Automations. The plugin picture stands alone. The
 
 **An event's card** is a plugin request's: the same frame, focus, keys, footer and loading (§3, §4). It opens in the drawer or a sheet from the inbox, from the plugin's history and from a message that was given the event.
 
-- **What it says**: the title, the actor's name, the source and the time on one line, the content, its link. Then “2 earlier” as one row, folded. It unfolds in place, the newest first, ten at a time; each event unfolds under its own row.
+- **What it says**: the title, the actor's name, the source and the time on one line, the content, its link. Then “2 earlier” as one row, folded. It unfolds in place, the newest first, ten at a time as in the plugin's history ([modules.md §6](modules.md#6-plugins)); each event unfolds under its own row.
 - **It stays as it was opened.** A newer event of the thread changes only the row in the list. Later, Done and Send take what the card showed: what came since stays on that row, alone.
 - **Could not be read**: the reason with “Retry”, on both kinds of card.
 

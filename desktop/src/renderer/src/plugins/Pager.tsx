@@ -57,11 +57,16 @@ export function usePages<T extends Read>(read: (after: string | undefined) => Pr
   return { page, error, turn };
 }
 
+const single = ({ trail, next }: Shown<Read>) => trail.length === 1 && next === undefined;
+
+/** On the list of a page: it stays as high as a full one where there are more. */
+export const paged = (page: Shown<Read>) => ({ "data-paged": single(page) ? undefined : "" });
+
 /** Which rows of how many are shown, and the pages before and after; nothing where one page holds them all. */
 export function Pager<T extends Read>({ page, total, error, turn }: { page: Shown<T>; total: number | undefined; error: unknown; turn: (to: Trail) => void }) {
   const t = useT();
   const { trail, items, next } = page;
-  if (trail.length === 1 && next === undefined) return null;
+  if (single(page)) return null;
   const offset = (trail.length - 1) * PAGE;
   return (
     <div className="-mr-1 flex items-center gap-1 text-small text-text3 tabular-nums">

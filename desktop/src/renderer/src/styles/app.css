@@ -1805,7 +1805,8 @@ input {
 .event-history {
   container: event-history / inline-size;
 }
-.event-history[data-paged] {
+/* A shorter last page keeps the room of a full one, so ‹ › stays where it was pressed. */
+[data-paged] {
   min-height: calc(10 * var(--spacing-row));
 }
 /* The title keeps `label` of its row: the source gives way first, then how far it is. */

@@ -6,7 +6,7 @@ import { useT } from "../i18n";
 import { Unread } from "../inbox/Card";
 import { ask, useReady } from "../plugins/api";
 import { Chevron, DisclosureButton } from "../plugins/Disclosure";
-import { PAGE, Pager, usePages } from "../plugins/Pager";
+import { PAGE, Pager, paged, usePages } from "../plugins/Pager";
 import { Presence } from "../ui/Presence";
 import { EventBody } from "./EventBody";
 
@@ -40,7 +40,7 @@ export function Earlier({ domain, current, count }: { domain: string; current: P
         {open &&
           (page ? (
             <div className="flex flex-col">
-              <ul className="m-0 list-none p-0">
+              <ul className="m-0 list-none p-0" {...paged(page)}>
                 {page.items.map((event) => (
                   <EarlierRow key={event.id} event={event} />
                 ))}
