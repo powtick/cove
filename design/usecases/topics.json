@@ -4,6 +4,50 @@
   "description": "A topic's dispatch tree (who sent out whom, in the order they were opened), which closed sessions stay in it, and the mark and the number on the topic's row. A tree row is [id, depth, open].",
   "cases": [
     {
+      "id": "tree-from-main",
+      "description": "An idle main keeps its colour and uses the main label in place of a generated title. No row is selected. The child repeats the same place.",
+      "input": {
+        "main": "m",
+        "current": "m",
+        "sessions": [
+          { "id": "m", "topic": "t", "opened_at": "2026-12-07T01:00:00.000Z", "title_source": "auto", "attention": "idle" },
+          { "id": "api", "topic": "t", "by": "m", "opened_at": "2026-12-07T01:10:00.000Z", "attention": "idle" }
+        ]
+      },
+      "expected": {
+        "tree": [["m", 0, true], ["api", 1, true]],
+        "closed": [],
+        "lead": "idle",
+        "waiting": 0,
+        "display": {
+          "m": { "mainLabel": true, "selected": false, "quiet": false, "showPlace": true },
+          "api": { "mainLabel": false, "selected": false, "quiet": true, "showPlace": true }
+        }
+      }
+    },
+    {
+      "id": "tree-from-child",
+      "description": "The main keeps the user's title and its colour. Only the child on screen is selected, with both places still visible.",
+      "input": {
+        "main": "m",
+        "current": "api",
+        "sessions": [
+          { "id": "m", "topic": "t", "opened_at": "2026-12-07T01:00:00.000Z", "title_source": "user", "attention": "idle" },
+          { "id": "api", "topic": "t", "by": "m", "opened_at": "2026-12-07T01:10:00.000Z", "attention": "working" }
+        ]
+      },
+      "expected": {
+        "tree": [["m", 0, true], ["api", 1, true]],
+        "closed": [],
+        "lead": "working",
+        "waiting": 0,
+        "display": {
+          "m": { "mainLabel": false, "selected": false, "quiet": false, "showPlace": true },
+          "api": { "mainLabel": false, "selected": true, "quiet": false, "showPlace": true }
+        }
+      }
+    },
+    {
       "id": "levels-in-opening-order",
       "description": "The main session first, each session under the one that sent it out, siblings by opened_at then id. State never reorders. A session of another topic, or of none, is not in it.",
       "input": {

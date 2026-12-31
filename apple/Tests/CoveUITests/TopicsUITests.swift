@@ -96,8 +96,15 @@ final class TopicsUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Billing export"].waitForExistence(timeout: 5))
         let rows = app.buttons.matching(identifier: "topic-session")
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 5))
-        XCTAssertTrue(rows.firstMatch.isSelected, "The one it was opened from")
         keep(app, "2-tree")
+        XCTAssertFalse(rows.allElementsBoundByIndex.contains(where: \.isSelected))
+        XCTAssertTrue(rows.firstMatch.label.hasPrefix("Main conversation,"), rows.firstMatch.label)
+        for place in [
+            "Mac mini · Billing export", "MacBook Pro · lantern · feat/plugin-api",
+            "Mac mini · harbor · fix/retry-backoff", "build-01 · fieldnotes · main",
+        ] {
+            XCTAssertEqual(rows.matching(NSPredicate(format: "label ENDSWITH %@", place)).count, 1, place)
+        }
         let closed = button("Closed", in: app)
         XCTAssertTrue(
             sameColor(beside: closed, and: rows.firstMatch), "One page behind the cards and what is between them")
@@ -110,6 +117,13 @@ final class TopicsUITests: XCTestCase {
         draft.tap()
         XCTAssertTrue(app.navigationBars["Billing export"].waitForNonExistence(timeout: 5))
         keep(app, "3-other")
+        tree.tap()
+        XCTAssertTrue(draft.waitForExistence(timeout: 5))
+        XCTAssertTrue(draft.isSelected)
+        XCTAssertEqual(rows.allElementsBoundByIndex.filter(\.isSelected).count, 1)
+        keep(app, "4-tree-child")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(tree.waitForExistence(timeout: 5))
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertFalse(app.tabBars.buttons["Topics"].waitForExistence(timeout: 2), "The main session is under it")
         app.navigationBars.buttons.firstMatch.tap()

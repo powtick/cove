@@ -83,7 +83,7 @@ describe("the screens' view of the hub data", () => {
       ["agent", "Thread name"],
       ["user", "My title"],
     ] as const) {
-      expect(sessionOf(HUB_ID, { ...row, summary: { ...summary, title, title_source: titleSource } }, []).title).toBe(title);
+      expect(sessionOf(HUB_ID, { ...row, summary: { ...summary, title, title_source: titleSource } }, [])).toMatchObject({ title, title_source: titleSource });
     }
   });
 

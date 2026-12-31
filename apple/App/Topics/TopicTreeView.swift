@@ -23,7 +23,7 @@ struct TopicTreeView: View {
             if let topic {
                 Section {
                     ForEach(rows(found.tree)) { row in
-                        TopicTreeRow(row: row, current: row.node.id == current) {
+                        TopicTreeRow(row: row, current: current) {
                             routes.openSession(row.node.id, topic)
                         } toggle: {
                             fold(row.node.id)
@@ -109,7 +109,7 @@ struct TopicTreeView: View {
                         row: .init(
                             node: TopicNode(entry: entry, open: false, main: false, kids: []), depth: 0, above: [],
                             last: true, sent: 0, unfolded: true),
-                        current: entry.scopedID == current
+                        current: current
                     ) {
                         routes.openSession(entry.scopedID, topic)
                     } toggle: {
@@ -138,7 +138,7 @@ struct TopicTreeRow: View {
     }
 
     let row: Row
-    let current: Bool
+    let current: ScopedSessionID?
     let open: () -> Void
     let toggle: () -> Void
 
@@ -146,6 +146,8 @@ struct TopicTreeRow: View {
     @ScaledMetric(relativeTo: .body) private var disc = CoveTheme.Size.send
 
     private var entry: SessionListEntry { row.node.entry }
+    private var selected: Bool { row.node.isSelected(from: current) }
+    private var title: String { row.node.usesMainLabel ? String(localized: "Main conversation") : entry.displayTitle }
     /// How far each level steps in: past the line down from the mark above, and its bend.
     private var step: CGFloat { mark / 2 + CoveTheme.Radius.item + CoveTheme.Space.s1 }
     private var place: String { [entry.deviceName, branch].filter { !$0.isEmpty }.joined(separator: " · ") }
@@ -159,14 +161,12 @@ struct TopicTreeRow: View {
     var body: some View {
         // As in the session list, the number is a button of its own: the row's lies under the words.
         HStack(spacing: CoveTheme.Space.s1) {
-            AgentMarkView(
-                agentID: entry.agent, state: row.node.open ? entry.dotState : SessionDotState.none, size: mark
-            )
-            .frame(width: disc, height: disc)
-            .background { if row.node.main { Circle().fill(CoveTheme.Colors.fill2) } }
-            .allowsHitTesting(false)
+            AgentMarkView(agentID: entry.agent, state: row.node.isQuiet ? SessionDotState.none : nil, size: mark)
+                .frame(width: disc, height: disc)
+                .background { if row.node.main { Circle().fill(CoveTheme.Colors.fill2) } }
+                .allowsHitTesting(false)
             VStack(alignment: .leading, spacing: 0) {
-                SessionRowLabel(title: entry.displayTitle, color: titleColor, font: CoveTheme.Typography.body)
+                SessionRowLabel(title: title, color: titleColor, font: CoveTheme.Typography.body)
                 if row.node.open {
                     // Short of room the device goes first: the branch says most.
                     ViewThatFits(in: .horizontal) {
@@ -191,13 +191,14 @@ struct TopicTreeRow: View {
         .background { TreeLines(row: row, mark: mark, disc: disc, step: step) }
         .padding(.horizontal, CoveTheme.Space.s2)
         .background {
-            Button(action: open) { current ? CoveTheme.Colors.sel : Color.clear }.buttonStyle(.coveCell)
+            Button(action: open) { Color.clear }
+                .buttonStyle(.coveInset(CoveTheme.Radius.group, selected: selected))
         }
         .listRowInsets(EdgeInsets())
         .listRowSeparator(.hidden)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: spoken))
-        .accessibilityAddTraits(current ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction(.default, open)
         .accessibilityActions {
             if row.sent > 0, !row.node.main { Button("Sent out \(row.sent)", action: toggle) }
@@ -207,14 +208,14 @@ struct TopicTreeRow: View {
 
     private var titleColor: Color {
         guard row.node.open else { return CoveTheme.Colors.text3 }
-        return entry.dotState == .none || entry.dotState == .offline ? CoveTheme.Colors.text2 : CoveTheme.Colors.text
+        return row.node.isQuiet && !selected ? CoveTheme.Colors.text2 : CoveTheme.Colors.text
     }
 
     private var spoken: String {
         let state =
             row.node.open
             ? CoveCopy.stateLabel(entry.dotState, deviceOffline: entry.deviceOffline) : String(localized: "Closed")
-        return [entry.spokenLabel(state: state), row.node.open ? place : ""].filter { !$0.isEmpty }
+        return [entry.spokenLabel(title: title, state: state), row.node.open ? place : ""].filter { !$0.isEmpty }
             .joined(separator: ", ")
     }
 }
@@ -254,7 +255,7 @@ private struct TreeLines: View {
                 path.move(to: CGPoint(x: x(row.depth), y: middle + below))
                 path.addLine(to: CGPoint(x: x(row.depth), y: size.height))
             }
-            context.stroke(path, with: .color(CoveTheme.Colors.lineStrong), lineWidth: CoveTheme.Size.stroke)
+            context.stroke(path, with: .color(CoveTheme.Colors.hair), lineWidth: CoveTheme.Size.stroke)
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)

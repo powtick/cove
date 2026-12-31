@@ -1438,7 +1438,6 @@ input {
 /* The dispatch tree: a line down from each session's mark, a bend to every one it sent out. */
 .topic-tree {
   --topic-step: calc(var(--spacing-mark) + var(--spacing));
-  --topic-line: color-mix(in srgb, var(--color-text) 20%, var(--color-side));
 }
 
 .topic-session {
@@ -1466,15 +1465,16 @@ input {
 .topic-branch[data-under]::before {
   width: calc(var(--spacing-mark) / 2 + var(--spacing-tight));
   height: calc(var(--spacing-tight) + var(--text-base--line-height) / 2);
-  border: solid var(--topic-line);
+  border: solid var(--color-hair);
   border-width: 0 0 1px 1px;
   border-bottom-left-radius: var(--radius-item);
 }
 
 .topic-branch[data-under]:not(:last-child)::after {
+  top: calc(var(--spacing-tight) + var(--text-base--line-height) / 2 - var(--radius-item));
   bottom: 0;
   width: 1px;
-  background: var(--topic-line);
+  background: var(--color-hair);
 }
 
 .topic-acts {
