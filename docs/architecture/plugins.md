@@ -41,7 +41,7 @@ A **plugin library** is a folder or public repository with `cove-library.json` (
 - **Upgrading** runs the new version in place of the old one; if it does not start within 30 seconds, the old one goes on. Credentials, settings and the cursor stay.
 - **Removing** deletes the credentials, settings, events and files. The data folder stays, for the next plugin installed under this short name, unless the person removes it too (`delete_data`); an empty one goes. Removing a library keeps its plugins, without updates.
 
-On install, library refresh and each startup for installed plugins, the hub derives content-addressed pictures from the original PNG. It checks dimensions and bounds inflation by the scanline budget. A solid edge determines the background, transparency uses the manifest ground, and photographs fill the square. Recenter the visible bounds on a new canvas at 64% (70% for round marks), preserving pixels. A damaged installed file falls back to the module glyph without blocking startup.
+On install, library refresh and each startup for installed plugins, the hub derives content-addressed pictures from the original PNG. When a library commit has not changed, the hub reuses its cached archive to rebuild the offers and pictures. It checks dimensions and bounds inflation by the scanline budget. A solid edge determines the background, transparency uses the manifest ground, and photographs fill the square. Recenter the visible bounds on a new canvas at 64% (70% for round marks), preserving pixels. A damaged installed file falls back to the module glyph without blocking startup.
 
 Files are under the data directory's `plugins/`: `installed/` (one folder per installed version), `data/` (one folder per plugin), `libraries/` (archives) and `icons/`.
 

@@ -228,10 +228,6 @@ export async function saveLibrary(db: SqlRunner, row: LibraryContent & { readonl
   return libraryRow(saved);
 }
 
-export async function touchLibrary(db: SqlRunner, id: string, now: Date): Promise<void> {
-  await db.query("update plugin_libraries set checked_at = $2 where id = $1", [id, now.toISOString()]);
-}
-
 export async function deleteLibrary(db: SqlRunner, id: string): Promise<boolean> {
   return (await db.query("delete from plugin_libraries where id = $1", [id])).count === 1;
 }

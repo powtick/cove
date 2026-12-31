@@ -4,7 +4,7 @@ import { type Archive, openArchive } from "../../../platform/archive.js";
 import type { SqlDatabase } from "../../../platform/db.js";
 import type { Clock } from "../../../shared/clock.js";
 import { PAGE_MAX_LIMIT } from "../../../shared/constants.js";
-import { deleteLibrary, getLibrary, type LibraryRow, libraryByUrl, listLibraries, saveLibrary, touchLibrary } from "../../db/repos/plugins.js";
+import { deleteLibrary, getLibrary, type LibraryRow, libraryByUrl, listLibraries, saveLibrary } from "../../db/repos/plugins.js";
 import { type Outcome, ok, refuse } from "../../outcome.js";
 import type { PluginFiles } from "./files.js";
 import { inspectPackage, type PackageContent } from "./package.js";
@@ -84,25 +84,29 @@ export class Libraries {
       await files.saveArchive(id, bytes);
     }
     const opened = await openPackage(bytes, hubVersion);
-    return opened.ok ? pick(opened.value, path) : opened;
+    if (!opened.ok) return opened;
+    await files.saveIcons(opened.value.content.icons);
+    return pick(opened.value, path);
   }
 
   async #read(url: string, known: LibraryRow | undefined): Promise<Outcome<LibraryRow>> {
     const { db, clock, files, http, hubVersion } = this.#deps;
     const commit = await latestCommit(http, url);
     if (!commit.ok) return refuse("library_unreachable", { reason: commit.reason });
-    if (known?.commit === commit.value) {
-      await touchLibrary(db, known.id, clock.now());
-      return ok({ ...known, checked_at: clock.now().toISOString() });
+    // Presentation rules can change independently of the repository commit.
+    const cached = known?.commit === commit.value ? await files.archive(known.id) : undefined;
+    let bytes = cached;
+    if (!bytes) {
+      const got = await downloadCommit(http, url, commit.value);
+      if (!got.ok) return refuse("library_unreachable", { reason: got.reason });
+      bytes = got.value;
     }
-    const got = await downloadCommit(http, url, commit.value);
-    if (!got.ok) return refuse("library_unreachable", { reason: got.reason });
-    const opened = await openPackage(got.value, hubVersion);
+    const opened = await openPackage(bytes, hubVersion);
     if (!opened.ok) return opened;
     const { content } = opened.value;
     await files.saveIcons(content.icons);
     const row = await saveLibrary(db, { id: known?.id ?? this.#deps.newId(), url, commit: commit.value, ...content }, clock.now());
-    await files.saveArchive(row.id, got.value);
+    if (!cached) await files.saveArchive(row.id, bytes);
     return ok(row);
   }
 }

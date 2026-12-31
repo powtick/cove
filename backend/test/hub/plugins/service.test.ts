@@ -11,7 +11,7 @@ import { findPlugin } from "../../../src/hub/db/repos/plugins.js";
 import { decideOp } from "../../../src/hub/gateway/policy/index.js";
 import { Approvals } from "../../../src/hub/modules/plugins/approvals.js";
 import { PluginFiles } from "../../../src/hub/modules/plugins/files.js";
-import { openPackage, pick, type Unpacked } from "../../../src/hub/modules/plugins/libraries.js";
+import { Libraries, openPackage, pick, type Unpacked } from "../../../src/hub/modules/plugins/libraries.js";
 import { Plugins } from "../../../src/hub/modules/plugins/service.js";
 import { PushCoordinator } from "../../../src/hub/modules/push/coordinator.js";
 import { Presence } from "../../../src/hub/presence.js";
@@ -21,6 +21,7 @@ import { PLUGIN_APPROVAL_TTL_MS, PLUGIN_APPROVAL_WAIT_MS, PLUGIN_PREVIEW_TIMEOUT
 import { noopLogger } from "../../../src/shared/log.js";
 import { packed } from "../../contract/hub-plugins.js";
 import { openSchemaDatabase } from "../../db/database.js";
+import { png } from "../../png.js";
 import { FakeScheduler, testSecretBox } from "../support/fakes.js";
 import { answered, FakePlugins, obliging, settled } from "./fake.js";
 
@@ -120,7 +121,7 @@ async function fixture() {
     now += ms;
     scheduler.runDue();
   };
-  return { db, root, service, fake, received, signIn, installed, row, view, folders, restarted, advance, scheduler, newId, clock: { now: () => new Date(now) } };
+  return { db, root, files, service, fake, received, signIn, installed, row, view, folders, restarted, advance, scheduler, newId, clock: { now: () => new Date(now) } };
 }
 
 test("a plugin gets its credentials in the greeting, never in its environment, and receives only once signed in", async () => {
@@ -561,8 +562,6 @@ test("card choices are validated before claim and applied exactly once", async (
   expect(JSON.stringify(await result)).toContain("Selected");
 });
 
-import { png } from "../../png.js";
-
 test("startup rebuilds icons from installed originals and tolerates damaged files", async () => {
   const { service, root, db, row } = await fixture();
   expect((await service.install(await unpacked({ icon: "icon.png" }, { "icon.png": png() }), "chat", null)).ok).toBe(true);
@@ -574,4 +573,35 @@ test("startup rebuilds icons from installed originals and tolerates damaged file
   await writeFile(join(root, "installed", saved.folder, "icon.png"), "bad");
   await service.start();
   expect((await row()).icon).toBeNull();
+});
+
+test("a library refresh rebuilds artwork from its cached commit and installs can restore it independently", async () => {
+  const { db, root, files, clock, newId } = await fixture();
+  let downloads = 0;
+  const libraries = new Libraries({
+    db,
+    files,
+    clock,
+    newId,
+    hubVersion: "0.2.0",
+    http: async (url) => {
+      if (url.includes("/info/refs")) return new Response("0032" + "a".repeat(40) + " HEAD");
+      downloads++;
+      return new Response(packed({ "cove-plugin.json": { ...manifest, icon: "icon.png" }, "icon.png": png() }));
+    },
+  });
+  const first = await libraries.add("https://example.org/our/plugins");
+  if (!first.ok) throw new Error(first.error);
+  const { id, offers } = first.value;
+  const icon = offers[0]?.icon;
+  if (!icon) throw new Error("missing icon");
+  const path = join(root, "icons", icon + ".png");
+  await rm(path);
+  await db.query("update plugin_libraries set offers='[]'");
+  expect(await libraries.refresh(id)).toMatchObject({ ok: true, value: { offers: [{ icon }] } });
+  expect((await readFile(path)).readUInt32BE(16)).toBe(100);
+  await rm(path);
+  expect((await libraries.unpack(id, "")).ok).toBe(true);
+  expect((await readFile(path)).readUInt32BE(16)).toBe(100);
+  expect(downloads).toBe(1);
 });
