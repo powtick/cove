@@ -33,8 +33,15 @@ export interface Failure {
   readonly error: unknown;
 }
 
+/** Where the list of plugins was left: how far it was scrolled, and the row whose page was opened from it. */
+interface Left {
+  readonly top: number;
+  readonly row?: string;
+}
+
 interface PluginsState {
   readonly page: OpenPage | null;
+  readonly left: Left;
   readonly dialog: PluginDialog | null;
   readonly libraries: Readonly<Record<string, readonly PluginLibrary[]>>;
   /** Rows with something under way. */
@@ -45,15 +52,19 @@ interface PluginsState {
   setLibraries(domain: string, libraries: readonly PluginLibrary[]): void;
 }
 
+/** The row of the list a page is opened from. */
+export const rowOf = (page: OpenPage): string => (page.kind === "plugin" ? `plugin:${page.id}` : `offer:${page.library?.id}:${page.offer.path}`);
+
 export const usePluginPages = create<PluginsState>()((set) => ({
   page: null,
+  left: { top: 0 },
   dialog: null,
   libraries: {},
   busy: {},
   failure: null,
   show: (page) => {
     if (page) useStore.getState().setDomain(page.domain);
-    set({ page, dialog: null, failure: null });
+    set((s) => ({ page, dialog: null, failure: null, left: !page && s.page ? { ...s.left, row: rowOf(s.page) } : s.left }));
   },
   ask: (dialog) => set({ dialog, failure: null }),
   setLibraries: (domain, libraries) => set((s) => ({ libraries: { ...s.libraries, [domain]: libraries } })),

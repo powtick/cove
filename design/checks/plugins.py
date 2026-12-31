@@ -190,12 +190,52 @@ async def filtered(browser, base):
         await p.close()
 
 
+async def back(browser, base):
+    """Back from a plugin the list is where it was left, with the keyboard on that row; pressed with the mouse it shows nothing it did not before."""
+    p = await open_plugins(browser, base)
+    try:
+        await p.set_viewport_size({"width": 1280, "height": 320})
+        rows = p.locator("[data-plugin-row]")
+        listed = "[...document.querySelectorAll('[data-plugin-row]')].map((row) => row.getBoundingClientRect().top)"
+        held = "document.activeElement.closest('[data-plugin-row]')?.dataset.pluginRow ?? null"
+        last = rows.last.get_by_role("button").first
+        await last.scroll_into_view_if_needed()
+        before, name = await p.evaluate(listed), await rows.last.get_attribute("data-plugin-row")
+        assert before[0] < 0, "the list has to scroll for this"
+        for leave in ("Escape", None):
+            await last.click()
+            await expect(rows).to_have_count(0)
+            if leave:
+                await p.keyboard.press(leave)
+            else:
+                await p.get_by_role("navigation", name="插件").get_by_role("button", name="插件", exact=True).click()
+            await expect(rows.last).to_be_visible()
+            assert await p.evaluate(listed) == before and await p.evaluate(held) == name
+        # The row before is right there for the keyboard, past its menu, and an installed one's menu does not stay when the pointer left.
+        await p.keyboard.press("Shift+Tab")
+        await p.keyboard.press("Shift+Tab")
+        await p.keyboard.press("Enter")
+        await expect(rows).to_have_count(0)
+        await p.keyboard.press("Escape")
+        await expect(rows.last).to_be_visible()
+        mail = domain(p, "studio").locator("[data-plugin-row^='plugin:']").filter(has=p.get_by_role("button", name="更多"))
+        await mail.first.get_by_role("button").first.click()
+        await expect(rows).to_have_count(0)
+        await p.get_by_role("navigation", name="插件").get_by_role("button", name="插件", exact=True).click()
+        await p.mouse.move(700, 5)
+        await expect(mail.first.get_by_role("button", name="更多").locator("xpath=ancestor::span[1]")).to_have_css("opacity", "0")
+        assert not p.errors, p.errors
+    finally:
+        await p.close()
+
+
 CASES = {
     "D240": ("installing a plugin says what it may do, signs in, takes a refused answer back to its step, and asks each thing of that domain once", install),
     "D241": ("an expired sign-in shows on its row and the rail until signed in again; Update and Remove go once, Cancel sends nothing", trouble),
     "D242": ("a plugin's events open in place five a page, a tool that writes asks before running, Esc goes back", page),
     "D243": ("the plugins' columns follow the window's width without horizontal scrolling", widths),
     "D244": ("the domain filter narrows the plugins, closes a hidden domain's page and leaves the rail's dot", filtered),
+    "D282": ("back from a plugin's page the list is scrolled where it was, with the keyboard on that plugin's row", back),
 }
 
 
