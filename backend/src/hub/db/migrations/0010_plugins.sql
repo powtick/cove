@@ -1,3 +1,31 @@
+-- Add only. Approvals of plugin tools, plugin entries in the inbox, and events as triggers and messages. One file, because
+-- the release before can fall back only onto the structure one migration ahead of its own.
+
+-- Retain the display name and installation identity for a receipt after removal.
+alter table inbox_entries add column plugin_id text, add column plugin_name text;
+create index inbox_entries_plugin on inbox_entries(plugin_id) where plugin_id is not null;
+
+-- A plugin request belongs to the hub, even when a terminal outside a session made it. A group of events belongs to its plugin.
+alter table inbox_entries drop constraint inbox_entries_check;
+alter table inbox_entries add constraint inbox_entries_subject
+  check (session_id is not null or task_id is not null or interaction_kind is not distinct from 'plugin'
+    or (plugin_id is not null and interaction_kind is not distinct from 'plugin_event'));
+alter table notifications drop constraint notifications_subject;
+alter table notifications add constraint notifications_subject
+  check (session_id is not null or task_id is not null or interaction_kind is not distinct from 'plugin'
+    or interaction_kind is not distinct from 'plugin_event');
+
+-- Keep the snapshot independent of the installation, so removal can be explained at decision time.
+create table plugin_approvals (
+  id text primary key,
+  snapshot jsonb not null,
+  state text not null check (state in ('pending', 'running')),
+  expires_at timestamptz not null,
+  created_at timestamptz not null,
+  updated_at timestamptz not null
+);
+create index plugin_approvals_expiry on plugin_approvals (expires_at) where state = 'pending';
+
 -- The event payload can expire without erasing a message's identity or its titles.
 alter table plugin_events add column blocks jsonb;
 create table plugin_event_messages (
@@ -38,14 +66,6 @@ create table plugin_inbox_types (
 );
 alter table plugin_events add column inbox_entry text references inbox_entries(id) on delete set null;
 create index plugin_events_inbox on plugin_events(inbox_entry, happened_at, id) where inbox_entry is not null;
-alter table inbox_entries drop constraint inbox_entries_subject;
-alter table inbox_entries add constraint inbox_entries_subject
-  check (session_id is not null or task_id is not null or interaction_kind is not distinct from 'plugin'
-    or (plugin_id is not null and interaction_kind is not distinct from 'plugin_event'));
-alter table notifications drop constraint notifications_subject;
-alter table notifications add constraint notifications_subject
-  check (session_id is not null or task_id is not null or interaction_kind is not distinct from 'plugin'
-    or interaction_kind is not distinct from 'plugin_event');
 
 -- Only open groups may collect additional events. Notice ids can span multiple groups.
 alter table inbox_entries add column event_group text, add column event_notice text, add column event_details jsonb;

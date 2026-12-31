@@ -592,8 +592,6 @@ ABP hosted tables are written only in `abp-store/`'s own transactions, never in 
 | `0007_topics.sql` | `session_topics`, and `topic_id` and `replaced_by` of `sessions` ([topics.md](topics.md#5-table)) |
 | `0008_inbox.sql` | `inbox_entries`, `inbox_epoch`, `inbox_seq` and `inbox_since` of `sessions` ([inbox.md](inbox.md#5-table)), `report` of `tasks` (§3.4) |
 | `0009_topic_homes.sql` | [Topic homes and projects](topics.md) with retained names and one active copy per topic, `sessions.report_default`, `delegations` keyed by session and input with immutable return paths, optional wake epoch and a renewable wait, and `turn_reports` keyed by session, turn, recipient and phase (question occurrence or final), with receipt or stable input ID, destination, body and send status. A `turn_report` job per delegated input retries pending mail in `seq_id` order across restarts. |
-| `0010_plugin_approvals.sql` | `plugin_approvals` and a plugin request without a session or task in `notifications` and `inbox_entries` |
-| `0011_inbox_plugins.sql` | Inbox entries retain the plugin id and display name. Read the icon from the current installation. |
-| `0012_plugin_events.sql` | Event blocks, delivery receipts and inbox routing (§3.10). |
+| `0010_plugins.sql` | `plugin_approvals`, a plugin's requests and events in `notifications` and `inbox_entries` with its id and display name, event blocks, delivery receipts and inbox routing (§3.10), and events as triggers of tasks |
 
 - Change tables in a new migration; shipped files are append-only, see [database.md §4](database.md#4-migrations-on-upgrade). `schema_migrations` is maintained by the migration program, with `version integer` as the positive integer primary key, and required `checksum text` and `applied_at timestamptz`.
