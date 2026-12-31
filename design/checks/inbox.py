@@ -512,7 +512,31 @@ async def card_waits(browser, base):
         await pg.close()
 
 
+async def card_long(browser, base):
+    """Long words in a card's choices and lists wrap where they belong: the tag and a note's words stay whole, the marks line up with the title."""
+    pg = await opened(browser, base, "data=demo&module=inbox&lang=en&card=choice", width=1200)
+    try:
+        await pg.locator(CARD_ROW).click()
+        card = pg.locator("[data-approval]")
+        await card.get_by_role("textbox").wait_for()
+        lines, marks, note = await card.evaluate("""(card) => {
+          const lay = (text, words) => { const walk = document.createTreeWalker(card, NodeFilter.SHOW_TEXT);
+            while (walk.nextNode()) if (walk.currentNode.data === text) { walk.currentNode.data = words; return walk.currentNode; } };
+          const tall = (node) => { const range = document.createRange(); range.selectNodeContents(node); return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size; };
+          lay('Both free', 'Both are free, but one of them has to leave twenty minutes before the end for the train');
+          const label = lay('Friday 14:00', 'Friday 14:00 in the third meeting room, with ten minutes before it for signing in at the door');
+          lay('Lee', 'a-very-long-attachment-name-without-any-break-1234567890-abcdefghijklmnopqrstuvwxyz-final-version-of-the-third-review.pdf');
+          const left = (e) => e.getBoundingClientRect().left;
+          return [[tall(label) > 1, tall(lay('Recommended', 'Recommended'))], [...card.querySelectorAll('input')].map((e) => left(e) - left(card.querySelector('h2'))),
+            tall(lay('lee@example.net', 'application/pdf · 23.8 MB'))];
+        }""")
+        assert lines == [True, 1] and note == 1 and set(marks) == {0}, (lines, marks, note)
+    finally:
+        await pg.close()
+
+
 CASES = {
+    "D283": ("long words in a plugin card's choices and lists: the tag and the note stay whole, the marks line up with the title", card_long),
     "D281": ("a plugin card that is read, sent, refused or unanswered: nothing moves, what was sent is locked, and the reason stands in it", card_waits),
     "D280": ("the keyboard goes along with a plugin card: into it, into its session and back, to its row, and to the next row once it is answered", card_focus),
     "D279": ("in a plugin card Esc closes the menu, then leaves the box, then closes the card; Return in the box returns the request", card_keys),

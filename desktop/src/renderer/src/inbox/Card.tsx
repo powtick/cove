@@ -171,9 +171,9 @@ export function Blocks({
               {b.items.map((item, j) => {
                 const itemKey = item.text + "-" + j;
                 return (
-                  <li key={itemKey} className="flex justify-between gap-1 px-2 py-1">
-                    <span className={item.format === "code" ? "font-mono" : ""}>{item.text}</span>
-                    <span className="text-text2">{item.note}</span>
+                  <li key={itemKey} className="flex items-baseline gap-1 px-2 py-1">
+                    <span className={`min-w-0 flex-1 ${item.format === "code" ? "font-mono" : ""}`}>{item.text}</span>
+                    {item.note && <span className="max-w-1/2 shrink-0 text-right wrap-break-word text-text2">{item.note}</span>}
                   </li>
                 );
               })}
@@ -188,17 +188,19 @@ export function Blocks({
             {b.options.map((o) => {
               const on = selected.includes(o.id);
               return (
-                <label key={o.id} className={on ? "flex items-center gap-1 rounded-item bg-fill2 p-1" : "flex items-center gap-1 rounded-item p-1 hover:bg-fill"}>
+                <label key={o.id} className="-mx-1 flex items-baseline gap-1 rounded-row px-1 py-tight hover:bg-fill has-checked:bg-sel">
                   <input
                     type={b.multi ? "checkbox" : "radio"}
                     name={b.id}
                     checked={on}
-                    className="accent-accent"
+                    className="m-0 shrink-0 accent-accent"
                     onChange={() => pick?.(b.id, b.multi ? (on ? selected.filter((v) => v !== o.id) : [...selected, o.id]) : o.id)}
                   />
-                  {o.label}
-                  <span className="text-small text-text2">{o.detail}</span>
-                  {o.recommended && <span className="rounded-item bg-fill px-1 text-small text-text2">{t("detail.recommended")}</span>}
+                  <span className="min-w-0 flex-1">
+                    {o.label}
+                    {o.recommended && <span className="ml-1 rounded-tag bg-accent-fill px-tight text-caption whitespace-nowrap">{t("detail.recommended")}</span>}
+                    {o.detail && <span className="ml-1 text-text3">{o.detail}</span>}
+                  </span>
                 </label>
               );
             })}
