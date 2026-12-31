@@ -16,18 +16,29 @@ public struct DomainRecord: Identifiable, Hashable, Sendable, Codable {
             if let preferredAddress, !dialAddresses.contains(preferredAddress) { self.preferredAddress = nil }
         }
     }
+    public private(set) var relayAddr: String?
     public private(set) var preferredAddress: String?
 
-    public var dialAddresses: [String] { HubAddress.ordered(addresses, preferred: preferredAddress) }
+    public var dialAddresses: [String] {
+        HubAddress.ordered(addresses, preferred: relayAddr == preferredAddress ? nil : preferredAddress)
+    }
 
     mutating func remember(_ address: String) {
         let value = HubAddress.normalizeAddress(address)
         if dialAddresses.contains(value) { preferredAddress = value }
     }
 
-    mutating func replaceAddresses(_ addrs: [String]) {
+    mutating func replaceAddresses(_ addrs: [String], relayAddr: String? = nil) {
         let next = HubAddress.ordered(addrs)
-        if !next.isEmpty { addresses = next }
+        if next.contains(where: { !Self.local($0) }) || (!next.isEmpty && addresses.allSatisfy(Self.local)) {
+            self.relayAddr = relayAddr
+            addresses = next
+        }
+    }
+
+    private static func local(_ address: String) -> Bool {
+        let host = HubAddress.httpsURL(address: address, path: "/")?.host?.lowercased() ?? ""
+        return ["localhost", "localhost.", "[::1]", "::1"].contains(host) || host.hasPrefix("127.")
     }
 
     /// Pinned SPKI SHA-256 fingerprint of the hub's TLS certificate.
@@ -43,12 +54,14 @@ public struct DomainRecord: Identifiable, Hashable, Sendable, Codable {
         id: String,
         name: String,
         addresses: [String],
+        relayAddr: String? = nil,
         fingerprint: Fingerprint,
         clientID: String? = nil,
         deviceID: String? = nil
     ) {
         self.id = id
         self.name = name
+        self.relayAddr = relayAddr
         self.addresses = HubAddress.ordered(addresses)
         self.fingerprint = fingerprint
         self.clientID = clientID

@@ -4,14 +4,15 @@ import type { JsonValue } from "@agent-bridge/protocol";
 import type * as z from "zod";
 import { callTimeoutMs } from "../../ops/call-timeout.js";
 import { cliWriteId, lostCliReply } from "../../ops/cli-session.js";
+import { ROUTE_WRITES } from "../../ops/index.js";
 import { NODE_REQUESTS, type NodeToHub, NodeToHubSchema } from "../../ops/node-control.js";
 import type { Scheduler, TimerHandle } from "../../platform/clock.js";
-import { watchNetwork } from "../../platform/network.js";
 import type { WsConnection } from "../../platform/socket.js";
 import { NODE_REQUEST_TIMEOUT_MS } from "../../shared/constants.js";
 import { runDetached } from "../../shared/detached.js";
 import { errorCodeForLog, type Logger, noopLogger } from "../../shared/log.js";
 import type { AgentFileStatus, DeviceAgent, LoginKeychain, Resources, UpdateTargetState } from "../../shared/schemas/device.js";
+import { isLoopbackEndpoint } from "../../shared/schemas/network.js";
 import type { CoveWorkspace } from "../../shared/schemas/workspace.js";
 import type { RequestLedger, RequestStatusResult } from "../requests/ledger.js";
 import type { IdentityStore } from "../storage/identity.js";
@@ -20,6 +21,7 @@ import { watchHeartbeat } from "./heartbeat.js";
 import { type HubClient, HubDialError } from "./hub-client.js";
 import type { LinkManager } from "./links.js";
 import type { OutboxStateUpdate } from "./outbox.js";
+import { NodeRoutes } from "./routes.js";
 
 /** An op's answer. `memo` is kept in the request ledger beside the result and never sent to the hub. */
 export type OpCallOutcome = { readonly ok: true; readonly result: JsonValue; readonly memo?: JsonValue } | { readonly ok: false; readonly error: NodeError };
@@ -75,8 +77,7 @@ export class ControlLink {
   readonly #links: LinkManager;
   readonly #ledger: RequestLedger;
   readonly #readFacts: () => Promise<NodeFacts>;
-  readonly #readNetworkHosts: ControlLinkOptions["readNetworkHosts"];
-  #network: ReturnType<typeof watchNetwork> | undefined;
+  readonly #routes: NodeRoutes;
   readonly #onOpCall: OpCallHandler;
   readonly #callbacks: ControlLinkCallbacks;
   readonly #requestTimeoutMs: number;
@@ -96,7 +97,7 @@ export class ControlLink {
     this.#links = options.links;
     this.#ledger = options.ledger;
     this.#readFacts = options.readFacts;
-    this.#readNetworkHosts = options.readNetworkHosts;
+    this.#routes = new NodeRoutes(options, (hosts) => this.#sendIfConnected({ type: "host_addresses", hosts }));
     this.#onOpCall = options.onOpCall;
     this.#callbacks = options.callbacks ?? {};
     this.#requestTimeoutMs = options.requestTimeoutMs ?? NODE_REQUEST_TIMEOUT_MS;
@@ -118,7 +119,7 @@ export class ControlLink {
   /** Resolves once all in-flight op_call handlers and identity writes have settled. */
   async idle(): Promise<void> {
     await this.#inFlightOps;
-    await this.#network?.idle();
+    await this.#routes.network?.idle();
     await this.#identity.idle();
   }
 
@@ -129,26 +130,9 @@ export class ControlLink {
   }
 
   stop(): void {
-    this.#stopReporting();
+    this.#routes.stop();
     this.#rejectAllPending("control link stopped");
     this.#apply(this.#machine.handle({ type: "stop" }));
-  }
-
-  #startReporting(): void {
-    if (!this.#readNetworkHosts) return;
-    this.#network = watchNetwork({
-      scheduler: this.#scheduler,
-      read: this.#readNetworkHosts,
-      publish: (hosts) => {
-        this.#sendIfConnected({ type: "host_addresses", hosts });
-      },
-      onError: () => this.#log.warn("host_addresses_failed"),
-    });
-  }
-
-  #stopReporting(): void {
-    if (this.#network) runDetached("stop_network", this.#network.stop());
-    this.#network = undefined;
   }
 
   // ------------------------------------------------------------------ node → hub notifications
@@ -271,7 +255,7 @@ export class ControlLink {
 
       const frame = NodeToHubSchema.parse({ type, id, ...params });
       this.#ws?.sendText(JSON.stringify(frame));
-    });
+    }).finally(writeId || (type === "cli_call" && typeof params.op === "string" && ROUTE_WRITES.has(params.op)) ? this.#hub.recovery.hold() : undefined);
   }
 
   #apply(outputs: readonly ControlOutput[]): void {
@@ -282,7 +266,7 @@ export class ControlLink {
 
   #disconnected(reason?: string): void {
     this.#log.info("hub_control_disconnected", { reason: errorCodeForLog(reason, "control_closed") });
-    this.#stopReporting();
+    this.#routes.stop();
     this.#rejectAllPending(reason ?? "hub disconnected");
     this.#callbacks.onDisconnected?.(reason);
   }
@@ -316,7 +300,7 @@ export class ControlLink {
         return;
       case "connected":
         this.#log.info("hub_control_connected", { device: output.welcome.device_id, addr: this.#hub.addr });
-        if (output.welcome.report_host_addresses) this.#startReporting();
+        this.#routes.watch(output.welcome.report_host_addresses);
         this.#callbacks.onConnected?.(output.welcome);
         return;
       case "disconnected":
@@ -332,7 +316,9 @@ export class ControlLink {
         this.#callbacks.onResourcesRate?.(output.interval_s);
         return;
       case "op_call": {
-        const task = this.#handleOpCall(output.id, output.op, output.params, output.request_id);
+        const task = this.#handleOpCall(output.id, output.op, output.params, output.request_id).finally(
+          output.request_id || output.op === "fs/download" || output.op === "fs/write_chunk" ? this.#hub.recovery.hold() : undefined,
+        );
         this.#inFlightOps = this.#inFlightOps.then(() => task).catch(() => undefined);
         runDetached("op_call", task);
         return;
@@ -343,8 +329,7 @@ export class ControlLink {
         return;
       }
       case "persist_hub":
-        runDetached("persist_hub", this.#identity.updateHub(output.addrs, output.fingerprint));
-        return;
+        return this.#routes.persist(output, this.welcome?.report_host_addresses);
       case "persist_credential":
         runDetached("persist_credential", this.#identity.rotateCredential(output.credential));
         return;
@@ -356,12 +341,12 @@ export class ControlLink {
         });
         return;
       case "outdated":
-        this.#stopReporting();
+        this.#routes.stop();
         this.#rejectAllPending("node_outdated");
         this.#callbacks.onOutdated?.(output.min_version);
         return;
       case "removed":
-        this.#stopReporting();
+        this.#routes.stop();
         this.#rejectAllPending("node_removed");
         runDetached(
           "identity_remove",
@@ -416,7 +401,8 @@ export class ControlLink {
 
     const facts = await this.#readFacts();
     if (this.#ws !== conn) return;
-    this.#apply(this.#machine.handle({ type: "ws_opened", facts }));
+    const local = [this.#hub.addr, this.#identity.current?.hub.fallback].find((addr) => addr && isLoopbackEndpoint(addr));
+    this.#apply(this.#machine.handle({ type: "ws_opened", facts, local }));
   }
 
   #onTextFrame(text: string): void {

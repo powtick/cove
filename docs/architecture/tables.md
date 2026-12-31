@@ -474,7 +474,7 @@ Index `(session_id, id desc)` for paging history. On a successful switch, the ga
 | `finished_at` | `timestamptz` | Nullable |
 
 - partial unique `(state) where state = 'running'`; index `(started_at desc)`.
-- `update/retry` opens a new round (a new row) targeting online devices not yet on the target version at the time; if the hub is already on the target version, no hub row is created.
+- A late node success locks the latest `updates` row before correcting its failed `update_targets` row. It clears the error and sets the round to `done` when all targets are done, preserving `finished_at` and leaving jobs alone. `node_removed` and hub failures stand. `update/retry` opens a new round (a new row) targeting online devices not yet on the target version at the time; if the hub is already on the target version, no hub row is created.
 
 `update_targets`
 

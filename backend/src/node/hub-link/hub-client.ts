@@ -1,5 +1,7 @@
-// The node's one way to its hub. The control connection tries every address at once and the first that answers is
+// The node's one way to its hub. The control connection tries direct addresses first and the first that answers is
 // kept until it has to be opened again; every other link, download and upload goes to that same address.
+import { CLIENT_ROUTES, NODE_ROUTES } from "../../ops/http.js";
+import { DirectRecovery, raceRoutes } from "../../ops/routes.js";
 import type { Clock, Scheduler } from "../../platform/clock.js";
 import { type NodeDownloadResponse, type NodeHttpClient, type NodeUploadRequest, type NodeUploadResponse, PartialBody } from "../../platform/http.js";
 import type { WsConnection, WsDialer } from "../../platform/socket.js";
@@ -57,9 +59,13 @@ export class HubClient {
   readonly #o: HubClientOptions;
   readonly #log: Logger;
   #addr: string | undefined;
+  readonly recovery: DirectRecovery;
+  #control?: WsConnection;
 
   constructor(options: HubClientOptions) {
     this.#o = options;
+    const clock = { now: () => options.clock.now(), after: (ms: number, fn: () => void) => options.scheduler.scheduleOnce(fn, ms).cancel };
+    this.recovery = new DirectRecovery(clock, () => this.#control?.close(1000, "direct_available"));
     this.#log = options.log ?? noopLogger;
   }
 
@@ -68,35 +74,58 @@ export class HubClient {
     return this.#o.identity.current && this.#addr;
   }
 
-  /** Opens the control connection: all addresses at once, and the first to answer becomes the address in use. */
+  watchDirect(): boolean {
+    const hub = this.#o.identity.current?.hub;
+    if (!hub?.relay_addr || hub.relay_addr !== this.addr || hub.addrs.length < 2) {
+      this.recovery.stop();
+      return false;
+    }
+    this.recovery.watch(
+      JSON.stringify(hub),
+      hub.addrs.filter((addr) => addr !== hub.relay_addr),
+      async (addr, signal) => {
+        const get = async (path: string) => {
+          signal.throwIfAborted();
+          const res = await this.#o.http.download({ url: hubUrl(addr, path, "https"), fingerprint: hub.fingerprint, signal });
+          if (res.status !== 200 || !res.bytes) throw new HubUnreachable();
+          return JSON.parse(new TextDecoder().decode(res.bytes));
+        };
+        const health = NODE_ROUTES["GET /healthz"];
+        health.response.parse(await get(health.path));
+        const info = CLIENT_ROUTES["GET /auth/info"];
+        if (info.response.parse(await get(info.path)).hub_id !== hub.id) throw new HubUnreachable();
+      },
+    );
+    return true;
+  }
   async connect(addrs: readonly string[], fingerprint: string): Promise<WsConnection> {
     const bearerToken = this.#o.identity.current?.credential;
     if (bearerToken === undefined) throw new HubUnreachable();
     const failures: Record<string, string> = {};
-    const attempts = addrs.map((addr) => ({ addr, abort: new AbortController() }));
-    let winner: AbortController | undefined;
+    const { fallback } = this.#o.identity.current?.hub ?? {};
     try {
-      return await Promise.any(
-        attempts.map(async ({ addr, abort }) => {
-          try {
-            const conn = await this.#o.dialer.dial({ url: hubUrl(addr, "/node", "wss"), bearerToken, fingerprint, signal: abort.signal });
-            if (winner === undefined) {
-              winner = abort;
-              this.#addr = addr;
-              return conn;
-            }
-            conn.close(1000, "superseded");
-          } catch (error) {
-            failures[addr] = errorCodeForLog(error, "control_dial_failed");
-            throw error;
-          }
-          throw new Error("another address answered first");
-        }),
-      );
+      return await this.#race(addrs, bearerToken, fingerprint, failures);
     } catch {
+      if (fallback && !addrs.includes(fallback)) return this.#race([fallback], bearerToken, fingerprint, failures);
       throw new HubDialError(failures);
-    } finally {
-      for (const { abort } of attempts) if (abort !== winner) abort.abort();
+    }
+  }
+
+  async #race(addrs: readonly string[], bearerToken: string, fingerprint: string, failures: Record<string, string>): Promise<WsConnection> {
+    try {
+      const winner = await raceRoutes(addrs, this.#o.identity.current?.hub.relay_addr, this.recovery.clock, async (addr, signal) => ({
+        addr,
+        link: await this.#o.dialer.dial({ url: hubUrl(addr, "/node", "wss"), bearerToken, fingerprint, signal }),
+      }));
+      this.#addr = winner.addr;
+      this.#control = winner.link;
+      return winner.link;
+    } catch (error) {
+      if (!(error instanceof AggregateError)) throw error;
+      [...new Set(addrs)].forEach((addr, i) => {
+        failures[addr] = errorCodeForLog(error.errors[i], "control_dial_failed");
+      });
+      throw new HubDialError(failures);
     }
   }
 
@@ -109,10 +138,19 @@ export class HubClient {
   async upload(path: string, request: HubUpload): Promise<NodeUploadResponse> {
     const { addr, bearerToken, fingerprint } = this.#target();
     if (!this.#o.http.upload) throw new Error("this transport cannot upload");
-    return this.#o.http.upload({ ...request, url: hubUrl(addr, path, "https"), bearerToken, fingerprint });
+    const release = this.recovery.hold();
+    try {
+      return await this.#o.http.upload({ ...request, url: hubUrl(addr, path, "https"), bearerToken, fingerprint });
+    } finally {
+      release();
+    }
   }
 
-  async download(path: string, { anonymous = false, resume = false }: HubDownloadOptions = {}): Promise<NodeDownloadResponse> {
+  download(path: string, options?: HubDownloadOptions): Promise<NodeDownloadResponse> {
+    return this.#download(path, options).finally(this.recovery.hold());
+  }
+
+  async #download(path: string, { anonymous = false, resume = false }: HubDownloadOptions = {}): Promise<NodeDownloadResponse> {
     const { clock, http } = this.#o;
     const partial = resume ? new PartialBody() : undefined;
     let received = 0;

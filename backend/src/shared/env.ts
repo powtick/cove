@@ -50,8 +50,15 @@ export interface ProcessEnvConfig {
   readonly joinToken?: string;
   readonly sessionId?: string;
   readonly install?: "docker" | "direct";
-  /** `cove hub`: `COVE_HUB_DIR`, `COVE_HUB_LISTEN`, `COVE_HUB_ADDRS` (comma-separated), `COVE_DATABASE_URL`. */
-  readonly hub: { readonly dataDir?: string; readonly listen?: string; readonly addrs?: readonly string[]; readonly modules?: readonly string[]; readonly databaseUrl?: string };
+  /** `cove hub`: `COVE_HUB_DIR`, `COVE_HUB_LISTEN`, `COVE_HUB_ADDRS` (comma-separated), `COVE_HUB_RELAY_ADDR`, `COVE_DATABASE_URL`. */
+  readonly hub: {
+    readonly dataDir?: string;
+    readonly listen?: string;
+    readonly addrs?: readonly string[];
+    readonly relay_addr?: string;
+    readonly modules?: readonly string[];
+    readonly databaseUrl?: string;
+  };
   readonly inheritedEnv: Readonly<Record<string, string>>;
 }
 
@@ -69,6 +76,7 @@ export function readProcessEnv(env: Environment = process.env, platform: NodeJS.
 
   const hubDir = nonEmpty(envValue(env, "COVE_HUB_DIR", platform));
   const hubListen = nonEmpty(envValue(env, "COVE_HUB_LISTEN", platform));
+  const relay = nonEmpty(envValue(env, "COVE_HUB_RELAY_ADDR", platform));
   const hubAddrs = nonEmpty(envValue(env, "COVE_HUB_ADDRS", platform))
     ?.split(",")
     .map((a) => a.trim())
@@ -82,6 +90,7 @@ export function readProcessEnv(env: Environment = process.env, platform: NodeJS.
     ...(modules === undefined ? {} : { modules }),
     ...(hubDir === undefined ? {} : { dataDir: hubDir }),
     ...(hubListen === undefined ? {} : { listen: hubListen }),
+    ...(relay && { relay_addr: relay }),
     ...(hubAddrs === undefined ? {} : { addrs: hubAddrs }),
     ...(databaseUrl === undefined ? {} : { databaseUrl }),
   };

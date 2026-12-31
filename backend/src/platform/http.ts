@@ -29,6 +29,7 @@ export class PartialBody {
 }
 
 export interface NodeDownloadRequest {
+  readonly signal?: AbortSignal;
   readonly url: string;
   readonly bearerToken?: string;
   readonly fingerprint?: string;
@@ -71,7 +72,7 @@ function rangeStart(header: string | undefined): number | undefined {
   return start ? Number(start) : undefined;
 }
 
-function downloadPinned({ url, bearerToken, partial = new PartialBody() }: NodeDownloadRequest, fingerprint: string): Promise<NodeDownloadResponse> {
+function downloadPinned({ url, bearerToken, signal, partial = new PartialBody() }: NodeDownloadRequest, fingerprint: string): Promise<NodeDownloadResponse> {
   const address = new URL(url);
   if (address.protocol !== "https:") return Promise.reject(new Error("a pinned download requires HTTPS"));
   const from = partial.size;
@@ -80,7 +81,7 @@ function downloadPinned({ url, bearerToken, partial = new PartialBody() }: NodeD
     ...(bearerToken === undefined ? {} : { Authorization: `Bearer ${bearerToken}` }),
     ...(from > 0 && { Range: `bytes=${from}-` }),
   };
-  return pinnedGet({ url: address, fingerprint, headers }, (req) => {
+  return pinnedGet({ url: address, fingerprint, headers, signal }, (req) => {
     return new Promise((resolve, reject) => {
       req.once("error", reject);
       req.once("response", (response) => {

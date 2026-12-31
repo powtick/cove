@@ -28,6 +28,7 @@ export interface HubIdentity {
   readonly version: string;
   readonly install: "docker" | "direct";
   readonly addrs: readonly string[];
+  readonly relay_addr?: string | undefined;
   readonly fingerprint: string;
 }
 

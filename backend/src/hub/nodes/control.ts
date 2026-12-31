@@ -32,6 +32,7 @@ import type { LoginHintPayload } from "../handlers/agent-setup.js";
 import { type Effects, type HubIdentity, jsonObject } from "../handlers/context.js";
 import type { UpdateHandlerDeps } from "../handlers/updates.js";
 import { onNodeConnectedUpdates, onNodeUpdateStatus } from "../handlers/updates.js";
+import { hubAddresses } from "../routes.js";
 import { type LaunchParamsDeps, launchParams } from "../sessions/launch-params.js";
 import type { InFlightLaunches } from "../sessions/launches.js";
 import { mainHint } from "../topics/hint.js";
@@ -220,7 +221,7 @@ export class NodeControl {
       device_name: row.name,
       host_id: node.host,
       hub_version: hub.version,
-      addrs: [...hub.addrs],
+      ...hubAddresses(hub),
       ...(this.#deps.onHostAddresses && { report_host_addresses: true as const }),
       resources_interval_s: this.#deps.resources.intervalS,
     };

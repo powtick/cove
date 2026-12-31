@@ -34,6 +34,8 @@ public actor DomainClient {
 
     var engine: DomainEngine
     var dials: [String: Dial] = [:]
+    var relayWait: Task<Void, Never>?
+    var recovery = Recovery()
     var dialOrder: [String] = []
     var rejections: [String: Rejection] = [:]
     var activeConnection: (any WebSocketConnection)?
@@ -103,6 +105,11 @@ public actor DomainClient {
     }
 
     deinit {
+        recovery.timer?.cancel()
+        recovery.probe?.cancel()
+        #if canImport(Network)
+            recovery.changes?.cancel()
+        #endif
         watchdogTask?.cancel()
         reconnectTask?.cancel()
         receiveTask?.cancel()
@@ -115,7 +122,12 @@ public actor DomainClient {
         if updated.fingerprint != domain.fingerprint {
             await disconnect()
         }
+        let changed = domain.addresses != updated.addresses || domain.relayAddr != updated.relayAddr
         domain = updated
+        if changed {
+            stopDirect()
+            watchDirect()
+        }
     }
 
     /// Updates the bearer credential (for example after pairing again).
@@ -215,6 +227,9 @@ public actor DomainClient {
             throw CoveCallError.notConnected
         }
 
+        let write = SharedConstants.routeWrites.contains(method)
+        if write { beginTransfer() }
+        defer { if write { endTransfer() } }
         let (requestID, outputs) = engine.sendRawRequest(method: method, params: params)
 
         return try await withCheckedThrowingContinuation { continuation in

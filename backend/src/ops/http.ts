@@ -133,7 +133,7 @@ export const NODE_ROUTES = {
       credential: z.string(),
       device_id: Id.describe("Kept when the same device joins again after removal."),
       host_id: Id,
-      hub: z.object({ id: Id, addrs: z.array(z.string()), fingerprint: Fingerprint }),
+      hub: z.object({ id: Id, addrs: z.array(z.string()), relay_addr: z.string().optional(), fingerprint: Fingerprint }),
     }),
     errors: ["token_expired", "token_used", "rate_limited"],
     milestone: "M1",

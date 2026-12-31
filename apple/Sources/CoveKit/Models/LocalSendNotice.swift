@@ -62,6 +62,9 @@ extension AppCoordinator {
     /// Updates foreground activity; returning to foreground withdraws local send-failure notices for the active session.
     public func setAppActive(_ active: Bool) {
         isAppActive = active
+        if !active {
+            for runtime in runtimes.values { Task { await runtime.client.setForeground(false) } }
+        }
         presence.appChanged()
         if active, let current = appStore.activeSessionID {
             withdrawLocalSendNotices(for: current)

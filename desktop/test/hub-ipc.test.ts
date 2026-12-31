@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
 import { gunzipSync } from "node:zlib";
+import { encodeRpc, request, success } from "@agent-bridge/wire";
 import { CONNECT_LINK_PREFIX, COVE_API_VERSION, connectLink } from "@cove/backend/ops";
 import { DomainStore } from "../src/main/domains";
 import { saveDownload } from "../src/main/files";
@@ -37,11 +38,12 @@ function setup(
   const rec = recorder();
   const outward: unknown[] = [];
   const store = new DomainStore(memoryFile(), fakeVault());
+  const clock = new FakeClock();
   const hub = new Hub({
     ...(updates && { updates }),
     store,
     net,
-    clock: new FakeClock(),
+    clock,
     random: () => 0,
     appVersion: "0.1.0",
     client: () => ({ kind: "desktop", app_version: "0.1.0", device_name: "mac", platform: "macos", os_version: "26.1" }),
@@ -78,7 +80,7 @@ function setup(
     outward.push(result);
     return result;
   };
-  return { handlers, net, rec, outward, store, call, previews };
+  return { handlers, net, rec, outward, store, call, previews, clock, hub };
 }
 
 describe("hub IPC", () => {
@@ -537,4 +539,84 @@ test("a rejected pairing code does not retain the unjoined hub as an update sour
   net.pairAnswer = () => new HubHttpError(401, "code_invalid");
   expect(await call(CHANNEL.hubPair, app, LINK)).toMatchObject({ ok: false, error: { name: "code_invalid" } });
   expect(updates.state).toEqual({ kind: "none", required: false });
+});
+
+test("a relay learned after pairing drains both transfers and a prompt, ignoring a pending read", async () => {
+  const { net, rec, clock, call, store } = setup();
+  const checked = Promise.withResolvers<void>();
+  Object.assign(net, {
+    health: async ({ addr, fingerprint, signal }: { addr: string; fingerprint: string; signal: AbortSignal }) => {
+      expect([addr, fingerprint]).toEqual(["lan:1", FP]);
+      signal.addEventListener("abort", () => checked.resolve());
+    },
+  });
+  await call(CHANNEL.hubPair, app, LINK);
+  await call(CHANNEL.hubOpen, app, HUB);
+  await rec.changed.until(() => rec.last() === "connected");
+  await call(CHANNEL.hubAddrs, app, HUB, ["lan:1", "a:1"], "a:1");
+  await call(CHANNEL.hubAddrs, app, HUB, ["127.0.0.1:47600"]);
+  expect(store.get(HUB)?.relay_addr).toBe("a:1");
+  const up = Promise.withResolvers<void>(),
+    down = Promise.withResolvers<void>();
+  const upload = net.uploadFile.bind(net),
+    download = net.downloadFile.bind(net);
+  net.uploadFile = async (...args) => {
+    await up.promise;
+    return upload(...args);
+  };
+  net.downloadFile = async (...args) => {
+    await down.promise;
+    return download(...args);
+  };
+  const sending = call(CHANNEL.hubUploadFile, app, { hub_id: HUB, name: "a.txt", mime: "text/plain", bytes: Uint8Array.of(1) });
+  const receiving = call(CHANNEL.hubDownloadFile, app, { hub_id: HUB, ref: "ref-1" });
+  const old = net.links[0];
+  await call(CHANNEL.hubSend, app, HUB, 1, encodeRpc(request(1, "session/prompt")));
+  await call(CHANNEL.hubSend, app, HUB, 1, encodeRpc(request(2, "session/history")));
+  clock.next();
+  clock.next();
+  await checked.promise;
+  expect(old?.closed).toBeUndefined();
+  up.resolve();
+  expect(await sending).toMatchObject({ ok: true });
+  down.resolve();
+  expect(await receiving).toMatchObject({ ok: true });
+  expect(old?.closed).toBeUndefined();
+  old?.deliver([...encodeRpc(success(1, {}))]);
+  await rec.changed.until(() => rec.states.at(-1)?.kind === "connected" && net.links.length === 2);
+  expect(old?.closed).toBe(1000);
+  expect(rec.states.at(-1)).toEqual({ kind: "connected", addr: "lan:1", link: 2 });
+  expect(net.links[1]?.sent).toEqual([]);
+  expect(net.calls.filter((c) => /^(upload|download) /.test(c)).sort()).toEqual([`download a:1 ${SECRET} ref-1`, `upload a:1 ${SECRET} a.txt`]);
+});
+
+test("with the window closed only a successful pinned probe restarts the notification stream", async () => {
+  const { net, rec, call, hub } = setup();
+  const checked = Promise.withResolvers<void>();
+  let bad = true;
+  Object.assign(net, {
+    network: () => String(bad),
+    health: async ({ signal }: { signal: AbortSignal }) => {
+      if (bad) {
+        signal.addEventListener("abort", () => checked.resolve());
+        throw new PinError();
+      }
+    },
+  });
+  await call(CHANNEL.hubPair, app, LINK);
+  await call(CHANNEL.hubOpen, app, HUB);
+  await rec.changed.until(() => rec.last() === "connected");
+  hub.setAddrs(HUB, ["lan:1", "a:1"], "a:1");
+  hub.setPush(HUB, true);
+  await net.changed.until(() => net.notifyLinks[0]?.started === true);
+  hub.closeAll();
+  hub.idle({ idle_ms: 0, input: false });
+  hub.retryAll();
+  await checked.promise;
+  expect(net.notifyLinks[0]?.closed).toBe(false);
+  bad = false;
+  hub.idle({ idle_ms: 0, input: false });
+  await net.changed.until(() => net.notifyLinks[1]?.started === true);
+  expect(net.calls.filter((c) => c.startsWith("notify "))).toEqual([`notify a:1 ${SECRET}`, `notify lan:1 ${SECRET}`]);
+  hub.stop();
 });

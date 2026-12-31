@@ -2,6 +2,7 @@
 // latest backup and the update state. Pure; `domain/get`, the writes that return the domain and the `domain` topic
 // build it here.
 import type { Domain } from "../../ops/index.js";
+import { hubAddresses } from "../routes.js";
 import type { AutomationsSettings } from "./settings.js";
 
 /** A `domain_settings` row whose `value` has been checked against its schema. */
@@ -24,6 +25,7 @@ export interface DomainFacts {
   readonly hub_version: string;
   readonly install: Domain["install"];
   readonly addrs: readonly string[];
+  readonly relay_addr?: string | undefined;
   readonly fingerprint: string;
   readonly name: string;
   readonly logo?: string | undefined;
@@ -52,7 +54,7 @@ export function domainView(facts: DomainFacts): Domain {
     ...(facts.logo !== undefined && { logo: facts.logo }),
     hub_version: facts.hub_version,
     install: facts.install,
-    addrs: [...facts.addrs],
+    ...hubAddresses(facts),
     fingerprint: facts.fingerprint,
     settings: {
       backup: { value: { ...facts.backup.value }, version: facts.backup.version },

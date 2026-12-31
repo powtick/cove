@@ -15,6 +15,7 @@ export const ConnectTargetSchema = z
   .object({
     hub_id: Id,
     addrs: z.array(z.string().min(1)).min(1).describe(HUB_ADDRESSES_DESCRIPTION),
+    relay_addr: z.string().optional(),
     fingerprint: Fingerprint,
     code: z.string().min(1).optional().describe("The one-time pairing code; absent in a link that only locates the hub (`cove hub status`)."),
   })
@@ -29,6 +30,7 @@ export type ParsedConnectLink =
 export function connectLink(target: ConnectTarget): string {
   const query = new URLSearchParams({ v: String(CONNECT_LINK_VERSION), hub: target.hub_id, fp: target.fingerprint });
   for (const addr of target.addrs) query.append("addr", addr);
+  if (target.relay_addr) query.set("relay_addr", target.relay_addr);
   if (target.code !== undefined) query.set("code", target.code);
   return CONNECT_LINK_PREFIX + query.toString();
 }
@@ -44,6 +46,7 @@ export function parseConnectLink(link: string): ParsedConnectLink {
   const parsed = ConnectTargetSchema.safeParse({
     hub_id: query.get("hub"),
     addrs: query.getAll("addr"),
+    ...(query.has("relay_addr") && { relay_addr: query.get("relay_addr") }),
     fingerprint: query.get("fp"),
     ...(code === null ? {} : { code }),
   });

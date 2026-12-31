@@ -6,6 +6,7 @@ import { NetworkHostsSchema } from "../../shared/schemas/network.js";
 import type { HubApp } from "../app.js";
 import { readSettings } from "../db/repos/settings.js";
 import type { HubIdentity } from "../handlers/context.js";
+import { hubAddresses } from "../routes.js";
 import { addressesOf, discoversInterfaces, type HubConfig, localAddress } from "./config.js";
 import type { HubMachine } from "./start.js";
 
@@ -16,21 +17,21 @@ export async function prepareAddresses(config: HubConfig, machine: Pick<HubMachi
   // A restarting container can receive connections before its host node reconnects.
   const saved = docker ? await readJsonFile(cache, NetworkHostsSchema) : undefined;
   const hosts = saved?.ok ? saved.value : discover && !docker ? await machine.readNetworkHosts() : [];
-  const hub = { ...identity, addrs: addressesOf(config, hosts) };
+  const hub = { ...identity, ...(config.relay_addr && { relay_addr: config.relay_addr }), addrs: addressesOf(config, hosts) };
   let update: ((hosts: string[]) => Promise<void>) | undefined;
   return {
     hub,
     onHostAddresses: docker ? async (hosts: string[]) => update?.(hosts) : undefined,
     startAdvertising(port: number, app: HubApp, onError: DetachedErrorSink) {
-      const bound = { listen: { ...config.listen, port }, addrs: config.addrs };
+      const bound = { ...config, listen: { ...config.listen, port } };
       hub.addrs = addressesOf(bound, hosts);
       if (!discover) return () => undefined;
       async function publish(next: string[]) {
         const addrs = addressesOf(bound, next);
-        if (addrs.length === 1 && addrs[0] === localAddress(bound.listen)) return;
-        if (addrs.length === hub.addrs.length && addrs.every((addr) => hub.addrs.includes(addr))) return;
+        if (addrs[0] === localAddress(bound.listen) && addrs.every((a) => a === addrs[0] || a === bound.relay_addr)) return;
+        if (addrs.length === hub.addrs.length && addrs.every((addr, i) => hub.addrs[i] === addr)) return;
         hub.addrs = addrs;
-        app.registry.broadcast({ type: "addrs_changed", addrs, fingerprint: hub.fingerprint });
+        app.registry.broadcast({ type: "addrs_changed", ...hubAddresses(hub), fingerprint: hub.fingerprint });
         if (docker) await writeJsonAtomic(cache, next).catch((error: unknown) => onError("host_address_cache", error));
         if (await readSettings(app.gateway.deps.db)) await app.gateway.publisher.domain();
       }

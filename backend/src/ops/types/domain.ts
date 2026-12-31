@@ -71,8 +71,7 @@ export const UpdateRoundSchema = z
   .describe("One round of “update everything”: the hub first, then every node that was online.");
 export type UpdateRound = z.infer<typeof UpdateRoundSchema>;
 
-export const HUB_ADDRESSES_DESCRIPTION =
-  "Hub addresses (`host:port`). Clients start with the last successful address and try the others in parallel. They keep the first connection that passes fingerprint and connection checks and cancel the rest.";
+export const HUB_ADDRESSES_DESCRIPTION = "Hub addresses (`host:port`). Try direct addresses in parallel, then the optional relay.";
 
 export const ReleaseErrorSchema = z.object({
   name: z.literal("release_check_failed"),
@@ -93,6 +92,7 @@ export const DomainSchema = z
     hub_version: z.string(),
     install: InstallKindSchema,
     addrs: z.array(z.string()).describe(HUB_ADDRESSES_DESCRIPTION),
+    relay_addr: z.string().optional().describe("Optional relay, also listed last in addrs."),
     fingerprint: Fingerprint,
     settings: z.object({
       backup: z.object({ value: BackupSettingsSchema, version: z.int().min(1) }),

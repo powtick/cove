@@ -3,6 +3,7 @@
 // before it is written and opened only when a request needs it. What leaves this module for the renderer is
 // DomainInfo, which has no credential in it.
 
+import { isLoopbackEndpoint } from "@cove/backend/ops";
 import * as z from "zod";
 import type { DomainInfo } from "../shared/bridge";
 import { reportDetached } from "../shared/detached";
@@ -28,6 +29,7 @@ export interface ListFile {
 const StoredSchema = z.object({
   hub_id: z.string().min(1),
   name: z.string(),
+  relay_addr: z.string().optional(),
   addrs: z.array(z.string()).min(1),
   fingerprint: z.string(),
   last_addr: z.string().optional(),
@@ -102,9 +104,10 @@ export class DomainStore {
    * Adds a domain, or updates its name and addresses. A credential belongs to the key it was issued
    * behind: if the fingerprint changes, the credential is dropped and the client pairs again.
    */
-  add(entry: { hub_id: string; name: string; addrs: readonly string[]; fingerprint: string }): DomainInfo {
+  add(entry: { hub_id: string; name: string; addrs: readonly string[]; relay_addr?: string | undefined; fingerprint: string }): DomainInfo {
     const old = this.#find(entry.hub_id);
     const next: Stored = { hub_id: entry.hub_id, name: entry.name, addrs: [...entry.addrs], fingerprint: entry.fingerprint };
+    if (entry.relay_addr) next.relay_addr = entry.relay_addr;
     if (old?.client_id !== undefined) next.client_id = old.client_id;
     if (old && old.fingerprint === entry.fingerprint) {
       if (old.last_addr && entry.addrs.includes(old.last_addr)) next.last_addr = old.last_addr;
@@ -119,15 +122,15 @@ export class DomainStore {
   }
 
   /** New addresses from the hub (`domain` topic). The fingerprint stays: only the hub's key can change that. */
-  setAddrs(hubId: string, addrs: readonly string[]): void {
-    if (addrs.length === 0) return;
-    this.#update(hubId, (d) => ({ ...d, addrs: [...addrs], last_addr: d.last_addr && addrs.includes(d.last_addr) ? d.last_addr : undefined }));
+  setAddrs(hubId: string, addrs: readonly string[], relayAddr?: string): void {
+    if (!addrs.length || (addrs.every(isLoopbackEndpoint) && this.#find(hubId)?.addrs.some((a) => !isLoopbackEndpoint(a)))) return;
+    this.#update(hubId, (d) => ({ ...d, relay_addr: relayAddr || undefined, addrs: [...addrs], last_addr: d.last_addr && addrs.includes(d.last_addr) ? d.last_addr : undefined }));
   }
 
   /** A connect link may name a new key for an existing id. Only reuse a preference for the same identity. */
-  routes({ hub_id, addrs, fingerprint }: Pick<DomainInfo, "hub_id" | "addrs" | "fingerprint">): Routes {
+  routes({ hub_id, addrs, relay_addr, fingerprint }: Pick<DomainInfo, "hub_id" | "addrs" | "relay_addr" | "fingerprint">): Routes {
     const d = this.#find(hub_id);
-    return { hub_id, addrs, fingerprint, preferred: d?.fingerprint === fingerprint ? d.last_addr : undefined };
+    return { hub_id, addrs, ...(relay_addr && { relay_addr }), fingerprint, preferred: d?.fingerprint === fingerprint ? d.last_addr : undefined };
   }
 
   /** A late result for a previous key or an address the hub withdrew must never bring it back. */
@@ -184,6 +187,7 @@ export class DomainStore {
       hub_id: d.hub_id,
       name: d.name,
       addrs: [...d.addrs],
+      ...(d.relay_addr && { relay_addr: d.relay_addr }),
       fingerprint: d.fingerprint,
       signed_in: this.#credentials.has(d.hub_id),
       credential_unreadable: this.#unreadable.has(d.hub_id),
