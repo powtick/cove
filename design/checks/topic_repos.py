@@ -143,7 +143,7 @@ async def editing(browser, base):
         read = (await requests(pg, "fs/read"))[-1]
         assert (read["session"], read["path"]) == (home["files"], home["path"] + "/progress.md"), read
         panel_text = await pg.locator("[data-file-panel]").text_content()
-        assert all(title in panel_text for title in ["进行中", "等用户定", "已完成"]), panel_text
+        assert all(title in panel_text for title in ["In progress", "Waiting for the user", "Done"]), panel_text
         await shot(pg, "files")
         await pg.set_viewport_size({"width": 1560, "height": 900})
         await still(pg)
