@@ -67,8 +67,18 @@ Events appear in Plugins after Automations. The plugin picture stands alone. The
 - Send has a line above the box: where it goes, and for something new the agent and the place. The footer grows upward and nothing moves.
 - Return sends what is written; with an empty box only the button sends.
 
-**Where it goes** ([components §11](components.md)): by default where the thread's last events went, else a new session. It is decided as the card opens.
+By default it goes where the thread's last events went, else to a new session. That is decided as the card opens.
 
 **Sending** locks all of it. Refused, the reason stands over the box and what was written stays. Without an answer it says so, and sending the same again is the same request, so nothing is handed over twice. Where another device was first the card shows that session. On success the session takes the drawer, or is pushed, at once.
 
 **Handed over**, the card stays under its session: Back finds it as it was, with the session's line in place of Later and Done, and the box to hand it to another one. The row has gone from the inbox without Undo.
+
+### Where it goes
+
+An event's card and an automation ([modules §2](modules.md)) have one button for it at the start of the [target bar](components.md#11-new-session), and one menu.
+
+- **Two levels**: “Session” and “Topic” (the icons of the navigation) over “New” and “Existing”, the current one checked on both. An automation's “Session” is over “New Each Time”, “The Same One” and “Existing”; its “Topic” has no second level and leads to the topics there are, as an automation makes none. What there are none of is not listed, and nothing comes or goes while the menu is open. The button says both levels in one: “New Session”, “Existing Topic”.
+- **“Existing” leads to the list of them**, at the same button. Until one is picked there nothing has changed, so Esc or a press elsewhere leaves it as it was. Then the button and the one picked stand side by side; the second opens the list again. A new one has the agent and the place after the button. Every choice is kept while going between them, and so is what was written.
+- **The list**: the search on top without a placeholder, eight rows, as wide as `menu-max`, the same size with one hit as with hundreds. Those active last come first, the current one checked and always there. A row has the topic's icon or the session's agent, the name, and at its end the repository or the device in `text3`. The hub searches, closed sessions too. What it found before stands until the new hits are there and Return picks nothing meanwhile; an answer that comes late is dropped. At the end of the list the next ones follow. “No matching topics” and what could not be read stand where the rows would.
+- After a pick the focus is in the box on an event's card, and on the button in an automation's form.
+- **iPhone and iPad**: a menu with sections, then a pushed system list with its search and rows of two lines. Back without a pick changes nothing.

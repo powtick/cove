@@ -349,34 +349,68 @@ async def event_rule(browser, base):
         await p.close()
 
 
-async def event_automation(browser,base):
-    p=await open_plugins(browser,base,"&data=topics&lang=en&card=event")
+async def event_automation(browser, base):
+    """An automation from a plugin's page: its event in one row with two levels, and a topic picked straight from the list of them."""
+    p = await open_plugins(browser, base, "&data=topics&lang=en&card=event")
     try:
-        await domain(p,"studio").get_by_role("button",name="Mail",exact=True).click()
-        await p.get_by_role("button",name="New mail",exact=True).click()
-        await p.get_by_role("button",name="New Automation",exact=True).click()
-        editor=p.get_by_role("main",name="New Automation")
+        await domain(p, "studio").get_by_role("button", name="Mail", exact=True).click()
+        await p.get_by_role("button", name="New mail", exact=True).click()
+        await p.get_by_role("button", name="New Automation", exact=True).click()
+        editor = p.get_by_role("main", name="New Automation")
         await expect(editor.locator("[data-attached-event]")).to_contain_text("New mail")
         await expect(editor.locator("textarea")).to_have_value("Check the schedule and draft a reply.")
         await expect(editor).to_contain_text("Mail · New mail")
         await editor.locator('[aria-label="Agent"]').click()
         await p.get_by_role("menuitem").first.wait_for()
-        await expect(p.get_by_role("menuitem",name="Terminal",exact=True)).to_have_count(0)
+        await expect(p.get_by_role("menuitem", name="Terminal", exact=True)).to_have_count(0)
         await p.keyboard.press("Escape")
-        await editor.get_by_role("button",name="Session",exact=True).click()
-        await p.get_by_role("menuitem",name="Existing Topic",exact=True).click()
-        await p.locator("[data-destination-list=topic]").get_by_role("menuitem").first.click()
-        await editor.get_by_role("button",name="Create",exact=True).click()
-        await expect(p.locator("[data-task-row]").filter(has_text="Mail · New mail")).to_contain_text("Mail · New mail")
-        await expect(p.locator("[data-task-row]").filter(has_text="Mail · New mail").locator("[data-run=next]")).to_have_count(0)
-        await expect(p.get_by_role("button",name="Session",exact=True)).to_contain_text("Existing Topic")
-        assert not p.errors,p.errors
+        # Another plugin's event takes the place of this one; more of the same plugin join it, and one always stays.
+        event = editor.get_by_role("button", name="Event", exact=True)
+        await event.click()
+        await p.get_by_role("menuitem", name="GitHub").hover()
+        await p.get_by_role("menuitem", name="CI failed", exact=True).wait_for()
+        kinds = p.get_by_role("menu").last.get_by_role("menuitem")
+        names = await kinds.all_inner_texts()
+        for kind in (0, 1, 0, 1):
+            await kinds.nth(kind).click()
+        await p.keyboard.press("Escape")
+        await p.keyboard.press("Escape")
+        await expect(event).to_have_text(names[1])
+        # What the first one suggested went with it.
+        await expect(editor.locator("textarea")).to_have_value("")
+        await event.click()
+        await p.get_by_role("menuitem", name="Mail").hover()
+        await p.get_by_role("menuitem", name="New mail", exact=True).click()
+        await p.keyboard.press("Escape")
+        await p.keyboard.press("Escape")
+        await expect(event).to_have_text("New mail")
+        await expect(editor.locator("textarea")).to_have_value("Check the schedule and draft a reply.")
+        where = editor.locator("[data-destination] > button")
+        await where.click()
+        await p.get_by_role("menuitem", name="Topic", exact=True).click()
+        found = p.locator("[data-destination-list=topic]")
+        await found.get_by_role("menuitem").first.wait_for()
+        await p.keyboard.press("Escape")
+        await found.wait_for(state="detached")
+        await expect(where).to_have_text("A new session each time")
+        await where.click()
+        await p.get_by_role("menuitem", name="Topic", exact=True).click()
+        await found.get_by_role("menuitem").first.click()
+        await expect(where.first).to_have_text("Existing Topic")
+        await still(p)
+        assert await where.first.evaluate("(e) => e === document.activeElement")
+        await editor.get_by_role("button", name="Create", exact=True).click()
+        row = p.locator("[data-task-row]").filter(has_text="Mail · New mail")
+        await expect(row).to_contain_text("Mail · New mail")
+        await expect(row.locator("[data-run=next]")).to_have_count(0)
+        await expect(p.get_by_role("button", name="Session", exact=True)).to_contain_text("Existing Topic")
+        assert not p.errors, p.errors
     finally:
         await p.close()
 
 
 CASES = {
-    "D279": ("the plugin opens a prefilled event automation, saved to the selected topic",event_automation),
+    "D279": ("the plugin opens a prefilled event automation: its events in one two-level row, saved to the topic that was picked", event_automation),
     "D293": ("Put in Inbox moves at once, the last press counts, and the sources row waits for the hub", event_rule),
     "D292": ("the next page of a plugin's events: the old one stands until it is there or could not be read, with the keyboard still on ›", event_pages),
     "D278": ("a plugin's events keep their columns, page and place: on arrival, from page to page, and from another module", event_history),

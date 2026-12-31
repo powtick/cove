@@ -83,7 +83,7 @@ function useTargets(domain: string, kind: Kind, selected: Choice | undefined) {
   };
 }
 
-/** The sessions or topics there are, the last active first: as high with one of them as with hundreds (components §11). */
+/** The sessions or topics there are, the last active first: as high with one of them as with hundreds (inbox §6). */
 export function DestinationList({ domain, kind, selected, onPick }: { domain: string; kind: Kind; selected: Choice | undefined; onPick: (choice: Choice) => void }) {
   const t = useT();
   const { error, loaded, follow, ...given } = useTargets(domain, kind, selected);

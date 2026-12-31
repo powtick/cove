@@ -1,4 +1,4 @@
-import type { PluginAccount, PluginEventType } from "@cove/backend/ops";
+import type { Plugin, PluginAccount, PluginEventType } from "@cove/backend/ops";
 import { ChevronDown } from "lucide-react";
 import { useEffect, useState } from "react";
 import { runDetached } from "../../../shared/detached";
@@ -7,14 +7,14 @@ import { ask, usePlugins } from "../plugins/api";
 import { SourcePicker } from "../plugins/EventSettings";
 import { PluginIcon } from "../plugins/Parts";
 import type { Task } from "../shared";
-import { DropMenu, MenuItem } from "../ui/ContextMenu";
+import { DropMenu, MenuItem, SubMenu } from "../ui/ContextMenu";
 import { Icon } from "../ui/Icon";
 import { Field } from "./RuleFields";
 
 type Filter = NonNullable<Task["event"]>;
 const manifests = new Map<string, Promise<PluginEventType[]>>();
 /** Fetch a manifest once per installed version, including for tasks in the sidebar. */
-function read(domain: string, id: string, version: string) {
+function typesOf(domain: string, id: string, version: string) {
   const key = JSON.stringify([domain, id, version]);
   const pending = manifests.get(key);
   if (pending) return pending;
@@ -23,19 +23,50 @@ function read(domain: string, id: string, version: string) {
   types.catch(() => manifests.delete(key));
   return types;
 }
+const on = (plugins: readonly Plugin[]) => plugins.filter((p) => p.state !== "disabled");
+
+/** A plugin that sends events, and which. */
+export interface Sender {
+  readonly plugin: Plugin;
+  readonly types: readonly PluginEventType[];
+}
+
+/** The plugins an automation can start on, once they are read. */
+export function useSenders(domain: string): readonly Sender[] {
+  const plugins = on(usePlugins(domain));
+  const [read, show] = useState<ReadonlyMap<string, readonly PluginEventType[]>>(new Map());
+  const versions = JSON.stringify(plugins.map((p) => [p.id, p.installed_version]));
+  useEffect(() => {
+    let current = true;
+    for (const [id, version] of JSON.parse(versions) as [string, string][])
+      runDetached(
+        "tasks.senders",
+        typesOf(domain, id, version).then((types) => {
+          if (current) show((before) => new Map(before).set(id, types));
+        }),
+      );
+    return () => {
+      current = false;
+    };
+  }, [domain, versions]);
+  return plugins.flatMap((plugin) => {
+    const types = read.get(plugin.id);
+    return types?.length ? [{ plugin, types }] : [];
+  });
+}
+
 export function useEventType(domain: string, event: Filter | undefined) {
   const t = useT();
-  const plugins = usePlugins(domain).filter((p) => p.state !== "disabled");
-  const plugin = plugins.find((p) => p.id === event?.plugin);
+  const plugin = on(usePlugins(domain)).find((p) => p.id === event?.plugin);
   const id = plugin?.id;
   const v = plugin?.installed_version;
-  const [loaded, setLoaded] = useState<{ id: string; events: PluginEventType[] }>();
+  const [loaded, setLoaded] = useState<{ id: string; events: readonly PluginEventType[] }>();
   useEffect(() => {
     if (!id || !v) return;
     let current = true;
     runDetached(
       "tasks.event",
-      read(domain, id, v).then((events) => {
+      typesOf(domain, id, v).then((events) => {
         if (current) setLoaded({ id, events });
       }),
     );
@@ -46,89 +77,100 @@ export function useEventType(domain: string, event: Filter | undefined) {
   const types = loaded?.id === id ? loaded?.events : undefined;
   const selected = types?.filter((k) => event?.types.includes(k.type));
   const missing = !!event && (!plugin || (!!types && (!selected?.length || event.types.length !== selected.length)));
-  const label = selected?.map((k) => k.name).join(" · ") || event?.types.join(" · ") || "";
+  const comma = t("plugins.comma");
+  const label = selected?.map((k) => k.name).join(comma) || event?.types.join(comma) || "";
   const title = missing ? t("eventsUI.missing") : [plugin?.name, label].filter(Boolean).join(" · ");
-  return { plugins, plugin, types, selected, label, missing, title };
+  return { plugin, selected, label, missing, title };
 }
 
 export type Catalog = ReturnType<typeof useEventType>;
-export function EventFields({ domain, event, catalog, change }: { domain: string; event: Filter; catalog: Catalog; change: (event: Filter, prompt?: string) => void }) {
-  const t = useT();
-  const { plugins, plugin, types, selected, label } = catalog;
-  const [observed, show] = useState<PluginAccount[]>([]);
-  const ids = event.types;
-  const id = event.plugin;
+
+/** Where the kinds' events came from lately; what was known stays until the next answer. */
+function useSources(domain: string, { plugin, types }: Filter) {
+  const [observed, show] = useState<readonly PluginAccount[]>([]);
   useEffect(() => {
+    if (!plugin) return;
     let current = true;
-    show([]);
-    if (id)
-      runDetached(
-        "tasks.sources",
-        Promise.all(ids.map((type) => ask(domain, "plugin/events", { plugin: id, limit: 1, type, with_sources: true }))).then((pages) => {
-          if (current) show(pages.flatMap((p) => p.sources ?? []));
-        }),
-      );
+    runDetached(
+      "tasks.sources",
+      Promise.all(types.map((type) => ask(domain, "plugin/events", { plugin, limit: 1, type, with_sources: true }))).then((pages) => {
+        if (current) show(pages.flatMap((p) => p.sources ?? []));
+      }),
+    );
     return () => {
       current = false;
     };
-  }, [domain, id, ids]);
-  const pick = async (key: string) => {
-    const chosen = plugins.find((p) => p.id === key);
-    if (!chosen) return;
-    const [first] = await read(domain, key, chosen.installed_version);
-    change({ plugin: key, types: first ? [first.type] : [] }, first?.prompt);
+  }, [domain, plugin, types]);
+  return observed;
+}
+
+/** Which events start it: the plugins that send some, and one level on what each sends, of one plugin as many as wanted. */
+export function EventFields({
+  domain,
+  event,
+  senders,
+  catalog,
+  change,
+}: {
+  domain: string;
+  event: Filter;
+  senders: readonly Sender[];
+  catalog: Catalog;
+  change: (event: Filter, picked?: PluginEventType) => void;
+}) {
+  const t = useT();
+  const observed = useSources(domain, event);
+  const pick = ({ plugin: { id }, types }: Sender, picked: PluginEventType) => {
+    const { type } = picked;
+    if (id !== event.plugin) return change({ plugin: id, types: [type] }, picked);
+    // A version without one of them leaves that one behind.
+    const now = event.types.filter((k) => types.some((one) => one.type === k));
+    const next = now.includes(type) ? now.filter((k) => k !== type) : [...now, type];
+    // The last one stays.
+    if (next.length > 0) change({ ...event, types: next });
   };
-  const text = "flex min-w-0 items-center gap-1 rounded-item text-base text-text hover:bg-fill";
-  const chevron = <Icon icon={ChevronDown} className="size-icon-sm text-text3" />;
   return (
     <>
-      <Field label={t("eventsUI.plugin")}>
-        <DropMenu
-          label={t("eventsUI.plugin")}
-          align="end"
-          className={text}
-          trigger={
-            <>
-              <span className="truncate">{plugin?.name ?? t("eventsUI.missing")}</span>
-              {chevron}
-            </>
-          }
-          menu={plugins.map((p) => (
-            <MenuItem key={p.id} checked={id === p.id} onClick={() => runDetached("tasks.plugin", pick(p.id))}>
-              {[p.name, p.account?.name].filter(Boolean).join(" · ")}
-            </MenuItem>
-          ))}
-        />
-      </Field>
       <Field label={t("eventsUI.event")}>
         <DropMenu
           label={t("eventsUI.event")}
           align="end"
-          className={text}
-          disabled={!types?.length}
+          disabled={senders.length === 0}
+          className="flex min-w-0 items-center gap-1 rounded-item text-base text-text hover:bg-fill"
           trigger={
             <>
-              <span className="truncate">{label || t("eventsUI.missing")}</span>
-              {chevron}
+              <span className="truncate">{catalog.missing ? t("eventsUI.missing") : catalog.label}</span>
+              <Icon icon={ChevronDown} className="size-icon-sm shrink-0 text-text3" />
             </>
           }
-          menu={types?.map((type) => {
-            const checked = ids.includes(type.type);
+          menu={senders.map((sender) => {
+            const { id, name, icon, account } = sender.plugin;
+            const mine = id === event.plugin;
             return (
-              <MenuItem
-                key={type.type}
-                checked={checked}
-                disabled={checked && ids.length === 1}
-                closeOnClick={false}
-                onClick={() => change({ ...event, types: checked ? ids.filter((k) => k !== type.type) : [...ids, type.type] }, type.prompt)}
-              >
-                {type.name}
-              </MenuItem>
+              <SubMenu
+                key={id}
+                mark={<PluginIcon domain={domain} icon={icon} inline />}
+                checked={mine}
+                label={[name, account?.name].filter(Boolean).join(" · ")}
+                menu={sender.types.map((type) => (
+                  <MenuItem key={type.type} checked={mine && event.types.includes(type.type)} closeOnClick={false} onClick={() => pick(sender, type)}>
+                    {type.name}
+                  </MenuItem>
+                ))}
+              />
             );
           })}
         />
       </Field>
-      <SourcePicker label={selected?.[0]?.source_name} selected={event.sources ?? []} observed={observed} onChange={(list) => change({ ...event, sources: list.length ? list : undefined })} />
+      <SourcePicker
+        label={catalog.selected?.[0]?.source_name}
+        selected={event.sources ?? []}
+        observed={observed}
+        onChange={(list) => {
+          const { sources: _, ...all } = event;
+          change(list.length ? { ...event, sources: list } : all);
+        }}
+      />
     </>
   );
 }
@@ -139,12 +181,4 @@ export function AttachedEvent({ domain, catalog }: { domain: string; catalog: Ca
       <span className="truncate">{catalog.label}</span>
     </span>
   );
-}
-
-export async function firstFilter(domain: string, { plugins }: Catalog) {
-  for (const p of plugins) {
-    const [type] = await read(domain, p.id, p.installed_version);
-    if (type) return { filter: { plugin: p.id, types: [type.type] }, prompt: type.prompt };
-  }
-  return { filter: { plugin: "", types: [] }, prompt: undefined };
 }

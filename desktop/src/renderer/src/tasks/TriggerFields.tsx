@@ -1,13 +1,12 @@
-import { TASK_RUNNING_MAX } from "@cove/backend/ops";
+import { type PluginEventType, TASK_RUNNING_MAX } from "@cove/backend/ops";
 import { Clock } from "lucide-react";
-import { runDetached } from "../../../shared/detached";
 import { useT } from "../i18n";
 import { PluginIcon } from "../plugins/Parts";
 import { describeRule, writesCommands } from "../shared";
 import { useStore } from "../store";
 import { Select } from "../ui/Form";
 import { Icon } from "../ui/Icon";
-import { type Catalog, EventFields, firstFilter } from "./EventFields";
+import { type Catalog, EventFields, useSenders } from "./EventFields";
 import { Card, Field, RuleFields } from "./RuleFields";
 import { isRule, KINDS, switchKind } from "./rule";
 import { useNearTime } from "./TaskParts";
@@ -45,15 +44,23 @@ export function TriggerFields({
   const several = action.kind === "new" && (!same || writesCommands(action.agent));
   const { event } = draft;
   const valid = !event && isRule(rule) && !times.invalid;
-  const choices = action.kind === "new" && writesCommands(action.agent) ? KINDS : [...KINDS, "event" as const];
-  const change = (filter: NonNullable<Draft["event"]>, prompt?: string) => onChange({ event: filter, ...(creating && !action.prompt && prompt && { action: { ...action, prompt } }) });
+  const senders = useSenders(domain);
+  // One of them has to send some, and a command takes none.
+  const events = event !== undefined || (senders.length > 0 && !(action.kind === "new" && writesCommands(action.agent)));
+  const choices = events ? [...KINDS, "event" as const] : KINDS;
+  // A new one says what the event suggests, until something else is written.
+  const suggested = catalog.selected?.[0];
+  const change = (filter: NonNullable<Draft["event"]>, picked?: PluginEventType) =>
+    onChange({
+      event: filter,
+      ...(creating && picked && action.prompt === (suggested?.prompt ?? "") && { action: { ...action, prompt: picked.prompt ?? "" } }),
+      ...(creating && picked && draft.name !== "" && draft.name === suggested?.name && { name: picked.name }),
+    });
   const switchTo = (kind: (typeof choices)[number]) => {
     if (kind === "event") {
-      if (!event)
-        runDetached(
-          "tasks.trigger",
-          firstFilter(domain, catalog).then(({ filter, prompt }) => change(filter, prompt)),
-        );
+      const [first] = senders;
+      const type = first?.types[0];
+      if (!event && first && type) change({ plugin: first.plugin.id, types: [type.type] }, type);
     } else onChange({ event: undefined, rule: switchKind(rule, kind, tz, now) });
   };
   return (
@@ -79,7 +86,7 @@ export function TriggerFields({
         />
       </div>
       {event ? (
-        <EventFields catalog={catalog} domain={domain} event={event} change={change} />
+        <EventFields senders={senders} catalog={catalog} domain={domain} event={event} change={change} />
       ) : (
         <RuleFields rule={rule} tz={tz} onChange={(next) => onChange({ rule: next })} onZone={(zone) => onChange({ tz: zone })} />
       )}

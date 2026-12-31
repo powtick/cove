@@ -135,6 +135,7 @@ export function SubMenu({
   openOnHover = true,
   label,
   icon,
+  mark,
   checked,
   menu,
   onClick,
@@ -143,6 +144,8 @@ export function SubMenu({
   openOnHover?: boolean;
   label: ReactNode;
   icon?: LucideIcon;
+  /** In the icon's place, a picture that keeps its own size and colors. */
+  mark?: ReactNode;
   checked?: boolean;
   menu: ReactNode;
   /** Clicking the row itself also chooses something (a project: its main checkout); the caller closes the menu. */
@@ -162,6 +165,7 @@ export function SubMenu({
             <Icon icon={icon} />
           </span>
         )}
+        {mark}
         <span className="min-w-0 flex-1 truncate pr-1">{label}</span>
         {checked && <Icon icon={Check} className="shrink-0 text-text2" />}
         <Icon icon={ChevronRight} className="shrink-0 text-text3" />

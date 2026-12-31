@@ -1794,7 +1794,7 @@ input {
   bottom: var(--spacing);
 }
 
-/* The sessions or topics to pick from: the search and eight rows, whatever is found (components §11). */
+/* The sessions or topics to pick from: the search and eight rows, whatever is found (inbox §6). */
 .event-targets {
   width: calc(var(--spacing-menu-max) - 2 * var(--spacing-menu-pad));
   height: calc(9 * var(--spacing-menu-item));

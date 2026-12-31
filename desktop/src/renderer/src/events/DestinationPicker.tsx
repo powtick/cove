@@ -25,7 +25,7 @@ interface Props {
 }
 
 /**
- * Where something goes (components §11): “Session” and “Topic” over what each can be. “Existing” only leads to the list
+ * Where something goes (inbox §6): “Session” and “Topic” over what each can be. “Existing” only leads to the list
  * of them, over the same button: until one is picked there, nothing changed. Both picks stay while going between them.
  */
 export function DestinationPicker({ domain, value, offers, topics, onChange, automation = false, prompt }: Props) {
