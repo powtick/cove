@@ -23,8 +23,11 @@ struct PluginBlocks: View {
                             Text(verbatim: field.label).foregroundStyle(CoveTheme.Colors.text2)
                             VStack(alignment: .leading) {
                                 if let before = field.before {
-                                    Text(verbatim: (field.format == .time ? when(before) : before) + " →")
-                                        .strikethrough().foregroundStyle(CoveTheme.Colors.text2)
+                                    HStack(alignment: .firstTextBaseline, spacing: CoveTheme.Space.tight) {
+                                        Text(verbatim: field.format == .time ? when(before) : before)
+                                            .strikethrough()
+                                        Text(verbatim: "→").fixedSize()
+                                    }.foregroundStyle(CoveTheme.Colors.text2)
                                 }
                                 Text(verbatim: field.format == .time ? when(field.value) : field.value)
                             }.font(field.format == .code ? CoveTheme.Typography.code : CoveTheme.Typography.body)
