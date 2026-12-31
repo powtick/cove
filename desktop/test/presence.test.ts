@@ -112,7 +112,7 @@ describe("presence (push.md “By presence”, api.md §3.8)", () => {
 });
 
 describe("what the person is looking at", () => {
-  const topic = { id: "h·t", domain: "h", name: "Topic", main: "h·s1", open: 2, closed: 0, version: 1 };
+  const topic = { id: "h·t", domain: "h", name: "Topic", main: "h·s1", created_at: "2026-12-04T00:00:00Z", open: 2, closed: 0, version: 1 };
   const snap = { now: "", time_zone: "UTC", domains: [], machines: [], worktrees: [], sessions: [], archived: [], topics: [topic] };
   const on = {
     module: "sessions",

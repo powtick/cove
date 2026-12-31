@@ -18,7 +18,7 @@ import { hasChat, leadOf, nodeOf } from "./attention.js";
 /**
  * `main`: the session the user talks to, open or closed. `open` and `closed`: how many sessions it has, as its hub
  * counts them; the closed ones are read only once the topic is opened.
- * @typedef {{ id: string, domain: string, name: string, main: string, home?: TopicHome, repos?: TopicRepo[], open: number, closed: number, version: number }} Topic
+ * @typedef {{ id: string, domain: string, name: string, main: string, created_at: string, home?: TopicHome, repos?: TopicRepo[], open: number, closed: number, version: number }} Topic
  */
 
 /**

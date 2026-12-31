@@ -1,3 +1,4 @@
+import "@design/interaction/list-drag.css";
 import { armListDrag } from "@design/interaction/list-drag.js";
 import type { Virtualizer } from "@tanstack/react-virtual";
 import { type PointerEvent, type RefObject, useLayoutEffect, useRef } from "react";
@@ -58,7 +59,6 @@ export function useListDrag({
   t: Translate;
 }) {
   return (e: PointerEvent<HTMLDivElement>) => {
-    const scroll = e.currentTarget;
     if (e.button !== 0 || e.ctrlKey || e.metaKey || searching || useStore.getState().renaming || !(e.target instanceof Element)) return;
     if (e.target.closest("[data-row-actions], input, button:not([tabindex='-1'])")) return;
     const key = e.target.closest<HTMLElement>("[data-row-key]")?.dataset.rowKey;
@@ -72,28 +72,61 @@ export function useListDrag({
     const end = (i: number) => virtualizer.measurementsCache[i]?.end ?? 0;
     const blocks = ranges.map(([a, b]) => ({ top: start(a), size: end(b) - start(a) }));
     const from = place.visible.indexOf(place.id);
-    const lift = ranges[from] as [number, number];
-    const size = blocks[from]?.size ?? 0;
-    armListDrag({
-      scroll,
-      pointerId: e.pointerId,
-      startY: e.clientY,
-      threshold: DRAG_THRESHOLD,
+    beginBlockDrag(e, {
       blocks,
+      ranges,
       from,
-      onLift: () => setDrag({ lift, shift: null }),
-      onOffset: (px) => scroll.style.setProperty("--lift", `${px}px`),
-      onSlot: (slot) => setDrag({ lift, shift: shiftOf(ranges, from, slot, size) }),
-      onEnd: (slot) => {
-        settleFrom.current = rowTops(scroll);
-        scroll.style.removeProperty("--lift");
-        setDrag(null);
-        if (slot === from || !useLayout.getState().move(place.key, place.all, place.visible, from, slot)) return;
+      setDrag,
+      settleFrom,
+      move: (slot) => {
+        if (!useLayout.getState().move(place.key, place.all, place.visible, from, slot)) return;
         useStore.getState().setCursor(row.key);
         say(t("sidebar.moved", { name: nameOf(row, t), n: slot + 1, count: place.visible.length }));
       },
     });
   };
+}
+
+/** Both sidebars use the same lift, edge scroll, drop and cancellation. A topic block has exactly one row. */
+export function beginBlockDrag(
+  e: PointerEvent<HTMLDivElement>,
+  {
+    blocks,
+    ranges,
+    from,
+    setDrag,
+    settleFrom,
+    move,
+  }: {
+    blocks: { top: number; size: number }[];
+    ranges: [number, number][];
+    from: number;
+    setDrag: (drag: DragView | null) => void;
+    settleFrom: RefObject<Map<string, number> | null>;
+    move: (slot: number) => void;
+  },
+) {
+  const scroll = e.currentTarget;
+  const lift = ranges[from];
+  if (!lift) return;
+  const size = blocks[from]?.size ?? 0;
+  armListDrag({
+    scroll,
+    pointerId: e.pointerId,
+    startY: e.clientY,
+    threshold: DRAG_THRESHOLD,
+    blocks,
+    from,
+    onLift: () => setDrag({ lift, shift: null }),
+    onOffset: (px) => scroll.style.setProperty("--lift", `${px}px`),
+    onSlot: (slot) => setDrag({ lift, shift: shiftOf(ranges, from, slot, size) }),
+    onEnd: (slot) => {
+      settleFrom.current = rowTops(scroll);
+      scroll.style.removeProperty("--lift");
+      setDrag(null);
+      if (slot !== from) move(slot);
+    },
+  });
 }
 
 /** The siblings between a lifted block's home and its slot, and how far they slide to open the gap. */

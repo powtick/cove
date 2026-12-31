@@ -2,7 +2,6 @@
 Each writes: entry → on-screen target → action → what is finally seen (including how many requests are sent and to whom) → where it returns. Touch, pointer, and hardware keyboard differences are written separately.
 
 ## Key handling
-
 Look first at where the focus is, then whether there is a hardware keyboard. This table takes precedence over any shortcut.
 
 | Focus in | Digits 1–9 | Return | esc |
@@ -13,6 +12,7 @@ Look first at where the focus is, then whether there is a hardware keyboard. Thi
 | The search field | Type characters | Enter the list, the search term kept | Clear the term first if there is one, press again to enter the list (leaving while empty collapses it) |
 | The session body (not typing, a card on screen) | Question card: select item N | — | — |
 | A row inside a card (↑↓ cycle between options, wrapping at the ends) | Select item N | Select this row | Same as the card it's in |
+| A topic row in the sidebar | — | Open the topic. ↑ and ↓ move focus. ⌥↑ and ⌥↓ move a live topic one place. | Cancel the drag in progress |
 | The session list (the list has keyboard focus) | — | Open the session at the cursor; Pinned, a device, a repository, a worktree, “Sessions in Topics N” and “Archive N” fold / unfold, “N more” opens the list on its repository (↑↓ move only the cursor, → ← unfold / fold and step in or climb, ⌥↑ ⌥↓ reorder, components §1) | Cancels a drag in progress; otherwise no response, goes to the window (collapse the covering sidebar, single-column back) |
 | The in-place rename field (a session row or the title) | Type characters | Save and return to the list | Restore the old name |
 | Other buttons (toolbar, menu items, settings rows) | — | Press this button | Close the current overlay |

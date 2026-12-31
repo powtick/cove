@@ -1,6 +1,5 @@
 import { defaultRangeExtractor, type Range, useVirtualizer, type VirtualItem } from "@tanstack/react-virtual";
 import { type CSSProperties, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
-import "@design/interaction/list-drag.css";
 import { runDetached } from "../../../shared/detached";
 import { hasMoreArchive, loadArchiveForReadyDomains, useListsState } from "../data/lists-state";
 import { live } from "../data/live";
@@ -11,6 +10,7 @@ import { hasChat, type NavRow, SIZE, scopeOf, sortableOf, TOUCH } from "../share
 import type { NewFrom } from "../state";
 import { useStore } from "../store";
 import { ContextMenu } from "../ui/ContextMenu";
+import { ListMoves } from "./ListMoves";
 import { useLayout } from "./layout";
 import { PLACE_HEIGHT, PlaceNow } from "./PlaceNow";
 import { ProjectFailure } from "./ProjectFailure";
@@ -333,9 +333,11 @@ function VirtualRows({
   moves: (row: NavRow) => { visible: string[]; id: string } | null;
   step: (row: NavRow, by: number) => void;
 }) {
+  const t = useT();
   return items.map((item) => {
     const row = rows[item.index];
     if (!row) return null;
+    const place = moves(row);
     const lift = liftOf(drag, item.index);
     const by = drag?.shift && item.index >= drag.shift.from && item.index <= drag.shift.to ? drag.shift.by : 0;
     // A repository's row grows with what a refused removal says under it; the others keep their height.
@@ -353,7 +355,7 @@ function VirtualRows({
         style={style}
       >
         <RowBody row={row} st={state(row)} onNew={onNew} />
-        <Moves row={row} place={moves(row)} step={step} />
+        {place && <ListMoves name={nameOf(row, t)} at={place.visible.indexOf(place.id)} count={place.visible.length} step={(by) => step(row, by)} />}
       </div>
     );
   });
@@ -386,20 +388,4 @@ function RowBody({ row, st, onNew }: { row: NavRow; st: RowState; onNew: (from: 
     case "archived":
       return <ArchivedRow row={row} st={st} />;
   }
-}
-
-/** Screen-reader actions to move a row among its siblings, apart from the pointer and ⌥↑ ⌥↓. */
-function Moves({ row, place, step }: { row: NavRow; place: { visible: string[]; id: string } | null; step: (row: NavRow, by: number) => void }) {
-  const t = useT();
-  if (!place) return null;
-  const at = place.visible.indexOf(place.id);
-  return (
-    <fieldset aria-label={nameOf(row, t)} className="sr-only">
-      {[-1, 1].map((by) => (
-        <button key={by} type="button" tabIndex={-1} disabled={at + by < 0 || at + by >= place.visible.length} onClick={() => step(row, by)}>
-          {t(by < 0 ? "sidebar.moveUp" : "sidebar.moveDown")}
-        </button>
-      ))}
-    </fieldset>
-  );
 }

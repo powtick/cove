@@ -1,6 +1,7 @@
 {
   "topics": [
     {
+      "created_at": "2026-12-04T01:00:00Z",
       "id": "t-export",
       "domain": "studio",
       "name": "Billing Export",
@@ -35,6 +36,7 @@
       ]
     },
     {
+      "created_at": "2026-12-03T01:00:00Z",
       "id": "t-plugins",
       "domain": "studio",
       "name": "Plugin System",
@@ -51,6 +53,7 @@
       "repos": []
     },
     {
+      "created_at": "2026-12-02T01:00:00Z",
       "id": "t-lists",
       "domain": "lab",
       "name": "List Performance",
@@ -67,6 +70,7 @@
       "repos": []
     },
     {
+      "created_at": "2026-12-01T01:00:00Z",
       "id": "t-deps",
       "domain": "studio",
       "name": "Dependency Upgrade",

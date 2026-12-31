@@ -27,7 +27,7 @@ function snapshotOf({ sessions, topics }: Case["input"]): Snapshot {
     worktrees: [],
     sessions: sessions.map((s) => ({ ...place, ...s, title: s.id })),
     archived: [],
-    topics: topics.map((id) => ({ id, domain: "home", name: id, main: "main", open: 1, closed: 0, version: 1 })),
+    topics: topics.map((id) => ({ id, domain: "home", name: id, main: "main", created_at: "2026-12-04T00:00:00Z", open: 1, closed: 0, version: 1 })),
   };
 }
 

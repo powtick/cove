@@ -12,7 +12,8 @@ export function makeSampleTopic(main: string, name: string, repos?: TopicRepo[],
   const machine = all(snap).find((s) => s.id === main)?.machine ?? "";
   const domain = snap.machines.find((m) => m.id === machine)?.domain ?? "";
   const id = `t-${main}`;
-  const topic: Topic = { id, domain, name, main, ...(repos && { repos, home: makeHome(snap, id, machine) }), open: 0, closed: 0, version: 1 };
+  const createdAt = new Date(Math.max(Date.parse(snap.now), ...(snap.topics ?? []).map((topic) => Date.parse(topic.created_at) + 1))).toISOString();
+  const topic: Topic = { id, domain, name, main, created_at: createdAt, ...(repos && { repos, home: makeHome(snap, id, machine) }), open: 0, closed: 0, version: 1 };
   const inside = takenAlong(snap, main);
   useStore.setState({ snap: edit({ ...snap, topics: [...(snap.topics ?? []), topic] }, (s) => (inside.has(s.id) ? { ...s, topic: id, ...(inHome && s.id === main && homePlace(topic)) } : s)) });
   return id;

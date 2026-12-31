@@ -117,6 +117,7 @@ export {
   type RepoNode,
   sessionTitle,
   togglePin,
+  topicList,
 } from "@design/fixtures/navigation.js";
 export {
   basenameFor,

@@ -19,7 +19,7 @@ const NOTHING_OPEN = {
     worktrees: [],
     sessions: [],
     archived: [],
-    topics: [{ id: "t", domain: "d", name: "Topic", main: "m", open: 2, closed: 0, version: 1 }],
+    topics: [{ id: "t", domain: "d", name: "Topic", main: "m", created_at: "2026-12-04T00:00:00Z", open: 2, closed: 0, version: 1 }],
   },
   topicPage: { kind: "topic", id: "t" },
   topicViews: { t: { face: "chat", beside: { id: "b", face: "chat" } }, graph: { face: "chat", beside: { id: "b", face: "chat" } } },
