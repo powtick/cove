@@ -135,9 +135,14 @@ export class OpCalls {
     return { outcome, effects: out.ok ? out.value.effects : undefined };
   }
 
-  #claim(request: CallRequest, op: OpName, params: JsonValue | undefined) {
+  async #claim(request: CallRequest, op: OpName, params: JsonValue | undefined) {
     const hash = op === "provider/create" || op === "model/create" ? this.#deps.secretBox.requestFingerprint(op, canonicalJson(params ?? null)) : paramsHash(params);
-    return claim(this.#deps.db, this.#deps.clock, request, { op: opMethod(op), hash, secretResult: OPS[op].secret_result });
+    const claimed = await claim(this.#deps.db, this.#deps.clock, request, { op: opMethod(op), hash, secretResult: OPS[op].secret_result });
+    // Only after checking caller, method and fingerprint. Matching card submissions join the
+    // active delivery or resume its durable child request using the original input id.
+    if (op === "plugin/deliver" && claimed.kind === "answer" && !claimed.outcome.ok && (claimed.outcome.error === "request_in_progress" || claimed.outcome.error === "result_unknown"))
+      return { kind: "new" } as const;
+    return claimed;
   }
 
   async #audit(entry: OpAudit): Promise<void> {

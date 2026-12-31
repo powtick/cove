@@ -145,7 +145,12 @@ export async function forgetRequest(db: SqlRunner, scope: string, requestId: str
 
 /** The node's answer was lost (it disconnected after the request went out). */
 export async function markUnknown(db: SqlRunner, scope: string, requestId: string, now: Date): Promise<void> {
-  await db.query("update requests set state = 'unknown', updated_at = $3 where scope = $1 and request_id = $2 and state = 'dispatched'", [scope, requestId, now.toISOString()]);
+  // An app delivery is itself local. Its child request carries the device.
+  await db.query(
+    `update requests set state = 'unknown', updated_at = $3 where scope = $1 and request_id = $2
+    and (state = 'dispatched' or (state='pending' and op=$4))`,
+    [scope, requestId, now.toISOString(), opMethod("plugin/deliver")],
+  );
 }
 
 /** Requests sent to `device` whose answers were lost: what the hub asks it about after it reconnects. */
@@ -169,6 +174,10 @@ export async function settleFromNode(db: SqlRunner, device: string, requestId: s
  * settled when it reconnects; hub-local ones stay `unknown` until they expire.
  */
 export async function orphanUnfinished(db: SqlRunner, now: Date): Promise<number> {
+  // A prepared card owns this child id. Before node dispatch a retry can claim it again.
+  await db.query(`delete from requests r using plugin_event_messages m
+     where r.state='pending' and r.node_device_id is null and m.scope=r.scope and m.input_id=r.request_id
+       and m.request_hash is not null and m.session_id is null`);
   const result = await db.query("update requests set state = 'unknown', updated_at = $1 where state in ('pending', 'dispatched')", [now.toISOString()]);
   return result.count;
 }

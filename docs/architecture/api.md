@@ -41,7 +41,7 @@ Authorization is all done once in the gateway, checked against the `ops/` table.
 ### 1.4 Request ids and "unknown result"
 
 - `_cove` write operations that create something or cannot be replayed twice carry `request_id` (a client-generated UUIDv7). The hub records in the `requests` table by "caller + `request_id`": parameter fingerprint, state (`pending` awaiting dispatch / `dispatched` dispatched / `done` / `failed` / `unknown` unknown result), result.
-  - same number, same parameters: return the existing result (still working returns `request_in_progress`, retryable); same number, different parameters: `idempotency_mismatch`.
+  - same number and parameters return the existing result. In-flight calls normally return `request_in_progress`. Repeated `plugin/deliver` calls wait for the same answer. Different parameters give `idempotency_mismatch`.
   - operations whose result contains a secret (`client/create_pairing`'s pairing code, `node/create_join`'s join token) record only state, not the result: calling again with the same number returns `result_unknown { request_id }`, and the secret is returned only the first time.
   - disconnected after dispatch to the node, with no result: marked `unknown`, **not replayed automatically**, returning `result_unknown { request_id }`. Clients check with `_cove/request/get`. A hosted live summary can complete a matching create with `{ session }` even before reconnect. After the node reconnects, the hub verifies by request number with the node, and changes it to `done` / `failed` when it can be determined.
   - the request number is carried along when dispatching to the node: `session/create`'s `idempotency_key`, `session/prompt`'s `input_id`.

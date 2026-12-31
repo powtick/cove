@@ -3,7 +3,7 @@ import { isJsonObject, type JsonObject } from "@agent-bridge/protocol";
 import { sha256Hex } from "../../../platform/crypto.js";
 import type { SqlRunner } from "../../../platform/db.js";
 import { EVENT_COLUMNS, eventRow } from "./plugin-events.js";
-import { first, IDS, idList, int, json, text, textOrNull } from "./row.js";
+import { first, flag, IDS, idList, int, iso, json, text, textOrNull } from "./row.js";
 
 export async function deliveryEvents(tx: SqlRunner, ids: string[]) {
   const read = await tx.query(`select ${EVENT_COLUMNS},event_id,inbox_entry from plugin_events where id in ${IDS} order by id for update`, [idList(ids)]);
@@ -33,7 +33,46 @@ export async function previousDelivery(tx: SqlRunner, ids: string[]) {
   return row && { session: textOrNull(row, "session_id"), input_id: text(row, "input_id") };
 }
 
+export interface ManualRoute {
+  hash: string;
+  marker: string;
+  session?: string | undefined;
+  resume: boolean;
+}
+
+/** The completed receipt outlives both the gateway's request cache and the event body. */
+export async function deliveryReceipt(tx: SqlRunner, scope: string, request: string) {
+  const [r] = (
+    await tx.query(
+      `select input_id,session_id,request_hash,marker,target_session,resume,digest,created_at,
+       (select s.id from sessions s where s.request_id=m.input_id and 'c:'||(s.created_by->>'client')=m.scope) as opened
+    from plugin_event_messages m where scope=$1 and request_id=$2 and request_hash is not null`,
+      [scope, request],
+    )
+  ).rows;
+  if (!r) return;
+  return {
+    input: text(r, "input_id"),
+    sent: textOrNull(r, "session_id"),
+    opened: textOrNull(r, "opened"),
+    digest: text(r, "digest"),
+    created: iso(r, "created_at"),
+    route: { hash: text(r, "request_hash"), marker: text(r, "marker"), session: textOrNull(r, "target_session") ?? undefined, resume: flag(r, "resume") },
+  };
+}
+
+/** Verify the actual input identity. A mention of it in another message is not an acknowledgement. */
+export async function acceptedInput(db: SqlRunner, session: string, input: string) {
+  const { rows } = await db.query(
+    `select 1 from abp_events where session=$1 and strpos(envelope,$2)>0
+    and abp_projection(envelope)#>>'{event,type}'='input_updated' and abp_projection(envelope)#>>'{event,input,id}'=$2 limit 1`,
+    [session, input],
+  );
+  return rows.length > 0;
+}
+
 interface Delivery {
+  route?: ManualRoute | undefined;
   id: string;
   request: string;
   scope: string;
@@ -49,9 +88,23 @@ interface Delivery {
 
 export async function recordMessage(tx: SqlRunner, v: Delivery) {
   await tx.query(
-    `insert into plugin_event_messages(input_id,scope,request_id,run_id,digest,caption,cards,created_at,topic_id)
-    values($1,$2,$3,$4,$5,$6,$7::text::jsonb,$8,$9)`,
-    [v.id, v.scope, v.request, v.run ?? null, sha256Hex(v.body), v.caption, JSON.stringify(v.cards), v.now.toISOString(), v.topic ?? null],
+    `insert into plugin_event_messages(input_id,scope,request_id,run_id,digest,caption,cards,created_at,topic_id,request_hash,marker,target_session,resume)
+    values($1,$2,$3,$4,$5,$6,$7::text::jsonb,$8,$9,$10,$11,$12,$13)`,
+    [
+      v.id,
+      v.scope,
+      v.request,
+      v.run ?? null,
+      sha256Hex(v.body),
+      v.caption,
+      JSON.stringify(v.cards),
+      v.now.toISOString(),
+      v.topic ?? null,
+      v.route?.hash ?? null,
+      v.route?.marker ?? null,
+      v.route?.session ?? null,
+      v.route?.resume ?? null,
+    ],
   );
   await tx.query(`insert into plugin_event_links(event_id,input_id,manual) select jsonb_array_elements_text($1::text::jsonb),$2,$3`, [idList(v.ids), v.id, !v.run && !v.forwarded]);
 }
@@ -63,7 +116,9 @@ export async function failedMessage(tx: SqlRunner, input: string) {
 export async function sentMessage(tx: SqlRunner, input: string, session: string, newTopic = false) {
   await tx.query(
     `update plugin_event_messages set session_id=$2,
-     topic_id=case when $3 then (select id from session_topics where main_session=$2) else topic_id end
+     topic_id=case when $3 then coalesce(
+       (select r.result#>>'{topic,id}' from requests r where r.scope=plugin_event_messages.scope and r.request_id=$1 and r.state='done'),
+       (select id from session_topics where main_session=$2)) else topic_id end
      where input_id=$1 and session_id is null`,
     [input, session, newTopic],
   );
