@@ -2,7 +2,7 @@
 // the window keeps them.
 import { expect, test } from "bun:test";
 import type { Snapshot } from "@design/fixtures/attention.js";
-import { dispatchTree, isOver, outsideTopics, type TopicNode, topicCandidates, topicState } from "@design/fixtures/topics.js";
+import { dispatchRow, dispatchTree, isOver, outsideTopics, type TopicNode, topicCandidates, topicState } from "@design/fixtures/topics.js";
 import cases from "../../design/usecases/topics.json";
 
 type Case = (typeof cases.cases)[number];
@@ -51,6 +51,10 @@ test.each(cases.cases.map((c): [string, Case] => [c.id, c]))("the dispatch tree 
   const snap = snapshotOf(input.sessions, input);
   const { tree, closed } = dispatchTree(snap, topicIn(snap));
   expect(rows(tree)).toEqual(expected.tree as [string, number, boolean][]);
+  if ("display" in expected && "current" in input) {
+    const displayed = (nodes: TopicNode[]): [string, ReturnType<typeof dispatchRow>][] => nodes.flatMap((n) => [[n.node.session.id, dispatchRow(n, input.current)], ...displayed(n.kids)]);
+    expect(Object.fromEntries(displayed(tree))).toEqual(expected.display);
+  }
   expect(closed.map((s) => s.id)).toEqual(expected.closed);
   const { lead, waiting } = topicState(snap, topicIn(snap));
   expect<unknown[]>([lead?.attention ?? null, waiting]).toEqual([expected.lead, expected.waiting]);

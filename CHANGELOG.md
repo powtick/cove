@@ -10,6 +10,15 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ## [Unreleased]
 
+### Changed
+
+- In a topic's tree, on the computer and on iPhone, the main session reads “Main conversation”, or the name you gave it, in full color even while it is idle. It is no longer marked as the current one; only the other session you are looking at is. Every row still shows where it works.
+
+### Fixed
+
+- New topics no longer get empty `plans`, `conclusions` and `outputs` folders in their main repository.
+- On iPhone at the largest text sizes, titles and places in a topic's tree wrap instead of being cut down to a few letters.
+
 ## [0.1.26] - 2026-12-31
 
 ### Added

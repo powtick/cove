@@ -295,7 +295,11 @@ extension TopicsUITests {
         XCTAssertTrue(tree.waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["new-send"].exists)
         tree.tap()
-        XCTAssertTrue(button("Continue the export", in: app).waitForExistence(timeout: 5))
+        let main = app.buttons.matching(identifier: "topic-session").firstMatch
+        XCTAssertTrue(main.waitForExistence(timeout: 5))
+        XCTAssertTrue(main.label.hasPrefix("Main conversation,"), main.label)
+        XCTAssertTrue(main.label.hasSuffix("MacBook Pro · Billing export"), main.label)
+        XCTAssertFalse(main.isSelected)
         keep(app, "replaced")
     }
 }

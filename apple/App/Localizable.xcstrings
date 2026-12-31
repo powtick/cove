@@ -2311,6 +2311,16 @@
         }
       }
     },
+    "Main conversation": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主对话"
+          }
+        }
+      }
+    },
     "Existing Session": {
       "localizations": {
         "zh-Hans": {

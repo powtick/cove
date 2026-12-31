@@ -1,3 +1,4 @@
+import AgentBridgeKit
 import Foundation
 import Testing
 
@@ -25,6 +26,7 @@ struct TopicCasesTests {
         let openedAt: String
         var closedAt: String?
         var attention: String?
+        var titleSource: TitleSource?
 
         var entry: SessionListEntry {
             let state: SessionDotState =
@@ -38,7 +40,8 @@ struct TopicCasesTests {
             return SessionListEntry(
                 scopedID: ScopedSessionID(domainID: "home", sessionID: id), deviceID: device ?? "mac",
                 deviceName: device ?? "mac", workspaceID: repo ?? "harbor", worktreeID: branch ?? "main",
-                repoName: repo ?? "harbor", branch: branch ?? "main", title: id, agent: "claude", sender: by,
+                repoName: repo ?? "harbor", branch: branch ?? "main", title: id, titleSource: titleSource,
+                agent: "claude", sender: by,
                 topic: topic, dotState: closedAt == nil ? state : .none, openedAt: openedAt, archivedAt: closedAt,
                 lastActivityAt: openedAt)
         }
@@ -232,6 +235,7 @@ struct TopicCasesTests {
 
     private struct TopicInput: Decodable {
         let main: String
+        let current: String?
         let sessions: [SessionInput]
     }
 
@@ -249,7 +253,12 @@ struct TopicCasesTests {
     }
 
     private struct TopicExpected: Decodable {
+        struct Display: Decodable {
+            let mainLabel, selected, quiet, showPlace: Bool
+        }
+
         let tree: [TreeRow]
+        let display: [String: Display]?
         let closed: [String]
         let lead: String?
         let waiting: Int
@@ -267,6 +276,19 @@ struct TopicCasesTests {
                 nodes.flatMap { [TreeRow($0.entry.scopedID.sessionID, depth, $0.open)] + rows($0.kids, depth + 1) }
             }
             #expect(rows(found.tree, 0) == test.expected.tree, "\(test.id)")
+            if let display = test.expected.display {
+                let origin = ScopedSessionID(domainID: "home", sessionID: try #require(test.input.current))
+                func checkDisplay(_ node: TopicNode) throws {
+                    let id = node.id.sessionID
+                    let expected = try #require(display[id])
+                    #expect(node.usesMainLabel == expected.mainLabel, "\(test.id) \(id)")
+                    #expect(node.isSelected(from: origin) == expected.selected, "\(test.id) \(id)")
+                    #expect(node.isQuiet == expected.quiet, "\(test.id) \(id)")
+                    #expect(node.open == expected.showPlace, "\(test.id) \(id)")
+                    try node.kids.forEach(checkDisplay)
+                }
+                try found.tree.forEach(checkDisplay)
+            }
             #expect(found.closed.map(\.scopedID.sessionID) == test.expected.closed, "\(test.id)")
             let state = TopicRules.state(of: topic, in: sessions)
             let lead: SessionDotState =
@@ -278,6 +300,19 @@ struct TopicCasesTests {
                 default: .none
                 }
             #expect(state.lead == lead && state.waiting == test.expected.waiting, "\(test.id)")
+        }
+    }
+
+    @Test func mainRowUsesOnlyUserTitlesFromTheSessionSummary() throws {
+        var session = try #require(MockHubFixture.loadDefault().sessions.first)
+        session.summary.title = "Export plan"
+        for source: TitleSource? in [.user, .agent, .auto, nil] {
+            session.summary.titleSource = source
+            let entry = SessionListEntry(
+                domainID: "home", session: session, deviceName: "Mac", domainReachable: true, deviceOnline: true)
+            let main = TopicNode(entry: entry, open: true, main: true, kids: [])
+            #expect(main.usesMainLabel == (source != .user))
+            #expect(entry.displayTitle == "Export plan")
         }
     }
 

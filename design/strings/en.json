@@ -476,6 +476,7 @@
     "make": "Make a Topic",
     "name": "Topic name",
     "main": "Main session",
+    "treeMain": "Main conversation",
     "there": "Existing Session",
     "create": "Create Topic",
     "with": "With {n} it sent out",

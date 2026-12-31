@@ -78,6 +78,21 @@ export function dispatchTree(snap, topic) {
 }
 
 /**
+ * The main session anchors the tree. Only a user title replaces its label, and only another session can be selected.
+ * Each open row keeps its own place, even in its parent's checkout.
+ * @param {TopicNode} row
+ * @param {string | undefined} current
+ */
+export function dispatchRow({ node: { session, attention }, open, main }, current) {
+  return {
+    mainLabel: main && !(session.title_source === "user" && session.title),
+    selected: !main && session.id === current,
+    quiet: !open || (!main && attention === "idle"),
+    showPlace: open,
+  };
+}
+
+/**
  * What a topic's row shows: the most urgent of all its sessions, and how many wait for the user. Something new to read
  * counts only in the main session: every one it sent out ends with something new.
  * @param {Snapshot} snap

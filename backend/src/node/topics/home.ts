@@ -24,7 +24,7 @@ async function exists(path: string) {
 }
 
 async function initialize(path: string, name: string, runner: CommandRunner) {
-  for (const dir of ["plans", "conclusions", "outputs", ".claude"]) await mkdir(join(path, dir));
+  await mkdir(join(path, ".claude"));
   for (const [file, text] of Object.entries(initialFiles(name))) await writeFile(join(path, file), text, { flag: "wx" });
   const git = (...args: string[]) => runner.exec("git", ["-C", path, ...args], { timeoutMs: GIT_INSPECT_TIMEOUT_MS });
   const init = await git("init", "-q");

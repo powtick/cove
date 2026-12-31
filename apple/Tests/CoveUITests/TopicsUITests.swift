@@ -83,7 +83,7 @@ final class TopicsUITests: XCTestCase {
     /// The tree is one tap from any session of the topic, and one step back from another one is the main session.
     func testTree() throws {
         try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .pad, "A page of a narrow window")
-        let app = launch()
+        let app = launch(["-UIPreferredContentSizeCategoryName", UIContentSizeCategory.large.rawValue])
         let card = app.buttons["Billing export"].firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 10))
         card.tap()
@@ -96,8 +96,15 @@ final class TopicsUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Billing export"].waitForExistence(timeout: 5))
         let rows = app.buttons.matching(identifier: "topic-session")
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 5))
-        XCTAssertTrue(rows.firstMatch.isSelected, "The one it was opened from")
         keep(app, "2-tree")
+        XCTAssertFalse(rows.allElementsBoundByIndex.contains(where: \.isSelected))
+        XCTAssertTrue(rows.firstMatch.label.hasPrefix("Main conversation,"), rows.firstMatch.label)
+        for place in [
+            "Mac mini · Billing export", "MacBook Pro · lantern · feat/plugin-api",
+            "Mac mini · harbor · fix/retry-backoff", "build-01 · fieldnotes · main",
+        ] {
+            XCTAssertEqual(rows.matching(NSPredicate(format: "label ENDSWITH %@", place)).count, 1, place)
+        }
         let closed = button("Closed", in: app)
         XCTAssertTrue(
             sameColor(beside: closed, and: rows.firstMatch), "One page behind the cards and what is between them")
@@ -110,10 +117,44 @@ final class TopicsUITests: XCTestCase {
         draft.tap()
         XCTAssertTrue(app.navigationBars["Billing export"].waitForNonExistence(timeout: 5))
         keep(app, "3-other")
+        tree.tap()
+        XCTAssertTrue(draft.waitForExistence(timeout: 5))
+        XCTAssertTrue(draft.isSelected)
+        XCTAssertEqual(rows.allElementsBoundByIndex.filter(\.isSelected).count, 1)
+        keep(app, "4-tree-child")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(tree.waitForExistence(timeout: 5))
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertFalse(app.tabBars.buttons["Topics"].waitForExistence(timeout: 2), "The main session is under it")
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(card.waitForExistence(timeout: 5))
+    }
+
+    /// The count and the dot must leave room for both the title and the place on a phone.
+    func testTreeAtLargestSize() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "A narrow window")
+        let size = UIContentSizeCategory.accessibilityExtraExtraExtraLarge
+        let app = launch(["-UIPreferredContentSizeCategoryName", size.rawValue])
+        let card = app.buttons["Billing export"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 10))
+        card.tap()
+        let tree = app.buttons["topic-tree"].firstMatch
+        XCTAssertTrue(tree.waitForExistence(timeout: 5))
+        tree.tap()
+        let draft = button("Draft plugin interface", in: app)
+        XCTAssertTrue(draft.waitForExistence(timeout: 5))
+        keep(app, "2-tree")
+        let traits = UITraitCollection(preferredContentSizeCategory: size)
+        let line = UIFont.preferredFont(forTextStyle: .body, compatibleWith: traits).lineHeight
+        XCTAssertGreaterThan(draft.frame.height, 4 * line, "The title and place should wrap below the controls")
+        XCTAssertTrue(draft.label.hasSuffix("MacBook Pro · lantern · feat/plugin-api"))
+        XCTAssertFalse(draft.isSelected)
+        draft.tap()
+        XCTAssertTrue(tree.waitForExistence(timeout: 5))
+        tree.tap()
+        XCTAssertTrue(draft.waitForExistence(timeout: 5))
+        XCTAssertTrue(draft.isSelected)
+        keep(app, "4-tree-child")
     }
 
     /// A wide window: the topics are one side of the sidebar, the session is beside them, and the tree comes down from

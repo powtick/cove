@@ -31,6 +31,7 @@ public struct SessionListEntry: Identifiable, Hashable, Sendable {
     public let repoName: String
     public let branch: String
     public let title: String
+    public let titleSource: TitleSource?
     public let agent: String
     public let agentName: String
     /// The plain terminal this agent shares while active, in its own domain.
@@ -64,6 +65,7 @@ public struct SessionListEntry: Identifiable, Hashable, Sendable {
         repoName: String,
         branch: String,
         title: String,
+        titleSource: TitleSource? = nil,
         agent: String,
         agentName: String? = nil,
         shellSession: String? = nil,
@@ -86,6 +88,7 @@ public struct SessionListEntry: Identifiable, Hashable, Sendable {
         self.repoName = repoName
         self.branch = branch
         self.title = title
+        self.titleSource = titleSource
         self.agent = agent
         self.agentName = AgentDisplay.name(for: agent, reported: agentName)
         let beside = { ScopedSessionID(domainID: scopedID.domainID, sessionID: $0) }
@@ -132,6 +135,7 @@ public struct SessionListEntry: Identifiable, Hashable, Sendable {
                 : (homeName ?? session.homeName ?? NSLocalizedString("Main Repository", comment: "")),
             branch: session.homeTopic == nil ? branch : "",
             title: session.summary.title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "",
+            titleSource: session.summary.titleSource,
             agent: session.summary.agent.id,
             agentName: session.summary.agent.name ?? session.summary.agent.id,
             shellSession: session.summary.ext?["_cove"]?["shell_session"]?.stringValue,
@@ -147,7 +151,8 @@ public struct SessionListEntry: Identifiable, Hashable, Sendable {
         )
     }
 
-    public func spokenLabel(state: String) -> String {
+    public func spokenLabel(title: String? = nil, state: String) -> String {
+        let displayTitle = title ?? self.displayTitle
         if displayTitle == agentName {
             return String(format: NSLocalizedString("%@, %@", comment: "Session title and status"), displayTitle, state)
         }

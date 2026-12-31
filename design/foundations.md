@@ -27,7 +27,7 @@ Background, text, and separators are one slightly cool grey scale (hue in blue-g
 | `side` | The sidebar's solid background (desktop, iPhone, iPad); the command background inside a permission card |
 | `surface` | The new session page's composer, cards, settings groups (solid), dialogs; the bottom area's solid background when transparency is reduced. In dark it is one step lighter than `win`, floating up on brighter surfaces |
 | `fill` / `fill2` | Hover, pressed on desktop, code block background / inline code background, your own message bubbles, secondary buttons |
-| `sel` | The sidebar's current row, the icon rail's current module, the selected option in a card (numbered rows, form option blocks) |
+| `sel` | The sidebar's current row, the current child in a topic tree on either client, the icon rail's current module, the selected option in a card (numbered rows, form option blocks) |
 | `press` | What is being tapped on iPhone and iPad: a row, a button, a menu's row ([motion](motion.md) rule 9) |
 | `hair` / `hair2` | Separators, secondary button borders (thickness see §Spacing and sizes) |
 | `lineStrong` | Splitter hover, the connecting lines of the devices module's topology (dashed when offline or unreachable, color unchanged), the border of the selected card and of several cards of the same device lit together |
@@ -160,7 +160,7 @@ On desktop, English and digits use Geist, Chinese uses the system PingFang SC, c
 
 **Following the system text size**:
 
-- **iPhone / iPad**: each role hangs off a system text style. The text styles use the system font (`Font.body` and so on): after the user increases the text size under Settings → Display & Brightness → Text Size or in Accessibility, text grows along, Chinese in PingFang too. The layout follows: line heights aren't fixed, at least 44, rows grow with larger text; icons, marks, and status marks scale up with `@ScaledMetric`; at accessibility text sizes (above AX1), session titles can wrap to two lines, the status mark staying at the row's end.
+- **iPhone / iPad**: each role hangs off a system text style. The text styles use the system font (`Font.body` and so on): after the user increases the text size under Settings → Display & Brightness → Text Size or in Accessibility, text grows along, Chinese in PingFang too. The layout follows: line heights aren't fixed, at least 44, rows grow with larger text; icons, marks, and status marks scale up with `@ScaledMetric`; at accessibility text sizes (above AX1), session titles can wrap to two lines, the status mark staying at the row's end. In the [topic tree](topics.md#8-iphone-and-ipad), the title and place wrap below the controls at all accessibility sizes.
 - **Large text acceptance**: on iPhone or the simulator switch among the default, extra large, and accessibility sizes, checking that text on the home screen, session page, cards, and settings doesn't overlap or truncate. `tokens.json`'s `type.dynamic` records the text styles at each step.
 - **Desktop (Electron)**: macOS's “Text size” setting applies only to some system apps, and Electron can't follow it. The native “View” menu has Zoom In, Zoom Out, and Actual Size (⌘+, ⌘−, ⌘0), scaling the whole interface with Electron's `zoomFactor`, remembered across launches; the window still shows no shortcuts.
 

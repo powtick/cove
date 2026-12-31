@@ -71,6 +71,11 @@ public struct TopicNode: Identifiable, Hashable, Sendable {
 
     /// It and all under it, all the way down.
     public var everyEntry: [SessionListEntry] { [entry] + kids.flatMap(\.everyEntry) }
+
+    /// Only a user title replaces the main label. The open main row stays bright and never takes selection.
+    public var usesMainLabel: Bool { main && (entry.titleSource != .user || entry.title.isEmpty) }
+    public var isQuiet: Bool { !open || (!main && (entry.dotState == .none || entry.dotState == .offline)) }
+    public func isSelected(from current: ScopedSessionID?) -> Bool { !main && id == current }
 }
 
 /// What the topic pages work out from the sessions, the same as the desktop (`design/fixtures/topics.js`, cases in

@@ -5,7 +5,7 @@ import { edgeFades } from "../detail/scroll";
 import { useT } from "../i18n";
 import { AgentMark, StatusMark } from "../marks/AgentMark";
 import { topicPanes } from "../panes";
-import { callOf, dispatchTree, type Session, type SessionNode, sessionTitle, type Topic, type TopicNode } from "../shared";
+import { callOf, dispatchRow, dispatchTree, type Session, type SessionNode, sessionTitle, type Topic, type TopicNode } from "../shared";
 import { RenameField } from "../sidebar/Rows";
 import { SentOut } from "../sidebar/SentOut";
 import type { Store } from "../state";
@@ -92,15 +92,16 @@ function Branch({ node, depth }: { node: TopicNode; depth: number }) {
   );
 }
 
-function Row({ node: { node, open, main, kids }, depth, unfolded = true }: { node: TopicNode; depth: number; unfolded?: boolean }) {
+function Row({ node: row, depth, unfolded = true }: { node: TopicNode; depth: number; unfolded?: boolean }) {
   const t = useT();
   const id = useId();
+  const { node, open, main, kids } = row;
   const { session, attention, offline } = node;
-  const selected = useStore((s) => shownIn(s) === session.id);
+  const { mainLabel, selected, quiet, showPlace } = dispatchRow(row, useStore(shownIn));
   const renaming = useStore((s) => s.renaming === session.id);
   const { openBeside, closeBeside, setExpanded } = useStore.getState();
   const under = main ? [] : everyNode(kids);
-  const mark = <AgentMark agent={session.agent} attention={open ? attention : "idle"} />;
+  const mark = <AgentMark agent={session.agent} attention={quiet ? "idle" : "done"} />;
   const inset = { paddingLeft: `calc(var(--spacing) + ${depth} * var(--topic-step))` };
   const line = "topic-session flex min-w-0 flex-1 items-start gap-1 pr-1 text-base";
   return (
@@ -126,8 +127,8 @@ function Row({ node: { node, open, main, kids }, depth, unfolded = true }: { nod
             {mark}
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="flex items-center gap-1">
-                <span id={`${id}-name`} className={`min-w-0 flex-1 truncate ${!selected && attention === "idle" ? "text-text2" : "text-text"}`}>
-                  {sessionTitle(session, t)}
+                <span id={`${id}-name`} className={`min-w-0 flex-1 truncate ${!selected && quiet ? "text-text2" : "text-text"}`}>
+                  {mainLabel ? t("topics.treeMain") : sessionTitle(session, t)}
                 </span>
                 {under.length > 0 && (
                   <span className={`pointer-events-auto ${unfolded ? "hidden group-hover/row:flex" : "flex"}`}>
@@ -139,7 +140,7 @@ function Row({ node: { node, open, main, kids }, depth, unfolded = true }: { nod
                 </span>
               </span>
               <span id={`${id}-place`} className="flex min-w-0">
-                {open && <Place session={session} />}
+                {showPlace && <Place session={session} />}
               </span>
             </span>
           </span>
