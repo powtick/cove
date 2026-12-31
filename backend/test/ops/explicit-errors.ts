@@ -10,4 +10,5 @@ export const explicitErrors: ReadonlyMap<string, readonly ErrorName[]> = new Map
   ["topic/start", worktreeLookup],
   ["topic/replace", worktreeLookup],
   ["worktree/remove", worktreeLookup],
+  ["plugin/deliver", worktreeLookup],
 ]);

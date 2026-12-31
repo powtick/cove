@@ -260,7 +260,7 @@ export const PLUGIN_OPS = {
         return !!events && (entry === undefined) === (version === undefined);
       }),
     result: z.object({ session: Id, input_id: Id }),
-    errors: ["conflict", "not_found", "not_resumable", "location_required", "service_removed", "already_live", ...SESSION_OPS["session/create"].errors],
+    errors: ["not_resumable", "location_required", "service_removed", "already_live", ...SESSION_OPS["session/create"].errors],
     ...app,
   }),
   "plugin/approval": defineOp({
