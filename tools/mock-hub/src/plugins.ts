@@ -44,6 +44,8 @@ interface MockPlugin {
 
 export interface MockPlugins {
   readonly installed: Map<string, MockPlugin>;
+  readonly pictures?: ReadonlyMap<string, string>;
+  readonly packages?: ReadonlyMap<string, PluginOffer[]>;
   readonly libraries: Map<string, PluginLibrary>;
 }
 
@@ -254,8 +256,9 @@ export function mockPluginOps(state: MockState, listeners: HubListeners, op: OpN
     if (!found) throw new MockError("not_found", "library not found");
     return found;
   };
+  const packaged = (ref: unknown) => (typeof ref === "string" ? (state.plugins.packages?.get(ref) ?? offers()) : offers());
   const offerOf = (source: NonNullable<OpParams<"plugin/upgrade">["source"]>) => {
-    const offer = (source.from === "library" ? library(source.library).offers : offers()).find((one) => one.path === source.path);
+    const offer = (source.from === "library" ? library(source.library).offers : packaged(source.package)).find((one) => one.path === source.path);
     if (!offer) throw new MockError("not_found", "plugin not found");
     return { offer, ...(source.from === "library" && { library: { id: source.library, path: source.path } }) };
   };
@@ -284,6 +287,7 @@ export function mockPluginOps(state: MockState, listeners: HubListeners, op: OpN
       return { plugin: pluginView(state, plugin), manifest: plugin.manifest, settings: plugin.settings };
     }
     case "plugin/icon":
+      if (typeof raw.icon === "string" && state.plugins.pictures?.has(raw.icon)) return { png: state.plugins.pictures.get(raw.icon) };
       if (raw.icon !== NOTES_ICON) throw new MockError("not_found", "icon not found");
       return { png: readFileSync(new URL("icon.png", NOTES)).toString("base64") };
     case "plugin/library_list": {
@@ -322,7 +326,7 @@ export function mockPluginOps(state: MockState, listeners: HubListeners, op: OpN
       return {};
     }
     case "plugin/preview":
-      return { package: raw.package, offers: offers() };
+      return { package: raw.package, offers: packaged(raw.package) };
     case "plugin/install": {
       const p = raw as OpParams<typeof op>;
       const from = offerOf(p.source);

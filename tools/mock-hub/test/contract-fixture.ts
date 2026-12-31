@@ -1,4 +1,6 @@
 // Seed rows for the shared contract. All operations, authorization and notifications still run through MockHub.
+
+import { createHash } from "node:crypto";
 import { type Client, type CoveTask, type Device, type Provider, SHARED_CONSTANTS, type TaskRun } from "@cove/backend/ops";
 import { work, workItems } from "../../../backend/test/contract/background-fixture.js";
 import {
@@ -24,6 +26,7 @@ import {
   type Variant,
   version,
 } from "../../../backend/test/contract/fixtures.js";
+import { account, iconPng, libraryUrl, otherManifest, packageRef, pluginKey, pluginManifest, pluginSettings } from "../../../backend/test/contract/plugin-fixture.js";
 import { firstResources, linuxResources, workspace } from "../../../backend/test/contract/topic-fixtures.js";
 import type { MockState } from "../src/index.js";
 import { nodeHost } from "../src/state.js";
@@ -246,7 +249,39 @@ export function seedMock(state: MockState, seed: Seed): void {
   seedTopics(state, seed);
   seedServicesAndTasks(state, seed);
   seedFiles(state, seed);
+  const icon = createHash("sha256").update(iconPng).digest("hex");
+  const offers = [
+    { path: "plugins/fixture", manifest: pluginManifest, icon },
+    { path: "plugins/other", manifest: otherManifest },
+  ];
+  state.plugins = {
+    packages: new Map([[packageRef, offers]]),
+    pictures: new Map([[icon, iconPng.toString("base64")]]),
+    libraries: new Map([[ids.pluginLibrary, { id: ids.pluginLibrary, url: libraryUrl, name: "Fixture library", single: false, offers, skipped: [], checked_at: now }]]),
+    installed: new Map([
+      [
+        ids.plugin,
+        {
+          id: ids.plugin,
+          manifest: pluginManifest,
+          key: pluginKey,
+          icon,
+          account,
+          created_at: now,
+          settings: structuredClone(pluginSettings),
+          state: "running",
+          events: [],
+          version,
+          library: { id: ids.pluginLibrary, path: "plugins/fixture" },
+        },
+      ],
+    ]),
+  };
 
+  if (seed.kind === "pagination" && seed.op === "plugin/list") {
+    const first = state.plugins.installed.get(ids.plugin);
+    if (first) state.plugins.installed.set(ids.secondPlugin, { ...first, key: "second", id: ids.secondPlugin });
+  }
   state.requests.clear();
   state.requests.set(ids.completedRequest, { request_id: ids.completedRequest, caller: ids.ownerClient, op: "_cove/worktree/create", fingerprint: "fixture", state: "done" });
   state.notifyPrefs = { pending: true, done: true, error: true, sound: true };
