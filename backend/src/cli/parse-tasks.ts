@@ -84,10 +84,10 @@ function actionOf(f: ParsedFlags, opts: ParseCliOptions, allowEmpty: boolean): P
   const { "--session": session, "--on": device, "--agent": agent, "--service": service } = f.values;
   const terminal = f.bools.has("--terminal");
   const topic = f.values["--topic"];
-  if (topic !== undefined && (session !== undefined || terminal || agent !== undefined || device !== undefined)) return { ok: false, message: "Choose --topic alone as the target." };
+  const given = WHAT.some((flag) => f.values[flag] !== undefined) || terminal || f.bools.has("--new-worktree");
+  if (topic !== undefined && given) return { ok: false, message: "Choose --topic alone as the target." };
   if (topic !== undefined && (prompt || allowEmpty)) return { ok: true, value: { kind: "send", session: topic, topic, prompt, attachments: [] } };
   if (prompt === "" && !allowEmpty) {
-    const given = WHAT.some((flag) => f.values[flag] !== undefined) || terminal || f.bools.has("--new-worktree");
     return given ? { ok: false, message: "say what the task does: a message, or a command with --terminal" } : { ok: true, value: undefined };
   }
   if (session !== undefined) return { ok: true, value: { kind: "send", session, prompt, attachments: [] } };
@@ -176,7 +176,7 @@ function parseTaskPause(sub: "pause" | "resume", args: readonly string[], meta: 
   if (!f.ok) return errorAction(f.message);
   if (f.positionals.length !== (f.bools.has("--all") ? 0 : 1)) return errorAction(`usage: cove task ${sub} (<task> | --all)`);
   if (f.bools.has("--all")) return { kind: "pause_all", paused: sub === "pause", meta };
-  return validatedOpCall(`task/${sub}`, { task: f.positionals[0], ...(f.values["--event"] && { event: f.values["--event"] }) }, meta);
+  return validatedOpCall(`task/${sub}`, { task: f.positionals[0] }, meta);
 }
 
 function parseTaskRun(args: readonly string[], meta: CliGlobalMeta, opts: ParseCliOptions): CliAction {

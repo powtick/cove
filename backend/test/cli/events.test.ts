@@ -34,6 +34,9 @@ test("create and explicitly edit event or time rules for a topic", () => {
       expect(cli("task", ...sub, "Review", "--event", "mail:received", ...extra).kind).toBe("error");
     }
   }
+  expect(cli("task", "edit", "t", "--version", "1", "Review", ...flags, "--new-worktree").kind).toBe("error");
+  expect(cli("task", "create", "Review", "--name", "N", ...flags, "--cwd", "/tmp").kind).toBe("error");
+  expect(cli("task", "pause", "t", "--event", "evt").kind).toBe("error");
   expect(cli("task", "run", "t", "--event", "evt")).toMatchObject({ op: "task/run", params: { event: "evt", request_id: "rid" } });
 });
 
