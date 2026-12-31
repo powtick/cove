@@ -18,7 +18,7 @@ Stop and ask the project owner first when the first number changes (`2.x` → `3
 ## Prerequisites
 
 - Bun 1.4 and the package's dependencies installed (`bun install` once in the workspace).
-- **Linux:** bubblewrap (`bwrap`) on `PATH`. Recordings run inside it with a private `/tmp`.
+- **Linux:** bubblewrap (`bwrap`) on `PATH`. Recordings run inside it with a private `/tmp`. Ubuntu 24.04 stops it with `setting up uid map: Permission denied` until an AppArmor profile for `/usr/bin/bwrap` allows `userns`.
 - **macOS:** `/usr/bin/sandbox-exec` (part of macOS). The sandbox hides `$TMPDIR`, `/private/tmp`, `/private/var/folders` and the keychain from the agent. An agent signed in through the login keychain (agy) gets a read-only copy of its keychain item in the lab, made by its recording profile; the recorder never writes the keychain, and the copy is deleted afterwards.
 - The agent installed and signed in. Credential files are copied into the lab (and deleted afterwards) by the agent's recording profile. Variables an agent needs that the shell does not export go into the local agent environment file `.abp-dev/agent-env.json` at the repository root (see `tools/dev/README.md`); pass `--env-file <path>` when it is elsewhere. Never commit that file.
 - When the agent's model service needs a proxy, export `HTTPS_PROXY`/`HTTP_PROXY` (and the lowercase forms) in the shell that runs `bun run record`; the recorder passes them through.
@@ -132,7 +132,7 @@ When you bump the Claude Code decoder version, also run `bun tools/fixtures/expe
 3. Prove the old baseline still works with the changed adapter *before* replacing it: `bun test` replays every fixture and runs every capability case. Fix what fails, or decide the old behavior cannot be kept and raise `supported.min` past it (say so in the commit, which then also deletes the old recording set).
 4. Record the affected scenarios again. If the version is to become the new baseline, record the full set again into `fixtures/<agent>/<version>/`; once step 3 passes, delete the old version's directory in the same commit.
 
-   When replacing the Claude Code baseline, also capture these decoder excerpts. Recheck the paste thresholds and id format on the new release. At 100×30, 2.1.336 wrapped four-line and 801-character ASCII pastes with matching four-digit lowercase hexadecimal ids. On 2.1.348 even the 20-line and 4,001-character samples stayed plain, and 2.1.353 kept the four-line, two five-line around an image, 21-line and 4,021-character samples plain.
+   When replacing the Claude Code baseline, also capture these decoder excerpts. Recheck the paste thresholds and id format on the new release. At 100×30, 2.1.336 wrapped four-line and 801-character ASCII pastes with matching four-digit lowercase hexadecimal ids. On 2.1.348 even the 20-line and 4,001-character samples stayed plain, 2.1.353 kept the four-line, two five-line around an image, 21-line and 4,021-character samples plain, and so did 2.1.358 on Linux, along with single lines of 800 and 801 characters.
 
    - `pasted-input` — a multiline bracketed paste reported by both `UserPromptSubmit` and the transcript. Compare the message and fallback with the typed text and check that the raw records keep any delimiters the agent supplied.
    - `pasted-image` — two pasted blocks around a staged image. Check the ids, whitespace, image marker and attachment reference.

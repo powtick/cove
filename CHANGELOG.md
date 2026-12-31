@@ -13,11 +13,19 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 ### Changed
 
 - In a topic's tree, on the computer and on iPhone, the main session reads “Main conversation”, or the name you gave it, in full color even while it is idle. It is no longer marked as the current one; only the other session you are looking at is. Every row still shows where it works.
+- The bridge is verified against agy 1.6.7. It recognizes the lowercase key hints in agy's dialogs and panels, and approval prompts that name a sub-agent's role.
+- The bridge is verified against Codex 0.180.0. Ultra and Persistent can be chosen on the models that have them.
+- The bridge is verified against Claude Code 2.1.358.
 
 ### Fixed
 
 - New topics no longer get empty `plans`, `conclusions` and `outputs` folders in their main repository.
 - On iPhone at the largest text sizes, titles and places in a topic's tree wrap instead of being cut down to a few letters.
+- Changing the reasoning effort of an agy session no longer falls back to High without a word, also in a session you started by hand.
+- A background command that agy cancels when you stop it or leave shows as cancelled, not failed.
+- Stopping Codex's background commands is recognized while Codex shows its weekly limit warning.
+- On Linux, single background tasks of Claude Code can be stopped and its sub-agents messaged.
+- Trusting a folder in Claude Code no longer marks the start of the session as cancelled.
 
 ## [0.1.26] - 2026-12-31
 
