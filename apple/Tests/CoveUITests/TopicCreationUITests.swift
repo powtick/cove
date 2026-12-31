@@ -41,6 +41,7 @@ extension TopicsUITests {
         keep(app, "before-send")
         app.buttons["new-send"].firstMatch.tap()
         XCTAssertTrue(sessionPage(app).waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["session-subtitle"].firstMatch.exists)
         let bubbles = app.staticTexts.matching(NSPredicate(format: "label == %@", message))
         XCTAssertTrue(bubbles.firstMatch.waitForExistence(timeout: 5))
         XCTAssertEqual(bubbles.count, 1)

@@ -16,12 +16,6 @@ struct NewSessionView: View {
         VStack(spacing: 0) {
             if let message = model.creatingMessage {
                 creating(message)
-                    .safeAreaInset(edge: .bottom, spacing: 0) {
-                        NewSessionBox(model: model, promptFocused: $promptFocused, picker: $picker, onSend: send)
-                            .disabled(true)
-                            .padding(.horizontal, CoveTheme.Space.s2)
-                            .padding(.vertical, CoveTheme.Space.s1)
-                    }
             } else {
                 // The middle folds away as a whole when it does not fit (the keyboard is up): never squeezes the box.
                 ViewThatFits(in: .vertical) {
@@ -30,9 +24,9 @@ struct NewSessionView: View {
                     Color.clear
                 }
                 .frame(maxHeight: .infinity)
-
-                bottom
             }
+            // Keep one composer in the keyboard's layout through submission.
+            bottom
         }
         .background(CoveTheme.Colors.win.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
@@ -117,7 +111,7 @@ struct NewSessionView: View {
 
     private var bottom: some View {
         VStack(alignment: .leading, spacing: CoveTheme.Space.s1) {
-            if let notice = model.unknownRequest {
+            if !model.isCreating, let notice = model.unknownRequest {
                 UnknownRequestBannerView(
                     notice: notice,
                     onCheckStatus: {
@@ -131,12 +125,14 @@ struct NewSessionView: View {
                 )
             }
 
-            NewSessionTargetBar(model: model, locked: model.visibleComposerBlock != nil) {
-                promptFocused = false
-                showEnvironment = true
+            if !model.isCreating {
+                NewSessionTargetBar(model: model, locked: model.visibleComposerBlock != nil) {
+                    promptFocused = false
+                    showEnvironment = true
+                }
             }
 
-            if let block = model.visibleComposerBlock {
+            if !model.isCreating, let block = model.visibleComposerBlock {
                 strip(block)
             } else {
                 NewSessionBox(
@@ -145,11 +141,13 @@ struct NewSessionView: View {
                     picker: $picker,
                     onSend: send
                 )
+                .disabled(model.isCreating)
+                .padding(.horizontal, model.isCreating ? CoveTheme.Space.s1 : 0)
             }
 
             if let failure = model.failure {
                 FailureLine(failure: failure)
-            } else if let unavailable = model.unavailableReason, model.visibleComposerBlock == nil {
+            } else if !model.isCreating, let unavailable = model.unavailableReason, model.visibleComposerBlock == nil {
                 Text(verbatim: unavailable.sentence)
                     .font(CoveTheme.Typography.subheadline)
                     .foregroundStyle(CoveTheme.Colors.text2)
@@ -313,9 +311,27 @@ private struct NewSessionAgentTitle: ViewModifier {
     @State private var pageWidth: CGFloat = 0
     @ScaledMetric(relativeTo: .body) private var size = CoveTheme.Size.mark
 
+    private var branch: String {
+        guard !model.usesTopicHome, let target = model.target else { return "" }
+        switch target.place {
+        case .checkout(let project, let checkout):
+            return model.world?.project(project)?.checkout(id: checkout)?.branch ?? ""
+        case .fresh(_, let fresh):
+            switch fresh.branch {
+            case .new(let name, _), .existing(let name): return name
+            }
+        case .nowhere, .directory, .topicHome: return ""
+        }
+    }
+
     func body(content: Content) -> some View {
         content.measurePageWidth($pageWidth).toolbar {
-            if model.startsTopic {
+            if model.isCreating, let label = model.label {
+                ToolbarItem(placement: .subtitle) {
+                    SessionTitleSubtitle(branch: branch, device: label.device)
+                        .capped(.horizontal, at: NavigationTitleWidth.cap(pageWidth: pageWidth))
+                }
+            } else if model.startsTopic {
                 ToolbarItem(placement: .subtitle) {
                     Text(verbatim: model.settledTopicName ?? String(localized: "New Topic"))
                         .font(CoveTheme.Typography.footnote)

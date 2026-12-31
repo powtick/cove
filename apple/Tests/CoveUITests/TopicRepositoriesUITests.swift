@@ -258,6 +258,8 @@ extension TopicsUITests {
         app.buttons["new-send"].firstMatch.tap()
         let status = app.staticTexts["Copying the main repository"].firstMatch
         XCTAssertTrue(status.waitForExistence(timeout: 5))
+        let subtitle = app.descendants(matching: .any)["session-subtitle"].firstMatch
+        XCTAssertEqual(subtitle.label, "MacBook Pro")
         let count = app.staticTexts["topic-copy-bytes"].firstMatch
         if let expected {
             XCTAssertTrue(count.waitForExistence(timeout: 5))

@@ -300,7 +300,7 @@ iPhone doesn't attach a PTY and doesn't change its size. A plain terminal opens 
 
 ## 11. New session
 
-The **new session page** replaces the detail area on Mac and full-width iPad, with “New Session” selected in the sidebar. iPhone and narrow iPad push the page with Back at top left. “Choose Environment” opens in a sheet. “New Topic” and “Replace Main Session” use this page too ([topics §4](topics.md#4-making-a-topic), [§5](topics.md#5-changing-a-topic)). On iPhone and iPad the first send immediately shows the bubble, progress and empty reply box in their conversation positions. They stay visible through creation and initial layout. Failure restores the draft and its controls ([flows §6](flows.md#6-creating)).
+The **new session page** replaces the detail area on Mac and full-width iPad, with “New Session” selected in the sidebar. iPhone and narrow iPad push the page with Back at top left. “Choose Environment” opens in a sheet. “New Topic” and “Replace Main Session” use this page too ([topics §4](topics.md#4-making-a-topic), [§5](topics.md#5-changing-a-topic)). On iPhone and iPad the first send immediately shows the bubble, progress and empty reply box in their conversation positions. One composer follows the keyboard down. The conversation subtitle (device and any known branch) appears at send and retains its place through creation and initial layout. Failure restores the draft and its controls ([flows §6](flows.md#6-creating)).
 
 ```
                                             (✳)                                           ← the current agent's mark, enlarged, monochrome
