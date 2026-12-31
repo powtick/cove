@@ -103,6 +103,17 @@ struct PluginEventTests {
         hub.answer(2, .failure(CoveCallError.timedOut))
         await refused?.value
         #expect(rule.shown != nil && rule.failure != nil && !rule.failedOnSources)
+        // One refused when another was pressed since is not told: that one decides.
+        rule.turn(false)
+        await hub.wait(for: 4)
+        rule.turn(true)
+        hub.answer(3, .failure(CoveCallError.timedOut))
+        await hub.wait(for: 5)
+        #expect(rule.shown != nil && rule.failure == nil)
+        let decided = rule.sending
+        hub.answer(4, .success(true))
+        await decided?.value
+        #expect(rule.now != nil && rule.failure == nil)
     }
 
     // MARK: Handing over
