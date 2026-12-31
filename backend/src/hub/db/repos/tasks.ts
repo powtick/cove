@@ -158,6 +158,10 @@ function onlyRow(rows: readonly SqlRow[]): TaskRow {
   return taskRow(row);
 }
 
+export async function eventTasks(db: SqlRunner, plugin: string) {
+  return (await db.query(`select ${COLUMNS} from tasks where triggers->0->>'kind'='event' and triggers->0->>'plugin'=$1 order by id`, [plugin])).rows.map(taskRow);
+}
+
 export async function lockEventTasks(tx: SqlRunner, plugin: string) {
   return (await tx.query(`select ${COLUMNS} from tasks where triggers->0->>'kind'='event' and triggers->0->>'plugin'=$1 and paused_reason is null order by id for update`, [plugin])).rows.map(taskRow);
 }

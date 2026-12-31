@@ -20,6 +20,32 @@
         "$ref": "PluginInboxRule.json"
       }
     },
+    "automations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string"
+          },
+          "types": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "types"
+        ]
+      }
+    },
     "has_data": {
       "description": "It has something in its data folder.",
       "type": "boolean"

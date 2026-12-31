@@ -15,7 +15,7 @@ import { lockTopic } from "../db/repos/topics.js";
 import { findWorktree, workspacePath } from "../db/repos/workspaces.js";
 import { commitTx, type Handled, type HandlerDeps, jsonObject } from "../handlers/context.js";
 import { type Outcome, ok, Refused, refusal, refuse } from "../outcome.js";
-import { allowsEventInput, opensConversation, startsAlike } from "./launch.js";
+import { allowsEventInput, isCommand, opensConversation, startsAlike } from "./launch.js";
 import { nextRuns, RuleError } from "./rule.js";
 import { type Schedules, upcoming } from "./service.js";
 import { runView, taskViews } from "./view.js";
@@ -75,7 +75,7 @@ export function taskUpdate(deps: TaskDeps, by: CoveActor, p: OpParams<"task/upda
     const definition = await redefined(deps.db, before, p.changes);
     // Clients send the triggers with every edit. The same ones leave the schedule alone, a time that has just come included.
     const retimed = !jsonEqual(jsonObject(definition).triggers, jsonObject(before).triggers);
-    if (!(await editAllowed(deps.db, definition, retimed, p.changes.action))) return refuse("invalid_params");
+    if (!(await editAllowed(deps.db, before, definition, retimed, p.changes.action))) return refuse("invalid_params");
     if (!p.explicit_change && losesTarget(before, definition)) return refuse("invalid_params");
     if (retimed) await checkTrigger(deps.db, definition);
     const next = retimed ? checkedNext(definition, now) : undefined;
@@ -102,7 +102,8 @@ export function taskUpdate(deps: TaskDeps, by: CoveActor, p: OpParams<"task/upda
   });
 }
 
-async function editAllowed(db: SqlRunner, definition: TaskDefinition, retimed: boolean, action: TaskAction | undefined) {
+async function editAllowed(db: SqlRunner, before: TaskRow, definition: TaskDefinition, retimed: boolean, action: TaskAction | undefined) {
+  if (retimed && isCommand(before.action) && eventOf(definition.triggers)) return false;
   return (!retimed && !action) || allowsEventInput(db, definition);
 }
 function armedByEdit(task: TaskRow) {

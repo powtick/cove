@@ -89,15 +89,7 @@ export async function eventPage(db: SqlRunner, plugin: string, p: Options) {
   const items = await listPluginEvents(db, plugin, p);
   const [count] = (await db.query(`select count(*) as n from plugin_events where ${where}`, params)).rows;
   const total = count ? int(count, "n") : 0;
-  const sources = p.with_sources
-    ? (
-        await db.query(
-          `select distinct on (source->>'id') source->>'id' as source_id,source->>'name' as source_name from plugin_events
-    where plugin_id=$1 and ($2::text is null or type=$2) and source is not null order by source->>'id',id desc`,
-          [plugin, p.type ?? null],
-        )
-      ).rows.map((r) => ({ id: text(r, "source_id"), name: text(r, "source_name") }))
-    : undefined;
+  const sources = p.with_sources ? await eventSources(db, plugin, p.type ? [p.type] : []) : undefined;
   const e = p.event ? items[0] : undefined;
   const [prior] = e?.key
     ? (
@@ -117,4 +109,13 @@ export async function lastPluginEvents(db: SqlRunner, plugins: readonly string[]
   if (plugins.length === 0) return new Map();
   const { rows } = await db.query("select plugin_id, max(received_at) as received_at from plugin_events where plugin_id = any($1::text[]) and not test group by plugin_id", [[...plugins]]);
   return new Map(rows.map((row) => [text(row, "plugin_id"), iso(row, "received_at")]));
+}
+
+export async function eventSources(db: SqlRunner, plugin: string, types: string[]) {
+  const { rows } = await db.query(
+    `select distinct on (source->>'id') source->>'id' as source_id,source->>'name' as source_name from plugin_events
+   where plugin_id=$1 and ($2::text is null or type in (select jsonb_array_elements_text($2::text::jsonb))) and source is not null order by source->>'id',id desc`,
+    [plugin, types.length ? JSON.stringify(types) : null],
+  );
+  return rows.map((r) => ({ id: text(r, "source_id"), name: text(r, "source_name") }));
 }

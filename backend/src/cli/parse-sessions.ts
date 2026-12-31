@@ -1,17 +1,18 @@
 // Session subcommands.
 
+import { isJsonObject } from "@agent-bridge/protocol";
 import { prettifyError } from "zod";
 
 import { CliAnswerParamsSchema, parseCardRef } from "../ops/cli-answer.js";
 import { RENAME_USAGE, RESUME_USAGE } from "../ops/cli-commands.js";
 import { CliCreateParamsSchema } from "../ops/cli-create.js";
 import { sessionOfLetter } from "../ops/cli-session.js";
-import { resolveAgentAlias } from "../ops/index.js";
+import { resolveAgentAlias, TERMINAL_AGENT } from "../ops/index.js";
 import { SessionTitleSchema } from "../ops/session.js";
 import { CLI_WAIT_DEFAULT_TIMEOUT_S } from "../shared/constants.js";
 import type { CliAction, CliWaitPlan, ParseCliOptions } from "./actions.js";
 import { errorAction } from "./actions.js";
-import { type CliGlobalMeta, parseFlags, parsePositiveInt } from "./flags.js";
+import { type CliGlobalMeta, type ParsedFlags, parseFlags, parsePositiveInt } from "./flags.js";
 import { BRANCH_FLAGS, branchOf } from "./parse-worktrees.js";
 import { validatedAbpCall, validatedCall, validatedOpCall } from "./validate.js";
 
@@ -45,7 +46,7 @@ export function buildLaunchConfig(values: Readonly<Record<string, string>>): Rec
 
 export function parseCreate(args: readonly string[], meta: CliGlobalMeta, opts: ParseCliOptions): CliAction {
   const f = parseFlags(args, {
-    valueFlags: ["--on", "--agent", "--name", "--title", "--cwd", "--worktree", ...BRANCH_FLAGS, "--mode", "--effort", "--model", "--service", "--request-id"],
+    valueFlags: ["--event", "--on", "--agent", "--name", "--title", "--cwd", "--worktree", ...BRANCH_FLAGS, "--mode", "--effort", "--model", "--service", "--request-id"],
     boolFlags: ["--new-worktree", "--terminal", "--wait"],
     textPositionals: true,
   });
@@ -57,7 +58,7 @@ export function parseCreate(args: readonly string[], meta: CliGlobalMeta, opts: 
   const config = buildLaunchConfig(f.values);
   const prompt = f.positionals.length > 0 ? f.positionals.join(" ") : undefined;
   const wait = f.bools.has("--wait");
-  if (wait && prompt === undefined) return errorAction("create --wait needs the task text");
+  if (wait && prompt === undefined && !f.values["--event"]) return errorAction("create --wait needs the task text");
   const requestId = f.values["--request-id"] ?? opts.generateRequestId();
   const params: Record<string, unknown> = {
     request_id: requestId,
@@ -71,7 +72,8 @@ export function parseCreate(args: readonly string[], meta: CliGlobalMeta, opts: 
     ...(config === undefined ? {} : { config }),
     ...(prompt === undefined ? {} : { first_input: { input_id: requestId, parts: [{ type: "text", text: prompt }] } }),
   };
-  const call = validatedCall("session/create", CliCreateParamsSchema, params, meta);
+  const plain = validatedCall("session/create", CliCreateParamsSchema, params, meta);
+  const call = f.repeated["--event"] ? forwardCreate(plain, f.repeated["--event"], meta) : plain;
   if (call.kind !== "call") return call;
   if (!wait) return call;
   return { kind: "create", call: { op: call.op, params: call.params }, wait: WAIT_PLAN, meta };
@@ -99,27 +101,23 @@ export function parseResume(args: readonly string[], meta: CliGlobalMeta, opts: 
 }
 
 export function parseSend(args: readonly string[], meta: CliGlobalMeta, opts: ParseCliOptions): CliAction {
-  const f = parseFlags(args, { valueFlags: ["--cancel", "--file", "--request-id"], boolFlags: ["--now", "--wait"], textPositionals: true });
+  const f = parseFlags(args, { valueFlags: ["--cancel", "--file", "--request-id", "--topic", "--event"], boolFlags: ["--now", "--wait"], textPositionals: true });
   if (!f.ok) return errorAction(f.message);
-  const [session, ...textParts] = f.positionals;
+  const topic = f.values["--topic"];
+  const refs = f.repeated["--event"];
+  const [session, ...textParts] = topic ? ["topic", ...f.positionals] : f.positionals;
   const cancel = f.values["--cancel"];
-  if (cancel !== undefined) {
-    if (f.values["--file"] !== undefined || session !== undefined || textParts.length > 0 || f.bools.has("--now") || f.bools.has("--wait") || f.values["--request-id"] !== undefined) {
-      return errorAction("usage: cove send --cancel <incoming-id>");
-    }
-    const target = sessionOfLetter(cancel);
-    if (target === undefined) return errorAction("send --cancel needs the incoming id printed by cove send");
-    return validatedAbpCall("input/cancel", { session: target, input_id: cancel }, meta);
-  }
+  if (cancel !== undefined) return cancelLetter(f, meta, cancel);
   if (!session) return errorAction('usage: cove send <session> "…" [--now] [--wait] [--request-id <id>] | cove send --cancel <incoming-id>');
   const text = textParts.join(" ");
   const files = f.repeated["--file"]?.map((file) => opts.resolveCwd(file));
-  if (textParts.length === 0 && !files) return errorAction("send requires message text or --file");
+  if (textParts.length === 0 && !files && !refs) return errorAction("send requires message text or --file");
   // The letter id names its session, so `send --cancel <id>` needs nothing else; `--request-id` makes a retry the same letter.
-  const inputId = `${session}:${f.values["--request-id"] ?? opts.generateRequestId()}`;
-  const call = validatedAbpCall("session/prompt", { session, input_id: inputId, parts: [{ type: "text", text }] }, meta);
+  const request = f.values["--request-id"] ?? opts.generateRequestId();
+  const call = refs ? forwardSend({ session, topic, text, request }, refs, meta) : letter(session, topic, text, request, meta);
   if (call.kind !== "call") return call;
   const now = f.bools.has("--now");
+  if (now && refs) return errorAction("Remove --now to queue events for a busy session.");
   const wait = f.bools.has("--wait");
   if (!now && !wait && !files) return call;
   return {
@@ -256,4 +254,46 @@ function parseBackgroundStop(args: readonly string[], meta: CliGlobalMeta, opts:
   const all = f.bools.has("--all");
   if (!session || f.positionals.length !== (all ? 1 : 2)) return errorAction("usage: cove bg stop <session> (<task-id>|--all)");
   return validatedAbpCall("session/background_stop", { session, ...(all ? { all } : { task }), idempotency_key: f.values["--request-id"] ?? opts.generateRequestId() }, meta);
+}
+
+function eventRefs(values: string[]) {
+  const events: { plugin: string; id: string }[] = [];
+  for (const ref of values) {
+    const split = ref.indexOf(":");
+    if (split < 1 || split === ref.length - 1) return undefined;
+    events.push({ plugin: ref.slice(0, split), id: ref.slice(split + 1) });
+  }
+  return events;
+}
+
+function forwardCreate(plain: CliAction, refs: string[], meta: CliGlobalMeta): CliAction {
+  if (plain.kind !== "call" || !isJsonObject(plain.params)) return plain;
+  const { request_id, first_input, form, ...target } = plain.params;
+  if (form || target.agent === TERMINAL_AGENT) return errorAction("Use --event with a messaging agent. Remove --terminal.");
+  const events = eventRefs(refs);
+  if (!events) return errorAction("Use --event plugin:id from cove plugin events.");
+  const parts = isJsonObject(first_input) && first_input.parts;
+  const text = Array.isArray(parts) && isJsonObject(parts[0]) ? parts[0].text : "";
+  if (typeof request_id !== "string" || typeof text !== "string") return errorAction("Supply a request ID and message text.");
+  return { kind: "call", op: "plugin/forward", params: { request_id, events, text, target: { ...target, kind: "new_session" } }, meta };
+}
+
+function forwardSend({ session, topic, text, request }: { session: string; topic: string | undefined; text: string; request: string }, refs: string[], meta: CliGlobalMeta) {
+  const events = eventRefs(refs);
+  if (!events) return errorAction("Use --event plugin:id from cove plugin events.");
+  const target = topic ? { kind: "topic", topic } : { kind: "session", session };
+  return validatedOpCall("plugin/forward", { request_id: request, events, text, target }, meta);
+}
+
+function letter(session: string, topic: string | undefined, text: string, request: string, meta: CliGlobalMeta): CliAction {
+  const call = validatedAbpCall("session/prompt", { session, input_id: session + ":" + request, parts: [{ type: "text", text }] }, meta);
+  if (topic && call.kind === "call" && isJsonObject(call.params)) return { ...call, params: { ...call.params, topic } };
+  return call;
+}
+
+function cancelLetter(f: ParsedFlags, meta: CliGlobalMeta, cancel: string) {
+  if (f.positionals.length || f.bools.size || Object.keys(f.values).length > 1) return errorAction("usage: cove send --cancel <incoming-id>");
+  const target = sessionOfLetter(cancel);
+  if (!target) return errorAction("send --cancel needs the incoming id printed by cove send");
+  return validatedAbpCall("input/cancel", { session: target, input_id: cancel }, meta);
 }

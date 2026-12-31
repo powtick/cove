@@ -454,6 +454,22 @@ export function mockPluginOps(state: MockState, listeners: HubListeners, op: OpN
         ...(previous && { previous }),
       };
     }
+    case "plugin/inbox": {
+      const p = raw as OpParams<typeof op>;
+      const plugin = find(p.plugin);
+      if (!plugin.manifest.events.some((e) => e.type === p.type)) throw new MockError("invalid_settings", "No such event type");
+      plugin.inbox = (plugin.inbox ?? []).filter((r) => r.type !== p.type);
+      if (p.enabled) plugin.inbox.push({ type: p.type, ...(p.sources?.length && { sources: p.sources.map((id) => ({ id, name: id })) }) });
+      return { plugin: pluginView(state, plugin) };
+    }
+    case "plugin/forward": {
+      const p = raw as OpParams<typeof op>;
+      const session = p.target.kind === "session" ? p.target.session : p.request_id;
+      const events = p.events.map((ref) => find(ref.plugin).events.find((event) => event.id === ref.id));
+      if (events.some((e) => !e)) throw new MockError("not_found", "No such event");
+      for (const event of events) if (event) event.session = session;
+      return { session, input_id: "event/" + p.request_id };
+    }
     case "plugin/send_test": {
       const plugin = find(raw.plugin);
       const type = plugin.manifest.events.find((one) => one.type === raw.type);

@@ -11,12 +11,12 @@ The `cove` command-line tool is forwarded by the local node to the hub for execu
 Sending letters, answering cards, renaming, interrupting and closing go through `cli_call` into the same gateway as the app; the method whitelist is in [API §3.1](api.md#31-abp-native-methods-gateway-authenticates-then-hands-to-the-aggregator).
 
 ```sh
-cove create "task" [--agent claude|codex|agy] [--on device] [--cwd dir] [--worktree name] [--new-worktree [--branch existing | --new-branch new] [--base ref]] [--name name] [--title title] [--mode mode] [--service provider] [--model model] [--effort level] [--wait]
+cove create "task" [--event plugin:id]... [--agent claude|codex|agy] [--on device] [--cwd dir] [--worktree name] [--new-worktree [--branch existing | --new-branch new] [--base ref]] [--name name] [--title title] [--mode mode] [--service provider] [--model model] [--effort level] [--wait]
 cove ls [--all] [--by <session>|me]
 cove get [session]
 cove rename <session> <title> [--request-id <id>]
 cove read <session> [--turns N] [--screen]
-cove send <session> "…" [--file path]... [--now] [--wait]
+cove send (<session>|--topic name-or-id) "…" [--event plugin:id]... [--file path]... [--now] [--wait]
 cove send --cancel <letter>
 cove wait <session>... [--any] [--timeout seconds]
 cove agent send <session> <agent-id> "message" [--request-id <id>]
@@ -52,7 +52,7 @@ cove --skill
 - **Session addressing**: accepts a session id (such as `s7`) or a name given by `--name` (unique among active sessions in the domain, 1–32 of `a-z 0-9 - _`). A malformed value returns `invalid_params`; a duplicate name returns `name_taken`. Archiving releases the name. On resume, if the original name is free it is kept; if taken, the session continues under its original id, the old session's name is removed, and the response's `dropped_name` returns the original name. Lookup goes by id first, then active sessions; when only archived matches exist, a single match can be operated by name, multiple matches return `conflict`, and an id can be used to specify one. `get` without a session refers to itself; `ls --all` includes archived sessions.
 
 ## Core subcommand semantics
-
+`cove send --topic` addresses the current lead. Both `send` and `create` accept repeated `--event plugin:id`. The CLI uses `plugin/forward` with the authenticated caller, queues a busy target and leaves the owner’s Inbox unchanged. Read the full record with `cove plugin events mail --event id`.
 ### Changing a session title (`rename`)
 
 People and agents can use `cove rename` on any session in the domain, including archived sessions. The CLI joins words with spaces and trims the ends. A blank title returns `invalid_params`. Use `--` before a title that looks like an option.

@@ -83,7 +83,8 @@ import { sessionResume, sessionResumePreview } from "../sessions/resume.js";
 import type { SwitchCoordinator } from "../sessions/switch-coordinator.js";
 import { topicCreate, topicDissolve, topicGet, topicList, topicRename, topicReplace, topicStart } from "../topics/ops.js";
 import type { PeerEvents } from "../watch/peer-events.js";
-import { deliverEvents } from "./delivery.js";
+import { inboxChange } from "./cli-events.js";
+import { deliverEvents, forwardEvents } from "./delivery.js";
 import type { Gateway } from "./gateway.js";
 import type { HubSelf } from "./self.js";
 
@@ -335,6 +336,13 @@ export const OP_HANDLERS: ReadonlyMap<OpName, OpRun> = new Map([
   entry("plugin/login_cancel", OPS["plugin/login_cancel"].params, (c, p) => onPlugins(c, (deps) => pluginLoginCancel(deps, p))),
   entry("plugin/recent", OPS["plugin/recent"].params, (c, p) => onPlugins(c, (deps) => pluginRecent(deps, p))),
   entry("plugin/events", OPS["plugin/events"].params, (c, p) => onPlugins(c, (deps) => pluginEvents(deps, p))),
+  entry("plugin/inbox", OPS["plugin/inbox"].params, (c, p) =>
+    onPlugins(c, async (deps) => {
+      const row = await inboxChange(deps.db, p);
+      return row.ok ? pluginUpdate(deps, row.value) : row;
+    }),
+  ),
+  entry("plugin/forward", OPS["plugin/forward"].params, (c, p) => (c.deps.gateway ? forwardEvents(c, p, c.deps.gateway()) : refuse("internal"))),
   entry("plugin/send_test", OPS["plugin/send_test"].params, (c, p) => onPlugins(c, (deps) => pluginSendTest(deps, p))),
   entry("plugin/tools", OPS["plugin/tools"].params, (c) => onPlugins(c, pluginTools)),
   entry("plugin/deliver", OPS["plugin/deliver"].params, (c, p) => (c.deps.gateway ? deliverEvents(c, p, c.deps.gateway()) : refuse("internal"))),

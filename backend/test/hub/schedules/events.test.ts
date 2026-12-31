@@ -146,6 +146,7 @@ test("even with a valid installation, events cannot start commands", async () =>
   const hub = await installed();
   const task = await hub.create(every(10), command);
   const before = await hub.view(task.id);
+  expect(await hub.update(task.id, { triggers: [trigger], action: inWorkspace })).toMatchObject({ ok: false, error: "invalid_params" });
   expect(await hub.update(task.id, { triggers: [trigger] })).toMatchObject({ ok: false, error: "invalid_params" });
   expect(await hub.view(task.id)).toEqual(before);
   expect(await taskCreate(hub.deps, hub.by, { name: "Forbidden", request_id: hub.newId(), action: command, triggers: [trigger] })).toMatchObject({ ok: false, error: "invalid_params" });

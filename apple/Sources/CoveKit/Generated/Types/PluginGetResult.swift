@@ -11,6 +11,7 @@ public struct PluginGetResult: Codable, Hashable, Sendable {
     /// (`list`).
     public var settings: JSONObject
     public var inbox: [PluginInboxRule]?
+    public var automations: [PluginGetResult.Automation]?
     /// It has something in its data folder.
     public var hasData: Bool?
 
@@ -19,12 +20,14 @@ public struct PluginGetResult: Codable, Hashable, Sendable {
         manifest: PluginManifest,
         settings: JSONObject,
         inbox: [PluginInboxRule]? = nil,
+        automations: [PluginGetResult.Automation]? = nil,
         hasData: Bool? = nil
     ) {
         self.plugin = plugin
         self.manifest = manifest
         self.settings = settings
         self.inbox = inbox
+        self.automations = automations
         self.hasData = hasData
     }
 
@@ -33,6 +36,7 @@ public struct PluginGetResult: Codable, Hashable, Sendable {
         case manifest
         case settings
         case inbox
+        case automations
         case hasData = "has_data"
     }
 
@@ -42,6 +46,7 @@ public struct PluginGetResult: Codable, Hashable, Sendable {
         self.manifest = try c.decode(PluginManifest.self, forKey: .manifest)
         self.settings = try c.decode(JSONObject.self, forKey: .settings)
         self.inbox = try c.decodeIfPresent([PluginInboxRule].self, forKey: .inbox)
+        self.automations = try c.decodeIfPresent([PluginGetResult.Automation].self, forKey: .automations)
         self.hasData = try c.decodeIfPresent(Bool.self, forKey: .hasData)
     }
 
@@ -51,6 +56,40 @@ public struct PluginGetResult: Codable, Hashable, Sendable {
         try c.encode(self.manifest, forKey: .manifest)
         try c.encode(self.settings, forKey: .settings)
         try c.encodeIfPresent(self.inbox, forKey: .inbox)
+        try c.encodeIfPresent(self.automations, forKey: .automations)
         try c.encodeIfPresent(self.hasData, forKey: .hasData)
+    }
+
+    public struct Automation: Codable, Hashable, Sendable {
+        public var id: String
+        public var name: String
+        public var types: [String]
+
+        public init(id: String, name: String, types: [String]) {
+            self.id = id
+            self.name = name
+            self.types = types
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case id
+            case name
+            case types
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            self.id = try c.decode(String.self, forKey: .id)
+            self.name = try c.decode(String.self, forKey: .name)
+            self.types = try c.decode([String].self, forKey: .types)
+            if self.id.utf16.count < 1 { throw schemaViolation("id must have at least 1 characters", at: c.codingPath + [CodingKeys.id]) }
+        }
+
+        public func encode(to encoder: any Encoder) throws {
+            var c = encoder.container(keyedBy: CodingKeys.self)
+            try c.encode(self.id, forKey: .id)
+            try c.encode(self.name, forKey: .name)
+            try c.encode(self.types, forKey: .types)
+        }
     }
 }

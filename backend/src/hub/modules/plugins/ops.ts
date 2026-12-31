@@ -1,7 +1,6 @@
 // The `plugin/*` operations (docs/architecture/plugins.md §5).
 import type * as z from "zod";
-
-import { type CoveActor, type OpParams, type OpResult, type PluginEvent, PluginEventInputSchema } from "../../../ops/index.js";
+import { type CoveActor, eventOf, type OpParams, type OpResult, type PluginEvent, PluginEventInputSchema } from "../../../ops/index.js";
 import type { PLUGIN_OPS } from "../../../ops/plugin.js";
 import { badSetting, PluginSettingsSchema } from "../../../ops/types/plugin-settings.js";
 import { SQL_STATE, sqlStateOf } from "../../../platform/db.js";
@@ -9,6 +8,7 @@ import { PAGE_DEFAULT_LIMIT, PLUGIN_TOOL_TIMEOUT_MS } from "../../../shared/cons
 import { eventPage } from "../../db/repos/plugin-events.js";
 import { inboxRules } from "../../db/repos/plugin-inbox.js";
 import { findPlugin, type LibraryRow, listLibraries, listPlugins, type PluginRow } from "../../db/repos/plugins.js";
+import { eventTasks } from "../../db/repos/tasks.js";
 import { type Handled, type HandlerDeps, jsonObject } from "../../handlers/context.js";
 import { type Outcome, ok, refuse } from "../../outcome.js";
 import { openPackage, pick, type Unpacked } from "./libraries.js";
@@ -56,7 +56,8 @@ export function pluginGet(deps: PluginOpDeps, p: OpParams<"plugin/get">): Reply<
   return onPlugin(deps, p.plugin, async (row) => {
     const [plugin] = await deps.module.plugins.viewsOf([row]);
     if (plugin === undefined) return refuse("not_found");
-    return ok({ result: { plugin, manifest: row.manifest, settings: row.settings, inbox: await inboxRules(deps.db, row.id), has_data: await deps.module.files.hasData(row.key) } });
+    const automations = (await eventTasks(deps.db, row.id)).map((t) => ({ id: t.id, name: t.name, types: eventOf(t.triggers)?.types ?? [] }));
+    return ok({ result: { plugin, automations, manifest: row.manifest, settings: row.settings, inbox: await inboxRules(deps.db, row.id), has_data: await deps.module.files.hasData(row.key) } });
   });
 }
 

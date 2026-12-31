@@ -227,6 +227,14 @@ export const operationFixtures: FixtureTable = {
   "plugin/login_cancel": { block: "B10", params: { ...plugin, login: ids.pluginLogin } },
   "plugin/recent": { block: "B10", params: plugin, returns: { events: [{ title: "Hello from the fixture" }] } },
   "plugin/events": { block: "B10", params: plugin, returns: { items: [{ id: ids.pluginEvent, plugin: ids.plugin, type: "message" }] } },
+  "plugin/inbox": { block: "B10", actor: "owner_cli", params: { ...request, ...plugin, type: "message", enabled: true }, returns: {}, different: { enabled: false } },
+  "plugin/forward": {
+    block: "B10",
+    actor: "owner_cli",
+    params: { ...request, events: [{ ...plugin, id: ids.pluginEvent }], target: { kind: "new_session", ...owned, agent, place: { worktree: ids.mainWorktree } } },
+    returns: {},
+    different: { text: "Changed" },
+  },
   "plugin/send_test": { block: "B10", params: { ...plugin, type: "message" }, returns: { event: { plugin: ids.plugin, type: "message", test: true } } },
   "plugin/tools": { block: "B10", actor: "owner_cli", params: {}, returns: { tools: [{ plugin: ids.plugin, plugin_key: pluginKey, name: "send", access: "write", account: account.name }] } },
   "plugin/deliver": {

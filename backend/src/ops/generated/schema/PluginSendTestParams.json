@@ -4,6 +4,11 @@
   "$id": "PluginSendTestParams.json",
   "type": "object",
   "properties": {
+    "request_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Client-made UUIDv7. Repeating it with the same params returns the first result; with other params, `idempotency_mismatch`."
+    },
     "plugin": {
       "type": "string",
       "minLength": 1,

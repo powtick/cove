@@ -51,13 +51,20 @@ async function sources(tx: SqlRunner, rows: Awaited<ReturnType<typeof deliveryEv
 }
 
 /** Builds the input and records the same snapshot for a run or a person. */
-export async function prepareMessage(tx: SqlRunner, deps: Ports, p: Pick<Request, "events" | "text" | "entry" | "version" | "request_id">, scope: string, run?: string): Promise<Outcome<Prepared>> {
+export async function prepareMessage(
+  tx: SqlRunner,
+  deps: Ports,
+  p: Pick<Request, "events" | "text" | "entry" | "version" | "request_id">,
+  scope: string,
+  origin?: string | { forwarded: true },
+): Promise<Outcome<Prepared>> {
+  const run = typeof origin === "string" ? origin : undefined;
+  const forwarded = typeof origin === "object";
   const rows = await deliveryEvents(tx, p.events);
   if (rows.length !== p.events.length) return refuse("not_found");
-  if (!run) {
-    const existing = await previousDelivery(tx, p.events);
-    if (existing) return existing.session ? refuse("conflict", { session: existing.session }) : refuse("result_unknown");
-    if (p.entry && (p.version === undefined || !(await deliveryEntry(tx, p.entry, p.version, p.events)))) return refuse("conflict");
+  if (!run && !forwarded) {
+    const blocked = await manualConflict(tx, p);
+    if (blocked) return blocked;
   }
   const events = await sources(tx, rows);
   if (!events) return refuse("not_found");
@@ -72,7 +79,7 @@ export async function prepareMessage(tx: SqlRunner, deps: Ports, p: Pick<Request
     if (err instanceof RangeError) return refuse("invalid_params", { message: err.message });
     throw err;
   }
-  await recordMessage(tx, { id, request: p.request_id, scope, caption, body, cards: events.map(card), ids: p.events, now: deps.clock.now(), ...(run && { run }) });
+  await recordMessage(tx, { id, forwarded, request: p.request_id, scope, caption, body, cards: events.map(card), ids: p.events, now: deps.clock.now(), ...(run && { run }) });
   return ok({ title: latest.event.title, input: { input_id: id, parts: [{ type: "text", text: body }] } });
 }
 
@@ -105,11 +112,11 @@ export class Deliveries {
   readonly #pending = new Map<string, Promise<Outcome<Answer>>>();
   constructor(private readonly deps: Ports) {}
 
-  async deliver(scope: string, p: Request, dispatch: Dispatch): Promise<Outcome<Answer>> {
+  async deliver(scope: string, p: Request, dispatch: Dispatch, forwarded = false): Promise<Outcome<Answer>> {
     if ((p.entry === undefined) !== (p.version === undefined) || new Set(p.events).size !== p.events.length) return refuse("invalid_params");
     if ("agent" in p.target && p.target.agent === TERMINAL_AGENT) return refuse("invalid_params");
     const previous = p.events.flatMap((id) => this.#pending.get(id) ?? []);
-    const sending = Promise.allSettled(previous).then(() => this.#deliver(scope, p, dispatch));
+    const sending = Promise.allSettled(previous).then(() => this.#deliver(scope, p, dispatch, forwarded));
     for (const id of p.events) this.#pending.set(id, sending);
     try {
       return await sending;
@@ -118,9 +125,9 @@ export class Deliveries {
     }
   }
 
-  async #deliver(scope: string, p: Request, dispatch: Dispatch): Promise<Outcome<Answer>> {
+  async #deliver(scope: string, p: Request, dispatch: Dispatch, forwarded = false): Promise<Outcome<Answer>> {
     const { db } = this.deps;
-    const saved = await db.transaction((tx) => prepareMessage(tx, this.deps, p, scope));
+    const saved = await db.transaction((tx) => prepareMessage(tx, this.deps, p, scope, forwarded ? { forwarded: true } : undefined));
     if (!saved.ok) return saved;
     const input = saved.value.input.input_id;
     const result = await send(db, p.target, saved.value, dispatch);
@@ -130,9 +137,15 @@ export class Deliveries {
     }
     const ids = await db.transaction(async (tx) => {
       await sentMessage(tx, input, result.value);
-      return consumeEvents(tx, p.events, this.deps.clock.now());
+      return forwarded ? [] : consumeEvents(tx, p.events, this.deps.clock.now());
     });
     if (ids.length) await this.deps.eventInbox?.changed(ids);
     return ok({ session: result.value, input_id: input });
   }
+}
+
+async function manualConflict(tx: SqlRunner, p: Pick<Request, "events" | "entry" | "version">) {
+  const existing = await previousDelivery(tx, p.events);
+  if (existing) return existing.session ? refuse("conflict", { session: existing.session }) : refuse("result_unknown");
+  if (p.entry && (p.version === undefined || !(await deliveryEntry(tx, p.entry, p.version, p.events)))) return refuse("conflict");
 }

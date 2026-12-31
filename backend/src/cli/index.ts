@@ -82,6 +82,7 @@ async function withReply(call: CliCaller, item: CliWaitItem): Promise<CliWaitIte
 async function physicalDirectory(params: JsonValue): Promise<JsonValue> {
   if (!isJsonObject(params)) return params;
   // What a scheduled task does says where, like a session.
+  if (isJsonObject(params.target)) return { ...params, target: await physicalDirectory(params.target) };
   if (isJsonObject(params.changes)) return { ...params, changes: await physicalDirectory(params.changes) };
   if (isJsonObject(params.action)) return { ...params, action: await physicalDirectory(params.action) };
   const at = async (here: JsonObject): Promise<JsonObject> => {
@@ -253,7 +254,7 @@ async function runSend(action: Extract<CliAction, { kind: "send" }>, context: Ru
     return 0;
   }
   if (!isJsonObject(receipt) || typeof receipt.input_id !== "string") return context.fail(internal("missing letter ID"));
-  const session = sessionOfLetter(receipt.input_id) ?? action.session;
+  const session = typeof receipt.session === "string" ? receipt.session : (sessionOfLetter(receipt.input_id) ?? action.session);
   const result = await waitForLetter({ call: context.call, scheduler: context.scheduler, now: context.now, timeoutMs: action.wait.timeoutSeconds * SECOND_MS }, session, receipt.input_id);
   if (!result.ok) return context.fail(result.error);
   const { delivery, reply, timedOut } = result;
@@ -277,8 +278,9 @@ async function runCreate(action: Extract<CliAction, { kind: "create" }>, context
   const response = await context.call.call(action.call.op, action.call.params);
   if (!response.ok) return context.fail(response.error);
   const parsed = OPS["session/create"].result.safeParse(response.result);
-  if (!parsed.success) return context.fail(internal("malformed session/create result from the local node"));
-  const session = parsed.data.session.id;
+  const forwarded = action.call.op === "plugin/forward" && isJsonObject(response.result) ? response.result.session : undefined;
+  const session = parsed.success ? parsed.data.session.id : forwarded;
+  if (typeof session !== "string") return context.fail(internal("malformed create result from the local node"));
   const outcome = await waitForSessions({
     targets: [{ session, needsTurn: true }],
     any: true,

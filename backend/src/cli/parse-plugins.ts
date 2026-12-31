@@ -43,15 +43,23 @@ function parseList(args: readonly string[], meta: CliGlobalMeta): CliAction {
 }
 
 function parsePluginEvents(args: readonly string[], meta: CliGlobalMeta): CliAction {
-  const f = parseFlags(args, { valueFlags: ["--type", "--limit", "--after"] });
+  const f = parseFlags(args, { valueFlags: ["--type", "--key", "--source", "--event", "--limit", "--after"] });
   if (!f.ok) return errorAction(f.message);
   const limit = parsePositiveInt("--limit", f.values["--limit"]);
   if (!limit.ok) return errorAction(limit.message);
-  const { "--type": type, "--after": after } = f.values;
+  const { "--type": type, "--after": after, "--source": source, "--key": key, "--event": event } = f.values;
   if (f.positionals.length !== 1) return usage(PLUGIN_EVENTS_USAGE);
   return validatedOpCall(
     "plugin/events",
-    { plugin: f.positionals[0], ...(type !== undefined && { type }), ...(after !== undefined && { after }), ...(limit.value !== undefined && { limit: limit.value }) },
+    {
+      plugin: f.positionals[0],
+      ...(source && { source }),
+      ...(key && { key }),
+      ...(event && { event }),
+      ...(type !== undefined && { type }),
+      ...(after !== undefined && { after }),
+      ...(limit.value !== undefined && { limit: limit.value }),
+    },
     meta,
   );
 }
@@ -70,6 +78,17 @@ function parseCall(args: readonly string[], meta: CliGlobalMeta, opts: ParseCliO
   return validatedOpCall("plugin/call_tool", { request_id: f.values["--request-id"] ?? opts.generateRequestId(), plugin, tool, arguments: json }, meta);
 }
 
+function eventChange(sub: "inbox" | "test", args: readonly string[], meta: CliGlobalMeta, opts: ParseCliOptions): CliAction {
+  const f = parseFlags(args, { valueFlags: sub === "test" ? ["--request-id"] : ["--source", "--request-id"] });
+  if (!f.ok) return errorAction(f.message);
+  const [plugin, type, mode, ...extra] = f.positionals;
+  const params = { plugin, type, request_id: f.values["--request-id"] ?? opts.generateRequestId() };
+  if (sub === "test") return !plugin || !type || mode ? usage("cove plugin test <plugin> <type>") : validatedOpCall("plugin/send_test", params, meta);
+  const sources = f.repeated["--source"];
+  if (!plugin || !type || extra.length || (mode !== "on" && mode !== "off")) return usage("cove plugin inbox <plugin> <type> on|off [--source name-or-id]...");
+  return validatedOpCall("plugin/inbox", { ...params, enabled: mode === "on", ...(sources && { sources }) }, meta);
+}
+
 export function parsePlugin(args: readonly string[], meta: CliGlobalMeta, opts: ParseCliOptions): CliAction {
   const [sub = "", ...rest] = args;
   switch (sub) {
@@ -80,6 +99,9 @@ export function parsePlugin(args: readonly string[], meta: CliGlobalMeta, opts: 
     case "ls":
     case "list":
       return parseList(rest, meta);
+    case "test":
+    case "inbox":
+      return eventChange(sub, rest, meta, opts);
     case "events":
       return parsePluginEvents(rest, meta);
     case "logs": {
@@ -89,6 +111,6 @@ export function parsePlugin(args: readonly string[], meta: CliGlobalMeta, opts: 
     case "call":
       return parseCall(rest, meta, opts);
     default:
-      return usage("cove plugin <new|install|list|events|logs|call> ...");
+      return usage("cove plugin <new|install|list|events|inbox|test|logs|call> ...");
   }
 }

@@ -6,12 +6,14 @@ import { insertNode } from "../../../src/hub/db/repos/nodes.js";
 import { desktopSnapshot } from "../../../src/hub/db/repos/notifications.js";
 import { eventPage, listPluginEvents } from "../../../src/hub/db/repos/plugin-events.js";
 import { recoverPluginNotices } from "../../../src/hub/db/repos/plugin-notices.js";
+import { inboxChange, resolveForward, triggerRefs } from "../../../src/hub/gateway/cli-events.js";
 import { decideOp } from "../../../src/hub/gateway/policy/index.js";
 import { Deliveries } from "../../../src/hub/modules/plugins/deliver.js";
 import { PushCoordinator } from "../../../src/hub/modules/push/coordinator.js";
 import { ok, refuse } from "../../../src/hub/outcome.js";
 import { Presence } from "../../../src/hub/presence.js";
 import { authoredInput } from "../../../src/hub/sessions/letter.js";
+import { requestScopeOf } from "../../../src/hub/stamp.js";
 import { testSecretBox } from "../support/fakes.js";
 import { closeFixture, event, fixture } from "./service-fixture.js";
 
@@ -276,4 +278,44 @@ test("event totals ignore the page cursor but respect source, type, id and threa
   expect(refreshed.items).toEqual(last.items);
   expect((await eventPage(f.db, f.plugin, { ...opts, event: after })).total).toBe(1);
   expect((await eventPage(f.db, f.plugin, { ...opts, event: after, source: "B" })).total).toBe(0);
+});
+
+test("a CLI hand-off uses the same stamped card, leaves Inbox pending and permits manual delivery", async () => {
+  const f = await routing();
+  await f.set(true);
+  const item = await f.emit("A", "ticket");
+  if (!item) throw Error("Missing event");
+  const actor = { kind: "agent" as const, session: "peer" };
+  expect(decideOp({ op: "plugin/forward", stage: "ready", principal: { ...actor, device: "d" } })).toMatchObject({ kind: "hub" });
+  const target = { kind: "new_session" as const, device: "d", agent: "codex", place: { workspace: "here" } };
+  const params = { request_id: "send", events: [{ plugin: f.plugin, id: item.id }], text: "Review", target };
+  const resolved = await resolveForward(f.db, params);
+  if (!resolved.ok) throw Error(resolved.error);
+  expect((await resolveForward(f.db, { ...params, events: [{ plugin: "other", id: item.id }] })).ok).toBe(false);
+  const service = new Deliveries(f);
+  const sent = await service.deliver(
+    requestScopeOf(actor),
+    resolved.value,
+    async (_, p) => {
+      const input = FirstInputSchema.parse(p.first_input);
+      expect((await authoredInput(f.db, actor, input)).ext?._cove).toMatchObject({ delivery: { text: "Review", cards: [{ id: item.id }] } });
+      return ok("first");
+    },
+    true,
+  );
+  expect(sent.ok).toBe(true);
+  expect(await f.list()).toHaveLength(1);
+  const info = await eventPage(f.db, f.plugin, { limit: 2 });
+  expect(info.items[0]).toMatchObject({ session: "first", entry: expect.any(String) });
+  expect((await service.deliver("c:app", { ...resolved.value, request_id: "hand" }, async () => ok("second"))).ok).toBe(true);
+  expect(await f.list()).toHaveLength(0);
+});
+
+test("source labels resolve to stable IDs for task and Inbox rules", async () => {
+  const f = await routing();
+  await f.service.keep(f.plugin, { ...event, id: "s", source: { id: "id1", name: "Projects" } }, false);
+  const rule = await inboxChange(f.db, { plugin: f.plugin, type: event.type, request_id: "inbox", enabled: true, sources: ["Projects", "id1"] });
+  expect(rule).toMatchObject({ ok: true, value: { inbox: { sources: [{ id: "id1", name: "Projects" }] } } });
+  const trigger = await triggerRefs(f.db, { kind: "event", plugin: f.plugin, types: [event.type], sources: [{ id: "Projects", name: "Projects" }] });
+  expect(trigger).toMatchObject({ ok: true, value: { sources: [{ id: "id1", name: "Projects" }] } });
 });

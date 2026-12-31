@@ -9,8 +9,8 @@ import { requestScopeOf, stampExt } from "../stamp.js";
 export async function authoredInput(db: SqlRunner, actor: CoveActor, input: FirstInput): Promise<FirstInput> {
   const parts = actor.kind === "agent" ? letterParts(input.parts, actor.session, (await sessionLocation(db, actor.session))?.name) : input.parts;
   const delivery =
-    (actor.kind === "device" && actor.client && input.input_id.startsWith("event/")) || (actor.kind === "task" && actor.run === input.input_id)
-      ? await eventStamp(db, input.input_id, requestScopeOf(actor), inputText(parts))
+    (actor.kind !== "task" && input.input_id.startsWith("event/")) || (actor.kind === "task" && actor.run === input.input_id)
+      ? await eventStamp(db, input.input_id, requestScopeOf(actor), inputText(input.parts))
       : undefined;
   return { ...input, parts, ext: stampExt(input.ext, ["from"], { from: actor, delivery }) };
 }

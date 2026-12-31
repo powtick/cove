@@ -13,9 +13,7 @@ The [plugins module](extensions.md#1-built-in-hub-modules) is on by default. Eac
 | Sign-in | Asks for what it needs in steps; Cove draws them and keeps the credentials |
 | Settings | Declares fields; Cove draws, checks and keeps them |
 
-It has no UI of its own, cannot call Cove's operations, does not run on nodes, and gets no public address: it polls the service or keeps a connection open. Events remain in the plugin history for 30 days. Each installation can route future events into the [inbox](inbox.md) by type and stable source id. The app edits one rule per `plugin/update` with `inbox: { type, enabled, sources?: [{ id, name }] }` and the installation version. An absent source list means all sources. Changing a rule updates the version without restarting the process. Send it separately from an enable or settings change. `plugin/get.inbox` lists the enabled rules.
-
-The hub locks the installation, validates declared types, inserts previously unseen events and moves the cursor in one transaction. Self-originated events (`actor.me`) remain in history. For other events the inbox excludes only ids accepted into a run in that transaction. A paused or skipped run has no claim. Test events take the same route and retain their test flag. Each catch-up page publishes one set of event upserts and the affected inbox ids. An event listed with `entry` and `version` belongs to a current inbox group. `session` identifies the most recent successful hand-off.
+It has no UI of its own, cannot call Cove's operations, does not run on nodes, and gets no public address: it polls the service or keeps a connection open. Events remain in the plugin history for 30 days. Each installation can route future events into the [inbox](inbox.md) by type and stable source id. The app edits one rule per `plugin/update` with `inbox: { type, enabled, sources?: [{ id, name }] }` and the installation version. An absent source list means all sources. Changing a rule updates the version without restarting the process. Send it separately from an enable or settings change. `plugin/get.inbox` lists enabled rules. The CLI resolves source ids and display names, rejects ambiguous names and annotates event kinds with their automations. It exposes `plugin/inbox` for the rule and keeps the rest of `plugin/update` App-only. The hub locks the installation, validates declared types, inserts previously unseen events and moves the cursor in one transaction. Self-originated events (`actor.me`) remain in history. For other events the inbox excludes only ids accepted into a run in that transaction. A paused or skipped run has no claim. Test events take the same route and retain their test flag. Each catch-up page publishes one set of event upserts and the affected inbox ids. An event listed with `entry` and `version` belongs to a current inbox group. `session` identifies the most recent successful hand-off.
 
 ## 2. Running
 
@@ -87,7 +85,7 @@ The columns are those of [api.md §3](api.md#3-operations), [§4.2](api.md#42-_c
 | Operation | Parameters → return | Errors | Who | Page | Screen |
 |---|---|---|---|---|---|
 | `plugin/list` | `{ after?, limit? }` → `{ items: Plugin[], next?, cursor }` | — | C·CLI | Paginated | Plugins |
-| `plugin/get` | `{ plugin }` → `{ plugin, manifest, settings, inbox?, has_data? }` | — | C·CLI | — | Plugins (detail) |
+| `plugin/get` | `{ plugin }` → `{ plugin, manifest, settings, inbox?, automations?, has_data? }` | — | C·CLI | — | Plugins (detail) |
 | `plugin/icon` | `{ icon }` → `{ png }` | — | C | — | Plugins |
 | `plugin/library_list` | `{ after?, limit? }` → `{ items: PluginLibrary[], next? }` | — | C·CLI | Paginated | Plugins |
 | `plugin/library_add` | `{ request_id, url }` → `{ library }` | `library_unreachable { reason }`, `plugin_invalid { field, reason }` | C·CLI | — | Plugins (Add, Remote repository) |
@@ -106,7 +104,9 @@ The columns are those of [api.md §3](api.md#3-operations), [§4.2](api.md#42-_c
 | `plugin/login_cancel` | `{ plugin, login }` → `{}` | — | C | — | Plugins (sign in) |
 | `plugin/recent` | `{ plugin }` → `{ events: PluginEvent[] }` | `plugin_not_running`, `plugin_timeout` | C | — | Plugins (after signing in) |
 | `plugin/events` | `{ plugin, type?, entry?, event?, source?, key?, with_sources?, after?, limit? }` → `{ items: PluginEvent[], next?, cursor, total, sources?, previous? }`. Count before the cursor, filter by source id, return distinct sources on request and the last destination for a single event’s source and key | — | C·CLI | Paginated | Plugins (detail) |
-| `plugin/send_test` | `{ plugin, type }` → `{ event }` | — | C | — | Plugins (detail) |
+| `plugin/send_test` | `{ plugin, type, request_id? }` → `{ event }` | — | C·CLI | Keyed with request_id | Plugins (detail), `plugin test` |
+| `plugin/inbox` | `{ plugin, type, enabled, sources?, request_id }` → `{ plugin }`. Change one Inbox rule only | `conflict` | CLI | keyed | `plugin inbox` |
+| `plugin/forward` | `{ request_id, events: {plugin,id}[], target, text?, files? }` → `{ session, input_id }`. Keep the owner’s Inbox entry | delivery errors | CLI | keyed | `create` and `send --event` |
 | `plugin/tools` | `{}` → `{ revision, tools: PluginToolEntry[] }` | — | CLI | — | `cove mcp` |
 | `plugin/approval` | `{ approval }` → `{ plugin, account?, device?, title, verb?, danger?, blocks }` | `expired` | C | — | Inbox |
 | `plugin/deliver` | `{ request_id, events, text?, target, entry?, version? }` → `{ session, input_id }` | `conflict`, `not_found`, launch and resume errors | C | keyed | Send stored events to an agent |

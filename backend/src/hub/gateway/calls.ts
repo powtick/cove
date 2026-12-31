@@ -37,11 +37,13 @@ export function isOpName(name: string): name is OpName {
 }
 
 /** Operations whose `request_id` is the caller's idempotency key (`RequestId` in `ops/`), not a field they read. */
-const KEYED: ReadonlySet<string> = new Set(
-  Object.entries(OPS)
+const KEYED: ReadonlySet<string> = new Set([
+  "plugin/send_test",
+  "task/update",
+  ...Object.entries(OPS)
     .filter(([, spec]) => spec.params instanceof z.ZodObject && Reflect.get(spec.params.shape, "request_id") === RequestId)
     .map(([name]) => name),
-);
+]);
 
 /** Operations that answer with the session they opened. */
 const OPENS: ReadonlySet<OpName> = new Set<OpName>(["session/create", "topic/start", "topic/replace"]);

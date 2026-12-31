@@ -1,5 +1,5 @@
 // Plugins: installing them, signing in, what they send and what agents call (docs/architecture/plugins.md).
-import { JsonObjectSchema } from "@agent-bridge/protocol";
+import { FirstInputSchema, JsonObjectSchema } from "@agent-bridge/protocol";
 import * as z from "zod";
 
 import { defineOp } from "./define.js";
@@ -61,6 +61,7 @@ export const PLUGIN_OPS = {
       manifest: PluginManifestSchema,
       settings: Settings,
       inbox: z.array(PluginInboxRuleSchema).optional(),
+      automations: z.array(z.object({ id: Id, name: z.string(), types: z.array(z.string()) })).optional(),
       has_data: z.boolean().optional().describe("It has something in its data folder."),
     }),
     ...read,
@@ -187,11 +188,31 @@ export const PLUGIN_OPS = {
     paged: true,
     topic: "plugin_events",
   }),
+  "plugin/inbox": defineOp({
+    description: "Set the Inbox rule for one event type on an installed plugin.",
+    params: z.strictObject({ request_id: RequestId, plugin: Ref, type: Id, enabled: z.boolean(), sources: z.array(Id).optional() }),
+    result: PluginResult,
+    ...write,
+    callers: ["cli"],
+  }),
+  "plugin/forward": defineOp({
+    description: "Attach stored events to an agent message without handling any Inbox entry.",
+    params: z.strictObject({
+      request_id: RequestId,
+      events: z.array(z.object({ plugin: Ref, id: Id })).min(1),
+      files: FirstInputSchema.shape.parts.optional(),
+      text: z.string().optional(),
+      target: destination,
+    }),
+    result: z.object({ session: Id, input_id: Id }),
+    ...write,
+    callers: ["cli"],
+  }),
   "plugin/send_test": defineOp({
     description: "Adds one event of a type, marked as a test.",
-    params: z.object({ plugin: Ref, type: z.string().min(1) }),
+    params: z.object({ request_id: RequestId.optional(), plugin: Ref, type: z.string().min(1) }),
     result: z.object({ event: PluginEventSchema }),
-    ...app,
+    ...write,
   }),
   "plugin/tools": defineOp({
     description: "The tools agents can call now. `revision` changes whenever they do.",

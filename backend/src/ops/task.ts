@@ -67,6 +67,7 @@ export const TASK_OPS = {
     description: "Changes a task. Queued runs start with the changed task. A new time for a one-time task that already ran arms it again.",
     params: z.object({
       task: Id,
+      request_id: RequestId.optional(),
       explicit_change: z.boolean().optional().describe("Explicitly replace an event trigger or remove a topic destination."),
       changes: z
         .object({

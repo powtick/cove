@@ -89,7 +89,7 @@ bun test
 cove plugin install . --plugin mail
 cove plugin list mail
 cove plugin call mail search '{"text":"hi"}'
-cove plugin logs mail
+cove plugin test mail received
 cove plugin events mail
 ```
 

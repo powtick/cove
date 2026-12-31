@@ -271,6 +271,10 @@ public enum CoveOps {
     public static let pluginRecent = CoveMethod<PluginRecentParams, PluginRecentResult>(name: "_cove/plugin/recent")
     /// The events a plugin received, newest first.
     public static let pluginEvents = CoveMethod<PluginEventsParams, PluginEventsResult>(name: "_cove/plugin/events")
+    /// Set the Inbox rule for one event type on an installed plugin.
+    public static let pluginInbox = CoveMethod<PluginInboxParams, PluginInstallResult>(name: "_cove/plugin/inbox")
+    /// Attach stored events to an agent message without handling any Inbox entry.
+    public static let pluginForward = CoveMethod<PluginForwardParams, PluginForwardResult>(name: "_cove/plugin/forward")
     /// Adds one event of a type, marked as a test.
     public static let pluginSendTest = CoveMethod<PluginSendTestParams, PluginSendTestResult>(name: "_cove/plugin/send_test")
     /// The tools agents can call now. `revision` changes whenever they do.

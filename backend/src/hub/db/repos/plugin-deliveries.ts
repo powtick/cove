@@ -35,6 +35,7 @@ interface Delivery {
   id: string;
   request: string;
   scope: string;
+  forwarded?: boolean;
   run?: string;
   caption: string;
   body: string;
@@ -49,7 +50,7 @@ export async function recordMessage(tx: SqlRunner, v: Delivery) {
     values($1,$2,$3,$4,$5,$6,$7::text::jsonb,$8)`,
     [v.id, v.scope, v.request, v.run ?? null, sha256Hex(v.body), v.caption, JSON.stringify(v.cards), v.now.toISOString()],
   );
-  await tx.query(`insert into plugin_event_links(event_id,input_id,manual) select jsonb_array_elements_text($1::text::jsonb),$2,$3`, [idList(v.ids), v.id, !v.run]);
+  await tx.query(`insert into plugin_event_links(event_id,input_id,manual) select jsonb_array_elements_text($1::text::jsonb),$2,$3`, [idList(v.ids), v.id, !v.run && !v.forwarded]);
 }
 
 export async function failedMessage(tx: SqlRunner, input: string) {
