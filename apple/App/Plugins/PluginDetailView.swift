@@ -63,7 +63,7 @@ struct PluginDetailView: View {
                         ForEach(types, id: \.type) { type in
                             NavigationLink(type.name) {
                                 PluginEventsView(
-                                    title: type.name,
+                                    coordinator: coordinator, domain: domain, plugin: plugin.id, type: type,
                                     feed: PluginEventFeed(
                                         coordinator: coordinator, domain: domain, plugin: plugin.id, type: type.type))
                             }

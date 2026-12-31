@@ -1,125 +1,179 @@
 import CoveKit
 import SwiftUI
 
-/// The events of one kind, newest first; reading on as the list is scrolled.
+/// The installation's preferences and links, followed by its newest events.
 struct PluginEventsView: View {
-    let title: String
-    @State var feed: PluginEventFeed
+    let coordinator:AppCoordinator
+    let domain:DomainModel
+    let plugin:String
+    let type:PluginEventType
+    @State var feed:PluginEventFeed
+    @State private var rule:PluginInboxRule?
+    @State private var busy = false
+    @State private var failure:PluginFailure?
+    @State private var editor:AutomationEditorModel?
+    @Environment(\.eventRoutes) private var routes
+
+    private var version:Int? { domain.plugins.items[plugin]?.version }
+    private var related:[CoveTask] {
+        domain.automations.filter { task in
+            task.triggers.contains { trigger in
+                guard let choice = PluginEventSelection(trigger) else {return false}
+                return choice.plugin == plugin && choice.types.contains(type.type)
+            }
+        }
+    }
 
     var body: some View {
         List {
-            Group {
-                ForEach(feed.items, id: \.id) { event in
+            if domain.hasModule(.inbox) {
+                Section {
+                    Toggle("Put in Inbox", isOn:Binding(get:{rule != nil},set:{save($0 ? [] : nil)}))
+                    if let rule {
+                        EventSourceMenu(name:type.sourceName,observed:feed.sources,selected:rule.sources ?? []) { save($0) }
+                    }
+                }.disabled(busy)
+            }
+            if let failure {
+                FailureLine(sentence:failure.sentence(String(localized:"Couldn't change the plugin")),details:failure.details)
+            }
+            if domain.hasModule(.automations) {
+                Section {
+                    ForEach(related, id:\.id) { task in
+                        NavigationLink {
+                            AutomationPage(coordinator:coordinator,id:.init(domainID:domain.id,taskID:task.id),onOpenSession:{ routes?.jump($0) },onOpen:{_ in})
+                        } label:{
+                            LabeledContent("Automations") { Text(verbatim:task.name) }
+                        }
+                    }
+                    Button("New Automation",systemImage:"plus") {
+                        let form = AutomationEditorModel(coordinator:coordinator,domainID:domain.id)
+                        form.event = .init(plugin:plugin,types:[type.type])
+                        form.name = type.name
+                        form.box.draftText = type.prompt ?? ""
+                        editor = form
+                    }
+                }
+            }
+            Section {
+                ForEach(feed.items,id:\.id) { event in
                     NavigationLink {
-                        PluginEventView(title: title, event: event)
-                    } label: {
-                        PluginEventRow(event: event)
+                        EventCardView(coordinator:coordinator,model:.init(coordinator:coordinator,domain:domain,plugin:plugin,id:event.id), fallback:event.title)
+                    } label:{
+                        PluginEventRow(domain:domain,event:event)
                     }
                     .onAppear { Task { await feed.reached(event) } }
                 }
                 if let failure = feed.failure {
-                    FailureLine(
-                        sentence: failure.sentence(String(localized: "Couldn't load events")), details: failure.details)
-                } else if feed.isLoaded, feed.items.isEmpty {
+                    FailureLine(sentence:failure.sentence(String(localized:"Couldn't load events")),details:failure.details)
+                } else if feed.isLoaded,feed.items.isEmpty {
                     Text("No events yet").foregroundStyle(CoveTheme.Colors.text3)
                 }
             }
-            .listRowBackground(CoveTheme.Colors.win)
         }
-        .listStyle(.plain)
-        .scrollContentBackground(.hidden)
-        .background(CoveTheme.Colors.win)
-        .overlay {
-            if !feed.isLoaded, feed.failure == nil { ProgressView() }
-        }
-        .navigationTitle(title)
+        .listStyle(.insetGrouped)
+        .navigationTitle(type.name)
         .navigationBarTitleDisplayMode(.inline)
-        .task { await feed.reload() }
-        .refreshable { await feed.reload() }
+        .toolbar {
+            Button("Send Test Event", systemImage:"flask") {
+                Task {
+                    do {
+                        try await coordinator.sendTestEvent(plugin,type:type.type,in:domain)
+                        await feed.reload()
+                    } catch let error as PluginFailure { failure = error }
+                }
+            }
+        }
+        .sheet(item:$editor){AutomationEditor(model:$0)}
+        .task(id:version){await load()}
+        .refreshable { await load() }
+    }
+
+    private func load() async {
+        do {
+            let detail = try await coordinator.pluginDetails(plugin,in:domain)
+            if !busy { rule=detail.inbox?.first{$0.type==type.type} }
+        } catch {failure = error}
+        await feed.reload()
+    }
+
+    private func save(_ selected:[PluginAccount]?) {
+        guard let version,!busy else{return}
+        let before = rule
+        let sources = selected?.isEmpty == false ? selected : nil
+        rule = selected.map{_ in .init(type:type.type,sources:sources)}
+        busy=true
+        failure=nil
+        Task {
+            defer {busy=false}
+            do {
+                try await coordinator.setEventInbox(plugin,version:version,rule:.init(type:type.type,sources:sources,enabled:selected != nil),in:domain)
+            } catch let error as PluginFailure {
+                rule=before
+                failure=error
+            }
+        }
+    }
+}
+
+struct EventSourceMenu: View {
+    let name:String?
+    let observed:[PluginAccount]
+    let selected:[PluginAccount]
+    let change:([PluginAccount])->Void
+    var body:some View {
+        let choices=PluginEventSelection.choices(observed:observed,selected:selected)
+        if choices.count>1 || !selected.isEmpty {
+            Menu {
+                Button {change([])} label:{
+                    if selected.isEmpty {Label("All",systemImage:"checkmark")} else {Text("All")}
+                }
+                ForEach(choices,id:\.id){source in
+                    let current=selected.contains{$0.id==source.id}
+                    Button {change(current ? selected.filter{$0.id != source.id} : selected+[source])} label:{
+                        if current {Label(source.name,systemImage:"checkmark")} else { Text(verbatim:source.name) }
+                    }
+                }
+            } label:{
+                LabeledContent {
+                    if selected.isEmpty { Text("All") } else { Text(verbatim:selected.map(\.name).joined(separator:" · ")) }
+                } label:{Text(verbatim:name ?? String(localized:"plugin.source"))}
+            }
+        }
     }
 }
 
 private struct PluginEventRow: View {
-    let event: PluginEvent
+    let domain:DomainModel
+    let event:PluginEvent
+    @Environment(\.dynamicTypeSize) private var size
+    @Environment(\.eventRoutes) private var routes
 
-    @Environment(\.dynamicTypeSize) private var typeSize
-
-    var body: some View {
-        let large = typeSize.isAccessibilitySize
-        let head =
-            large
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
-            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: CoveTheme.Space.s1))
-        VStack(alignment: .leading, spacing: 0) {
-            head {
-                Text(verbatim: event.title)
-                    .font(CoveTheme.Typography.body)
-                    .foregroundStyle(CoveTheme.Colors.text)
-                    .lineLimit(large ? nil : 2)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                TimelineView(.everyMinute) { context in
-                    Text(verbatim: CoveCopy.shortTime(iso: event.at.rawValue, now: context.date))
+    var body:some View {
+        let large=size.isAccessibilitySize
+        let layout=large ? AnyLayout(VStackLayout(alignment:.leading)) : AnyLayout(HStackLayout(spacing:CoveTheme.Space.s1))
+        layout {
+            Text(verbatim:event.title).font(CoveTheme.Typography.body).lineLimit(large ? nil : 1).frame(maxWidth:.infinity,alignment:.leading)
+            if let actor=event.actor { Text(verbatim:actor.name).foregroundStyle(CoveTheme.Colors.text2).lineLimit(large ? nil : 1) }
+            if event.test==true {Text("Test")}
+            if let id=event.session,let session=domain.sessions[id] {
+                Button {
+                    routes?.jump(.init(domainID:domain.id,sessionID:id))
+                } label:{
+                    AgentMarkImage(agentID:session.summary.agent.id)
+                    Text(verbatim:session.summary.title ?? "").lineLimit(large ? nil : 1)
+                }.buttonStyle(.borderless)
+            } else if event.entry != nil {Text("Needs Action")}
+            if let source=event.source {
+                ViewThatFits {
+                    Text(verbatim:source.name).fixedSize()
+                    Color.clear.frame(width:0,height:0)
                 }
-                .font(CoveTheme.Typography.footnote)
-                .foregroundStyle(CoveTheme.Colors.text3)
             }
-            let line = PluginEventLine(event)
-            if !line.text.isEmpty {
-                Text(verbatim: line.text)
-                    .font(CoveTheme.Typography.footnote)
-                    .foregroundStyle(CoveTheme.Colors.text2)
-                    .lineLimit(large ? nil : 1)
-            }
+            TimelineView(.everyMinute) { context in
+                Text(verbatim:CoveCopy.shortTime(iso:event.at.rawValue,now:context.date))
+            }.foregroundStyle(CoveTheme.Colors.text3).layoutPriority(1)
         }
-        .accessibilityElement(children: .combine)
-    }
-}
-
-/// Where an event came from and what it says, in one line.
-struct PluginEventLine {
-    let text: String
-
-    init(_ event: PluginEvent) {
-        let test = event.test == true ? String(localized: "Test") : nil
-        text = [test, event.source?.name, event.summary].compactMap(\.self).filter { !$0.isEmpty }
-            .joined(separator: " · ")
-    }
-}
-
-/// One event with its text and link, under the name of its kind.
-private struct PluginEventView: View {
-    let title: String
-    let event: PluginEvent
-    @Environment(\.openURL) private var openURL
-
-    var body: some View {
-        List {
-            Section {
-                VStack(alignment: .leading, spacing: CoveTheme.Space.s1) {
-                    Text(verbatim: event.title)
-                        .font(CoveTheme.Typography.headline)
-                        .foregroundStyle(CoveTheme.Colors.text)
-                    let line = PluginEventLine(event)
-                    if !line.text.isEmpty {
-                        Text(verbatim: line.text)
-                            .font(CoveTheme.Typography.footnote)
-                            .foregroundStyle(CoveTheme.Colors.text2)
-                    }
-                    if let at = TimeFormatter.parseISO8601(event.at.rawValue) {
-                        Text(at, format: .dateTime.month().day().hour().minute())
-                            .font(CoveTheme.Typography.footnote)
-                            .foregroundStyle(CoveTheme.Colors.text3)
-                    }
-                    if let body = event.body, !body.isEmpty { ChatMarkdownView(markdown: body) }
-                }
-                .textSelection(.enabled)
-            }
-            if let link = event.link, let url = URL(string: link.url) {
-                Section { Button(link.label) { openURL(url) }.foregroundStyle(CoveTheme.Colors.link) }
-            }
-        }
-        .listStyle(.insetGrouped)
-        .navigationTitle(title)
-        .navigationBarTitleDisplayMode(.inline)
+        .font(CoveTheme.Typography.footnote)
     }
 }

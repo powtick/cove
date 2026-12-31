@@ -501,6 +501,10 @@
     "lead": "Main session of the topic “{name}”"
   },
   "eventsUI": {
+    "enabled": "Put in Inbox",
+    "source": "Source",
+    "all": "All",
+    "position": "{start}–{end} / {total}",
     "session": "Session",
     "topic": "Topic",
     "existing": "Existing",

@@ -64,6 +64,49 @@ final class InboxUITests: XCTestCase {
             thenHoldForDuration: 0.1)
     }
 
+    private func pluginEvents(_ app:XCUIApplication) {
+        app.tabBars.buttons["Manage"].tap()
+        app.buttons["Plugins"].firstMatch.tap()
+        let mail = app.buttons.matching(NSPredicate(format:"label BEGINSWITH %@", "Mail")).firstMatch
+        XCTAssertTrue(mail.waitForExistence(timeout:5))
+        mail.tap()
+        let received=app.buttons["New mail"].firstMatch
+        XCTAssertTrue(received.waitForExistence(timeout:5))
+        if !received.isHittable {app.swipeUp()}
+        received.tap()
+    }
+
+    func testEventSettings() {
+        for style in ["light","dark","largest"] {
+            let extra=style=="dark" ? ["-cove-ui-dark"] : style=="largest" ?
+                ["-UIPreferredContentSizeCategoryName","UICTContentSizeCategoryAccessibilityXXXL"] : []
+            let app=launch(["-cove-ui-events"] + extra)
+            pluginEvents(app)
+            let toggle=app.switches["Put in Inbox"].firstMatch
+            XCTAssertTrue(toggle.waitForExistence(timeout:5))
+            toggle.tap()
+            XCTAssertTrue(app.buttons.matching(NSPredicate(format:"label CONTAINS %@", "Folder")).firstMatch.waitForExistence(timeout:5))
+            keep(style+"-events")
+            app.buttons["Send Test Event"].firstMatch.tap()
+            open(app)
+            let row=app.buttons.matching(NSPredicate(format:"identifier == 'inbox-row' AND label CONTAINS %@", "Test")).firstMatch
+            XCTAssertTrue(row.waitForExistence(timeout:5))
+            row.tap()
+            let field=app.textFields.firstMatch
+            XCTAssertTrue(field.waitForExistence(timeout:5))
+            field.tap()
+            app.buttons["event-destination"].firstMatch.tap()
+            app.buttons["Topic"].firstMatch.tap()
+            app.buttons["Existing"].firstMatch.tap()
+            app.buttons.matching(NSPredicate(format:"label CONTAINS %@", "Billing export")).firstMatch.tap()
+            app.buttons["Send"].firstMatch.tap()
+            XCTAssertTrue(app.staticTexts["Check the schedule and draft a reply."].firstMatch.waitForExistence(timeout:6))
+            app.navigationBars.buttons.firstMatch.tap()
+            XCTAssertTrue(field.waitForExistence(timeout:5))
+            app.terminate()
+        }
+    }
+
     func testEventDelivery() throws {
         for style in ["light", "dark", "largest"] {
             let extra =

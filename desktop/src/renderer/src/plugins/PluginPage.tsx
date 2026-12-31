@@ -1,4 +1,4 @@
-import type { Plugin, PluginManifest } from "@cove/backend/ops";
+import type { OpResult, Plugin } from "@cove/backend/ops";
 import { ChevronRight, ExternalLink, Settings } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { runDetached } from "../../../shared/detached";
@@ -68,7 +68,7 @@ function useDomainName(domain: string): string | undefined {
   return domains.length > 1 ? domains.find((one) => one.id === domain)?.name : undefined;
 }
 
-type Detail = { readonly manifest: PluginManifest; readonly settings: Readonly<Record<string, unknown>> };
+type Detail = OpResult<"plugin/get">;
 
 /**
  * Where it came from: its library's repository, or the folder on this computer. Unknown for one whose library was
@@ -92,8 +92,8 @@ function useDetail(domain: string, plugin: Plugin | undefined): Detail | undefin
     let current = true;
     runDetached(
       "plugins.detail",
-      ask(domain, "plugin/get", { plugin: id }).then(({ manifest, settings }) => {
-        if (current) setDetail({ manifest, settings });
+      ask(domain, "plugin/get", { plugin: id }).then((detail) => {
+        if (current) setDetail(detail);
       }),
     );
     return () => {
@@ -133,7 +133,7 @@ function Installed({ domain, id }: { domain: string; id: string }) {
       <p className="m-0 text-base text-text">{plugin.description}</p>
       {detail ? (
         <>
-          <EventTypes domain={domain} plugin={plugin} types={detail.manifest.events} />
+          <EventTypes domain={domain} plugin={plugin} types={detail.manifest.events} rules={detail.inbox ?? []} />
           <Tools domain={domain} plugin={plugin} tools={detail.manifest.tools} />
           <Info version={plugin.installed_version} source={source} />
         </>

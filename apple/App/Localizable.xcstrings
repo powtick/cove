@@ -193,6 +193,16 @@
         }
       }
     },
+    "Put in Inbox": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "放进收件箱"
+          }
+        }
+      }
+    },
     "Plugins": {
       "localizations": {
         "zh-Hans": {
@@ -729,6 +739,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "版本"
+          }
+        }
+      }
+    },
+    "Send Test Event": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发送测试事件"
           }
         }
       }

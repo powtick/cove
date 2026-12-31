@@ -165,6 +165,10 @@
                 coordinator.inbox.sampleCards = demoCards
             }
             coordinator.inbox.sample = { item, target in
+                if eventDemo, target == .done, let domain=domains.first(where:{$0.id==item.id.domainID}) {
+                    coordinator.inbox.sampleEvents?.remove(item.id.entryID,in:domain)
+                    return
+                }
                 guard let index = entries[item.id.domainID]?.firstIndex(where: { $0.id == item.id.entryID }) else {
                     return
                 }

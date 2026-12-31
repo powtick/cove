@@ -501,6 +501,10 @@
     "lead": "话题「{name}」的主会话"
   },
   "eventsUI": {
+    "enabled": "放进收件箱",
+    "source": "来源",
+    "all": "全部",
+    "position": "{start}–{end} / {total}",
     "session": "对话",
     "topic": "话题",
     "existing": "已有",

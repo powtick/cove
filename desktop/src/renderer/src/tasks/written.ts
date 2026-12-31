@@ -9,6 +9,7 @@ import type { Rule, Task, TaskAction } from "../shared";
 export interface Draft {
   readonly name: string;
   readonly rule: Rule;
+  readonly event?: Task["event"];
   readonly tz: string;
   readonly parallel: number;
   readonly full: Task["full"];
@@ -18,7 +19,18 @@ export interface Draft {
   readonly action: TaskAction;
 }
 
-export const draftOf = ({ name, rule, tz, parallel, full, closes, same, quiet, action }: Task): Draft => ({ name, rule, tz, parallel, full, closes, same, quiet: quiet === true, action });
+export const draftOf = ({ name, rule, event, tz, parallel, full, closes, same, quiet, action }: Task): Draft => ({
+  name,
+  rule,
+  event,
+  tz,
+  parallel,
+  full,
+  closes,
+  same,
+  quiet: quiet === true,
+  action,
+});
 
 /** Where a form keeps its text, its files and what went wrong: under the domain's prefix, so it goes with the domain. */
 export const formKey = (domain: string, task?: string): string => scoped(domain, task === undefined ? "task" : `task:${unscoped(task)?.id ?? task}`);

@@ -12,6 +12,7 @@ import { recordAction, useStore } from "../store";
 import type { Ask, PluginOp } from "./api";
 
 interface Kept {
+  readonly inbox?: OpResult<"plugin/get">["inbox"];
   readonly manifest: PluginManifest;
   readonly settings: PluginSettings;
   readonly events: readonly PluginEvent[];
@@ -202,9 +203,25 @@ class Domain {
   }
 
   test(ref: string, type: string): PluginEvent {
-    const { manifest, events } = usePluginSample.getState().kept[ref] ?? {};
-    const name = manifest?.events.find((one) => one.type === type)?.name ?? type;
-    const event: PluginEvent = { id: `${ref}-test-${events?.length ?? 0}`, plugin: ref, type, at: now(), received_at: now(), title: name, test: true };
+    const { manifest, events, inbox } = usePluginSample.getState().kept[ref] ?? {};
+    const kind = manifest?.events.find((one) => one.type === type);
+    const name = kind?.name ?? type;
+    const rule = inbox?.find((one) => one.type === type);
+
+    const event: PluginEvent = {
+      id: `${ref}-test-${events?.length ?? 0}`,
+      plugin: ref,
+      type,
+      at: now(),
+      received_at: now(),
+      title: name,
+      ...kind?.sample,
+      test: true,
+    };
+    if (rule && (!rule.sources || rule.sources.some((s) => s.id === event.source?.id))) {
+      event.entry = ref + "-pending-" + events?.length;
+      event.version = 1;
+    }
     this.put(this.find(ref), { events: [event, ...(events ?? [])] });
     return event;
   }
@@ -216,7 +233,7 @@ const ANSWERS: Answers = {
   "plugin/get": (domain, { plugin }) => {
     const kept = usePluginSample.getState().kept[plugin];
     if (!kept) throw new CoveError("not_found");
-    return { plugin: domain.find(plugin), manifest: kept.manifest, settings: kept.settings, has_data: kept.has_data === true };
+    return { plugin: domain.find(plugin), manifest: kept.manifest, settings: kept.settings, inbox: kept.inbox ?? [], has_data: kept.has_data === true };
   },
   "plugin/library_list": (domain) => ({ items: [...domain.libraries()] }),
   "plugin/library_add": (domain, { url }) => ({ library: domain.addLibrary(url) }),
@@ -236,8 +253,15 @@ const ANSWERS: Answers = {
     const manifest = data().newer[found.kind] ?? (data().manifests[found.kind] as PluginManifest);
     return domain.put({ ...found, installed_version: update ?? found.installed_version }, { manifest });
   },
-  "plugin/update": (domain, { plugin, settings, enabled }) => {
+  "plugin/update": (domain, { plugin, settings, enabled, inbox }) => {
     const found = domain.find(plugin);
+    if (inbox) {
+      const kept = usePluginSample.getState().kept[plugin];
+      const { enabled: on, ...rule } = inbox;
+      const rest = (kept?.inbox ?? []).filter((r) => r.type !== rule.type);
+      const events = kept?.events.map((e) => (e.type !== rule.type || (on && (!rule.sources || rule.sources.some((s) => s.id === e.source?.id))) ? e : { ...e, entry: undefined })) ?? [];
+      return domain.put(found, { inbox: on ? [...rest, rule] : rest, events });
+    }
     if (settings) domain.put(found, { settings: settings as PluginSettings });
     return domain.put({ ...found, state: enabled === false ? "disabled" : domain.settled(found) });
   },

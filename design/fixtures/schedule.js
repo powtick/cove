@@ -55,6 +55,7 @@ import { checkoutTarget, freshTarget, inProject, isMain, mainTarget, projectOf, 
  * @property {string} domain
  * @property {string} name
  * @property {Rule} rule
+ * @property {{plugin:string,types:string[],sources?:{id:string,name:string}[]}} [event]
  * @property {string} tz  IANA time zone the rule's clock times are in
  * @property {boolean} paused
  * @property {TaskAction} action

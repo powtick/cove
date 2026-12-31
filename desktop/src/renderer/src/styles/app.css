@@ -1798,3 +1798,15 @@ input {
 .event-targets {
   height: calc(8 * var(--spacing-menu-item));
 }
+
+.event-history {
+  container: event-history / inline-size;
+}
+.event-history[data-paged] {
+  min-height: calc(10 * var(--spacing-row));
+}
+@container event-history (max-width: 480px) {
+  .event-origin {
+    display: none;
+  }
+}

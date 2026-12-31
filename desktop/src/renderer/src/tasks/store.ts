@@ -70,7 +70,7 @@ export function openTask(id: string) {
 
 /** The page a new one is written on, as it was left; from an example it starts over. */
 export function startTask(start: NewTask) {
-  if (start.example) dropWritten(formKey(start.domain));
+  if (start.example || start.event) dropWritten(formKey(start.domain));
   useStore.getState().startTask(start);
 }
 

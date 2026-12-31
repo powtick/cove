@@ -9,6 +9,7 @@ public final class AutomationEditorModel: Identifiable {
     public let domainID: String
     /// The one being changed, as it was read: a run that starts meanwhile doesn't touch what is being written.
     public let original: CoveTask?
+    public var event: PluginEventSelection?
     public var name: String
     public var rule: Rule { didSet { failure = nil } }
     public var zone: String { didSet { failure = nil } }

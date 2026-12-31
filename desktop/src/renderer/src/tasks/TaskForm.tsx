@@ -32,9 +32,20 @@ function newAction(snap: Snapshot, domain: string): NewAction {
   return { kind: "new", agent: startAgent(machine, defaultAgent()), ...folderAt(snap, deviceTarget(snap, machine)), own: false, config: {}, prompt: "", attachments: [] };
 }
 
-function startWith({ domain, example }: NewTask, snap: Snapshot): Draft {
-  const { name = "", rule = { kind: "weekdays", time: "09:00" }, prompt = "" } = example ?? {};
-  return { name, rule, tz: snap.time_zone, parallel: 1, full: "queue", closes: false, same: false, quiet: false, action: { ...newAction(snap, domain), prompt } };
+function startWith({ domain, example, event }: NewTask, snap: Snapshot): Draft {
+  const { name = event?.name ?? "", rule = { kind: "weekdays", time: "09:00" }, prompt = event?.prompt ?? "" } = example ?? {};
+  return {
+    name,
+    rule,
+    ...(event && { event: { plugin: event.plugin, types: event.types } }),
+    tz: snap.time_zone,
+    parallel: 1,
+    full: "queue",
+    closes: false,
+    same: false,
+    quiet: false,
+    action: { ...newAction(snap, domain), prompt },
+  };
 }
 
 /**

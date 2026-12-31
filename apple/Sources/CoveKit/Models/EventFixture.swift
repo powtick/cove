@@ -23,6 +23,43 @@
             return .init(items: all, cursor: .init(epoch: 1, seq: 1), total: all.count, sources: sources)
         }
 
+        func save(_ rule: PluginUpdateParams.Inbox, in domain: DomainModel) {
+            info.inbox = rule.enabled ? [.init(type:rule.type,sources:rule.sources)] : []
+            info.plugin.version += 1
+            domain.plugins.accept(info.plugin)
+            for i in events.indices {
+                let allowed = rule.sources?.contains { $0.id == events[i].source?.id } ?? true
+                if !rule.enabled || !allowed, let key = events[i].entry {
+                    events[i].entry = nil
+                    domain.apply(inbox:nil, removes:[key])
+                }
+            }
+        }
+
+        public func remove(_ id:String,in domain:DomainModel) {
+            domain.apply(inbox:nil,removes:[id])
+        }
+
+        func test(in domain:DomainModel) {
+            guard var e = events.first else { return }
+            e.id = "test-\(events.count)"
+            e.test = true
+            e.key = e.id
+            e.entry = nil
+            e.at = .init(Date())
+            if let rule = info.inbox?.first,rule.sources?.contains(where:{$0.id == e.source?.id}) != false,
+                var entry = domain.inbox.values.first(where:{$0.plugin==e.plugin}) {
+                entry.id = e.id
+                entry.request = e.id
+                entry.event?.count = 1
+                entry.event?.test = true
+                entry.at = e.at
+                e.entry = e.id
+                domain.apply(inbox:[entry],removes:nil)
+            }
+            events.insert(e,at:0)
+        }
+
         func destinations(in domain: DomainModel, kind: EventDestination.Kind, query: String, session: String?)
             -> [EventDestination.Choice]
         {
