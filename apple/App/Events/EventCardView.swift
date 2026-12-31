@@ -134,13 +134,15 @@ struct EventCardView: View {
                 }
             HStack {
                 if editing {
-                    Button("Send") {
+                    Button {
                         Task {
                             if let id = await model.send() {
                                 focused = false
                                 opened = id
                             }
                         }
+                    } label: {
+                        Text("Send").foregroundStyle(CoveTheme.Colors.onAccent)
                     }
                     .buttonStyle(.borderedProminent).tint(CoveTheme.Colors.accent).disabled(model.target == nil)
                 } else if let row = model.entry {
