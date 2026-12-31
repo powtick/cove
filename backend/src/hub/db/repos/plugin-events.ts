@@ -94,7 +94,7 @@ export async function eventPage(db: SqlRunner, plugin: string, p: Options, topic
     total = count ? int(count, "n") : 0;
   }
   const sources = p.with_sources ? await eventSources(db, plugin, p.type ? [p.type] : []) : undefined;
-  const card = p.event || (p.entry && !p.after) ? await cardDestinations(db, plugin, items[0], topics) : undefined;
+  const card = p.event ? await cardDestinations(db, plugin, items[0], topics) : undefined;
   return { items, total, ...(sources && { sources }), ...card };
 }
 
@@ -116,6 +116,9 @@ async function cardDestinations(db: SqlRunner, plugin: string, e: PluginEvent | 
     order by m.created_at desc,m.input_id desc limit 1
   )
   select exists(select from eligible) as has_sessions,
+    (select count(*) from plugin_events where inbox_entry=$6 and id<=$7) as entry_count,
+    (select m.input_id from plugin_event_links l join plugin_event_messages m using(input_id)
+       where l.event_id=$7 and l.manual and m.session_id is not null order by m.created_at desc,m.input_id desc limit 1) as delivery_id,
     $5 and exists(select from session_topics t join eligible s on s.id=t.main_session) as has_topics,
     p.session_id, s.id as lead, t.id as topic, t.name,
     coalesce(nullif(s.info->>'title',''),s.info#>>'{workspace,name}','') as title,
@@ -123,7 +126,7 @@ async function cardDestinations(db: SqlRunner, plugin: string, e: PluginEvent | 
   from (values (1)) seed(x) left join prior p on true
   left join session_topics t on $5 and t.id=p.topic_id
   left join eligible s on s.id=case when p.topic_id is null then p.session_id else t.main_session end`,
-      [plugin, e?.key ?? null, e?.source?.id ?? null, TERMINAL_AGENT, topics],
+      [plugin, e?.key ?? null, e?.source?.id ?? null, TERMINAL_AGENT, topics, e?.entry ?? null, e?.id ?? null],
     )
   ).rows;
   if (!r) throw new Error("Missing destination availability");
@@ -136,7 +139,8 @@ async function cardDestinations(db: SqlRunner, plugin: string, e: PluginEvent | 
       ? { kind: "topic", id: topic, title: text(r, "name"), lead, ...(repo && { repo }) }
       : { kind: "session", id: lead, title: text(r, "title"), agent: text(r, "agent"), device: text(r, "device") };
   const previous = textOrNull(r, "session_id");
-  return { destinations, ...(e && previous && { previous }) };
+  const deliveryId = textOrNull(r, "delivery_id");
+  return { destinations, ...(e?.entry && { entry_count: int(r, "entry_count") }), ...(deliveryId && { delivery_id: deliveryId }), ...(e && previous && { previous }) };
 }
 
 /** When each of these plugins last received something, by plugin id; test events do not count. */

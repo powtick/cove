@@ -88,7 +88,7 @@ test("overlapping app submissions wait for the first session, failures allow a f
   };
   const [a, b] = await Promise.all([service.deliver("c:one", request, send), service.deliver("c:two", { ...request, request_id: "m2" }, send)]);
   expect(a).toMatchObject({ ok: true, value: { session: "created" } });
-  expect(b).toEqual(refuse("conflict", { session: "created" }));
+  expect(b).toEqual(refuse("conflict", { session: "created", input_id: a.ok ? a.value.input_id : "" }));
   expect(sent).toBe(1);
   expect(decideOp({ op: "plugin/deliver", stage: "ready", principal: { kind: "person", device: "d" } })).toMatchObject({ kind: "refuse" });
 });
@@ -420,7 +420,7 @@ test("a single card read includes availability and the current destination for t
   if (!second?.entry || !other) throw new Error("No entries");
   const direct = { has_topics: true, has_sessions: true, previous: { kind: "session" as const, id: "s1", title: "Title s1", agent: "codex", device: "Desk" } };
   expect(await read(second.id)).toEqual(direct);
-  expect((await eventPage(db, plugin, { entry: second.entry, limit: 1 })).destinations).toEqual(direct);
+  expect((await eventPage(db, plugin, { entry: second.entry, limit: 1 })).destinations).toBeUndefined();
   expect((await read(other.id))?.previous).toBeNull();
   expect((await eventPage(db, plugin, { limit: 10 })).destinations).toBeUndefined();
   expect((await service.deliver("c:a", { request_id: "topic", events: [second.id], target: { kind: "topic", topic: "t" } }, async () => ok("s1"))).ok).toBe(true);

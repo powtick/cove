@@ -13,8 +13,12 @@ public struct PluginEventsResult: Codable, Hashable, Sendable {
     public var total: Int?
     /// Latest names by source id for this type.
     public var sources: [PluginAccount]?
-    /// Available choices and last usable destination on an event or first entry page.
+    /// Available choices and last usable destination for a single event.
     public var destinations: PluginEventsResult.Destinations?
+    /// For a single Inbox event, the group size through this event.
+    public var entryCount: Int?
+    /// Last completed manual input for this event. Pass it as again for another hand-off.
+    public var deliveryID: String?
     /// For a single event, the last session used for this source and key.
     public var previous: String?
 
@@ -25,6 +29,8 @@ public struct PluginEventsResult: Codable, Hashable, Sendable {
         total: Int? = nil,
         sources: [PluginAccount]? = nil,
         destinations: PluginEventsResult.Destinations? = nil,
+        entryCount: Int? = nil,
+        deliveryID: String? = nil,
         previous: String? = nil
     ) {
         self.items = items
@@ -33,6 +39,8 @@ public struct PluginEventsResult: Codable, Hashable, Sendable {
         self.total = total
         self.sources = sources
         self.destinations = destinations
+        self.entryCount = entryCount
+        self.deliveryID = deliveryID
         self.previous = previous
     }
 
@@ -43,6 +51,8 @@ public struct PluginEventsResult: Codable, Hashable, Sendable {
         case total
         case sources
         case destinations
+        case entryCount = "entry_count"
+        case deliveryID = "delivery_id"
         case previous
     }
 
@@ -54,10 +64,19 @@ public struct PluginEventsResult: Codable, Hashable, Sendable {
         self.total = try c.decodeIfPresent(Int.self, forKey: .total)
         self.sources = try c.decodeIfPresent([PluginAccount].self, forKey: .sources)
         self.destinations = try c.decodeIfPresent(PluginEventsResult.Destinations.self, forKey: .destinations)
+        self.entryCount = try c.decodeIfPresent(Int.self, forKey: .entryCount)
+        self.deliveryID = try c.decodeIfPresent(String.self, forKey: .deliveryID)
         self.previous = try c.decodeIfPresent(String.self, forKey: .previous)
         if let v = self.total {
             if v < 0 { throw schemaViolation("total must be at least 0", at: c.codingPath + [CodingKeys.total]) }
             if v > 9007199254740991 { throw schemaViolation("total must be at most 9007199254740991", at: c.codingPath + [CodingKeys.total]) }
+        }
+        if let v = self.entryCount {
+            if v < 0 { throw schemaViolation("entry_count must be at least 0", at: c.codingPath + [CodingKeys.entryCount]) }
+            if v > 9007199254740991 { throw schemaViolation("entry_count must be at most 9007199254740991", at: c.codingPath + [CodingKeys.entryCount]) }
+        }
+        if let v = self.deliveryID {
+            if v.utf16.count < 1 { throw schemaViolation("delivery_id must have at least 1 characters", at: c.codingPath + [CodingKeys.deliveryID]) }
         }
         if let v = self.previous {
             if v.utf16.count < 1 { throw schemaViolation("previous must have at least 1 characters", at: c.codingPath + [CodingKeys.previous]) }
@@ -72,10 +91,12 @@ public struct PluginEventsResult: Codable, Hashable, Sendable {
         try c.encodeIfPresent(self.total, forKey: .total)
         try c.encodeIfPresent(self.sources, forKey: .sources)
         try c.encodeIfPresent(self.destinations, forKey: .destinations)
+        try c.encodeIfPresent(self.entryCount, forKey: .entryCount)
+        try c.encodeIfPresent(self.deliveryID, forKey: .deliveryID)
         try c.encodeIfPresent(self.previous, forKey: .previous)
     }
 
-    /// Available choices and last usable destination on an event or first entry page.
+    /// Available choices and last usable destination for a single event.
     public struct Destinations: Codable, Hashable, Sendable {
         public var hasSessions: Bool
         public var hasTopics: Bool

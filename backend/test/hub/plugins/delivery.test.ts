@@ -1,11 +1,12 @@
 import { afterEach, expect, spyOn, test } from "bun:test";
 import { FirstInputSchema } from "@agent-bridge/protocol";
 import { listEntries } from "../../../src/hub/db/repos/inbox.js";
+import { eventPage } from "../../../src/hub/db/repos/plugin-events.js";
 import { claimRequest, getRequest, markDispatched, orphanUnfinished, settleRequest } from "../../../src/hub/db/repos/requests.js";
 import { paramsHash } from "../../../src/hub/gateway/requests.js";
 import { Deliveries } from "../../../src/hub/modules/plugins/deliver.js";
 import { ok, refuse } from "../../../src/hub/outcome.js";
-import { opMethod } from "../../../src/ops/index.js";
+import { OPS, opMethod } from "../../../src/ops/index.js";
 import { REQUEST_KEEP_MS } from "../../../src/shared/constants.js";
 import { ids, standard } from "../../contract/fixtures.js";
 import { seedHub } from "../../contract/hub-fixture.js";
@@ -207,4 +208,104 @@ test("a launch committed before restart is recoverable after the request cache e
     }),
   ).toEqual(ok({ session: ids.session, input_id: input }));
   expect(await f.list()).toEqual([]);
+});
+
+test("through sends every unseen page in the open snapshot and leaves the original row for later arrivals", async () => {
+  const f = await thread();
+  const emit = (id: string) => f.service.keep(f.plugin, { ...event, id, key: "thread", title: id }, false);
+  await Promise.all(Array.from({ length: 11 }, (_, i) => emit("earlier-" + i)));
+  const last = await emit("card");
+  if (!last) throw new Error("missing boundary");
+  const card = await eventPage(f.db, f.plugin, { event: last.id, limit: 1 });
+  expect(card.items).toHaveLength(1);
+  expect(card.entry_count).toBe(13);
+  expect(card.destinations?.has_sessions).toBe(true);
+  const tail = await emit("after-open");
+  const p = { entry: f.request.entry, through: last.id, target: { kind: "session", session: ids.session }, request_id: "snapshot" };
+  const app = await f.app();
+  const call = async () => (await app.gateway.calls.call(who, "plugin/deliver", p)).outcome;
+  const prompt = spyOn(app.gateway, "callCli").mockResolvedValue({ reply: { ok: true, result: {} } });
+  try {
+    const first = await call();
+    expect(first.ok).toBe(true);
+    const message = JSON.stringify(prompt.mock.calls[0]?.[2]);
+    expect(message).toContain("earlier-0");
+    expect(message).toContain("earlier-10");
+    expect(message).not.toContain("after-open");
+    expect(await f.list()).toMatchObject([{ id: p.entry, request: tail?.id, event: { count: 1 } }]);
+    expect(await call()).toEqual(first);
+    expect(prompt).toHaveBeenCalledTimes(1);
+    expect((await app.gateway.calls.call(who, "plugin/deliver", { ...p, request_id: "other" })).outcome).toMatchObject({ error: "conflict", data: first.ok ? first.value : {} });
+    expect((await f.db.query("select event_id from plugin_event_links where manual")).rows).toHaveLength(13);
+  } finally {
+    prompt.mockRestore();
+    await app.close();
+  }
+});
+
+test("only one explicit successor can claim an observed receipt across devices and retries", async () => {
+  const f = await thread();
+  const second = await f.service.keep(f.plugin, { ...event, id: "later", key: "thread" }, false);
+  if (!second) throw new Error("missing event");
+  const target = { kind: "new_session" as const, ...launch };
+  const service = new Deliveries(f);
+  const first = await service.deliver(scope, { entry: f.request.entry, through: second.id, request_id: "first", target }, async () => ok("first"));
+  if (!first.ok) throw new Error(first.error);
+  const read = async () => eventPage(f.db, f.plugin, { event: second.id, limit: 1 });
+  expect((await read()).delivery_id).toBe(first.value.input_id);
+  const repeat = { target, request_id: "again", again: first.value.input_id };
+  let dispatches = 0;
+  const send = async () => {
+    dispatches++;
+    return ok("second");
+  };
+  const results = await Promise.all([service.deliver(scope, repeat, send), service.deliver("c:other", { ...repeat, request_id: "racing" }, send)]);
+  const winner = results.find((r) => r.ok);
+  if (!winner?.ok) throw new Error(JSON.stringify(results));
+  expect(dispatches).toBe(1);
+  expect(results).toContainEqual(refuse("conflict", winner.value));
+  expect(winner.value.input_id).not.toBe(first.value.input_id);
+  const card = await read();
+  expect(card.items[0]?.session).toBe("second");
+  expect(card.delivery_id).toBe(winner.value.input_id);
+  expect((await f.db.query("select event_id from plugin_event_links where input_id=$1", [winner.value.input_id])).rows).toHaveLength(2);
+  const again = new Deliveries(f);
+  const retry = results[0]?.ok ? await again.deliver(scope, repeat, send) : await again.deliver("c:other", { ...repeat, request_id: "racing" }, send);
+  expect(retry).toEqual(winner);
+  expect(await again.deliver(scope, { ...repeat, request_id: "stale" }, send)).toEqual(refuse("conflict", winner.value));
+  expect(await again.deliver(scope, { target, events: [second.id], request_id: "unmarked" }, send)).toEqual(refuse("conflict", winner.value));
+  expect(dispatches).toBe(1);
+  const one = { ...repeat, again: winner.value.input_id, events: [second.id] };
+  expect(await again.deliver(scope, { ...one, request_id: "failed" }, async () => refuse("launch_failed"))).toEqual(refuse("launch_failed"));
+  expect((await read()).delivery_id).toBe(one.again);
+  const third = await again.deliver(scope, { ...one, request_id: "third" }, async () => ok("third"));
+  expect(third).toMatchObject({ ok: true, value: { session: "third" } });
+  expect((await eventPage(f.db, f.plugin, { event: f.request.events[0], limit: 1 })).delivery_id).toBe(winner.value.input_id);
+});
+
+test("a scope must be a complete list, an entry boundary or an observed manual receipt", async () => {
+  const schema = OPS["plugin/deliver"].params;
+  const args = { request_id: "id", target: { kind: "session", session: ids.session } };
+  for (const invalid of [
+    {},
+    { entry: "row" },
+    { through: "a" },
+    { entry: "row", through: "a", version: 1 },
+    { entry: "row", through: "a", events: ["a"] },
+    { again: true },
+    { again: "prior", entry: "row", through: "a" },
+  ]) {
+    expect(schema.safeParse({ ...args, ...invalid }).success).toBe(false);
+  }
+  const f = await thread();
+  const service = new Deliveries(f);
+  const p = { ...f.request, target: { kind: "new_session" as const, ...launch } };
+  const wrong = await f.service.keep(f.plugin, { ...event, id: "unrelated", key: "unrelated" }, false);
+  if (!wrong) throw new Error("no second entry");
+  const send = async () => {
+    throw new Error("unrelated delivery");
+  };
+  expect(await service.deliver(scope, { target: p.target, entry: p.entry, through: wrong.id, request_id: "wrong" }, send)).toEqual(refuse("conflict"));
+  expect(await service.deliver(scope, { target: p.target, events: p.events, again: "unrelated", request_id: "false" }, send)).toEqual(refuse("conflict"));
+  expect(await f.list()).toHaveLength(2);
 });

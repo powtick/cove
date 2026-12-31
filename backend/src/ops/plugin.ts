@@ -199,7 +199,9 @@ export const PLUGIN_OPS = {
     result: watchedPage(PluginEventSchema).extend({
       total: z.int().nonnegative().optional().describe("Matching events before pagination."),
       sources: z.array(PluginAccountSchema).optional().describe("Latest names by source id for this type."),
-      destinations: destinations.optional().describe("Available choices and last usable destination on an event or first entry page."),
+      destinations: destinations.optional().describe("Available choices and last usable destination for a single event."),
+      entry_count: z.int().nonnegative().optional().describe("For a single Inbox event, the group size through this event."),
+      delivery_id: Id.optional().describe("Last completed manual input for this event. Pass it as again for another hand-off."),
       previous: Id.optional().describe("For a single event, the last session used for this source and key."),
     }),
     ...read,
@@ -241,7 +243,22 @@ export const PLUGIN_OPS = {
   }),
   "plugin/deliver": defineOp({
     description: "Send stored plugin events to a session or the current lead of a topic, optionally starting one.",
-    params: z.strictObject({ request_id: RequestId, events: z.array(Id).min(1), text: z.string().optional(), target: destination, entry: Id.optional(), version: Version.optional() }),
+    params: z
+      .strictObject({
+        request_id: RequestId,
+        events: z.array(Id).min(1).optional(),
+        text: z.string().optional(),
+        target: destination,
+        entry: Id.optional(),
+        version: Version.optional(),
+        through: Id.optional().describe("Send the entry through this event without enumerating members or supplying a version."),
+        again: Id.optional().describe("The previous input_id the person saw. Reuse that selection or supply a subset in events."),
+      })
+      .refine(({ entry, version, through, events, again }) => {
+        if (through) return !!entry && !version && !events && !again;
+        if (again) return !entry && !version;
+        return !!events && (entry === undefined) === (version === undefined);
+      }),
     result: z.object({ session: Id, input_id: Id }),
     errors: ["conflict", "not_found", "not_resumable", "location_required", "service_removed", "already_live", ...SESSION_OPS["session/create"].errors],
     ...app,

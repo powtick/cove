@@ -22,9 +22,11 @@ create table plugin_event_links (
   event_id text not null references plugin_events(id) on delete cascade,
   input_id text not null references plugin_event_messages(input_id) on delete cascade,
   manual boolean not null,
+  prior_input text,
   primary key(event_id,input_id)
 );
-create unique index plugin_event_one_manual on plugin_event_links(event_id) where manual;
+-- Each event has one initial manual hand-off and at most one successor per observed receipt.
+create unique index plugin_event_one_manual on plugin_event_links(event_id,coalesce(prior_input,'')) where manual;
 create index plugin_event_links_input on plugin_event_links(input_id);
 
 -- Membership belongs to a particular open group, so completing a group starts a fresh history.

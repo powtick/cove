@@ -182,11 +182,20 @@
       "minimum": 1,
       "maximum": 9007199254740991,
       "description": "The object's version as last read; a different one gets `conflict`."
+    },
+    "through": {
+      "description": "Send the entry through this event without enumerating members or supplying a version.",
+      "type": "string",
+      "minLength": 1
+    },
+    "again": {
+      "description": "The previous input_id the person saw. Reuse that selection or supply a subset in events.",
+      "type": "string",
+      "minLength": 1
     }
   },
   "required": [
     "request_id",
-    "events",
     "target"
   ],
   "additionalProperties": false

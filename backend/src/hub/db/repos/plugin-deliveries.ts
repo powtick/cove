@@ -10,27 +10,46 @@ export async function deliveryEvents(tx: SqlRunner, ids: string[]) {
   return read.rows.map((row) => ({ event: eventRow(row), external: text(row, "event_id"), entry: textOrNull(row, "inbox_entry") }));
 }
 
-export async function deliveryEntry(tx: SqlRunner, entry: string, version: number, ids: string[]) {
+/** Resolve the ids before waiting on overlapping sends. Recheck the entire prefix under
+ * the event and entry locks in deliveryEntry. If another device already delivered the
+ * boundary, use its receipt for the conflict response. */
+export async function cardMembers(db: SqlRunner, entry: string, through: string) {
+  const { rows } = await db.query("select id from plugin_events where inbox_entry=$1 and id<=$2 order by id", [entry, through]);
+  return rows.at(-1)?.id === through ? rows.map((r) => text(r, "id")) : [through];
+}
+
+export async function messageMembers(db: SqlRunner, input: string) {
+  const { rows } = await db.query(
+    `select card->>'id' as id from plugin_event_messages m cross join lateral jsonb_array_elements(m.cards) card
+     where m.input_id=$1 and m.request_hash is not null`,
+    [input],
+  );
+  return rows.map((r) => text(r, "id"));
+}
+
+export async function deliveryEntry(tx: SqlRunner, entry: string, version: number | undefined, ids: string[]) {
   const row = first((await tx.query("select version, state from inbox_entries where id=$1 and interaction_kind='plugin_event' for update", [entry])).rows);
-  if (!row || int(row, "version") < version || !["open", "later"].includes(text(row, "state"))) return false;
+  if (!row || (version !== undefined && int(row, "version") < version) || !["open", "later"].includes(text(row, "state"))) return false;
   // A frozen card includes the complete prefix in receipt order. Only newer arrivals may be missing.
   const members = (await tx.query("select id from plugin_events where inbox_entry=$1 order by id limit $2", [entry, ids.length + 1])).rows;
-  if ((int(row, "version") === version) !== (members.length === ids.length)) return false;
+  if (version !== undefined && (int(row, "version") === version) !== (members.length === ids.length)) return false;
   const wanted = new Set(ids);
   return members.length >= ids.length && members.slice(0, ids.length).every((member) => wanted.has(text(member, "id")));
 }
 
-export async function previousDelivery(tx: SqlRunner, ids: string[]) {
-  const row = first(
-    (
-      await tx.query(
-        `select m.session_id,m.input_id from plugin_event_links l join plugin_event_messages m using(input_id)
-    where l.event_id in ${IDS} and l.manual limit 1`,
-        [idList(ids)],
-      )
-    ).rows,
-  );
-  return row && { session: textOrNull(row, "session_id"), input_id: text(row, "input_id") };
+/** Each selected event must still name the hand-off visible to this client. Pending
+ * successors own the same slot until they succeed or a definitive failure deletes them. */
+export async function previousDelivery(tx: SqlRunner, ids: string[], again?: string) {
+  const [row] = (
+    await tx.query(
+      `select m.session_id,m.input_id,count(*) over() as members from plugin_event_links l join plugin_event_messages m using(input_id)
+      where l.event_id in ${IDS} and l.manual and not exists(
+        select 1 from plugin_event_links n where n.event_id=l.event_id and n.manual and n.prior_input=l.input_id)
+      order by (m.input_id=$2) asc,m.created_at desc,m.input_id desc limit 1`,
+      [idList(ids), again ?? null],
+    )
+  ).rows;
+  return row && { session: textOrNull(row, "session_id"), input_id: text(row, "input_id"), members: int(row, "members") };
 }
 
 export interface ManualRoute {
@@ -72,6 +91,7 @@ export async function acceptedInput(db: SqlRunner, session: string, input: strin
 }
 
 interface Delivery {
+  again?: string | undefined;
   route?: ManualRoute | undefined;
   id: string;
   request: string;
@@ -106,7 +126,12 @@ export async function recordMessage(tx: SqlRunner, v: Delivery) {
       v.route?.resume ?? null,
     ],
   );
-  await tx.query(`insert into plugin_event_links(event_id,input_id,manual) select jsonb_array_elements_text($1::text::jsonb),$2,$3`, [idList(v.ids), v.id, !v.run && !v.forwarded]);
+  await tx.query(`insert into plugin_event_links(event_id,input_id,manual,prior_input) select jsonb_array_elements_text($1::text::jsonb),$2,$3,$4`, [
+    idList(v.ids),
+    v.id,
+    !v.run && !v.forwarded,
+    v.again ?? null,
+  ]);
 }
 
 export async function failedMessage(tx: SqlRunner, input: string) {
