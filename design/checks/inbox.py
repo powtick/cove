@@ -223,6 +223,15 @@ async def plugin_approval(browser, base):
         await panel.wait_for(state="detached")
         await row.click()
         note = panel.get_by_role("textbox")
+        single = await note.bounding_box()
+        for label in ("Deny", "Send"):
+            button = await panel.get_by_role("button", name=label, exact=True).bounding_box()
+            assert abs(single["y"] - button["y"]) < 1 and abs(single["height"] - button["height"]) < 1, (single, button)
+        await note.fill("Try tomorrow\nin the afternoon")
+        multi = await note.bounding_box()
+        button = await panel.get_by_role("button", name="Return for changes", exact=True).bounding_box()
+        assert multi["height"] > single["height"], multi
+        assert abs(multi["y"] + multi["height"] - button["y"] - button["height"]) < 1, (multi, button)
         await note.fill("Try tomorrow")
         for width in (852, 500, 1100):
             await pg.set_viewport_size({"width": width, "height": 720})
