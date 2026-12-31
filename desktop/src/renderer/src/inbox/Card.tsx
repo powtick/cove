@@ -53,10 +53,12 @@ export function Card({
   plugin,
   account,
   title,
+  covered,
   children,
   footer,
 }: {
   entry: Matter;
+  covered: boolean;
   plugin?: string | undefined;
   account?: string | undefined;
   title: string;
@@ -70,6 +72,7 @@ export function Card({
   const over = useStore((s) => besideRoom(s).over);
   const { setBesideWidth } = useStore.getState();
   useEffect(() => {
+    if (covered) return;
     function back(e: KeyboardEvent) {
       if (e.isComposing || !(e.key === "Escape" || (e.metaKey && e.key === "["))) return;
       e.preventDefault();
@@ -78,9 +81,9 @@ export function Card({
     }
     window.addEventListener("keydown", back, true);
     return () => window.removeEventListener("keydown", back, true);
-  }, [id]);
+  }, [id, covered]);
   return (
-    <aside data-approval={request} data-over={over ? "" : undefined} className="beside flex-col" style={{ width }} aria-label={title}>
+    <aside hidden={covered} data-approval={request} data-over={over ? "" : undefined} className="beside flex-col" style={{ width }} aria-label={title}>
       <div className="flex items-center gap-1 px-2 pt-2">
         <PluginIcon domain={domain} icon={entry.pluginIcon} />
         <span className="min-w-0 flex-1 text-small wrap-anywhere">{[plugin ?? entry.pluginName, account].filter(Boolean).join(" · ")}</span>

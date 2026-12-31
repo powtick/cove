@@ -41,7 +41,8 @@ function useApproval({ domain, request, kind }: Matter) {
   return { card, readError, unknown };
 }
 
-export function PluginDecision({ entry, decision }: { entry: Matter; decision: Decision }) {
+/** `covered`: the session opened from it is on top. */
+export function PluginDecision({ entry, decision, covered }: { entry: Matter; decision: Decision; covered: boolean }) {
   const { id, request, domain, kind } = entry;
   const t = useT();
   const out = useStore((s) => s.snap.domains.find((d) => d.id === domain)?.hub !== undefined);
@@ -73,6 +74,7 @@ export function PluginDecision({ entry, decision }: { entry: Matter; decision: D
   return (
     <Card
       entry={entry}
+      covered={covered}
       plugin={card?.plugin}
       account={card?.account}
       title={card?.title ?? entry.preview ?? entry.title}

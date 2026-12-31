@@ -20,7 +20,7 @@ import { IconButton } from "../ui/IconButton";
 import { walkRows } from "../ui/rows";
 import { EntryRow } from "./EntryRow";
 import { PluginDecision } from "./PluginDecision";
-import { foldTopic, showTab, showType, useInbox } from "./store";
+import { foldTopic, openDecision, showTab, showType, useInbox } from "./store";
 
 const NAMES: Record<MatterType, string> = { sessions: "nav.sessions", topics: "nav.topics", tasks: "nav.tasks" };
 
@@ -44,6 +44,7 @@ export function InboxPage() {
   const approval = useInbox((s) => s.approval !== undefined && s.entries.find((entry) => entry.id === s.approval && entry.card === "plugin"));
   const decision = useInbox((s) => (s.approval === undefined ? undefined : s.decisions[s.approval]));
   const list = useRef<HTMLDivElement>(null);
+  const { closeBeside } = useStore.getState();
   return (
     <div className="relative flex h-full min-w-0 flex-1 bg-canvas">
       <main aria-label={t("nav.inbox")} data-inbox="" className="page flex h-full min-w-0 flex-1 flex-col">
@@ -71,11 +72,16 @@ export function InboxPage() {
           </div>
         </div>
       </main>
-      {approval && decision && !beside ? (
-        <PluginDecision key={approval.id + approval.kind} entry={approval} decision={decision} />
-      ) : (
-        <Beside start={approval && <IconButton icon={ChevronLeft} label={t("inbox.backCard")} onClick={useStore.getState().closeBeside} />} action={(pane) => <Away pane={pane} />} />
-      )}
+      {/* Under the session opened from it the card stays, so Back finds it as it was. */}
+      {approval && decision && <PluginDecision key={approval.id + approval.kind} entry={approval} decision={decision} covered={beside !== undefined} />}
+      <Beside
+        start={approval && <IconButton icon={ChevronLeft} label={t("inbox.backCard")} onClick={closeBeside} />}
+        action={(pane) => <Away pane={pane} />}
+        onClose={() => {
+          openDecision(undefined);
+          closeBeside();
+        }}
+      />
     </div>
   );
 }

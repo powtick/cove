@@ -326,7 +326,31 @@ async def card_draft(browser, base):
         await pg.close()
 
 
+async def card_covered(browser, base):
+    """The session opened from a card lies over it: Back shows the card as it was, × closes both."""
+    pg = await opened(browser, base, "data=demo&module=inbox&lang=en&card=reply", height=420)
+    try:
+        card = pg.locator("[data-approval]")
+        await pg.locator(CARD_ROW).click()
+        await card.get_by_role("textbox").wait_for()
+        body = card.locator(".overflow-y-auto")
+        await body.evaluate("(e) => { e.scrollTop = 40; e.dataset.same = ''; }")
+        await card.get_by_role("button", name="View session here").click()
+        await check_session_origin(pg, "plugin-approval")
+        assert not await card.is_visible()
+        await pg.get_by_role("button", name="Back to card").click()
+        assert await body.evaluate("(e) => [e.scrollTop, 'same' in e.dataset]") == [40, True]
+        await card.get_by_role("button", name="View session here").click()
+        await pg.locator("[data-beside]").get_by_role("button", name="Close the session at the side").click()
+        await pg.locator("[data-beside]").wait_for(state="detached")
+        assert await card.count() == 0
+        assert not pg.errors, pg.errors
+    finally:
+        await pg.close()
+
+
 CASES = {
+    "D278": ("the session opened from a card lies over it: Back finds it where it was scrolled, × closes both", card_covered),
     "D277": ("a plugin request's card opens again as it was left, and only spaces are no revision", card_draft),
     "D276": ("card choices and revisions survive a session visit, unknown blocks cannot be approved",card_choices),
     "D275": ("a plugin request opens with full text and sends one decision to its own hub", plugin_approval),
