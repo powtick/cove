@@ -33,8 +33,9 @@ const raw = (scenario: string): RawRecord[] => parseRaw(join(FIXTURES, VERSION, 
 /** 1.6.0 sub-agents have no ask_question tool; the 1.5.32 recording keeps the child-question regressions. */
 const legacyRaw = (scenario: string): RawRecord[] => parseRaw(join(import.meta.dir, "legacy", "agy", "1.5.32", scenario, "raw.jsonl"));
 
-function decode(records: readonly RawRecord[], version = VERSION) {
-  const profile = resolveProfile(agy, { form: "terminal", agent_version: version });
+/** `null`: a session whose version is not known. */
+function decode(records: readonly RawRecord[], version: string | null = VERSION) {
+  const profile = resolveProfile(agy, { form: "terminal", ...(version === null ? {} : { agent_version: version }) });
   const decoder = agy.forms.terminal!.decoder({ profile, name: decoderName(agy, "terminal") });
   return decodeSnapshot(decoder, blankSession("s", "terminal", { id: "agy", support: "supported" }), records);
 }
@@ -174,6 +175,19 @@ test.each(["neon", "carbon"])("a short Gemini %s label retains its launch id whe
   // A model id in a transcript is authoritative, even when it resembles a label.
   log.user("hello").step("PLANNER_RESPONSE", { model: `gemini-${family}-low`, content: "ok" });
   expect(model("1.6.7")).toBe(`gemini-${family}`);
+});
+
+test("a session adopted without its version learns it from the banner before reading the model label", () => {
+  const label = { model: "gemini-neon-low" };
+  const model = (log: Log, version: string | null = null) => decode(log.records, version).session.config?.find((option) => option.id === "model")?.value;
+  expect(model(new Log().screen({ input: { ready: true }, observed: label }))).toBe("gemini-neon");
+  expect(model(new Log().screen({ input: { ready: true }, observed: { ...label, version: "1.6.7" } }))).toBe("gemini-4-neon");
+  expect(model(new Log().screen({ input: { ready: true }, observed: { ...label, version: "1.6.0" } }))).toBe("gemini-neon");
+  // The banner can scroll away or appear before the input box. A version in later text changes nothing.
+  const early = new Log().screen({ input: { ready: false }, observed: { version: "1.6.7" } }).screen({ input: { ready: true }, observed: label });
+  expect(model(early)).toBe("gemini-4-neon");
+  expect(model(early.screen({ input: { ready: true }, observed: { ...label, version: "1.6.0" } }))).toBe("gemini-4-neon");
+  expect(model(new Log().screen({ input: { ready: true }, observed: { ...label, version: "1.6.7" } }), "1.6.0")).toBe("gemini-neon");
 });
 
 describe("the recordings", () => {

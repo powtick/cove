@@ -478,8 +478,8 @@
         "id": "model",
         "category": "model",
         "label": "Model",
-        "value": "gemini-neon",
-        "value_source": "screen",
+        "value": "gemini-4-neon",
+        "value_source": "reported",
         "settable": true,
         "applies": "restart"
       },
@@ -513,7 +513,7 @@
   },
   "cursor": {
     "epoch": 1,
-    "seq": 41
+    "seq": 39
   },
   "turns": [
     {
@@ -535,7 +535,7 @@
     },
     {
       "id": "t2",
-      "pos": 29,
+      "pos": 28,
       "initiator": {
         "kind": "user"
       },
@@ -605,7 +605,7 @@
     {
       "id": "step-7f8f6f86-3c6d-479d-a257-4bb7ddf92d84-2",
       "turn": "t2",
-      "pos": 32,
+      "pos": 31,
       "rev": 1,
       "actor": {
         "kind": "user"
@@ -631,7 +631,7 @@
     {
       "id": "step-7f8f6f86-3c6d-479d-a257-4bb7ddf92d84-3",
       "turn": "t2",
-      "pos": 33,
+      "pos": 32,
       "rev": 1,
       "actor": {
         "kind": "system"
@@ -657,7 +657,7 @@
     {
       "id": "step-7f8f6f86-3c6d-479d-a257-4bb7ddf92d84-4",
       "turn": "t2",
-      "pos": 35,
+      "pos": 33,
       "rev": 1,
       "actor": {
         "kind": "agent"

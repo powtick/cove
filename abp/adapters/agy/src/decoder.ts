@@ -256,12 +256,19 @@ class AgyDecoder implements Decoder {
   /** The conversation this session's own conversation was forked from (its history). */
   #forkedFrom: string | undefined;
 
-  readonly #atLeast167: boolean;
+  /** Whether agy is 1.6.7 or newer. Unset while its version is unknown. */
+  #atLeast167: boolean | undefined;
 
   constructor(name: string, version?: string) {
-    const parsed = version === undefined ? undefined : parseAgentVersion(version);
-    this.#atLeast167 = parsed !== undefined && versionInRange({ min: "1.6.7" }, parsed);
     this.#core = new DecoderCore(name, DECODER_VERSION);
+    this.#learnVersion(version);
+  }
+
+  /** The version the session started with, or else the first one its banner shows (a session started by hand). */
+  #learnVersion(version: string | undefined): void {
+    if (this.#atLeast167 !== undefined || version === undefined) return;
+    const parsed = parseAgentVersion(version);
+    if (parsed) this.#atLeast167 = versionInRange({ min: "1.6.7" }, parsed);
   }
 
   // ------------------------------------------------------------------ entry points
@@ -1576,6 +1583,7 @@ class AgyDecoder implements Decoder {
     const at = record.observed_at ?? EPOCH;
     this.#core.dialogShown = dialog !== undefined;
     const observed = obj(state.observed);
+    this.#learnVersion(str(observed?.version));
     if (input?.ready === true && observed) {
       const model = str(observed.model);
       const rawMode = str(observed.mode);
