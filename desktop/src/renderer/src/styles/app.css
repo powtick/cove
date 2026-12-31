@@ -1794,9 +1794,12 @@ input {
   bottom: var(--spacing);
 }
 
-/* Eight results, including while a new query is loading. */
+/* The sessions or topics to pick from: the search and eight rows, whatever is found (components §11). */
 .event-targets {
-  height: calc(8 * var(--spacing-menu-item));
+  width: calc(var(--spacing-menu-max) - 2 * var(--spacing-menu-pad));
+  height: calc(9 * var(--spacing-menu-item));
+  max-height: calc(min(50vh, var(--available-height, 100vh)) - 2 * var(--spacing-menu-pad));
+  overflow-y: auto;
 }
 
 .event-history {

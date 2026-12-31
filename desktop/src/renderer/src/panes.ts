@@ -68,10 +68,10 @@ export const samePlace = (a: View, b: View): boolean =>
 
 /** The sessions on screen, the main one first (in the narrow tier only while the session page shows). */
 export function panesOf(s: View): readonly Pane[] {
-  // The inbox has no page over its list: in the narrow tier its session covers it.
-  if (s.module === "inbox") return listed([besideOf(s)]);
+  // The inbox and the plugins have no page over a list: in the narrow tier their session covers them.
+  if (s.module === "inbox" || s.module === "plugins") return listed([besideOf(s)]);
   if (s.tier === "narrow" && s.page !== "detail") return [];
-  if (s.module === "tasks" || s.module === "plugins") return listed([besideOf(s)]);
+  if (s.module === "tasks") return listed([besideOf(s)]);
   if (s.module === "topics") return topicList(s);
   return s.module === "sessions" && s.detail.kind === "session" ? [s.detail] : [];
 }

@@ -6,7 +6,7 @@ import { useT } from "../i18n";
 import { useConfirm } from "../ui/Confirm";
 import { Button, TextArea } from "../ui/Form";
 import { ask, newRequestId } from "./api";
-import { Chevron, DisclosureButton } from "./Events";
+import { Chevron, DisclosureButton } from "./Disclosure";
 import { Part, RowFailure } from "./Parts";
 import { attempt, usePluginPages } from "./store";
 import { argumentsOf, blankArguments, parsedArguments } from "./tool-arguments";

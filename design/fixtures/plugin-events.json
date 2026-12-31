@@ -20,5 +20,464 @@
     }
   },
   "previous": "交付能否调整到周五？",
-  "folder": "项目"
+  "history": [
+    {
+      "at": "2026-12-05T09:50:00Z",
+      "title": "回复：请确认交付时间",
+      "actor": {
+        "id": "customer",
+        "name": "陈明"
+      },
+      "source": {
+        "id": "INBOX",
+        "name": "收件箱"
+      },
+      "key": "thread-1",
+      "entry": "event-mail",
+      "body": "周五上午可以交付吗？请在周四之前把调整后的排期发给我们。\n\n谢谢！\n陈明"
+    },
+    {
+      "at": "2026-12-05T09:40:00Z",
+      "title": "交付能否调整到周五？",
+      "actor": {
+        "id": "customer",
+        "name": "陈明"
+      },
+      "source": {
+        "id": "INBOX",
+        "name": "收件箱"
+      },
+      "key": "thread-1",
+      "entry": "event-mail",
+      "body": "交付能否调整到周五？"
+    },
+    {
+      "at": "2026-12-05T09:12:00Z",
+      "title": "合同附件请查收，今天内回签",
+      "actor": {
+        "id": "xu",
+        "name": "许宁"
+      },
+      "source": {
+        "id": "INBOX",
+        "name": "收件箱"
+      },
+      "key": "thread-contract",
+      "entry": "event-contract",
+      "blocks": [
+        {
+          "kind": "text",
+          "text": "附件是两份合同，麻烦今天内回签。\n\n许宁"
+        },
+        {
+          "kind": "list",
+          "label": "附件",
+          "items": [
+            {
+              "text": "服务合同-最终版.pdf",
+              "note": "application/pdf · 1.2 MB"
+            },
+            {
+              "text": "补充协议.docx",
+              "note": "86 KB"
+            }
+          ]
+        }
+      ],
+      "link": {
+        "label": "在邮箱里打开",
+        "url": "https://mail.example.org/thread-contract"
+      }
+    },
+    {
+      "at": "2026-12-05T08:30:00Z",
+      "title": "夜间构建 #412 失败",
+      "actor": {
+        "id": "bot",
+        "name": "构建助手"
+      },
+      "source": {
+        "id": "projects",
+        "name": "项目"
+      },
+      "key": "thread-builds",
+      "entry": "event-builds",
+      "body": "第 412 次构建在“导出”这一步失败：等待数据库超过 60 秒。"
+    },
+    {
+      "at": "2026-12-05T02:30:00Z",
+      "title": "夜间构建 #411 失败",
+      "actor": {
+        "id": "bot",
+        "name": "构建助手"
+      },
+      "source": {
+        "id": "projects",
+        "name": "项目"
+      },
+      "key": "thread-builds",
+      "entry": "event-builds",
+      "body": "第 411 次构建在“导出”这一步失败：等待数据库超过 60 秒。"
+    },
+    {
+      "at": "2026-12-04T20:30:00Z",
+      "title": "夜间构建 #410 失败",
+      "actor": {
+        "id": "bot",
+        "name": "构建助手"
+      },
+      "source": {
+        "id": "projects",
+        "name": "项目"
+      },
+      "key": "thread-builds",
+      "entry": "event-builds",
+      "body": "第 410 次构建在“导出”这一步失败：等待数据库超过 60 秒。"
+    },
+    {
+      "at": "2026-12-04T17:05:00Z",
+      "title": "导出接口的字段说明",
+      "actor": {
+        "id": "lin",
+        "name": "林悦"
+      },
+      "source": {
+        "id": "projects",
+        "name": "项目"
+      },
+      "key": "thread-fields",
+      "session": "s04"
+    },
+    {
+      "at": "2026-12-04T14:30:00Z",
+      "title": "夜间构建 #409 失败",
+      "actor": {
+        "id": "bot",
+        "name": "构建助手"
+      },
+      "source": {
+        "id": "projects",
+        "name": "项目"
+      },
+      "key": "thread-builds",
+      "entry": "event-builds",
+      "body": "第 409 次构建在“导出”这一步失败：等待数据库超过 60 秒。"
+    },
+    {
+      "at": "2026-12-04T11:20:00Z",
+      "title": "十二月账单已生成",
+      "actor": {
+        "id": "shop",
+        "name": "云服务账单"
+      },
+      "source": {
+        "id": "billing",
+        "name": "账单"
+      },
+      "key": "thread-invoice",
+      "session": "m01"
+    },
+    {
+      "at": "2026-12-04T08:30:00Z",
+      "title": "夜间构建 #408 失败",
+      "actor": {
+        "id": "bot",
+        "name": "构建助手"
+      },
+      "source": {
+        "id": "projects",
+        "name": "项目"
+      },
+      "key": "thread-builds",
+      "entry": "event-builds",
+      "body": "第 408 次构建在“导出”这一步失败：等待数据库超过 60 秒。"
+    },
+    {
+      "at": "2026-12-04T02:30:00Z",
+      "title": "夜间构建 #407 失败",
+      "actor": {
+        "id": "bot",
+        "name": "构建助手"
+      },
+      "source": {
+        "id": "projects",
+        "name": "项目"
+      },
+      "key": "thread-builds",
+      "entry": "event-builds",
+      "body": "第 407 次构建在“导出”这一步失败：等待数据库超过 60 秒。"
+    },
+    {
+      "at": "2026-12-03T20:30:00Z",
+      "title": "夜间构建 #406 失败",
+      "actor": {
+        "id": "bot",
+        "name": "构建助手"
+      },
+      "source": {
+        "id": "projects",
+        "name": "项目"
+      },
+      "key": "thread-builds",
+      "entry": "event-builds",
+      "body": "第 406 次构建在“导出”这一步失败：等待数据库超过 60 秒。"
+    },
+    {
+      "at": "2026-12-03T18:42:00Z",
+      "title": "webhook 签名对不上，帮忙看一下",
+      "actor": {
+        "id": "zhou",
+        "name": "周航"
+      },
+      "source": {
+        "id": "INBOX",
+        "name": "收件箱"
+      },
+      "key": "thread-webhook",
+      "session": "s03"
+    },
+    {
+      "at": "2026-12-03T14:30:00Z",
+      "title": "夜间构建 #405 失败",
+      "actor": {
+        "id": "bot",
+        "name": "构建助手"
+      },
+      "source": {
+        "id": "projects",
+        "name": "项目"
+      },
+      "key": "thread-builds",
+      "entry": "event-builds",
+      "body": "第 405 次构建在“导出”这一步失败：等待数据库超过 60 秒。"
+    },
+    {
+      "at": "2026-12-03T10:15:00Z",
+      "title": "下周评审改到周三上午",
+      "actor": {
+        "id": "he",
+        "name": "何苗"
+      },
+      "source": {
+        "id": "INBOX",
+        "name": "收件箱"
+      },
+      "key": "thread-review"
+    },
+    {
+      "at": "2026-12-03T08:30:00Z",
+      "title": "夜间构建 #404 失败",
+      "actor": {
+        "id": "bot",
+        "name": "构建助手"
+      },
+      "source": {
+        "id": "projects",
+        "name": "项目"
+      },
+      "key": "thread-builds",
+      "entry": "event-builds",
+      "body": "第 404 次构建在“导出”这一步失败：等待数据库超过 60 秒。"
+    },
+    {
+      "at": "2026-12-03T02:30:00Z",
+      "title": "夜间构建 #403 失败",
+      "actor": {
+        "id": "bot",
+        "name": "构建助手"
+      },
+      "source": {
+        "id": "projects",
+        "name": "项目"
+      },
+      "key": "thread-builds",
+      "entry": "event-builds",
+      "body": "第 403 次构建在“导出”这一步失败：等待数据库超过 60 秒。"
+    },
+    {
+      "at": "2026-12-02T20:30:00Z",
+      "title": "夜间构建 #402 失败",
+      "actor": {
+        "id": "bot",
+        "name": "构建助手"
+      },
+      "source": {
+        "id": "projects",
+        "name": "项目"
+      },
+      "key": "thread-builds",
+      "entry": "event-builds",
+      "body": "第 402 次构建在“导出”这一步失败：等待数据库超过 60 秒。"
+    },
+    {
+      "at": "2026-12-02T16:08:00Z",
+      "title": "插件接口草案的几点意见",
+      "actor": {
+        "id": "lin",
+        "name": "林悦"
+      },
+      "source": {
+        "id": "projects",
+        "name": "项目"
+      },
+      "key": "thread-draft",
+      "session": "s07"
+    },
+    {
+      "at": "2026-12-02T14:30:00Z",
+      "title": "夜间构建 #401 失败",
+      "actor": {
+        "id": "bot",
+        "name": "构建助手"
+      },
+      "source": {
+        "id": "projects",
+        "name": "项目"
+      },
+      "key": "thread-builds",
+      "entry": "event-builds",
+      "body": "第 401 次构建在“导出”这一步失败：等待数据库超过 60 秒。"
+    },
+    {
+      "at": "2026-12-02T09:31:00Z",
+      "title": "付款方式即将过期",
+      "actor": {
+        "id": "shop",
+        "name": "云服务账单"
+      },
+      "source": {
+        "id": "billing",
+        "name": "账单"
+      },
+      "key": "thread-card"
+    },
+    {
+      "at": "2026-12-02T08:30:00Z",
+      "title": "夜间构建 #400 失败",
+      "actor": {
+        "id": "bot",
+        "name": "构建助手"
+      },
+      "source": {
+        "id": "projects",
+        "name": "项目"
+      },
+      "key": "thread-builds",
+      "entry": "event-builds",
+      "body": "第 400 次构建在“导出”这一步失败：等待数据库超过 60 秒。"
+    },
+    {
+      "at": "2026-12-01T19:20:00Z",
+      "title": "新手指南里的截图旧了",
+      "actor": {
+        "id": "he",
+        "name": "何苗"
+      },
+      "source": {
+        "id": "projects",
+        "name": "项目"
+      },
+      "key": "thread-guide"
+    },
+    {
+      "at": "2026-12-01T15:44:00Z",
+      "title": "能不能把导出的文件名改成日期开头？这样客户那边比较好找",
+      "actor": {
+        "id": "customer",
+        "name": "陈明"
+      },
+      "source": {
+        "id": "INBOX",
+        "name": "收件箱"
+      },
+      "key": "thread-name",
+      "session": "c01"
+    },
+    {
+      "at": "2026-12-01T10:02:00Z",
+      "title": "邀请你加入月度复盘",
+      "actor": {
+        "id": "xu",
+        "name": "许宁"
+      },
+      "source": {
+        "id": "INBOX",
+        "name": "收件箱"
+      },
+      "key": "thread-retro"
+    },
+    {
+      "at": "2026-12-01T08:55:00Z",
+      "title": "十一月账单已生成",
+      "actor": {
+        "id": "shop",
+        "name": "云服务账单"
+      },
+      "source": {
+        "id": "billing",
+        "name": "账单"
+      },
+      "key": "thread-invoice-11"
+    },
+    {
+      "at": "2026-12-01T08:20:00Z",
+      "title": "集成测试环境今晚维护",
+      "actor": {
+        "id": "zhou",
+        "name": "周航"
+      },
+      "source": {
+        "id": "projects",
+        "name": "项目"
+      },
+      "key": "thread-staging"
+    }
+  ],
+  "topics": [
+    {
+      "name": "重试与退避",
+      "repo": "harbor",
+      "main": "s01"
+    },
+    {
+      "name": "签名校验",
+      "repo": "harbor",
+      "main": "s03"
+    },
+    {
+      "name": "集成测试",
+      "repo": "harbor",
+      "main": "s05"
+    },
+    {
+      "name": "命令行文案",
+      "repo": "lantern",
+      "main": "s06"
+    },
+    {
+      "name": "接口草案",
+      "repo": "lantern",
+      "main": "s07"
+    },
+    {
+      "name": "预览环境",
+      "repo": "harbor",
+      "main": "s15"
+    },
+    {
+      "name": "报销流程",
+      "repo": "harbor",
+      "main": "s04"
+    },
+    {
+      "name": "发布 1.4",
+      "repo": "lantern",
+      "main": "s06"
+    },
+    {
+      "name": "月度复盘",
+      "repo": "harbor",
+      "main": "m01"
+    }
+  ]
 }

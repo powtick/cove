@@ -1,6 +1,5 @@
 import { MessagesSquare, X } from "lucide-react";
 import type { ReactNode } from "react";
-import { dismissEvent, useEventPanel } from "../events/panel";
 import { useT } from "../i18n";
 import { besideOf } from "../panes";
 import { besideRoom } from "../room";
@@ -45,16 +44,7 @@ function Drawer({ pane, action, start, onClose }: DrawerProps & { pane: Pane }) 
   const max = useStore((s) => besideRoom(s).max);
   const over = useStore((s) => besideRoom(s).over);
   const { closeBeside, setBesideWidth } = useStore.getState();
-  const close = (
-    <IconButton
-      icon={X}
-      label={t("detail.closeBeside")}
-      onClick={() => {
-        if (useEventPanel.getState().source?.viewing) dismissEvent();
-        (onClose ?? closeBeside)();
-      }}
-    />
-  );
+  const close = <IconButton icon={X} label={t("detail.closeBeside")} onClick={onClose ?? closeBeside} />;
   return (
     <aside data-beside={pane.id} data-over={over ? "" : undefined} aria-label={found ? sessionTitle(found.session, t) : undefined} className="beside" style={{ width }}>
       {found ? (

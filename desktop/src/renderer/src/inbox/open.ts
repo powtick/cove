@@ -16,7 +16,7 @@ import { openDecision } from "./store";
  */
 export function openEntry(entry: Matter): void {
   if (entry.event && entry.plugin)
-    return showEvent({ domain: entry.domain, plugin: entry.plugin, id: entry.request, entry: entry.id, title: entry.title, icon: entry.pluginIcon, name: entry.pluginName });
+    return showEvent({ domain: entry.domain, plugin: entry.plugin, id: entry.request, entry: entry.id, row: entry.id, title: entry.title, icon: entry.pluginIcon, name: entry.pluginName });
   dismissEvent();
   openDecision(entry.card === "plugin" ? entry.id : undefined);
   if (entry.card === "plugin") {

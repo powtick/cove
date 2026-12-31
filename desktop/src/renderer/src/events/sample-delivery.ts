@@ -7,11 +7,11 @@ import { type Agent, createSession, restoreSession, type Target } from "../share
 import { useStore } from "../store";
 import type { Destination } from "./destinations";
 
-export function sampleDelivery(domain: string, choice: Destination, { target, agent }: { target: Target; agent: Agent }, events: PluginEvent[], text: string) {
+export function sampleDelivery(domain: string, choice: Destination, { target, agent }: { target: Target; agent: Agent }, events: PluginEvent[], text: string): string {
   const { snap, lang } = useStore.getState();
   const { mode } = choice;
   const fresh = mode === "new_session" || mode === "new_topic";
-  const id = fresh ? "delivery-" + events[0]?.id : mode === "topic" ? choice.topic?.lead : choice.session?.id;
+  const id = fresh ? `delivery-${events[0]?.id}-${snap.sessions.length}` : mode === "topic" ? choice.topic?.lead : choice.session?.id;
   if (!id) throw new CoveError("not_found");
   const title = events[0]?.title ?? "";
   const topic = mode === "new_topic" ? id + "-topic" : undefined;
@@ -36,5 +36,5 @@ export function sampleDelivery(domain: string, choice: Destination, { target, ag
     const ids = new Set(events.map((e) => e.id));
     usePluginSample.setState((s) => ({ kept: { ...s.kept, [plugin]: { ...kept, events: kept.events.map((e) => (ids.has(e.id) ? { ...e, entry: undefined, session: id } : e)) } } }));
   }
-  return { session: id };
+  return id;
 }

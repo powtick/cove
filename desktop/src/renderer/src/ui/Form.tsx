@@ -168,8 +168,6 @@ export function TextField({
 }
 
 export function TextArea({
-  onBlur,
-  onFocus,
   value,
   onChange,
   label,
@@ -180,6 +178,7 @@ export function TextArea({
   mono = false,
   readOnly = false,
   onKeyDown,
+  onClick,
 }: {
   placeholder?: string;
   invalid?: boolean;
@@ -187,8 +186,7 @@ export function TextArea({
   /** Sent, or not to be changed now: dimmed as a disabled field, but it keeps the focus. */
   readOnly?: boolean;
   onKeyDown?: (e: ReactKeyboardEvent) => void;
-  onBlur?: React.FocusEventHandler<HTMLTextAreaElement>;
-  onFocus?: React.FocusEventHandler<HTMLTextAreaElement>;
+  onClick?: (() => void) | undefined;
   value: string;
   onChange: (v: string) => void;
   label: string;
@@ -198,8 +196,6 @@ export function TextArea({
   const size = grow ? "grow-field block min-h-field max-h-composer-max py-tight text-base" : mono ? "py-tight font-mono text-code whitespace-pre" : "py-1 text-chat";
   return (
     <textarea
-      onBlur={onBlur}
-      onFocus={onFocus}
       value={value}
       aria-label={label}
       rows={rows}
@@ -210,6 +206,7 @@ export function TextArea({
       autoComplete={mono ? "off" : undefined}
       onChange={(e) => onChange(e.target.value)}
       onKeyDown={onKeyDown}
+      onClick={onClick}
       readOnly={readOnly}
       className={`w-full min-w-0 resize-none rounded-item bg-fill px-1 text-text inset-ring inset-ring-hair outline-none focus:inset-ring-ring aria-invalid:inset-ring-err placeholder:text-text3 read-only:opacity-60 ${size}`}
     />

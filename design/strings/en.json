@@ -526,7 +526,11 @@
     "gone": "This event is no longer available",
     "sent": "Sent to {name}",
     "count": "{n} events",
-    "batch": "{n} new events"
+    "batch": "{n} new events",
+    "done": "Done",
+    "unsent": "Couldn't hand it over",
+    "unconfirmed": "Couldn't confirm it was handed over",
+    "unlisted": "Couldn't load the list"
   },
   "inbox": {
     "revision": "Or tell it what to change",
@@ -589,6 +593,8 @@
     "manual": "Manual",
     "everyNew": "A new session each time",
     "same": "The same session",
+    "each": "New each time",
+    "one": "The same one",
     "session": "Session",
     "sendTo": "To “{session}”",
     "own": "Own worktree",

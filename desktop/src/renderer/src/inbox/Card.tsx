@@ -1,33 +1,68 @@
-import type { CardBlock } from "@cove/backend/ops";
 import { MessagesSquare, X } from "lucide-react";
-import type { ReactNode, RefObject } from "react";
+import { type KeyboardEvent, type ReactNode, type Ref, type RefObject, useEffect, useState } from "react";
+import { runDetached } from "../../../shared/detached";
 import { TitleBar } from "../detail/Detail";
-import { useWhen } from "../devices/model";
+import { Loading } from "../detail/Loading";
 import { useT } from "../i18n";
 import { Logo } from "../marks/AgentMark";
+import { useReady } from "../plugins/api";
 import { PluginIcon } from "../plugins/Parts";
+import { failureText } from "../plugins/text";
 import { besideRoom } from "../room";
-import { type Matter, matterSession, SIZE, sessionTitle, topicOfSession } from "../shared";
+import { SIZE, sessionTitle, topicOfSession } from "../shared";
 import { useStore } from "../store";
+import { TextArea } from "../ui/Form";
 import { IconButton } from "../ui/IconButton";
+import { InlineError } from "../ui/InlineError";
+import { Presence } from "../ui/Presence";
 import { ResizeHandle } from "../ui/ResizeHandle";
-import { openDecision, useInbox } from "./store";
 
-export function close(id: string) {
-  if (useInbox.getState().approval === id) openDecision(undefined);
+// The parts of a plugin's card in the drawer (inbox §3, §4): a request and an event are read, told and answered alike.
+
+/** Reads what a card shows, and again once its hub is back when it could not be read; what was read stays as it is. */
+export function useCardRead<T>(domain: string, key: string, read: (() => Promise<T>) | null) {
+  const ready = useReady(domain);
+  const [result, setResult] = useState<{ readonly card?: T; readonly error?: unknown }>({});
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `key` stands for what is read, and a hub that is back is asked again
+  useEffect(() => {
+    if (!read || result.card) return;
+    let open = true;
+    const show = (next: typeof result) => {
+      if (open) setResult(next);
+    };
+    runDetached(
+      "inbox.card",
+      read().then(
+        (card) => show({ card }),
+        (error) => show({ error }),
+      ),
+    );
+    return () => {
+      open = false;
+    };
+  }, [domain, key, ready]);
+  return result;
 }
-export function CardSession({ entry, device }: { entry: Matter; device?: string | undefined }) {
+
+/** What stands for a card's content: nothing while it is read (later its bars), or why it was not. */
+export function Unread({ error }: { error: unknown }) {
   const t = useT();
-  const session = useStore((s) => matterSession(s.snap, entry));
+  return error === undefined ? <Loading label={t("sidebar.loading")} /> : <InlineError {...failureText(t, error, "inbox.readFailed")} />;
+}
+
+/** The session a card is about: its name opens it there, the button after it leads to its page and leaves the card. */
+export function CardSession({ id, title: known, device, open, leave }: { id: string | undefined; title: string; device: string | undefined; open: (id: string) => void; leave: () => void }) {
+  const t = useT();
+  const session = useStore((s) => s.snap.sessions.find((one) => one.id === id) ?? s.snap.archived.find((one) => one.id === id));
   const topic = useStore((s) => (session ? topicOfSession(s.snap, session.id) : undefined));
-  const { openBeside, openSession, openTopic } = useStore.getState();
-  const title = [session ? sessionTitle(session, t) : entry.session ? entry.title : null, device ?? entry.device].filter(Boolean).join(" · ");
+  const { openSession, openTopic } = useStore.getState();
+  const title = [session ? sessionTitle(session, t) : id ? known : null, device].filter(Boolean).join(" · ");
   if (!title) return null;
   return (
     <div className="flex min-w-0 items-center gap-1 text-small text-text2">
       {session ? (
         <>
-          <button type="button" className="flex min-w-0 items-center gap-1 rounded-item hover:text-text" aria-label={t("inbox.readSession")} title={title} onClick={() => openBeside(session.id)}>
+          <button type="button" className="flex min-w-0 items-center gap-1 rounded-item hover:text-text" aria-label={t("inbox.readSession")} title={title} onClick={() => open(session.id)}>
             <span className="size-icon shrink-0">
               <Logo agent={session.agent} />
             </span>
@@ -37,7 +72,7 @@ export function CardSession({ entry, device }: { entry: Matter; device?: string 
             icon={MessagesSquare}
             label={t("detail.toSessions")}
             onClick={() => {
-              close(entry.id);
+              leave();
               if (topic) openTopic(topic.id, session.id);
               else openSession(session.id, "chat");
             }}
@@ -49,46 +84,116 @@ export function CardSession({ entry, device }: { entry: Matter; device?: string 
     </div>
   );
 }
+
+/** Why the last press came to nothing, over the buttons. */
+export function CardFailure({ failure }: { failure: { readonly message: string; readonly detail: string } | null }) {
+  return <Presence className="error-in [--error-gap:var(--spacing)]">{failure && <InlineError {...failure} />}</Presence>;
+}
+
+/** The buttons' room while the card is read, so nothing moves up when they come. */
+export const CardRoom = () => <div className="h-field" />;
+
+/** The box of a card, with the buttons after it. As in every box Return sends what is written, ⇧Return is a new line, and Esc only leaves it. */
+export function CardBox({
+  box,
+  label,
+  value,
+  locked,
+  onChange,
+  onClick,
+  onReturn,
+  leave,
+  children,
+}: {
+  box?: Ref<HTMLDivElement>;
+  label: string;
+  value: string;
+  /** What was written is on its way. */
+  locked: boolean;
+  onChange: (value: string) => void;
+  onClick?: () => void;
+  onReturn: () => void;
+  leave: () => void;
+  children: ReactNode;
+}) {
+  const keys = (e: KeyboardEvent) => {
+    if (e.nativeEvent.isComposing) return;
+    if (e.key === "Escape") leave();
+    if (e.key !== "Enter" || e.shiftKey) return;
+    e.preventDefault();
+    onReturn();
+  };
+  return (
+    <div className="flex flex-wrap items-end gap-1">
+      <div ref={box} className="min-w-0 flex-1">
+        <TextArea
+          grow
+          rows={1}
+          label={label}
+          // design-lint: allow H13 (the box of a card in the inbox, states §4)
+          placeholder={label}
+          value={value}
+          readOnly={locked}
+          onChange={onChange}
+          onKeyDown={keys}
+          onClick={onClick}
+        />
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/** The card's frame: whose it is in the drawer's title bar, what it says, and its action area at the bottom. */
 export function Card({
-  entry,
+  kind,
+  id,
+  domain,
+  icon,
   plugin,
   account,
-  dismiss,
   title,
-  covered = false,
+  covered,
+  above = false,
   body,
+  onClose,
   children,
   footer,
 }: {
-  entry: Pick<Matter, "id" | "domain" | "pluginName" | "pluginIcon" | "request">;
-  covered?: boolean;
-  body?: RefObject<HTMLDivElement | null>;
-  dismiss?: () => void;
-  plugin?: string | undefined;
-  account?: string | undefined;
+  kind: "approval" | "event";
+  id: string;
+  domain: string;
+  icon: string | undefined;
+  plugin: string | undefined;
+  account: string | undefined;
   title: string;
+  /** The session opened from it is on top. */
+  covered: boolean;
+  /** It was opened from the session in the drawer and lies over that one. */
+  above?: boolean;
+  body: RefObject<HTMLDivElement | null>;
+  onClose: () => void;
   children: ReactNode;
   footer: ReactNode;
 }) {
-  const { request, id, domain } = entry;
   const t = useT();
   const width = useStore((s) => besideRoom(s).width);
   const max = useStore((s) => besideRoom(s).max);
-  const over = useStore((s) => besideRoom(s).over);
+  const over = useStore((s) => besideRoom(s).over) || above;
   const { setBesideWidth } = useStore.getState();
-  const whose = [plugin ?? entry.pluginName, account].filter(Boolean).join(" · ");
+  const whose = [plugin, account].filter(Boolean).join(" · ");
   return (
     <aside
       hidden={covered}
-      data-approval={dismiss ? undefined : request}
-      data-event-card={dismiss ? request : undefined}
+      data-approval={kind === "approval" ? id : undefined}
+      data-event-card={kind === "event" ? id : undefined}
       data-over={over ? "" : undefined}
       className="beside flex-col"
       style={{ width }}
       aria-label={title}
     >
-      <TitleBar aside end={<IconButton icon={X} label={t("detail.closeBeside")} onClick={dismiss ?? (() => close(id))} />}>
-        <PluginIcon domain={domain} icon={entry.pluginIcon} />
+      <TitleBar aside end={<IconButton icon={X} label={t("detail.closeBeside")} onClick={onClose} />}>
+        <PluginIcon domain={domain} icon={icon} />
         <span className="min-w-0 flex-1 truncate text-small" title={whose}>
           {whose}
         </span>
@@ -112,113 +217,4 @@ export function Card({
       )}
     </aside>
   );
-}
-
-type Selections = Record<string, string | string[]>;
-export function selection(block: Extract<CardBlock, { kind: "choice" }>, choices: Selections = {}) {
-  const picked = Object.hasOwn(choices, block.id) ? choices[block.id] : block.multi ? block.selected : block.selected[0];
-  return Array.isArray(picked) ? picked : picked ? [picked] : [];
-}
-export function Blocks({
-  blocks,
-  choices,
-  locked = false,
-  pick,
-}: {
-  blocks: CardBlock[];
-  choices?: Selections | undefined;
-  /** What was picked is on its way. */
-  locked?: boolean;
-  pick?: (id: string, v: string | string[]) => void;
-}) {
-  const t = useT();
-  const when = useWhen("exact");
-  return blocks.map((b, i) => {
-    const blockKey = b.kind + "-" + i;
-    switch (b.kind) {
-      case "source":
-        return (
-          <section key={blockKey} className="rounded-row bg-fill p-2">
-            <div className="text-small text-text2">{b.label}</div>
-            <div className="whitespace-pre-wrap">{b.text}</div>
-            <div className="text-small text-text2">{[b.from, b.at && when(b.at)].filter(Boolean).join(" · ")}</div>
-          </section>
-        );
-      case "text":
-        return (
-          <section key={blockKey} className="border-t border-hair pt-2 whitespace-pre-wrap">
-            {b.label && <div className="text-small text-text2">{b.label}</div>}
-            {b.text}
-          </section>
-        );
-      case "fields":
-        return (
-          <dl key={blockKey} className="grid plugin-fields gap-x-2 gap-y-1">
-            {b.items.map((f, j) => {
-              const itemKey = f.label + "-" + j;
-              const value = (s: string) => (f.format === "time" ? when(s) : s);
-              return (
-                <div key={itemKey} className="contents">
-                  <dt className="text-text2">{f.label}</dt>
-                  <dd className={f.format === "code" ? "font-mono" : ""}>
-                    {f.before !== undefined && (
-                      <>
-                        <del className="text-text2">{value(f.before)}</del> →{" "}
-                      </>
-                    )}
-                    {value(f.value)}
-                  </dd>
-                </div>
-              );
-            })}
-          </dl>
-        );
-      case "list":
-        return (
-          <section key={blockKey}>
-            {b.label && <div className="mb-1 text-small text-text2">{b.label}</div>}
-            <ul className="divide-y divide-hair rounded-row border border-hair">
-              {b.items.map((item, j) => {
-                const itemKey = item.text + "-" + j;
-                return (
-                  <li key={itemKey} className="flex items-baseline gap-1 px-2 py-1">
-                    <span className={`min-w-0 flex-1 ${item.format === "code" ? "font-mono" : ""}`}>{item.text}</span>
-                    {item.note && <span className="max-w-1/2 shrink-0 text-right wrap-break-word text-text2">{item.note}</span>}
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        );
-      case "choice": {
-        const selected = selection(b, choices);
-        return (
-          <fieldset key={blockKey} disabled={locked} className="min-w-0 disabled:opacity-60">
-            <legend className="pb-1 text-small text-text2">{b.label}</legend>
-            {b.options.map((o) => {
-              const on = selected.includes(o.id);
-              return (
-                <label key={o.id} className="-mx-1 flex items-baseline gap-1 rounded-row px-1 py-tight hover:bg-fill has-checked:bg-sel">
-                  <input
-                    type={b.multi ? "checkbox" : "radio"}
-                    name={b.id}
-                    checked={on}
-                    className="m-0 shrink-0 accent-accent"
-                    onChange={() => pick?.(b.id, b.multi ? (on ? selected.filter((v) => v !== o.id) : [...selected, o.id]) : o.id)}
-                  />
-                  <span className="min-w-0 flex-1">
-                    {o.label}
-                    {o.recommended && <span className="ml-1 rounded-tag bg-accent-fill px-tight text-caption whitespace-nowrap">{t("detail.recommended")}</span>}
-                    {o.detail && <span className="ml-1 text-text3">{o.detail}</span>}
-                  </span>
-                </label>
-              );
-            })}
-          </fieldset>
-        );
-      }
-      default:
-        return null;
-    }
-  });
 }

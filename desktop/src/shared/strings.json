@@ -528,7 +528,11 @@
       "gone": "This event is no longer available",
       "sent": "Sent to {name}",
       "count": "{n} events",
-      "batch": "{n} new events"
+      "batch": "{n} new events",
+      "done": "Done",
+      "unsent": "Couldn't hand it over",
+      "unconfirmed": "Couldn't confirm it was handed over",
+      "unlisted": "Couldn't load the list"
     },
     "inbox": {
       "revision": "Or tell it what to change",
@@ -591,6 +595,8 @@
       "manual": "Manual",
       "everyNew": "A new session each time",
       "same": "The same session",
+      "each": "New each time",
+      "one": "The same one",
       "session": "Session",
       "sendTo": "To “{session}”",
       "own": "Own worktree",
@@ -1998,7 +2004,11 @@
       "gone": "这条事件已不可用",
       "sent": "已交给 {name}",
       "count": "{n} 条",
-      "batch": "{n} 个新事件"
+      "batch": "{n} 个新事件",
+      "done": "完成",
+      "unsent": "没能交出去",
+      "unconfirmed": "还不知道有没有交出去",
+      "unlisted": "无法加载列表"
     },
     "inbox": {
       "revision": "或者告诉它怎么改",
@@ -2061,6 +2071,8 @@
       "manual": "手动",
       "everyNew": "每次新会话",
       "same": "同一个会话",
+      "each": "每次新建",
+      "one": "同一个",
       "session": "会话",
       "sendTo": "发到「{session}」",
       "own": "独立 worktree",

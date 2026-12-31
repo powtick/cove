@@ -1,29 +1,21 @@
-import { ChevronDown, ChevronLeft, ChevronRight, ListTree } from "lucide-react";
+import { ChevronDown, ChevronRight, ListTree } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useRef } from "react";
 import { INBOX_OPS } from "../data/ops-state";
-import { Beside, ToSessions } from "../detail/Beside";
 import { OpsBanner } from "../detail/OpsBanner";
-import { useEventPanel } from "../events/panel";
 import { useT } from "../i18n";
 import { DomainMark } from "../marks/DomainMark";
 import { useModuleOn } from "../nav/modules";
 import { PageHead } from "../nav/PageHead";
 import { useShownDomains } from "../nav/scope";
-import { besideOf } from "../panes";
-import { inboxView, type MatterRow, type MatterType, scopeOf, TABS, topicOfSession } from "../shared";
-import type { Pane } from "../state";
+import { inboxView, type MatterRow, type MatterType, scopeOf, TABS } from "../shared";
 import { useStore } from "../store";
-import { ToTopic } from "../topics/ToTopic";
 import { DropMenu, MenuItem, MenuSeparator } from "../ui/ContextMenu";
 import { Button, Section, Segmented } from "../ui/Form";
 import { Icon } from "../ui/Icon";
-import { IconButton } from "../ui/IconButton";
 import { walkRows } from "../ui/rows";
-import { useDrawerFocus } from "./drawer-focus";
 import { EntryRow } from "./EntryRow";
 import { openEntry } from "./open";
-import { PluginDecision } from "./PluginDecision";
-import { foldTopic, openDecision, showTab, showType, useInbox } from "./store";
+import { foldTopic, showTab, showType, useInbox } from "./store";
 
 const NAMES: Record<MatterType, string> = { sessions: "nav.sessions", topics: "nav.topics", tasks: "nav.tasks", plugins: "nav.plugins" };
 
@@ -43,58 +35,38 @@ type View = ReturnType<typeof useView>;
 export function InboxPage() {
   const t = useT();
   const view = useView();
-  const beside = useStore((s) => besideOf(s)?.id);
-  const viewing = useEventPanel((s) => s.source?.viewing);
-  const approval = useInbox((s) => s.approval !== undefined && s.entries.find((entry) => entry.id === s.approval && entry.card === "plugin"));
-  const decision = useInbox((s) => (s.approval === undefined ? undefined : s.decisions[s.approval]));
+  // A notification can name an event before its entry is here.
   const notified = useInbox((s) => s.approval !== undefined && s.entries.find((e) => e.id === s.approval && e.event));
-  const page = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (notified) openEntry(notified);
   }, [notified]);
   const list = useRef<HTMLDivElement>(null);
-  useDrawerFocus(page, approval ? approval.id : undefined, beside !== undefined);
-  const { closeBeside } = useStore.getState();
   return (
-    <div ref={page} className="relative flex h-full min-w-0 flex-1 bg-canvas">
-      <main aria-label={t("nav.inbox")} data-inbox="" className="page flex h-full min-w-0 flex-1 flex-col">
-        <PageHead title={t("nav.inbox")}>
-          <TypeFilter counts={view.types} />
-          <Tabs counts={view.tabs} />
-        </PageHead>
-        <div className="page-scroll min-h-0 flex-1 overflow-y-auto">
-          {/* biome-ignore lint/a11y/noStaticElementInteractions: the rows are buttons; the arrow keys only move the focus among them. */}
-          <div ref={list} onKeyDown={(e) => walkRows(e, list.current)} className="page-column flex min-h-full flex-col gap-2">
-            <OpsBanner opKey={INBOX_OPS} />
-            {view.groups.length === 0 && <Nothing />}
-            {view.groups.map((group) => (
-              <Section key={group.type} title={t(NAMES[group.type])}>
-                {group.type === "topics" ? group.topics.map((topic) => <TopicEntries key={topic.topic.id} {...topic} />) : <Rows rows={group.rows} />}
-              </Section>
-            ))}
-            {view.elsewhere > 0 && (
-              <div className="flex">
-                <Button tone="ghost" onClick={() => useStore.getState().setScope(null)}>
-                  {t("inbox.elsewhere", { n: view.elsewhere })}
-                </Button>
-              </div>
-            )}
-          </div>
+    <main aria-label={t("nav.inbox")} data-inbox="" className="page flex h-full min-w-0 flex-1 flex-col bg-canvas">
+      <PageHead title={t("nav.inbox")}>
+        <TypeFilter counts={view.types} />
+        <Tabs counts={view.tabs} />
+      </PageHead>
+      <div className="page-scroll min-h-0 flex-1 overflow-y-auto">
+        {/* biome-ignore lint/a11y/noStaticElementInteractions: the rows are buttons; the arrow keys only move the focus among them. */}
+        <div ref={list} onKeyDown={(e) => walkRows(e, list.current)} className="page-column flex min-h-full flex-col gap-2">
+          <OpsBanner opKey={INBOX_OPS} />
+          {view.groups.length === 0 && <Nothing />}
+          {view.groups.map((group) => (
+            <Section key={group.type} title={t(NAMES[group.type])}>
+              {group.type === "topics" ? group.topics.map((topic) => <TopicEntries key={topic.topic.id} {...topic} />) : <Rows rows={group.rows} />}
+            </Section>
+          ))}
+          {view.elsewhere > 0 && (
+            <div className="flex">
+              <Button tone="ghost" onClick={() => useStore.getState().setScope(null)}>
+                {t("inbox.elsewhere", { n: view.elsewhere })}
+              </Button>
+            </div>
+          )}
         </div>
-      </main>
-      {/* Under the session opened from it the card stays, so Back finds it as it was. */}
-      {approval && decision && <PluginDecision key={approval.id + approval.kind} entry={approval} decision={decision} covered={beside !== undefined} />}
-      {!viewing && (
-        <Beside
-          start={approval && <IconButton icon={ChevronLeft} label={t("inbox.backCard")} onClick={closeBeside} />}
-          action={(pane) => <Away pane={pane} />}
-          onClose={() => {
-            openDecision(undefined);
-            closeBeside();
-          }}
-        />
-      )}
-    </div>
+      </div>
+    </main>
   );
 }
 
@@ -190,10 +162,4 @@ function TopicEntries({ topic, rows, count }: View["groups"][number]["topics"][n
       {open && <Rows rows={rows} inside />}
     </div>
   );
-}
-
-/** Out of the inbox: to the session's topic, or one in no topic to the sessions page. */
-function Away({ pane }: { pane: Pane }) {
-  const topic = useStore((s) => topicOfSession(s.snap, pane.id) !== undefined);
-  return topic ? <ToTopic session={pane.id} /> : <ToSessions pane={pane} />;
 }

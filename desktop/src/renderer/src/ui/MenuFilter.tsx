@@ -8,19 +8,34 @@ function typing(e: KeyboardEvent, filtering: boolean) {
   return e.key.length === 1 || e.key === "Process" || e.key === "Dead" || (filtering && e.key === "Backspace");
 }
 
+/** A list whose hits come from elsewhere: what it shows now, whatever is typed. */
+export interface Given<T> {
+  readonly hits: readonly T[];
+  /** Changes when another query's hits took the place of these, not when more of the same follow. */
+  readonly turn: number;
+  /** Which one the keyboard starts on. */
+  readonly start: number;
+  /** What was typed last has no answer yet: Return picks nothing. */
+  readonly pending: boolean;
+  readonly onQuery: (query: string) => void;
+}
+
 /**
  * Mounted with a menu's popup: typing finds among its items, in all its levels (components §11 “Searching projects and
- * worktrees”). The field shows once something is typed, or from the start in a long list (`always`).
+ * worktrees”). The field shows once something is typed, or from the start in a long list (`always`). With `given` the
+ * hits stand there from the start and the children come after them.
  */
 export function MenuFilter<T>({
   find,
+  given,
   keyOf,
   row,
   onPick,
   always = false,
   children,
 }: {
-  find: (query: string) => readonly T[];
+  find?: (query: string) => readonly T[];
+  given?: Given<T>;
   keyOf: (item: T) => string;
   /** What a hit says, from its icon to its end. */
   row: (item: T) => ReactNode;
@@ -38,31 +53,47 @@ export function MenuFilter<T>({
     return () => window.removeEventListener("pointermove", moved);
   }, [hover]);
   const [query, setQuery] = useState("");
-  const [active, setActive] = useState(0);
+  const [active, setActive] = useState(given?.start ?? 0);
   const field = useRef<HTMLInputElement>(null);
   const selected = useRef<HTMLButtonElement>(null);
-  const results = useMemo(() => (query ? find(query) : []), [find, query]);
-  const change = useCallback((value: string) => {
-    if (!value) setHover(false);
-    setQuery(value);
-    setActive(0);
-  }, []);
+  const found = useMemo(() => (query ? (find?.(query) ?? []) : []), [find, query]);
+  const results = given?.hits ?? found;
+  const { onQuery, turn, start = 0, pending = false } = given ?? {};
+  const searches = given !== undefined;
+  const listed = searches || query !== "";
+  const change = useCallback(
+    (value: string) => {
+      if (!value) setHover(false);
+      setQuery(value);
+      if (onQuery) onQuery(value);
+      else setActive(0);
+    },
+    [onQuery],
+  );
+  const [shown, setShown] = useState(turn);
+  if (shown !== turn) {
+    setShown(turn);
+    setActive(query ? 0 : start);
+  }
 
+  // Where typing is what the list is for, the field has the focus from the start.
   useLayoutEffect(() => {
-    if (query) {
-      field.current?.focus({ preventScroll: true });
-      if (results[active]) selected.current?.scrollIntoView({ block: "nearest" });
-    } else if (field.current === document.activeElement) {
-      field.current?.closest<HTMLElement>('[role="menu"]')?.focus();
-    }
-  }, [query, active, results]);
+    if (query || searches) field.current?.focus({ preventScroll: true });
+    else if (field.current === document.activeElement) field.current?.closest<HTMLElement>('[role="menu"]')?.focus();
+  }, [query, searches]);
+  // More of the same hits leave the list where it is scrolled.
+  const list = given ? turn : results;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: follows what is highlighted, in a new list too
+  useLayoutEffect(() => {
+    selected.current?.scrollIntoView({ block: "nearest" });
+  }, [active, list]);
 
   useEffect(() => {
     const select = (key: string) => {
       if (key === "Escape") change("");
       else if (key === "Enter") {
         const hit = results[active];
-        if (hit) onPick(hit);
+        if (hit && !pending) onPick(hit);
       } else if (results.length) {
         setActive((active + results.length + (key === "ArrowDown" ? 1 : -1)) % results.length);
       }
@@ -77,14 +108,14 @@ export function MenuFilter<T>({
         input.focus({ preventScroll: true });
         return;
       }
-      if (!query || !["Escape", "Enter", "ArrowDown", "ArrowUp"].includes(e.key)) return;
+      if (!listed || (!query && e.key === "Escape") || !["Escape", "Enter", "ArrowDown", "ArrowUp"].includes(e.key)) return;
       e.preventDefault();
       e.stopPropagation();
       select(e.key);
     };
     window.addEventListener("keydown", filter, true);
     return () => window.removeEventListener("keydown", filter, true);
-  }, [active, change, onPick, query, results]);
+  }, [active, change, listed, onPick, pending, query, results]);
 
   return (
     <>
@@ -101,9 +132,9 @@ export function MenuFilter<T>({
           onChange={(e) => change(e.target.value)}
         />
       </div>
-      {!query ? (
+      {!listed ? (
         children(hover)
-      ) : results.length === 0 ? (
+      ) : !searches && results.length === 0 ? (
         <div role="status" className="flex min-h-menu-item max-w-dialog items-center px-1 wrap-anywhere text-text3">
           {t("sidebar.noResults", { q: query })}
         </div>
@@ -124,6 +155,7 @@ export function MenuFilter<T>({
           </button>
         ))
       )}
+      {searches && children(hover)}
     </>
   );
 }

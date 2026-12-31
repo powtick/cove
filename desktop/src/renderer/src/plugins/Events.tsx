@@ -11,9 +11,9 @@ import { showEvent } from "../events/panel";
 import { useT } from "../i18n";
 import { Logo } from "../marks/AgentMark";
 import { useStore } from "../store";
-import { Icon } from "../ui/Icon";
 import { IconButton } from "../ui/IconButton";
 import { ask, useEventsChanged, useReady } from "./api";
+import { Chevron, DisclosureButton } from "./Disclosure";
 import { EventSettings } from "./EventSettings";
 import { Part, RowFailure } from "./Parts";
 import { attempt } from "./store";
@@ -78,17 +78,6 @@ function EventTypeRow({
       {open && <Received domain={domain} plugin={plugin} type={type} rule={rule} />}
     </li>
   );
-}
-
-/** The whole row presses; what else is on it sits above. */
-export function DisclosureButton({ label, open, onClick }: { label: string; open: boolean; onClick: () => void }) {
-  return (
-    <button type="button" aria-label={label} aria-expanded={open} onClick={onClick} className="absolute inset-0 rounded-row outline-none focus-visible:inset-ring focus-visible:inset-ring-ring" />
-  );
-}
-
-export function Chevron({ open }: { open: boolean }) {
-  return <Icon icon={ChevronRight} className={`pointer-events-none size-icon-sm shrink-0 text-text3 ${open ? "rotate-90" : ""}`} />;
 }
 
 type Trail = readonly (string | undefined)[];
@@ -156,7 +145,7 @@ function EventRow({ event, domain, plugin }: { event: PluginEvent; domain: strin
       <button
         type="button"
         aria-label={event.title}
-        onClick={() => showEvent({ domain, plugin: plugin.id, id: event.id, icon: plugin.icon, name: plugin.name, title: event.title, event })}
+        onClick={() => showEvent({ domain, plugin: plugin.id, id: event.id, icon: plugin.icon, name: plugin.name, title: event.title, entry: event.entry, row: event.id })}
         className="absolute inset-0 rounded-row outline-none focus-visible:inset-ring focus-visible:inset-ring-ring"
       />
       <span className="pointer-events-none flex min-w-0 flex-1 items-center gap-1">
@@ -187,7 +176,7 @@ function Handled({ domain, id }: { domain: string; id: string }) {
     let active = true;
     runDetached(
       "plugins.recipient",
-      targets(domain, "session", "", undefined, id).then((page) => {
+      targets(domain, "session", { session: id }).then((page) => {
         if (active) setOther(page.items[0]);
       }),
     );

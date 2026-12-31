@@ -24,7 +24,7 @@ export function EntryRow({ entry, moved, inside }: { entry: Matter; moved: boole
   const when = useStore((s) => pastTime(entry.at, s.snap.now, s.snap.time_zone, t));
   const strings = useStore((s) => STRINGS[s.lang]);
   const session = useStore((s) => matterSession(s.snap, entry));
-  const selectedEvent = useEventPanel((s) => s.source?.entry);
+  const selectedEvent = useEventPanel((s) => s.open.inbox?.row);
   const approval = useInbox((s) => s.approval ?? selectedEvent);
   const onSession = useStore((s) => entry.session !== undefined && besideOf(s)?.id === entry.session);
   const on = approval !== undefined ? approval === entry.id : entry.card !== "plugin" && onSession;

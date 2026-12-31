@@ -20,5 +20,464 @@
     }
   },
   "previous": "Could we move delivery to Friday?",
-  "folder": "Projects"
+  "history": [
+    {
+      "at": "2026-12-05T09:50:00Z",
+      "title": "Re: Confirm the delivery date",
+      "actor": {
+        "id": "customer",
+        "name": "Ari Chen"
+      },
+      "source": {
+        "id": "INBOX",
+        "name": "Inbox"
+      },
+      "key": "thread-1",
+      "entry": "event-mail",
+      "body": "Can we confirm Friday morning? We’ll need the revised schedule by Thursday.\n\nThanks,\nAri"
+    },
+    {
+      "at": "2026-12-05T09:40:00Z",
+      "title": "Could we move delivery to Friday?",
+      "actor": {
+        "id": "customer",
+        "name": "Ari Chen"
+      },
+      "source": {
+        "id": "INBOX",
+        "name": "Inbox"
+      },
+      "key": "thread-1",
+      "entry": "event-mail",
+      "body": "Could we move delivery to Friday?"
+    },
+    {
+      "at": "2026-12-05T09:12:00Z",
+      "title": "The contract is attached, please sign today",
+      "actor": {
+        "id": "xu",
+        "name": "Xu Ning"
+      },
+      "source": {
+        "id": "INBOX",
+        "name": "Inbox"
+      },
+      "key": "thread-contract",
+      "entry": "event-contract",
+      "blocks": [
+        {
+          "kind": "text",
+          "text": "Both contracts are attached. Could you sign them today?\n\nXu Ning"
+        },
+        {
+          "kind": "list",
+          "label": "Attachments",
+          "items": [
+            {
+              "text": "service-contract-final.pdf",
+              "note": "application/pdf · 1.2 MB"
+            },
+            {
+              "text": "addendum.docx",
+              "note": "86 KB"
+            }
+          ]
+        }
+      ],
+      "link": {
+        "label": "Open in Mail",
+        "url": "https://mail.example.org/thread-contract"
+      }
+    },
+    {
+      "at": "2026-12-05T08:30:00Z",
+      "title": "Nightly build #412 failed",
+      "actor": {
+        "id": "bot",
+        "name": "Build Bot"
+      },
+      "source": {
+        "id": "projects",
+        "name": "Projects"
+      },
+      "key": "thread-builds",
+      "entry": "event-builds",
+      "body": "Build 412 failed in “export”: the database did not answer within 60 seconds."
+    },
+    {
+      "at": "2026-12-05T02:30:00Z",
+      "title": "Nightly build #411 failed",
+      "actor": {
+        "id": "bot",
+        "name": "Build Bot"
+      },
+      "source": {
+        "id": "projects",
+        "name": "Projects"
+      },
+      "key": "thread-builds",
+      "entry": "event-builds",
+      "body": "Build 411 failed in “export”: the database did not answer within 60 seconds."
+    },
+    {
+      "at": "2026-12-04T20:30:00Z",
+      "title": "Nightly build #410 failed",
+      "actor": {
+        "id": "bot",
+        "name": "Build Bot"
+      },
+      "source": {
+        "id": "projects",
+        "name": "Projects"
+      },
+      "key": "thread-builds",
+      "entry": "event-builds",
+      "body": "Build 410 failed in “export”: the database did not answer within 60 seconds."
+    },
+    {
+      "at": "2026-12-04T17:05:00Z",
+      "title": "Field notes for the export API",
+      "actor": {
+        "id": "lin",
+        "name": "Lin Yue"
+      },
+      "source": {
+        "id": "projects",
+        "name": "Projects"
+      },
+      "key": "thread-fields",
+      "session": "s04"
+    },
+    {
+      "at": "2026-12-04T14:30:00Z",
+      "title": "Nightly build #409 failed",
+      "actor": {
+        "id": "bot",
+        "name": "Build Bot"
+      },
+      "source": {
+        "id": "projects",
+        "name": "Projects"
+      },
+      "key": "thread-builds",
+      "entry": "event-builds",
+      "body": "Build 409 failed in “export”: the database did not answer within 60 seconds."
+    },
+    {
+      "at": "2026-12-04T11:20:00Z",
+      "title": "Your December invoice is ready",
+      "actor": {
+        "id": "shop",
+        "name": "Cloud Billing"
+      },
+      "source": {
+        "id": "billing",
+        "name": "Billing"
+      },
+      "key": "thread-invoice",
+      "session": "m01"
+    },
+    {
+      "at": "2026-12-04T08:30:00Z",
+      "title": "Nightly build #408 failed",
+      "actor": {
+        "id": "bot",
+        "name": "Build Bot"
+      },
+      "source": {
+        "id": "projects",
+        "name": "Projects"
+      },
+      "key": "thread-builds",
+      "entry": "event-builds",
+      "body": "Build 408 failed in “export”: the database did not answer within 60 seconds."
+    },
+    {
+      "at": "2026-12-04T02:30:00Z",
+      "title": "Nightly build #407 failed",
+      "actor": {
+        "id": "bot",
+        "name": "Build Bot"
+      },
+      "source": {
+        "id": "projects",
+        "name": "Projects"
+      },
+      "key": "thread-builds",
+      "entry": "event-builds",
+      "body": "Build 407 failed in “export”: the database did not answer within 60 seconds."
+    },
+    {
+      "at": "2026-12-03T20:30:00Z",
+      "title": "Nightly build #406 failed",
+      "actor": {
+        "id": "bot",
+        "name": "Build Bot"
+      },
+      "source": {
+        "id": "projects",
+        "name": "Projects"
+      },
+      "key": "thread-builds",
+      "entry": "event-builds",
+      "body": "Build 406 failed in “export”: the database did not answer within 60 seconds."
+    },
+    {
+      "at": "2026-12-03T18:42:00Z",
+      "title": "Webhook signatures do not match, please have a look",
+      "actor": {
+        "id": "zhou",
+        "name": "Zhou Hang"
+      },
+      "source": {
+        "id": "INBOX",
+        "name": "Inbox"
+      },
+      "key": "thread-webhook",
+      "session": "s03"
+    },
+    {
+      "at": "2026-12-03T14:30:00Z",
+      "title": "Nightly build #405 failed",
+      "actor": {
+        "id": "bot",
+        "name": "Build Bot"
+      },
+      "source": {
+        "id": "projects",
+        "name": "Projects"
+      },
+      "key": "thread-builds",
+      "entry": "event-builds",
+      "body": "Build 405 failed in “export”: the database did not answer within 60 seconds."
+    },
+    {
+      "at": "2026-12-03T10:15:00Z",
+      "title": "Next week's review moves to Wednesday morning",
+      "actor": {
+        "id": "he",
+        "name": "He Miao"
+      },
+      "source": {
+        "id": "INBOX",
+        "name": "Inbox"
+      },
+      "key": "thread-review"
+    },
+    {
+      "at": "2026-12-03T08:30:00Z",
+      "title": "Nightly build #404 failed",
+      "actor": {
+        "id": "bot",
+        "name": "Build Bot"
+      },
+      "source": {
+        "id": "projects",
+        "name": "Projects"
+      },
+      "key": "thread-builds",
+      "entry": "event-builds",
+      "body": "Build 404 failed in “export”: the database did not answer within 60 seconds."
+    },
+    {
+      "at": "2026-12-03T02:30:00Z",
+      "title": "Nightly build #403 failed",
+      "actor": {
+        "id": "bot",
+        "name": "Build Bot"
+      },
+      "source": {
+        "id": "projects",
+        "name": "Projects"
+      },
+      "key": "thread-builds",
+      "entry": "event-builds",
+      "body": "Build 403 failed in “export”: the database did not answer within 60 seconds."
+    },
+    {
+      "at": "2026-12-02T20:30:00Z",
+      "title": "Nightly build #402 failed",
+      "actor": {
+        "id": "bot",
+        "name": "Build Bot"
+      },
+      "source": {
+        "id": "projects",
+        "name": "Projects"
+      },
+      "key": "thread-builds",
+      "entry": "event-builds",
+      "body": "Build 402 failed in “export”: the database did not answer within 60 seconds."
+    },
+    {
+      "at": "2026-12-02T16:08:00Z",
+      "title": "A few notes on the plugin API draft",
+      "actor": {
+        "id": "lin",
+        "name": "Lin Yue"
+      },
+      "source": {
+        "id": "projects",
+        "name": "Projects"
+      },
+      "key": "thread-draft",
+      "session": "s07"
+    },
+    {
+      "at": "2026-12-02T14:30:00Z",
+      "title": "Nightly build #401 failed",
+      "actor": {
+        "id": "bot",
+        "name": "Build Bot"
+      },
+      "source": {
+        "id": "projects",
+        "name": "Projects"
+      },
+      "key": "thread-builds",
+      "entry": "event-builds",
+      "body": "Build 401 failed in “export”: the database did not answer within 60 seconds."
+    },
+    {
+      "at": "2026-12-02T09:31:00Z",
+      "title": "Your payment method is about to expire",
+      "actor": {
+        "id": "shop",
+        "name": "Cloud Billing"
+      },
+      "source": {
+        "id": "billing",
+        "name": "Billing"
+      },
+      "key": "thread-card"
+    },
+    {
+      "at": "2026-12-02T08:30:00Z",
+      "title": "Nightly build #400 failed",
+      "actor": {
+        "id": "bot",
+        "name": "Build Bot"
+      },
+      "source": {
+        "id": "projects",
+        "name": "Projects"
+      },
+      "key": "thread-builds",
+      "entry": "event-builds",
+      "body": "Build 400 failed in “export”: the database did not answer within 60 seconds."
+    },
+    {
+      "at": "2026-12-01T19:20:00Z",
+      "title": "The screenshots in the guide are outdated",
+      "actor": {
+        "id": "he",
+        "name": "He Miao"
+      },
+      "source": {
+        "id": "projects",
+        "name": "Projects"
+      },
+      "key": "thread-guide"
+    },
+    {
+      "at": "2026-12-01T15:44:00Z",
+      "title": "Could exported files start with the date? It would make them easier to find for the customer",
+      "actor": {
+        "id": "customer",
+        "name": "Ari Chen"
+      },
+      "source": {
+        "id": "INBOX",
+        "name": "Inbox"
+      },
+      "key": "thread-name",
+      "session": "c01"
+    },
+    {
+      "at": "2026-12-01T10:02:00Z",
+      "title": "You are invited to the monthly review",
+      "actor": {
+        "id": "xu",
+        "name": "Xu Ning"
+      },
+      "source": {
+        "id": "INBOX",
+        "name": "Inbox"
+      },
+      "key": "thread-retro"
+    },
+    {
+      "at": "2026-12-01T08:55:00Z",
+      "title": "Your November invoice is ready",
+      "actor": {
+        "id": "shop",
+        "name": "Cloud Billing"
+      },
+      "source": {
+        "id": "billing",
+        "name": "Billing"
+      },
+      "key": "thread-invoice-11"
+    },
+    {
+      "at": "2026-12-01T08:20:00Z",
+      "title": "The staging environment is down for maintenance tonight",
+      "actor": {
+        "id": "zhou",
+        "name": "Zhou Hang"
+      },
+      "source": {
+        "id": "projects",
+        "name": "Projects"
+      },
+      "key": "thread-staging"
+    }
+  ],
+  "topics": [
+    {
+      "name": "Retries and backoff",
+      "repo": "harbor",
+      "main": "s01"
+    },
+    {
+      "name": "Signature checks",
+      "repo": "harbor",
+      "main": "s03"
+    },
+    {
+      "name": "Integration tests",
+      "repo": "harbor",
+      "main": "s05"
+    },
+    {
+      "name": "Command line help",
+      "repo": "lantern",
+      "main": "s06"
+    },
+    {
+      "name": "API draft",
+      "repo": "lantern",
+      "main": "s07"
+    },
+    {
+      "name": "Preview environment",
+      "repo": "harbor",
+      "main": "s15"
+    },
+    {
+      "name": "Expense reports",
+      "repo": "harbor",
+      "main": "s04"
+    },
+    {
+      "name": "Release 1.4",
+      "repo": "lantern",
+      "main": "s06"
+    },
+    {
+      "name": "Monthly review",
+      "repo": "harbor",
+      "main": "m01"
+    }
+  ]
 }

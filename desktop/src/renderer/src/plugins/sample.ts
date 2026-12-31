@@ -287,6 +287,8 @@ const ANSWERS: Answers = {
   },
   "plugin/recent": (domain, { plugin }) => ({ events: domain.events({ plugin, limit: 3 }).items }),
   "plugin/events": (domain, params) => domain.events(params),
+  // Who got them is worked out where the sample's sessions are (events/sample-delivery.ts).
+  "plugin/deliver": () => ({ session: "", input_id: "" }),
   "plugin/send_test": (domain, { plugin, type }) => ({ event: domain.test(plugin, type) }),
   "plugin/approval": () => {
     const result = PluginApprovalResultSchema.safeParse(sampleCard(useStore.getState().lang));
@@ -313,6 +315,7 @@ export const sampleAsk: Ask = async (domain, op, params) => {
       domain,
       ...("approval" in params && { entry: params.approval }),
       ...("plugin" in params && { plugin: String(params.plugin) }),
+      ...("request_id" in params && op === "plugin/deliver" && { request: params.request_id }),
       ...("delete_data" in params && { delete_data: true }),
     });
   const answer = ANSWERS[op];

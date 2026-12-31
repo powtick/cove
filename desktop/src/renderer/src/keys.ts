@@ -6,6 +6,7 @@ import { problemOf } from "./detail/connection";
 import { useExtras } from "./detail/extras";
 import { findInTerminal } from "./detail/TerminalFind";
 import { drawerBack } from "./devices/navigation";
+import { leaveEvent, useEventPanel } from "./events/panel";
 import { isEnlarged, restoreEnlarged } from "./files/enlarge";
 import { canCheckOrSave, panelOf, saveFile, togglePanel } from "./files/store";
 import { openDecision } from "./inbox/store";
@@ -124,7 +125,8 @@ function save(s: Store): boolean {
 function back(s: Store): boolean {
   if (!canGoBack(s)) return false;
   if (s.module === "devices") return drawerBack();
-  if (s.module === "plugins") {
+  if (leaveEvent()) return true;
+  if (s.module === "plugins" && !hasBeside(s)) {
     usePluginPages.getState().show(null);
     return true;
   }
@@ -219,7 +221,7 @@ function onEscape(): boolean {
     s.setRailOpen(false);
     return true;
   }
-  if (s.module === "settings" || !hasSidebar(s.module) || hasBeside(s) || (s.tier === "narrow" && s.page === "detail")) return run("back");
+  if (s.module === "settings" || !hasSidebar(s.module) || hasBeside(s) || useEventPanel.getState().open[s.module] || (s.tier === "narrow" && s.page === "detail")) return run("back");
   return false;
 }
 

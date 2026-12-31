@@ -405,7 +405,7 @@ async def card_keys(browser, base):
 
 # Where the keyboard is: a row's entry, the card's text or one of its buttons, the session beside, or nowhere.
 HELD = """(() => { const e = document.activeElement; const at = (q) => e.closest(q);
-  return at('[data-entry]')?.dataset.entry ?? (at('[data-card-body]') === e ? 'card' : at('[data-approval]') ? e.getAttribute('aria-label') ?? e.innerText : at('[data-beside]') ? 'session' : null); })()"""
+  return at('[data-entry]')?.dataset.entry ?? (at('[data-card-body]') === e ? 'card' : at('[data-approval], [data-event-card]') ? e.getAttribute('aria-label') ?? e.innerText : at('[data-beside]') ? 'session' : null); })()"""
 
 
 async def card_focus(browser, base):
@@ -455,12 +455,19 @@ async def hold_hub(pg):
     async def sample(route):
         answer = await route.fetch()
         before = await answer.text()
-        body = before.replace("const answer = ANSWERS[op];", "const failed = await window.hub.held[op]?.promise; if (failed) throw new CoveError(failed); const answer = ANSWERS[op];")
-        assert body != before, "sampleAsk changed: hold its answers another way"
+        body = before
+        for now, then in (
+            ("const answer = ANSWERS[op];", "const failed = await window.hub.wait(op); if (failed) throw new CoveError(failed); const answer = ANSWERS[op];"),
+            ("if (!live) return sample(", "const failed = live ? undefined : await window.hub.wait('targets:' + query); if (failed) throw new CoveError(failed); if (!live) return sample("),
+        ):
+            body = body.replace(now, then)
+        assert body != before, "the sample hub changed: hold its answers another way"
         await route.fulfill(response=answer, body=body)
 
     await pg.route("**/plugins/sample.ts*", sample)
+    await pg.route("**/events/destinations.ts*", sample)
     await pg.add_init_script("""window.hub = { held: {}, hold(op) { this.held[op] = Promise.withResolvers(); },
+      async wait(op) { const held = this.held[op]; if (held) { held.asked = true; return held.promise; } },
       go(op, error) { this.held[op].resolve(error); delete this.held[op]; } };""")
     await pg.reload()
 
@@ -537,41 +544,171 @@ async def card_long(browser, base):
         await pg.close()
 
 
+MAIL = "[data-entry=event-mail] [data-row]"
+EVENTS = "data=topics&module=inbox&lang=en&card=event"
+
+
+async def event_opened(browser, base, held=False, height=900):
+    """The inbox with the mail's card open: the page, the card and its box. `held`: the sample hub answers when the check says."""
+    pg = await opened(browser, base, EVENTS, height=height)
+    if held:
+        await hold_hub(pg)
+    await pg.locator(MAIL).click()
+    card = pg.locator("[data-event-card]")
+    note = card.get_by_role("textbox")
+    await note.wait_for()
+    return pg, card, note
+
+
+async def existing(pg, card, kind):
+    """Through both levels of the destination menu to the list of what there is."""
+    await card.locator("[data-destination] > button").first.click()
+    await pg.get_by_role("menuitem", name=kind, exact=True).hover()
+    await pg.get_by_role("menuitem", name="Existing", exact=True).click()
+    found = pg.locator("[data-destination-list]")
+    await found.get_by_role("menuitem").first.wait_for()
+    await still(pg)
+    return found
+
+
 async def event_card(browser, base):
-    pg = await opened(browser, base, "data=topics&module=inbox&lang=en&card=event")
+    """A group of events goes to a topic that is looked up; the card stays under the session with that session on it, and nothing left to do."""
+    pg, card, note = await event_opened(browser, base)
     try:
-        await pg.locator("[data-entry=event-mail] [data-row]").click()
-        panel = pg.locator("[data-event-card]")
-        await panel.get_by_role("button", name="1 earlier").click()
-        await panel.get_by_text("Could we move delivery to Friday?", exact=True).first.wait_for()
-        message = panel.get_by_role("textbox")
-        assert await message.input_value() == "Check the schedule and draft a reply."
-        await message.fill("Please check")
-        await panel.get_by_role("button", name="New Session",exact=True).click()
-        await pg.get_by_role("menuitem", name="Topic",exact=True).hover()
-        await pg.get_by_role("menuitem", name="Existing",exact=True).click()
-        results = pg.locator("[data-destination-list=topic]")
-        first = results.get_by_role("menuitem").first
-        label = await first.locator("span").first.inner_text()
-        await results.get_by_role("searchbox").fill("No such topic here")
-        await results.get_by_text("No matching topics").wait_for()
-        await results.get_by_role("searchbox").fill(label)
-        await first.click()
-        await panel.get_by_role("button", name="Existing Topic",exact=True).click()
-        await pg.get_by_role("menuitem", name="Session",exact=True).hover()
-        await pg.get_by_role("menuitem", name="New",exact=True).click()
-        await panel.get_by_role("button", name="New Session",exact=True).click()
-        await pg.get_by_role("menuitem", name="Topic",exact=True).hover()
-        await pg.get_by_role("menuitem", name="Existing",exact=True).click()
-        await results.wait_for()
+        order = await pg.evaluate("[...document.querySelectorAll('[data-entry]')].map((e) => e.dataset.entry)")
+        after = order[order.index("event-mail") + 1]
+        await card.get_by_role("button", name="1 earlier").click()
+        await card.get_by_role("button", name="Could we move delivery to Friday?").click()
+        await card.locator(".md", has_text="Could we move delivery to Friday?").wait_for()
+        await note.click()
+        await pg.keyboard.type("Please check")
+        where = card.locator("[data-destination] > button")
+        # The list leads nowhere until something in it is picked.
+        await existing(pg, card, "Topic")
         await pg.keyboard.press("Escape")
-        await panel.get_by_role("button",name=label,exact=True).wait_for()
-        assert await message.input_value() == "Please check"
-        await panel.get_by_role("button", name="Send",exact=True).click()
+        await pg.locator("[data-destination-list]").wait_for(state="detached")
+        assert await where.all_inner_texts() == ["New Session"]
+        found = await existing(pg, card, "Topic")
+        size = await found.bounding_box()
+        await pg.keyboard.type("nothing like it")
+        await found.get_by_text("No matching topics").wait_for()
+        assert await found.bounding_box() == size
+        await pg.keyboard.press("Escape")
+        await pg.keyboard.type("expen")
+        # Return waits for what was typed last to be found.
+        await found.get_by_role("menuitem").nth(1).wait_for(state="detached")
+        await found.get_by_role("menuitem", name="Expense reports").wait_for()
+        await pg.keyboard.press("Enter")
+        await found.wait_for(state="detached")
+        await still(pg)
+        assert await where.all_inner_texts() == ["Existing Topic", "Expense reports"]
+        assert await note.input_value() == "Please check" and await note.evaluate("(e) => e === document.activeElement")
+        await pg.keyboard.press("Enter")
+        await pg.locator("[data-beside] [data-event-attachment]").nth(1).wait_for()
+        assert await pg.locator(MAIL).count() == 0
+        assert await pg.evaluate("document.activeElement.closest('[data-beside]') !== null && document.activeElement.matches('textarea')")
+        await pg.get_by_role("button", name="Back to card").click()
+        await card.get_by_role("button", name="View session here").wait_for()
+        assert await card.get_by_role("button", name="Done", exact=True).count() == 0 and await card.get_by_role("button", name="Later", exact=True).count() == 0
+        assert await card.get_by_text("Could we move delivery to Friday?").first.is_visible()
+        await card.get_by_role("button", name="Close the session at the side").click()
+        assert await pg.evaluate(HELD) == after, (await pg.evaluate(HELD), after)
+        assert not pg.errors, pg.errors
+    finally:
+        await pg.close()
+
+
+async def event_keys(browser, base):
+    """The keyboard passes the box on its way to Later and Done; written in, the box asks where to, keeps that row while its menus are open, and two Returns hand nothing over."""
+    pg, card, note = await event_opened(browser, base)
+    try:
+        send, done = card.get_by_role("button", name="Send", exact=True), card.get_by_role("button", name="Done", exact=True)
+        for _ in range(4):
+            await pg.keyboard.press("Tab")
+        assert await pg.evaluate("document.activeElement.innerText") == "Done" and await send.count() == 0
+        # A click puts in what the plugin suggests, selected; left alone it was never written.
+        await note.click()
+        assert await note.input_value() == "Check the schedule and draft a reply." == await pg.evaluate("getSelection().toString()")
+        await pg.keyboard.press("Escape")
+        await done.wait_for()
+        assert await note.input_value() == "" and await card.is_visible()
+        await note.click()
+        await note.fill("")
+        await pg.keyboard.press("Enter")
+        await pg.keyboard.press("Enter")
+        await still(pg)
+        assert not await pg.evaluate(f"{ST}.log.some((r) => r.action === 'plugin/deliver')")
+        await card.locator("[data-destination] > button").click()
+        await pg.get_by_role("menuitem", name="Topic", exact=True).hover()
+        await pg.get_by_role("menuitem", name="New", exact=True).click()
+        await pg.get_by_role("menu").first.wait_for(state="detached")
+        await still(pg)
+        assert await card.locator("[data-destination] > button").all_inner_texts() == ["New Topic"]
+        # What was written stays with the card, as on a request's.
+        await pg.keyboard.type("Ask for Monday")
+        await pg.keyboard.press("Escape")
+        assert await card.is_visible() and await send.is_visible()
+        await pg.keyboard.press("Escape")
+        await card.wait_for(state="detached")
+        assert await pg.evaluate(HELD) == "event-mail"
+        await pg.keyboard.press("Enter")
+        await note.wait_for()
+        assert await note.input_value() == "Ask for Monday" and await card.locator("[data-destination] > button").inner_text() == "New Topic"
+        assert not pg.errors, pg.errors
+    finally:
+        await pg.close()
+
+
+async def event_waits(browser, base):
+    """An event on its way is locked in place; refused it can go again as a new request, unanswered only as the same one."""
+    pg, card, note = await event_opened(browser, base, held=True)
+    try:
+        send = card.get_by_role("button", name="Send", exact=True)
+        requests = f"{ST}.log.filter((r) => r.action === 'plugin/deliver').map((r) => r.request)"
+        await note.click()
+        await pg.keyboard.type("Ask for Monday")
+        place = await note.bounding_box()
+        for error, said in (("internal", "Couldn't hand it over"), ("timed_out", "Couldn't confirm it was handed over")):
+            await pg.evaluate("hub.hold('plugin/deliver')")
+            await send.click()
+            assert not await send.is_enabled() and not await note.is_editable() and not await card.locator("[data-destination] > button").is_enabled()
+            assert await note.bounding_box() == place
+            await pg.evaluate("(error) => hub.go('plugin/deliver', error)", error)
+            await card.get_by_text(said).wait_for()
+            assert await send.is_enabled() and await note.input_value() == "Ask for Monday" and await note.evaluate("(e) => e === document.activeElement")
+        await send.click()
         await pg.locator("[data-beside] [data-event-attachment]").first.wait_for()
-        assert await pg.locator("[data-entry=event-mail]").count()==0
-        await pg.locator("[data-beside] button").first.click()
-        await panel.wait_for()
+        first, second, third = await pg.evaluate(requests)
+        assert first != second == third, (first, second, third)
+        assert not pg.errors, pg.errors
+    finally:
+        await pg.close()
+
+
+async def event_search(browser, base):
+    """While the hub looks, what it found before stands and Return picks none of it; an answer that comes late is dropped."""
+    pg, card, note = await event_opened(browser, base, held=True)
+    try:
+        await note.click()
+        found = await existing(pg, card, "Session")
+        hits = found.get_by_role("menuitem")
+        before = await hits.all_inner_texts()
+        assert len(before) > 8, before
+        await pg.evaluate("hub.hold('targets:web')")
+        await pg.evaluate("hub.hold('targets:webhook')")
+        await pg.keyboard.type("web")
+        await pg.wait_for_function("hub.held['targets:web'].asked")
+        await pg.keyboard.type("hook")
+        await pg.wait_for_function("hub.held['targets:webhook'].asked")
+        await pg.keyboard.press("Enter")
+        assert await hits.all_inner_texts() == before
+        await pg.evaluate("hub.go('targets:webhook')")
+        await pg.wait_for_function("document.querySelectorAll('[data-destination-list] [role=menuitem]').length === 1")
+        now = await hits.all_inner_texts()
+        await pg.evaluate("hub.go('targets:web', 'internal')")
+        await still(pg)
+        assert await hits.all_inner_texts() == now and "webhook" in now[0].lower()
+        assert not pg.errors, pg.errors
     finally:
         await pg.close()
 
@@ -583,7 +720,10 @@ CASES = {
     "D282": ("in a plugin card Esc closes the menu, then leaves the box, then closes the card; Return in the box returns the request", card_keys),
     "D281": ("the session opened from a card lies over it: Back finds it where it was scrolled, × stays where it is and closes both", card_covered),
     "D280": ("a plugin request's card opens again as it was left, and only spaces are no revision", card_draft),
-    "D277": ("a grouped event opens its chosen topic in the drawer and returns to the card",event_card),
+    "D290": ("sessions and topics are looked up on the hub: what was found stands until the next answer, late ones are dropped, the list keeps its size", event_search),
+    "D289": ("an event on its way is locked, says why it did not go, and goes again under its own request only when nobody knows", event_waits),
+    "D288": ("an event's box is passed by Tab, asks where to once written in, and two Returns hand nothing over", event_keys),
+    "D277": ("grouped events go to a topic that is looked up, and the card under the session has that session on it", event_card),
     "D276": ("card choices and revisions survive a session visit, unknown blocks cannot be approved",card_choices),
     "D275": ("a plugin request opens with full text and sends one decision to its own hub", plugin_approval),
     "D270": ("the inbox by type and tab: a topic's rows behind its number, one type alone, the domain filter with what waits elsewhere, and one number on the rail for every domain", page),

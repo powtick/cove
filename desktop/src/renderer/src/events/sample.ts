@@ -5,24 +5,26 @@ import type { Matter } from "../shared";
 
 export const eventData = (lang: string) => (lang === "zh" ? zh : en);
 export const eventDemo = () => typeof location !== "undefined" && new URLSearchParams(location.search).get("card") === "event";
+/** A month of mail, the newest first: some of it waits in the inbox, some is with a session. */
 export function sampleHistory(lang: string): PluginEvent[] {
-  const { type, previous, folder } = eventData(lang);
-  return Array.from({ length: 13 }, (_, i) => {
-    const at = new Date(Date.parse("2026-12-05T09:50:00Z") - i * 600000).toISOString();
-    const title = i === 0 ? type.sample.title : i === 1 ? previous : type.sample.title + " #" + (13 - i);
-    return {
-      ...type.sample,
-      title,
+  const { type, history } = eventData(lang);
+  return history.map(
+    ({ at, ...event }, i): PluginEvent => ({
+      body: event.title,
+      ...(event as Partial<PluginEvent>),
+      type: type.type,
+      title: event.title,
       id: "event-" + i,
       plugin: "mail",
       at,
       received_at: at,
-      ...(i === 1 && { body: previous }),
-      ...(i === 2 && { source: { id: "projects", name: folder } }),
-      ...(i < 2 ? { entry: "event-mail", version: 1 } : { key: "thread-" + i }),
-    };
-  });
+      ...("entry" in event && { version: 1 }),
+    }),
+  );
 }
+
+/** More topics than the sample's own, to look one up among. */
+export const sampleTopics = (lang: string) => (eventDemo() ? eventData(lang).topics : []);
 
 export function sampleMatter(e: PluginEvent, pluginName: string, count: number, domain: string): Matter {
   return {

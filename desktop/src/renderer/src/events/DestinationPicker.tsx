@@ -1,275 +1,153 @@
-import { Check, ChevronDown, MessageSquare, MessagesSquare, Search, SquarePen } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import { runDetached } from "../../../shared/detached";
+import { ChevronDown } from "lucide-react";
+import { type ReactNode, useRef, useState } from "react";
 import { Chip } from "../detail/NewSessionTarget";
 import { useT } from "../i18n";
-import { Logo } from "../marks/AgentMark";
-import { useModuleDomains } from "../nav/modules";
 import { DropMenu, type MenuActions, MenuItem, SubMenu } from "../ui/ContextMenu";
 import { Icon } from "../ui/Icon";
-import { type Choice, type Destination, type Kind, type Mode, type Page, targets } from "./destinations";
+import { ChoiceMark, DestinationList } from "./DestinationList";
+import { type Choice, type Destination, ICONS, type Kind, type Mode, type Offers } from "./destinations";
 
-const labels: Record<Mode, string> = { session: "eventsUI.toSession", topic: "eventsUI.toTopic", new_session: "eventsUI.newSession", new_topic: "eventsUI.newTopic", same: "tasks.same" };
+const LABELS: Record<Mode, string> = { session: "eventsUI.toSession", topic: "eventsUI.toTopic", new_session: "eventsUI.newSession", new_topic: "eventsUI.newTopic", same: "tasks.same" };
+const kindOf = (mode: Mode): Kind => (mode === "topic" || mode === "new_topic" ? "topic" : "session");
 
 interface Props {
   domain: string;
   value: Destination;
+  /** What there is to pick from. */
+  offers: Offers;
+  /** The domain has topics. */
+  topics: boolean;
   onChange: (value: Destination) => void;
+  /** An automation starts sessions, or one it goes on in, and never a topic. */
   automation?: boolean;
+  /** Where the focus goes after a pick; without it, back to the button. */
+  prompt?: () => HTMLElement | null;
 }
 
-/** The first menu only names destinations. Preserve both picks while switching between them. */
-export function DestinationPicker({ domain, value, onChange, automation = false }: Props) {
+/**
+ * Where something goes (components §11): “Session” and “Topic” over what each can be. “Existing” only leads to the list
+ * of them, over the same button: until one is picked there, nothing changed. Both picks stay while going between them.
+ */
+export function DestinationPicker({ domain, value, offers, topics, onChange, automation = false, prompt }: Props) {
   const t = useT();
-  const enabled = useModuleDomains("topics");
-  const topics = !enabled || enabled.includes(domain);
-  const [pages, setPages] = useState<Partial<Record<Kind, Page>>>({});
-  const second = useRef<HTMLButtonElement>(null);
-  const auto = useRef(false);
   const { mode } = value;
-  useEffect(() => {
-    let current = true;
-    setPages({});
-    const load = (kind: Kind, query = "") =>
-      targets(domain, kind, query).then(
-        (page) => {
-          if (current) setPages((old) => ({ ...old, [kind]: page }));
-        },
-        () => undefined,
-      );
-    runDetached("events.destinations", load("session"));
-    if (topics) runDetached("events.topics", load("topic"));
-    return () => {
-      current = false;
-    };
-  }, [domain, topics]);
+  const kind = mode === "session" || mode === "topic" ? mode : null;
+  const first = useRef<HTMLButtonElement>(null);
+  const second = useRef<HTMLButtonElement>(null);
+  const shut = useRef<MenuActions>(null);
+  /** The list opened over the first button: its rows stay in it while it closes. */
+  const [listed, list] = useState<{ of: Kind; open: boolean }>();
+  /** What was picked in the menu that is closing. */
+  const picked = useRef<Mode | null>(null);
+  const label = t(automation && mode === "new_session" ? "tasks.everyNew" : LABELS[mode]);
+
   const pick = (next: Mode) => {
-    auto.current = next === "topic" || next === "session";
-    onChange({ ...value, mode: next });
+    picked.current = next;
+    if (next !== "session" && next !== "topic") onChange({ ...value, mode: next });
   };
-  const item = (next: Mode, label: string) => (
+  const choose = (of: Kind, choice: Choice) => {
+    picked.current = of;
+    onChange({ ...value, mode: of, [of]: choice });
+  };
+  const opened = () => {
+    picked.current = null;
+  };
+  const after = (from: typeof first) => () => (picked.current && prompt?.()) || from.current;
+  const item = (next: Mode, name: string) => (
     <MenuItem checked={mode === next} onClick={() => pick(next)}>
-      {t(label)}
+      {t(name)}
     </MenuItem>
   );
-  const existing = (kind: Kind) => (pages[kind]?.items.length || pages[kind]?.archivedOnly || value[kind] ? item(kind, automation ? labels[kind] : "eventsUI.existing") : null);
-  const branch = (kind: Kind, newKind: Mode) => (
-    <SubMenu
-      icon={kind === "topic" ? MessagesSquare : MessageSquare}
-      checked={mode === kind || mode === newKind}
-      label={t("eventsUI." + kind)}
-      menu={
-        <>
-          {item(newKind, "eventsUI.new")}
-          {existing(kind)}
-        </>
-      }
+  const listOf = (of: Kind, close: () => void) => (
+    <DestinationList
+      domain={domain}
+      kind={of}
+      selected={value[of]}
+      onPick={(choice) => {
+        choose(of, choice);
+        close();
+      }}
     />
   );
-  const menu = automation ? (
-    <>
-      {item("new_session", "tasks.everyNew")}
-      {item("same", "tasks.same")}
-      {existing("session")}
-      {topics && existing("topic")}
-    </>
-  ) : (
-    <>
-      {branch("session", "new_session")}
-      {topics && branch("topic", "new_topic")}
-    </>
-  );
-  const label = t(automation && mode === "new_session" ? "tasks.everyNew" : labels[mode]);
-  const kind = mode === "session" || mode === "topic" ? mode : null;
-  const choice = kind ? value[kind] : undefined;
-  const title = choice?.title || t(kind === "topic" ? "eventsUI.chooseTopic" : "eventsUI.chooseSession");
-  const actions = useRef<MenuActions>(null);
+  // Leaving the menu for the list keeps the focus here: the list opens at this button.
+  const toList = () => (picked.current === "session" || picked.current === "topic" ? first.current : after(first)());
+  const branch = (of: Kind, items: ReactNode) => <SubMenu icon={ICONS[of]} checked={kindOf(mode) === of} label={t("eventsUI." + of)} finalFocus={toList} menu={items} />;
+  const existing = (of: Kind) => (offers[of] || value[of]) && item(of, "eventsUI.existing");
+  const closeList = () => list(listed && { ...listed, open: false });
   return (
-    <>
+    <div className="contents" data-destination="">
       <DropMenu
+        side="top"
+        triggerRef={first}
         label={automation ? t("tasks.session") : label}
-        trigger={<Chip icon={mode === "new_session" ? SquarePen : mode === "session" || mode === "same" ? MessageSquare : MessagesSquare} text={label} />}
-        menu={menu}
+        className="shrink-0 rounded-item"
+        finalFocus={toList}
+        onOpen={opened}
         onClosed={() => {
-          if (auto.current) {
-            auto.current = false;
-            second.current?.click();
-          }
+          const next = picked.current;
+          if (next !== "session" && next !== "topic") return;
+          // The button has the focus again a frame later: the list takes it from there.
+          requestAnimationFrame(() => {
+            picked.current = null;
+            list({ of: next, open: true });
+          });
         }}
+        trigger={<Chip icon={ICONS[kindOf(mode)]} text={label} />}
+        menu={
+          <>
+            {branch(
+              "session",
+              <>
+                {item("new_session", automation ? "tasks.each" : "eventsUI.new")}
+                {automation && item("same", "tasks.one")}
+                {existing("session")}
+              </>,
+            )}
+            {topics &&
+              (automation
+                ? (offers.topic || value.topic) && (
+                    <MenuItem icon={ICONS.topic} checked={mode === "topic"} onClick={() => pick("topic")}>
+                      {t("eventsUI.topic")}
+                    </MenuItem>
+                  )
+                : branch(
+                    "topic",
+                    <>
+                      {item("new_topic", "eventsUI.new")}
+                      {existing("topic")}
+                    </>,
+                  ))}
+          </>
+        }
+      />
+      <DropMenu
+        side="top"
+        label={t(listed?.of === "topic" ? "eventsUI.topic" : "eventsUI.session")}
+        at={{ open: listed?.open === true, anchor: first, close: closeList }}
+        onOpen={opened}
+        finalFocus={after(first)}
+        menu={listed && listOf(listed.of, closeList)}
       />
       {kind && (
         <DropMenu
+          side="top"
           key={kind}
-          actions={actions}
+          actions={shut}
           triggerRef={second}
-          label={title}
-          className="min-w-0 max-w-full"
+          label={value[kind]?.title || t("detail.untitled")}
+          className="min-w-0 rounded-item"
+          finalFocus={after(second)}
+          onOpen={opened}
           trigger={
-            <span className="flex h-hit min-w-0 items-center gap-tight rounded-item px-1 text-small text-text2 hover:bg-fill">
-              <Mark choice={choice} />
-              <span className="truncate">{title}</span>
-              <Icon icon={ChevronDown} className="size-icon-sm shrink-0" />
+            <span className="flex h-hit max-w-full min-w-0 items-center gap-tight rounded-item px-1 text-small text-text2 hover:bg-fill hover:text-text">
+              {kind === "session" && <ChoiceMark kind={kind} choice={value[kind]} small />}
+              <span className="max-w-label truncate">{value[kind]?.title || t("detail.untitled")}</span>
+              <Icon icon={ChevronDown} className="size-icon-sm shrink-0 text-text3" />
             </span>
           }
-          menu={
-            <Results
-              domain={domain}
-              kind={kind}
-              initial={pages[kind]}
-              selected={choice?.id}
-              onPick={(hit) => {
-                onChange({ ...value, [kind]: hit });
-                actions.current?.close();
-              }}
-            />
-          }
+          menu={listOf(kind, () => shut.current?.close())}
         />
       )}
-    </>
-  );
-}
-
-function Mark({ choice }: { choice: Choice | undefined }) {
-  return choice?.agent ? (
-    <span className="size-icon shrink-0">
-      <Logo agent={choice.agent} />
-    </span>
-  ) : null;
-}
-
-function Results({ domain, kind, selected, initial, onPick }: { domain: string; kind: Kind; selected: string | undefined; initial: Page | undefined; onPick: (hit: Choice) => void }) {
-  const t = useT();
-  const [query, setQuery] = useState("");
-  const [page, setPage] = useState<Page | undefined>(initial);
-  const [failed, setFailed] = useState(false);
-  const [active, setActive] = useState(0);
-  const field = useRef<HTMLInputElement>(null);
-  const picked = useRef<HTMLButtonElement>(null);
-  const busy = useRef(false);
-  const seq = useRef(0);
-  const hits = page?.items ?? [];
-  useEffect(() => {
-    const token = ++seq.current;
-    setActive(0);
-    setFailed(false);
-    busy.current = false;
-    if (!query && initial) {
-      setPage(initial);
-      return;
-    }
-    setPage(undefined);
-    const timer = window.setTimeout(
-      () =>
-        runDetached(
-          "events.search",
-          targets(domain, kind, query).then(
-            (result) => {
-              if (token === seq.current) setPage(result);
-            },
-            () => {
-              if (token === seq.current) setFailed(true);
-            },
-          ),
-        ),
-      120,
-    );
-    return () => window.clearTimeout(timer);
-  }, [query, domain, kind, initial]);
-  const more = () => {
-    if (!page?.next || busy.current) return;
-    const token = seq.current;
-    busy.current = true;
-    runDetached(
-      "events.more",
-      targets(domain, kind, query, page.next).then(
-        (next) => {
-          if (token !== seq.current) return;
-          busy.current = false;
-          const ids = new Set(hits.map((h) => h.id));
-          setPage({ items: [...hits, ...next.items.filter((h) => !ids.has(h.id))], next: next.next });
-        },
-        () => {
-          if (token === seq.current) {
-            busy.current = false;
-            setFailed(true);
-          }
-        },
-      ),
-    );
-  };
-  useEffect(() => {
-    const input = field.current;
-    input?.focus({ preventScroll: true });
-    function key(e: KeyboardEvent) {
-      if (!input || input.closest("[data-ending-style]") || e.isComposing || e.metaKey || e.ctrlKey || e.key === "Tab" || e.key === "Escape") return;
-      e.stopPropagation();
-      if (e.key === "Enter") {
-        e.preventDefault();
-        const hit = hits[active];
-        if (hit) onPick(hit);
-      }
-      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-        e.preventDefault();
-        setActive((i) => Math.max(0, Math.min(hits.length - 1, i + (e.key === "ArrowDown" ? 1 : -1))));
-      }
-    }
-    window.addEventListener("keydown", key, true);
-    return () => window.removeEventListener("keydown", key, true);
-  }, [hits, active, onPick]);
-  useEffect(() => {
-    if (hits[active]) picked.current?.scrollIntoView({ block: "nearest" });
-  }, [active, hits]);
-  return (
-    <div className="flex w-dialog max-w-full flex-col" data-destination-list={kind}>
-      <label className="flex h-menu-item items-center gap-1 px-1 text-text2">
-        <Icon icon={Search} />
-        <input
-          ref={field}
-          type="search"
-          aria-label={t("sidebar.search")}
-          // design-lint: allow H13 (the search control of the existing destination list)
-          placeholder={t("sidebar.search")}
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          className="min-w-0 flex-1 bg-transparent text-text outline-none"
-        />
-      </label>
-      <div
-        className="event-targets overflow-y-auto"
-        onScroll={(e) => {
-          const a = e.currentTarget;
-          if (a.scrollTop + a.clientHeight >= a.scrollHeight - 1) more();
-        }}
-      >
-        {hits.map((hit, i) => (
-          <button
-            type="button"
-            key={hit.id}
-            ref={i === active ? picked : null}
-            role="menuitem"
-            tabIndex={-1}
-            onClick={() => onPick(hit)}
-            onPointerMove={() => setActive(i)}
-            className={`flex h-menu-item w-full items-center gap-1 rounded-item px-1 text-left ${i === active ? "bg-sel" : ""}`}
-          >
-            <Mark choice={hit} />
-            <span className="min-w-0 flex-1 truncate">{hit.title || t("detail.untitled")}</span>
-            <span className="max-w-label truncate text-text3">{hit.detail}</span>
-            {hit.id === selected && <Icon icon={Check} />}
-          </button>
-        ))}
-        {failed ? (
-          <div role="alert" className="px-1 text-err">
-            {t("plugins.errors.change")}
-          </div>
-        ) : (
-          hits.length === 0 && (
-            <div role="status" className="px-1 text-text3">
-              {t(!page ? "sidebar.loading" : kind === "topic" ? "eventsUI.noTopic" : "eventsUI.noSession")}
-            </div>
-          )
-        )}
-      </div>
     </div>
   );
 }

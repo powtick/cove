@@ -10,8 +10,9 @@ import { TargetChips } from "../detail/NewSessionTarget";
 import { startAgent, useAgentsOn } from "../detail/new-session";
 import { Pills } from "../detail/SessionPills";
 import { DestinationPicker } from "../events/DestinationPicker";
-import type { Destination } from "../events/destinations";
+import { type Destination, useOffers } from "../events/destinations";
 import { useT } from "../i18n";
+import { useModuleDomains } from "../nav/modules";
 import { rememberModel } from "../settings/last-model";
 import { canAttachFiles, connectionOf, deviceTarget, folderAt, hasChat, hasModel, type NewAction, onlyDomain, projectOf, type Snapshot, type TaskAction, targetOf, writesCommands } from "../shared";
 import { useStore } from "../store";
@@ -52,6 +53,9 @@ export function LaunchFields({
   const mine = action.kind === "new" ? action : null;
   const command = mine !== null && writesCommands(mine.agent);
   const { prompt: text, attachments } = action;
+  const offers = useOffers(domain);
+  const withTopics = useModuleDomains("topics");
+  const topics = !withTopics || withTopics.includes(domain);
   const [stored, pick] = useState<Destination>(() => initial(snap, action, same));
   const destination = mine ? { ...stored, mode: same ? ("same" as const) : ("new_session" as const) } : stored;
   const choose = (next: Destination) => {
@@ -65,7 +69,7 @@ export function LaunchFields({
   return (
     <div ref={box} className={`flex flex-col gap-1 ${command ? "command-box" : ""}`}>
       <div className="flex min-w-0 flex-wrap items-center gap-x-tight">
-        {!command && <DestinationPicker domain={domain} value={destination} onChange={choose} automation />}
+        {!command && <DestinationPicker domain={domain} value={destination} offers={offers} topics={topics} onChange={choose} automation />}
         {mine && <Where snap={snap} action={mine} prompt={prompt} onChange={onChange} />}
       </div>
       <ComposerBox
