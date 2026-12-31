@@ -13,6 +13,7 @@ import { HUB_VERSION, seedHub } from "../../contract/hub-fixture.js";
 import { backupSources, FakeScheduler, fixtureRandom, MemoryTarget, testMasterKey, unusedAttachmentStore, unusedFsBlobStore } from "./fakes.js";
 
 export interface TestAppOptions {
+  readonly plugins?: HubAppOptions["plugins"];
   readonly update?: HubAppOptions["update"];
   readonly modules?: readonly HubModule[];
   readonly seed?: Seed;
@@ -54,6 +55,7 @@ export async function runTestApp(db: SqlDatabase, options: TestAppOptions): Prom
   });
   const randomBytes = fixtureRandom();
   return HubApp.start({
+    ...(options.plugins && { plugins: options.plugins }),
     ...(options.update && { update: options.update }),
     ...(options.modules && { modules: options.modules }),
     db,

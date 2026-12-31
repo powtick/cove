@@ -9,7 +9,7 @@ import { ERRORS, type ErrorName, isErrorName } from "../../ops/index.js";
 import type { SqlRunner } from "../../platform/db.js";
 import type { Clock } from "../../shared/clock.js";
 import { REQUEST_KEEP_MS } from "../../shared/constants.js";
-import { claimRequest, forgetRequest, type Settled, settleRequest } from "../db/repos/requests.js";
+import { claimRequest, forgetRequest, markUnknown, type Settled, settleRequest } from "../db/repos/requests.js";
 import { type Outcome, ok, refuse } from "../outcome.js";
 import { errorData } from "./frames.js";
 
@@ -76,7 +76,10 @@ export function storedRefusal(stored: JsonValue | null): Outcome<never> {
  * secret in it is not kept: the row says the call finished, and a repeat answers `result_unknown`.
  */
 export async function finish(db: SqlRunner, clock: Clock, ref: RequestRef, outcome: Outcome<JsonValue>, secretResult: boolean): Promise<void> {
-  if (!outcome.ok && outcome.error === "result_unknown") return;
+  if (!outcome.ok && outcome.error === "result_unknown") {
+    await markUnknown(db, ref.scope, ref.request_id, clock.now());
+    return;
+  }
   if (!outcome.ok && ERRORS[outcome.error].retryable) {
     await forgetRequest(db, ref.scope, ref.request_id);
     return;

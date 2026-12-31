@@ -8,12 +8,14 @@ import { eventPage, listPluginEvents } from "../../../src/hub/db/repos/plugin-ev
 import { recoverPluginNotices } from "../../../src/hub/db/repos/plugin-notices.js";
 import { inboxChange, resolveForward, triggerRefs } from "../../../src/hub/gateway/cli-events.js";
 import { decideOp } from "../../../src/hub/gateway/policy/index.js";
+import { Inbox } from "../../../src/hub/modules/inbox/service.js";
 import { Deliveries } from "../../../src/hub/modules/plugins/deliver.js";
 import { PushCoordinator } from "../../../src/hub/modules/push/coordinator.js";
 import { ok, refuse } from "../../../src/hub/outcome.js";
 import { Presence } from "../../../src/hub/presence.js";
 import { authoredInput } from "../../../src/hub/sessions/letter.js";
 import { requestScopeOf } from "../../../src/hub/stamp.js";
+import { OPS, TERMINAL_AGENT } from "../../../src/ops/index.js";
 import { testSecretBox } from "../support/fakes.js";
 import { closeFixture, event, fixture } from "./service-fixture.js";
 
@@ -86,7 +88,7 @@ test("overlapping app submissions wait for the first session, failures allow a f
   };
   const [a, b] = await Promise.all([service.deliver("c:one", request, send), service.deliver("c:two", { ...request, request_id: "m2" }, send)]);
   expect(a).toMatchObject({ ok: true, value: { session: "created" } });
-  expect(b).toEqual(refuse("conflict", { session: "created" }));
+  expect(b).toEqual(refuse("conflict", { session: "created", input_id: a.ok ? a.value.input_id : "" }));
   expect(sent).toBe(1);
   expect(decideOp({ op: "plugin/deliver", stage: "ready", principal: { kind: "person", device: "d" } })).toMatchObject({ kind: "refuse" });
 });
@@ -318,4 +320,116 @@ test("source labels resolve to stable IDs for task and Inbox rules", async () =>
   expect(rule).toMatchObject({ ok: true, value: { inbox: { sources: [{ id: "id1", name: "Projects" }] } } });
   const trigger = await triggerRefs(f.db, { kind: "event", plugin: f.plugin, types: [event.type], sources: [{ id: "Projects", name: "Projects" }] });
   expect(trigger).toMatchObject({ ok: true, value: { sources: [{ id: "id1", name: "Projects" }] } });
+});
+
+for (const action of ["done", "later"] as const) {
+  test(`card ${action} handles the frozen prefix while row actions still check versions`, async () => {
+    const f = await routing();
+    const inbox = new Inbox({ ...f, domain: "hub", presence: new Presence(), changed: async () => undefined });
+    await f.set(true);
+    await f.emit("A", "thread");
+    const current = await f.emit("A", "thread");
+    const [entry] = await f.list();
+    if (!entry || !current) throw new Error("Missing snapshot");
+    const next = await f.emit("A", "thread", { at: "2029-12-31T23:00:00Z", title: "Late arrival" });
+    if (!next) throw new Error("Missing tail");
+    const page = await eventPage(f.db, f.plugin, { entry: entry.id, through: current.id, limit: 10 });
+    expect(page.total).toBe(2);
+    expect(page.items.map((e) => e.id)).not.toContain(next.id);
+    const op = `inbox/${action}` as const;
+    expect(await inbox.mark(op, { entry: entry.id, version: entry.version })).toMatchObject({ ok: false, error: "conflict" });
+    expect(await inbox.mark(op, { entry: entry.id, through: "other" })).toMatchObject({ ok: false, error: "conflict" });
+    const result = await inbox.mark(op, { entry: entry.id, through: current.id });
+    expect(result).toMatchObject({
+      ok: true,
+      value: {
+        result: {
+          entry: { request: current.id, state: action, event: { count: 2 } },
+          remaining: { id: entry.id, request: next.id, state: "open", title: "Late arrival", event: { count: 1 } },
+        },
+      },
+    });
+    if (!result.ok) throw new Error("mark failed");
+    const handled = result.value.result.entry;
+    expect(handled.id).not.toBe(entry.id);
+    expect(result.value.effects?.inbox).toContain(entry.id);
+    expect(result.value.effects?.inbox).toContain(handled.id);
+    expect(await inbox.mark(op, { entry: entry.id, through: current.id })).toMatchObject({ ok: false, error: "conflict" });
+    expect(await f.list()).toHaveLength(action === "later" ? 2 : 1);
+    await f.emit("A", "thread");
+    expect(await f.list()).toMatchObject([{ id: entry.id, state: "open", event: { count: action === "later" ? 4 : 2 } }]);
+    const last = await f.list();
+    expect(await inbox.mark(op, { entry: entry.id, through: last[0]?.request })).toMatchObject({ ok: true, value: { result: { entry: { id: entry.id, state: action } } } });
+  });
+}
+
+test("delivery allows new arrivals before submit but never skips a member of the frozen card", async () => {
+  const f = await routing();
+  await f.set(true);
+  const first = await f.emit("A", "thread");
+  const second = await f.emit("A", "thread");
+  const [entry] = await f.list();
+  const newest = await f.emit("A", "thread");
+  if (!entry || !first || !second || !newest) throw new Error("Missing thread");
+  const service = new Deliveries(f);
+  const req = {
+    entry: entry.id,
+    version: entry.version,
+    request_id: "deliver",
+    events: [second.id, first.id],
+    target: { kind: "new_session" as const, device: "d", agent: "codex", place: { workspace: "here" } },
+  };
+  expect(await service.deliver("c:a", { ...req, events: [second.id] }, async () => ok("wrong"))).toEqual(refuse("conflict"));
+  expect(await service.deliver("c:a", req, async () => ok("one"))).toMatchObject({ ok: true, value: { session: "one" } });
+  expect(await f.list()).toMatchObject([{ id: entry.id, request: newest.id, event: { count: 1 } }]);
+});
+
+test("a single card read includes availability and the current destination for this installation, source and thread", async () => {
+  const f = await routing();
+  await f.set(true);
+  const { db, clock, plugin } = f;
+  const first = await f.emit("A", "same");
+  if (!first) throw new Error("Missing event");
+  const read = async (id = first.id, topics = true) => {
+    const page = await eventPage(db, plugin, { event: id, limit: 1 }, topics);
+    return OPS["plugin/events"].result.parse({ ...page, cursor: { epoch: 1, seq: 0 } }).destinations;
+  };
+  const none = { has_sessions: false, has_topics: false, previous: null };
+  expect(await read()).toEqual(none);
+  const now = clock.now();
+  await insertDevice(db, { id: "d", hardware_id: "hw", name: "Desk", platform: "macos" }, now);
+  await insertNode(db, { device_id: "d", host_id: "host", version: "0.1.0", protocol: 1, install: "direct" }, now);
+  const seed = async (id: string, agent: string) => {
+    await db.query(
+      `insert into sessions(id,node_device_id,created_by,opened_at,created_at,updated_at,archived_at)
+      values($1,'d','{"kind":"device","device":"d"}',$2,$2,$2,$2)`,
+      [id, now.toISOString()],
+    );
+    const summary = { id, title: "Title " + id, agent: { id: agent }, workspace: { repo: { name: "Repo " + id } } };
+    await db.query("insert into abp_summaries(session,archived,last_activity_at,summary) values ($1,true,$2,$3)", [id, now.toISOString(), JSON.stringify(summary)]);
+  };
+  await seed("term", TERMINAL_AGENT);
+  expect(await read()).toEqual(none);
+  await seed("s1", "codex");
+  expect(await read()).toEqual({ ...none, has_sessions: true });
+  await db.query("insert into session_topics(id,name,main_session,created_at,updated_at) values ('t','Topic','s1',$1,$1)", [now.toISOString()]);
+  const service = new Deliveries(f);
+  expect((await service.deliver("c:a", { request_id: "direct", events: [first.id], target: { kind: "session", session: "s1" } }, async () => ok("s1"))).ok).toBe(true);
+  const second = await f.emit("A", "same");
+  const other = await f.emit("B", "same");
+  if (!second?.entry || !other) throw new Error("No entries");
+  const direct = { has_topics: true, has_sessions: true, previous: { kind: "session" as const, id: "s1", title: "Title s1", agent: "codex", device: "Desk" } };
+  expect(await read(second.id)).toEqual(direct);
+  expect((await eventPage(db, plugin, { entry: second.entry, limit: 1 })).destinations).toBeUndefined();
+  expect((await read(other.id))?.previous).toBeNull();
+  expect((await eventPage(db, plugin, { limit: 10 })).destinations).toBeUndefined();
+  expect((await service.deliver("c:a", { request_id: "topic", events: [second.id], target: { kind: "topic", topic: "t" } }, async () => ok("s1"))).ok).toBe(true);
+  await seed("s2", "codex");
+  await db.query("update session_topics set main_session='s2',name='Renamed' where id='t'");
+  expect((await read())?.previous).toEqual({ kind: "topic", id: "t", title: "Renamed", lead: "s2", repo: "Repo s2" });
+  expect(await read(first.id, false)).toEqual({ ...none, has_sessions: true });
+  await db.query("delete from session_topics");
+  expect(await read()).toEqual({ ...none, has_sessions: true });
+  await db.query("update nodes set removed_at=$1", [now.toISOString()]);
+  expect(await read()).toEqual(none);
 });

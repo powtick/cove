@@ -230,7 +230,7 @@ public enum CoveOps {
     /// Puts an entry off. It comes back by itself when something new happens to it.
     public static let inboxLater = CoveMethod<InboxDoneParams, InboxDoneResult>(name: "_cove/inbox/later")
     /// Takes an entry back to the open ones, put off or ticked off.
-    public static let inboxRestore = CoveMethod<InboxDoneParams, InboxDoneResult>(name: "_cove/inbox/restore")
+    public static let inboxRestore = CoveMethod<InboxRestoreParams, InboxRestoreResult>(name: "_cove/inbox/restore")
     /// The domain's plugins.
     public static let pluginList = CoveMethod<PluginListParams, PluginListResult>(name: "_cove/plugin/list")
     /// One plugin, its manifest and its settings.

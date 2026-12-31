@@ -335,7 +335,7 @@ export const OP_HANDLERS: ReadonlyMap<OpName, OpRun> = new Map([
   entry("plugin/login_answer", OPS["plugin/login_answer"].params, (c, p) => onPlugins(c, (deps) => pluginLoginAnswer(deps, p))),
   entry("plugin/login_cancel", OPS["plugin/login_cancel"].params, (c, p) => onPlugins(c, (deps) => pluginLoginCancel(deps, p))),
   entry("plugin/recent", OPS["plugin/recent"].params, (c, p) => onPlugins(c, (deps) => pluginRecent(deps, p))),
-  entry("plugin/events", OPS["plugin/events"].params, (c, p) => onPlugins(c, (deps) => pluginEvents(deps, p))),
+  entry("plugin/events", OPS["plugin/events"].params, (c, p) => onPlugins(c, (deps) => pluginEvents(deps, p, c.deps.modules.includes("topics")))),
   entry("plugin/inbox", OPS["plugin/inbox"].params, (c, p) =>
     onPlugins(c, async (deps) => {
       const row = await inboxChange(deps.db, p);

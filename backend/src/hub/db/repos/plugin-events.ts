@@ -1,5 +1,5 @@
 // `plugin_events` (docs/architecture/tables.md §3.10): what plugins received, by the order the hub kept it.
-import { type OpParams, type PluginEvent, type PluginEventInput, PluginEventSchema } from "../../../ops/index.js";
+import { type OpParams, type OpResult, type PluginEvent, type PluginEventInput, PluginEventSchema, TERMINAL_AGENT } from "../../../ops/index.js";
 import type { SqlRow, SqlRunner } from "../../../platform/db.js";
 import { flag, int, intOrNull, iso, json, text, textOrNull } from "./row.js";
 
@@ -55,6 +55,7 @@ function selection(plugin: string, p: Options) {
   const bind = (v: string) => "$" + params.push(v);
   const filters = ["plugin_id=$1"];
   if (p.type) filters.push("type=" + bind(p.type));
+  if (p.through) filters.push("id<=" + bind(p.through));
   if (p.event) filters.push("id=" + bind(p.event));
   if (p.entry) filters.push("inbox_entry=" + bind(p.entry), "exists(select 1 from inbox_entries i where i.id=inbox_entry and i.state in ('open','later'))");
   if (p.source) {
@@ -84,24 +85,62 @@ export async function listPluginEvents(db: SqlRunner, plugin: string, p: Options
   return rows.map(eventRow);
 }
 
-export async function eventPage(db: SqlRunner, plugin: string, p: Options) {
+export async function eventPage(db: SqlRunner, plugin: string, p: Options, topics = true) {
   const { where, params } = selection(plugin, p);
   const items = await listPluginEvents(db, plugin, p);
-  const [count] = (await db.query(`select count(*) as n from plugin_events where ${where}`, params)).rows;
-  const total = count ? int(count, "n") : 0;
+  let total = items.length;
+  if (!p.event || p.after) {
+    const [count] = (await db.query(`select count(*) as n from plugin_events where ${where}`, params)).rows;
+    total = count ? int(count, "n") : 0;
+  }
   const sources = p.with_sources ? await eventSources(db, plugin, p.type ? [p.type] : []) : undefined;
-  const e = p.event ? items[0] : undefined;
-  const [prior] = e?.key
-    ? (
-        await db.query(
-          `select m.session_id from plugin_events e join plugin_event_links l on l.event_id=e.id join plugin_event_messages m using(input_id)
-   where e.plugin_id=$1 and hashtext(e.key)=hashtext($2) and e.key=$2 and e.source->>'id' is not distinct from $3 and m.session_id is not null
-   order by m.created_at desc,m.input_id desc limit 1`,
-          [plugin, e.key, e.source?.id ?? null],
-        )
-      ).rows
-    : [];
-  return { items, total, ...(sources && { sources }), ...(prior && { previous: text(prior, "session_id") }) };
+  const card = p.event ? await cardDestinations(db, plugin, items[0], topics) : undefined;
+  return { items, total, ...(sources && { sources }), ...card };
+}
+
+type Destinations = NonNullable<OpResult<"plugin/events">["destinations"]>;
+
+/** Probe for existence, never load or sort the picker lists. Resolve just the last target.
+ * A session chosen directly stays a session even when it belongs to a topic. */
+async function cardDestinations(db: SqlRunner, plugin: string, e: PluginEvent | undefined, topics: boolean) {
+  const [r] = (
+    await db.query(
+      `with eligible as not materialized (
+    select s.id, a.summary::jsonb as info, d.name as device
+    from sessions s join abp_summaries a on a.session=s.id join devices d on d.id=s.node_device_id
+    join nodes n on n.device_id=s.node_device_id and n.removed_at is null
+    where s.purpose is null and a.summary::jsonb->'agent'->>'id' <> $4
+  ), prior as (
+    select m.session_id, m.topic_id from plugin_events e join plugin_event_links l on l.event_id=e.id join plugin_event_messages m using(input_id)
+    where e.plugin_id=$1 and e.key is not null and hashtext(e.key)=hashtext($2) and e.key=$2 and e.source->>'id' is not distinct from $3 and m.session_id is not null
+    order by m.created_at desc,m.input_id desc limit 1
+  )
+  select exists(select from eligible) as has_sessions,
+    (select count(*) from plugin_events where inbox_entry=$6 and id<=$7) as entry_count,
+    (select m.input_id from plugin_event_links l join plugin_event_messages m using(input_id)
+       where l.event_id=$7 and l.manual and m.session_id is not null order by m.created_at desc,m.input_id desc limit 1) as delivery_id,
+    $5 and exists(select from session_topics t join eligible s on s.id=t.main_session) as has_topics,
+    p.session_id, s.id as lead, t.id as topic, t.name,
+    coalesce(nullif(s.info->>'title',''),s.info#>>'{workspace,name}','') as title,
+    s.info#>>'{agent,id}' as agent, s.device, coalesce(s.info#>>'{workspace,repo,name}',s.info#>>'{workspace,name}') as repo
+  from (values (1)) seed(x) left join prior p on true
+  left join session_topics t on $5 and t.id=p.topic_id
+  left join eligible s on s.id=case when p.topic_id is null then p.session_id else t.main_session end`,
+      [plugin, e?.key ?? null, e?.source?.id ?? null, TERMINAL_AGENT, topics, e?.entry ?? null, e?.id ?? null],
+    )
+  ).rows;
+  if (!r) throw new Error("Missing destination availability");
+  const lead = textOrNull(r, "lead");
+  const topic = textOrNull(r, "topic");
+  const repo = textOrNull(r, "repo");
+  const destinations: Destinations = { has_sessions: flag(r, "has_sessions"), has_topics: flag(r, "has_topics"), previous: null };
+  if (lead)
+    destinations.previous = topic
+      ? { kind: "topic", id: topic, title: text(r, "name"), lead, ...(repo && { repo }) }
+      : { kind: "session", id: lead, title: text(r, "title"), agent: text(r, "agent"), device: text(r, "device") };
+  const previous = textOrNull(r, "session_id");
+  const deliveryId = textOrNull(r, "delivery_id");
+  return { destinations, ...(e?.entry && { entry_count: int(r, "entry_count") }), ...(deliveryId && { delivery_id: deliveryId }), ...(e && previous && { previous }) };
 }
 
 /** When each of these plugins last received something, by plugin id; test events do not count. */

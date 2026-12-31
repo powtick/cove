@@ -17,6 +17,11 @@
       "type": "string",
       "minLength": 1
     },
+    "through": {
+      "description": "Include only events through this card snapshot, before paging.",
+      "type": "string",
+      "minLength": 1
+    },
     "event": {
       "type": "string",
       "minLength": 1

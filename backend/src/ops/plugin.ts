@@ -37,6 +37,22 @@ const Ref = Id.describe("The plugin's id or short name.");
 const PluginResult = z.object({ plugin: PluginSchema });
 const Settings = JsonObjectSchema.describe("By field key: a string (`text`, `select`), a boolean (`switch`) or a list of strings (`list`).");
 
+const destinations = z.object({
+  has_sessions: z.boolean(),
+  has_topics: z.boolean(),
+  previous: z
+    .object({
+      kind: z.enum(["session", "topic"]),
+      id: Id,
+      title: z.string(),
+      agent: Id.optional(),
+      device: z.string().optional(),
+      repo: z.string().optional(),
+      lead: Id.optional(),
+    })
+    .nullable(),
+});
+
 const launch = SESSION_OPS["session/create"].params.omit({ request_id: true, first_input: true, form: true });
 const destination = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("session"), session: Id }),
@@ -173,6 +189,7 @@ export const PLUGIN_OPS = {
       plugin: Ref,
       type: z.string().min(1).optional(),
       entry: Id.optional(),
+      through: Id.optional().describe("Include only events through this card snapshot, before paging."),
       event: Id.optional(),
       source: z.string().min(1).optional(),
       key: z.string().min(1).optional(),
@@ -182,6 +199,9 @@ export const PLUGIN_OPS = {
     result: watchedPage(PluginEventSchema).extend({
       total: z.int().nonnegative().optional().describe("Matching events before pagination."),
       sources: z.array(PluginAccountSchema).optional().describe("Latest names by source id for this type."),
+      destinations: destinations.optional().describe("Available choices and last usable destination for a single event."),
+      entry_count: z.int().nonnegative().optional().describe("For a single Inbox event, the group size through this event."),
+      delivery_id: Id.optional().describe("Last completed manual input for this event. Pass it as again for another hand-off."),
       previous: Id.optional().describe("For a single event, the last session used for this source and key."),
     }),
     ...read,
@@ -223,7 +243,22 @@ export const PLUGIN_OPS = {
   }),
   "plugin/deliver": defineOp({
     description: "Send stored plugin events to a session or the current lead of a topic, optionally starting one.",
-    params: z.strictObject({ request_id: RequestId, events: z.array(Id).min(1), text: z.string().optional(), target: destination, entry: Id.optional(), version: Version.optional() }),
+    params: z
+      .strictObject({
+        request_id: RequestId,
+        events: z.array(Id).min(1).optional(),
+        text: z.string().optional(),
+        target: destination,
+        entry: Id.optional(),
+        version: Version.optional(),
+        through: Id.optional().describe("Send the entry through this event without enumerating members or supplying a version."),
+        again: Id.optional().describe("The previous input_id the person saw. Reuse that selection or supply a subset in events."),
+      })
+      .refine(({ entry, version, through, events, again }) => {
+        if (through) return !!entry && !version && !events && !again;
+        if (again) return !entry && !version;
+        return !!events && (entry === undefined) === (version === undefined);
+      }),
     result: z.object({ session: Id, input_id: Id }),
     errors: ["conflict", "not_found", "not_resumable", "location_required", "service_removed", "already_live", ...SESSION_OPS["session/create"].errors],
     ...app,

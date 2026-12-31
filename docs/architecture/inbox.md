@@ -12,7 +12,7 @@ It lives on the hub (`hub/modules/inbox/`). Nodes and ABP know nothing of it, an
 | `error` | A turn that failed, a message that did not arrive, a run of an automation that failed | The session works again, the message is sent again, or the person ticks it off |
 | `done` | A turn's regular end that is the person's to know, and an automation's run that went well unless its task has `report` off | The person ticks it off, or writes in that session |
 
-- **Plugin events** use `kind: pending`, `interaction_kind: plugin_event` and `waits: false`. They count as pending and can be put off or ticked off. `request` identifies the latest event, `event` contains its type, actor and source names, test flag and group count. Fetch members with `plugin/events` filtered by `entry`. A manual app delivery verifies the version and membership before dispatch and consumes the submitted events only after success. New arrivals during dispatch remain pending.
+- **Plugin events** use `kind: pending`, `interaction_kind: plugin_event` and `waits: false`. They count as pending and can be put off or ticked off. `request` identifies the latest event, `event` contains its type, actor and source names, test flag and group count. The latest receipt id is the card's `through` boundary. Read the card by `event` for its `entry_count`. Page older items with `plugin/events` filtered by `entry` and `through`. Manual delivery sends `entry` and `through` even if no older page has been read. The hub checks the whole prefix before dispatch and consumes only those members on success. Arrivals before or during dispatch remain on the same row.
 - **Plugin decisions** come from the [hub's tool gate](plugins.md#one-decision-per-call). An entry keyed by `plugin/<id>` has `interaction_kind: plugin` and `request` equal to its id. It counts as pending and cannot be ticked off while awaiting a decision. Outside a session, the row identifies the device when available and the plugin and action by their display names. The entry includes the installation id, name and current icon from the hub. Removal leaves the name and no image. The app fetches the full structured card separately. Choice validation precedes the conditional claim. A revision request sends the person's note to the agent. Pending plugin entries survive switching the inbox off and back on. Both reading a card and claiming it check the expiry time. Completion clears the row on delivery or leaves a receipt for the person. Errors remain until explicitly dismissed. Later session turns do not clear these receipts.
 - **Whose end it is** is the rule of notifications, in one place for both ([push.md](push.md#triggers-and-filtering), `sessions/starter.ts`). One line differs: a topic's main session that a background task woke and that has something to say is in the inbox, and does not ring.
 - **What the person watched happen is not in it**: an end while the session is on screen, or seen by the time the hub reads it. Requests and errors always are.
@@ -45,11 +45,12 @@ The columns are those of [api.md §3](api.md#3-operations) and [§4.2](api.md#42
 | Operation | Parameters → return | Errors | Who | Page | Screen |
 |---|---|---|---|---|---|
 | `inbox/list` | `{ after?, limit? }` → `{ items: InboxEntry[], next?, cursor }`, the newest first, `open` and `later` | — | C | Paginated | Inbox |
-| `inbox/done` | `{ entry, version }` → `{ entry }` | — | C | — | Inbox (✓) |
-| `inbox/later` | `{ entry, version }` → `{ entry }` | — | C | — | Inbox (Later) |
+| `inbox/done` | `{ entry, version }` or `{ entry, through }` → `{ entry, remaining? }` | — | C | — | Inbox (✓) |
+| `inbox/later` | `{ entry, version }` or `{ entry, through }` → `{ entry, remaining? }` | — | C | — | Inbox (Later) |
 | `inbox/restore` | `{ entry, version }` → `{ entry }`: back to `open`, put off or ticked off | — | C | — | Inbox (Undo, Move Back) |
 
-- An entry that changed since the person saw it stays as it is: `conflict { current }`, or without `current` when it is over. So nobody ticks off what they have not seen. Ticking off one that `waits` is `forbidden`.
+- A plugin card sends `through` instead of `version` for Done and Later. It must identify a member of this live group. Only receipts up to and including that id change state. If newer events arrived, `entry` is the handled part with its own undo version and `remaining` is the original row with the newer events and their count. Both changes publish together. A fresh arrival wakes parts put off for the same thread together.
+- For list actions, an entry that changed since the person saw it stays as it is: `conflict { current }`, or without `current` when it is over. So nobody ticks off what they have not seen. Ticking off one that `waits` is `forbidden`.
 - Answering and replying are no operations of the inbox: `interaction/respond` and `session/prompt` do it, and the entry goes by itself.
 
 ```ts

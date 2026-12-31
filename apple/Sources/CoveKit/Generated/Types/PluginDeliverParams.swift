@@ -8,20 +8,26 @@ public struct PluginDeliverParams: Codable, Hashable, Sendable {
     /// Client-made UUIDv7. Repeating it with the same params returns the first result; with other
     /// params, `idempotency_mismatch`.
     public var requestID: String
-    public var events: [String]
+    public var events: [String]?
     public var text: String?
     public var target: PluginDeliverParams.Target
     public var entry: String?
     /// The object's version as last read; a different one gets `conflict`.
     public var version: Int?
+    /// Send the entry through this event without enumerating members or supplying a version.
+    public var through: String?
+    /// The previous input_id the person saw. Reuse that selection or supply a subset in events.
+    public var again: String?
 
     public init(
         requestID: String,
-        events: [String],
+        events: [String]? = nil,
         text: String? = nil,
         target: PluginDeliverParams.Target,
         entry: String? = nil,
-        version: Int? = nil
+        version: Int? = nil,
+        through: String? = nil,
+        again: String? = nil
     ) {
         self.requestID = requestID
         self.events = events
@@ -29,6 +35,8 @@ public struct PluginDeliverParams: Codable, Hashable, Sendable {
         self.target = target
         self.entry = entry
         self.version = version
+        self.through = through
+        self.again = again
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -38,20 +46,26 @@ public struct PluginDeliverParams: Codable, Hashable, Sendable {
         case target
         case entry
         case version
+        case through
+        case again
     }
 
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.requestID = try c.decode(String.self, forKey: .requestID)
-        self.events = try c.decode([String].self, forKey: .events)
+        self.events = try c.decodeIfPresent([String].self, forKey: .events)
         self.text = try c.decodeIfPresent(String.self, forKey: .text)
         self.target = try c.decode(PluginDeliverParams.Target.self, forKey: .target)
         self.entry = try c.decodeIfPresent(String.self, forKey: .entry)
         self.version = try c.decodeIfPresent(Int.self, forKey: .version)
+        self.through = try c.decodeIfPresent(String.self, forKey: .through)
+        self.again = try c.decodeIfPresent(String.self, forKey: .again)
         if self.requestID.utf16.count < 1 { throw schemaViolation("request_id must have at least 1 characters", at: c.codingPath + [CodingKeys.requestID]) }
-        if self.events.count < 1 { throw schemaViolation("events must have at least 1 elements", at: c.codingPath + [CodingKeys.events]) }
-        for e0 in self.events {
-            if e0.utf16.count < 1 { throw schemaViolation("events elements must have at least 1 characters", at: c.codingPath + [CodingKeys.events]) }
+        if let v = self.events {
+            if v.count < 1 { throw schemaViolation("events must have at least 1 elements", at: c.codingPath + [CodingKeys.events]) }
+            for e0 in v {
+                if e0.utf16.count < 1 { throw schemaViolation("events elements must have at least 1 characters", at: c.codingPath + [CodingKeys.events]) }
+            }
         }
         if let v = self.entry {
             if v.utf16.count < 1 { throw schemaViolation("entry must have at least 1 characters", at: c.codingPath + [CodingKeys.entry]) }
@@ -60,16 +74,24 @@ public struct PluginDeliverParams: Codable, Hashable, Sendable {
             if v < 1 { throw schemaViolation("version must be at least 1", at: c.codingPath + [CodingKeys.version]) }
             if v > 9007199254740991 { throw schemaViolation("version must be at most 9007199254740991", at: c.codingPath + [CodingKeys.version]) }
         }
+        if let v = self.through {
+            if v.utf16.count < 1 { throw schemaViolation("through must have at least 1 characters", at: c.codingPath + [CodingKeys.through]) }
+        }
+        if let v = self.again {
+            if v.utf16.count < 1 { throw schemaViolation("again must have at least 1 characters", at: c.codingPath + [CodingKeys.again]) }
+        }
     }
 
     public func encode(to encoder: any Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(self.requestID, forKey: .requestID)
-        try c.encode(self.events, forKey: .events)
+        try c.encodeIfPresent(self.events, forKey: .events)
         try c.encodeIfPresent(self.text, forKey: .text)
         try c.encode(self.target, forKey: .target)
         try c.encodeIfPresent(self.entry, forKey: .entry)
         try c.encodeIfPresent(self.version, forKey: .version)
+        try c.encodeIfPresent(self.through, forKey: .through)
+        try c.encodeIfPresent(self.again, forKey: .again)
     }
 
     public enum Target: Codable, Hashable, Sendable {

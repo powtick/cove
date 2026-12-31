@@ -106,7 +106,7 @@ After the hub sends a write operation, the node may have already started a proce
 - **Request numbers**:
   - each write operation that may be retried carries a stable request number.
   - The hub persists in one short transaction: the request number, scope, parameter fingerprint, state (pending / dispatched / done / failed / unknown result) and the audit record.
-  - The same request number arriving again returns the existing result directly.
+  - The same request number returns the existing result. A repeated `plugin/deliver` joins the in-flight call. On restart the receipt pins the input and original destination. A confirmed child result or an accepted input completes delivery with no new write. See [request ids](api.md#14-request-ids-and-unknown-result).
 - **Dispatch**:
   - the request number is carried along when dispatching to the node: the required `idempotency_key` of `session/create` and `session/resume`, and the `input_id` of `session/prompt` and `session/steer` (resending the same `input_id` gives a receipt with `replayed: true`).
   - ABP records `idempotency_key` in memory for only ten minutes and forgets it on Bridge restart, so deduplication relies on the hub's persistent record, with ABP's as a second line.
@@ -116,7 +116,7 @@ After the hub sends a write operation, the node may have already started a proce
   - the client shows "unknown whether it succeeded", the user checks with `_cove/request/get`, and after looking decides to retry or inspect.
 - **Completion events**: claim by the specific `input_id` or that turn; an arbitrary turn of the target session cannot stand in for it.
 - **Scheduled tasks**:
-  - each scheduled run uses the task and planned time as its unique key. Plugin events and their run assignments commit together. CLI event forwarding uses a separate keyed operation. Only the App’s `plugin/deliver` can consume an Inbox entry.
+  - each scheduled run uses the task and planned time as its unique key. Plugin events and their run assignments commit together. CLI event forwarding uses a separate keyed operation. Only the App’s `plugin/deliver` can consume the submitted Inbox events. Card actions use `through` for Done, Later and Send. Sending again after a success takes a fresh request id and `again` equal to the input id the person saw. List actions always require the exact version. Read the [card destinations](plugins.md) with its event.
   - manual "run now", the scheduled trigger and the end of a run hold the task's row while they decide what may start, so no more run at once than the task allows.
 - **Breakpoints to test**:
   - crash before and after commit;
