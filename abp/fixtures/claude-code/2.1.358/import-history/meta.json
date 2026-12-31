@@ -1,0 +1,36 @@
+{
+  "agent": "claude-code",
+  "agent_version": "2.1.358",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "Sessions already in the agent's (isolated) history are imported by a client (bridge.import@1), and one is opened.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true,
+    "import": {
+      "agents": [
+        "claude-code"
+      ]
+    },
+    "lifecycle": {
+      "agents": [
+        {
+          "id": "claude-code",
+          "version": "2.1.358"
+        }
+      ]
+    },
+    "hook_url": "http://127.0.0.1:47600/hooks"
+  },
+  "model": "deepseek-flash[1m] low (the gateway's current Flash alias)",
+  "permissions": "allow",
+  "session": "01a2cdb1-89db-71fe-887a-e2ee789536b2",
+  "notes": [
+    "animations off (the setting prefersReducedMotion)",
+    "sessions/import: {\"imported\":5,\"skipped\":144}",
+    "sessions/list after import: 1 sessions"
+  ]
+}

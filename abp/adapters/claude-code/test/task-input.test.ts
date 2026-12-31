@@ -96,12 +96,17 @@ test.each(["unordered", "incomplete"])("a list that becomes %s during navigation
   expect(strategy.step(observed(ready))).toMatchObject({ type: "abort", abort: { reason: "invalid_target" } });
 });
 
-test("stopping the last running row can move the selection to history", () => {
+const withTaskMarker = (screen: ScreenSnapshot, marker: string) => ({
+  ...screen,
+  lines: screen.lines.map((line) => line.replace(/^(\s*(?:❯ )?)[⏺●] /, `$1${marker} `)),
+});
+
+test.each(["⏺", "●"])("stopping the last running row (%s) can move the selection to history", (marker) => {
   const { strategy: stop } = launch("background-stop", 0);
-  const picker = recorded("background-stop", "003-picker");
+  const picker = withTaskMarker(recorded("background-stop", "003-picker"), marker);
   // Move the cursor to the older shell. When that row disappears the cursor lands on history.
-  const last = changed(changed(picker, "❯ ⏺ cat signal-b", "⏺ cat signal-b"), "⏺ cat signal-a", "❯ ⏺ cat signal-a");
-  const remaining = changed(recorded("background-stop", "004-stop-one"), "❯ ⏺ cat signal-a; echo OUTPUT_ALPHA", "⏺ cat signal-b; echo OUTPUT_BETA");
+  const last = changed(changed(picker, `❯ ${marker} cat signal-b`, `${marker} cat signal-b`), `${marker} cat signal-a`, `❯ ${marker} cat signal-a`);
+  const remaining = changed(withTaskMarker(recorded("background-stop", "004-stop-one"), marker), `❯ ${marker} cat signal-a; echo OUTPUT_ALPHA`, `${marker} cat signal-b; echo OUTPUT_BETA`);
   const history = changed(remaining, "Earlier in this session", "❯ Earlier in this session");
   expect([ready, command, picker, last].map((s) => key(stop.step(observed(s))))).toEqual([["type"], ["enter"], ["down"], ["x"]]);
   expect(key(stop.step(observed(last)))).toBe("wait");
@@ -296,19 +301,21 @@ test("a draft or an intervening dialog cannot authorize writes", () => {
   expect(key(send.step(observed(detail, { screen_state: { blocker: { kind: "auth", text: "Sign in" } } })))).toBe("abort");
 });
 
-test("check the selected child before foregrounding, pasting and submitting", () => {
+test.each(["⏺", "●"])("check the selected child before foregrounding, pasting and submitting (%s)", (marker) => {
+  const foreground = withTaskMarker(child, marker);
+  const typed = withTaskMarker(draft, marker);
   const send = message();
   expect([ready, command].map((s) => key(send.step(observed(s))))).toEqual([["type"], ["enter"]]);
   const other = changed(detail, "Orchard", "Other");
   expect(key(send.step(observed({ ...other, lines: ["Orchard", "general-purpose · 0s", ...other.lines] })))).toBe("wait");
   expect(key(send.step(observed(detail)))).toEqual(["f"]);
-  expect(key(send.step(observed(changed(child, "Orchard", "Orchard team"))))).toBe("wait");
-  expect(key(send.step(observed(child)))).toEqual(["paste"]);
-  expect(key(send.step(observed(changed(draft, "Orchard", "Other"))))).toBe("wait");
-  expect(key(send.step(observed(changed(draft, "QUEUED-RESULT", "wrong"))))).toBe("wait");
-  expect(send.step(observed(draft, { timed_out: true }))).toMatchObject({ type: "abort", abort: { reason: "timed_out" } });
-  expect(key(input.interrupt!(context(), {}).step(observed(child)))).toBe("abort");
-  expect(key(input.prompt!(context(), { input_id: "one", text: "parent", parts: [{ type: "text", text: "parent" }] }).step(observed(child)))).toBe("abort");
+  expect(key(send.step(observed(changed(foreground, "Orchard", "Orchard team"))))).toBe("wait");
+  expect(key(send.step(observed(foreground)))).toEqual(["paste"]);
+  expect(key(send.step(observed(changed(typed, "Orchard", "Other"))))).toBe("wait");
+  expect(key(send.step(observed(changed(typed, "QUEUED-RESULT", "wrong"))))).toBe("wait");
+  expect(send.step(observed(typed, { timed_out: true }))).toMatchObject({ type: "abort", abort: { reason: "timed_out" } });
+  expect(key(input.interrupt!(context(), {}).step(observed(foreground)))).toBe("abort");
+  expect(key(input.prompt!(context(), { input_id: "one", text: "parent", parts: [{ type: "text", text: "parent" }] }).step(observed(foreground)))).toBe("abort");
 });
 
 test("a completed child in its own view acknowledges direct delivery on the same id", () => {

@@ -1,0 +1,99 @@
+{
+  "actions": [
+    {
+      "at_ms": 363,
+      "session": "01a2cdaf-e390-7f41-bef5-6fa96554dcef",
+      "action": "paste",
+      "text": "Reply with exactly: one",
+      "bytes": "G1syMDB+UmVwbHkgd2l0aCBleGFjdGx5OiBvbmUbWzIwMX4="
+    },
+    {
+      "at_ms": 404,
+      "session": "01a2cdaf-e390-7f41-bef5-6fa96554dcef",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 3508,
+      "session": "01a2cdaf-e390-7f41-bef5-6fa96554dcef",
+      "action": "paste",
+      "text": "Reply with exactly: two",
+      "bytes": "G1syMDB+UmVwbHkgd2l0aCBleGFjdGx5OiB0d28bWzIwMX4="
+    },
+    {
+      "at_ms": 3519,
+      "session": "01a2cdaf-e390-7f41-bef5-6fa96554dcef",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 5761,
+      "session": "01a2cdaf-e390-7f41-bef5-6fa96554dcef",
+      "action": "keys",
+      "keys": [
+        "escape"
+      ],
+      "bytes": "Gw=="
+    },
+    {
+      "at_ms": 6260,
+      "session": "01a2cdaf-e390-7f41-bef5-6fa96554dcef",
+      "action": "keys",
+      "keys": [
+        "escape"
+      ],
+      "bytes": "Gw=="
+    },
+    {
+      "at_ms": 7013,
+      "session": "01a2cdaf-e390-7f41-bef5-6fa96554dcef",
+      "action": "keys",
+      "keys": [
+        "up"
+      ],
+      "bytes": "G1tB"
+    },
+    {
+      "at_ms": 7513,
+      "session": "01a2cdaf-e390-7f41-bef5-6fa96554dcef",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 8514,
+      "session": "01a2cdaf-e390-7f41-bef5-6fa96554dcef",
+      "action": "keys",
+      "keys": [
+        "1"
+      ],
+      "bytes": "MQ=="
+    },
+    {
+      "at_ms": 10266,
+      "session": "01a2cdaf-e390-7f41-bef5-6fa96554dcef",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 10274,
+      "session": "01a2cdaf-e390-7f41-bef5-6fa96554dcef",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}

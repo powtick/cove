@@ -1,3 +1,5 @@
+import { realpathSync } from "node:fs";
+import { join } from "node:path";
 import type { RecordKit, Run, Scenario } from "../../../tools/dev/src/record/profile.js";
 
 async function closePicker(r: Run) {
@@ -35,7 +37,7 @@ export function backgroundScenarios({ capture, terminate, pipe, prompt, commands
       await closePicker(r);
       await details(r, /3 shells/);
       r.keys("down");
-      await r.waitScreen(/⏺ cat .*running[\s\S]*❯ ⏺ cat/);
+      await r.waitScreen(/[⏺●] cat .*running[\s\S]*❯ [⏺●] cat/);
       await r.quiet();
       await r.snap("second");
       r.keys("x");
@@ -110,9 +112,10 @@ export function backgroundScenarios({ capture, terminate, pipe, prompt, commands
         await r.snap("completed");
         if (mode === "settled") {
           await r.submit("/tasks");
-          await r.waitScreen(/Completed|Earlier in this session/i);
+          // "Completed" can appear in the last reply while /tasks is still in the composer.
+          await r.waitScreen(/^\s*Background\s*$[\s\S]*?(?:Completed|Earlier in this session)[\s\S]*esc to close/im);
           await r.snap("settled");
-          r.keys("escape");
+          await closePicker(r);
         }
       }),
     ),
@@ -180,7 +183,15 @@ export function backgroundScenarios({ capture, terminate, pipe, prompt, commands
       await r.submit(
         "Use Bash once with run_in_background=true to run cat outer-gate. Use Agent once with description Orchard in the background. Give the child these exact instructions: 'Use Bash with run_in_background=true for cat nested-shell. Use Monitor with description Watch Orchard, command cat nested-watch >/dev/null, timeout_ms 120000. Then use Bash in the foreground for cat finish-child and return FINISHED as soon as it unblocks. Never stop the background tools. All three named pipes are controlled by the test. Do not inspect files or use other commands.' Do not wait or poll. Reply STARTED.",
       );
-      await r.rec.until("child waiting to return", () => r.rec.hooks.some((h) => h.event === "PreToolUse" && (h.payload.tool_input as { command?: string })?.command === "cat finish-child"));
+      // The child can spell the same pipe with the workspace's absolute or resolved path.
+      const gate = join(r.ws.cwd, "finish-child");
+      const readers = new Set(["cat finish-child", "cat ./finish-child", `cat ${gate}`, `cat ${realpathSync(gate)}`]);
+      await r.rec.until("child waiting to return", () =>
+        r.rec.hooks.some(({ event, payload }) => {
+          const input = payload.tool_input as { command?: string; run_in_background?: boolean } | undefined;
+          return event === "PreToolUse" && typeof payload.agent_id === "string" && payload.tool_name === "Bash" && !input?.run_in_background && readers.has(input?.command ?? "");
+        }),
+      );
       await r.snap("child-active");
       const waiting = r.hookMark();
       await finish();
@@ -236,6 +247,9 @@ export function backgroundScenarios({ capture, terminate, pipe, prompt, commands
         await r.snap("foreground");
         await r.submit("After this command, reply QUEUED-RESULT.");
         await r.waitScreen(/1 queued/);
+        // Preserve the queue receipt in the bridge journal before releasing the child.
+        r.proc.flushScreen();
+        await r.rec.settle();
         await r.snap("queued");
         await release();
         await r.waitHook("SubagentStop");
@@ -244,7 +258,15 @@ export function backgroundScenarios({ capture, terminate, pipe, prompt, commands
         if (!/─+ Orchard/.test(r.screen())) throw new Error("child view changed");
         const mark = r.hookMark();
         await r.submit("Reply only SECOND-RESULT.");
-        await r.waitHook("SubagentStop", mark);
+        await r.waitScreen(/esc to stop/i);
+        r.proc.flushScreen();
+        const stopped = await r.waitHook("SubagentStop", mark);
+        await r.waitHook("Stop", r.rec.hooks.findIndex((h) => h.payload === stopped) + 1);
+        // Ctrl-C in the completed child's view returns to main. Exit from there.
+        if (/─+ Orchard/.test(r.screen())) {
+          r.keys("ctrl+c");
+          await r.waitScreenGone(/─+ Orchard/);
+        }
       }),
     ),
     capture(

@@ -1,0 +1,767 @@
+{
+  "session": {
+    "id": "01a2cdb2-c3e9-7fe7-ad41-97f47b0a0b9c",
+    "agent": {
+      "id": "claude-code",
+      "name": "Claude Code",
+      "version": "2.1.358",
+      "support": "supported"
+    },
+    "source": "terminal",
+    "state": {
+      "presence": "exited",
+      "activity": "idle",
+      "since": "2026-12-31T20:03:02.371Z",
+      "fresh": true,
+      "evidence": "hook"
+    },
+    "capabilities": {
+      "history.fold@1": {},
+      "interaction.release@1": {},
+      "item.full_content@1": {},
+      "item.monitor@1": {},
+      "item.subagent@1": {},
+      "session.adopt@1": {},
+      "session.background_wake@1": {},
+      "session.fork@1": {
+        "at_turn": true
+      },
+      "session.meta@1": {},
+      "session.status@1": {},
+      "status.background@1": {},
+      "sync.filter@1": {},
+      "terminal.view@1": {}
+    },
+    "created_at": "1970-01-01T00:00:00.000Z",
+    "updated_at": "2026-12-31T20:03:11.144Z",
+    "last_activity_at": "1970-01-01T00:00:00.000Z",
+    "native": {
+      "id": "01a2cdb2-c3e9-7fe7-ad41-97f47b0a0b9c",
+      "confidence": "confirmed"
+    },
+    "title": "keep.txt file",
+    "title_source": "agent",
+    "config": [
+      {
+        "id": "model",
+        "category": "model",
+        "label": "Model",
+        "value": "deepseek-flash",
+        "value_source": "reported",
+        "settable": true,
+        "applies": "restart"
+      },
+      {
+        "id": "mode",
+        "category": "mode",
+        "label": "Permission mode",
+        "value": "default",
+        "value_source": "screen",
+        "choices": [
+          {
+            "value": "default",
+            "label": "Manual"
+          },
+          {
+            "value": "acceptEdits",
+            "label": "Accept edits"
+          },
+          {
+            "value": "plan",
+            "label": "Plan"
+          },
+          {
+            "value": "auto",
+            "label": "Auto"
+          }
+        ],
+        "settable": true,
+        "applies": "now"
+      },
+      {
+        "id": "effort",
+        "category": "effort",
+        "label": "Effort",
+        "value": "low",
+        "value_source": "reported",
+        "choices": [
+          {
+            "value": "low"
+          },
+          {
+            "value": "medium"
+          },
+          {
+            "value": "high"
+          },
+          {
+            "value": "xhigh"
+          },
+          {
+            "value": "max"
+          }
+        ],
+        "settable": true,
+        "applies": "now"
+      }
+    ],
+    "context": {
+      "used_tokens": 14231,
+      "window_tokens": 1000000,
+      "source": "agent",
+      "updated_at": "2026-12-31T20:03:02.345Z"
+    },
+    "commands": [
+      {
+        "name": "add-dir",
+        "description": "Add a working directory",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "agents",
+        "description": "Manage sub-agents",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "clear",
+        "description": "Start over with an empty context",
+        "source": "builtin"
+      },
+      {
+        "name": "compact",
+        "description": "Summarize the conversation to free context",
+        "source": "builtin"
+      },
+      {
+        "name": "config",
+        "description": "Open the settings",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "context",
+        "description": "Show the context usage",
+        "source": "builtin"
+      },
+      {
+        "name": "cost",
+        "description": "Show the cost and usage of the session",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "effort",
+        "description": "Set the reasoning effort",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "exit",
+        "description": "Leave Claude Code",
+        "source": "builtin"
+      },
+      {
+        "name": "export",
+        "description": "Export the conversation",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "goal",
+        "description": "Set a goal to work towards until it is met",
+        "source": "builtin"
+      },
+      {
+        "name": "help",
+        "description": "Show help and the commands",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "hooks",
+        "description": "Manage hooks",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "mcp",
+        "description": "Manage MCP servers",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "memory",
+        "description": "Edit memory files",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "model",
+        "description": "Choose the model",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "permissions",
+        "description": "Manage permission rules",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "plan",
+        "description": "Enter plan mode",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "rename",
+        "description": "Rename the session",
+        "source": "builtin"
+      },
+      {
+        "name": "resume",
+        "description": "Resume another session",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "review",
+        "description": "Review the changes",
+        "source": "builtin"
+      },
+      {
+        "name": "rewind",
+        "description": "Rewind the conversation or the code",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "status",
+        "description": "Show the status: version, model, account",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "tasks",
+        "description": "List the background tasks",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "usage",
+        "description": "Show the plan usage and limits",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "dataviz",
+        "source": "skill"
+      },
+      {
+        "name": "update-config",
+        "source": "skill"
+      },
+      {
+        "name": "keybindings-help",
+        "source": "skill"
+      },
+      {
+        "name": "code-review",
+        "source": "skill"
+      },
+      {
+        "name": "simplify",
+        "source": "skill"
+      },
+      {
+        "name": "fewer-permission-prompts",
+        "source": "skill"
+      },
+      {
+        "name": "loop",
+        "source": "skill"
+      },
+      {
+        "name": "claude-api",
+        "source": "skill"
+      },
+      {
+        "name": "workflow-authoring",
+        "source": "skill"
+      },
+      {
+        "name": "run",
+        "source": "skill"
+      },
+      {
+        "name": "plugin-authoring",
+        "source": "skill"
+      },
+      {
+        "name": "init",
+        "source": "skill"
+      },
+      {
+        "name": "security-review",
+        "source": "skill"
+      }
+    ],
+    "actions": [
+      {
+        "id": "set_goal",
+        "kind": "set_goal",
+        "label": "Set a goal",
+        "description": "Work towards a condition until it is met (/goal)",
+        "params": [
+          {
+            "id": "text",
+            "label": "Condition",
+            "type": "text",
+            "required": true
+          }
+        ],
+        "available": true
+      },
+      {
+        "id": "clear_goal",
+        "kind": "clear_goal",
+        "label": "Clear the goal",
+        "available": false,
+        "unavailable_reason": "no goal is set"
+      },
+      {
+        "id": "compact",
+        "kind": "compact",
+        "label": "Compact the conversation",
+        "available": true
+      },
+      {
+        "id": "clear",
+        "kind": "clear",
+        "label": "Clear the conversation",
+        "description": "Start over with an empty context; the agent's own session id changes",
+        "available": true
+      },
+      {
+        "id": "review",
+        "kind": "review",
+        "label": "Review the changes",
+        "available": true
+      }
+    ],
+    "withheld": [
+      {
+        "capability": "input.attachments@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "input.mentions@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.dialog@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.edit_input@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.form@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.permission@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.plan_approval@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.question@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "item.schedule@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "session.actions@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.agent_message@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.background_stop@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.commands@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.config@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.interrupt@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.prompt@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.queue@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.queue_edit@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.rewind@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.steering@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.todos@1",
+        "reasons": [
+          "condition_failed"
+        ]
+      },
+      {
+        "capability": "stream.delta@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "terminal.input@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      }
+    ],
+    "resumable": true
+  },
+  "cursor": {
+    "epoch": 3,
+    "seq": 11
+  },
+  "turns": [
+    {
+      "id": "8d0c2dd1-4fd1-4c2f-93b4-b6bcff6e2c17",
+      "pos": 2,
+      "initiator": {
+        "kind": "user"
+      },
+      "status": "completed",
+      "started_at": "2026-12-31T20:02:54.989Z",
+      "ended_at": "2026-12-31T20:02:56.867Z",
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 13912,
+        "output_tokens": 226,
+        "cache_read_tokens": 27264,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 42,
+        "completeness": "complete"
+      },
+      "duration_ms": 1895
+    }
+  ],
+  "items": [
+    {
+      "id": "ca4dc6d9-972b-46dc-848d-217f8ad1fd25",
+      "turn": "8d0c2dd1-4fd1-4c2f-93b4-b6bcff6e2c17",
+      "pos": 3,
+      "rev": 1,
+      "actor": {
+        "kind": "user"
+      },
+      "created_at": "2026-12-31T20:02:54.989Z",
+      "final": true,
+      "fallback": "Create a file named keep.txt containing: one",
+      "body": {
+        "type": "user_message",
+        "text": "Create a file named keep.txt containing: one",
+        "delivery": "prompt",
+        "origin": "terminal"
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.17",
+        "channel": "transcript",
+        "records": [
+          12
+        ]
+      }
+    },
+    {
+      "id": "0ba5dac5-8cdc-4ccd-94d9-828463d56489",
+      "turn": "8d0c2dd1-4fd1-4c2f-93b4-b6bcff6e2c17",
+      "pos": 4,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-31T20:02:55.586Z",
+      "final": true,
+      "fallback": "The user wants a file keep.txt containing \"one\". Simple write. Let me check if file exists first? It's a new file likely. Write tool overwriting existing requires Read. Let me check quickly.",
+      "body": {
+        "type": "reasoning",
+        "text": "The user wants a file keep.txt containing \"one\". Simple write. Let me check if file exists first? It's a new file likely. Write tool overwriting existing requires Read. Let me check quickly.",
+        "summary": false,
+        "tokens": 42
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.17",
+        "channel": "transcript",
+        "records": [
+          36
+        ]
+      }
+    },
+    {
+      "id": "call_00_KvP1iJ8a0unGJjf0RK7D3909",
+      "turn": "8d0c2dd1-4fd1-4c2f-93b4-b6bcff6e2c17",
+      "pos": 5,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-31T20:02:55.710Z",
+      "updated_at": "2026-12-31T20:02:55.806Z",
+      "final": true,
+      "fallback": "Run ls -la /path/to/repo/keep.txt 2>&1 (failed)",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_00_KvP1iJ8a0unGJjf0RK7D3909",
+        "name": "Bash",
+        "kind": "execute",
+        "title": "Run ls -la /path/to/repo/keep.txt 2>&1",
+        "status": "failed",
+        "input": {
+          "command": "ls -la /path/to/repo/keep.txt 2>&1",
+          "description": "Check if keep.txt exists"
+        },
+        "content": [
+          {
+            "type": "command",
+            "command": "ls -la /path/to/repo/keep.txt 2>&1"
+          }
+        ],
+        "output": {
+          "text": "Exit code 2\nls: cannot access '/path/to/repo/keep.txt': No such file or directory",
+          "bytes": 81
+        },
+        "error": "Error: Exit code 2\nls: cannot access '/path/to/repo/keep.txt': No such file or directory",
+        "started_at": "2026-12-31T20:02:55.740Z",
+        "ended_at": "2026-12-31T20:02:55.806Z",
+        "duration_ms": 38
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.17",
+        "channel": "transcript",
+        "records": [
+          33,
+          34,
+          37,
+          38
+        ]
+      }
+    },
+    {
+      "id": "b3521a6c-92e7-43ca-9423-d43b3a4982a0",
+      "turn": "8d0c2dd1-4fd1-4c2f-93b4-b6bcff6e2c17",
+      "pos": 6,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-31T20:02:56.214Z",
+      "final": true,
+      "fallback": "Thinking",
+      "body": {
+        "type": "reasoning",
+        "summary": false,
+        "redacted": true
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.17",
+        "channel": "transcript",
+        "records": [
+          51
+        ]
+      }
+    },
+    {
+      "id": "call_00_ET_kAaHYJepLtc2Uegeo6C88253",
+      "turn": "8d0c2dd1-4fd1-4c2f-93b4-b6bcff6e2c17",
+      "pos": 7,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-31T20:02:56.309Z",
+      "updated_at": "2026-12-31T20:02:56.412Z",
+      "final": true,
+      "fallback": "Write keep.txt",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_00_ET_kAaHYJepLtc2Uegeo6C88253",
+        "name": "Write",
+        "kind": "edit",
+        "title": "Write keep.txt",
+        "status": "completed",
+        "input": {
+          "file_path": "/path/to/repo/keep.txt",
+          "content": "one\n"
+        },
+        "locations": [
+          {
+            "path": {
+              "path": "keep.txt"
+            }
+          }
+        ],
+        "content": [
+          {
+            "type": "diff",
+            "path": {
+              "path": "keep.txt"
+            },
+            "change": "add",
+            "new_text": {
+              "text": "one\n",
+              "bytes": 4
+            }
+          }
+        ],
+        "output": {
+          "text": "File created successfully at: /path/to/repo/keep.txt (file state is current in your context — no need to Read it back)",
+          "bytes": 120
+        },
+        "started_at": "2026-12-31T20:02:56.336Z",
+        "ended_at": "2026-12-31T20:02:56.412Z",
+        "duration_ms": 26
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.17",
+        "channel": "transcript",
+        "records": [
+          46,
+          48,
+          52,
+          54
+        ]
+      }
+    },
+    {
+      "id": "d8127c2f-1e41-418d-a3da-a391d4e98442",
+      "turn": "8d0c2dd1-4fd1-4c2f-93b4-b6bcff6e2c17",
+      "pos": 8,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-31T20:02:56.819Z",
+      "final": true,
+      "fallback": "Thinking",
+      "body": {
+        "type": "reasoning",
+        "summary": false,
+        "redacted": true
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.17",
+        "channel": "transcript",
+        "records": [
+          58
+        ]
+      }
+    },
+    {
+      "id": "8344afa4-33a2-4d09-8647-dc9f2d7f96d9",
+      "turn": "8d0c2dd1-4fd1-4c2f-93b4-b6bcff6e2c17",
+      "pos": 9,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-31T20:02:56.842Z",
+      "final": true,
+      "fallback": "Created `keep.txt` containing `one`.",
+      "body": {
+        "type": "agent_message",
+        "text": "Created `keep.txt` containing `one`.",
+        "phase": "final"
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.17",
+        "channel": "transcript",
+        "records": [
+          59
+        ]
+      }
+    }
+  ],
+  "interactions": [],
+  "inputs": [],
+  "has_more_before": false
+}

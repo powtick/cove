@@ -1,0 +1,20 @@
+{
+  "agent": "claude-code",
+  "agent_version": "2.1.358",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "An input that refers to a file with @ (the completion menu, then the reference submitted).",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "deepseek-flash[1m] low (the gateway's current Flash alias)",
+  "permissions": "allow",
+  "session": "01a2cdb2-aa16-70c8-b36c-975a25acc44e",
+  "notes": [
+    "animations off (the setting prefersReducedMotion)"
+  ]
+}

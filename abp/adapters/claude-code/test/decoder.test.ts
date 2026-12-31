@@ -230,11 +230,24 @@ test.each(scenarios)("%s decodes twice to the same timeline and keeps the agent'
   }
 });
 
+function recordedTitles(records: RawRecord[]) {
+  return records.flatMap((r, index) => {
+    if (r.channel !== "transcript") return [];
+    const line = recordObject(r);
+    if (line.type !== "ai-title") return [];
+    if (typeof line.aiTitle !== "string") throw new Error("Missing agent title");
+    return [{ index, title: line.aiTitle }];
+  });
+}
+
 test("a title can arrive after the first prompt and change later in the same transcript", () => {
   const records = raw("plan-approval");
-  const firstTitle = records.findIndex((record) => record.channel === "transcript" && rawRecordText(record)?.includes('"type":"ai-title"'));
-  expect(decode(records.slice(0, firstTitle + 1)).session).toMatchObject({ title: "plan.txt with planned content", title_source: "agent" });
-  expect(decode(records).session).toMatchObject({ title: "append-planned-line", title_source: "agent" });
+  const titles = recordedTitles(records);
+  const first = titles[0]!;
+  const last = titles.at(-1)!;
+  expect(first.title).not.toBe(last.title);
+  expect(decode(records.slice(0, first.index + 1)).session).toMatchObject({ title: first.title, title_source: "agent" });
+  expect(decode(records).session).toMatchObject({ title: last.title, title_source: "agent" });
   const rename: RawRecord = { seq: records.at(-1)!.seq + 1, channel: "transcript", data: { text: JSON.stringify({ type: "custom-title", customTitle: "New name" }) } };
   expect(decode([...records, rename]).session).toMatchObject({ title: "New name", title_source: "agent" });
 });
@@ -858,6 +871,35 @@ describe("screen rules", () => {
     expect(state?.dialog?.options.find((o) => o.persists)?.label).toBe("Yes, I trust this folder");
   });
 
+  test.each([
+    ["startup-dialog", "terminal"],
+    ["trust-dialog-remote", "client"],
+  ])("%s completes even when OSC idle beats the screen confirming trust", (scenario, route) => {
+    const records = raw(scenario);
+    const clear = records.findIndex((r) => r.channel === "osc" && r.label === "clear");
+    const opening = records.slice(0, clear + 1);
+    const idle = records.find((r) => r.channel === "osc" && r.label === "idle")!;
+    const gone = records.slice(clear + 1).find((r) => r.channel === "screen")!;
+    const answers = records.filter((r) => r.channel === "input" && recordObject(r).action === "answered");
+    for (const order of [
+      [idle, gone, ...answers],
+      [gone, idle, ...answers],
+      [gone, ...answers, idle],
+    ]) {
+      const snapshot = decode([...opening, ...order].map((r, index) => ({ ...r, seq: index + 1 })));
+      expect(snapshot.turns).toMatchObject([{ initiator: { kind: "system" }, status: "completed" }]);
+      expect(snapshot.turns[0]!.stop_reason).toBeUndefined();
+      expect(snapshot.interactions).toMatchObject([{ state: "resolved", resolution: { by: { route }, option: "yes_i_trust_this_folder" } }]);
+    }
+  });
+
+  test("OSC idle still interrupts a running user turn without hooks", () => {
+    const records = raw("prompt-and-answer");
+    const prompt = records.find((r) => r.channel === "transcript" && recordObject(r).type === "user")!;
+    const idle: RawRecord = { seq: prompt.seq + 1, channel: "osc", data: { text: "state=idle:app=claude-code" } };
+    expect(decode([prompt, idle]).turns).toMatchObject([{ status: "interrupted", stop_reason: "cancelled" }]);
+  });
+
   test("the input box: typed text is a draft, dim text is not", () => {
     const [draft] = screens("local-typing")
       .map(parseScreen)
@@ -894,7 +936,8 @@ describe("history and commands", () => {
     const bytes = utf8Encode(text);
     const info = history.summarize(bytes.slice(0, 64 * 1024), bytes.slice(Math.max(0, bytes.length - 64 * 1024)));
     expect(info?.native_id).toBe(JSON.parse(rawRecordText(records[0]!)!).sessionId);
-    expect([info?.cwd, info?.title, info?.resumable]).toEqual(["/path/to/repo", "One-word pong reply", true]);
+    const { title } = recordedTitles(records).at(-1)!;
+    expect([info?.cwd, info?.title, info?.resumable]).toEqual(["/path/to/repo", title, true]);
     const withoutTitle = utf8Encode(
       text
         .split("\n")

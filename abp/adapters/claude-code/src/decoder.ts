@@ -97,7 +97,7 @@ import {
 import { mcpName, resultText, TODO_TOOLS, todoStatus, todoWriteEntries, toolContent, toolKind, toolLocations, toolTitle } from "./tools.js";
 
 /** Version of the terminal decoder, stamped into item sources. */
-export const DECODER_VERSION = "1.3.16";
+export const DECODER_VERSION = "1.3.17";
 
 /** How long what a hook starts waits for its record line before it is shown from the hook alone. */
 export const RECORD_WAIT_MS = 5_000;
@@ -889,8 +889,7 @@ class ClaudeDecoder implements Decoder {
     if (answer?.action !== "answered") return;
     // A startup dialog's turn of its own ends with it.
     const { interaction, resolution } = answer;
-    const rec = this.#rec(interaction.turn);
-    if (rec && this.#tracker.current?.id === interaction.turn && rec.turn.initiator.kind === "system" && rec.turn.id.startsWith("screen-")) this.#endTurn(resolution.at, "completed", "screen");
+    if (this.#isScreenTurn(interaction.turn)) this.#endTurn(resolution.at, "completed", "screen");
   }
 
   /** A rewind a client asked for and the bridge carried out: the turns from `to` on go now, not only with the next message. */
@@ -2222,6 +2221,10 @@ class ClaudeDecoder implements Decoder {
     } else if (state === "done") this.#doneAt = now + DONE_QUIET_MS;
     else if (state === "idle") {
       this.#doneAt = undefined;
+      // Claude Code can report idle before the trust dialog disappears or the client's answer is recorded.
+      // Only that confirmation settles a standalone dialog. Idle still interrupts a running prompt.
+      const trust = this.#core.screenDialogs.get("trust");
+      if (trust && this.#isScreenTurn(this.#core.interaction(trust.interaction)?.turn)) return;
       if (this.#tracker.current) this.#endTurn(at, "interrupted", "osc", { stop_reason: "cancelled" });
       else this.#idle("osc");
     } else if (state === "blocked") {
@@ -2304,6 +2307,11 @@ class ClaudeDecoder implements Decoder {
     for (const known of this.#core.screenDialogsGone()) this.#screenDialogGone(known, at);
   }
 
+  #isScreenTurn(id: string | undefined): boolean {
+    const turn = this.#tracker.current;
+    return turn?.initiator.kind === "system" && turn.id === id && turn.id.startsWith("screen-");
+  }
+
   /** A dialog read from the screen left it: answered at the terminal, with the option last selected. */
   #screenDialogGone(known: ScreenDialogRef, at: string): void {
     const interaction = this.#core.interaction(known.interaction);
@@ -2314,8 +2322,7 @@ class ClaudeDecoder implements Decoder {
       state: "resolved",
       resolution: { outcome: "answered", ...(known.selected ? { option: known.selected } : {}), by: { route: "terminal" }, at, ...(ext ? { ext } : {}) },
     });
-    const rec = this.#rec(interaction.turn);
-    if (rec && this.#tracker.current?.id === interaction.turn && rec.turn.initiator.kind === "system" && rec.turn.id.startsWith("screen-")) this.#endTurn(at, "completed", "screen");
+    if (this.#isScreenTurn(interaction.turn)) this.#endTurn(at, "completed", "screen");
   }
 
   #dialogOptions(dialog: JsonObject): InteractionOption[] {

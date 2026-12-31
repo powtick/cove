@@ -1,0 +1,22 @@
+{
+  "agent": "claude-code",
+  "agent_version": "2.1.358",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "A rewind in the agent's UI, then the withdrawn prompt edited and sent again.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "deepseek-flash[1m] low (the gateway's current Flash alias)",
+  "permissions": "allow",
+  "session": "01a2cdb3-11fd-7be2-a329-c4e0e75bc184",
+  "notes": [
+    "animations off (the setting prefersReducedMotion)",
+    "session/rewind: ok",
+    "session/rewind: ok"
+  ]
+}
