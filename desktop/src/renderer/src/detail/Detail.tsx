@@ -1,9 +1,9 @@
-import { ArchiveRestore, ChevronDown, ChevronLeft, Copy, Ellipsis, Folder, MessageSquare, PencilLine, SquarePen, SquareTerminal, X } from "lucide-react";
+import { ArchiveRestore, ChevronDown, ChevronLeft, Copy, Ellipsis, Folder, MessageSquare, PencilLine, SquarePen, SquareTerminal, X, Zap } from "lucide-react";
 import { type ReactNode, useRef } from "react";
 import { togglePanel, useFiles } from "../files/store";
 import { useT } from "../i18n";
 import { AgentMark } from "../marks/AgentMark";
-import { Automation } from "../marks/automation";
+
 import { LightsSpacer } from "../nav/lights";
 import { currentPlatform } from "../platform";
 import { docksIn, sidebarOf } from "../room";
@@ -249,7 +249,7 @@ export function SessionMenu({ found, later }: { found: Found; later: (fn: () => 
       )}
       <TopicItems session={session} later={later} />
       {session.task && taskName && (
-        <MenuItem icon={Automation} onClick={() => openTask(session.task ?? "")}>
+        <MenuItem icon={Zap} onClick={() => openTask(session.task ?? "")}>
           {t("tasks.fromTask", { name: taskName })}
         </MenuItem>
       )}

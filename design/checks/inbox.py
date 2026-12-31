@@ -213,7 +213,9 @@ async def plugin_approval(browser, base):
     try:
         row = pg.locator("[data-entry=plugin-approval] [data-row]")
         assert await pg.locator("[data-entry=plugin-approval] [data-plugin-mark] [data-agent-badge]").count()==1
-        assert await pg.locator("[data-inbox] [data-automation-mark=t6] [data-agent-badge]").count() == 1
+        tile = pg.locator("[data-inbox] [data-automation-mark=t6]")
+        assert await tile.locator("[data-agent-badge]").count() == 1
+        assert await tile.locator(".rounded-plugin svg.lucide-zap").count() == 1
         await row.click()
         panel = pg.locator("[data-approval=plugin-approval]")
         await panel.get_by_text("Mail · team@example.net", exact=False).wait_for()

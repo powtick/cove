@@ -7,6 +7,8 @@ import { OpsBanner } from "../detail/OpsBanner";
 import { edgeFades } from "../detail/scroll";
 import { useT } from "../i18n";
 import { useModuleDomains } from "../nav/modules";
+import { usePlugins } from "../plugins/api";
+import { PluginIcon } from "../plugins/Parts";
 import { canAttachFiles, connectionOf, deviceTarget, folderAt, forModel, isUsable, type NewAction, type Snapshot, type Task, type TaskAction, writesCommands } from "../shared";
 import type { NewTask } from "../state";
 import { useStore } from "../store";
@@ -134,7 +136,7 @@ export function TaskForm({ task, start, actions, menu, over, children }: { task?
       </header>
       <div ref={steps} className="task-scroll tree-scroll min-h-0 flex-1 overflow-y-auto">
         <div className="task-column flex flex-col">
-          <Stage icon={<Icon icon={Clock} />} title={t("tasks.trigger")}>
+          <Stage icon={draft.event ? <EventLogo domain={start.domain} id={draft.event.plugin} /> : <Icon icon={Clock} />} title={t("tasks.trigger")}>
             <TriggerFields draft={draft} times={still ? { ...times, at: [] } : times} onChange={change} />
           </Stage>
           <Stage icon={<Icon icon={Play} />} title={t("tasks.what")} last={!opens && !tells && !children}>
@@ -225,4 +227,9 @@ function toSave({ draft, was, domain, files, launch, unnamed }: Saving): Omit<Ta
     action: set,
     files: canAttachFiles(action.agent) ? forModel(files, launch.image) : [],
   };
+}
+
+function EventLogo({ domain, id }: { domain: string; id: string }) {
+  const plugin = usePlugins(domain).find((p) => p.id === id);
+  return <PluginIcon domain={domain} icon={plugin?.icon} inline />;
 }

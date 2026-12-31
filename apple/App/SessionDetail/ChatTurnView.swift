@@ -287,7 +287,7 @@ struct ChatTurnView: View {
                     } label: {
                         Label(
                             String(localized: "Automation “\(name ?? taskID)”"),
-                            image: "automation"
+                            systemImage: "bolt"
                         )
                         .font(CoveTheme.Typography.footnote)
                         .foregroundStyle(CoveTheme.Colors.text3)

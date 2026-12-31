@@ -39,17 +39,17 @@
             check("Deploy")
         }
 
-        @Test func anAutomationsRunHasItsAgentsMark() {
+        @Test func anAutomationsRunHasABoltAndItsAgentBadge() {
             var content = PushBody(
                 agent: "shell", task: .init(id: "t"), title: "Benchmark", device: "Node", preview: "42 passed")
             #expect(
                 NotificationDisplay(kind: .done, content: content)
-                    == .show(title: "Benchmark · Node", body: "42 passed", agent: "shell"))
+                    == .show(title: "Benchmark · Node", body: "42 passed", agent: "shell",automation:true))
             content.preview = nil
             content.task = .init(id: "t", reason: "host_unreachable")
             #expect(
                 NotificationDisplay(kind: .error, content: content)
-                    == .show(title: "Benchmark · Node", body: "Device offline", agent: "shell"))
+                    == .show(title: "Benchmark · Node", body: "Device offline", agent: "shell",automation:true))
         }
 
         @Test func suppressesBackgroundErrorsAndHandlesTurnFailureAndTruncatedPayloads() {

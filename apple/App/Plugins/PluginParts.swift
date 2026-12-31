@@ -19,19 +19,7 @@ struct PluginIconView: View {
     }
 
     var body: some View {
-        Group {
-            if let picture {
-                Image(uiImage: picture).resizable().scaledToFit()
-            } else {
-                Image(systemName: "puzzlepiece.extension").resizable().scaledToFit()
-                    .foregroundStyle(CoveTheme.Colors.text2)
-                    .padding(size * 0.18)
-            }
-        }
-        .frame(width: size, height: size)
-        .clipShape(RoundedRectangle(cornerRadius: size / 4))
-        .overlay(RoundedRectangle(cornerRadius: size / 4).strokeBorder(CoveTheme.Colors.hair))
-        .accessibilityHidden(true)
+        MarkTile(size:size,symbol:"puzzlepiece.extension",picture:picture)
         // Read again once the domain is back, if it could not be read before.
         .task(id: Reading(icon: icon, reachable: domain.isReachable)) {
             guard let icon else {
@@ -54,6 +42,28 @@ struct PluginIconView: View {
     private struct Reading: Hashable {
         let icon: String?
         let reachable: Bool
+    }
+}
+
+struct MarkTile:View {
+    let size:CGFloat
+    let symbol:String
+    var picture:UIImage?
+    var body:some View{
+        Group {
+            if let picture {
+                Image(uiImage: picture).resizable().scaledToFit()
+            } else {
+                Image(systemName: symbol).resizable().scaledToFit()
+                    .foregroundStyle(CoveTheme.Colors.text2)
+                    .padding(size * 0.18)
+            }
+        }
+        .frame(width: size, height: size)
+        .background(CoveTheme.Colors.surface)
+        .clipShape(RoundedRectangle(cornerRadius: size / 4))
+        .overlay(RoundedRectangle(cornerRadius: size / 4).strokeBorder(CoveTheme.Colors.hair))
+        .accessibilityHidden(true)
     }
 }
 

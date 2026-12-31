@@ -123,7 +123,11 @@ describe("one /notify per domain while its hub has push on", () => {
     expect(t.os.up.get("n")?.notice).toMatchObject({ icon: icons.marks.codex, silent: true });
     link.event("posted", item("failure", { kind: "error", agent: "agy" }));
     expect(t.os.up.get("failure")?.notice.icon).toBe(icons.marks.agy);
-    for (const png of Object.values(icons.marks)) expect(png).toStartWith("data:image/png;base64,iVBORw0KGgo");
+    link.event("posted", item("run", { kind: "done", agent: "codex", task: { id: "t" } }));
+    expect(t.os.up.get("run")?.notice.icon).toBe(icons.automations.codex);
+    link.event("posted", item("skip", { kind: "error", task: { id: "t" } }));
+    expect(t.os.up.get("skip")?.notice.icon).toBe(icons.automations.plain);
+    for (const png of [...Object.values(icons.automations), ...Object.values(icons.marks)]) expect(png).toStartWith("data:image/png;base64,iVBORw0KGgo");
   });
 
   test("a dialog silently replaces the waiting text with the prompt and then the title", async () => {

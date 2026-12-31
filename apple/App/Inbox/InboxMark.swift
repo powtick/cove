@@ -17,10 +17,7 @@ struct InboxMark: View {
                             coordinator: coordinator, domain: domain, icon: item.pluginIcon,
                             size: CoveTheme.Size.pluginRow)
                     } else {
-                        Image("automation").resizable().scaledToFit().foregroundStyle(CoveTheme.Colors.badgeInk)
-                            .padding(side * 0.18)
-                            .frame(width: side, height: side).background(
-                                CoveTheme.Colors.automation, in: RoundedRectangle(cornerRadius: side / 4))
+                        MarkTile(size:side,symbol:"bolt")
                     }
                     if let badge {
                         let key = AgentMark.key(for: badge)

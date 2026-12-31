@@ -3,7 +3,7 @@
     import Foundation
 
     public enum NotificationDisplay: Equatable, Sendable {
-        case show(title: String, body: String, agent: String? = nil)
+        case show(title: String, body: String, agent: String? = nil,automation:Bool = false)
         case remove
 
         init?(kind: PushKind, content: PushBody, request: String? = nil) {
@@ -22,7 +22,7 @@
                 let said = content.preview.flatMap { $0.isEmpty ? nil : $0 }
                 self = .show(
                     title: title, body: said ?? AutomationText.notification(kind, reason: task.reason),
-                    agent: content.agent)
+                    agent: content.agent,automation:true)
                 return
             }
             self = .show(

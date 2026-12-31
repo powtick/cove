@@ -11,7 +11,7 @@ struct ManageView: View {
             Section {
                 if coordinator.appStore.hasModule(.automations) {
                     row(
-                        .tasks, "Automations", systemImage: nil,
+                        .tasks, "Automations", systemImage: "bolt",
                         problem: coordinator.hasFailedScheduledTask ? "An automation failed" : nil)
                 }
                 if coordinator.appStore.hasModule(.plugins) {
@@ -35,7 +35,7 @@ struct ManageView: View {
     }
 
     private func row(
-        _ module: HomeModuleDestination, _ title: LocalizedStringKey, systemImage: String?,
+        _ module: HomeModuleDestination, _ title: LocalizedStringKey, systemImage: String,
         problem: LocalizedStringKey?, state: SessionDotState = .error
     ) -> some View {
         NavigationLink(value: AppRoute.module(module)) {
@@ -43,7 +43,7 @@ struct ManageView: View {
                 Label {
                     Text(title)
                 } icon: {
-                    if let systemImage { Image(systemName: systemImage) } else { Image("automation") }
+                    Image(systemName:systemImage)
                 }.foregroundStyle(CoveTheme.Colors.text)
                 Spacer()
                 if problem != nil { StatusDotView(state: state, size: CoveTheme.Size.dot) }

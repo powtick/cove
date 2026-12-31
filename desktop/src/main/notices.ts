@@ -167,7 +167,8 @@ export class NoticeBoard {
   #show(hubId: string, item: Posted, silent: boolean): void {
     const text = noticeText(item, this.#o.strings());
     const mark = knownAgent(item.agent);
-    this.#o.os.show({ id: item.id, group: item.session, ...text, silent, ...(mark && { icon: icons.marks[mark] }) }, this.#opener(hubId, item));
+    const icon = item.task ? icons.automations[mark ?? "plain"] : mark && icons.marks[mark];
+    this.#o.os.show({ id: item.id, group: item.session, ...text, silent, ...(icon && { icon }) }, this.#opener(hubId, item));
   }
 
   #opener(hubId: string, item: Posted): () => void {

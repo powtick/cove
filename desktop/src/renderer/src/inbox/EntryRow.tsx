@@ -1,15 +1,15 @@
-import { Check, Clock, Undo2 } from "lucide-react";
+import { Check, Clock, Undo2, Zap } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { useEventPanel } from "../events/panel";
 import { useT } from "../i18n";
 import { AgentMark, Logo } from "../marks/AgentMark";
-import { Automation } from "../marks/automation";
+
 import { besideOf } from "../panes";
-import { PluginIcon } from "../plugins/Parts";
+import { MarkTile, PluginIcon } from "../plugins/Parts";
 import { type Matter, matterSession, pastTime, STRINGS, sessionTitle } from "../shared";
 import { useStore } from "../store";
 import { Button } from "../ui/Form";
-import { Icon } from "../ui/Icon";
+
 import { IconButton } from "../ui/IconButton";
 import { openEntry } from "./open";
 import { moveEntry, undo, useInbox } from "./store";
@@ -107,15 +107,7 @@ function InboxMark({ entry, agent, task, moved }: { entry: Matter; agent: Matter
         <AgentMark agent={agent} attention={entry.seen || moved ? "idle" : "done"} />
       ) : (
         <span className="inbox-owner" data-plugin-mark={entry.plugin} data-automation-mark={entry.plugin ? undefined : task}>
-          <span className="inbox-ground">
-            {entry.plugin ? (
-              <PluginIcon domain={entry.domain} icon={entry.pluginIcon} />
-            ) : (
-              <span className="flex size-full items-center justify-center rounded-row bg-automation text-badge-ink">
-                <Icon icon={Automation} />
-              </span>
-            )}
-          </span>
+          <span className="inbox-ground">{entry.plugin ? <PluginIcon domain={entry.domain} icon={entry.pluginIcon} /> : <MarkTile symbol={Zap} />}</span>
           {badge && (
             <span data-agent-badge={badge}>
               <Logo agent={badge} mono />
