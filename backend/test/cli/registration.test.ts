@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { JsonObject } from "@agent-bridge/protocol";
-import { parseCliArgs, renderHelpText, renderSkillDoc } from "../../src/cli/index.js";
+import { parseCliArgs, renderCommandHelp } from "../../src/cli/index.js";
 import { PROVIDER_FLOW } from "../../src/ops/cli-commands.js";
 
 const registrationCases: { args: string[]; op: string; params: JsonObject }[] = [
@@ -56,8 +56,9 @@ test.each(registrationCases)("parses registration flags for $op", ({ args, op, p
   expect(parseCliArgs(args, { resolveCwd: () => "/repo", generateRequestId: () => "register" })).toEqual({ kind: "call", op, params, meta: { json: false } });
 });
 
-test("help and skill preserve the provider examples including their shell heredoc delimiters", () => {
+test("help on adding a provider keeps the examples including their shell heredoc delimiters", () => {
   const script = PROVIDER_FLOW.join("\n");
-  expect(renderHelpText()).toContain(script);
-  expect(renderSkillDoc()).toContain(script);
+  expect(renderCommandHelp(["provider"])).toContain(script);
+  expect(renderCommandHelp(["provider", "add"])).toContain(script);
+  expect(renderCommandHelp(["provider", "ls"])).not.toContain(script);
 });

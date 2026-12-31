@@ -50,7 +50,7 @@ backend/
       node-control.ts   control frames, requests and responses between hub and node
       session.ts worktree.ts fs.ts device.ts domain.ts provider.ts task.ts push.ts request.ts
                     one file per operation group
-      agents.ts model-*.ts provider-examples.ts cli-*.ts   agent aliases and picker order, model profiles, provider examples; the CLI command table and reference text behind `cove --help` and `cove --skill`
+      agents.ts model-*.ts provider-examples.ts cli-*.ts   agent aliases and picker order, model profiles, provider examples; the CLI command table and reference text behind `cove help` and `cove --skill`
       abp-policy.ts the gateway policy table for ABP native methods; connection.ts for methods of the connection itself such as hello and watch; watch.ts for the topic table; link.ts for connection links;
                     notifications.ts for the remaining notifications and /notify events; http.ts for the HTTP entry point
       errors.ts     error name → ABP error class, whether retryable, data fields, CLI exit code

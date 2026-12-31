@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { formatCliSuccess } from "../../src/cli/output.js";
 import { parseCliArgs } from "../../src/cli/parse.js";
-import { renderHelpText, renderSkillDoc } from "../../src/ops/cli-reference.js";
+import { renderCommandHelp, renderHelpText, renderSkillDoc } from "../../src/ops/cli-reference.js";
 
 const cli = (...args: string[]) => parseCliArgs(["--json", ...args], { generateRequestId: () => "rid", resolveCwd: () => "/repo" });
 const event = {
@@ -86,7 +86,8 @@ test("event output and generated references show the trigger, receipts, confirma
   expect(list.items[0]).toMatchObject({ in_inbox: true, delivered_to: "s", body: "Full" });
   expect(formatCliSuccess("task/list", { items: [{ id: "t", triggers: [event] }] }, tty)).toContain("mail:received,changed");
   expect(formatCliSuccess("task/runs", { items: [{ event: { id: "e", title: "Invoice" } }] }, tty)).toContain("e Invoice");
+  for (const doc of [renderSkillDoc(), renderCommandHelp(["plugin"])]) expect(doc).toContain("Approval pending");
   for (const doc of [renderHelpText(), renderSkillDoc()]) {
-    for (const part of ["--event mail:received", "Approval pending", "cove plugin test", "cove plugin inbox", "--topic", "--source"]) expect(doc).toContain(part);
+    for (const part of ["--event mail:received", "cove plugin test", "cove plugin inbox", "--topic", "--source"]) expect(doc).toContain(part);
   }
 });

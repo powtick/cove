@@ -12,11 +12,18 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ### Added
 
-- Plugin tools can take files from the calling device. On desktop and iPhone, open each file from the approval card to review the exact copy the plugin will use.
+- A plugin's tool can ask before it acts. The request is a card under Needs Action in Inbox, with the plugin's icon, and shows what is about to happen, such as the recipients, subject and text of a mail. Approve it, reject it or say what to change, on the computer, iPhone or iPad. A request in the plugin's own words can also offer choices.
+- Plugin tools can take files from the device an agent works on. Every file is on the card, and opening one shows the exact copy that will be used, whatever happens to the original meanwhile.
+- A plugin's page lists its events of the last 30 days, page by page and by type and source. Put in Inbox decides per type which of them you have to handle: those are under Needs Action, count on the icon and notify you. It is off until you turn it on. What the connected account did itself never comes in.
+- From an event's card, ask an agent to handle it in a new or existing session or topic, without leaving Inbox. The card then leads to that session.
+- An automation can start when a plugin receives an event, not only by time.
+- On the command line: `cove task create --event` for such automations, `cove create --event` and `cove send --event` to hand events to an agent, `cove send --topic` to write to a topic, and `cove plugin inbox` to set what comes into Inbox.
+- `cove help <command>`, or a command followed by `--help`, prints everything about that command with its errors.
 
 ### Changed
 
 - In a topic's tree, on the computer and on iPhone, the main session reads “Main conversation”, or the name you gave it, in full color even while it is idle. It is no longer marked as the current one; only the other session you are looking at is. Every row still shows where it works.
+- The `cove` skill is a fifth of its former length, so agents that open it spend far less of their context on it. It explains the commands sessions use and names the rest. Operations, errors and exit codes moved to `cove help call` and `cove help errors`.
 
 ### Fixed
 
