@@ -92,6 +92,49 @@
             }
         }
 
+        /// CJK fixture with mixed lengths, no preview and all five live states.
+        private static func previews(
+            _ cards: inout [SessionTopic], _ sessions: inout [CoveSession], _ items: inout [InboxEntry]
+        ) {
+            // design-lint: allow H14 CJK topic fixture data
+            let names = ["工作台优化与修复", "插件", "主对话提示", "后台任务被打断后重新连接的提示与恢复方式", "Homelab", "设置"]
+            let words = [
+                // design-lint: allow H14 CJK topic fixture data
+                "正在检查会话页的键盘和返回按钮。整理完录屏再对照输入框的位置。",
+                // design-lint: allow H14 CJK topic fixture data
+                "git merge feat/plugin-polish", "两个分支都合进了临时分支，更新记录也补上了。正在跑最后一轮检查。",
+                // design-lint: allow H14 CJK topic fixture data
+                "连接中断", "浏览器测试通过。", "",
+            ]
+            for index in names.indices {
+                let key = "card-\(index)"
+                guard let card = cards.firstIndex(where: { $0.id == key }),
+                    let row = sessions.firstIndex(where: { $0.topic == key })
+                else { continue }
+                cards[card].name = names[index]
+                var session = sessions[row]
+                let stamp = Date(timeIntervalSinceNow: Double(-600 * (index + 1)))
+                session.summary.lastActivityAt = .init(stamp)
+                session.summary.lastTurn = .init(
+                    status: index == 0 ? .running : .completed, endedAt: index == 0 ? nil : .init(stamp),
+                    reply: words[index])
+                if index == 0 { session.summary.state.activity = .working }
+                if index == 1 { session.summary.pendingInteractions = 1 }
+                if index == 3 { session.summary.state.error = .init(name: "interrupted", message: words[index]) }
+                if index > 3 { session.seenAt = .init(stamp) }
+                if index == 1 || index == 3 {
+                    items.append(
+                        InboxEntry(
+                            id: key, kind: index == 1 ? .pending : .error, state: .open, version: 1,
+                            session: session.summary.id, request: key, occurrence: "",
+                            interactionKind: index == 1 ? "permission" : nil, waits: index == 1,
+                            preview: words[index], title: names[index], at: .init(stamp), seen: false))
+                }
+                sessions[row] = session
+            }
+            cards.removeAll { $0.id == "export" }
+        }
+
         static let sentOutTwice = id("201")
 
         /// What waits in Workshop, and one thing in Lab.
@@ -287,10 +330,14 @@
                 }
                 var cards = index == 0 && hasTopics ? topics : []
                 if list != nil && !cards.isEmpty { addCards(to: &cards, sessions: &placed) }
+                var items = hasInbox ? inbox(index) : []
+                if index == 0 && arguments.contains("-cove-ui-card-previews") {
+                    previews(&cards, &placed, &items)
+                }
                 let onlyTopics = ProcessInfo.processInfo.arguments.contains(allInTopicsFlag)
                 domain.replaceSessions(onlyTopics ? placed.filter { $0.topic != nil } : placed, cursor: nil)
                 domain.replaceTopics(cards, cursor: nil)
-                domain.replaceInbox(hasInbox ? inbox(index) : [], cursor: nil)
+                domain.replaceInbox(items, cursor: nil)
                 let tasks = fixture.tasks.map { task in
                     var task = task
                     // Lab's failed and nobody has looked.

@@ -54,6 +54,8 @@ public struct SessionListEntry: Identifiable, Hashable, Sendable {
     /// RFC 3339 UTC timestamp when the session entered its current state (used for row time and lead tie-breaking).
     public let since: String
     public let lastActivityAt: String
+    /// Only topic cards request the preview. Streaming text stays out of navigation row equality.
+    public let lastTurn: TurnPreview?
 
     public init(
         scopedID: ScopedSessionID,
@@ -77,7 +79,7 @@ public struct SessionListEntry: Identifiable, Hashable, Sendable {
         openedAt: String,
         archivedAt: String? = nil,
         since: String? = nil,
-        lastActivityAt: String
+        lastActivityAt: String, lastTurn: TurnPreview? = nil
     ) {
         self.scopedID = scopedID
         self.deviceID = deviceID
@@ -102,6 +104,7 @@ public struct SessionListEntry: Identifiable, Hashable, Sendable {
         self.archivedAt = archivedAt
         self.since = since ?? lastActivityAt
         self.lastActivityAt = lastActivityAt
+        self.lastTurn = lastTurn
     }
 
     /// Projects a generated ``CoveSession`` into a ``SessionListEntry`` for multi-domain tree grouping.
@@ -111,7 +114,7 @@ public struct SessionListEntry: Identifiable, Hashable, Sendable {
         deviceName: String,
         domainReachable: Bool,
         deviceOnline: Bool,
-        matchedWorktree: WorktreeListEntry? = nil, homeName: String? = nil
+        matchedWorktree: WorktreeListEntry? = nil, homeName: String? = nil, includingTurn: Bool = false
     ) {
         let location = session.location(matchedProjectID: matchedWorktree?.workspaceID)
         var sender: String?
@@ -147,7 +150,8 @@ public struct SessionListEntry: Identifiable, Hashable, Sendable {
             openedAt: session.openedAt.rawValue,
             archivedAt: session.archivedAt?.rawValue,
             since: session.summary.state.since.rawValue,
-            lastActivityAt: session.summary.lastActivityAt.rawValue
+            lastActivityAt: session.summary.lastActivityAt.rawValue,
+            lastTurn: includingTurn ? session.summary.lastTurn : nil
         )
     }
 

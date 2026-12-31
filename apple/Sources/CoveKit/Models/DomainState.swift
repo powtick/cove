@@ -123,7 +123,9 @@ public final class DomainModel: Identifiable {
     }
 
     /// Projects this domain's cached/live sessions into ``SessionListEntry`` items.
-    public var sessionListEntries: [SessionListEntry] {
+    public var sessionListEntries: [SessionListEntry] { sessionListEntries(includingTurns: false) }
+
+    public func sessionListEntries(includingTurns: Bool) -> [SessionListEntry] {
         let worktrees = Dictionary(grouping: worktreeListEntries, by: \.worktreeID)
         return sessions.values.map { session in
             let device = deviceSummaries[session.device]
@@ -136,7 +138,7 @@ public final class DomainModel: Identifiable {
                 deviceName: device?.name ?? session.device,
                 domainReachable: isReachable,
                 deviceOnline: device?.online ?? true,
-                matchedWorktree: matched, homeName: homeName(for: session)
+                matchedWorktree: matched, homeName: homeName(for: session), includingTurn: includingTurns
             )
         }
     }

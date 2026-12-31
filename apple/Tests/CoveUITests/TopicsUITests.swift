@@ -66,7 +66,9 @@ final class TopicsUITests: XCTestCase {
         XCTAssertEqual(topics.value as? String, "3 items")
         let card = app.buttons["Billing export"].firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 5))
-        XCTAssertEqual(card.value as? String, "3 needs action, Release getting started guide")
+        let value = card.value as? String ?? ""
+        XCTAssertTrue(value.hasPrefix("3 needs action, Implemented cursor-based CSV streaming"))
+        XCTAssertFalse(value.contains("Release getting started guide"))
         XCTAssertFalse(app.buttons["Dark theme"].exists)
         keep(app, "1-topics")
         button("Ended", in: app).tap()
@@ -246,6 +248,37 @@ final class TopicsUITests: XCTestCase {
         ask.buttons["Cancel"].tap()
         XCTAssertTrue(card.exists)
     }
+
+    private func checkCardHeights(_ size: UIContentSizeCategory) {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-cove-ui-fixture", "-cove-ui-topics", "-cove-ui-inbox", "-cove-ui-topic-list", UUID().uuidString,
+            "-cove-ui-card-previews", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN",
+            "-UIPreferredContentSizeCategoryName", size.rawValue,
+        ]
+        app.launch()
+        let cards = app.buttons.matching(identifier: "topic-card")
+        let first = cards.element(boundBy: 0)
+        XCTAssertTrue(first.waitForExistence(timeout: 10))
+        let height = first.frame.height
+        if size == .large { XCTAssertTrue((74...86).contains(height), "Card height: \(height)") }
+        keep(app, "topics")
+        for index in [1, 2, 3, 4, 5] {
+            let card = cards.element(boundBy: index)
+            if !card.isHittable { app.swipeUp(velocity: .slow) }
+            XCTAssertEqual(card.frame.height, height, accuracy: 1, card.label)
+            if index == 3 {
+                // design-lint: allow H14 CJK topic fixture data
+                XCTAssertTrue(card.label.hasSuffix("提示与恢复方式"))
+                // design-lint: allow H14 CJK topic fixture data
+                XCTAssertTrue((card.value as? String ?? "").contains("连接中断"))
+                if size != .large { keep(app, "topics-scrolled") }
+            }
+        }
+    }
+
+    func testCompactCards() { checkCardHeights(.large) }
+    func testCardsAtLargestSize() { checkCardHeights(.accessibilityExtraExtraExtraLarge) }
 
     func testCardDragPersists() {
         let args = ["-cove-ui-topic-list", UUID().uuidString]

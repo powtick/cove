@@ -226,6 +226,8 @@
   "Make a Topic": { "from": "topics.make" },
   "Topic name": { "from": "topics.name" },
   "Main session": { "from": "topics.main" },
+  "You: %@": "你：%@",
+  "Received a message from “%@”": "收到「%@」的消息",
   "Main conversation": { "from": "topics.treeMain" },
   "Existing Session": { "from": "topics.there" },
   "With %lld it sent out": { "from": "topics.with", "args": ["n"] },

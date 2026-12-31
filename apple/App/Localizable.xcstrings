@@ -2311,6 +2311,26 @@
         }
       }
     },
+    "You: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你：%@"
+          }
+        }
+      }
+    },
+    "Received a message from “%@”": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "收到「%@」的消息"
+          }
+        }
+      }
+    },
     "Main conversation": {
       "localizations": {
         "zh-Hans": {

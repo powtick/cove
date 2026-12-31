@@ -20,8 +20,7 @@ struct TopicsView: View {
     var body: some View {
         let store = coordinator.appStore
         let topics = store.topicList(layout: coordinator.navigationLayout)
-        let members = Dictionary(
-            grouping: store.shownDomains.flatMap(\.sessionListEntries).filter { $0.topic != nil }, by: \.topic)
+        let cards = TopicCards(store: store)
         let over = topics.ended
         List {
             if topics.live.isEmpty && over.isEmpty {
@@ -30,7 +29,7 @@ struct TopicsView: View {
             if !topics.live.isEmpty {
                 Section {
                     ForEach(topics.live.enumerated(), id: \.element.id) { index, topic in
-                        card(topic, members[topic.id] ?? [])
+                        card(topic, cards)
                             .accessibilityActions {
                                 if index > 0 {
                                     Button("Move Up") { move(topics, from: index, to: index - 1) }
@@ -65,13 +64,13 @@ struct TopicsView: View {
                     .listRowBackground(Color.clear)
                 }
                 if showsOver {
-                    Section { ForEach(over) { topic in card(topic, members[topic.id] ?? []) } }
+                    Section { ForEach(over) { topic in card(topic, cards) } }
                 }
             }
         }
         .listStyle(.insetGrouped)
-        .listRowSpacing(CoveTheme.Space.s1Half)
-        .listSectionSpacing(CoveTheme.Space.s1Half)
+        .listRowSpacing(CoveTheme.Space.s1)
+        .listSectionSpacing(CoveTheme.Space.s1)
         .confirmationDialog(
             Text(verbatim: more?.name ?? ""),
             isPresented: Binding(get: { more != nil }, set: { if !$0 { more = nil } }),
@@ -106,19 +105,16 @@ struct TopicsView: View {
         AccessibilityNotification.Announcement(String(localized: "\(name), \(slot + 1) of \(topics.live.count)")).post()
     }
 
-    private func card(_ topic: TopicEntry, _ sessions: [SessionListEntry]) -> some View {
+    private func card(_ topic: TopicEntry, _ cards: TopicCards) -> some View {
         let shape = RoundedRectangle(cornerRadius: CoveTheme.Radius.group)
         let current = wide && selected == topic.id
         return Button {
             routes.open(topic)
         } label: {
-            TopicCard(
-                coordinator: coordinator, topic: topic, sessions: sessions,
-                named: coordinator.appStore.shownDomains.count > 1
-            )
-            .padding(.horizontal, CoveTheme.Space.s2)
-            .padding(.vertical, CoveTheme.Space.s1Half)
-            .frame(maxWidth: .infinity, minHeight: CoveTheme.Size.hit, alignment: .leading)
+            TopicCard(coordinator: coordinator, topic: topic, cards: cards)
+                .padding(.horizontal, CoveTheme.Space.s2)
+                .padding(.vertical, CoveTheme.Space.s1Half)
+                .frame(maxWidth: .infinity, minHeight: CoveTheme.Size.hit, alignment: .leading)
         }
         .buttonStyle(.coveCell(selected: current))
         .background(Color(.secondarySystemGroupedBackground))
@@ -169,80 +165,6 @@ private struct TopicsBars: ViewModifier {
                     }
                 }
         }
-    }
-}
-
-/// A topic: its domain's logo while several are shown, its name and mark; then the agents at work in it, the main one
-/// on a disc; and which session waits or failed, when it is not the main one.
-private struct TopicCard: View {
-    let coordinator: AppCoordinator
-    let topic: TopicEntry
-    let sessions: [SessionListEntry]
-    let named: Bool
-
-    @ScaledMetric(relativeTo: .headline) private var logo = CoveTheme.Size.icon
-    @ScaledMetric(relativeTo: .body) private var disc = CoveTheme.Size.send
-
-    /// As many agents as fit beside each other on the narrowest phone.
-    private static let agents = 8
-
-    var body: some View {
-        let state = TopicRules.state(of: topic, in: sessions)
-        let mark = TopicMark(lead: state.lead, waiting: state.waiting)
-        let working = agents
-        VStack(alignment: .leading, spacing: CoveTheme.Space.s1) {
-            HStack(spacing: CoveTheme.Space.s1) {
-                if named, let domain = coordinator.appStore.domain(id: topic.id.domainID) {
-                    DomainMark(coordinator: coordinator, domain: domain, size: logo)
-                }
-                Text(verbatim: topic.name)
-                    .font(CoveTheme.Typography.headline)
-                    .foregroundStyle(topic.isOver ? CoveTheme.Colors.text2 : CoveTheme.Colors.text)
-                    .lineLimit(2)
-                Spacer(minLength: CoveTheme.Space.s1)
-                mark
-            }
-            if !working.isEmpty {
-                HStack(spacing: CoveTheme.Space.s1) {
-                    ForEach(working.prefix(Self.agents)) { entry in
-                        AgentMarkView(agentID: entry.agent, state: entry.dotState)
-                            .frame(
-                                width: entry.scopedID == topic.main ? disc : nil,
-                                height: disc
-                            )
-                            .background { if entry.scopedID == topic.main { Circle().fill(CoveTheme.Colors.fill2) } }
-                    }
-                    if working.count > Self.agents {
-                        Text(verbatim: "+\(working.count - Self.agents)")
-                            .font(CoveTheme.Typography.footnote)
-                            .foregroundStyle(CoveTheme.Colors.text3)
-                    }
-                }
-            }
-            if let calling {
-                Text(verbatim: calling.displayTitle)
-                    .font(CoveTheme.Typography.subheadline)
-                    .foregroundStyle(calling.dotState == .error ? CoveTheme.Colors.err : CoveTheme.Colors.text2)
-                    .lineLimit(1)
-            }
-        }
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: topic.name))
-        .accessibilityValue(
-            Text(verbatim: [mark.spoken, calling?.displayTitle ?? ""].filter { !$0.isEmpty }.joined(separator: ", ")))
-    }
-
-    /// Its open conversations: the main one, then in the order they were opened.
-    private var agents: [SessionListEntry] {
-        let open = sessions.filter { $0.archivedAt == nil && $0.hasChat }
-            .sorted { SessionStatusRules.compareTimestamps($0.openedAt, $1.openedAt) < 0 }
-        return open.filter { $0.scopedID == topic.main } + open.filter { $0.scopedID != topic.main }
-    }
-
-    private var calling: SessionListEntry? {
-        sessions.filter { $0.dotState == .waiting || $0.dotState == .error }.leadSession
-            .flatMap { $0.scopedID == topic.main ? nil : $0 }
     }
 }
 
