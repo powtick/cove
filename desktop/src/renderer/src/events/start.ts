@@ -9,7 +9,7 @@ import { unscoped } from "../data/view";
 import { useNewSession } from "../detail/NewSessionBody";
 import { useAgentsOn } from "../detail/new-session";
 import { useLaunch } from "../detail/use-launch";
-import { type Agent, connectionOf, hasChat, hasModel } from "../shared";
+import { type Agent, connectionOf, hasChat, hasModel, topicReposOn } from "../shared";
 import type { Destination } from "./destinations";
 
 type DeliverTo = OpParams<"plugin/deliver">["target"];
@@ -19,7 +19,7 @@ const lastStarts = new Map<string, Pick<Start, "agent" | "target">>();
 export const rememberStart = (domain: string, { agent, target }: Start) => lastStarts.set(domain, { agent, target });
 
 /** Where a new session for an event would start, and with which agent: as the new-session page picks them. */
-export function useStart(domain: string) {
+export function useStart(domain: string, topic: boolean) {
   const page = useNewSession(null, domain, "delivery/" + domain);
   const initial = useRef(lastStarts.get(domain));
   const { target, setTarget, setAgent } = page;
@@ -36,9 +36,17 @@ export function useStart(domain: string) {
   const device = unscoped(target.machine)?.id ?? target.machine;
   const data = useZustand(live?.store ?? NO_HUB, (s) => s.domains[domain]?.data);
   const place = live ? placeFor(Object.values(data?.workspaces ?? {}), device, target, data?.devices[device]?.platform) : { workspace: target.project ?? target.repo };
+  const home = topic && topicReposOn(page.snap, domain);
   const launch = useOptions(target.machine, agent);
   const locked = connectionOf(page.snap, target.machine) !== "online";
-  return { ...page, agent, agents, locked, params: !locked && place && hasChat(agent) && launch ? { device, agent: agentIdOf(agent), place, ...launch } : undefined };
+  return {
+    ...page,
+    home,
+    agent,
+    agents,
+    locked,
+    params: !locked && (home || place) && hasChat(agent) && launch ? { device, agent: agentIdOf(agent), place: home ? undefined : (place ?? undefined), ...launch } : undefined,
+  };
 }
 
 function options(runtime: HubDataRuntime) {
@@ -60,5 +68,6 @@ export function targetOf(value: Destination, start: Start): DeliverTo | undefine
   if (mode === "session") return session ? { kind: mode, session: session.id } : undefined;
   if (mode === "topic") return topic ? { kind: mode, topic: topic.id } : undefined;
   if (mode === "same" || !start.params) return;
-  return { kind: mode, ...start.params };
+  if (mode === "new_topic") return { kind: mode, ...start.params };
+  return start.params.place ? { kind: mode, ...start.params, place: start.params.place } : undefined;
 }

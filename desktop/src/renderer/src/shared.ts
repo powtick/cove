@@ -1,5 +1,6 @@
 // The design-side modules both clients share: tokens, string tables, sample data and the attention rules.
 
+import { SHARED_CONSTANTS } from "@cove/backend/ops";
 import emptyEn from "@design/fixtures/empty.en.json";
 import empty from "@design/fixtures/empty.json";
 import files from "@design/fixtures/files.json";
@@ -163,7 +164,22 @@ export {
 } from "@design/fixtures/schedule.js";
 export * from "@design/fixtures/targets.js";
 export { completePart, isLong, type Part, partLines, preview, sampleStep, toolDetail } from "@design/fixtures/tools.js";
-export { countedTopics, dispatchTree, isOver, outsideTopics, type Topic, type TopicNode, takenAlong, topicCandidates, topicOf, topicOfSession, topicState } from "@design/fixtures/topics.js";
+export {
+  countedTopics,
+  dispatchTree,
+  isOver,
+  outsideTopics,
+  type Topic,
+  type TopicHome,
+  type TopicNode,
+  type TopicRepo,
+  takenAlong,
+  topicCandidates,
+  topicOf,
+  topicOfSession,
+  topicReposOn,
+  topicState,
+} from "@design/fixtures/topics.js";
 export { aroundSlot, clockTime, dateTime, duration, errorSentence, fill, type Lang, makeT, relativeTime, runTimer, type Translate, toolTime, workingText } from "@design/strings/format.js";
 export { AGENT_LOGOS, type Agent, HARDWARE_MARKS, LOGO, LOGO_STROKE, PLATFORM_LOGOS, type Platform } from "@design/tokens/marks.js";
 export { modelCheck, readConfig } from "../../shared/model-forms";
@@ -191,6 +207,7 @@ const DATA: Record<ReturnType<typeof baseOf>, Record<Lang, unknown>> = {
 
 export function loadSnapshot(dataset: Dataset, lang: Lang): Snapshot {
   const snap = structuredClone(DATA[baseOf(dataset)][lang]) as Snapshot;
+  for (const domain of snap.domains) domain.topicRepos = { max: SHARED_CONSTANTS.topic_repos_max, noteMax: SHARED_CONSTANTS.topic_repo_note_max_chars };
   return dataset === "topics" ? withSampleTopics(snap, structuredClone(TOPICS[lang])) : snap;
 }
 

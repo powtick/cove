@@ -104,6 +104,7 @@ export async function insertTopic(tx: SqlRunner, topic: Pick<TopicRow, "id" | "n
 
 export async function setTopicName(tx: SqlRunner, topic: string, name: string, version: number, now: Date): Promise<boolean> {
   const updated = await tx.query("update session_topics set name = $2, version = version + 1, updated_at = $4 where id = $1 and version = $3", [topic, name, version, now.toISOString()]);
+  if (updated.count === 1) await tx.query("update topic_homes set name=$2 where topic=$1", [topic, name]);
   return updated.count === 1;
 }
 

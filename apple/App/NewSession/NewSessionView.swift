@@ -55,7 +55,28 @@ struct NewSessionView: View {
                 if !model.draftText.isEmpty {
                     UserBubbleView(text: model.draftText, attachments: [], onOpenAttachment: { _ in })
                 }
-                WorkingStatusRow(detail: String(localized: "Creating session"), sinceISO: since.ISO8601Format())
+                if let copy = model.homeCopy {
+                    Text("Copying the main repository")
+                        .font(CoveTheme.Typography.body)
+                        .coveShimmer()
+                    if copy.bytes > 0 {
+                        let total = copy.totalBytes.flatMap { $0 > 0 ? $0 : nil }
+                        if let total {
+                            ProgressView(value: Double(min(copy.bytes, total)), total: Double(total))
+                                .tint(CoveTheme.Colors.text)
+                                .accessibilityLabel("Copying the main repository")
+                        }
+                        Text(
+                            verbatim: [copy.bytes, total].compactMap { $0 }.map {
+                                ByteCountFormatter.string(fromByteCount: Int64($0), countStyle: .file)
+                            }.joined(separator: " / ")
+                        )
+                        .font(CoveTheme.Typography.footnote).foregroundStyle(CoveTheme.Colors.text2)
+                        .accessibilityIdentifier("topic-copy-bytes")
+                    }
+                } else {
+                    WorkingStatusRow(detail: String(localized: "Creating session"), sinceISO: since.ISO8601Format())
+                }
             }
             .padding(CoveTheme.Space.s2)
         }
@@ -146,6 +167,7 @@ struct NewSessionView: View {
 extension NewSessionUnavailableReason {
     var sentence: String {
         switch self {
+        case .homeAway: String(localized: "The device with the main repository is out of reach")
         case .noProjects(let machine): String(localized: "No projects on \(machine) yet")
         case .notInstalled(let machine, let agent): String(localized: "\(agent) is not installed on \(machine)")
         }

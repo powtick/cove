@@ -23,21 +23,30 @@ public struct TopicEntry: Identifiable, Hashable, Sendable {
     /// How many of its sessions are open and closed, as its hub counts them.
     public let open: Int
     public let closed: Int
+    public let home: TopicHome?
+    public let repos: [TopicRepo]?
     public let version: Int
 
-    public init(id: ScopedTopicID, name: String, main: String, open: Int = 0, closed: Int = 0, version: Int = 1) {
+    public init(
+        id: ScopedTopicID, name: String, main: String, open: Int = 0, closed: Int = 0, version: Int = 1,
+        home: TopicHome? = nil, repos: [TopicRepo]? = nil
+    ) {
         self.id = id
         self.name = name
         self.main = ScopedSessionID(domainID: id.domainID, sessionID: main)
         self.open = open
         self.closed = closed
+        self.home = home
+        self.repos = repos
         self.version = version
     }
 
-    init(domainID: String, topic: SessionTopic) {
+    @MainActor init(domain: DomainModel, topic: SessionTopic) {
+        let includeRepositories = domain.hasTopicHomes
         self.init(
-            id: ScopedTopicID(domainID: domainID, topicID: topic.id), name: topic.name, main: topic.mainSession,
-            open: topic.open, closed: topic.closed, version: topic.version)
+            id: ScopedTopicID(domainID: domain.id, topicID: topic.id), name: topic.name, main: topic.mainSession,
+            open: topic.open, closed: topic.closed, version: topic.version,
+            home: includeRepositories ? topic.home : nil, repos: includeRepositories ? topic.repos : nil)
     }
 
     /// Nothing in it is open any more.
@@ -162,7 +171,7 @@ extension DomainModel {
     /// Its topics, the oldest first.
     public var topicEntries: [TopicEntry] {
         topics.values.sorted { ($0.createdAt.rawValue, $0.id) < ($1.createdAt.rawValue, $1.id) }
-            .map { TopicEntry(domainID: id, topic: $0) }
+            .map { TopicEntry(domain: self, topic: $0) }
     }
 
     /// Replaces the topics from a fresh `_cove/topic/list` response.

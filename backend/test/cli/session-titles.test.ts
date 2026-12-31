@@ -16,7 +16,7 @@ test.each(["-review", "--review", "--json", "--node-dir", "--wait", "--"])("crea
   expect(parse(["create", "--title", value])).toEqual({
     kind: "call",
     op: "session/create",
-    params: { request_id: "generated", place: { cwd: "/project" }, title: value },
+    params: { request_id: "generated", place: { cwd: "/project", implicit_cwd: true }, title: value },
     meta: { json: false },
   });
 });

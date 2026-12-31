@@ -34,6 +34,8 @@
       "notify_heartbeat_ms": 30000,
       "presence_report_interval_ms": 30000,
       "push_escalate_ms": 180000,
+      "topic_repos_max": 200,
+      "topic_repo_note_max_chars": 1024,
       "domain_logo_max_bytes": 524288
     }
   },
@@ -5406,7 +5408,7 @@
             "description": "An example: one event a minute, and notes to read and add",
             "icon": "icon.png",
             "version": "0.1.0",
-            "cove": "0.1.26",
+            "cove": "0.1.27",
             "server": ["bun", "src/server.ts"],
             "runs_on": "hub",
             "skill": "skill/SKILL.md",

@@ -66,5 +66,10 @@ export async function deviceRename(deps: HandlerDeps, caller: Caller, params: Op
   const [device] = await deviceViews(deps, deps.db, [row], caller);
   if (device === undefined) return refuse("not_found");
   if (outcome === "conflict") return refuse("conflict", { current: jsonObject(device) });
-  return ok({ result: { device }, effects: { devices: [device.id] } });
+  const { rows } = await deps.db.query(
+    `select t.id from session_topics t join sessions s on s.id=t.main_session
+  where s.node_device_id=$1 or t.repos @> jsonb_build_array(jsonb_build_object('device',$1::text))`,
+    [device.id],
+  );
+  return ok({ result: { device }, effects: { devices: [device.id], topics: rows.map((row) => String(row.id)) } });
 }

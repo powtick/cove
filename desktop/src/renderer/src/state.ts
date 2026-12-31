@@ -173,6 +173,10 @@ export interface ActionRecord {
   /** The plugin pages': which plugin. */
   plugin?: string;
   topic?: string;
+  repos?: import("@cove/backend/ops").TopicRepoInput[];
+  place?: Target;
+  version?: number;
+  replaces?: string;
   /** The inbox's: which entry, and up to which of its events a card showed it. */
   entry?: string;
   through?: string;

@@ -6,7 +6,7 @@ import { useOpsState } from "../data/ops-state";
 import { OpsBanner } from "../detail/OpsBanner";
 import { useT } from "../i18n";
 import { AgentMark } from "../marks/AgentMark";
-import { attentionOf, type Session, type Snapshot, sessionTitle, takenAlong } from "../shared";
+import { attentionOf, type Session, type Snapshot, sessionTitle, type TopicRepo, takenAlong } from "../shared";
 import { useStore } from "../store";
 import { DropMenu, MenuItem } from "../ui/ContextMenu";
 import { Button, Field, TextField } from "../ui/Form";
@@ -14,6 +14,7 @@ import { Icon } from "../ui/Icon";
 import { Modal } from "../ui/Modal";
 import { canMakeTopic, closeTopicForm, FORM_OPS, makeTopic, useNewTopic, useTopicForm } from "./edit";
 import { leftIn } from "./NewTopic";
+import { Repos } from "./Repos";
 import { useTopicsSnapshot } from "./use-topics";
 
 /**
@@ -25,7 +26,13 @@ export function TopicForm() {
   const { open, from } = useTopicForm();
   const onward = useRef(false);
   return (
-    <Modal open={open} onClose={closeTopicForm} label={t(from ? "topics.make" : "topics.new")} className="h-fit w-dialog-browse" finalFocus={() => (onward.current ? prompt() : undefined)}>
+    <Modal
+      open={open}
+      onClose={closeTopicForm}
+      label={t(from ? "topics.make" : "topics.new")}
+      className="h-fit max-h-full w-dialog-browse max-w-full"
+      finalFocus={() => (onward.current ? prompt() : undefined)}
+    >
       <Form from={from} onward={onward} />
     </Modal>
   );
@@ -40,8 +47,12 @@ const prompt = () => document.querySelector<HTMLTextAreaElement>("main textarea:
 function Form({ from, onward }: { from: string | undefined; onward: RefObject<boolean> }) {
   const t = useT();
   const snap = useTopicsSnapshot();
+  const [repos, setRepos] = useState<TopicRepo[]>(() => (!from && leftIn(snap) ? useNewTopic.getState().repos : []));
+  const domainOf = (id?: string) => snap.machines.find((m) => m.id === id)?.domain;
   const [picked, setPicked] = useState(from);
   const main = snap.sessions.find((s) => s.id === picked);
+  const domain = domainOf(main?.machine) ?? domainOf(repos[0]?.device);
+  const enabled = snap.domains.some((d) => d.topicRepos && (!domain || d.id === domain));
   const titleOf = (session: Session | undefined) => (session ? sessionTitle(session, t).slice(0, TOPIC_NAME_MAX_CHARS) : "");
   const title = titleOf(main);
   // The name of the page a topic is started on, left with something written.
@@ -51,6 +62,8 @@ function Form({ from, onward }: { from: string | undefined; onward: RefObject<bo
   const [filled, setFilled] = useState(left);
   const pick = (id: string | undefined) => {
     setPicked(id);
+    const nextDomain = domainOf(snap.sessions.find((s) => s.id === id)?.machine);
+    if (nextDomain && nextDomain !== domain) setRepos([]);
     if (name !== filled && name.trim()) return;
     const next = id ? titleOf(snap.sessions.find((s) => s.id === id)) : left;
     setFilled(next);
@@ -66,7 +79,7 @@ function Form({ from, onward }: { from: string | undefined; onward: RefObject<bo
   const starts = from === undefined && main === undefined;
   // Left with something written, the page is as it was, under the name given here.
   const startNew = () => {
-    useNewTopic.setState({ name: name.trim() });
+    useNewTopic.setState({ name: name.trim(), repos });
     onward.current = true;
     closeTopicForm();
     useStore.getState().startTopic();
@@ -78,7 +91,7 @@ function Form({ from, onward }: { from: string | undefined; onward: RefObject<bo
     setMaking("asked");
     runDetached(
       "topic.make",
-      makeTopic(main.id, name.trim() || title).then(
+      makeTopic(main.id, name.trim() || title, enabled ? repos : undefined).then(
         (ok) => setMaking(ok ? "made" : "no"),
         () => setMaking("no"),
       ),
@@ -109,6 +122,12 @@ function Form({ from, onward }: { from: string | undefined; onward: RefObject<bo
           )}
         </div>
       </section>
+      {enabled && (
+        <section aria-label={t("topics.repos")} className="flex min-h-0 flex-col gap-1">
+          <h3 className="m-0 px-1 text-small font-normal text-text2">{t("topics.repos")}</h3>
+          <Repos snap={snap} domain={domain} repos={repos} onChange={setRepos} />
+        </section>
+      )}
       <OpsBanner opKey={FORM_OPS} />
       <div className="flex items-center justify-end gap-1">
         <Button tone="ghost" onClick={closeTopicForm}>

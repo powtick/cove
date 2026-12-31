@@ -103,7 +103,6 @@ export const PluginToolEntrySchema = PluginToolSchema.extend({
   plugin: Id,
   plugin_key: PluginKey,
   plugin_name: z.string(),
-  plugin_use: z.string().optional().describe("When to use the plugin, in the words of its skill."),
   account: z.string().optional(),
 });
 export type PluginToolEntry = z.infer<typeof PluginToolEntrySchema>;

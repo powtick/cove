@@ -16,7 +16,7 @@ public struct TopicReplaceParams: Codable, Hashable, Sendable {
     /// ABP agent id.
     public var agent: String
     public var form: TopicReplaceParams.Form?
-    public var place: Place
+    public var place: Place?
     /// Working directory relative to the workspace.
     public var subdir: String?
     /// Launch settings by ABP `bridge.lifecycle@1` parameter name (model, permission mode, …).
@@ -34,7 +34,7 @@ public struct TopicReplaceParams: Codable, Hashable, Sendable {
         title: String? = nil,
         agent: String,
         form: TopicReplaceParams.Form? = nil,
-        place: Place,
+        place: Place? = nil,
         subdir: String? = nil,
         config: [String: String]? = nil,
         service: String? = nil,
@@ -81,7 +81,7 @@ public struct TopicReplaceParams: Codable, Hashable, Sendable {
         self.title = try c.decodeIfPresent(String.self, forKey: .title)
         self.agent = try c.decode(String.self, forKey: .agent)
         self.form = try c.decodeIfPresent(TopicReplaceParams.Form.self, forKey: .form)
-        self.place = try c.decode(Place.self, forKey: .place)
+        self.place = try c.decodeIfPresent(Place.self, forKey: .place)
         self.subdir = try c.decodeIfPresent(String.self, forKey: .subdir)
         self.config = try c.decodeIfPresent([String: String].self, forKey: .config)
         self.service = try c.decodeIfPresent(String.self, forKey: .service)
@@ -108,7 +108,7 @@ public struct TopicReplaceParams: Codable, Hashable, Sendable {
         try c.encodeIfPresent(self.title, forKey: .title)
         try c.encode(self.agent, forKey: .agent)
         try c.encodeIfPresent(self.form, forKey: .form)
-        try c.encode(self.place, forKey: .place)
+        try c.encodeIfPresent(self.place, forKey: .place)
         try c.encodeIfPresent(self.subdir, forKey: .subdir)
         try c.encodeIfPresent(self.config, forKey: .config)
         try c.encodeIfPresent(self.service, forKey: .service)

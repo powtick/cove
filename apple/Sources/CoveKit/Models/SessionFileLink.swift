@@ -132,6 +132,8 @@ extension SessionDetailModel {
     /// the document's folder `base`: read with the session's own file operations, inside the session folder only,
     /// never from the network. A picture comes back as a `data:` URL, a script or style sheet as text; nil for anything else.
     public func relatedFile(_ url: String, base: String, as kind: RelatedFileKind) async -> String? {
+        await client.beginTransfer()
+        defer { Task { await client.endTransfer() } }
         guard filesOnline, !Task.isCancelled,
             let path = FileLinks.linkedResource(url, root: fileRoot, base: base, platform: devicePlatform),
             let fileTransfer, let ctx = try? await client.fileTransferContext(),
@@ -150,6 +152,8 @@ extension SessionDetailModel {
     }
 
     func downloadFile(_ link: SessionFileLink) async throws -> AttachmentPreviewFile {
+        await client.beginTransfer()
+        defer { Task { await client.endTransfer() } }
         guard let fileTransfer, let ctx = try await client.fileTransferContext() else {
             throw FileTransferError.noAddresses
         }
@@ -189,6 +193,15 @@ extension SessionDetailModel {
     }
 
     public var fileRoot: String? {
+        if topicFiles != nil {
+            guard let home = fileTopic?.home, home.ready, home.files == sessionID else { return nil }
+            return home.path
+        }
+        if let id = domainModel.sessions[sessionID]?.homeTopic, let home = domainModel.topics[id]?.home,
+            home.ready, home.device == fileDeviceID, let path = home.path
+        {
+            return path
+        }
         let session = domainModel.sessions[sessionID]
         if let path = session?.worktree?.path ?? header.worktreePath { return path }
         guard let id = session?.summary.workspace?.id ?? header.workspaceID else { return nil }

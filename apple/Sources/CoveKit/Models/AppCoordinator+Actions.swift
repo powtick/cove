@@ -60,18 +60,23 @@ extension AppCoordinator {
         domainID: String,
         deviceID: String,
         agentID: String,
-        place: Place,
+        place: Place?,
         promptText: String,
         attachments: [DraftAttachmentItem] = [],
         modelSelection: ModelSelection? = nil,
         config: [String: String]? = nil,
-        purpose: SessionPurpose = .itself
+        purpose: SessionPurpose = .itself,
+        repos: [TopicRepoInput]? = nil,
+        onCopy: ((SessionLaunchProgress.CreatingSession.Copy?) -> Void)? = nil
     ) async throws -> ScopedSessionID? {
         guard let client = client(for: domainID) else {
             throw CoveCallError.notConnected
         }
         unknownRequest = nil
         let requestID = UUIDv7.generate()
+        let domain = appStore.domain(id: domainID)
+        if place == nil { domain?.copyObservers[requestID] = onCopy }
+        defer { domain?.copyObservers[requestID] = nil }
         do {
             let created = try await SessionWorkspaceService.createSession(
                 client: client,
@@ -83,7 +88,7 @@ extension AppCoordinator {
                 modelSelection: modelSelection,
                 config: config,
                 requestID: requestID,
-                purpose: purpose
+                purpose: purpose, repos: repos
             )
             if purpose == .itself { await persistDraft("", key: LocalPreferences.newSessionDraftKey) }
             if let topic = created.topic { appStore.domain(id: domainID)?.accept(topic) }

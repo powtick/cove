@@ -53,6 +53,8 @@ export type InputKind = (typeof INPUT_KINDS)[number];
 
 /** What an input factory gets besides the request. */
 export interface InputContext {
+  /** The product supplies prompt snapshots and enables the startup screen gate. */
+  readonly wait_for_prompt?: boolean;
   readonly facts?: Readonly<Record<string, string>>;
   /** The session's resolved profile. */
   readonly profile: Profile;

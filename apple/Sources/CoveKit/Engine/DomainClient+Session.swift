@@ -245,7 +245,7 @@ extension DomainClient {
         if domain.dialAddresses.count > 1 {
             guard let httpTransport else { throw FileTransferError.noAddresses }
             do {
-                address = try await HubAuthClient(transport: httpTransport).route(for: domain)
+                address = try await HubAuthClient(transport: httpTransport, sleepMs: sleepMs).route(for: domain)
             } catch { throw FileTransferError.network(String(describing: error)) }
             try Task.checkCancellation()
             guard generation == activeConnectionGeneration, domain.dialAddresses.contains(address) else {

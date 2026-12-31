@@ -4,6 +4,8 @@ This document defines the files pane: how both clients browse, preview and modif
 
 ## 1. How each client does it
 
+A [topic home](topics.md) supplies an opaque `home.files` target in the session field. The hub checks that the topic still uses that device. The node adds the canonical home as a root constraint for the entire operation, including link resolution and write rechecks.
+
 Files are on the node, and clients connect only to the hub. Viewing and modifying files are operations on the node, forwarded by the hub and passing through the gateway like any other operation: authorization, audit.
 
 - **Desktop**:

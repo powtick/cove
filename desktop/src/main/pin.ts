@@ -6,6 +6,7 @@
 import { createHash, X509Certificate } from "node:crypto";
 import { isIP } from "node:net";
 import { connect, type TLSSocket } from "node:tls";
+import { parseHostPort } from "@cove/backend/ops";
 
 /** The fingerprint did not match; the server is not this domain's hub. */
 export class PinError extends Error {
@@ -32,11 +33,8 @@ export interface HostPort {
 
 /** A hub address, `host:port` as the contract has it (IPv6 in brackets); null for anything else. */
 export function parseAddr(addr: string): HostPort | null {
-  const match = /^\[([0-9a-fA-F:.]+)\]:(\d+)$/.exec(addr) ?? /^([^\s:/[\]@?#]+):(\d+)$/.exec(addr);
-  if (!match?.[1] || !match[2]) return null;
-  const port = Number(match[2]);
-  if (!Number.isInteger(port) || port < 1 || port > 65_535) return null;
-  return { host: match[1], port };
+  const parsed = parseHostPort(addr);
+  return parsed ? { host: parsed.hostname, port: parsed.port } : null;
 }
 
 /** The `Host` header for `to`. */

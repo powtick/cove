@@ -6,6 +6,7 @@ import type { JsonValue } from "@agent-bridge/protocol";
 import type * as z from "zod";
 import { type CoveActor, type HubModule, OPS, type OpName, type OpParams, type OpResult } from "../../ops/index.js";
 import type { SecretBox } from "../../platform/crypto.js";
+import { fileTarget } from "../../shared/topic-home.js";
 import type { SessionFactsRow } from "../db/repos/sessions.js";
 import { type AgentSetupRegistry, agentInstall, agentLogin, agentUpdate } from "../handlers/agent-setup.js";
 import { auditList, sessionOps } from "../handlers/audit.js";
@@ -76,12 +77,13 @@ import {
 import type { Schedules } from "../schedules/service.js";
 import { modelCreate, modelList, modelMenu, modelRemove, modelUpdate, providerCreate, providerList, providerRemove, providerUpdate } from "../services/ops.js";
 import { sessionCreate } from "../sessions/create.js";
+import { reportWait } from "../sessions/delegations.js";
 import type { HubAbp, SessionDeps } from "../sessions/deps.js";
 import type { InFlightLaunches } from "../sessions/launches.js";
 import { authoredInput } from "../sessions/letter.js";
 import { sessionResume, sessionResumePreview } from "../sessions/resume.js";
 import type { SwitchCoordinator } from "../sessions/switch-coordinator.js";
-import { topicCreate, topicDissolve, topicGet, topicList, topicRename, topicReplace, topicStart } from "../topics/ops.js";
+import { topicCreate, topicDissolve, topicGet, topicList, topicRename, topicReplace, topicRepos, topicStart } from "../topics/ops.js";
 import type { PeerEvents } from "../watch/peer-events.js";
 import { inboxChange } from "./cli-events.js";
 import { deliverEvents, forwardEvents } from "./delivery.js";
@@ -90,6 +92,7 @@ import type { HubSelf } from "./self.js";
 
 /** The hub's own ABP calls and its launches in flight: what the session handlers need beyond `HandlerDeps`. */
 export interface SessionPorts {
+  readonly pause?: (ms: number) => Promise<void>;
   readonly abp: HubAbp;
   readonly launches: InFlightLaunches;
 }
@@ -161,6 +164,20 @@ function entry<P, R extends object>(op: OpName, schema: z.ZodType<P>, run: (ctx:
 function onSessionDevice<R>(ctx: OpContext, run: (device: string) => Promise<Outcome<Handled<R>>>): Promise<Outcome<Handled<R>>> {
   const device = ctx.session?.device;
   return device === undefined ? Promise.resolve(refuse("not_found")) : run(device);
+}
+
+async function onFileDevice<R>(ctx: OpContext, session: string, run: (device: string) => Promise<Outcome<Handled<R>>>): Promise<Outcome<Handled<R>>> {
+  const target = fileTarget(session);
+  if (!target) return onSessionDevice(ctx, run);
+  if (!ctx.deps.modules.includes("topics")) return refuse("module_disabled", { module: "topics" });
+  const { rows } = await ctx.deps.db.query(
+    `select 1 from topic_homes h join session_topics t on t.id=h.topic join sessions s on s.id=t.main_session
+   where h.topic=$1 and h.active and h.device=$2 and h.device=s.node_device_id`,
+    [target.topic, target.device],
+  );
+  if (!rows.length) return refuse("not_found");
+  if (!ctx.deps.nodes.homes?.(target.device)) return refuse("host_unreachable");
+  return run(target.device);
 }
 
 function onWatchConnection<R>(ctx: OpContext, run: (caller: FsWatchCaller) => Promise<Outcome<Handled<R>>>): Promise<Outcome<Handled<R>>> {
@@ -241,6 +258,7 @@ export const OP_HANDLERS: ReadonlyMap<OpName, OpRun> = new Map([
   entry("session/keys", OPS["session/keys"].params, (c, p) => onSessionDevice(c, (device) => (c.session?.archived ? Promise.resolve(refuse("archived")) : peerKeys(c.deps, device, p, c.request)))),
   entry("session/task_output", OPS["session/task_output"].params, (c, p) => onSessionDevice(c, () => taskOutput(c.deps.db, p))),
   entry("session/monitor_events", OPS["session/monitor_events"].params, (c, p) => onSessionDevice(c, () => monitorEvents(c.deps.db, p))),
+  entry("session/report_wait", OPS["session/report_wait"].params, (c, p) => reportWait(c.deps, c.actor, p)),
   entry("session/read", OPS["session/read"].params, (c, p) =>
     onSessionDevice(c, (device) => (p.input_id ? readLetter(c.deps.db, p.session, p.input_id, c.session?.archived === true) : sessionRead(c.deps, device, p))),
   ),
@@ -259,17 +277,17 @@ export const OP_HANDLERS: ReadonlyMap<OpName, OpRun> = new Map([
   entry("repo/branches", OPS["repo/branches"].params, (c, p) => repoBranches(c.deps, p)),
   entry("repo/move", OPS["repo/move"].params, (c, p) => repoMove(c.deps, p)),
   entry("repo/remove", OPS["repo/remove"].params, (c, p) => repoRemove(c.deps, p)),
-  entry("fs/search", OPS["fs/search"].params, (c, p) => onSessionDevice(c, (device) => fsSearch(c.deps, device, p))),
-  entry("fs/list", OPS["fs/list"].params, (c, p) => onSessionDevice(c, (device) => fsList(c.deps, device, p))),
-  entry("fs/read", OPS["fs/read"].params, (c, p) => onSessionDevice(c, (device) => fsRead(c.deps, device, p))),
-  entry("fs/write_chunk", OPS["fs/write_chunk"].params, (c, p) => onSessionDevice(c, (device) => fsWriteChunk(c.deps, device, p))),
-  entry("fs/write", OPS["fs/write"].params, (c, p) => onSessionDevice(c, (device) => fsWrite(c.deps, device, p, c.request))),
-  entry("fs/trash", OPS["fs/trash"].params, (c, p) => onSessionDevice(c, (device) => fsTrash(c.deps, device, p))),
-  entry("fs/download", OPS["fs/download"].params, (c, p) => onSessionDevice(c, (device) => c.deps.fsDownloads.prepare(device, c.caller, p))),
-  entry("fs/watch", OPS["fs/watch"].params, (c, p) => onSessionDevice(c, (device) => onWatchConnection(c, (caller) => c.deps.fsWatches.watch(device, caller, p)))),
+  entry("fs/search", OPS["fs/search"].params, (c, p) => onFileDevice(c, p.session, (device) => fsSearch(c.deps, device, p))),
+  entry("fs/list", OPS["fs/list"].params, (c, p) => onFileDevice(c, p.session, (device) => fsList(c.deps, device, p))),
+  entry("fs/read", OPS["fs/read"].params, (c, p) => onFileDevice(c, p.session, (device) => fsRead(c.deps, device, p))),
+  entry("fs/write_chunk", OPS["fs/write_chunk"].params, (c, p) => onFileDevice(c, p.session, (device) => fsWriteChunk(c.deps, device, p))),
+  entry("fs/write", OPS["fs/write"].params, (c, p) => onFileDevice(c, p.session, (device) => fsWrite(c.deps, device, p, c.request))),
+  entry("fs/trash", OPS["fs/trash"].params, (c, p) => onFileDevice(c, p.session, (device) => fsTrash(c.deps, device, p))),
+  entry("fs/download", OPS["fs/download"].params, (c, p) => onFileDevice(c, p.session, (device) => c.deps.fsDownloads.prepare(device, c.caller, p))),
+  entry("fs/watch", OPS["fs/watch"].params, (c, p) => onFileDevice(c, p.session, (device) => onWatchConnection(c, (caller) => c.deps.fsWatches.watch(device, caller, p)))),
   entry("fs/unwatch", OPS["fs/unwatch"].params, (c, p) => onWatchConnection(c, (caller) => c.deps.fsWatches.unwatch(caller, p))),
-  entry("fs/git_status", OPS["fs/git_status"].params, (c, p) => onSessionDevice(c, (device) => fsGitStatus(c.deps, device, p))),
-  entry("fs/git_diff", OPS["fs/git_diff"].params, (c, p) => onSessionDevice(c, (device) => fsGitDiff(c.deps, device, p))),
+  entry("fs/git_status", OPS["fs/git_status"].params, (c, p) => onFileDevice(c, p.session, (device) => fsGitStatus(c.deps, device, p))),
+  entry("fs/git_diff", OPS["fs/git_diff"].params, (c, p) => onFileDevice(c, p.session, (device) => fsGitDiff(c.deps, device, p))),
   entry("device/list", OPS["device/list"].params, (c, p) => deviceList(c.deps, c.caller, p)),
   entry("device/get", OPS["device/get"].params, (c, p) => deviceGet(c.deps, c.caller, p)),
   entry("device/rename", OPS["device/rename"].params, (c, p) => deviceRename(c.deps, c.caller, p)),
@@ -313,6 +331,7 @@ export const OP_HANDLERS: ReadonlyMap<OpName, OpRun> = new Map([
   entry("topic/start", OPS["topic/start"].params, (c, p) => topicStart(sessionDeps(c), sessionCaller(c), p, c.request)),
   entry("topic/create", OPS["topic/create"].params, (c, p) => topicCreate(c.deps, p)),
   entry("topic/replace", OPS["topic/replace"].params, (c, p) => topicReplace(sessionDeps(c), sessionCaller(c), p, c.request)),
+  entry("topic/repos", OPS["topic/repos"].params, (c, p) => topicRepos(c.deps, p)),
   entry("topic/rename", OPS["topic/rename"].params, (c, p) => topicRename(c.deps, p)),
   entry("topic/dissolve", OPS["topic/dissolve"].params, (c, p) => topicDissolve(c.deps, p)),
   entry("backup/run", OPS["backup/run"].params, (c) => backupRun(c.deps)),

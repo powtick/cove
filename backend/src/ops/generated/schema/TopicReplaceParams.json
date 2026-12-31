@@ -69,7 +69,6 @@
     "request_id",
     "device",
     "agent",
-    "place",
     "topic",
     "replaces"
   ]

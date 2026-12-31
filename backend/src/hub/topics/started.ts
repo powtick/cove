@@ -3,7 +3,7 @@
 // the launch's stamp, so a reply that never comes loses nothing.
 import * as z from "zod";
 
-import type { OpResult } from "../../ops/index.js";
+import { type OpResult, TopicRepoSchema } from "../../ops/index.js";
 import { Id } from "../../ops/types/common.js";
 import type { SqlRunner } from "../../platform/db.js";
 import { insertJob } from "../db/repos/jobs.js";
@@ -11,11 +11,14 @@ import { getTopic, insertTopic, lockTopic, setMainSession, setSuccessor } from "
 import { type Effects, jsonObject } from "../handlers/context.js";
 import { JOB_KINDS } from "../jobs/kinds.js";
 import { type Outcome, ok, refuse } from "../outcome.js";
+import { recordHome } from "./home.js";
+import { saveRepos } from "./repos.js";
 import { topicViews } from "./view.js";
 
+const home = z.object({ device: Id, workspace: Id, path: Id }).optional();
 export const TopicIntentSchema = z.union([
-  z.object({ start: Id, name: z.string().min(1) }).describe("`topic/start`: the topic's own id and name."),
-  z.object({ replace: Id, replaces: Id }).describe("`topic/replace`: the topic and the main session it had."),
+  z.object({ start: Id, home, repos: TopicRepoSchema.array().optional(), name: z.string().min(1) }).describe("`topic/start`: the topic's own id and name."),
+  z.object({ replace: Id, replaces: Id, home }).describe("`topic/replace`: the topic and the main session it had."),
 ]);
 export type TopicIntent = z.infer<typeof TopicIntentSchema>;
 
@@ -23,7 +26,7 @@ const topicOfIntent = (intent: TopicIntent): string => ("start" in intent ? inte
 
 /** What to push and start once the session is recorded. */
 export function topicEffects(intent: TopicIntent): Effects {
-  return { topics: [topicOfIntent(intent)], jobs: true, ...("replace" in intent && { sessions: [intent.replaces] }) };
+  return { topics: [topicOfIntent(intent)], ...(intent.home && { homeNames: [topicOfIntent(intent)] }), jobs: true, ...("replace" in intent && { sessions: [intent.replaces] }) };
 }
 
 interface Ports {
@@ -42,10 +45,15 @@ export async function closeLater(tx: SqlRunner, deps: Ports, session: string, no
 export async function enterTopic(tx: SqlRunner, intent: TopicIntent, session: string, now: Date): Promise<string | undefined> {
   if ("start" in intent) {
     await insertTopic(tx, { id: intent.start, name: intent.name, main_session: session }, now);
+    if (intent.repos?.length) await saveRepos(tx, intent.start, intent.repos);
+    if (intent.home) await recordHome(tx, intent.start, intent.home);
     return intent.start;
   }
   const topic = await lockTopic(tx, intent.replace);
-  if (topic?.main_session === intent.replaces) await setMainSession(tx, topic.id, session, now);
+  if (topic?.main_session === intent.replaces) {
+    await setMainSession(tx, topic.id, session, now);
+    if (intent.home) await recordHome(tx, topic.id, intent.home);
+  }
   return topic?.id;
 }
 
@@ -54,6 +62,7 @@ export async function leaveMain(tx: SqlRunner, deps: Ports, intent: TopicIntent,
   if ("start" in intent || (await lockTopic(tx, intent.replace))?.main_session !== session) return;
   await setSuccessor(tx, intent.replaces, session, now);
   await closeLater(tx, deps, intent.replaces, now);
+  if (!intent.home) await insertJob(tx, { id: deps.newId(), kind: JOB_KINDS.topic_home, dedupe_key: session, params: { topic: intent.replace }, run_at: now }, now);
 }
 
 /** What `topic/start` or `topic/replace` answers, by what the topic is now: another device may have been faster. */

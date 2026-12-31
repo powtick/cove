@@ -155,18 +155,24 @@
               "type": "string",
               "minLength": 1
             },
+            "topic_name": {
+              "$ref": "TopicName.json"
+            },
+            "repos": {
+              "maxItems": 200,
+              "type": "array",
+              "items": {
+                "$ref": "TopicRepoInput.json"
+              }
+            },
             "kind": {
               "type": "string",
               "const": "new_topic"
-            },
-            "topic_name": {
-              "$ref": "TopicName.json"
             }
           },
           "required": [
             "device",
             "agent",
-            "place",
             "kind"
           ],
           "additionalProperties": false

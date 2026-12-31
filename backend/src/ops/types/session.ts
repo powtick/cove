@@ -50,6 +50,8 @@ export const CoveSessionSchema = z
     archived_at: TimestampSchema.optional().describe("Archived sessions are listed by it, newest first."),
     seen_at: TimestampSchema.optional().describe("How far the caller has seen; later activity makes it “to review”."),
     pending_switch: PendingSwitchSchema.optional(),
+    home_topic: Id.optional().describe("Topic whose home this session runs in, including dissolved topics."),
+    home_name: z.string().optional().describe("Current topic name or last name at dissolution."),
     topic: Id.optional().describe("The topic it is in. One that is not in `topic/list` any more counts as none."),
     replaced_by: Id.optional().describe("The session that took over from it as the main one of its topic."),
   })

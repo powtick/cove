@@ -74,6 +74,7 @@ export const operationFixtures: FixtureTable = {
   "session/keys": { block: "M6", actor: "owner_cli", params: { ...request, ...live, keys: ["enter"] } },
   "session/task_output": { block: "B4", params: { session: ids.secondSession, task: "one" }, returns: { items: ["\x1b[32mb\x1b[0m", "a"] } },
   "session/monitor_events": { block: "B4", params: { session: ids.secondSession, task: "watch" } },
+  "session/report_wait": { block: "B4", actor: "owner_cli", params: live },
   "session/read": {
     block: "B4",
     actor: "owner_cli",
@@ -173,6 +174,7 @@ export const operationFixtures: FixtureTable = {
     returns: { session: { agent: { id: agent } }, topic: { id: ids.topic } },
     different: { subdir: "docs" },
   },
+  "topic/repos": { block: "B4", params: { ...currentTopic, version, repos: [] }, returns: { topic: { id: ids.topic, version: version + 1 } } },
   "topic/rename": { block: "B4", params: { ...currentTopic, name: "Renamed topic", version }, returns: { topic: { id: ids.topic, name: "Renamed topic", version: version + 1 } } },
   "topic/dissolve": { block: "B4", params: { ...currentTopic, close_sessions: false } },
   "inbox/list": { block: "B4", params: {}, returns: { items: [{ id: ids.inboxEntry, kind: "done", session: ids.secondSession, waits: false }] } },

@@ -13,7 +13,7 @@ import { sessionSummary } from "../sessions/model.js";
 import { isOpName } from "./calls.js";
 import { cliAnswer } from "./cli-answer.js";
 import { eventSourceId, namedTopic } from "./cli-events.js";
-import { cliCreateParams, cliRepoBranchesParams, cliTaskParams, cliWorktreeCreateParams, cliWorktreeRemoveParams } from "./cli-places.js";
+import { cliCreateParams, cliDevice, cliRepoBranchesParams, cliTaskParams, cliWorktreeCreateParams, cliWorktreeRemoveParams } from "./cli-places.js";
 import { stringOf } from "./frames.js";
 import type { Principal } from "./policy/index.js";
 
@@ -27,6 +27,8 @@ export async function cliParams(deps: NodeDeps & { db: SqlRunner }, principal: P
   if (!isJsonObject(params)) return ok(params);
   const event = await eventParameters(deps, principal, method, params);
   if (event) return event;
+  const resolved = await projectParams(db, principal, method, params);
+  if (resolved) return resolved;
   if (method === "task/create" || method === "task/update") return jsonParams(await cliTaskParams(deps, principal, method, params));
   // Raw calls with an explicit workspace or worktree ID need no directory resolution.
   if ("cwd" in params) {
@@ -99,4 +101,17 @@ async function eventParameters(deps: NodeDeps & { db: SqlRunner }, principal: Pr
     const { request_id: _request, form: _form, first_input: _first, ...target } = created.value;
     return ok({ ...params, target: jsonObject({ ...target, kind: "new_session" }) });
   }
+}
+
+async function projectParams(db: SqlRunner, principal: Principal, method: string, params: JsonObject) {
+  if (method === "topic/get" && params.topic === undefined) {
+    if (principal.kind !== "agent") return refuse("invalid_params");
+    const id = (await db.query("select topic_id from sessions where id=$1", [principal.session])).rows[0]?.topic_id;
+    return typeof id === "string" ? ok({ topic: id }) : refuse("not_found");
+  }
+  if (method === "repo/add") {
+    const device = await cliDevice(db, principal, stringOf(params, "device"));
+    return device ? ok({ ...params, device }) : refuse("not_found");
+  }
+  return undefined;
 }

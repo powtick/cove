@@ -9,6 +9,7 @@ struct TopicRoutes {
     let openSession: (ScopedSessionID, TopicEntry) -> Void
     /// The page of who sent out whom, where it is a page.
     let openTree: (TopicEntry) -> Void
+    let repositories: (TopicEntry) -> Void
     /// The page its next main session is started on.
     let replaceMain: (TopicEntry) -> Void
     /// Starts one: with a new session, or one that is there.
@@ -131,6 +132,9 @@ struct TopicMenuItems: View {
 
     var body: some View {
         Button("Rename", systemImage: "pencil") { asked = .rename(topic) }
+        if topic.home != nil || topic.repos != nil {
+            Button("Repositories", systemImage: "folder") { routes.repositories(topic) }
+        }
         Button("Replace Main Session", systemImage: "arrow.triangle.2.circlepath") { routes.replaceMain(topic) }
         Divider()
         Button("Dissolve Topic", systemImage: "rectangle.stack.badge.minus") { asked = .dissolve(topic) }

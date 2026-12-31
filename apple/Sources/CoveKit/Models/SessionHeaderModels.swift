@@ -154,8 +154,8 @@ public struct SessionHeaderProjection: Hashable, Sendable {
     public let agentID: String
     public let agentName: String
     public let workspaceID: String?
-    public let repoName: String
-    public let branch: String
+    public internal(set) var repoName: String
+    public internal(set) var branch: String
     public let worktreePath: String?
     public let deviceID: String
     public let deviceName: String
@@ -273,5 +273,27 @@ public struct SessionHeaderProjection: Hashable, Sendable {
 
     public var isInteractive: Bool {
         !isCached && !isArchived && domainReachable && deviceOnline
+    }
+}
+
+extension SessionDetailModel {
+    /// A topic rename is a change to the topic list, independent of the conversation snapshot.
+    public internal(set) var header: SessionHeaderProjection {
+        get {
+            guard let session = domainModel.sessions[sessionID], let name = domainModel.homeName(for: session) else {
+                return projectedHeader
+            }
+            var result = projectedHeader
+            result.repoName = name
+            result.branch = ""
+            return result
+        }
+        set { projectedHeader = newValue }
+    }
+
+    public var displayDotState: SessionDotState { visibleComposerBlock == nil ? header.dotState : .offline }
+    public var devicePlatform: Device.Platform {
+        let id = fileDeviceID
+        return domainModel.devices[id]?.platform ?? header.devicePlatform
     }
 }

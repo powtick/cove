@@ -64,6 +64,8 @@ test("create and send attach every event and allow addressing a topic", () => {
   expect(cli("send", "--topic", "X", "Review", ...refs)).toMatchObject({ op, params: { events, target: { kind: "topic", topic: "X" } } });
   expect(cli("send", "--topic", "X", "Review")).toMatchObject({ op: "session/prompt", params: { topic: "X", parts: [{ text: "Review" }] } });
   expect(cli("create", "Review", "--agent", "codex", ...refs)).toMatchObject({ op, params: { events, text: "Review", target: { kind: "new_session", agent: "codex", place: { cwd: "/repo" } } } });
+  expect(cli("create", "Check", ...refs, "--report", "off", "--wait")).toMatchObject({ call: { op, params: { report: false, report_wait: true } } });
+  expect(cli("send", "--topic", "X", ...refs, "--report", "on", "--wait")).toMatchObject({ call: { op, params: { report: true, report_wait: true } } });
   expect(cli("create", "--terminal", ...refs).kind).toBe("error");
   expect(cli("send", "peer", "--event", "bad").kind).toBe("error");
 });

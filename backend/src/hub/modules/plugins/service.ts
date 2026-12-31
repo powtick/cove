@@ -47,7 +47,6 @@ import type { PluginFiles } from "./files.js";
 import type { Unpacked } from "./libraries.js";
 import { PluginLog } from "./log.js";
 import { Logins } from "./login.js";
-import { skillUse } from "./package.js";
 import { RPC_ERROR, type RpcAnswer, type RpcReply } from "./rpc.js";
 import { PluginRunner, type RunSpec, type Started } from "./runner.js";
 import { toolEntries } from "./tools.js";
@@ -172,8 +171,7 @@ export class Plugins {
    * just starting again keeps its tools: a call says why it cannot answer, and the agent's list stays as it is.
    */
   async tools(): Promise<{ readonly revision: string; readonly tools: PluginToolEntry[] }> {
-    const rows = (await pluginsToRun(this.#deps.db)).filter(canWork);
-    const tools = (await Promise.all(rows.map(async (row) => toolEntries(row, skillUse(await this.#skill(row)))))).flat();
+    const tools = (await pluginsToRun(this.#deps.db)).filter(canWork).flatMap(toolEntries);
     return { revision: sha256Hex(JSON.stringify(tools)), tools };
   }
 
@@ -210,16 +208,12 @@ export class Plugins {
   async launchParams(): Promise<{ readonly tools?: true; readonly skills: PluginSkill[] }> {
     const rows = await pluginsToRun(this.#deps.db);
     const skills = await Promise.all(
-      rows.filter(canWork).map(async (row) => {
-        const text = await this.#skill(row);
-        return text === undefined ? [] : [{ plugin: row.key, text }];
+      rows.filter(canWork).map(async ({ key, folder, manifest }) => {
+        const text = manifest.skill === undefined ? undefined : await this.#deps.files.skill(folder, manifest.skill);
+        return text === undefined ? [] : [{ plugin: key, text }];
       }),
     );
     return { ...(rows.some((row) => row.manifest.tools.length > 0) && { tools: true }), skills: skills.flat() };
-  }
-
-  async #skill({ folder, manifest }: PluginRow): Promise<string | undefined> {
-    return manifest.skill === undefined ? undefined : this.#deps.files.skill(folder, manifest.skill);
   }
 
   // ------------------------------------------------------------------ changing them

@@ -10,6 +10,26 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ## [Unreleased]
 
+## [0.1.26] - 2026-12-31
+
+### Added
+
+- Every topic has a folder of its own, its main repository, on the main session's device: instructions for the main session and a progress file it keeps, so a new main session can take over. When another device takes over the main session, the folder is copied there.
+- A topic keeps a list of the repositories it works in, each with a note on what it is for. Open it from the topic's menu, on the computer and on iPhone, and import a new folder from there.
+- A session sent out with `cove create` reports back to the session that sent it when it is done, fails or needs an answer. Add `--report off` for work whose result is not needed.
+- The main session of a topic is told which topic it leads and where its repositories are.
+
+### Changed
+
+- You can set a relay address on the hub. Cove tries direct connections first and automatically returns to them when available, after transfers and pending writes finish. Devices that can still reach the hub keep their pairing.
+- The description of a plugin's skill reaches agents only as part of the skill. It no longer stands in front of the plugins' tools as well. Codex, which lists many skills by name only, may therefore need a line in your own `AGENTS.md` to use a plugin unasked.
+
+### Fixed
+
+- Computers remember the hub’s new addresses after it restarts, even when the old address still works.
+- A computer that catches up after a failed update now clears its error and counts toward the completed updates, even after the hub restarts.
+- An agy session that is still loading when it starts no longer loses its first message: Cove checks that the message is in agy's input box before sending it. A message Cove cannot confirm stays visible as unconfirmed, and the messages after it still go out instead of waiting until someone steps in.
+
 ## [0.1.25] - 2026-12-30
 
 ### Changed
@@ -487,7 +507,8 @@ This first public release has no Mac app. [Build it from source](README.md#build
   password are encrypted with a recovery key; the database dump and attachments are not. Restoring is not
   available yet.
 
-[Unreleased]: https://github.com/powtick/cove/compare/v0.1.25...HEAD
+[Unreleased]: https://github.com/powtick/cove/compare/v0.1.26...HEAD
+[0.1.26]: https://github.com/powtick/cove/compare/v0.1.25...v0.1.26
 [0.1.25]: https://github.com/powtick/cove/compare/v0.1.24...v0.1.25
 [0.1.24]: https://github.com/powtick/cove/compare/v0.1.23...v0.1.24
 [0.1.23]: https://github.com/powtick/cove/compare/v0.1.22...v0.1.23

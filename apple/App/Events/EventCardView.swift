@@ -188,7 +188,8 @@ private struct EventAnswer: View {
                 environment = true
             } label: {
                 let box = model.draft.box
-                let label = [box.agent?.name, box.label?.device, box.label?.project].compactMap(\.self)
+                let label = [box.agent?.name, box.label?.device, box.usesTopicHome ? nil : box.label?.project]
+                    .compactMap(\.self)
                     .joined(separator: " · ")
                 HStack(spacing: CoveTheme.Space.tight) {
                     Text(verbatim: label.isEmpty ? String(localized: "Choose Environment") : label).lineLimit(1)

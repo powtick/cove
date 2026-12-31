@@ -70,6 +70,7 @@ export const ERROR_GUIDE = {
   ],
   location_required: ["The old session location needs a replacement.", "Resume with --location main or --location new_branch."],
   archived: ["The operation needs a live session.", "Run cove resume <session> before sending more input."],
+  topic_home_failed: ["The topic directory could not be prepared.", "Check the reason, free space and access on both devices. Retry with the original topic."],
   session_replaced: ["Another session took over from this one.", `This session was replaced by ${SESSION_PLACEHOLDER}. Send it there instead.`],
   branch_exists: ["The requested branch already exists.", "Use --branch to check out the existing branch, or choose an unused --new-branch name."],
   branch_checked_out: ["The branch is already checked out in another worktree.", "Use cove worktree ls to locate that checkout or choose another branch."],

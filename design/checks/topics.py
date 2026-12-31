@@ -36,8 +36,16 @@ async def menu(pg, name):
 
 
 async def topic_menu(pg, topic, name):
-    await pg.locator(f"[data-topic={topic}]").click(button="right")
+    await pg.locator(f'[data-topic="{topic}"]').click(button="right")
     await menu(pg, name)
+
+
+async def rename_topic(pg, topic, name):
+    await topic_menu(pg, topic, "重命名")
+    # The field comes once the menu has closed: what is typed before that is lost.
+    await pg.wait_for_selector(f'[data-topic="{topic}"] input:focus')
+    await pg.keyboard.type(name)
+    await pg.keyboard.press("Enter")
 
 
 async def opened(browser, base, width=1440, height=900):
@@ -365,9 +373,7 @@ async def making(browser, base):
 async def changing(browser, base):
     pg = await opened(browser, base)
     try:
-        await topic_menu(pg, "t-export", "重命名")
-        await pg.keyboard.type("导出")
-        await pg.keyboard.press("Enter")
+        await rename_topic(pg, "t-export", "导出")
         await still(pg)
         assert (await pg.evaluate(ROWS))[0] == ["导出", "1"]
 

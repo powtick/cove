@@ -17,6 +17,8 @@ extension SessionDetailModel {
 
     /// Downloads an attachment by `ref` for full-screen preview or Quick Look.
     public func downloadAttachment(ref: String) async throws -> DownloadedFile {
+        await client.beginTransfer()
+        defer { Task { await client.endTransfer() } }
         guard let fileTransfer, let ctx = try await client.fileTransferContext() else {
             throw FileTransferError.noAddresses
         }

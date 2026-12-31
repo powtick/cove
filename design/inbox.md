@@ -68,7 +68,7 @@ Events appear in Plugins after Automations. The plugin picture stands alone. The
 - Send has a line above the box: where it goes, and for something new the agent and the place. The footer grows upward and nothing moves.
 - Return sends what is written; with an empty box only the button sends. On iPhone and iPad Return is a new line, and the buttons share the width under the box.
 
-By default it goes where the thread's last events went, else to a new session. That is decided as the card opens.
+When New Topic uses a topic home, choose just the agent and device, as on the New Topic page. By default it goes where the thread's last events went, else to a new session. That is decided as the card opens.
 
 **Sending** locks all of it. Refused, the reason stands over the box and what was written stays. Without an answer it says so, and sending the same again is the same request, so nothing is handed over twice. Where another device was first the card shows that session. On success the session takes the drawer, or is pushed, at once.
 

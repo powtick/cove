@@ -65,15 +65,23 @@ function internal(message: string): { readonly name: "internal"; readonly retrya
   return { name: "internal", retryable: false, message };
 }
 
+type Receipt = { received: string; phase?: string | undefined };
+
 /** Read only the turn that just settled. A tool-only turn has no reply to print. */
-async function lastTurnReply(call: CliCaller, session: string): Promise<string | undefined> {
+async function lastTurnReply(call: CliCaller, item: CliWaitItem, receipts: Map<string, Receipt>) {
+  const { session } = item;
   const reply = await call.call("session/read", { session, turns: 1 });
-  return reply.ok ? replyOfNewestTurn(reply.result) : undefined;
+  if (!reply.ok) return;
+  const data = OPS["session/read"].result.safeParse(reply.result).data;
+  const turn = data?.turns.at(-1);
+  const phase = item.state === "waiting" ? data?.waiting_phase : undefined;
+  if (turn && call.reports && (item.state !== "waiting" || phase)) receipts.set(session, { received: turn.id, phase });
+  return replyOfNewestTurn(reply.result);
 }
 
-async function withReply(call: CliCaller, item: CliWaitItem): Promise<CliWaitItem> {
+async function withReply(call: CliCaller, item: CliWaitItem, receipts: Map<string, Receipt>): Promise<CliWaitItem> {
   if (!item.settled) return item;
-  const reply = await lastTurnReply(call, item.session);
+  const reply = await lastTurnReply(call, item, receipts);
   const snapshot = item.pending_interactions > 0 ? await call.call("session/get", { session: item.session }) : undefined;
   return { ...item, ...(reply !== undefined && { reply }), ...(snapshot?.ok && { interactions: pendingCards(snapshot.result) }) };
 }
@@ -158,6 +166,7 @@ export async function runThinCli(argv: readonly string[], env: ThinCliEnv, deps:
   });
   const mode: OutputMode = { json: action.meta.json, isTTY: env.isTTY };
   const call: CliCaller = {
+    reports: env.sessionId !== undefined,
     call: async (op, params, files) =>
       client.call({
         op,
@@ -197,6 +206,8 @@ async function runAction(action: Exclude<CliAction, { kind: "events" }>, context
   switch (action.kind) {
     case "call":
       return runCall(action.op, action.params, context);
+    case "topic_repo":
+      return editTopic(action, context);
     case "send":
       return runSend(action, context);
     case "create":
@@ -217,6 +228,24 @@ async function runAction(action: Exclude<CliAction, { kind: "events" }>, context
     case "error":
       return action.exitCode;
   }
+}
+
+async function editTopic(a: Extract<CliAction, { kind: "topic_repo" }>, context: RunContext): Promise<number> {
+  const read = await context.call.call("topic/get", a.topic ? { topic: a.topic } : {});
+  if (!read.ok) return context.fail(read.error);
+  const got = OPS["topic/get"].result.safeParse(read.result);
+  if (!got.success) return context.fail(internal("Malformed topic"));
+  const { id, version, repos = [] } = got.data.topic;
+  const entries = repos.map(({ device, workspace, note = "" }) => ({ device, workspace, note }));
+  if (a.add) {
+    const failed = await importProject(a, context, entries);
+    if (failed !== undefined) return failed;
+  } else {
+    const matches = repos.filter((r) => [r.workspace, r.path, r.name].includes(a.ref));
+    if (!matches[0] || matches.length !== 1) return context.fail({ name: matches.length ? "conflict" : "not_found", retryable: false, message: "Specify one repository by workspace ID." });
+    entries.splice(repos.indexOf(matches[0]), 1);
+  }
+  return runCall("topic/repos", { topic: id, version, repos: entries }, context);
 }
 
 async function runCall(op: string, params: JsonValue, context: RunContext): Promise<number> {
@@ -243,6 +272,17 @@ async function runPauseAll(paused: boolean, context: RunContext): Promise<number
   return runCall("domain/update_settings", { key: "automations", value: { paused }, version: automations.version }, context);
 }
 
+function letterReceipt(call: CliCaller, receipt: JsonObject, result: { timedOut: boolean; waiting_phase?: string | undefined; delivery?: { turn?: string | undefined; state: string } | undefined }) {
+  const { delivery, waiting_phase: phase } = result;
+  if (result.timedOut || !call.reports || receipt.report !== true || !delivery) return;
+  if (delivery.turn === "running") return phase;
+  if (delivery.turn || delivery.state === "failed" || delivery.state === "cancelled") return "final";
+}
+
+function letterSession(receipt: JsonObject, input: string, fallback: string) {
+  return typeof receipt.session === "string" ? receipt.session : (sessionOfLetter(input) ?? fallback);
+}
+
 async function runSend(action: Extract<CliAction, { kind: "send" }>, context: RunContext): Promise<number> {
   const original = action.call.params;
   const params = action.now && isJsonObject(original) ? { ...original, when_busy: "steer" } : original;
@@ -254,7 +294,7 @@ async function runSend(action: Extract<CliAction, { kind: "send" }>, context: Ru
     return 0;
   }
   if (!isJsonObject(receipt) || typeof receipt.input_id !== "string") return context.fail(internal("missing letter ID"));
-  const session = typeof receipt.session === "string" ? receipt.session : (sessionOfLetter(receipt.input_id) ?? action.session);
+  const session = letterSession(receipt, receipt.input_id, action.session);
   const result = await waitForLetter({ call: context.call, scheduler: context.scheduler, now: context.now, timeoutMs: action.wait.timeoutSeconds * SECOND_MS }, session, receipt.input_id);
   if (!result.ok) return context.fail(result.error);
   const { delivery, reply, timedOut } = result;
@@ -270,7 +310,10 @@ async function runSend(action: Extract<CliAction, { kind: "send" }>, context: Ru
     settled: !timedOut,
     ...(reply && { reply }),
   };
+  const received = letterReceipt(context.call, receipt, result);
+  if (received === "final") updated.report = false;
   context.writeOut(formatSendWait(updated, item, timedOut, context.mode));
+  if (received) await context.call.call("session/report_wait", { session, input_id: receipt.input_id, received: receipt.input_id, ...(received !== "final" && { phase: received }) });
   return 0;
 }
 
@@ -293,7 +336,11 @@ async function runCreate(action: Extract<CliAction, { kind: "create" }>, context
   if (stopped !== undefined) return stopped;
   const item = outcome.items[0];
   if (item === undefined) return context.fail(internal("the session list did not report the new session"));
-  context.writeOut(formatCreateWait(response.result, await withReply(context.call, item), outcome.timed_out, context.mode));
+  const receipts = new Map<string, Receipt>();
+  const read = await withReply(context.call, item, receipts);
+  const result = receipts.size && item.state !== "waiting" && isJsonObject(response.result) && response.result.report === true ? { ...response.result, report: false } : response.result;
+  context.writeOut(formatCreateWait(result, read, outcome.timed_out, context.mode));
+  await acknowledge(context.call, receipts);
   return 0;
 }
 
@@ -309,6 +356,10 @@ async function runClose(calls: readonly CliCloseStep[], context: RunContext): Pr
   return failure === undefined ? 0 : cliExitCodeOf(failure);
 }
 
+async function acknowledge(call: CliCaller, receipts: Map<string, Receipt>) {
+  for (const [session, { received, phase }] of receipts) await call.call("session/report_wait", { session, received, ...(phase && { phase }) });
+}
+
 async function runWait(sessions: readonly string[], any: boolean, timeoutSeconds: number, context: RunContext): Promise<number> {
   const outcome = await waitForSessions({
     targets: sessions.map((session) => ({ session })),
@@ -320,8 +371,10 @@ async function runWait(sessions: readonly string[], any: boolean, timeoutSeconds
   });
   const stopped = waitStopped(outcome, context);
   if (stopped !== undefined) return stopped;
-  const items = await Promise.all(outcome.items.map((item) => withReply(context.call, item)));
+  const receipts = new Map<string, Receipt>();
+  const items = await Promise.all(outcome.items.map((item) => withReply(context.call, item, receipts)));
   context.writeOut(formatWaitItems(items, outcome.timed_out, context.mode));
+  await acknowledge(context.call, receipts);
   return 0;
 }
 
@@ -329,3 +382,15 @@ export { CLI_OPS, CLI_SUBCOMMANDS, getCliAbpParamsSchema, getCliOpSpec, isCliCal
 export { type CliClientOptions, type CliClientResult, CliSocketClient } from "./client.js";
 export { type CliError, cliExitCodeOf, formatCliError, formatCliSuccess, type OutputMode, shouldUseJson } from "./output.js";
 export { type CliAction, type CliGlobalMeta, type ParseCliOptions, parseCliArgs } from "./parse.js";
+
+async function importProject(a: Extract<CliAction, { kind: "topic_repo" }>, context: RunContext, entries: { device: string; workspace: string; note: string }[]) {
+  const added = await context.call.call("repo/add", { path: a.ref, ...(a.device && { device: a.device }) });
+  if (!added.ok) return context.fail(added.error);
+  const parsed = OPS["repo/add"].result.safeParse(added.result);
+  if (!parsed.success) return context.fail(internal("Malformed workspace"));
+  const { id: workspace, device } = parsed.data.workspace;
+  const existing = entries.find((e) => e.workspace === workspace && e.device === device);
+  if (!existing) entries.push({ device, workspace, note: a.note ?? "" });
+  else if (a.note !== undefined) existing.note = a.note;
+  return undefined;
+}

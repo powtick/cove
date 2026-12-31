@@ -158,7 +158,6 @@ test("sessions get the skill of a plugin that can work, as its installed version
   expect(await service.launchParams()).toEqual({ tools: true, skills: [] });
   await signIn(id);
   expect((await service.launchParams()).skills).toEqual([{ plugin: "chat", text: "---\ndescription: Chat\n---\nOne\n" }]);
-  expect((await service.tools()).tools).toMatchObject([{ name: "send", plugin_use: "Chat" }]);
   await service.upgrade(await row(), await unpacked({ skill: "skill/SKILL.md" }, skill("Two")), null);
   expect((await service.launchParams()).skills).toEqual([{ plugin: "chat", text: "---\ndescription: Chat\n---\nTwo\n" }]);
   await service.apply(id, { enabled: false });

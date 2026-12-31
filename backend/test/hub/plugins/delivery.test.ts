@@ -309,3 +309,36 @@ test("a scope must be a complete list, an entry boundary or an observed manual r
   expect(await service.deliver(scope, { target: p.target, events: p.events, again: "unrelated", request_id: "false" }, send)).toEqual(refuse("conflict"));
   expect(await f.list()).toHaveLength(2);
 });
+
+test("a new topic can start in its home, including the selected projects", async () => {
+  const f = await thread();
+  const repos = [{ device: ids.personalDevice, workspace: ids.workspace }];
+  const p = OPS["plugin/deliver"].params.parse({ ...f.request, target: { kind: "new_topic", device: ids.personalDevice, agent: "codex", repos } });
+  expect(
+    await new Deliveries(f).deliver(scope, p, async (method, params) => {
+      expect(method).toBe("topic/start");
+      expect(params.place).toBeUndefined();
+      expect(OPS["topic/start"].params.parse(params).repos).toEqual(repos);
+      return ok(ids.session);
+    }),
+  ).toMatchObject({ ok: true });
+});
+
+test("agent forwards follow a changed lead, preserving the report flags and returning the effective setting", async () => {
+  const f = await thread();
+  const app = await f.app();
+  const principal = { kind: "agent" as const, device: ids.personalDevice, session: ids.session };
+  const prompt = spyOn(app.gateway, "callCli").mockResolvedValue({ reply: { ok: true, result: { report: true } } });
+  try {
+    for (const session of [ids.session, ids.secondSession]) {
+      await f.db.query("update session_topics set main_session=$1 where id=$2", [session, ids.topic]);
+      const p = { request_id: "fwd-" + session, events: f.request.events.map((id) => ({ id, plugin: f.plugin })), target: { kind: "topic", topic: ids.topic }, report: true, report_wait: true };
+      const reply = await app.gateway.calls.call(principal, "plugin/forward", p);
+      expect(reply.outcome).toMatchObject({ ok: true, value: { session, report: true } });
+      expect(prompt.mock.calls.at(-1)?.[2]).toMatchObject({ session, report: true, report_wait: true });
+    }
+  } finally {
+    prompt.mockRestore();
+    await app.close();
+  }
+});

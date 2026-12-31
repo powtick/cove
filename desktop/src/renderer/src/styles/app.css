@@ -1430,6 +1430,11 @@ input {
   font-variant-numeric: tabular-nums;
 }
 
+/* Leave the popup's own padding inside the space the positioner found. */
+.topic-projects {
+  max-width: min(var(--spacing-dialog-browse), var(--available-width) - 2 * var(--spacing-menu-pad));
+}
+
 /* The dispatch tree: a line down from each session's mark, a bend to every one it sent out. */
 .topic-tree {
   --topic-step: calc(var(--spacing-mark) + var(--spacing));

@@ -21,9 +21,10 @@ import { syncInbox } from "./inbox.js";
 import { loadPersistedAuth, savePersistedAuth } from "./persist.js";
 import { seedPlugins } from "./plugins.js";
 import { isoAt, TopicLog, toJson } from "./protocol.js";
-import type { MockFsEntry, MockWorkspace } from "./state.js";
+import type { HubListeners, MockFsEntry, MockWorkspace } from "./state.js";
 import { DEFAULT_NOTIFY_PREFS, type MockSessionRecord, type MockState, mockAgentConfig, nextId, nodeHost, sessionCapabilities } from "./state.js";
 import { runFields } from "./tasks.js";
+import { setHomes } from "./topic-homes.js";
 import { gather } from "./topics.js";
 
 /** The mock answers the operations of every module but the IM channel. */
@@ -1140,7 +1141,7 @@ export function createSeedState(options: SeedOptions = {}): MockState {
 }
 
 /** Mutates `state` in place to establish a named test scenario (`--scenario` or `_cove/_mock/set`). */
-export function applyScenario(state: MockState, scenario: string): void {
+export function applyScenario(state: MockState, scenario: string, listeners?: HubListeners): void {
   const ts = (offsetMin: number) => isoAt(state.now() + offsetMin * 60_000);
   state.scenarios.add(scenario);
 
@@ -1465,6 +1466,19 @@ export function applyScenario(state: MockState, scenario: string): void {
     case "topics":
       addCommsSessions(state, ts);
       addTopic(state, ts);
+      setHomes(state, listeners);
+      return;
+    case "topic-home-ready":
+      state.scenarios.delete("topic-home-later");
+      state.scenarios.delete("topic-node-old");
+      setHomes(state, listeners);
+      return;
+    case "topic-home-later":
+    case "topic-legacy":
+      setHomes(state, listeners);
+      return;
+    case "topic-node-old":
+    case "topic-copy-failed":
       return;
 
     default:

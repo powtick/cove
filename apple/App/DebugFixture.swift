@@ -36,15 +36,34 @@
         }
 
         /// Workshop's topics: one that goes on, with a session sent out by one that was sent out, and one that ended.
+        private static let exportPath = "/home/dev/.cove/topics/export"
+        private static let exportHome = CoveWorkspace(
+            id: id("130"), device: id("020"), homeTopic: "export",
+            kind: .git, name: "export", path: exportPath, worktrees: [])
+
         private static var topics: [SessionTopic] {
             [
                 SessionTopic(
-                    id: "export", name: "Billing export", repo: "harbor", mainSession: id("204"), open: 4, waiting: 2,
-                    closed: 1,
+                    id: "export", name: "Billing export", repo: "harbor",
+                    home: .init(
+                        device: id("020"), deviceName: "Mac mini", ready: true,
+                        workspace: exportHome.id, path: exportPath, files: "files-export"),
+                    repos: [
+                        .init(
+                            device: id("020"), workspace: id("100"), note: "Billing service", deviceName: "Mac mini",
+                            path: "/home/dev/code/harbor", name: "harbor", removed: false),
+                        .init(
+                            device: id("021"), workspace: id("110"), deviceName: "MacBook Pro",
+                            path: "/home/dev/code/lantern", name: "lantern", removed: false),
+                        .init(
+                            device: id("022"), workspace: "retired", deviceName: "build-01",
+                            path: "/srv/dev/old", name: "old", removed: true),
+                    ], mainSession: id("204"), open: 4, waiting: 2, closed: 1,
                     version: 1, createdAt: "2026-12-07T01:00:00.000Z", updatedAt: "2026-12-07T01:00:00.000Z"),
                 SessionTopic(
-                    id: "theme", name: "Dark theme", repo: "lantern", mainSession: id("292"), open: 0, waiting: 0,
-                    closed: 1, version: 1,
+                    id: "theme", name: "Dark theme", repo: "lantern",
+                    home: .init(device: id("021"), deviceName: "MacBook Pro", ready: false), repos: [],
+                    mainSession: id("292"), open: 0, waiting: 0, closed: 1, version: 1,
                     createdAt: "2026-12-05T01:00:00.000Z", updatedAt: "2026-12-05T01:00:00.000Z"),
             ]
         }
@@ -145,6 +164,16 @@
                     session.topic = place.topic
                     if let by = place.by { session.createdBy = .agent(session: by) }
                 }
+                if session.summary.id == id("204") {
+                    session.homeTopic = "export"
+                    session.homeName = "Billing export"
+                    session.summary.workspace?.id = exportHome.id
+                    session.summary.workspace?.name = exportHome.name
+                    session.summary.workspace?.repo = nil
+                    session.summary.workspace?.worktree = nil
+                    session.summary.workspace?.branch = "main"
+                    session.worktree = .init(id: exportHome.id, path: exportPath, branch: "main")
+                }
                 // One in no topic sent out another too.
                 if session.summary.id == id("206") { session.createdBy = .agent(session: id("203")) }
                 return session
@@ -186,6 +215,10 @@
                 let fixture = try? JSONDecoder().decode(Fixture.self, from: data)
             else { return nil }
 
+            let arguments = ProcessInfo.processInfo.arguments
+            let sample = arguments.firstIndex(of: "-cove-ui-topic-sample").flatMap {
+                arguments.dropFirst($0 + 1).first.flatMap(TopicSample.init(rawValue:))
+            }
             let primaryDevice = fixture.devices.first?.id
             let domains = ["Workshop", "Lab"].enumerated().compactMap { index, name -> DomainModel? in
                 guard let fingerprint = Fingerprint(digest: Data((0..<32).map { UInt8($0 + index) })) else {
@@ -197,10 +230,20 @@
                 hello.hub.name = name
                 // Push would ask for permission.
                 hello.modules = [.automations, .plugins] + (hasTopics ? [.topics] : []) + (hasInbox ? [.inbox] : [])
+                hello.constants.topicReposMax = hasTopics && index == 0 ? SharedConstants.defaults.topicReposMax : nil
+                hello.constants.topicRepoNoteMaxChars =
+                    hasTopics && index == 0 ? SharedConstants.defaults.topicRepoNoteMaxChars : nil
                 domain.apply(.connected(hello))
                 domain.apply(.stateChanged(.connected))
-                domain.replaceDevices(fixture.devices, cursor: nil)
-                domain.replaceWorkspaces(fixture.workspaces, cursor: nil)
+                var devices = fixture.devices
+                if index == 0, sample == .offline,
+                    let source = devices.firstIndex(where: { $0.id == exportHome.device })
+                {
+                    devices[source].node?.online = false
+                }
+                domain.replaceDevices(devices, cursor: nil)
+                domain.replaceWorkspaces(
+                    fixture.workspaces + (index == 0 && hasTopics ? [exportHome] : []), cursor: nil)
                 // Keep Workshop full and leave Lab's secondary devices with empty projects to test empty repo rows.
                 let sessions =
                     index == 0
@@ -264,6 +307,9 @@
                 Task {
                     for domain in domains {
                         await coordinator.attachDomain(domain.record, credential: nil, connect: false)
+                        if let sample, domain === domains.first, let client = coordinator.client(for: domain.id) {
+                            await sample.install(on: client, domain: domain, data: data)
+                        }
                     }
                 }
             }

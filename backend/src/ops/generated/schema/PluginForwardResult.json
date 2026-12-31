@@ -11,6 +11,9 @@
     "input_id": {
       "type": "string",
       "minLength": 1
+    },
+    "report": {
+      "type": "boolean"
     }
   },
   "required": [

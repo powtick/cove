@@ -2,6 +2,19 @@
   "version": 1,
   "topic": "session-list",
   "description": "Multi-domain session list merging, grouping (domain + device + workspace -> worktree/branch -> session), ordering by opened_at / archived_at, empty worktrees and the lead mark of a folded row.",
+  "topic_homes": {
+    "sample": "topics",
+    "session": "m01",
+    "device": "mini",
+    "topic": "t-export",
+    "home": "home-t-export",
+    "name": "账单导出",
+    "cases": [
+      { "state": "active", "at_home": false, "in_topics": true, "in_filter": false },
+      { "state": "search", "at_home": true, "in_topics": false, "in_filter": false },
+      { "state": "dissolved", "at_home": true, "in_topics": false, "in_filter": false }
+    ]
+  },
   "cases": [
     {
       "id": "multi-domain-grouping-and-opening-order",

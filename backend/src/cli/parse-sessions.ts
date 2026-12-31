@@ -13,7 +13,7 @@ import { CLI_WAIT_DEFAULT_TIMEOUT_S } from "../shared/constants.js";
 import type { CliAction, CliWaitPlan, ParseCliOptions } from "./actions.js";
 import { errorAction } from "./actions.js";
 import { type CliGlobalMeta, type ParsedFlags, parseFlags, parsePositiveInt } from "./flags.js";
-import { BRANCH_FLAGS, branchOf } from "./parse-worktrees.js";
+import { BRANCH_FLAGS, branchOf, cliDirectory } from "./parse-worktrees.js";
 import { validatedAbpCall, validatedCall, validatedOpCall } from "./validate.js";
 
 const WAIT_PLAN: CliWaitPlan = { timeoutSeconds: CLI_WAIT_DEFAULT_TIMEOUT_S };
@@ -25,7 +25,7 @@ export function buildCreatePlace(
   resolveCwd: ParseCliOptions["resolveCwd"],
 ): { ok: true; place: Record<string, unknown> } | { ok: false; message: string } {
   const { "--cwd": cwd, "--worktree": worktree } = values;
-  const here = { cwd: resolveCwd(cwd) };
+  const here = cliDirectory(cwd, resolveCwd);
   if (!fresh) {
     if (BRANCH_FLAGS.some((flag) => values[flag] !== undefined)) return { ok: false, message: "--branch, --new-branch and --base need --new-worktree" };
     return { ok: true, place: { ...here, ...(worktree === undefined ? {} : { worktree }) } };
@@ -44,13 +44,19 @@ export function buildLaunchConfig(values: Readonly<Record<string, string>>): Rec
   return Object.keys(cfg).length > 0 ? cfg : undefined;
 }
 
+function invalidReport(report: string | undefined) {
+  return report !== undefined && report !== "on" && report !== "off";
+}
+
 export function parseCreate(args: readonly string[], meta: CliGlobalMeta, opts: ParseCliOptions): CliAction {
   const f = parseFlags(args, {
-    valueFlags: ["--event", "--on", "--agent", "--name", "--title", "--cwd", "--worktree", ...BRANCH_FLAGS, "--mode", "--effort", "--model", "--service", "--request-id"],
+    valueFlags: ["--report", "--event", "--on", "--agent", "--name", "--title", "--cwd", "--worktree", ...BRANCH_FLAGS, "--mode", "--effort", "--model", "--service", "--request-id"],
     boolFlags: ["--new-worktree", "--terminal", "--wait"],
     textPositionals: true,
   });
   if (!f.ok) return errorAction(f.message);
+  const report = f.values["--report"];
+  if (invalidReport(report)) return errorAction("--report requires on or off");
   const device = f.values["--on"];
   const rawAgent = f.values["--agent"];
   const place = buildCreatePlace(f.values, f.bools.has("--new-worktree"), opts.resolveCwd);
@@ -62,6 +68,8 @@ export function parseCreate(args: readonly string[], meta: CliGlobalMeta, opts: 
   const requestId = f.values["--request-id"] ?? opts.generateRequestId();
   const params: Record<string, unknown> = {
     request_id: requestId,
+    ...(report !== undefined && { report: report === "on" }),
+    ...(wait && { report_wait: true }),
     ...(f.values["--name"] === undefined ? {} : { name: f.values["--name"] }),
     ...(f.values["--title"] === undefined ? {} : { title: f.values["--title"] }),
     ...(device === undefined ? {} : { device }),
@@ -101,11 +109,13 @@ export function parseResume(args: readonly string[], meta: CliGlobalMeta, opts: 
 }
 
 export function parseSend(args: readonly string[], meta: CliGlobalMeta, opts: ParseCliOptions): CliAction {
-  const f = parseFlags(args, { valueFlags: ["--cancel", "--file", "--request-id", "--topic", "--event"], boolFlags: ["--now", "--wait"], textPositionals: true });
+  const f = parseFlags(args, { valueFlags: ["--report", "--cancel", "--file", "--request-id", "--topic", "--event"], boolFlags: ["--now", "--wait"], textPositionals: true });
   if (!f.ok) return errorAction(f.message);
   const topic = f.values["--topic"];
   const refs = f.repeated["--event"];
   const [session, ...textParts] = topic ? ["topic", ...f.positionals] : f.positionals;
+  const report = f.values["--report"];
+  if (invalidReport(report)) return errorAction("--report requires on or off");
   const cancel = f.values["--cancel"];
   if (cancel !== undefined) return cancelLetter(f, meta, cancel);
   if (!session) return errorAction('usage: cove send <session> "…" [--now] [--wait] [--request-id <id>] | cove send --cancel <incoming-id>');
@@ -119,10 +129,12 @@ export function parseSend(args: readonly string[], meta: CliGlobalMeta, opts: Pa
   const now = f.bools.has("--now");
   if (now && refs) return errorAction("Remove --now to queue events for a busy session.");
   const wait = f.bools.has("--wait");
-  if (!now && !wait && !files) return call;
+  if (!isJsonObject(call.params)) return errorAction("invalid prompt");
+  const params = { ...call.params, ...(report !== undefined && { report: report === "on" }), ...(wait && { report_wait: true }) };
+  if (!now && !wait && !files) return { ...call, params };
   return {
     kind: "send",
-    call: { op: call.op, params: call.params },
+    call: { op: call.op, params },
     session,
     now,
     ...(files && { files }),
@@ -268,14 +280,19 @@ function eventRefs(values: string[]) {
 
 function forwardCreate(plain: CliAction, refs: string[], meta: CliGlobalMeta): CliAction {
   if (plain.kind !== "call" || !isJsonObject(plain.params)) return plain;
-  const { request_id, first_input, form, ...target } = plain.params;
+  const { request_id, first_input, form, report, report_wait, ...target } = plain.params;
   if (form || target.agent === TERMINAL_AGENT) return errorAction("Use --event with a messaging agent. Remove --terminal.");
   const events = eventRefs(refs);
   if (!events) return errorAction("Use --event plugin:id from cove plugin events.");
   const parts = isJsonObject(first_input) && first_input.parts;
   const text = Array.isArray(parts) && isJsonObject(parts[0]) ? parts[0].text : "";
   if (typeof request_id !== "string" || typeof text !== "string") return errorAction("Supply a request ID and message text.");
-  return { kind: "call", op: "plugin/forward", params: { request_id, events, text, target: { ...target, kind: "new_session" } }, meta };
+  return {
+    kind: "call",
+    op: "plugin/forward",
+    params: { request_id, events, text, ...(report !== undefined && { report }), ...(report_wait !== undefined && { report_wait }), target: { ...target, kind: "new_session" } },
+    meta,
+  };
 }
 
 function forwardSend({ session, topic, text, request }: { session: string; topic: string | undefined; text: string; request: string }, refs: string[], meta: CliGlobalMeta) {

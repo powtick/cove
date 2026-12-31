@@ -215,7 +215,7 @@ struct RepoRow: View {
         .onChange(of: failure) { _, _ in showsFailure = false }
         .errorMotion(failure != nil)
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-            HomeSwipeAction.more.button(details)
+            if !repo.isTopicHome { HomeSwipeAction.more.button(details) }
         }
     }
 

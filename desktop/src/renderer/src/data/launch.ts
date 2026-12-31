@@ -4,6 +4,7 @@ import type { SessionLaunchProgress } from "@cove/backend/ops";
 import { createStore } from "zustand/vanilla";
 import { agentOf } from "../../../shared/agents";
 import type { Transcript } from "../conversation";
+import { fileSize } from "../ui/file-size";
 
 type Work = NonNullable<Transcript["working"]>;
 type Request = { session?: string; step?: Work };
@@ -15,6 +16,13 @@ export const NO_LAUNCH = launchStore();
 
 function stepOf(progress: SessionLaunchProgress, since: string): Work {
   switch (progress.stage) {
+    case "creating_session": {
+      const copy = progress.copy;
+      if (!copy) return { kind: progress.stage, since };
+      if (!copy.bytes) return { kind: "copying_home", since };
+      const amount = copy.total_bytes !== undefined && copy.total_bytes > 0 ? `${Math.min(100, Math.floor((100 * copy.bytes) / copy.total_bytes))}%` : fileSize(copy.bytes);
+      return { kind: "copying_home", object: amount, since };
+    }
     case "creating_worktree":
       return { kind: progress.stage, object: progress.worktree_name, since };
     case "starting_agent":
@@ -77,6 +85,7 @@ export class Launches {
     if (!request || !!request.session !== (progress.stage === "resuming_session")) return;
     const step = stepOf(progress, new Date(now).toISOString());
     if (request.step?.kind === step.kind && request.step.object === step.object) return;
+    if (request.step?.kind === "copying_home" && step.kind === request.step.kind) step.since = request.step.since;
     request.step = step;
     const { requests, sessions } = this.store.getState();
     if (request.session) this.store.setState({ sessions: new Map(sessions).set(request.session, { pending: true, step, starting: false }) });

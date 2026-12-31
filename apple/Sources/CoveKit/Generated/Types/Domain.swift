@@ -14,10 +14,10 @@ public struct Domain: Codable, Hashable, Sendable {
     /// How the hub or node is installed. Open enum: unknown values must be accepted and kept.
     /// Values starting with `_` are reserved for extensions.
     public var install: Domain.Install
-    /// Hub addresses (`host:port`). Clients start with the last successful address and try the
-    /// others in parallel. They keep the first connection that passes fingerprint and connection
-    /// checks and cancel the rest.
+    /// Hub addresses (`host:port`). Try direct addresses in parallel, then the optional relay.
     public var addrs: [String]
+    /// Optional relay, also listed last in addrs.
+    public var relayAddr: String?
     /// SHA-256 of the hub certificate's public key (SPKI), standard base64; clients and nodes pin
     /// it.
     public var fingerprint: String
@@ -35,6 +35,7 @@ public struct Domain: Codable, Hashable, Sendable {
         hubVersion: String,
         install: Domain.Install,
         addrs: [String],
+        relayAddr: String? = nil,
         fingerprint: String,
         settings: Domain.Settings,
         update: Domain.Update,
@@ -47,6 +48,7 @@ public struct Domain: Codable, Hashable, Sendable {
         self.hubVersion = hubVersion
         self.install = install
         self.addrs = addrs
+        self.relayAddr = relayAddr
         self.fingerprint = fingerprint
         self.settings = settings
         self.update = update
@@ -61,6 +63,7 @@ public struct Domain: Codable, Hashable, Sendable {
         case hubVersion = "hub_version"
         case install
         case addrs
+        case relayAddr = "relay_addr"
         case fingerprint
         case settings
         case update
@@ -76,6 +79,7 @@ public struct Domain: Codable, Hashable, Sendable {
         self.hubVersion = try c.decode(String.self, forKey: .hubVersion)
         self.install = try c.decode(Domain.Install.self, forKey: .install)
         self.addrs = try c.decode([String].self, forKey: .addrs)
+        self.relayAddr = try c.decodeIfPresent(String.self, forKey: .relayAddr)
         self.fingerprint = try c.decode(String.self, forKey: .fingerprint)
         self.settings = try c.decode(Domain.Settings.self, forKey: .settings)
         self.update = try c.decode(Domain.Update.self, forKey: .update)
@@ -92,6 +96,7 @@ public struct Domain: Codable, Hashable, Sendable {
         try c.encode(self.hubVersion, forKey: .hubVersion)
         try c.encode(self.install, forKey: .install)
         try c.encode(self.addrs, forKey: .addrs)
+        try c.encodeIfPresent(self.relayAddr, forKey: .relayAddr)
         try c.encode(self.fingerprint, forKey: .fingerprint)
         try c.encode(self.settings, forKey: .settings)
         try c.encode(self.update, forKey: .update)

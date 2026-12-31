@@ -99,7 +99,8 @@ public final class AppStore {
     public var topics: [TopicEntry] { shownDomains.flatMap(\.topicEntries) }
 
     public func topic(_ id: ScopedTopicID) -> TopicEntry? {
-        domain(id: id.domainID)?.topics[id.topicID].map { TopicEntry(domainID: id.domainID, topic: $0) }
+        guard let domain = domain(id: id.domainID) else { return nil }
+        return domain.topics[id.topicID].map { TopicEntry(domain: domain, topic: $0) }
     }
 
     /// The topic a session is in, open or closed.

@@ -5,12 +5,15 @@
 // yet, so the node's `launch_params` and its attachment downloads are checked against this note. The caller drops it
 // once the `sessions` row and `file_uses` are written; one never dropped (the answer was lost) goes after
 // `LAUNCH_IN_FLIGHT_TTL_MS`. In memory only: after a hub restart the `sessions` row is what counts. Pure.
+
 import type { Clock } from "../../shared/clock.js";
 import { LAUNCH_IN_FLIGHT_TTL_MS } from "../../shared/constants.js";
+import type { TopicIntent } from "../topics/started.js";
 
 export interface Launch {
   /** The id stamped into `launch.ext._cove.launch`. */
   readonly id: string;
+  readonly topic?: TopicIntent | undefined;
   /** The node's device. */
   readonly device: string;
   /** The session being started, when it already has an id (resume); absent for create and fork until they answer. */
@@ -45,6 +48,12 @@ export class InFlightLaunches {
     this.#sweep();
     if (this.#byId.has(launch.id)) return;
     this.#byId.set(launch.id, { launch, expiresAtMs: this.#clock.now().getTime() + LAUNCH_IN_FLIGHT_TTL_MS });
+  }
+
+  forSession(device: string, session: string) {
+    this.#sweep();
+    for (const { launch } of this.#byId.values()) if (launch.session === session && launch.device === device) return launch;
+    return undefined;
   }
 
   remove(id: string): void {

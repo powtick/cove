@@ -30,9 +30,13 @@ extension DomainClient {
         let hub = domain.id
         let probe = addresses.count > 1 ? httpTransport.map { HubAuthClient(transport: $0) } : nil
         dialOrder = addresses
+        let relay = domain.relayAddr
+        let delay = relayDelay(addresses.count > 1 && addresses.contains(where: { $0 == relay }), sleep: sleepMs)
+        relayWait = delay
         for address in addresses {
             let task = Task { [weak self, transport] in
                 do {
+                    if address == relay { await delay?.value }
                     try Task.checkCancellation()
                     guard let url = HubAddress.webSocketURL(address: address) else {
                         throw ConnectionFailure.invalidAddress(address)
@@ -123,6 +127,7 @@ extension DomainClient {
                 engine = winner.engine
                 let losers = cancelDials()
                 for loser in losers { Task { await loser.close(code: 1000, reason: nil) } }
+                watchDirect()
                 await rememberRoute(address)
                 guard generation == activeConnectionGeneration else { return }
                 await processEngineOutputs(Array(outputs[offset...]))
@@ -143,6 +148,7 @@ extension DomainClient {
         guard generation == activeConnectionGeneration, let rejected = dials.removeValue(forKey: address) else {
             return
         }
+        if dials.keys.allSatisfy({ $0 == domain.relayAddr }) { relayWait?.cancel() }
         rejections[address] = rejection
         if let socket = rejected.socket { await socket.close(code: 1000, reason: nil) }
         guard generation == activeConnectionGeneration, dials.isEmpty, activeConnection == nil else { return }
@@ -159,6 +165,8 @@ extension DomainClient {
 
     func cancelDials() -> [any WebSocketConnection] {
         for dial in dials.values { dial.task.cancel() }
+        relayWait?.cancel()
+        relayWait = nil
         let sockets = dials.values.compactMap(\.socket)
         dials.removeAll()
         dialOrder.removeAll()

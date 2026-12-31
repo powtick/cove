@@ -193,7 +193,10 @@ public final class PluginEventCard {
 
     public var destination: EventDestination {
         get { draft.picked ?? content?.destination ?? .init() }
-        set { draft.picked = newValue }
+        set {
+            draft.picked = newValue
+            draft.box.purpose = newValue.mode == .newTopic ? .topic(name: "") : .itself
+        }
     }
 
     // MARK: Handing over
@@ -206,6 +209,17 @@ public final class PluginEventCard {
         case .same: return nil
         case .newSession, .newTopic:
             let box = draft.box
+            if box.usesTopicHome {
+                guard let chosen = box.target, let agent = box.agent, agent.installed,
+                    agent.id != AutomationText.terminalAgent, !box.modelMenu.loading
+                else { return nil }
+                let settings = NewSessionRules.launchSettings(agent.launchConfig, picks: box.picks)
+                let model = box.selectedModel
+                return .newTopic(
+                    .init(
+                        device: chosen.deviceID, agent: agent.id, config: model?.applying(to: settings) ?? settings,
+                        service: model?.service))
+            }
             guard let action = box.launchAction(own: false), action.agent != AutomationText.terminalAgent,
                 let chosen = box.target, let place = NewSessionRules.createPlace(chosen.place)
             else { return nil }

@@ -18,7 +18,7 @@ The schema is `PluginManifestSchema` in `ops/types/plugin-manifest.ts`.
 | `version` | Three numbers. A higher one in the library is an update |
 | `cove` | The oldest hub it runs on |
 | `server` | The command, run in the plugin's folder. `bun` means the one inside Cove, so TypeScript needs nothing installed. The Docker image has no Python or Node.js: anything else has to be a program for the hub's platform |
-| `skill` | A `SKILL.md` in the folder, at most 32 KB: when and how agents use the tools. Its header needs a `description` on one line, which every session reads, in Codex only its first 200 characters or so; Cove sets the `name` |
+| `skill` | A `SKILL.md` in the folder, at most 32 KB: when and how agents use the tools. Its header needs a `description` on one line, which agents list with the skill's name; Codex leaves it out once there are many skills. Cove sets the `name` |
 | `hosts` | The addresses it uses, shown before installing. Not enforced |
 | `login` | Whether it needs an account |
 | `config[]` | `key`, `label`, `type` (`text`, `list`, `switch`, `select`), `required`, fixed `options` |
@@ -26,7 +26,7 @@ The schema is `PluginManifestSchema` in `ops/types/plugin-manifest.ts`.
 | `tools[]` | `name` (at most 30 characters), `title`, `description`, `access`, optional `confirm` and `choices`, `input_schema` |
 
 - Unknown fields are ignored. A wrong `schema`, a newer `cove` or a bad field refuses the plugin and names the field; in a library the other plugins are still offered.
-- `confirm: true` requires a decision in the app for each invocation from an agent or terminal. Set the manifest's minimum `cove` to `0.1.26` or higher. Refuse the call in the plugin unless `caller.approved === true`. Only the hub sets this field, also when a person explicitly tries the tool in the app. Never take it from `arguments`.
+- `confirm: true` requires a decision in the app for each invocation from an agent or terminal. Set the manifest's minimum `cove` to `0.1.27` or higher. Refuse the call in the plugin unless `caller.approved === true`. Only the hub sets this field, also when a person explicitly tries the tool in the app. Never take it from `arguments`.
 - `access: "read"` says the tool changes nothing outside. It is **not a permission**: every agent can call every tool. It becomes MCP's `readOnlyHint`, by which Codex decides whether to ask and Claude Code runs calls side by side; it tells an agent whether to repeat a call that timed out; and trying another tool by hand in the app asks first. A tool that says nothing counts as a write.
 
 ### An event

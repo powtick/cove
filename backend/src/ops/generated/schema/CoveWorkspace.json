@@ -11,6 +11,14 @@
     "device": {
       "type": "string"
     },
+    "home_name": {
+      "description": "Current topic name or last name at dissolution, supplied by the hub.",
+      "type": "string"
+    },
+    "home_topic": {
+      "description": "Topic id when this workspace is a topic home. Exclude it from repository pickers.",
+      "type": "string"
+    },
     "position": {
       "description": "Zero-based position in this device’s project list.",
       "type": "integer",

@@ -13,7 +13,7 @@ import { ChangedParamsSchema } from "./watch.js";
 export const ClosingReasonSchema = openEnum(["credential_revoked", "hub_restarting"], "Why the hub closes the connection.");
 
 export const SessionLaunchProgressSchema = z.discriminatedUnion("stage", [
-  z.object({ request_id: RequestId, stage: z.literal("creating_session") }),
+  z.object({ request_id: RequestId, stage: z.literal("creating_session"), copy: z.object({ bytes: z.int().nonnegative(), total_bytes: z.int().nonnegative().optional() }).optional() }),
   z.object({ request_id: RequestId, stage: z.literal("creating_worktree"), worktree_name: z.string().min(1) }),
   z.object({ request_id: RequestId, stage: z.literal("starting_agent"), agent: Id }),
   z.object({ request_id: RequestId, stage: z.literal("resuming_session") }),

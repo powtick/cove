@@ -66,7 +66,7 @@ extension NewSessionModel {
 
     /// Imports a folder on the target's device (`repo/add`) and makes it the target: a repository at its main
     /// checkout, a plain folder as itself. Returns what went wrong, for the import page to say.
-    public func importProject(path: String) async -> SessionFailure? {
+    public func importProject(path: String, onChosen: ((NewSessionProject) -> Void)? = nil) async -> SessionFailure? {
         guard !Task.isCancelled, let coordinator, let target else { return nil }
         do {
             let workspace = try await coordinator.addRepository(
@@ -74,7 +74,12 @@ extension NewSessionModel {
             guard !Task.isCancelled, self.target?.domainID == target.domainID,
                 self.target?.deviceID == target.deviceID
             else { return nil }
-            choose(NewSessionRules.mainPlace(of: NewSessionProject(workspace: workspace)))
+            guard workspace.homeTopic == nil else {
+                return SessionFailure(action: .importProject, reason: .forbidden)
+            }
+            let project = NewSessionProject(workspace: workspace)
+            choose(NewSessionRules.mainPlace(of: project))
+            onChosen?(project)
             return nil
         } catch {
             return SessionFailure(action: .importProject, error: error, machine: machineName(for: target.deviceID))

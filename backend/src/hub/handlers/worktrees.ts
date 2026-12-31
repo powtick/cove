@@ -10,7 +10,7 @@ import { PAGE_DEFAULT_LIMIT } from "../../shared/constants.js";
 import { listDeviceIds } from "../db/repos/devices.js";
 import { getRequest } from "../db/repos/requests.js";
 import { codeUsed } from "../db/repos/tokens.js";
-import { listWorkspaces, workspaceDevice, workspaceSessions, worktreeDevice } from "../db/repos/workspaces.js";
+import { listedWorkspace, listWorkspaces, workspaceDevice, workspaceSessions, worktreeDevice } from "../db/repos/workspaces.js";
 import { storedRefusal } from "../gateway/requests.js";
 import { type Outcome, ok, refuse } from "../outcome.js";
 import type { InFlightLaunches } from "../sessions/launches.js";
@@ -61,7 +61,7 @@ export async function worktreeList(deps: Deps, params: OpParams<"worktree/list">
   const rows = await listWorkspaces(deps.db, { devices, after, limit: limit + 1 });
   const items = rows.slice(0, limit);
   const last = items.at(-1);
-  return ok({ result: { items, cursor, ...(rows.length > limit && last !== undefined ? { next: workspacePageToken(last.device, last.position) } : {}) } });
+  return ok({ result: { items: items.map(listedWorkspace), cursor, ...(rows.length > limit && last !== undefined ? { next: workspacePageToken(last.device, last.position) } : {}) } });
 }
 
 /** A worktree the caller did not name gets two words picked by the request id, the same on every retry. */

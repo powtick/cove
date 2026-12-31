@@ -23,6 +23,7 @@
     { "path": "deploy/windows/install-node.ps1", "why": "PowerShell node installer template" },
     { "path": "backend/src/hub/nodes/install-windows.ts", "why": "render the Windows node installer" },
     { "path": "backend/src/hub/nodes/install.ts", "why": "the install script for a new node" },
+    { "path": "backend/src/hub/routes.ts", "why": "public hub addresses and the target used in invitations" },
     { "path": "backend/src/hub/domain/", "why": "the Domain clients see, and the checks on its settings" },
     { "path": "backend/src/hub/backup/retention.ts", "why": "which backups to keep" },
     { "path": "backend/src/hub/backup/schedule.ts", "why": "when the daily backup runs" },

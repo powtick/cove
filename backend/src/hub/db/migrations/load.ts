@@ -8,12 +8,10 @@ import sql4 from "./0005_automations_plugins.sql" with { type: "text" };
 import sql5 from "./0006_task_options.sql" with { type: "text" };
 import sql6 from "./0007_topics.sql" with { type: "text" };
 import sql7 from "./0008_inbox.sql" with { type: "text" };
-
-import sql8 from "./0009_plugin_approvals.sql" with { type: "text" };
-
-import sql9 from "./0010_inbox_plugins.sql" with { type: "text" };
-
-import sql10 from "./0011_plugin_events.sql" with { type: "text" };
+import sql8 from "./0009_topic_homes.sql" with { type: "text" };
+import sql9 from "./0010_plugin_approvals.sql" with { type: "text" };
+import sql10 from "./0011_inbox_plugins.sql" with { type: "text" };
+import sql11 from "./0012_plugin_events.sql" with { type: "text" };
 
 export interface SchemaFile {
   readonly name: string;
@@ -30,13 +28,14 @@ export function loadSchemaFiles(): readonly SchemaFile[] {
     { name: "0006_task_options.sql", sql: sql5 },
     { name: "0007_topics.sql", sql: sql6 },
     { name: "0008_inbox.sql", sql: sql7 },
-    { name: "0009_plugin_approvals.sql", sql: sql8 },
-    { name: "0010_inbox_plugins.sql", sql: sql9 },
-    { name: "0011_plugin_events.sql", sql: sql10 },
+    { name: "0009_topic_homes.sql", sql: sql8 },
+    { name: "0010_plugin_approvals.sql", sql: sql9 },
+    { name: "0011_inbox_plugins.sql", sql: sql10 },
+    { name: "0012_plugin_events.sql", sql: sql11 },
   ];
 }
 
-export const SCHEMA_RANGE = { min: 11, max: 12 } as const;
+export const SCHEMA_RANGE = { min: 12, max: 13 } as const;
 export const BASELINE = { version: 4, fingerprint: "1facd1e56682336a85dc22ea6f704dd7835f2a8d0b3ffc31f91321b2895bcff4" } as const;
 
 export function migrations(files: readonly SchemaFile[]) {

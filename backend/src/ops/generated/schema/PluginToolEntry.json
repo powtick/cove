@@ -55,10 +55,6 @@
     "plugin_name": {
       "type": "string"
     },
-    "plugin_use": {
-      "description": "When to use the plugin, in the words of its skill.",
-      "type": "string"
-    },
     "account": {
       "type": "string"
     }

@@ -4,11 +4,12 @@ import type { JsonValue } from "@agent-bridge/protocol";
 
 import { type CoveSession, OPS } from "../ops/index.js";
 import type { Scheduler } from "../platform/clock.js";
-import { CLI_WAIT_MISSING_GRACE_MS, CLI_WAIT_POLL_INTERVAL_MS } from "../shared/constants.js";
+import { CLI_WAIT_MISSING_GRACE_MS, CLI_WAIT_POLL_INTERVAL_MS, REPORT_WAIT_MS } from "../shared/constants.js";
 import type { CliClientResult } from "./client.js";
 
 /** One `cli_call`; `CliSocketClient` provides it in the real CLI. */
 export interface CliCaller {
+  readonly reports?: boolean;
   call(op: string, params: JsonValue, files?: readonly string[]): Promise<CliClientResult>;
 }
 
@@ -74,7 +75,9 @@ type ListFailure = Extract<CliClientResult, { readonly ok: false }>;
 /** Wait for this input's own delivery record. An unrelated turn ending says nothing about it. */
 export async function waitForLetter(options: Pick<WaitOptions, "timeoutMs" | "call" | "now" | "scheduler">, session: string, id: string) {
   const deadline = options.now() + options.timeoutMs;
+  const renew = renewWait(options);
   for (;;) {
+    await renew([session], id);
     const result = await options.call.call("session/read", { session, input_id: id });
     if (!result.ok) return result;
     const parsed = OPS["session/read"].result.safeParse(result.result);
@@ -86,7 +89,7 @@ export async function waitForLetter(options: Pick<WaitOptions, "timeoutMs" | "ca
     const waitState = settled ? undefined : parsed.data.wait_state;
     if (settled || waitState || left <= 0) {
       const reply = parsed.data.turns[0]?.replies.join("\n");
-      return { ok: true as const, delivery, reply, wait_state: waitState, timedOut: !settled && !waitState };
+      return { ok: true as const, delivery, reply, waiting_phase: parsed.data.waiting_phase, wait_state: waitState, timedOut: !settled && !waitState };
     }
     await delay(Math.min(CLI_WAIT_POLL_INTERVAL_MS, left), options.scheduler);
   }
@@ -97,9 +100,11 @@ export async function waitForSessions(options: WaitOptions): Promise<WaitOutcome
   const deadline = started + options.timeoutMs;
   const interval = options.pollIntervalMs ?? CLI_WAIT_POLL_INTERVAL_MS;
   const grace = options.missingGraceMs ?? CLI_WAIT_MISSING_GRACE_MS;
+  const renew = renewWait(options);
   const progress: Progress[] = options.targets.map((target) => ({ ref: target.session, target, sawTurn: false }));
 
   for (;;) {
+    await renew(progress.map((entry) => entry.ref));
     const found = await findSessions(
       options.call,
       progress.map((entry) => entry.ref),
@@ -193,6 +198,15 @@ async function findSessions(call: CliCaller, sessions: readonly string[]): Promi
     if (item !== undefined) found.set(session, { session: item, archived: item.archived_at !== undefined });
   }
   return { ok: true, value: found };
+}
+
+function renewWait({ call, now }: Pick<WaitOptions, "call" | "now">) {
+  let next = now();
+  return async (sessions: string[], input?: string) => {
+    if (!call.reports || now() < next) return;
+    next = now() + REPORT_WAIT_MS / 3;
+    await Promise.all(sessions.map((session) => call.call("session/report_wait", { session, ...(input && { input_id: input }) })));
+  };
 }
 
 function delay(ms: number, scheduler: Scheduler): Promise<void> {

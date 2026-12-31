@@ -11,6 +11,8 @@ public struct SessionTopic: Codable, Hashable, Sendable {
     public var name: String
     /// Checkout of the main session, on the destination list.
     public var repo: String?
+    public var home: TopicHome?
+    public var repos: [TopicRepo]?
     /// The session the user talks to. It can be closed while the topic goes on.
     public var mainSession: String
     /// Its sessions that are not closed, the main one included.
@@ -22,13 +24,15 @@ public struct SessionTopic: Codable, Hashable, Sendable {
     public var version: Int
     /// RFC 3339 UTC timestamp ending in `Z`, at most millisecond precision.
     public var createdAt: Timestamp
-    /// Last renamed or given another main session.
+    /// Last renamed, given another main session or saved with a repository list.
     public var updatedAt: Timestamp
 
     public init(
         id: String,
         name: String,
         repo: String? = nil,
+        home: TopicHome? = nil,
+        repos: [TopicRepo]? = nil,
         mainSession: String,
         `open`: Int,
         waiting: Int,
@@ -40,6 +44,8 @@ public struct SessionTopic: Codable, Hashable, Sendable {
         self.id = id
         self.name = name
         self.repo = repo
+        self.home = home
+        self.repos = repos
         self.mainSession = mainSession
         self.open = `open`
         self.waiting = waiting
@@ -53,6 +59,8 @@ public struct SessionTopic: Codable, Hashable, Sendable {
         case id
         case name
         case repo
+        case home
+        case repos
         case mainSession = "main_session"
         case `open`
         case waiting
@@ -67,6 +75,8 @@ public struct SessionTopic: Codable, Hashable, Sendable {
         self.id = try c.decode(String.self, forKey: .id)
         self.name = try c.decode(String.self, forKey: .name)
         self.repo = try c.decodeIfPresent(String.self, forKey: .repo)
+        self.home = try c.decodeIfPresent(TopicHome.self, forKey: .home)
+        self.repos = try c.decodeIfPresent([TopicRepo].self, forKey: .repos)
         self.mainSession = try c.decode(String.self, forKey: .mainSession)
         self.open = try c.decode(Int.self, forKey: .open)
         self.waiting = try c.decode(Int.self, forKey: .waiting)
@@ -91,6 +101,8 @@ public struct SessionTopic: Codable, Hashable, Sendable {
         try c.encode(self.id, forKey: .id)
         try c.encode(self.name, forKey: .name)
         try c.encodeIfPresent(self.repo, forKey: .repo)
+        try c.encodeIfPresent(self.home, forKey: .home)
+        try c.encodeIfPresent(self.repos, forKey: .repos)
         try c.encode(self.mainSession, forKey: .mainSession)
         try c.encode(self.open, forKey: .open)
         try c.encode(self.waiting, forKey: .waiting)

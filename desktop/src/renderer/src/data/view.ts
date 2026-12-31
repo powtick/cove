@@ -3,7 +3,20 @@
 // the time comes in. Ids of devices and sessions are scoped by hub id, so two domains never collide.
 
 import type { SessionState } from "@agent-bridge/protocol";
-import { type CoveSession, type CoveWorkspace, compareWorkspaceOrder, type Device, type Domain, type Resources, SETTING_DEFAULTS, sessionName, shellSession, type Worktree } from "@cove/backend/ops";
+import {
+  type CoveSession,
+  type CoveWorkspace,
+  compareWorkspaceOrder,
+  type Device,
+  type Domain,
+  type Resources,
+  SETTING_DEFAULTS,
+  type SessionTopic,
+  SHARED_CONSTANTS,
+  sessionName,
+  shellSession,
+  type Worktree,
+} from "@cove/backend/ops";
 import { AGENTS, agentOf } from "../../../shared/agents";
 import { displayNameFor, type Phase, type Project, type Session, type SettingsData, type Snapshot, type Target, type Topic } from "../shared";
 import type { DomainEntry, HubData } from "./hub";
@@ -34,16 +47,27 @@ export const projectName = (ws: CoveWorkspace): string => ws.repo?.name ?? ws.na
 export const branchName = (wt: Worktree, platform?: string): string => wt.branch ?? displayNameFor(platform, wt.path);
 
 /** The repository and branch a session runs in, by the workspace that holds its worktree (and that project's id). */
-function placeOf(session: CoveSession, workspaces: readonly CoveWorkspace[], platform?: string): { repo: string; branch: string; project?: string } {
+function placeOf(
+  hubId: string,
+  session: CoveSession,
+  workspaces: readonly CoveWorkspace[],
+  platform?: string,
+  topics?: DomainEntry["data"]["topics"],
+): { home_topic?: string; repo: string; branch: string; project?: string } {
   const wt = session.worktree;
   const ws = wt ? workspaces.find((w) => w.worktrees.some((x) => x.id === wt.id)) : workspaces.find((w) => w.id === session.summary.workspace?.id && w.device === session.device);
+  const home = session.home_topic ?? ws?.home_topic;
+  if (home) {
+    const repo = topics?.[home]?.name ?? session.home_name ?? ws?.home_name ?? ws?.name ?? session.summary.workspace?.name ?? home;
+    return { home_topic: scoped(hubId, home), repo, branch: "", project: ws?.id ?? session.summary.workspace?.id ?? home };
+  }
   const tree = ws?.worktrees.find((x) => x.id === wt?.id);
   const repo = ws ? projectName(ws) : (session.summary.workspace?.repo?.name ?? session.summary.workspace?.name ?? displayNameFor(platform, wt?.path ?? ""));
   const branch = ws?.kind === "dir" ? "" : (tree?.branch ?? wt?.branch ?? session.summary.workspace?.branch ?? displayNameFor(platform, wt?.path ?? ""));
   return { repo, branch, ...(ws ? { project: ws.id } : {}) };
 }
 
-export function sessionOf(hubId: string, session: CoveSession, workspaces: readonly CoveWorkspace[], platform?: string): Session {
+export function sessionOf(hubId: string, session: CoveSession, workspaces: readonly CoveWorkspace[], platform?: string, topics?: DomainEntry["data"]["topics"]): Session {
   const { summary } = session;
   const shell = shellSession(summary.ext);
   const background = session.archived_at ? undefined : session.background;
@@ -54,7 +78,7 @@ export function sessionOf(hubId: string, session: CoveSession, workspaces: reado
     id: scoped(hubId, summary.id),
     ...(shell && { shell_session: scoped(hubId, shell) }),
     machine: scoped(hubId, session.device),
-    ...placeOf(session, workspaces, platform),
+    ...placeOf(hubId, session, workspaces, platform, topics),
     agent: agentOf(summary.agent.id),
     // A session another session's agent created often has no title yet: the name it was given (`cove create --name`) stands in.
     title: summary.title?.trim() || sessionName(summary.ext) || "",
@@ -72,11 +96,32 @@ export function sessionOf(hubId: string, session: CoveSession, workspaces: reado
   };
 }
 
+/** Topic data can predate the latest hello. Only the advertised limit identifies support. */
+export function topicRepoLimits(entry: DomainEntry) {
+  const limits = entry.hello?.constants;
+  if (limits?.topic_repos_max === undefined) return;
+  return { max: limits.topic_repos_max, noteMax: limits.topic_repo_note_max_chars ?? SHARED_CONSTANTS.topic_repo_note_max_chars };
+}
+
 /** A domain's topics, the oldest first: their ids are made in the order of time. */
-function topicsOf(hubId: string, topics: DomainEntry["data"]["topics"]): Topic[] {
+function topicsOf(hubId: string, topics: DomainEntry["data"]["topics"], withRepos: boolean): Topic[] {
   return Object.values(topics)
     .sort((a, b) => a.id.localeCompare(b.id))
-    .map(({ id, name, main_session, open, closed, version }) => ({ id: scoped(hubId, id), domain: hubId, name, main: scoped(hubId, main_session), open, closed, version }));
+    .map((topic) => topicView(hubId, topic, withRepos));
+}
+
+export function topicView(hubId: string, { id, name, main_session, open, closed, version, home, repos }: SessionTopic, withRepos: boolean): Topic {
+  return {
+    id: scoped(hubId, id),
+    domain: hubId,
+    name,
+    main: scoped(hubId, main_session),
+    open,
+    closed,
+    version,
+    ...(withRepos && home && { home: { ...home, device: scoped(hubId, home.device), ...(home.files && { files: scoped(hubId, home.files) }) } }),
+    ...(withRepos && repos && { repos: repos.map((r) => ({ ...r, device: scoped(hubId, r.device) })) }),
+  };
 }
 
 function domainName(entry: DomainEntry): string {
@@ -150,25 +195,27 @@ export function snapshotOf(hub: HubData, now: string, timeZone: string, extraArc
     if (!entry) continue;
     const state = hubState(entry);
     const logo = entry.data.domain?.logo;
-    snap.domains.push({ id: hubId, name: domainName(entry), ...(logo ? { logo } : {}), ...(state ? { hub: state } : {}) });
+    const topicRepos = topicRepoLimits(entry);
+    snap.domains.push({ id: hubId, ...(topicRepos && { topicRepos }), name: domainName(entry), ...(logo ? { logo } : {}), ...(state ? { hub: state } : {}) });
     snap.machines.push(...machinesOf(hubId, Object.values(entry.data.devices)));
     const workspaces = Object.values(entry.data.workspaces).sort(compareWorkspaceOrder);
-    snap.worktrees.push(...worktreesOf(hubId, workspaces, entry.data.devices));
-    projects.push(...projectsOf(hubId, workspaces));
-    topics.push(...topicsOf(hubId, entry.data.topics));
+    const imported = workspaces.filter((ws) => !ws.home_topic);
+    snap.worktrees.push(...worktreesOf(hubId, imported, entry.data.devices));
+    projects.push(...projectsOf(hubId, imported));
+    topics.push(...topicsOf(hubId, entry.data.topics, !!topicRepos));
     const liveIds = new Set<string>();
     const archivedById = new Map<string, CoveSession>();
     for (const s of Object.values(entry.data.sessions)) {
       if (s.archived_at) archivedById.set(s.summary.id, s);
       else {
         liveIds.add(s.summary.id);
-        snap.sessions.push(sessionOf(hubId, s, workspaces, entry.data.devices[s.device]?.platform));
+        snap.sessions.push(sessionOf(hubId, s, workspaces, entry.data.devices[s.device]?.platform, entry.data.topics));
       }
     }
     for (const s of extraArchived?.[hubId] ?? []) {
       if (!liveIds.has(s.summary.id) && !archivedById.has(s.summary.id)) archivedById.set(s.summary.id, s);
     }
-    for (const s of archivedById.values()) snap.archived.push(sessionOf(hubId, s, workspaces, entry.data.devices[s.device]?.platform));
+    for (const s of archivedById.values()) snap.archived.push(sessionOf(hubId, s, workspaces, entry.data.devices[s.device]?.platform, entry.data.topics));
   }
   snap.sessions.sort((a, b) => a.opened_at.localeCompare(b.opened_at) || a.id.localeCompare(b.id));
   snap.archived.sort((a, b) => (b.closed_at ?? "").localeCompare(a.closed_at ?? "") || b.id.localeCompare(a.id));

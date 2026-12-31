@@ -5,7 +5,7 @@
   "description": "An example: one event a minute, and notes to read and add",
   "icon": "icon.png",
   "version": "0.1.0",
-  "cove": "0.1.26",
+  "cove": "0.1.27",
   "server": ["bun", "src/server.ts"],
   "runs_on": "hub",
   "skill": "skill/SKILL.md",

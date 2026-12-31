@@ -18,6 +18,11 @@ async function withProgress<T>(channel: string, input: { task?: string | undefin
   }
 }
 
+// Wake the route checks immediately on a Chromium network change. The timer also covers unreported changes.
+const changed = () => ipcRenderer.send(CHANNEL.hubNetwork);
+(globalThis as typeof globalThis & EventTarget).addEventListener("online", changed);
+(navigator as Navigator & { connection?: EventTarget }).connection?.addEventListener("change", changed);
+
 // The domains and their connections. Credentials stay in the main process; nothing here reads one.
 const hub: HubBridge = {
   list: () => ipcRenderer.invoke(CHANNEL.hubList),
@@ -46,7 +51,7 @@ const hub: HubBridge = {
   open: (hubId) => ipcRenderer.send(CHANNEL.hubOpen, hubId),
   close: (hubId) => ipcRenderer.send(CHANNEL.hubClose, hubId),
   send: (hubId, link, bytes) => ipcRenderer.send(CHANNEL.hubSend, hubId, link, bytes),
-  setAddrs: (hubId, addrs) => ipcRenderer.send(CHANNEL.hubAddrs, hubId, addrs),
+  setAddrs: (hubId, addrs, relayAddr) => ipcRenderer.send(CHANNEL.hubAddrs, hubId, addrs, relayAddr),
   setPush: (hubId, on, timing) => ipcRenderer.send(CHANNEL.hubPush, hubId, on, timing),
   showLocalNotice: (notice) => ipcRenderer.send(CHANNEL.hubLocalNoticeShow, notice),
   withdrawLocalNotices: (ids) => ipcRenderer.send(CHANNEL.hubLocalNoticeWithdraw, ids),

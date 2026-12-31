@@ -41,7 +41,8 @@ final class SessionDetailHeaderTests: XCTestCase {
                         onNewSessionHere: {},
                         onOpenTask: { _ in },
                         topics: TopicRoutes(
-                            open: { _ in }, openSession: { _, _ in }, openTree: { _ in }, replaceMain: { _ in },
+                            open: { _ in }, openSession: { _, _ in }, openTree: { _ in }, repositories: { _ in },
+                            replaceMain: { _ in },
                             start: {}, make: { _ in }),
                         wide: false
                     )

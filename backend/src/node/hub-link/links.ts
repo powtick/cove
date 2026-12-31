@@ -1,5 +1,6 @@
 // Dials `/node/link/{link}` WebSockets for hub-initiated `bridge` and `store` links.
 import type { Bridge, Clients, ShippedStore } from "@agent-bridge/bridge";
+import { PendingWrites, ROUTE_WRITES } from "../../ops/index.js";
 
 import type { WsConnection } from "../../platform/socket.js";
 import { runDetached } from "../../shared/detached.js";
@@ -7,7 +8,7 @@ import { type Logger, noopLogger } from "../../shared/log.js";
 import type { HubClient } from "./hub-client.js";
 
 export interface LinkManagerOptions {
-  readonly hub: Pick<HubClient, "dial">;
+  readonly hub: Pick<HubClient, "dial"> & Partial<Pick<HubClient, "recovery">>;
   readonly store: ShippedStore;
   readonly getBridge: () => Bridge | undefined;
   readonly onStoreLinked?: () => void;
@@ -17,6 +18,7 @@ export interface LinkManagerOptions {
 interface ActiveLink {
   readonly kind: "bridge" | "store";
   readonly conn: WsConnection;
+  readonly writes: PendingWrites | undefined;
 }
 
 export class LinkManager {
@@ -42,6 +44,7 @@ export class LinkManager {
         const active = this.#links.get(conn);
         if (active?.kind === "bridge") {
           active.conn.sendBinary(bytes);
+          active.writes?.observe(bytes, false);
         }
       },
       close: (conn, reason) => {
@@ -59,7 +62,8 @@ export class LinkManager {
       this.close(link, "replaced");
     }
     const conn = await this.#hub.dial(`/node/link/${encodeURIComponent(link)}`);
-    const entry: ActiveLink = { kind, conn };
+    const writes = kind === "bridge" && this.#hub.recovery ? new PendingWrites(this.#hub.recovery, ROUTE_WRITES) : undefined;
+    const entry: ActiveLink = { kind, conn, writes };
     this.#links.set(link, entry);
 
     if (kind === "store") {
@@ -74,6 +78,7 @@ export class LinkManager {
     if (!active) return;
     this.#links.delete(link);
     active.conn.close(1000, reason);
+    active.writes?.close();
     if (active.kind === "store") {
       this.#store.disconnected();
     } else {
@@ -128,11 +133,13 @@ export class LinkManager {
     runDetached("bridge_client_connected", bridge.onClientConnected(link));
     conn.onBinary((bytes) => {
       if (this.#links.get(link)?.conn === conn) {
+        this.#links.get(link)?.writes?.observe(bytes, true);
         runDetached("bridge_client_bytes", bridge.onClientBytes(link, bytes));
       }
     });
     conn.onClose(() => {
       if (this.#links.get(link)?.conn !== conn) return;
+      this.#links.get(link)?.writes?.close();
       this.#links.delete(link);
       runDetached("bridge_client_closed", bridge.onClientClosed(link));
     });

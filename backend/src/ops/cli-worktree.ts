@@ -8,7 +8,12 @@ import { Id } from "./types/index.js";
 import { WORKTREE_OPS } from "./worktree.js";
 
 /** Where the CLI runs: `cwd` as typed, and `local_cwd` with links resolved when `device` is named. */
-const CliHereSchema = z.object({ device: Id.optional(), cwd: NodeAbsolutePathSchema, local_cwd: NodeAbsolutePathSchema.optional() });
+export const CliCwdSchema = z.object({
+  cwd: NodeAbsolutePathSchema,
+  local_cwd: NodeAbsolutePathSchema.optional(),
+  implicit_cwd: z.literal(true).optional(),
+});
+const CliHereSchema = CliCwdSchema.extend({ device: Id.optional() });
 export type CliHere = z.infer<typeof CliHereSchema>;
 
 export const CliRepoBranchesParamsSchema = WORKTREE_OPS["repo/branches"].params.omit({ workspace: true }).extend(CliHereSchema.shape);

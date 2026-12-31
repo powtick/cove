@@ -7,6 +7,9 @@
     "session": {
       "$ref": "Session.json"
     },
+    "report": {
+      "type": "boolean"
+    },
     "first_input": {
       "$ref": "InputReceipt.json"
     },

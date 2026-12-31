@@ -15,6 +15,7 @@ enum AppRoute: Hashable {
     case pluginOffer(ScopedOfferID)
     /// Who sent out whom in a topic.
     case topicTree(ScopedTopicID)
+    case topicRepositories(ScopedTopicID)
     /// Where a topic is started.
     case newTopic
     /// Where a topic's next main session is started.
@@ -27,7 +28,7 @@ enum AppRoute: Hashable {
         case .automation(let id): id.domainID
         case .plugin(let id, _): id.domainID
         case .pluginOffer(let id): id.domainID
-        case .topicTree(let id), .replaceMain(let id): id.domainID
+        case .topicTree(let id), .topicRepositories(let id), .replaceMain(let id): id.domainID
         case .newSession, .newTopic, .join, .module, .about: nil
         }
     }
@@ -35,7 +36,7 @@ enum AppRoute: Hashable {
     /// A session, a topic's tree and the pages that start a session have the whole screen: they lie over the tabs, bars and all.
     var coversTabs: Bool {
         switch self {
-        case .session, .newSession, .topicTree, .newTopic, .replaceMain: true
+        case .session, .newSession, .topicTree, .topicRepositories, .newTopic, .replaceMain: true
         case .automation, .plugin, .pluginOffer, .join, .module, .about: false
         }
     }

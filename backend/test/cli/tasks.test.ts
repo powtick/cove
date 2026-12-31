@@ -45,7 +45,7 @@ describe("cove task create", () => {
         request_id: "request",
         name: "Morning check",
         triggers: [{ kind: "schedule", rule: { kind: "weekdays", time: "09:00" }, timezone: "Asia/Shanghai" }],
-        action: { kind: "create", agent: "claude-code", place: { cwd: "/project" }, config: { model: "opus" }, prompt: "Check the build", attachments: [] },
+        action: { kind: "create", agent: "claude-code", place: { cwd: "/project", implicit_cwd: true }, config: { model: "opus" }, prompt: "Check the build", attachments: [] },
         max_running: 2,
         when_full: "skip",
         close_session: true,

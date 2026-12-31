@@ -281,7 +281,7 @@ async function runNodeJoin(cmd: Extract<NodeCliCommand, { action: "join" }>, dep
     device_id: parsed.data.device_id,
     host_id: parsed.data.host_id,
     credential: parsed.data.credential,
-    hub: parsed.data.hub,
+    hub: { ...parsed.data.hub, ...(!parsed.data.hub.addrs.includes(cmd.hubAddr) && { fallback: cmd.hubAddr }) },
   });
   writeOut(`${JSON.stringify({ ok: true, device_id: parsed.data.device_id, host_id: parsed.data.host_id, node_dir: cmd.nodeDir })}\n`);
   return 0;

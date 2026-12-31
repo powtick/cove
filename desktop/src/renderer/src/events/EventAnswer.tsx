@@ -89,7 +89,7 @@ export function EventAnswer({
   const key = keyOf(source);
   const draft = useEventDraft(key);
   const { busy, to = content.to } = draft;
-  const start = useStart(domain);
+  const start = useStart(domain, to.mode === "new_topic");
   const enabled = useModuleDomains("topics");
   const out = useStore((s) => s.snap.domains.find((d) => d.id === domain)?.hub !== undefined);
   const progress = useZustand(live?.link(domain)?.launches.store ?? NO_LAUNCH, (s) => (draft.last ? s.requests.get(draft.last.params.request_id) : undefined));
@@ -141,6 +141,7 @@ export function EventAnswer({
             <>
               <AgentPill agent={start.agent} agents={start.agents} onPick={start.setAgent} />
               <TargetChips
+                deviceOnly={start.home}
                 snap={start.snap}
                 target={start.target}
                 locked={start.locked}

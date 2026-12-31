@@ -1,6 +1,7 @@
 // `updates` and `update_targets` repository (docs/architecture/tables.md §3.2). All SQL for update rounds lives here.
 import { SQL_STATE, type SqlRow, type SqlRunner, sqlStateOf } from "../../../platform/db.js";
 import type { UpdateTargetState } from "../../../shared/schemas/device.js";
+import { olderThan } from "../../../shared/version.js";
 import type { HubUpgrade, OnlineNodeTarget, PlannedTarget, UpdateRole, UpdateRoundState, UpdateRow, UpdateTargetRow } from "../../updates/round.js";
 import { first, IDS, idList, iso, isoOrNull, text, textOrNull } from "./row.js";
 
@@ -51,6 +52,28 @@ export async function getRunningUpdate(db: SqlRunner, lock = false): Promise<Upd
 export async function getLatestUpdate(db: SqlRunner): Promise<UpdateRow | undefined> {
   const row = first((await db.query(`select ${UPDATE_COLUMNS} from updates order by started_at desc, id desc limit 1`)).rows);
   return row === undefined ? undefined : updateRow(row);
+}
+
+/** Serialize late successes on the latest round before changing a target. Its original end time drives the clients' success notice. */
+export async function reconcileFailedNode(tx: SqlRunner, device: string, version: string, now: Date): Promise<boolean> {
+  const latest = first((await tx.query("select id, version, state from updates order by started_at desc, id desc limit 1 for update")).rows);
+  if (!latest || text(latest, "state") !== "failed" || olderThan(version, text(latest, "version"))) return false;
+  const id = text(latest, "id");
+  const at = now.toISOString();
+  const changed = await tx.query(
+    `update update_targets set state = 'done', error_name = null, updated_at = $3
+     where update_id = $1 and device_id = $2 and role = 'node' and state = 'failed'
+       and error_name is distinct from 'node_removed'
+       and not exists (select 1 from update_targets where update_id = $1 and role = 'hub' and state <> 'done')`,
+    [id, device, at],
+  );
+  if (!changed.count) return false;
+  await tx.query(
+    `update updates set state = 'done', updated_at = $2 where id = $1 and state = 'failed'
+       and not exists (select 1 from update_targets where update_id = $1 and state <> 'done')`,
+    [id, at],
+  );
+  return true;
 }
 
 /** Every round that upgraded the hub, or tried to. */

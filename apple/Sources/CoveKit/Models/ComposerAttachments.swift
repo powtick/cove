@@ -121,6 +121,8 @@ extension AttachmentComposer {
 
     private func upload(_ item: DraftAttachmentItem, using context: ComposerAttachmentContext) async {
         do {
+            await context.client.beginTransfer()
+            defer { Task { await context.client.endTransfer() } }
             guard let transfer = context.transfer, let hub = try await context.client.fileTransferContext() else {
                 throw FileTransferError.noAddresses
             }

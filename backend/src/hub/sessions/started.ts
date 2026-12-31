@@ -16,6 +16,7 @@ import { jsonObject } from "../handlers/context.js";
 import { ok } from "../outcome.js";
 import { COVE_EXT, requestScopeOf } from "../stamp.js";
 import { enterTopic, leaveMain, type TopicIntent, TopicIntentSchema, topicOutcome } from "../topics/started.js";
+import { DelegationSchema, recordDelegation } from "./delegations.js";
 import type { SessionDeps } from "./deps.js";
 
 const CreateStampSchema = z.object({
@@ -31,10 +32,12 @@ const CreateStampSchema = z.object({
   model_id: Id.optional(),
   effort: z.string().optional(),
   topic: TopicIntentSchema.optional(),
+  delegation: DelegationSchema.optional(),
 });
 
 export type CreateStamp = z.infer<typeof CreateStampSchema>;
 export type StartDeps = Pick<SessionDeps, "clock" | "newId" | "launches"> & {
+  readonly wakeJobs?: (() => void) | undefined;
   /** A session opened for a topic was recorded without its reply. */
   readonly topicStarted?: ((intent: TopicIntent) => void) | undefined;
 };
@@ -44,6 +47,11 @@ interface Started {
   readonly device: string;
   readonly refs: readonly string[];
   readonly result: OpResult<"session/create">;
+}
+
+export function reportField({ delegation, created_by }: CreateStamp) {
+  if (delegation) return { report: !!delegation.input && delegation.route.length > 0 };
+  return created_by.kind === "device" && !created_by.client ? { report: false } : {};
 }
 
 export async function recordStarted(tx: SqlRunner, deps: StartDeps, { stamp, device, refs, result }: Started) {
@@ -69,6 +77,10 @@ export async function recordStarted(tx: SqlRunner, deps: StartDeps, { stamp, dev
     now,
   );
   if (!inserted) return;
+  if (stamp.delegation) {
+    await tx.query("update sessions set report_default=$2 where id=$1", [id, stamp.delegation.route.length > 0]);
+    await recordDelegation(tx, deps, id, stamp.delegation);
+  }
   if (stamp.topic) await leaveMain(tx, deps, stamp.topic, id, now);
   await recordUses(tx, { session: id, refs, newId: deps.newId }, now);
   const outcome = stamp.topic ? await topicOutcome(tx, stamp.topic, result) : ok(result);
@@ -90,5 +102,5 @@ export async function missingCreate(db: SqlRunner, deps: StartDeps, summary: Ses
   if (!device) return;
   const launch = deps.launches.find(stamp.launch);
   if (launch && (launch.device !== device || (launch.session !== undefined && launch.session !== summary.id))) return;
-  return { stamp, device, refs: launch?.refs ?? [], result: { session: SessionSchema.parse(summary) } };
+  return { stamp, device, refs: launch?.refs ?? [], result: { session: SessionSchema.parse(summary), ...reportField(stamp) } };
 }

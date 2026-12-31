@@ -8,6 +8,7 @@ import { readSettings } from "../db/repos/settings.js";
 import type { HubIdentity } from "../handlers/context.js";
 import { ensureDailyBackup, type RecurringDeps } from "../jobs/handlers.js";
 import { ok, refuse } from "../outcome.js";
+import { hubTarget } from "../routes.js";
 import type { ReleaseCatalog } from "../updates/catalog.js";
 import type { ReleasePull } from "../updates/pull.js";
 import { type AdminRequest, AdminRequestSchema, type PairingDone, waitingForHostAddresses } from "./protocol.js";
@@ -49,7 +50,7 @@ export function adminDispatch(deps: AdminDeps): (text: string) => Promise<unknow
 
 async function dispatch(deps: AdminDeps, request: AdminRequest) {
   const { db, app, hub } = deps;
-  const target = { hub_id: hub.id, addrs: [...hub.addrs], fingerprint: hub.fingerprint };
+  const target = hubTarget(hub);
   switch (request.op) {
     case "release_token":
       if (!deps.pull) return refuse("internal");

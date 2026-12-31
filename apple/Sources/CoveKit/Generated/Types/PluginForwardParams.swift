@@ -10,6 +10,8 @@ public struct PluginForwardParams: Codable, Hashable, Sendable {
     public var requestID: String
     public var events: [PluginForwardParams.EventParams]
     public var files: [InputPart]?
+    public var report: Bool?
+    public var reportWait: Bool?
     public var text: String?
     public var target: PluginForwardParams.Target
 
@@ -17,12 +19,16 @@ public struct PluginForwardParams: Codable, Hashable, Sendable {
         requestID: String,
         events: [PluginForwardParams.EventParams],
         files: [InputPart]? = nil,
+        report: Bool? = nil,
+        reportWait: Bool? = nil,
         text: String? = nil,
         target: PluginForwardParams.Target
     ) {
         self.requestID = requestID
         self.events = events
         self.files = files
+        self.report = report
+        self.reportWait = reportWait
         self.text = text
         self.target = target
     }
@@ -31,6 +37,8 @@ public struct PluginForwardParams: Codable, Hashable, Sendable {
         case requestID = "request_id"
         case events
         case files
+        case report
+        case reportWait = "report_wait"
         case text
         case target
     }
@@ -40,6 +48,8 @@ public struct PluginForwardParams: Codable, Hashable, Sendable {
         self.requestID = try c.decode(String.self, forKey: .requestID)
         self.events = try c.decode([PluginForwardParams.EventParams].self, forKey: .events)
         self.files = try c.decodeIfPresent([InputPart].self, forKey: .files)
+        self.report = try c.decodeIfPresent(Bool.self, forKey: .report)
+        self.reportWait = try c.decodeIfPresent(Bool.self, forKey: .reportWait)
         self.text = try c.decodeIfPresent(String.self, forKey: .text)
         self.target = try c.decode(PluginForwardParams.Target.self, forKey: .target)
         if self.requestID.utf16.count < 1 { throw schemaViolation("request_id must have at least 1 characters", at: c.codingPath + [CodingKeys.requestID]) }
@@ -54,6 +64,8 @@ public struct PluginForwardParams: Codable, Hashable, Sendable {
         try c.encode(self.requestID, forKey: .requestID)
         try c.encode(self.events, forKey: .events)
         try c.encodeIfPresent(self.files, forKey: .files)
+        try c.encodeIfPresent(self.report, forKey: .report)
+        try c.encodeIfPresent(self.reportWait, forKey: .reportWait)
         try c.encodeIfPresent(self.text, forKey: .text)
         try c.encode(self.target, forKey: .target)
     }
@@ -244,7 +256,7 @@ public struct PluginForwardParams: Codable, Hashable, Sendable {
             public var title: String?
             /// ABP agent id.
             public var agent: String
-            public var place: Place
+            public var place: Place?
             /// Working directory relative to the workspace.
             public var subdir: String?
             /// Launch settings by ABP `bridge.lifecycle@1` parameter name (model, permission mode,
@@ -252,17 +264,19 @@ public struct PluginForwardParams: Codable, Hashable, Sendable {
             public var config: [String: String]?
             public var service: String?
             public var topicName: TopicName?
+            public var repos: [TopicRepoInput]?
 
             public init(
                 device: String,
                 name: String? = nil,
                 title: String? = nil,
                 agent: String,
-                place: Place,
+                place: Place? = nil,
                 subdir: String? = nil,
                 config: [String: String]? = nil,
                 service: String? = nil,
-                topicName: TopicName? = nil
+                topicName: TopicName? = nil,
+                repos: [TopicRepoInput]? = nil
             ) {
                 self.device = device
                 self.name = name
@@ -273,6 +287,7 @@ public struct PluginForwardParams: Codable, Hashable, Sendable {
                 self.config = config
                 self.service = service
                 self.topicName = topicName
+                self.repos = repos
             }
 
             private enum CodingKeys: String, CodingKey {
@@ -285,6 +300,7 @@ public struct PluginForwardParams: Codable, Hashable, Sendable {
                 case config
                 case service
                 case topicName = "topic_name"
+                case repos
                 case _tag = "kind"
             }
 
@@ -294,17 +310,21 @@ public struct PluginForwardParams: Codable, Hashable, Sendable {
                 self.name = try c.decodeIfPresent(String.self, forKey: .name)
                 self.title = try c.decodeIfPresent(String.self, forKey: .title)
                 self.agent = try c.decode(String.self, forKey: .agent)
-                self.place = try c.decode(Place.self, forKey: .place)
+                self.place = try c.decodeIfPresent(Place.self, forKey: .place)
                 self.subdir = try c.decodeIfPresent(String.self, forKey: .subdir)
                 self.config = try c.decodeIfPresent([String: String].self, forKey: .config)
                 self.service = try c.decodeIfPresent(String.self, forKey: .service)
                 self.topicName = try c.decodeIfPresent(TopicName.self, forKey: .topicName)
+                self.repos = try c.decodeIfPresent([TopicRepoInput].self, forKey: .repos)
                 if self.device.utf16.count < 1 { throw schemaViolation("device must have at least 1 characters", at: c.codingPath + [CodingKeys.device]) }
                 if let v = self.title {
                     if v.utf16.count < 1 { throw schemaViolation("title must have at least 1 characters", at: c.codingPath + [CodingKeys.title]) }
                 }
                 if let v = self.service {
                     if v.utf16.count < 1 { throw schemaViolation("service must have at least 1 characters", at: c.codingPath + [CodingKeys.service]) }
+                }
+                if let v = self.repos {
+                    if v.count > 200 { throw schemaViolation("repos must have at most 200 elements", at: c.codingPath + [CodingKeys.repos]) }
                 }
             }
 
@@ -315,11 +335,12 @@ public struct PluginForwardParams: Codable, Hashable, Sendable {
                 try c.encodeIfPresent(self.name, forKey: .name)
                 try c.encodeIfPresent(self.title, forKey: .title)
                 try c.encode(self.agent, forKey: .agent)
-                try c.encode(self.place, forKey: .place)
+                try c.encodeIfPresent(self.place, forKey: .place)
                 try c.encodeIfPresent(self.subdir, forKey: .subdir)
                 try c.encodeIfPresent(self.config, forKey: .config)
                 try c.encodeIfPresent(self.service, forKey: .service)
                 try c.encodeIfPresent(self.topicName, forKey: .topicName)
+                try c.encodeIfPresent(self.repos, forKey: .repos)
             }
         }
     }

@@ -4,7 +4,7 @@
 // (`worktree_created_session_failed`), and `result_unknown` reconciliation.
 
 import type { InputPart } from "@agent-bridge/protocol";
-import { type CoveWorkspace, type OpParams, type OpResult, type SessionTopic, type Worktree, WorktreeSchema } from "@cove/backend/ops";
+import { type CoveWorkspace, type OpParams, type OpResult, type SessionTopic, type TopicRepoInput, type Worktree, WorktreeSchema } from "@cove/backend/ops";
 import { isWindowsPlatform, joinPathFor, parentPathFor, samePathFor, type Target } from "../shared";
 import { call, PAGE_LIMIT } from "./cove";
 import type { HubDataRuntime } from "./hub";
@@ -27,7 +27,7 @@ export function parentNodePath(path: string, platform?: string): string | null {
 
 /** The project a place names on a device: by its id where it has one (two may share a name), else by its name. */
 export function workspaceFor(workspaces: Iterable<CoveWorkspace>, device: string, place: { readonly repo: string; readonly project?: string | undefined }): CoveWorkspace | undefined {
-  for (const ws of workspaces) if (ws.device === device && (place.project !== undefined ? ws.id === place.project : projectName(ws) === place.repo)) return ws;
+  for (const ws of workspaces) if (!ws.home_topic && ws.device === device && (place.project !== undefined ? ws.id === place.project : projectName(ws) === place.repo)) return ws;
   return undefined;
 }
 
@@ -143,6 +143,7 @@ export async function addRepoOp(runtime: HubDataRuntime, hubId: string, deviceId
   const link = runtime.link(hubId);
   if (!link?.ready) throw new CoveError("not_connected");
   const res = await call(link, "repo/add", { device: deviceId, path });
+  if (res.workspace.home_topic) throw new CoveError("topic_home_import");
   return res.workspace;
 }
 
@@ -177,7 +178,7 @@ export interface CreateSessionInput {
   readonly device: string;
   readonly agent: string;
   readonly form?: "terminal";
-  readonly place: CreatePlace;
+  readonly place: CreatePlace | null;
   readonly config?: Readonly<Record<string, string>>;
   readonly service?: string | null;
   readonly firstInputId?: string;
@@ -185,7 +186,7 @@ export interface CreateSessionInput {
   readonly requestId?: string;
   readonly ids?: IdGenerator;
   /** Opened for a topic: a new one by that name, or as the main session of one in place of `replaces` (the hub's own ids). */
-  readonly topic?: { readonly name: string } | { readonly id: string; readonly replaces: string };
+  readonly topic?: { readonly name: string; readonly repos?: TopicRepoInput[] } | { readonly id: string; readonly replaces: string };
 }
 
 export type CreateSessionOutcome =
@@ -194,20 +195,23 @@ export type CreateSessionOutcome =
   | { readonly ok: false; readonly kind: "failed"; readonly error: unknown; readonly requestId: string };
 
 /** `session/create`, or what opens a session for a topic: the same with what the topic becomes. */
-async function open(link: DomainLink, params: OpParams<"session/create">, topic: CreateSessionInput["topic"]): Promise<CreateSessionResult & { topic?: SessionTopic }> {
-  if (topic === undefined) return call(link, "session/create", params);
-  if ("name" in topic) return call(link, "topic/start", { ...params, topic_name: topic.name });
+async function open(link: DomainLink, params: ReturnType<typeof createParams>, topic: CreateSessionInput["topic"]): Promise<CreateSessionResult & { topic?: SessionTopic }> {
+  if (topic === undefined) {
+    if (!params.place) throw new CoveError("invalid_params");
+    return call(link, "session/create", { ...params, place: params.place });
+  }
+  if ("name" in topic) return call(link, "topic/start", { ...params, topic_name: topic.name, ...(topic.repos && { repos: topic.repos }) });
   return call(link, "topic/replace", { ...params, topic: topic.id, replaces: topic.replaces });
 }
 
-function createParams(input: CreateSessionInput, requestId: string, ids: IdGenerator): OpParams<"session/create"> {
+function createParams(input: CreateSessionInput, requestId: string, ids: IdGenerator) {
   const config = Object.entries(input.config ?? {}).filter(([, v]) => v !== "");
   return {
     request_id: requestId,
     device: input.device,
     agent: input.agent,
     ...(input.form ? { form: input.form } : {}),
-    place: input.place,
+    ...(input.place && { place: input.place }),
     ...(input.service ? { service: input.service } : {}),
     ...(config.length > 0 ? { config: Object.fromEntries(config) } : {}),
     ...(input.firstParts && input.firstParts.length > 0 ? { first_input: { input_id: input.firstInputId ?? ids.next(), parts: [...input.firstParts] } } : {}),

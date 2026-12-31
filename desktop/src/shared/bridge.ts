@@ -39,6 +39,7 @@ export interface LocalSendNotice {
 export interface DomainInfo {
   readonly hub_id: string;
   readonly name: string;
+  readonly relay_addr?: string | undefined;
   readonly addrs: readonly string[];
   readonly fingerprint: string;
   readonly signed_in: boolean;
@@ -184,7 +185,7 @@ export interface HubBridge {
   /** ABP bytes for the connection `link`; dropped when that connection is gone. */
   send(hubId: string, link: number, bytes: Uint8Array): void;
   /** New addresses the hub announced (`domain` topic). The fingerprint cannot be changed from here. */
-  setAddrs(hubId: string, addrs: string[]): void;
+  setAddrs(hubId: string, addrs: string[], relayAddr?: string): void;
   /**
    * Whether the hub has the push module on, as its `_cove/hello.modules` says. On: the main process keeps the
    * domain's GET /notify and shows its notifications, window or not; off: it drops the stream and them.
@@ -298,6 +299,7 @@ export const CHANNEL = {
   hubOpen: "cove:hub-open",
   hubClose: "cove:hub-close",
   hubSend: "cove:hub-send",
+  hubNetwork: "cove:hub-network",
   hubAddrs: "cove:hub-addrs",
   hubPush: "cove:hub-push",
   hubLocalNoticeShow: "cove:hub-local-notice-show",

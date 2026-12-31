@@ -25,6 +25,7 @@ import {
   TEN_MINUTES_MS,
   withdrawSeen,
 } from "./state.js";
+import { fileTarget } from "./topic-homes.js";
 import { branchesOf, changeProjects, registerProject } from "./worktrees.js";
 
 const SECRET_PATH_PARTS = ["/.ssh", "/.aws", "/.gnupg", "/.cove/node", "/.claude", "/.codex", "private-link"];
@@ -128,6 +129,9 @@ export function dispatchExtendedOp(
         },
       };
     }
+    case "session/report_wait":
+      requireSession(state, String(params.session));
+      return { handled: true, result: {} };
     case "session/keys": {
       const rec = requireSession(state, String(params.session));
       if (rec.archived_at) throw new MockError("archived", "session is archived");
@@ -259,7 +263,7 @@ export function dispatchExtendedOp(
     }
 
     case "fs/list": {
-      const rec = sessionOf(state, String(params.session));
+      const rec = fileTarget(state, String(params.session));
       requireOnlineNode(state, rec.device);
       const dir = String(params.path);
       if (isSecretPath(dir)) throw new MockError("path_denied", "secret path is denied");
@@ -286,7 +290,7 @@ export function dispatchExtendedOp(
     }
 
     case "fs/read": {
-      const rec = sessionOf(state, String(params.session));
+      const rec = fileTarget(state, String(params.session));
       requireOnlineNode(state, rec.device);
       const path = String(params.path);
       if (isSecretPath(path)) throw new MockError("path_denied", "secret path is denied");
@@ -314,7 +318,7 @@ export function dispatchExtendedOp(
 
     case "fs/write_chunk":
     case "fs/write": {
-      const rec = sessionOf(state, String(params.session));
+      const rec = fileTarget(state, String(params.session));
       requireOnlineNode(state, rec.device);
       const path = String(params.path);
       if (isSecretPath(path)) throw new MockError("path_denied", "secret path is denied");
@@ -365,7 +369,7 @@ export function dispatchExtendedOp(
     }
 
     case "fs/trash": {
-      const rec = sessionOf(state, String(params.session));
+      const rec = fileTarget(state, String(params.session));
       requireOnlineNode(state, rec.device);
       const path = String(params.path);
       if (isSecretPath(path)) throw new MockError("path_denied", "secret path is denied");
@@ -375,7 +379,7 @@ export function dispatchExtendedOp(
     }
 
     case "fs/download": {
-      const rec = sessionOf(state, String(params.session));
+      const rec = fileTarget(state, String(params.session));
       requireOnlineNode(state, rec.device);
       const path = String(params.path);
       if (isSecretPath(path)) throw new MockError("path_denied", "secret path is denied");
@@ -389,7 +393,7 @@ export function dispatchExtendedOp(
     }
 
     case "fs/watch": {
-      const rec = sessionOf(state, String(params.session));
+      const rec = fileTarget(state, String(params.session));
       requireOnlineNode(state, rec.device);
       const path = String(params.path);
       if (isSecretPath(path)) throw new MockError("path_denied", "secret path is denied");
@@ -405,22 +409,24 @@ export function dispatchExtendedOp(
     }
 
     case "fs/git_status": {
-      const rec = sessionOf(state, String(params.session));
+      const rec = fileTarget(state, String(params.session));
       requireOnlineNode(state, rec.device);
-      const ws = rec.session.workspace?.id ? state.workspaces.get(rec.session.workspace.id) : undefined;
+      const ws = rec.workspace ? state.workspaces.get(rec.workspace) : undefined;
       if (ws && ws.kind !== "git") throw new MockError("not_a_repo", "workspace is not a git repository");
-      const items = [...state.fs.values()].filter((e): e is typeof e & { git: "A" | "M" | "D" | "U" } => e.git !== undefined).map((e) => ({ path: e.path, status: e.git }));
+      const items = [...state.fs.values()]
+        .filter((e): e is typeof e & { git: "A" | "M" | "D" | "U" } => (!rec.root || e.path.startsWith(rec.root + "/")) && e.git !== undefined)
+        .map((e) => ({ path: e.path, status: e.git }));
       return {
         handled: true,
         result: {
-          ...(rec.worktree?.branch ? { branch: rec.worktree.branch } : {}),
+          ...(rec.branch ? { branch: rec.branch } : {}),
           ...paginate(items, params.after as string | undefined, params.limit as number | undefined),
         },
       };
     }
 
     case "fs/git_diff": {
-      const rec = sessionOf(state, String(params.session));
+      const rec = fileTarget(state, String(params.session));
       requireOnlineNode(state, rec.device);
       const path = String(params.path);
       if (isSecretPath(path)) throw new MockError("path_denied", "secret path is denied");

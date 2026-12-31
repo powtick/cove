@@ -7,13 +7,19 @@ import type { SqlRunner } from "../../platform/db.js";
 import { listSessions, type SessionListRow } from "../db/repos/sessions.js";
 import { type TopicRow, topicCounts } from "../db/repos/topics.js";
 
+import { topicDirectories } from "./repos.js";
+
 export async function topicViews(db: SqlRunner, rows: readonly TopicRow[]): Promise<SessionTopic[]> {
   if (rows.length === 0) return [];
+  const dirs = await topicDirectories(
+    db,
+    rows.map((row) => row.id),
+  );
   const counts = await topicCounts(
     db,
     rows.map((row) => row.id),
   );
-  return rows.map((row) => ({ ...row, ...(counts.get(row.id) ?? { open: 0, waiting: 0, closed: 0 }) }));
+  return rows.map((row) => ({ ...row, ...dirs.get(row.id), ...(counts.get(row.id) ?? { open: 0, waiting: 0, closed: 0 }) }));
 }
 
 function statusOf(row: SessionListRow): TopicMember["status"] {

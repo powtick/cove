@@ -4,6 +4,7 @@ import * as z from "zod";
 
 import { defineOp } from "./define.js";
 import { SESSION_OPS } from "./session.js";
+import { TOPIC_OPS } from "./topic.js";
 import {
   cardSelections,
   Empty,
@@ -53,12 +54,15 @@ const destinations = z.object({
     .nullable(),
 });
 
-const launch = SESSION_OPS["session/create"].params.omit({ request_id: true, first_input: true, form: true });
+const launch = SESSION_OPS["session/create"].params.omit({ request_id: true, first_input: true, form: true, report: true, report_wait: true });
 const destination = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("session"), session: Id }),
   z.strictObject({ kind: z.literal("topic"), topic: Id }),
   launch.extend({ kind: z.literal("new_session") }).strict(),
-  launch.extend({ kind: z.literal("new_topic"), topic_name: TopicNameSchema.optional() }).strict(),
+  TOPIC_OPS["topic/start"].params
+    .omit({ request_id: true, first_input: true, form: true })
+    .extend({ kind: z.literal("new_topic"), topic_name: TopicNameSchema.optional() })
+    .strict(),
 ]);
 
 export const PLUGIN_OPS = {
@@ -221,10 +225,12 @@ export const PLUGIN_OPS = {
       request_id: RequestId,
       events: z.array(z.object({ plugin: Ref, id: Id })).min(1),
       files: FirstInputSchema.shape.parts.optional(),
+      report: z.boolean().optional(),
+      report_wait: z.boolean().optional(),
       text: z.string().optional(),
       target: destination,
     }),
-    result: z.object({ session: Id, input_id: Id }),
+    result: z.object({ session: Id, input_id: Id, report: z.boolean().optional() }),
     ...write,
     callers: ["cli"],
   }),
@@ -260,7 +266,7 @@ export const PLUGIN_OPS = {
         return !!events && (entry === undefined) === (version === undefined);
       }),
     result: z.object({ session: Id, input_id: Id }),
-    errors: ["not_resumable", "location_required", "service_removed", "already_live", ...SESSION_OPS["session/create"].errors],
+    errors: ["not_resumable", "location_required", "service_removed", "already_live", ...TOPIC_OPS["topic/start"].errors],
     ...app,
   }),
   "plugin/approval": defineOp({

@@ -8,6 +8,7 @@ import { findInTerminal } from "./detail/TerminalFind";
 import { drawerBack } from "./devices/navigation";
 import { leaveEvent, useEventPanel } from "./events/panel";
 import { isEnlarged, restoreEnlarged } from "./files/enlarge";
+import { panelKey } from "./files/home";
 import { canCheckOrSave, panelOf, saveFile, togglePanel } from "./files/store";
 import { openDecision } from "./inbox/store";
 import { moduleOn } from "./nav/modules";
@@ -108,11 +109,13 @@ function files(s: Store): boolean {
 
 /** Save File (⌘S): save changes or check an outstanding receipt in the open panel. */
 function save(s: Store): boolean {
-  const session = visibleLiveSession(s);
-  if (!session) return false;
-  const p = panelOf(session.id);
+  const pane = s.first ? undefined : currentPane(s);
+  if (!pane) return false;
+  const key = panelKey(s, pane.id);
+  if (key === pane.id && !visibleLiveSession(s)) return false;
+  const p = panelOf(key);
   if (!p?.open || !canCheckOrSave(p.file)) return false;
-  saveFile(session.id);
+  saveFile(key);
   return true;
 }
 

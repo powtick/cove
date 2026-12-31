@@ -97,7 +97,10 @@ for (const entry of entries) {
         expect(phone.engine.status(session)?.awaiting_prompt).toBe(true);
         await world.output(session, "\x1b[?2004h");
         await ready(world, session);
-        expect(world.typed(session)).toBe(`${keys}\x1b[200~hello\x1b[201~\r`);
+        // Some adapters wait for the pasted draft before sending the submit key.
+        const draft = `${keys}\x1b[200~hello\x1b[201~`;
+        if (world.typed(session) === draft) await script.inputBox?.(world, session, "hello");
+        expect(world.typed(session)).toBe(`${draft}\r`);
         expect(phone.engine.status(session)?.awaiting_prompt).toBeUndefined();
         expect(view().inputs).toMatchObject([{ id: "first", state: "sending" }]);
         await deliver(world, session);

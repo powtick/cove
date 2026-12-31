@@ -45,7 +45,7 @@ export interface HubRunControl extends AdminCliControl {
   readonly self?: readonly string[];
 }
 
-const USAGE = "usage: cove hub [run] [--data <dir>] [--listen <host:port>] [--addr <host:port|auto>]... [--database-url <url>] [--module <name>]...\n";
+const USAGE = "usage: cove hub [run] [--data <dir>] [--listen <host:port>] [--addr <host:port|auto> ...] [--relay-addr <host:port>] [--database-url <url>] [--module <name>]...\n";
 
 /** Runs the daemon or one command on its private admin socket. */
 export async function runHubCommand(args: readonly string[], env: HubEnv, control: HubRunControl): Promise<number> {
@@ -186,7 +186,7 @@ type RunArgs = { readonly ok: true; readonly dataDir?: string; readonly values: 
 export function parseHubRunArgs(args: readonly string[]): RunArgs {
   const rest = args[0] === "run" || args[0] === "serve" || args[0] === "trial" ? args.slice(1) : args;
   let dataDir: string | undefined;
-  const values: { listen?: string; addrs?: string[]; modules?: string[]; database_url?: string } = {};
+  const values: { listen?: string; addrs?: string[]; relay_addr?: string; modules?: string[]; database_url?: string } = {};
   for (let i = 0; i < rest.length; i += 2) {
     const flag = rest[i];
     const value = rest[i + 1];
@@ -197,6 +197,9 @@ export function parseHubRunArgs(args: readonly string[]): RunArgs {
         break;
       case "--listen":
         values.listen = value;
+        break;
+      case "--relay-addr":
+        values.relay_addr = value;
         break;
       case "--addr":
         values.addrs ??= [];

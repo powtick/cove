@@ -149,13 +149,15 @@ export const SESSION_OPS = {
       title: SessionTitleSchema.optional().describe("Display title set at creation. Agent titles cannot replace it."),
       agent: z.string().describe("ABP agent id."),
       form: z.literal("terminal").optional(),
+      report: z.boolean().optional().describe("Report this delegation to the calling session. Defaults to true for agent creates."),
+      report_wait: z.boolean().optional().describe("The caller will wait for the first result."),
       place: PlaceSchema,
       subdir: z.string().optional().describe("Working directory relative to the workspace."),
       config: LaunchConfig.optional(),
       service: Id.optional(),
       first_input: FirstInputSchema.optional(),
     }),
-    result: z.object({ session: SessionSchema, first_input: InputReceiptSchema.optional(), worktree: WorktreeSchema.optional() }),
+    result: z.object({ session: SessionSchema, report: z.boolean().optional(), first_input: InputReceiptSchema.optional(), worktree: WorktreeSchema.optional() }),
     errors: [
       "name_taken",
       "agent_unavailable",
@@ -231,6 +233,19 @@ export const SESSION_OPS = {
     milestone: "M1",
     audit: false,
   }),
+  "session/report_wait": defineOp({
+    description: "Renew a wait for the calling session, or acknowledge the particular turn whose result reached it.",
+    params: z.object({
+      session: Id,
+      input_id: Id.optional(),
+      received: Id.optional(),
+      phase: z.string().startsWith("waiting/").optional().describe("The waiting_phase returned with the question that was printed."),
+    }),
+    result: Empty,
+    callers: ["cli"],
+    audit: false,
+    milestone: "M3",
+  }),
   "session/read": defineOp({
     description:
       "The latest turns of a session, newest last, read from the hub's hosted store (there while its node is away). `latest` returns only the last reply of the newest turn that has one. With `screen`, also the visible screen of its terminal from the node.",
@@ -249,6 +264,7 @@ export const SESSION_OPS = {
     result: z.object({
       session: Id,
       turns: z.array(ReadTurnSchema),
+      waiting_phase: z.string().optional().describe("Opaque identifier for this wait within a delegated turn."),
       wait_state: z.enum(["waiting", "exited", "archived"]).optional().describe("The recipient needs a response or can no longer receive this input."),
       delivery: z.object({ state: InputStateSchema, returned: z.boolean().optional(), turn: TurnStatusSchema.optional(), pending_inputs: z.int(), pending_interactions: z.int() }).optional(),
       screen: ReadScreenSchema.optional(),

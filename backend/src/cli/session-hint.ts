@@ -1,31 +1,27 @@
-// What an agent is told as its session begins, through its own SessionStart hook: that Cove is there, and where to
-// read how to use it (docs/architecture/agent-comms.md). One sentence: the skill itself is long, and is read when it
-// is needed. Pure.
-import { isJsonObject, type JsonObject, parseJson } from "@agent-bridge/protocol";
+// Extra context travels through native hooks and never becomes part of the submitted message.
+import { isJsonObject, parseJson } from "@agent-bridge/protocol";
 
 export const SESSION_HINT =
   "This session runs in Cove. The `cove` skill covers delegating work to sessions on any device or worktree, messaging other sessions and reading their results, and scheduling automations.";
 
-/** A session that is resumed or forked has read it already. After a compaction it may be gone. */
 const BEGINNINGS = new Set(["startup", "clear", "compact"]);
-
-const added = { hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: SESSION_HINT } };
-
-const ANSWERS: Readonly<Record<string, (event: JsonObject) => JsonObject | undefined>> = {
-  "claude-code": (event) => (begins(event) ? added : undefined),
-  codex: (event) => (begins(event) ? added : undefined),
-  // It fires for a new session only. Any other field makes agy drop the whole answer.
-  agy: (event) => (event.source === "resume" ? undefined : { injectSteps: [{ systemMessage: { systemMessage: SESSION_HINT } }] }),
+const context = (event: string, text: string) => ({ hookSpecificOutput: { hookEventName: event, additionalContext: text } });
+const steps = (_event: string, text: string) => ({ injectSteps: [{ systemMessage: { systemMessage: text } }] });
+const ANSWERS: Readonly<Record<string, { prompt: string; format: typeof context | typeof steps; implicitStart?: boolean }>> = {
+  "claude-code": { prompt: "UserPromptSubmit", format: context },
+  codex: { prompt: "UserPromptSubmit", format: context },
+  agy: { prompt: "PreInvocation", format: steps, implicitStart: true },
 };
 
-function begins({ source }: JsonObject): boolean {
-  return typeof source === "string" && BEGINNINGS.has(source);
-}
-
-/** What the hook answers when the session `event` is about has just begun; `undefined` leaves the agent as it is. */
-export function sessionHint(agent: string, event: string, body: string): string | undefined {
-  if (event !== "SessionStart") return undefined;
+export function sessionHint(agent: string, event: string, body: string, topic?: string): string | undefined {
+  const spec = ANSWERS[agent];
   const parsed = parseJson(body);
-  const answer = parsed.ok && isJsonObject(parsed.value) ? ANSWERS[agent]?.(parsed.value) : undefined;
-  return answer && JSON.stringify(answer);
+  if (!spec || !parsed.ok || !isJsonObject(parsed.value)) return undefined;
+  const { source, role, agent_id } = parsed.value;
+  if (role === "subagent" || agent_id) return undefined;
+  if (event === spec.prompt) return topic ? JSON.stringify(spec.format(event, topic)) : undefined;
+  if (event !== "SessionStart") return undefined;
+  const begins = spec.implicitStart ? source !== "resume" : typeof source === "string" && BEGINNINGS.has(source);
+  const text = begins ? [SESSION_HINT, topic].filter(Boolean).join(" ") : topic;
+  return text ? JSON.stringify(spec.format(event, text)) : undefined;
 }

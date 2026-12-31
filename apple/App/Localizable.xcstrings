@@ -2001,6 +2001,266 @@
         }
       }
     },
+    "Repositories": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仓库"
+          }
+        }
+      }
+    },
+    "Add Repository": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加仓库"
+          }
+        }
+      }
+    },
+    "Main Repository": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主仓库"
+          }
+        }
+      }
+    },
+    "What it is for": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "做什么"
+          }
+        }
+      }
+    },
+    "Removed": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已移除"
+          }
+        }
+      }
+    },
+    "Not created yet": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尚未创建"
+          }
+        }
+      }
+    },
+    "Copying the main repository": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在复制主仓库"
+          }
+        }
+      }
+    },
+    "Couldn’t prepare the main repository": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主仓库没有准备好"
+          }
+        }
+      }
+    },
+    "there isn’t enough disk space": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "硬盘空间不足"
+          }
+        }
+      }
+    },
+    "files changed during the copy": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制时文件发生了变化"
+          }
+        }
+      }
+    },
+    "the copy doesn’t match the original": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制后的文件和原文件不一致"
+          }
+        }
+      }
+    },
+    "the folder couldn’t be registered": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法登记文件夹"
+          }
+        }
+      }
+    },
+    "the previous main session is still running": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原来的主会话还在运行"
+          }
+        }
+      }
+    },
+    "the folder contains a path that can’t be copied safely": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文件夹里有无法安全复制的路径"
+          }
+        }
+      }
+    },
+    "the device couldn’t read or write the files": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设备无法读写文件"
+          }
+        }
+      }
+    },
+    "the previous main session’s status is unknown": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法确认原来主会话的状态"
+          }
+        }
+      }
+    },
+    "a file or folder is in use": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文件或文件夹正在使用中"
+          }
+        }
+      }
+    },
+    "a file name or path is too long": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文件名或路径过长"
+          }
+        }
+      }
+    },
+    "too many files are open": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开的文件过多"
+          }
+        }
+      }
+    },
+    "the path follows too many symbolic links": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "路径中的符号链接过多"
+          }
+        }
+      }
+    },
+    "part of the path isn’t a folder": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "路径中有一项不是文件夹"
+          }
+        }
+      }
+    },
+    "the destination folder isn’t empty": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "目标文件夹不为空"
+          }
+        }
+      }
+    },
+    "the files can’t be moved across volumes": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文件无法跨卷移动"
+          }
+        }
+      }
+    },
+    "Couldn’t prepare the main repository: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主仓库没有准备好：%@"
+          }
+        }
+      }
+    },
+    "The device with the main repository is out of reach": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主仓库所在的设备无法连接"
+          }
+        }
+      }
+    },
+    "Update Cove on “%@” first": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "先更新「%@」上的 Cove"
+          }
+        }
+      }
+    },
     "Ended": {
       "localizations": {
         "zh-Hans": {

@@ -20,7 +20,7 @@ Adapt `src/server.ts` and leave `src/cove.ts` intact. It handles JSON lines and 
 ```json
 {
   "schema": 1, "id": "mail", "name": "Mail", "description": "Read and reply to mail",
-  "version": "0.1.0", "cove": "0.1.26", "icon": "icon.png", "icon_ground": "#FFFFFF",
+  "version": "0.1.0", "cove": "0.1.27", "icon": "icon.png", "icon_ground": "#FFFFFF",
   "server": ["bun", "src/server.ts"], "skill": "skill/SKILL.md", "hosts": ["api.mail.example"],
   "login": true, "config": [{ "key": "folders", "label": "Folders", "type": "list" }],
   "events": [{ "type": "received", "name": "Mail received", "source_name": "Folder", "key_name": "Thread" }],
@@ -57,7 +57,7 @@ Center the logo on a solid or transparent 512 × 512 non-interlaced 8-bit PNG (1
 - Agents run `access: "read"` tools in parallel and retry after a timeout. Never mark a tool with side effects as `read`.
 - Cove validates arguments against `input_schema`. Caller context may include `session`, `device` and `repo`.
 - Page long results. Return concise text or throw an actionable error within 60 seconds.
-- Set `confirm: true` for per-call consent (Cove 0.1.26). Trying a tool directly in the App also authorizes it.
+- Set `confirm: true` for per-call consent (Cove 0.1.27). Trying a tool directly in the App also authorizes it.
 - Check `caller.approved === true` in the write handler. An argument cannot authorize a write.
 - Implement read-only `preview` (`tools/preview`) or Cove displays every argument with a localized approval button.
 - Fetch originals by id yourself and fail if absent. Never use the agent's description as the original.
@@ -95,6 +95,6 @@ cove plugin events mail
 
 Test offline with invented samples, then use a test hub and fake account. Ask the person to sign in for `needs_login`. Check each event and read, then reinstall during delivery to check for gaps and duplicates. Ask before any write. Have an agent request a reply, inspect Inbox, return it with a reason, resubmit, change the choice and approve. Verify exactly one write with that choice.
 
-Keep `skill/SKILL.md` under 32 KB. Its description (200 characters) says when to use `<plugin>__<name>`. Explain order, inputs and `cove plugin call` for agents without tools. The plugin runs as the hub user without isolation. Document connections, reads and writes in the README and report real-service test coverage.
+Keep `skill/SKILL.md` under 32 KB. Agents list its description (one line, up to 200 characters) with its name. Say when to use `<plugin>__<name>`. Explain order, inputs and `cove plugin call` for agents without tools. The plugin runs as the hub user without isolation. Document connections, reads and writes in the README and report real-service test coverage.
 
 For public distribution use the default branch and Plugins → Add → Remote repository. For a private repository use `cove plugin install <address> --plugin <id>` with the device's git sign-in. Repeat to upgrade. See the [protocol](https://github.com/powtick/cove/blob/main/docs/architecture/plugin-protocol.md).

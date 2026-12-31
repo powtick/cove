@@ -17,9 +17,11 @@ struct NewSessionTargetBar: View {
                         Text(label.device)
                             .foregroundStyle(CoveTheme.Colors.text2)
                             .layoutPriority(2)
-                        Text(verbatim: " · \(label.project ?? String(localized: "Folder"))")
-                            .foregroundStyle(rest)
-                            .layoutPriority(1)
+                        if !model.usesTopicHome {
+                            Text(verbatim: " · \(label.project ?? String(localized: "Folder"))")
+                                .foregroundStyle(rest)
+                                .layoutPriority(1)
+                        }
                         if let last = label.last {
                             Text(verbatim: " · \(lastText(last))")
                                 .foregroundStyle(rest)
@@ -56,6 +58,7 @@ struct NewSessionTargetBar: View {
 
     private var accessibleValue: String {
         guard let label = model.label else { return "" }
+        if model.usesTopicHome { return label.device }
         let parts =
             [label.device, label.project ?? String(localized: "Folder")] + [label.last.map(lastText)].compactMap(\.self)
         return parts.joined(separator: " · ")

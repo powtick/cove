@@ -17,3 +17,15 @@ export const NetworkHostsSchema = z
 export function isLoopbackEndpoint(addr: string): boolean {
   return /^(?:127(?:\.\d{1,3}){3}|localhost\.?|\[::1\]):\d+$/i.test(addr);
 }
+
+/** One advertised endpoint, also safe as a literal in an install command. */
+export function parseHostPort(text: string) {
+  const match = /^(?:\[([0-9A-Fa-f:.]+)\]|([A-Za-z0-9.-]+)):([0-9]{1,5})$/.exec(text);
+  if (!match) return;
+  const [, v6, host, raw] = match;
+  const port = Number(raw);
+  if (port < 1 || port > 65535) return;
+  if (v6) return z.ipv6().safeParse(v6).success ? { hostname: v6, port } : undefined;
+  if (!host || !z.hostname().safeParse(host).success || (/^[\d.]+$/.test(host) && !z.ipv4().safeParse(host).success)) return;
+  return { hostname: host, port };
+}

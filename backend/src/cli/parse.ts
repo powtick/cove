@@ -165,7 +165,7 @@ function parseCommand(command: string, rest: readonly string[], meta: CliGlobalM
     case "task":
       return parseTask(rest, meta, opts);
     case "topic":
-      return parseTopic(rest, meta);
+      return parseTopic(rest, meta, opts);
     case "device":
       return parseDevice(rest, meta);
     case "provider":

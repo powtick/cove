@@ -1,3 +1,4 @@
+import { parseHostPort } from "../../shared/schemas/network.js";
 // `GET /install.sh` (docs/architecture/api.md §5.2, deployment.md “Install, upgrade and uninstall”): the script a new device runs as
 //   curl -fsS -k --pinnedpubkey 'sha256//<fp>' https://<hub>/install.sh | sh
 // It takes the join token from `COVE_JOIN_TOKEN`, or else asks for it on the terminal without echoing it, so the token
@@ -32,7 +33,6 @@ export interface InstallScriptInput {
   readonly releaseKey: string | undefined;
 }
 
-const ADDR = /^(?:[A-Za-z0-9.-]+|\[[0-9A-Fa-f:.]+\]):[0-9]{1,5}$/;
 const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
 
 export interface JoinCommandInput {
@@ -42,7 +42,7 @@ export interface JoinCommandInput {
 }
 
 function validateJoinCommand(input: JoinCommandInput): void {
-  if (!ADDR.test(input.addr)) throw new Error("hub address must be host:port");
+  if (!parseHostPort(input.addr)) throw new Error("hub address must be host:port");
   if (!Fingerprint.safeParse(input.fingerprint).success) throw new Error("not a fingerprint");
 }
 
@@ -67,7 +67,7 @@ function pem(base64: string): string {
 }
 
 export function validateInstallInput(input: InstallScriptInput): void {
-  if (input.addrs.length === 0 || !input.addrs.every((a) => ADDR.test(a))) throw new Error("hub addresses must be host:port");
+  if (input.addrs.length === 0 || !input.addrs.every((a) => parseHostPort(a))) throw new Error("hub addresses must be host:port");
   if (!Fingerprint.safeParse(input.fingerprint).success) throw new Error("not a fingerprint");
   if (!isReleaseVersion(input.version)) throw new Error("not a release version");
   if (input.releaseKey !== undefined && !BASE64.test(input.releaseKey)) throw new Error("the release key is not base64");

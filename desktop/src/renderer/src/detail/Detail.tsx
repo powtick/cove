@@ -1,5 +1,6 @@
 import { ArchiveRestore, ChevronDown, ChevronLeft, Copy, Ellipsis, Folder, MessageSquare, PencilLine, SquarePen, SquareTerminal, X, Zap } from "lucide-react";
 import { type ReactNode, useRef } from "react";
+import { useFilePanel } from "../files/home";
 import { togglePanel, useFiles } from "../files/store";
 import { useT } from "../i18n";
 import { AgentMark } from "../marks/AgentMark";
@@ -71,7 +72,7 @@ export function SessionPane({ found, pane, start, end, aside = false }: { found:
   // Without the width for both, the reader and the file panel take the whole page, their own bar included: one ‹ at the top left.
   const wide = useStore(docksIn);
   const readerOver = useStore((s) => !wide && readerOf(s, id) !== null && pane.face === "chat");
-  const filesOver = useFiles((s) => found.live && !wide && s.panels[id]?.open === true);
+  const filesOver = useFilePanel(id, found.live) && !wide;
   const face = found.live ? (hasChat(found.session.agent) ? pane.face : "terminal") : "chat";
   // An enlarged panel covers this bar as well; it stays where it is, so nothing under it moves.
   const enlarged = useEnlarged(found, face);
@@ -181,7 +182,7 @@ function SessionTitle({ found }: { found: Found }) {
 function FilesButton({ session }: { session: Session }) {
   const { id, machine } = session;
   const t = useT();
-  const open = useFiles((s) => s.panels[id]?.open === true);
+  const open = useFiles((s) => !!s.panels[id]?.open);
   const online = useStore((s) => connectionOf(s.snap, machine) === "online");
   return <IconButton icon={Folder} label={t("files.title")} disabled={!open && !online} pressed={open} onClick={() => togglePanel(id)} />;
 }

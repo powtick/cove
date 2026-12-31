@@ -40,6 +40,7 @@
     "unknown_task": 3,
     "task_not_stoppable": 3,
     "capability_missing": 3,
+    "topic_home_failed": 3,
     "module_disabled": 3,
     "not_found": 3,
     "conflict": 3,

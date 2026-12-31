@@ -23,6 +23,7 @@ import type { Outcome } from "../outcome.js";
 import { Watchers } from "../watch/watchers.js";
 import { AbpCalls, type ForwardedAbp } from "./abp-calls.js";
 import { isOpName, OpCalls } from "./calls.js";
+import { dispatchLetter } from "./cli-letter.js";
 import { cliParams } from "./cli-params.js";
 import { Connection, idKey } from "./connection.js";
 import { abpErrorName, callFrame, errorData, errorFrame, notifyFrame, type Params, readFrame, readUpstream, resultFrame } from "./frames.js";
@@ -114,6 +115,7 @@ export class Gateway {
       }
       if (!isCliAbpMethod(method)) return cliError("method_not_found");
       if (!isJsonObject(params)) return cliError("invalid_params");
+      if (method === "session/prompt") return await dispatchLetter(this.deps, principal, params, (clean) => this.#directAbp(principal, method, clean, isOpen));
       return await this.#directAbp(principal, method, params, isOpen);
     } catch (error) {
       this.#log.error("cli_call_failed", { method, request_id: requestId, code: errorCodeForLog(error, "cli_call_failed") });

@@ -6,6 +6,7 @@ import { type FileHandle, lstat, readdir, readlink, realpath } from "node:fs/pro
 import { dirname, isAbsolute, join, resolve } from "node:path";
 
 import { errnoCode, type FileIdentity, isAccessDeniedErrno, openDirNoFollow, openFileNoFollow, sameFileIdentity } from "../../platform/safe-fs.js";
+import { outsideHome } from "../topics/files.js";
 import { canProbeBrowseRepo, deniedRelativePathsFor, isDeniedCanonicalPath, isPathWithin, type NodeFsPlatform, normalizeFsPath } from "./policy-rules.js";
 
 const PROTECTED_WALK_MAX_DEPTH = 16;
@@ -199,7 +200,7 @@ export class PathPolicy {
   }
 
   async #checkRead(realPath: string, canonicalHome: string, denied: readonly string[]): Promise<PathReadCheck> {
-    if (isDeniedCanonicalPath(realPath, denied)) {
+    if (outsideHome(realPath) || isDeniedCanonicalPath(realPath, denied)) {
       return { ok: false, error: "path_denied", message: "access to this path is denied" };
     }
     const ls = await lstat(realPath).catch(() => undefined);
@@ -337,7 +338,7 @@ export class PathPolicy {
     const canonicalHome = await this.canonicalHomeDir();
     if (!(await matchesPathIdentity(realPath, expected, this.#platform))) return false;
     const denied = await this.#deniedRoots(canonicalHome);
-    return !isDeniedCanonicalPath(realPath, denied);
+    return !outsideHome(realPath) && !isDeniedCanonicalPath(realPath, denied);
   }
 }
 

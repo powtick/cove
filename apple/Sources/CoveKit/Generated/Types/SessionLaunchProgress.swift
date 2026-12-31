@@ -5,7 +5,7 @@ import AgentBridgeKit
 import Foundation
 
 public enum SessionLaunchProgress: Codable, Hashable, Sendable {
-    case creatingSession(requestID: String)
+    case creatingSession(SessionLaunchProgress.CreatingSession)
     case creatingWorktree(SessionLaunchProgress.CreatingWorktree)
     case startingAgent(SessionLaunchProgress.StartingAgent)
     case resumingSession(requestID: String)
@@ -36,9 +36,7 @@ public enum SessionLaunchProgress: Codable, Hashable, Sendable {
     private init?(tag: String, _ c: KeyedDecodingContainer<AnyCodingKey>, _ decoder: any Decoder) throws {
         switch tag {
         case "creating_session":
-            let value = try c.decode(String.self, forKey: AnyCodingKey("request_id"))
-            if value.utf16.count < 1 { throw schemaViolation("request_id must have at least 1 characters", at: c.codingPath + [AnyCodingKey("request_id")]) }
-            self = .creatingSession(requestID: value)
+            self = .creatingSession(try SessionLaunchProgress.CreatingSession(from: decoder))
         case "creating_worktree":
             self = .creatingWorktree(try SessionLaunchProgress.CreatingWorktree(from: decoder))
         case "starting_agent":
@@ -55,9 +53,7 @@ public enum SessionLaunchProgress: Codable, Hashable, Sendable {
     public func encode(to encoder: any Encoder) throws {
         switch self {
         case .creatingSession(let value):
-            var c = encoder.container(keyedBy: AnyCodingKey.self)
-            try c.encode("creating_session", forKey: AnyCodingKey("stage"))
-            try c.encode(value, forKey: AnyCodingKey("request_id"))
+            try value.encode(to: encoder)
         case .creatingWorktree(let value):
             try value.encode(to: encoder)
         case .startingAgent(let value):
@@ -68,6 +64,71 @@ public enum SessionLaunchProgress: Codable, Hashable, Sendable {
             try c.encode(value, forKey: AnyCodingKey("request_id"))
         case .unknown(let value):
             try value.encode(to: encoder)
+        }
+    }
+
+    public struct CreatingSession: Codable, Hashable, Sendable {
+        /// Client-made UUIDv7. Repeating it with the same params returns the first result; with
+        /// other params, `idempotency_mismatch`.
+        public var requestID: String
+        public var copy: SessionLaunchProgress.CreatingSession.Copy?
+
+        public init(requestID: String, copy: SessionLaunchProgress.CreatingSession.Copy? = nil) {
+            self.requestID = requestID
+            self.copy = copy
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case requestID = "request_id"
+            case copy
+            case _tag = "stage"
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            self.requestID = try c.decode(String.self, forKey: .requestID)
+            self.copy = try c.decodeIfPresent(SessionLaunchProgress.CreatingSession.Copy.self, forKey: .copy)
+            if self.requestID.utf16.count < 1 { throw schemaViolation("request_id must have at least 1 characters", at: c.codingPath + [CodingKeys.requestID]) }
+        }
+
+        public func encode(to encoder: any Encoder) throws {
+            var c = encoder.container(keyedBy: CodingKeys.self)
+            try c.encode("creating_session", forKey: ._tag)
+            try c.encode(self.requestID, forKey: .requestID)
+            try c.encodeIfPresent(self.copy, forKey: .copy)
+        }
+
+        public struct Copy: Codable, Hashable, Sendable {
+            public var bytes: Int
+            public var totalBytes: Int?
+
+            public init(bytes: Int, totalBytes: Int? = nil) {
+                self.bytes = bytes
+                self.totalBytes = totalBytes
+            }
+
+            private enum CodingKeys: String, CodingKey {
+                case bytes
+                case totalBytes = "total_bytes"
+            }
+
+            public init(from decoder: any Decoder) throws {
+                let c = try decoder.container(keyedBy: CodingKeys.self)
+                self.bytes = try c.decode(Int.self, forKey: .bytes)
+                self.totalBytes = try c.decodeIfPresent(Int.self, forKey: .totalBytes)
+                if self.bytes < 0 { throw schemaViolation("bytes must be at least 0", at: c.codingPath + [CodingKeys.bytes]) }
+                if self.bytes > 9007199254740991 { throw schemaViolation("bytes must be at most 9007199254740991", at: c.codingPath + [CodingKeys.bytes]) }
+                if let v = self.totalBytes {
+                    if v < 0 { throw schemaViolation("total_bytes must be at least 0", at: c.codingPath + [CodingKeys.totalBytes]) }
+                    if v > 9007199254740991 { throw schemaViolation("total_bytes must be at most 9007199254740991", at: c.codingPath + [CodingKeys.totalBytes]) }
+                }
+            }
+
+            public func encode(to encoder: any Encoder) throws {
+                var c = encoder.container(keyedBy: CodingKeys.self)
+                try c.encode(self.bytes, forKey: .bytes)
+                try c.encodeIfPresent(self.totalBytes, forKey: .totalBytes)
+            }
         }
     }
 

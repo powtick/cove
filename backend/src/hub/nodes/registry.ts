@@ -40,6 +40,7 @@ export class OnlineNode {
   readonly host: string;
   readonly dockerHost: boolean;
   readonly protocol: number;
+  topicHomes = false;
   readonly #sink: ControlSink;
   readonly waiting = new Map<string, Waiting>();
   /** `request_status` queries sent, by message id. */
@@ -137,6 +138,10 @@ export class NodeRegistry implements NodeCalls {
     const info = files === undefined ? {} : { agent_files: files };
     if (node === undefined) return seen === undefined ? undefined : { ...info, online: false, last_seen_at: seen };
     return { ...info, agents: node.agents, online: true, last_seen_at: seen, update: node.update, update_error: node.updateError, outbox_error: node.outboxError, login_keychain: node.loginKeychain };
+  }
+
+  homes(device: string) {
+    return this.get(device)?.topicHomes;
   }
 
   async call(device: string, op: NodeOp, params: JsonValue, request?: CallRequest): Promise<NodeAnswer> {

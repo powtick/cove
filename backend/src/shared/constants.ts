@@ -121,11 +121,16 @@ export const NODE_PROTOCOL_STEER = 4;
 /** `_cove` lists: default and largest page. */
 export const PAGE_DEFAULT_LIMIT = 50;
 export const PAGE_MAX_LIMIT = 200;
-/** Retained task output and individual monitor texts, in UTF-16 code units. */
 /** A session a topic let go of whose device was out of reach is asked to close again after this long. */
 export const TOPIC_CLOSE_RETRY_MS = MINUTE_MS;
 /** A topic's name, as long as a session title is cut to. */
 export const TOPIC_NAME_MAX_CHARS = 80;
+/** Topic project list length and each trimmed note's length in UTF-16 code units. */
+export const TOPIC_REPOS_MAX = 200;
+export const TOPIC_REPO_NOTE_MAX_CHARS = 1024;
+/** Allow a full home transfer or repository initialization before timing out a launch. */
+export const TOPIC_LAUNCH_TIMEOUT_MS = HOUR_MS;
+/** Retained task output and individual monitor texts, in UTF-16 code units. */
 export const TASK_OUTPUT_MAX_CHARS = 64 * 1024;
 export const MONITOR_EVENT_MAX_CHARS = 4096;
 /** Maximum UTF-8 bytes a client reads back for one tool field (diff or output). */
@@ -227,6 +232,11 @@ export const LIMITER_PRUNE_INTERVAL_MS = MINUTE_MS;
 export const HUB_TICK_INTERVAL_MS = 250;
 /** Recheck advertised interfaces even when no application traffic crosses the hub. */
 export const HUB_ADDRESS_INTERVAL_MS = 15 * SECOND_MS;
+/** A configured relay waits for direct connections. While on relay, check for a return home. */
+export const RELAY_DELAY_MS = 2 * SECOND_MS;
+export const DIRECT_RECHECK_MS = 30 * SECOND_MS;
+export const DIRECT_STABLE_MS = 120 * SECOND_MS;
+export const DIRECT_BACKOFF_MAX_MS = 300 * SECOND_MS;
 export const TAILSCALE_STATUS_TIMEOUT_MS = 2 * SECOND_MS;
 /** A notification's preview (the start of a question or reply) is cut to this many characters. */
 export const NOTIFY_PREVIEW_MAX_CHARS = 140;
@@ -412,3 +422,8 @@ export const PLUGIN_FETCH_TIMEOUT_MS = MINUTE_MS;
 
 /** Per approval or event card. Lengths count UTF-16 code units after making controls visible. */
 export const CARD = { blocks: 64, items: 100, label: 256, title: 4096, verb: 16, id: 128, value: 8192, text: 131072, bytes: 512 * 1024 } as const;
+
+/** Poll the hosted turn, allowing several missed CLI wait renewals before delivery. */
+export const REPORT_POLL_MS = 3000;
+export const REPORT_WAIT_MS = 12000;
+export const REPORT_REPLY_CHARS = 2000;
