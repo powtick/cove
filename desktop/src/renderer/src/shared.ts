@@ -166,6 +166,7 @@ export * from "@design/fixtures/targets.js";
 export { completePart, isLong, type Part, partLines, preview, sampleStep, toolDetail } from "@design/fixtures/tools.js";
 export {
   countedTopics,
+  dispatchRow,
   dispatchTree,
   isOver,
   outsideTopics,

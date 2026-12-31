@@ -69,6 +69,7 @@ function placeOf(
 
 export function sessionOf(hubId: string, session: CoveSession, workspaces: readonly CoveWorkspace[], platform?: string, topics?: DomainEntry["data"]["topics"]): Session {
   const { summary } = session;
+  const title = summary.title?.trim();
   const shell = shellSession(summary.ext);
   const background = session.archived_at ? undefined : session.background;
   const phase = background?.status === "waiting" ? "asking" : phaseOf(summary.state);
@@ -81,7 +82,8 @@ export function sessionOf(hubId: string, session: CoveSession, workspaces: reado
     ...placeOf(hubId, session, workspaces, platform, topics),
     agent: agentOf(summary.agent.id),
     // A session another session's agent created often has no title yet: the name it was given (`cove create --name`) stands in.
-    title: summary.title?.trim() || sessionName(summary.ext) || "",
+    title: title || sessionName(summary.ext) || "",
+    ...(title && summary.title_source && { title_source: summary.title_source }),
     phase,
     ...(background && { backgroundCount: background.count }),
     since,

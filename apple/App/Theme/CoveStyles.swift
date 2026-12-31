@@ -106,11 +106,6 @@ extension PrimitiveButtonStyle where Self == CoveButtonStyle<RoundedRectangle> {
     }
 }
 
-extension PrimitiveButtonStyle where Self == CoveButtonStyle<Rectangle> {
-    /// A whole cell of a card, which cuts it to its corners.
-    static var coveCell: Self { .init(look: .init(shape: Rectangle())) }
-}
-
 extension PrimitiveButtonStyle where Self == CoveButtonStyle<Capsule> {
     static var covePill: Self {
         .init(look: .init(shape: Capsule(), minimumHit: CoveTheme.Size.hit, dims: true))

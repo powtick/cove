@@ -263,6 +263,7 @@ enum CoveTheme {
         static let ask: CGFloat = 16
         static let index: CGFloat = 4
         static let menuTouch: CGFloat = 20
+        static let group: CGFloat = 26
         static let pill: CGFloat = 9999
         static let composer: CGFloat = 24
         static let bubble: CGFloat = 16

@@ -32,6 +32,7 @@ export const UI_AGENTS = /** @type {const} */ (["claude", "codex", "agy", "shell
  * @property {Agent} agent
  * @property {{recall:string,interrupt:string}} [nativeQueue] sample session.queue@1 parameters
  * @property {string} title
+ * @property {string} [title_source] session summary title source, when known
  * @property {Phase} phase       asking = waiting for an answer or a permission; failed = the session itself errored
  * @property {string} since      ISO time the current phase began (for stopped: when the last turn ended)
  * @property {string} [seen_at]  ISO time the user last opened the session
@@ -399,7 +400,7 @@ export function markSeen(snap, id) {
  * @param {string} title
  */
 export function renameSession(snap, id, title) {
-  return updateSession(snap, id, (s) => ({ ...s, title }));
+  return updateSession(snap, id, (s) => ({ ...s, title, title_source: "user" }));
 }
 
 /**

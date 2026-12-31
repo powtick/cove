@@ -3,6 +3,7 @@
 import os
 
 from harness import ST, open_desktop, settled, still
+from row_contrast import check
 from send import FADE
 
 TOPICS = "data=topics&module=topics"
@@ -68,13 +69,15 @@ async def side_by_side(browser, base):
         assert await pg.locator("[data-topic=t-deps]").count() == 1
 
         # Who sent out whom, in the order they were opened, whatever their state.
-        assert await pg.evaluate(TREE) == [["m01", 0, True], ["s04", 1, False], ["s05", 2, False], ["r01", 2, False], ["s01", 1, False]]
+        assert await pg.evaluate(TREE) == [["m01", 0, False], ["s04", 1, False], ["s05", 2, False], ["r01", 2, False], ["s01", 1, False]]
         assert await pg.evaluate(PANES) == [["m01", 316, 1124]]
         await pg.get_by_role("button", name="已关闭 2").click()
         assert await pg.locator(".topic-tree [data-session=c02]").count() == 1
 
         # Another session opens next to the main one with all a session has, and the main one stays in the middle.
         await tree(pg, "s01")
+        assert await pg.locator(".topic-tree [aria-current=true]").count() == 1
+        assert await pg.locator(".topic-tree [data-session=s01].bg-sel.rounded-row [aria-current=true]").count() == 1
         assert await pg.evaluate(PANES) == [["m01", 316, 562], ["s01", 879, 561]], await pg.evaluate(PANES)
         assert await pg.locator("main textarea").count() == 1 and await pg.locator("[data-beside] textarea").count() >= 1
         await pg.click("[data-beside] [aria-label=终端]")
@@ -107,12 +110,41 @@ async def side_by_side(browser, base):
         assert [p[0] for p in await pg.evaluate(PANES)] == ["m01", "s01"], "forward opens it again"
         await tree(pg, "m01")
         assert [p[0] for p in await pg.evaluate(PANES)] == ["m01"]
+        assert await pg.locator(".topic-tree .bg-sel, .topic-tree [aria-current]").count() == 0
 
         # Closing the one at the side leaves the topic as it was.
         await tree(pg, "r01")
         await pg.evaluate(f"{ST}.close('r01')")
         await still(pg)
         assert [p[0] for p in await pg.evaluate(PANES)] == ["m01"]
+
+        # The idle main keeps its colour and the child in the same checkout repeats its place.
+        await pg.click("[data-topic=t-plugins] button")
+        await still(pg)
+        main = pg.locator(".topic-tree [data-session=m02]")
+        title = main.locator('[id$="-name"]')
+        assert await title.inner_text() == "主对话"
+        assert await main.locator(".mark").evaluate("e => getComputedStyle(e).opacity") == "1"
+        assert await title.evaluate("e => getComputedStyle(e).color === getComputedStyle(e.closest('.topic-session').querySelector('.mark')).color")
+        assert await pg.locator(".topic-tree .bg-sel, .topic-tree [aria-current]").count() == 0
+        place_label = pg.locator('.topic-tree [data-session=s06] .text-caption')
+        await check(place_label, "text3")
+        await pg.locator(".topic-tree [data-session=s06]").hover()
+        await check(place_label, "text2")
+        await tree(pg, "s06")
+        await pg.mouse.move(720, 72)
+        await check(place_label, "text2")
+        for session, branch in [("m02", "main"), ("s06", "main"), ("s07", "feat/plugin-api")]:
+            place = pg.locator(f'.topic-tree [data-session={session}] [id$="-place"]')
+            assert await place.text_content() == f"MacBook Pro·lantern·{branch}", await place.text_content()
+        await shot(pg, "tree-child")
+        await main.click(button="right")
+        await menu(pg, "重命名")
+        await main.locator("input").fill("Release plan")
+        await pg.keyboard.press("Enter")
+        await still(pg)
+        assert await title.inner_text() == "Release plan"
+        assert await pg.evaluate("window.coveDebug.log().filter(x => x.action === 'rename').map(x => [x.session, x.machine, x.title])") == [["m02", "mbp", "Release plan"]]
         assert not pg.errors, pg.errors
     finally:
         await pg.context.close()
