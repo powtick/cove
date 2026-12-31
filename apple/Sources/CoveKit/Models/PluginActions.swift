@@ -141,6 +141,9 @@ extension AppCoordinator {
         return png
     }
 
+    /// The picture if it was read before, to be drawn at once.
+    public func knownPluginIcon(_ icon: String, in domain: DomainModel) -> Data? { domain.plugins.icons[icon] }
+
     public func restartPlugin(_ plugin: String, in domain: DomainModel) async throws(PluginFailure) {
         let result = try await pluginCall(CoveOps.pluginRestart, PluginRestartParams(plugin: plugin), in: domain)
         domain.plugins.accept(result.plugin)

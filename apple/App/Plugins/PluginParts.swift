@@ -1,14 +1,20 @@
 import CoveKit
 import SwiftUI
 
-/// A plugin's picture, or the module's mark while there is none.
+/// A plugin's picture, or the module's mark where there is none. While it is still being read the square stays empty.
 struct PluginIconView: View {
     let coordinator: AppCoordinator
     let domain: DomainModel
     let icon: String?
     @ScaledMetric private var size: CGFloat
 
-    @State private var picture: UIImage?
+    @State private var read: Read?
+
+    /// What reading a picture came to: nil when there was none to be had.
+    private struct Read {
+        let icon: String
+        let picture: UIImage?
+    }
 
     /// It grows with the text, though less than the words beside it, which need the width.
     init(coordinator: AppCoordinator, domain: DomainModel, icon: String?, size: CGFloat) {
@@ -22,10 +28,12 @@ struct PluginIconView: View {
         Group {
             if let picture {
                 Image(uiImage: picture).resizable().scaledToFit()
-            } else {
+            } else if icon == nil || read?.icon == icon || !domain.isReachable {
                 Image(systemName: "puzzlepiece.extension").resizable().scaledToFit()
                     .foregroundStyle(CoveTheme.Colors.text2)
                     .padding(size * 0.18)
+            } else {
+                Color.clear
             }
         }
         .frame(width: size, height: size)
@@ -34,21 +42,20 @@ struct PluginIconView: View {
         .accessibilityHidden(true)
         // Read again once the domain is back, if it could not be read before.
         .task(id: Reading(icon: icon, reachable: domain.isReachable)) {
-            guard let icon else {
-                picture = nil
-                return
-            }
-            picture = nil
-            #if DEBUG
-                if ["mail", "memory"].contains(icon) {
-                    picture = UIImage(named: "plugin-" + icon)
-                    return
-                }
-            #endif
-            if let png = await coordinator.pluginIcon(icon, in: domain), !Task.isCancelled {
-                picture = UIImage(data: png)
-            }
+            guard let icon, picture == nil else { return }
+            let png = await coordinator.pluginIcon(icon, in: domain)
+            if !Task.isCancelled { read = Read(icon: icon, picture: png.flatMap(UIImage.init(data:))) }
         }
+    }
+
+    /// One read before is there from the first moment.
+    private var picture: UIImage? {
+        guard let icon else { return nil }
+        #if DEBUG
+            if ["mail", "memory"].contains(icon) { return UIImage(named: "plugin-" + icon) }
+        #endif
+        if let read, read.icon == icon, let picture = read.picture { return picture }
+        return coordinator.knownPluginIcon(icon, in: domain).flatMap(UIImage.init(data:))
     }
 
     private struct Reading: Hashable {
