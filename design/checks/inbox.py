@@ -53,7 +53,7 @@ async def page(browser, base):
         # One type alone, and how many the others have.
         await pg.click("[data-inbox-type] button")
         await still(pg)
-        assert await pg.evaluate("[...document.querySelectorAll('[role=menuitem]')].map((e) => e.innerText.replace(/\\s+/g, ' ').trim())") == ["全部类型", "会话 3", "话题 4", "自动化 1"]
+        assert await pg.evaluate("[...document.querySelectorAll('[role=menuitem]')].map((e) => e.innerText.replace(/\\s+/g, ' ').trim())") == ["全部类型", "会话 3", "话题 4", "自动化 1", "插件"]
         await pg.get_by_role("menuitem", name="自动化").click()
         await still(pg)
         assert [g[0] for g in await pg.evaluate(ROWS)] == ["自动化"] and await pg.evaluate(TABS) == ["待处理 1", "未读", "稍后"]
@@ -296,7 +296,47 @@ async def card_choices(browser,base):
             await pg.close()
 
 
+async def event_card(browser, base):
+    pg = await opened(browser, base, "data=topics&module=inbox&lang=en&card=event")
+    try:
+        await pg.locator("[data-entry=event-mail] [data-row]").click()
+        panel = pg.locator("[data-event-card]")
+        await panel.get_by_role("button", name="1 earlier").click()
+        await panel.get_by_text("Could we move delivery to Friday?", exact=True).first.wait_for()
+        message = panel.get_by_role("textbox")
+        assert await message.input_value() == "Check the schedule and draft a reply."
+        await message.fill("Please check")
+        await panel.get_by_role("button", name="New Session",exact=True).click()
+        await pg.get_by_role("menuitem", name="Topic",exact=True).hover()
+        await pg.get_by_role("menuitem", name="Existing",exact=True).click()
+        results = pg.locator("[data-destination-list=topic]")
+        first = results.get_by_role("menuitem").first
+        label = await first.locator("span").first.inner_text()
+        await results.get_by_role("searchbox").fill("No such topic here")
+        await results.get_by_text("No matching topics").wait_for()
+        await results.get_by_role("searchbox").fill(label)
+        await first.click()
+        await panel.get_by_role("button", name="Existing Topic",exact=True).click()
+        await pg.get_by_role("menuitem", name="Session",exact=True).hover()
+        await pg.get_by_role("menuitem", name="New",exact=True).click()
+        await panel.get_by_role("button", name="New Session",exact=True).click()
+        await pg.get_by_role("menuitem", name="Topic",exact=True).hover()
+        await pg.get_by_role("menuitem", name="Existing",exact=True).click()
+        await results.wait_for()
+        await pg.keyboard.press("Escape")
+        await panel.get_by_role("button",name=label,exact=True).wait_for()
+        assert await message.input_value() == "Please check"
+        await panel.get_by_role("button", name="Send",exact=True).click()
+        await pg.locator("[data-beside] [data-event-attachment]").first.wait_for()
+        assert await pg.locator("[data-entry=event-mail]").count()==0
+        await pg.locator("[data-beside] button").first.click()
+        await panel.wait_for()
+    finally:
+        await pg.close()
+
+
 CASES = {
+    "D277": ("a grouped event opens its chosen topic in the drawer and returns to the card",event_card),
     "D276": ("card choices and revisions survive a session visit, unknown blocks cannot be approved",card_choices),
     "D275": ("a plugin request opens with full text and sends one decision to its own hub", plugin_approval),
     "D270": ("the inbox by type and tab: a topic's rows behind its number, one type alone, the domain filter with what waits elsewhere, and one number on the rail for every domain", page),

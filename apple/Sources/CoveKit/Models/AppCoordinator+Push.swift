@@ -51,8 +51,8 @@
             else { return nil }
             let id = ScopedSessionID(domainID: message.domain, sessionID: message.session)
             if appStore.selectedDomainID != message.domain { await selectDomain(message.domain) }
-            if let event=body.event {
-                return .inbox(event.entry.map {ScopedEntryID(domainID:message.domain,entryID:$0)})
+            if let event = body.event {
+                return .inbox(event.entry.map { ScopedEntryID(domainID: message.domain, entryID: $0) })
             }
             if body.interactionKind?.rawValue == "plugin" {
                 return .inbox(ScopedEntryID(domainID: message.domain, entryID: message.request))

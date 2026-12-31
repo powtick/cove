@@ -1,0 +1,24 @@
+{
+  "type": {
+    "type": "received",
+    "name": "New mail",
+    "source_name": "Folder",
+    "prompt": "Check the schedule and draft a reply.",
+    "sample": {
+      "type": "received",
+      "title": "Re: Confirm the delivery date",
+      "actor": {
+        "id": "customer",
+        "name": "Ari Chen"
+      },
+      "source": {
+        "id": "INBOX",
+        "name": "Inbox"
+      },
+      "key": "thread-1",
+      "body": "Can we confirm Friday morning? We’ll need the revised schedule by Thursday.\n\nThanks,\nAri"
+    }
+  },
+  "previous": "Could we move delivery to Friday?",
+  "folder": "Projects"
+}

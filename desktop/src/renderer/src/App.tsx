@@ -6,6 +6,7 @@ import { Detail } from "./detail/Detail";
 import { DevPanel } from "./dev/DevPanel";
 import { DevicesMain } from "./devices/DevicesPage";
 import { openJoinDomain } from "./devices/store";
+import { EventPanel } from "./events/EventPanel";
 import { useT } from "./i18n";
 import { InboxPage } from "./inbox/InboxPage";
 import { useGlobalKeys } from "./keys";
@@ -59,7 +60,12 @@ function Window() {
   const first = useStore((s) => s.first);
   const { setSidebar, setRailOpen } = useStore.getState();
   if (first) return <FirstLaunch />;
-  const main = <MainPage />;
+  const main = (
+    <>
+      <MainPage />
+      <EventPanel key={module} />
+    </>
+  );
   const sidebarShown = hasSidebar(module);
   const overlay = sidebarShown && sidebar === "overlay";
   if (tier === "narrow") {

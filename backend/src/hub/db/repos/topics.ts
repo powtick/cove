@@ -55,12 +55,12 @@ export async function listTopics(db: SqlRunner, p: OpParams<"topic/list">, after
   }
   const rows = await db.query(
     `with candidates as (
-    select t.*,coalesce(m.summary::jsonb #>> '{workspace,repo,name}',m.summary::jsonb #>> '{workspace,name}') as repo,
+    select t.id,t.name,t.main_session,t.version,t.created_at,t.updated_at,coalesce(m.summary::jsonb #>> '{workspace,repo,name}',m.summary::jsonb #>> '{workspace,name}') as repo,
       (select max(a.last_activity_at) from sessions s join abp_summaries a on a.session=s.id where s.topic_id=t.id) as activity
     from session_topics t join abp_summaries m on m.session=t.main_session
     where ($1::text is null or m.summary::jsonb->'agent'->>'id' <> $1)
   )
-  select * from candidates where (strpos(lower(name),lower($2))>0 or strpos(lower(repo),lower($2))>0)
+  select ${COLUMNS},repo,activity from candidates where (strpos(lower(name),lower($2))>0 or strpos(lower(repo),lower($2))>0)
   and ${p.recent ? "($3::text is null or (activity,id)<($3,$4))" : "($3::text is null or id>$3)"}
   order by ${p.recent ? "activity desc,id desc" : "id"} limit ${p.recent ? "$5" : "$4"}`,
     [p.agents_only ? TERMINAL_AGENT : null, p.query?.trim() ?? "", after[0] ?? null, ...(p.recent ? [after[1] ?? null] : []), limit],

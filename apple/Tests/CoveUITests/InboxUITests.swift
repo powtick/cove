@@ -64,6 +64,51 @@ final class InboxUITests: XCTestCase {
             thenHoldForDuration: 0.1)
     }
 
+    func testEventDelivery() throws {
+        for style in ["light", "dark", "largest"] {
+            let extra =
+                style == "dark"
+                ? ["-cove-ui-dark"]
+                : style == "largest"
+                    ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] : []
+            let app = launch(["-cove-ui-events"] + extra)
+            open(app)
+            let row = row("Re: Confirm", in: app)
+            XCTAssertTrue(row.waitForExistence(timeout: 8))
+            keep(style + "-inbox")
+            row.tap()
+            let earlier = app.buttons["1 earlier"].firstMatch
+            XCTAssertTrue(earlier.waitForExistence(timeout: 6))
+            keep(style + "-card")
+            earlier.tap()
+            keep(style + "-merged")
+            earlier.tap()
+            let field = app.textFields.firstMatch
+            XCTAssertTrue(field.waitForExistence(timeout: 4))
+            field.tap()
+            let menu = app.buttons["event-destination"].firstMatch
+            XCTAssertTrue(menu.waitForExistence(timeout: 4))
+            menu.tap()
+            keep(style + "-target")
+            app.buttons["Topic"].firstMatch.tap()
+            app.buttons["Existing"].firstMatch.tap()
+            let search = app.searchFields.firstMatch
+            XCTAssertTrue(search.waitForExistence(timeout: 4))
+            keep(style + "-topics")
+            search.tap()
+            search.typeText("Billing")
+            app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Billing export")).firstMatch.tap()
+            XCTAssertTrue(app.buttons["Send"].firstMatch.waitForExistence(timeout: 4))
+            app.buttons["Send"].firstMatch.tap()
+            XCTAssertTrue(
+                app.staticTexts["Check the schedule and draft a reply."].firstMatch.waitForExistence(timeout: 6))
+            keep(style + "-sent")
+            app.navigationBars.buttons.firstMatch.tap()
+            XCTAssertTrue(earlier.waitForExistence(timeout: 4))
+            app.terminate()
+        }
+    }
+
     func testPluginApproval() throws {
         try XCTSkipIf(wide, "Inbox and Manage tabs on iPhone")
         for dark in [false, true] {

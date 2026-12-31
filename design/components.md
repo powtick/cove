@@ -1,8 +1,6 @@
 # Components
 
-Each component writes: where the data comes from, what it looks like, what states it has, how it's operated (pointer / touch / keyboard / VoiceOver), how it truncates, which SwiftUI component it uses. Colors, fonts, spacing only reference names in `foundations.md`. Key handling follows the table at the head of `flows.md`, not repeated here.
-
-Which actions are possible depends on the capabilities reported by the device and the agent (ABP capabilities). Unsupported actions simply don't appear, aren't greyed, and get no explanation; they are never sneakily turned into another send method. For the ABP methods each action maps to see `flows.md` §Actions and protocol.
+Each component describes its data, appearance, states, input methods, truncation and SwiftUI controls. Colors, fonts and spacing use names in `foundations.md`. See `flows.md` for keys and the mapping from actions to protocol methods. Show only actions supported by the device and agent. Never substitute a different send method.
 
 ## 1. Session list: device → repository → worktree → session
 

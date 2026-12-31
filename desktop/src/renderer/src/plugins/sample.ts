@@ -6,6 +6,7 @@ import samplesEn from "@design/fixtures/plugins.en.json";
 import samplesZh from "@design/fixtures/plugins.json";
 import { create } from "zustand";
 import { CoveError } from "../data/link";
+import { eventData, eventDemo, sampleHistory } from "../events/sample";
 import { sampleCard } from "../inbox/sampleCard";
 import { recordAction, useStore } from "../store";
 import type { Ask, PluginOp } from "./api";
@@ -91,10 +92,10 @@ function fresh(): Sample {
       tools: [],
       config: [],
       hosts: [],
-      events: [],
+      events: eventDemo() ? [eventData(useStore.getState().lang).type] : [],
     };
     plugins.studio.mail = viewOf("mail", "mail", manifest, { icon: "mail", account: { id: "sample", name: "team@example.org" } });
-    kept.mail = { manifest, settings: {}, events: [], has_data: false };
+    kept.mail = { manifest, settings: {}, events: eventDemo() ? sampleHistory(useStore.getState().lang) : [], has_data: false };
   }
   return { plugins, kept, libraries: { [library.domain]: [{ ...from, offers }] } };
 }
@@ -190,12 +191,14 @@ class Domain {
     return added;
   }
 
-  events({ plugin, type, after, limit = 50 }: OpParams<"plugin/events">): OpResult<"plugin/events"> {
-    const all = (usePluginSample.getState().kept[plugin]?.events ?? []).filter((event) => type === undefined || event.type === type);
+  events({ plugin, type, after, event: id, entry, source, key, with_sources, limit = 50 }: OpParams<"plugin/events">): OpResult<"plugin/events"> {
+    const ofType = (usePluginSample.getState().kept[plugin]?.events ?? []).filter((event) => type === undefined || event.type === type);
+    const all = ofType.filter((e) => (!id || id === e.id) && (!entry || e.entry === entry) && (!key || key === e.key) && (!source || source === e.source?.id));
+    const sources = [...new Map(ofType.flatMap((e) => (e.source ? [[e.source.id, e.source] as const] : []))).values()];
     const from = after === undefined ? 0 : all.findIndex((event) => event.id === after) + 1;
     const items = all.slice(from, from + limit);
     const last = items.at(-1);
-    return { items: [...items], cursor: { epoch: 1, seq: 0 }, ...(last && from + limit < all.length && { next: last.id }) };
+    return { items: [...items], total: all.length, ...(with_sources && { sources }), cursor: { epoch: 1, seq: 0 }, ...(last && from + limit < all.length && { next: last.id }) };
   }
 
   test(ref: string, type: string): PluginEvent {

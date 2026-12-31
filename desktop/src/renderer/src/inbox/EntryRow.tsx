@@ -1,5 +1,6 @@
 import { Check, Clock, Undo2 } from "lucide-react";
 import { useEffect, useRef } from "react";
+import { useEventPanel } from "../events/panel";
 import { useT } from "../i18n";
 import { AgentMark, Logo } from "../marks/AgentMark";
 import { Automation } from "../marks/automation";
@@ -23,7 +24,8 @@ export function EntryRow({ entry, moved, inside }: { entry: Matter; moved: boole
   const when = useStore((s) => pastTime(entry.at, s.snap.now, s.snap.time_zone, t));
   const strings = useStore((s) => STRINGS[s.lang]);
   const session = useStore((s) => matterSession(s.snap, entry));
-  const approval = useInbox((s) => s.approval?.id);
+  const selectedEvent = useEventPanel((s) => s.source?.entry);
+  const approval = useInbox((s) => s.approval?.id ?? selectedEvent);
   const onSession = useStore((s) => entry.session !== undefined && besideOf(s)?.id === entry.session);
   const on = approval !== undefined ? approval === entry.id : entry.card !== "plugin" && onSession;
   const text = entryText(strings, entry);

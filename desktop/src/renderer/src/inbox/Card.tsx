@@ -52,11 +52,15 @@ export function Card({
   entry,
   plugin,
   account,
+  dismiss,
+  onEscape,
   title,
   children,
   footer,
 }: {
-  entry: Matter;
+  entry: Pick<Matter, "id" | "domain" | "pluginName" | "pluginIcon" | "request">;
+  dismiss?: () => void;
+  onEscape?: () => boolean;
   plugin?: string | undefined;
   account?: string | undefined;
   title: string;
@@ -72,19 +76,29 @@ export function Card({
   useEffect(() => {
     function back(e: KeyboardEvent) {
       if (e.isComposing || !(e.key === "Escape" || (e.metaKey && e.key === "["))) return;
+      if (dismiss && document.querySelector('[role="menu"],[role="dialog"]')) return;
       e.preventDefault();
       e.stopPropagation();
-      close(id);
+      if (onEscape?.()) return;
+      if (dismiss) dismiss();
+      else close(id);
     }
     window.addEventListener("keydown", back, true);
     return () => window.removeEventListener("keydown", back, true);
-  }, [id]);
+  }, [id, dismiss, onEscape]);
   return (
-    <aside data-approval={request} data-over={over ? "" : undefined} className="beside flex-col" style={{ width }} aria-label={title}>
+    <aside
+      data-approval={dismiss ? undefined : request}
+      data-event-card={dismiss ? request : undefined}
+      data-over={over ? "" : undefined}
+      className="beside flex-col"
+      style={{ width }}
+      aria-label={title}
+    >
       <div className="flex items-center gap-1 px-2 pt-2">
         <PluginIcon domain={domain} icon={entry.pluginIcon} />
         <span className="min-w-0 flex-1 text-small wrap-anywhere">{[plugin ?? entry.pluginName, account].filter(Boolean).join(" · ")}</span>
-        <IconButton icon={X} label={t("detail.closeBeside")} onClick={() => close(id)} />
+        <IconButton icon={X} label={t("detail.closeBeside")} onClick={dismiss ?? (() => close(id))} />
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2 text-base wrap-anywhere select-text">
         <h2 className="text-h2 font-semibold">{title}</h2>

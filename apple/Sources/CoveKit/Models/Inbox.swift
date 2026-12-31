@@ -26,7 +26,7 @@ public struct InboxItem: Identifiable, Hashable, Sendable {
     public var place: Place
     public let version: Int
     public let session: ScopedSessionID?
-    public let event:InboxEntry.EventEntry?
+    public let event: InboxEntry.EventEntry?
     public let plugin: String?
     public let pluginIcon: String?
     public let pluginName: String?
@@ -65,7 +65,7 @@ public struct InboxItem: Identifiable, Hashable, Sendable {
         place = entry.state == .later ? .later : .open
         version = entry.version
         session = entry.session.map { ScopedSessionID(domainID: domainID, sessionID: $0) }
-        event=entry.event
+        event = entry.event
         plugin = entry.plugin
         pluginIcon = entry.pluginIcon
         pluginName = entry.pluginName
@@ -73,7 +73,10 @@ public struct InboxItem: Identifiable, Hashable, Sendable {
         task = entry.task.map { ScopedTaskID(domainID: domainID, taskID: $0) }
         let inside = (known == nil ? entry.topic : known?.topic).flatMap { topics.contains($0) ? $0 : nil }
         topic = inside.map { ScopedTopicID(domainID: domainID, topicID: $0) }
-        source = entry.event != nil ? .plugins : topic != nil ? .topics : entry.task != nil || known?.automated == true ? .automations : .sessions
+        source =
+            entry.event != nil
+            ? .plugins
+            : topic != nil ? .topics : entry.task != nil || known?.automated == true ? .automations : .sessions
         rootAgent = entry.background?.rootAgent
         request = entry.request
         occurrence = entry.occurrence
@@ -224,15 +227,16 @@ public enum InboxRules {
 extension InboxItem {
     /// What it says: the question, what is asked for, the start of the reply or what went wrong, in the words it came
     /// in. Unlike a notification it names the command or file a permission is for.
-    public var subtitle:String {
-        guard let event else {return title}
-        let count=event.count>1 ? String(localized:"\(event.count) events") : nil
-        let line=[event.test ? String(localized:"Test") : nil,event.actor,event.source,count].compactMap(\.self).joined(separator:" · ")
-        return line.isEmpty ? (pluginName ?? ""):line
+    public var subtitle: String {
+        guard let event else { return title }
+        let count = event.count > 1 ? String(format:NSLocalizedString("%lld events",comment:"Plugin events in one inbox row"),event.count) : nil
+        let line = [event.test ? NSLocalizedString("Test",comment:"Test event") : nil, event.actor, event.source, count].compactMap(\.self)
+            .joined(separator: " · ")
+        return line.isEmpty ? (pluginName ?? "") : line
     }
 
     public var text: String {
-        if event != nil {return title}
+        if event != nil { return title }
         let said = preview.flatMap { $0.isEmpty ? nil : $0 }
         switch kind {
         case .pending: return asked(said)

@@ -72,7 +72,9 @@ export async function listPluginEvents(db: SqlRunner, plugin: string, p: Options
   const { where, params } = selection(plugin, p);
   const cursor = p.after ? " and id < $" + params.push(p.after) : "";
   const { rows } = await db.query(
-    `select ev.*,i.id as active_entry,i.version as entry_version,
+    `select ${EVENT_COLUMNS.split(", ")
+      .map((column) => "ev." + column)
+      .join(",")},i.id as active_entry,i.version as entry_version,
     (select m.session_id from plugin_event_links l join plugin_event_messages m using(input_id)
     where l.event_id=ev.id and m.session_id is not null order by m.created_at desc,m.input_id desc limit 1) as delivered_session
    from (select ${EVENT_COLUMNS},inbox_entry from plugin_events where ${where}${cursor} order by id desc limit $${params.length + 1}) ev

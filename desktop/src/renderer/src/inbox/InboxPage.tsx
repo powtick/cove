@@ -1,8 +1,9 @@
 import { ChevronDown, ChevronLeft, ChevronRight, ListTree } from "lucide-react";
-import { type ReactNode, useMemo, useRef } from "react";
+import { type ReactNode, useEffect, useMemo, useRef } from "react";
 import { INBOX_OPS } from "../data/ops-state";
 import { Beside, ToSessions } from "../detail/Beside";
 import { OpsBanner } from "../detail/OpsBanner";
+import { useEventPanel } from "../events/panel";
 import { useT } from "../i18n";
 import { DomainMark } from "../marks/DomainMark";
 import { useModuleOn } from "../nav/modules";
@@ -19,6 +20,7 @@ import { Icon } from "../ui/Icon";
 import { IconButton } from "../ui/IconButton";
 import { walkRows } from "../ui/rows";
 import { EntryRow } from "./EntryRow";
+import { openEntry } from "./open";
 import { PluginDecision } from "./PluginDecision";
 import { foldTopic, showTab, showType, useInbox } from "./store";
 
@@ -41,8 +43,13 @@ export function InboxPage() {
   const t = useT();
   const view = useView();
   const beside = useStore((s) => besideOf(s)?.id);
+  const viewing = useEventPanel((s) => s.source?.viewing);
   const decision = useInbox((s) => s.approval);
   const approval = useInbox((s) => decision && s.entries.find((entry) => entry.id === decision.id && entry.card === "plugin"));
+  const notified = useInbox((s) => decision && s.entries.find((e) => e.id === decision.id && e.event));
+  useEffect(() => {
+    if (notified) openEntry(notified);
+  }, [notified]);
   const list = useRef<HTMLDivElement>(null);
   return (
     <div className="relative flex h-full min-w-0 flex-1 bg-canvas">
@@ -73,7 +80,7 @@ export function InboxPage() {
       </main>
       {approval && decision && !beside ? (
         <PluginDecision key={approval.id + approval.kind} entry={approval} decision={decision} />
-      ) : (
+      ) : viewing ? null : (
         <Beside start={approval && <IconButton icon={ChevronLeft} label={t("inbox.backCard")} onClick={useStore.getState().closeBeside} />} action={(pane) => <Away pane={pane} />} />
       )}
     </div>

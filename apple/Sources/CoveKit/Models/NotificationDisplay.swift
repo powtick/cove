@@ -14,8 +14,8 @@
                 content.title.isEmpty || content.device.isEmpty
                 ? (content.title.isEmpty ? content.device : content.title)
                 : String(format: NSLocalizedString("%@ · %@", comment: "Notification"), content.title, content.device)
-            if let event=content.event {
-                self = .show(title:event.plugin,body:event.type ?? String(localized:"\(event.count) new events"))
+            if let event = content.event {
+                self = .show(title: event.plugin, body: event.type ?? String(format:NSLocalizedString("%lld new events",comment:"Notification for a batch"),event.count))
                 return
             }
             if let task = content.task {

@@ -15,46 +15,13 @@ struct PluginCardSheet<BodyContent: View, Footer: View>: View {
     let jump: () -> Void
     @ViewBuilder let content: () -> BodyContent
     @ViewBuilder let footer: () -> Footer
-    @Environment(\.dismiss) private var dismiss
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: CoveTheme.Space.s2) {
-                    Text(verbatim: title).font(CoveTheme.Typography.headline)
-                    content()
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(CoveTheme.Space.s2)
-            }
-            .toolbar(.hidden, for: .navigationBar)
-            .safeAreaInset(edge: .top, spacing: 0) {
-                HStack(spacing: CoveTheme.Space.s1) {
-                    if let domain = coordinator.appStore.domain(id: item.id.domainID) {
-                        PluginIconView(
-                            coordinator: coordinator, domain: domain, icon: item.pluginIcon,
-                            size: CoveTheme.Size.pluginCard)
-                    }
-                    VStack(alignment: .leading, spacing: CoveTheme.Space.tight) {
-                        Text(verbatim: plugin ?? item.pluginName ?? item.title).font(CoveTheme.Typography.headline)
-                        if let account {
-                            Text(verbatim: account).font(CoveTheme.Typography.footnote).foregroundStyle(
-                                CoveTheme.Colors.text2)
-                        }
-                    }
-                    Spacer(minLength: 0)
-                    Button {
-                        dismiss()
-                    } label: {
-                        Image(systemName: "xmark").coveIconFrame(CoveTheme.Size.hit)
-                    }.buttonStyle(.coveCircle).glassEffect(.regular, in: Circle()).accessibilityLabel("Close")
-                }.padding(.horizontal, CoveTheme.Space.s2).padding(.vertical, CoveTheme.Space.s1).background(.bar)
-            }
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                VStack(alignment: .leading, spacing: CoveTheme.Space.s1) {
-                    Divider()
-                    footer()
-                }.padding(.horizontal, CoveTheme.Space.s2).padding(.bottom, CoveTheme.Space.s1).background(.bar)
-            }
+            PluginCardContents(
+                domainID: item.id.domainID, icon: item.pluginIcon, coordinator: coordinator,
+                plugin: plugin ?? item.pluginName ?? item.title, account: account, title: title, content: content,
+                footer: footer
+            )
             .navigationDestination(for: ScopedSessionID.self) { id in
                 conversation(id).toolbar(.visible, for: .navigationBar).environment(\.approvalSessionJump, jump)
             }
@@ -97,5 +64,56 @@ struct CardInput: View {
             TextField(label, text: $text, axis: .vertical).accessibilityIdentifier("plugin-revision").lineLimit(1...3)
         }.padding(.horizontal, CoveTheme.Space.s2).frame(minHeight: CoveTheme.Size.hit)
             .background(CoveTheme.Colors.fill, in: RoundedRectangle(cornerRadius: CoveTheme.Radius.card))
+    }
+}
+
+struct PluginCardContents<BodyContent: View, Footer: View>: View {
+    let domainID: String
+    let icon: String?
+    let coordinator: AppCoordinator
+    let plugin: String
+    let account: String?
+    let title: String
+    @ViewBuilder let content: () -> BodyContent
+    @ViewBuilder let footer: () -> Footer
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: CoveTheme.Space.s2) {
+                Text(verbatim: title).font(CoveTheme.Typography.headline)
+                content()
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(CoveTheme.Space.s2)
+        }
+        .toolbar(.hidden, for: .navigationBar)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            HStack(spacing: CoveTheme.Space.s1) {
+                if let domain = coordinator.appStore.domain(id: domainID) {
+                    PluginIconView(
+                        coordinator: coordinator, domain: domain, icon: icon,
+                        size: CoveTheme.Size.pluginCard)
+                }
+                VStack(alignment: .leading, spacing: CoveTheme.Space.tight) {
+                    Text(verbatim: plugin).font(CoveTheme.Typography.headline)
+                    if let account {
+                        Text(verbatim: account).font(CoveTheme.Typography.footnote).foregroundStyle(
+                            CoveTheme.Colors.text2)
+                    }
+                }
+                Spacer(minLength: 0)
+                Button {
+                    dismiss()
+                } label: {
+                    Image(systemName: "xmark").coveIconFrame(CoveTheme.Size.hit)
+                }.buttonStyle(.coveCircle).glassEffect(.regular, in: Circle()).accessibilityLabel("Close")
+            }.padding(.horizontal, CoveTheme.Space.s2).padding(.vertical, CoveTheme.Space.s1).background(.bar)
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            VStack(alignment: .leading, spacing: CoveTheme.Space.s1) {
+                Divider()
+                footer()
+            }.padding(.horizontal, CoveTheme.Space.s2).padding(.bottom, CoveTheme.Space.s1).background(.bar)
+        }
     }
 }

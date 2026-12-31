@@ -170,13 +170,14 @@ private struct NewSessionAgentPill: View {
 /// The device's agents with their marks, the one new sessions start with checked.
 struct NewSessionAgentPicker: View {
     let model: NewSessionModel
+    var chatOnly = false
 
     var body: some View {
         let selection = Binding<String?>(
             get: { model.agent.flatMap { $0.installed ? $0.id : nil } },
             set: { if let id = $0 { model.chooseAgent(id) } })
         Picker("Agent", selection: selection) {
-            ForEach(model.agents) { agent in
+            ForEach(model.agents.filter { !chatOnly || $0.id != AutomationText.terminalAgent }) { agent in
                 Label {
                     Text(agent.name)
                 } icon: {

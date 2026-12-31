@@ -26,7 +26,7 @@ export function topicPanes(s: Topics): { readonly main: Pane | undefined; readon
 }
 
 /** The pages with a drawer and no session in the middle, each with its own key among the views: its module's name. */
-const LISTS = [INBOX, TASKS] as const;
+const LISTS = [INBOX, TASKS, "plugins"] as const;
 const listKey = (module: Module) => LISTS.find((key) => key === module);
 const listPane = (s: Topics, key: (typeof LISTS)[number]): Pane | undefined => s.topicViews[key]?.beside ?? undefined;
 
@@ -71,7 +71,7 @@ export function panesOf(s: View): readonly Pane[] {
   // The inbox has no page over its list: in the narrow tier its session covers it.
   if (s.module === "inbox") return listed([besideOf(s)]);
   if (s.tier === "narrow" && s.page !== "detail") return [];
-  if (s.module === "tasks") return listed([besideOf(s)]);
+  if (s.module === "tasks" || s.module === "plugins") return listed([besideOf(s)]);
   if (s.module === "topics") return topicList(s);
   return s.module === "sessions" && s.detail.kind === "session" ? [s.detail] : [];
 }

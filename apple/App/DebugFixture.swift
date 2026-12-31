@@ -90,6 +90,22 @@
                     preview: preview, title: task == nil ? "Session" : "Nightly tests", agent: "claude-code",
                     at: .init(Date(timeIntervalSinceNow: Double(-60 * minute))), seen: seen)
             }
+            if eventDemo {
+                guard domain == 0 else { return [] }
+                var e = entry("event-mail", .pending, nil, nil, minute: 1, card: "plugin_event")
+                e.plugin = "mail"
+                e.pluginName = "Mail"
+                e.pluginIcon = "mail"
+                e.title = "Re: Confirm the delivery date"
+                e.request = "event-0"
+                e.agent = nil
+                e.waits = false
+                e.event = .init(type: "received", actor: "Ari Chen", source: "Inbox", test: false, count: 2)
+                return [
+                    entry("ask", .pending, "203", "Review the export?", minute: 2, card: "question"),
+                    entry("nightly-failed", .error, nil, nil, minute: 60, task: "nightly"), e,
+                ]
+            }
             guard domain == 0 else {
                 return [entry("lab", .pending, "203", "Keep the old name?", minute: 3, card: "question")]
             }
@@ -210,7 +226,10 @@
                 domain.replaceTasks(tasks, cursor: nil)
                 // Lab's one is signed out.
                 var plugins = fixture.plugins.filter { ($0.state == .loginExpired) == (index == 1) }
-                if ProcessInfo.processInfo.arguments.contains("-cove-ui-approval"), index == 0, !plugins.isEmpty {
+                if ProcessInfo.processInfo.arguments.contains("-cove-ui-approval") || eventDemo, index == 0,
+                    !plugins.isEmpty
+                {
+                    if eventDemo { plugins[0].id = "mail" }
                     plugins[0].kind = "mail"
                     plugins[0].key = "mail"
                     plugins[0].installedVersion = "0.2.1"
@@ -234,6 +253,9 @@
                     .init(appearance: ProcessInfo.processInfo.arguments.contains("-cove-ui-dark") ? .dark : .system)),
                 wsTransport: URLSessionWebSocketTransport()
             )
+            if eventDemo, let plugin = domains.first?.plugins.items["mail"] {
+                coordinator.inbox.sampleEvents = eventFixture(plugin)
+            }
             if hasInbox { keepMarks(coordinator, domains) }
             if hasTopics {
                 // Session pages with their bars, empty: there is no hub to read a conversation from.

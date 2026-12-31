@@ -176,6 +176,10 @@ struct SessionDetailView: View {
             coordinator.appStore.activeSessionID = model.scopedID
             coordinator.withdrawLocalSendNotices(for: model.scopedID)
             #if DEBUG
+                if approvalJump != nil, let fixture = coordinator.inbox.sampleEvents {
+                    coordinator.inbox.showSampleConversation(fixture.turns, in: model)
+                    return
+                }
                 if approvalJump != nil && !coordinator.inbox.sampleCards.isEmpty {
                     coordinator.inbox.showSampleConversation(DebugFixture.approvalConversation, in: model)
                     return

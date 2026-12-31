@@ -17,14 +17,27 @@ struct InboxModelTests {
             waits: waits, title: id, at: "2026-12-07T01:00:00.000Z", seen: false)
     }
 
+    @Test func switchingDestinationKeepsTheTopicAndNewSessionPicks() {
+        let topic = SessionTopic(
+            id: "t", name: "Reviews", repo: "harbor", mainSession: "lead", open: 1, waiting: 0, closed: 0, version: 1,
+            createdAt: "2026-12-07T01:00:00.000Z", updatedAt: "2026-12-07T01:00:00.000Z")
+        var destination = EventDestination()
+        destination.select(.init(topic), for: .topic)
+        destination.mode = .newSession
+        #expect(destination.selected == nil)
+        destination.mode = .topic
+        #expect(destination.selected?.lead == "lead")
+        #expect(destination.selected?.detail == "harbor")
+    }
+
     @Test func pluginEventsHaveTheirOwnGroupAndCount() async throws {
-        var entry=entry("Invoice",.pending)
-        entry.event = .init(type:"mail",actor:"Sender",source:"Inbox",test:false,count:2)
-        let (h,inbox)=try await harness([entry])
-        let value=try item("Invoice",h)
-        #expect(value.text=="Invoice")
+        var entry = entry("Invoice", .pending)
+        entry.event = .init(type: "mail", actor: "Sender", source: "Inbox", test: false, count: 2)
+        let (h, inbox) = try await harness([entry])
+        let value = try item("Invoice", h)
+        #expect(value.text == "Invoice")
         #expect(value.subtitle.hasPrefix("Sender · Inbox · 2"))
-        #expect(inbox.page.sources[.plugins]==1)
+        #expect(inbox.page.sources[.plugins] == 1)
     }
 
     private func harness(_ entries: [InboxEntry]) async throws -> (h: MenuHarness, inbox: InboxModel) {

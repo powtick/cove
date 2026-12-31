@@ -501,6 +501,22 @@
     "lead": "Main session of the topic “{name}”"
   },
   "eventsUI": {
+    "session": "Session",
+    "topic": "Topic",
+    "existing": "Existing",
+    "new": "New",
+    "newSession": "New Session",
+    "newTopic": "New Topic",
+    "toSession": "Existing Session",
+    "toTopic": "Existing Topic",
+    "chooseSession": "Choose a Session",
+    "chooseTopic": "Choose a Topic",
+    "noSession": "No matching sessions",
+    "noTopic": "No matching topics",
+    "caption": "Ask an agent",
+    "earlier": "{n} earlier",
+    "gone": "This event is no longer available",
+    "sent": "Sent to {name}",
     "count": "{n} events",
     "batch": "{n} new events"
   },

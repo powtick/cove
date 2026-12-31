@@ -22,6 +22,7 @@ import { scoped } from "./data/view";
 import { dropDrafts } from "./detail/drafts";
 import { useExtras } from "./detail/extras";
 import { dropReadingPlaces } from "./detail/reading";
+import { dismissEvent } from "./events/panel";
 import { openLink } from "./files/links";
 import { changedOnDisk, useFiles } from "./files/store";
 import { openDecision, useInbox } from "./inbox/store";
@@ -102,6 +103,7 @@ if (live) {
     store.setModule("inbox");
     store.closeBeside();
     useInbox.setState({ tab: "todo", type: null });
+    dismissEvent();
     if (target.inbox) store.setScope(target.hub_id);
     openDecision(target.approval ? scoped(target.hub_id, target.approval) : undefined);
   });

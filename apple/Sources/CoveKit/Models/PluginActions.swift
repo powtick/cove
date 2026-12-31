@@ -129,7 +129,10 @@ extension AppCoordinator {
 
     /// What only a plugin's own page needs of it: its manifest and its settings.
     public func pluginDetails(_ plugin: String, in domain: DomainModel) async throws(PluginFailure) -> PluginGetResult {
-        try await pluginCall(CoveOps.pluginGet, PluginGetParams(plugin: plugin), in: domain)
+        #if DEBUG
+            if let sample = inbox.sampleEvents, sample.info.plugin.id == plugin { return sample.info }
+        #endif
+        return try await pluginCall(CoveOps.pluginGet, PluginGetParams(plugin: plugin), in: domain)
     }
 
     /// A plugin's picture (PNG). The id is the picture's hash, so it is read once.

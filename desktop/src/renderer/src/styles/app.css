@@ -1793,3 +1793,8 @@ input {
   right: var(--spacing);
   bottom: var(--spacing);
 }
+
+/* Eight results, including while a new query is loading. */
+.event-targets {
+  height: calc(8 * var(--spacing-menu-item));
+}

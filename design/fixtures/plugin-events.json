@@ -1,0 +1,24 @@
+{
+  "type": {
+    "type": "received",
+    "name": "收到新邮件",
+    "source_name": "文件夹",
+    "prompt": "核对排期，帮我起草回复。",
+    "sample": {
+      "type": "received",
+      "title": "回复：请确认交付时间",
+      "actor": {
+        "id": "customer",
+        "name": "陈明"
+      },
+      "source": {
+        "id": "INBOX",
+        "name": "收件箱"
+      },
+      "key": "thread-1",
+      "body": "周五上午可以交付吗？请在周四之前把调整后的排期发给我们。\n\n谢谢！\n陈明"
+    }
+  },
+  "previous": "交付能否调整到周五？",
+  "folder": "项目"
+}

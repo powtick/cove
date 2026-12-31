@@ -501,6 +501,22 @@
     "lead": "话题「{name}」的主会话"
   },
   "eventsUI": {
+    "session": "对话",
+    "topic": "话题",
+    "existing": "已有",
+    "new": "新建",
+    "newSession": "新建对话",
+    "newTopic": "新建话题",
+    "toSession": "已有对话",
+    "toTopic": "已有话题",
+    "chooseSession": "选择对话",
+    "chooseTopic": "选择话题",
+    "noSession": "没有匹配的对话",
+    "noTopic": "没有匹配的话题",
+    "caption": "让 agent 处理",
+    "earlier": "更早 {n} 条",
+    "gone": "这条事件已不可用",
+    "sent": "已交给 {name}",
     "count": "{n} 条",
     "batch": "{n} 个新事件"
   },
