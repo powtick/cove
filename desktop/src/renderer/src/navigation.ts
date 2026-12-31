@@ -1,3 +1,4 @@
+import { useInbox } from "./inbox/store";
 import { activeJump } from "./opening";
 import { besideOf, type Pane } from "./panes";
 import { currentPlatform } from "./platform";
@@ -20,7 +21,7 @@ export function canGoBack(s: Store): boolean {
   if (s.module === "devices") return !!s.drawer;
   if (s.module === "plugins") return usePluginPages.getState().page !== null;
   if (s.module === "settings") return s.tier === "narrow" && s.settingsPage === "group";
-  if (s.module === "inbox") return hasBeside(s);
+  if (s.module === "inbox") return hasBeside(s) || useInbox.getState().approval !== undefined;
   if (s.tier === "narrow") return s.page === "detail";
   if (hasBeside(s)) return true;
   const jump = activeJump(s);
@@ -95,6 +96,9 @@ export function watchNavigation() {
   const offPlugins = usePluginPages.subscribe((s, prev) => {
     if (s.page !== prev.page) publish(useStore.getState());
   });
+  const offInbox = useInbox.subscribe((s, prev) => {
+    if (s.approval !== prev.approval) publish(useStore.getState());
+  });
   const off = useStore.subscribe((next, prev) => {
     if (prev.module !== next.module || prev.domain !== next.domain || prev.tier !== next.tier || prev.first !== next.first || prev.dataset !== next.dataset) {
       ahead.length = 0;
@@ -107,6 +111,7 @@ export function watchNavigation() {
   });
   return () => {
     offPlugins();
+    offInbox();
     off();
   };
 }

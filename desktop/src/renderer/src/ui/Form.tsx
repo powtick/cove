@@ -1,6 +1,6 @@
 import { Switch as BaseSwitch } from "@base-ui/react/switch";
 import { ChevronDown, type LucideIcon } from "lucide-react";
-import { type MouseEvent, type ReactNode, type Ref, useEffect, useRef } from "react";
+import { type MouseEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type Ref, useEffect, useRef } from "react";
 import { useT } from "../i18n";
 import { DropMenu, MenuItem } from "./ContextMenu";
 import { Icon } from "./Icon";
@@ -176,10 +176,12 @@ export function TextArea({
   placeholder,
   invalid = false,
   mono = false,
+  onKeyDown,
 }: {
   placeholder?: string;
   invalid?: boolean;
   mono?: boolean;
+  onKeyDown?: (e: ReactKeyboardEvent) => void;
   value: string;
   onChange: (v: string) => void;
   label: string;
@@ -198,6 +200,7 @@ export function TextArea({
       spellCheck={mono ? false : undefined}
       autoComplete={mono ? "off" : undefined}
       onChange={(e) => onChange(e.target.value)}
+      onKeyDown={onKeyDown}
       className={`w-full min-w-0 resize-none rounded-item bg-fill px-1 text-text inset-ring inset-ring-hair outline-none focus:inset-ring-ring aria-invalid:inset-ring-err placeholder:text-text3 ${size}`}
     />
   );

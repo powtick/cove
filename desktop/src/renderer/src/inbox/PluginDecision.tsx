@@ -1,5 +1,5 @@
 import type { OpResult } from "@cove/backend/ops";
-import { useEffect, useState } from "react";
+import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { runDetached } from "../../../shared/detached";
 import { CoveError } from "../data/link";
 import { live } from "../data/live";
@@ -46,6 +46,7 @@ export function PluginDecision({ entry, decision, covered }: { entry: Matter; de
   const { id, request, domain, kind } = entry;
   const t = useT();
   const out = useStore((s) => s.snap.domains.find((d) => d.id === domain)?.hub !== undefined);
+  const body = useRef<HTMLDivElement>(null);
   const { busy } = decision;
   const reason = decision.reason.trim();
   const { card, readError, unknown } = useApproval(entry);
@@ -71,10 +72,20 @@ export function PluginDecision({ entry, decision, covered }: { entry: Matter; de
     );
   };
 
+  // As in every box: Return sends what is written, ⇧Return is a new line, Esc only leaves the box. It never approves.
+  const keys = (e: KeyboardEvent) => {
+    if (e.nativeEvent.isComposing) return;
+    if (e.key === "Escape") body.current?.focus({ preventScroll: true });
+    if (e.key !== "Enter" || e.shiftKey) return;
+    e.preventDefault();
+    if (reason) decide(false);
+  };
+
   return (
     <Card
       entry={entry}
       covered={covered}
+      body={body}
       plugin={card?.plugin}
       account={card?.account}
       title={card?.title ?? entry.preview ?? entry.title}
@@ -89,8 +100,16 @@ export function PluginDecision({ entry, decision, covered }: { entry: Matter; de
           {(card || unknown) && (
             <div className="flex flex-wrap items-end gap-1">
               <div className="min-w-0 flex-1">
-                {/* design-lint: allow H13 Inbox revision prompt (states §4) */}
-                <TextArea grow rows={1} label={t("inbox.revision")} placeholder={t("inbox.revision")} value={decision.reason} onChange={(value) => updateDecision(id, { reason: value })} />
+                <TextArea
+                  grow
+                  rows={1}
+                  label={t("inbox.revision")}
+                  // design-lint: allow H13 (the inbox's revision box, states §4)
+                  placeholder={t("inbox.revision")}
+                  value={decision.reason}
+                  onChange={(value) => updateDecision(id, { reason: value })}
+                  onKeyDown={keys}
+                />
               </div>
               {reason ? (
                 <Button tone="primary" disabled={disabled} onClick={() => decide(false)}>

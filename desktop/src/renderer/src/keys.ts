@@ -8,6 +8,7 @@ import { findInTerminal } from "./detail/TerminalFind";
 import { drawerBack } from "./devices/navigation";
 import { isEnlarged, restoreEnlarged } from "./files/enlarge";
 import { canCheckOrSave, panelOf, saveFile, togglePanel } from "./files/store";
+import { openDecision } from "./inbox/store";
 import { moduleOn } from "./nav/modules";
 import { canGoBack, forward, watchNavigation } from "./navigation";
 import { activeJump } from "./opening";
@@ -115,7 +116,8 @@ function save(s: Store): boolean {
 }
 
 /**
- * Back: the device module's drawer goes back a layer (the first closes it), an automation's page to the list; back to the session a letter or a
+ * Back: the device module's drawer goes back a layer (the first closes it), the inbox's from a session to the card it was
+ * opened from, an automation's page to the list; back to the session a letter or a
  * creation row was followed from (flows §10); in the narrow tier the session page gives way to the list, a
  * settings group to the groups. Modules have no back between them.
  */
@@ -124,6 +126,10 @@ function back(s: Store): boolean {
   if (s.module === "devices") return drawerBack();
   if (s.module === "plugins") {
     usePluginPages.getState().show(null);
+    return true;
+  }
+  if (s.module === "inbox" && !hasBeside(s)) {
+    openDecision(undefined);
     return true;
   }
   const toList = s.module === "sessions" && !activeJump(s);
@@ -224,7 +230,7 @@ function onWindowKey(e: KeyboardEvent): boolean {
   if (e.key !== "Escape" || e.isComposing) return false;
   const target = e.target as HTMLElement | null;
   // A text box's Esc is its own; the terminal's goes to the PTY (flows “Key handling”).
-  if (target?.closest("input, textarea, .xterm")) return false;
+  if (target?.closest("input:not([type=radio], [type=checkbox]), textarea, .xterm")) return false;
   // An enlarged file panel or attachment goes back beside the conversation, from its tree or editor too.
   if (restoreEnlarged()) return true;
   // Otherwise the file panel's tree and editor keep theirs.

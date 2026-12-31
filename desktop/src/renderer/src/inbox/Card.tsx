@@ -1,6 +1,6 @@
 import type { CardBlock } from "@cove/backend/ops";
 import { MessagesSquare, X } from "lucide-react";
-import { type ReactNode, useEffect } from "react";
+import type { ReactNode, RefObject } from "react";
 import { useWhen } from "../devices/model";
 import { useT } from "../i18n";
 import { Logo } from "../marks/AgentMark";
@@ -54,11 +54,13 @@ export function Card({
   account,
   title,
   covered,
+  body,
   children,
   footer,
 }: {
   entry: Matter;
   covered: boolean;
+  body: RefObject<HTMLDivElement | null>;
   plugin?: string | undefined;
   account?: string | undefined;
   title: string;
@@ -71,17 +73,6 @@ export function Card({
   const max = useStore((s) => besideRoom(s).max);
   const over = useStore((s) => besideRoom(s).over);
   const { setBesideWidth } = useStore.getState();
-  useEffect(() => {
-    if (covered) return;
-    function back(e: KeyboardEvent) {
-      if (e.isComposing || !(e.key === "Escape" || (e.metaKey && e.key === "["))) return;
-      e.preventDefault();
-      e.stopPropagation();
-      close(id);
-    }
-    window.addEventListener("keydown", back, true);
-    return () => window.removeEventListener("keydown", back, true);
-  }, [id, covered]);
   return (
     <aside hidden={covered} data-approval={request} data-over={over ? "" : undefined} className="beside flex-col" style={{ width }} aria-label={title}>
       <div className="flex items-center gap-1 px-2 pt-2">
@@ -89,7 +80,7 @@ export function Card({
         <span className="min-w-0 flex-1 text-small wrap-anywhere">{[plugin ?? entry.pluginName, account].filter(Boolean).join(" · ")}</span>
         <IconButton icon={X} label={t("detail.closeBeside")} onClick={() => close(id)} />
       </div>
-      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2 text-base wrap-anywhere select-text">
+      <div ref={body} tabIndex={-1} className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2 text-base wrap-anywhere outline-none select-text">
         <h2 className="text-h2 font-semibold">{title}</h2>
         {children}
       </div>

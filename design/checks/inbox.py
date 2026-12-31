@@ -349,7 +349,49 @@ async def card_covered(browser, base):
         await pg.close()
 
 
+async def card_keys(browser, base):
+    """Esc takes one layer at a time, and Return in the revision box returns the request, never approves it."""
+    pg = await opened(browser, base, "data=demo&module=inbox&lang=en&card=choice")
+    try:
+        row, card = pg.locator(CARD_ROW), pg.locator("[data-approval]")
+        note = card.get_by_role("textbox")
+        await row.click()
+        await note.wait_for()
+        await pg.click("[data-inbox-type] button")
+        await pg.get_by_role("menu").wait_for()
+        await pg.keyboard.press("Escape")
+        await pg.get_by_role("menu").wait_for(state="detached")
+        assert await card.is_visible()
+        await note.fill("Try Monday")
+        await pg.keyboard.press("Escape")
+        assert await card.is_visible() and not await note.evaluate("(e) => e === document.activeElement")
+        await pg.keyboard.press("Escape")
+        await card.wait_for(state="detached")
+        await row.click()
+        await card.get_by_role("radio").last.click()
+        await pg.keyboard.press("Escape")
+        await card.wait_for(state="detached")
+
+        await row.click()
+        await note.fill("")
+        await pg.keyboard.press("Enter")
+        await still(pg)
+        assert await note.input_value() == "" and await card.is_visible()
+        await pg.keyboard.type("Try Monday")
+        await pg.keyboard.press("Shift+Enter")
+        await pg.keyboard.type("at ten")
+        assert await note.input_value() == "Try Monday\nat ten"
+        assert not await pg.evaluate(f"{ST}.log.some((r) => r.action === 'plugin/answer')")
+        await pg.keyboard.press("Enter")
+        await row.wait_for(state="detached")
+        assert await pg.evaluate(f"{ST}.log.filter((r) => r.action === 'plugin/answer').length") == 1
+        assert not pg.errors, pg.errors
+    finally:
+        await pg.close()
+
+
 CASES = {
+    "D279": ("in a plugin card Esc closes the menu, then leaves the box, then closes the card; Return in the box returns the request", card_keys),
     "D278": ("the session opened from a card lies over it: Back finds it where it was scrolled, × closes both", card_covered),
     "D277": ("a plugin request's card opens again as it was left, and only spaces are no revision", card_draft),
     "D276": ("card choices and revisions survive a session visit, unknown blocks cannot be approved",card_choices),
