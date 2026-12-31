@@ -16,7 +16,7 @@ export function PluginIcon({ domain, icon, large = false, inline = false }: { do
       className={`flex shrink-0 items-center justify-center overflow-hidden relative bg-surface text-text2 after:pointer-events-none after:absolute after:inset-0 after:rounded-plugin after:border after:border-hair rounded-plugin ${large ? "size-hero" : inline ? "size-plugin-inline" : "size-logo"}`}
     >
       {url && <img src={url} alt="" className="size-full object-cover" />}
-      {url === null && <Blocks strokeWidth={ICON_STROKE} className={large ? "size-file-icon" : inline ? "size-icon-sm" : "size-rail-icon"} />}
+      {url === null && <Blocks strokeWidth={ICON_STROKE} className={large ? "size-mark-hero" : inline ? "size-icon-sm" : "size-rail-icon"} />}
     </span>
   );
 }
