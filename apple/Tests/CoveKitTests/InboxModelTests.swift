@@ -55,7 +55,7 @@ struct InboxModelTests {
         let (h, inbox) = try await harness([row])
         let matter = try item("approval", h)
         #expect(matter.pluginRequest && matter.text == "Review message" && inbox.mark.todo == 1)
-        let details = PluginApprovalResult(plugin: "demo__write", title: "Review message", body: "first\nlast")
+        let details = PluginApprovalResult(plugin: "Demo · Write", title: "Review message", body: "first\nlast")
         try await h.server.reply(CoveOps.pluginApproval.name, with: details)
         try await h.server.reply(CoveOps.pluginAnswer.name, with: [String: String]())
         let card = try await inbox.approval(for: matter)

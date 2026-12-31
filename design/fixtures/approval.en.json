@@ -1,5 +1,5 @@
 {
-  "plugin": "mail__send",
+  "plugin": "Mail · Send email",
   "account": "team@example.net",
   "title": "Send project notes",
   "body": "To: lee@example.net\nSubject: Project notes\n\nHi Lee,\n\nThe export is ready. Can we review it together at 2 pm on Friday?\n\nThanks,\nAri"

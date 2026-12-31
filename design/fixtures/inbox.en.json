@@ -9,7 +9,7 @@
       "card": "plugin",
       "waits": true,
       "preview": "Send project notes",
-      "title": "mail__send",
+      "title": "Mail · Send email",
       "at": "2026-12-05T10:29:00Z",
       "seen": false
     },

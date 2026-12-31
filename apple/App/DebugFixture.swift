@@ -66,7 +66,7 @@
                 return [entry("lab", .pending, "203", "Keep the old name?", minute: 3, card: "question")]
             }
             if ProcessInfo.processInfo.arguments.contains("-cove-ui-approval") {
-                return [entry("approval", .pending, "203", "Send project notes", minute: 1, card: "plugin")]
+                return [entry("approval", .pending, "203", "Move to Trash · Project notes", minute: 1, card: "plugin")]
             }
             return [
                 entry("push", .pending, "203", "git push -u origin fix/retry-backoff", minute: 5, card: "permission"),
@@ -109,9 +109,9 @@
             var entries = Dictionary(uniqueKeysWithValues: domains.enumerated().map { ($1.id, inbox($0)) })
             if ProcessInfo.processInfo.arguments.contains("-cove-ui-approval") {
                 coordinator.inbox.sampleApproval = PluginApprovalResult(
-                    plugin: "mail__send", account: "team@example.net", title: "Send project notes",
+                    plugin: "Mail · Move to Trash", account: "team@example.net", title: "Move to Trash · Project notes",
                     body:
-                        "To: Lee <lee@example.net>\nSubject: Project notes\n\nHi Lee,\n\nThe export is ready. Can we review it together at 2 pm on Friday?\n\nThanks,\nAri"
+                        "From external email\nSubject: Project notes\nFrom: Lee <lee@example.net>\nDate: 2026-12-30 10:01 UTC\n\nFolder: INBOX\nMessage ID: 10:1\nDestination: Trash"
                 )
             }
             coordinator.inbox.sample = { item, target in

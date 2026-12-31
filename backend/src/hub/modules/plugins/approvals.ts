@@ -87,7 +87,7 @@ export class Approvals {
       plugin: row.id,
       folder: row.folder,
       account: row.account?.id ?? null,
-      card: { ...card, plugin: row.key + "__" + tool.name, ...(row.account && { account: row.account.name }) },
+      card: { ...card, plugin: `${row.manifest.name} · ${tool.title}`, ...(row.account && { account: row.account.name }) },
     };
     const id = newId();
     const now = clock.now();

@@ -331,13 +331,14 @@ async function confirmation(session?: string) {
   expect(calls()).toHaveLength(0);
   const entries = await listEntries(f.db, undefined, 10);
   expect(entries[0]).toMatchObject({ kind: "pending", interaction_kind: "plugin", waits: true, request: id });
+  if (!session) expect(entries[0]?.title).toBe("Chat · Send");
   return { ...f, gate, result, id, args, calls, told };
 }
 
 test("two apps decide on one immutable snapshot, without a session", async () => {
   const { gate, args, id, calls, result } = await confirmation();
   args.text = "changed";
-  expect(await gate.get(id)).toMatchObject({ ok: true, value: { result: { body: JSON.stringify({ text: "original" }, null, 2) } } });
+  expect(await gate.get(id)).toMatchObject({ ok: true, value: { result: { plugin: "Chat · Send", body: JSON.stringify({ text: "original" }, null, 2) } } });
   const answer = { approval: id, allow: true };
   expect(OPS["plugin/answer"].params.safeParse({ ...answer, arguments: {} }).success).toBe(false);
   const decisions = await Promise.all([gate.answer(answer), gate.answer(answer)]);
@@ -374,7 +375,7 @@ test("a late decision returns to the originating session once", async () => {
   await gate.answer({ approval: id, allow: true });
   await gate.answer({ approval: id, allow: true });
   expect(calls()).toHaveLength(1);
-  expect(told).toEqual(["chat__send · ok"]);
+  expect(told).toEqual(["Chat · Send · ok"]);
   expect(await listEntries(db, undefined, 10)).toHaveLength(0);
 });
 
@@ -434,6 +435,6 @@ test("a pending request survives a restart but removal prevents its execution", 
   await service.remove(await row(), false);
   await gate.answer({ approval: id, allow: true });
   expect(calls()).toHaveLength(0);
-  expect((await listEntries(db, undefined, 10))[0]).toMatchObject({ kind: "error", preview: "chat__send · The plugin was removed." });
+  expect((await listEntries(db, undefined, 10))[0]).toMatchObject({ kind: "error", preview: "Chat · Send · The plugin was removed." });
   gate.stop();
 });

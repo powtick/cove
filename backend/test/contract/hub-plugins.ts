@@ -97,7 +97,7 @@ export async function seedPlugins(db: SqlDatabase, seed: Seed, box: SecretBox, m
       name: "send",
       arguments: { text: "hi" },
       caller: {},
-      card: { title: "Review message", plugin: "fixture__send", body: "hi" },
+      card: { title: "Review message", plugin: "Fixture · Send", body: "hi" },
     },
     at,
     new Date(at.getTime() + 86400000),
