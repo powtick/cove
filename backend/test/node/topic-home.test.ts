@@ -85,6 +85,8 @@ test("fresh homes, no git, no rewrite, discard only an unmodified tree", async (
   const call = await node("d");
   const created = await fresh(call);
   expect(await readFile(join(created.path, "AGENTS.md"), "utf8")).toStartWith("# Topic: 设计 $&");
+  const entries = await readdir(created.path);
+  for (const old of ["plans", "conclusions", "outputs"]) expect(entries).not.toContain(old);
   expect(JSON.parse(await readFile(join(created.path, ".claude", "settings.json"), "utf8"))).toEqual({ autoMemoryEnabled: false });
   expect(await call({ action: "discard", workspace: "w", fingerprint: created.fingerprint ?? "" })).toMatchObject({ result: { discarded: true } });
   expect(await readdir(join(root, "d", ".cove", "topics"))).toEqual([]);
@@ -101,6 +103,8 @@ test("copy preserves the old tree, git, dirty files, executable bits, links and 
   await fresh(a);
   await fresh(b);
   await writeFile(join(dir("b"), "local"), "old");
+  await mkdir(join(dir("a"), "outputs"));
+  await mkdir(join(dir("a"), "plans"));
   await writeFile(join(dir("a"), "outputs", "large"), Buffer.alloc(FS_CHUNK_BYTES + 10, 18));
   await chmod(join(dir("a"), "outputs", "large"), 0o755);
   await symlink("/outside", join(dir("a"), "link"));
