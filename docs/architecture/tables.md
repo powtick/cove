@@ -591,6 +591,6 @@ ABP hosted tables are written only in `abp-store/`'s own transactions, never in 
 | `0008_inbox.sql` | `inbox_entries`, `inbox_epoch`, `inbox_seq` and `inbox_since` of `sessions` ([inbox.md](inbox.md#5-table)), `report` of `tasks` (§3.4) |
 | `0009_plugin_approvals.sql` | `plugin_approvals` and a plugin request without a session or task in `notifications` and `inbox_entries` |
 | `0010_inbox_plugins.sql` | Inbox entries retain the plugin id and display name. Read the icon from the current installation. |
-| `0011_plugin_events.sql` | Event blocks, delivery receipts and inbox routing (`3.10). |
+| `0011_plugin_events.sql` | Event blocks, delivery receipts and inbox routing (§3.10). |
 
 - Change tables in a new migration; shipped files are append-only, see [database.md §4](database.md#4-migrations-on-upgrade). `schema_migrations` is maintained by the migration program, with `version integer` as the positive integer primary key, and required `checksum text` and `applied_at timestamptz`.
