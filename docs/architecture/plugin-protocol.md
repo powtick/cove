@@ -47,7 +47,7 @@ JSON-RPC 2.0 over standard input and output, one message per line, at most 2 MB.
 | hub | `events/recent` | Optional: the latest few events, read only, shown once after signing in |
 | hub | `login/start`, `login/next { values? }` | The next step, or `done` ([§3](#3-signing-in)); `login/cancel` is a notification |
 | hub | `config/options { key }` | Optional: the choices of a setting, `{ options: { value, label }[] }`. Without it the person types |
-| hub | `tools/preview { name, arguments, caller }` | Optional, side-effect free. Return `{ title, body }` as complete plain text within 5 seconds. Include every target and the full content to be acted on. Method not found (`-32601`) selects the tool title and formatted arguments. Other failures stop the call |
+| hub | `tools/preview { name, arguments, caller }` | Optional, side-effect free. May await read-only lookups. If a target cannot be identified, fail the preview. Return nonblank `{ title, body }` as complete plain text within 5 seconds. Include every target and the full content to be acted on. Method not found (`-32601`) selects the tool title and formatted arguments. Other failures stop the call |
 | hub | `tools/call { name, arguments, caller }` | An MCP tool result; 60 seconds (47 after approval). `caller` is `{ approved?, session?, device?, repo?: { id, name } }`: `device` is a name, `repo.id` the remote address without scheme (`github.com/owner/repo`) or, without a remote, an id of this device's |
 | hub | `ping` | Every 30 seconds; two unanswered in a row restart the plugin |
 | plugin | `event` | One event. **Answered once it is stored**; the plugin sends the next one after that |

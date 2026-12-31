@@ -65,7 +65,7 @@ The example uses every part once. Read `src/server.ts`, keep what you need and d
 
 - `name`: at most 30 lower-case letters, digits, `_` and `-`. Agents see it as `<plugin>__<name>`.
 - `description` tells an agent when to use the tool and what comes back. Name the units, the limits and where an id comes from.
-- For a tool that needs a person every time, declare `"confirm": true` and require `"cove": "0.1.26"` or later. Implement a side-effect-free `preview` returning a plain-text title and complete body, or let the hub show the arguments. Refuse execution unless `caller.approved === true`, including when testing directly over JSON-RPC. Never read approval from tool arguments. `access` is `read` only when nothing changes at the service. Agents run reads side by side and repeat them after a timeout.
+- For a tool that needs a person every time, declare `"confirm": true` and require `"cove": "0.1.26"` or later. An async `preview` can read the target without changing it. Fail if it cannot be identified. Return a plain-text title and complete body, or let the hub show the arguments. Refuse execution unless `caller.approved === true`, including when testing directly over JSON-RPC. Never read approval from tool arguments. `access` is `read` only when nothing changes at the service. Agents run reads side by side and repeat them after a timeout.
 - `input_schema`: a JSON Schema object with `required` and a description for each property. Cove checks the arguments before your code runs.
 - Return short text an agent can read, not a raw answer. Page long lists. Throw an `Error` that says what to do next. A call has 60 seconds. The second argument says who calls: `session`, `device` (its name) and `repo` (`id`, `name`), each only when Cove knows it.
 

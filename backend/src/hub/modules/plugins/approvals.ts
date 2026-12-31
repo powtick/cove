@@ -27,7 +27,8 @@ export interface ApprovalPorts {
   readonly tell: (id: string, session: string, text: string) => Promise<boolean>;
 }
 
-const Preview = z.object({ title: z.string().min(1), body: z.string().min(1) });
+const VisibleText = z.string().regex(/\S/);
+const Preview = z.object({ title: VisibleText, body: VisibleText });
 const reply = (text: string, isError = false): PluginToolResult => ({ content: [{ type: "text", text }], ...(isError && { isError }) });
 const unknown = () => reply("The outcome is uncertain. Check the service before taking any further action. Do not retry.", true);
 const sessionOf = (call: FrozenCall) => (typeof call.caller.session === "string" ? call.caller.session : undefined);

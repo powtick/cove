@@ -295,7 +295,7 @@ test("tools are there while a plugin is set up, through its restarts too, and th
   expect(await service.call(id, "tools/call", {})).toMatchObject({ ok: false, reason: "closed" });
 });
 
-async function confirmation(session?: string) {
+async function gateFixture() {
   const f = await fixture();
   const tool = { ...manifest.tools[0]!, confirm: true };
   const installed = await f.service.install(await unpacked({ tools: [tool] }), "chat", null);
@@ -317,6 +317,12 @@ async function confirmation(session?: string) {
     },
     f.service,
   );
+  return { ...f, gate, tool, announced, told };
+}
+
+async function confirmation(session?: string) {
+  const f = await gateFixture();
+  const { gate, tool, announced, told } = f;
   const args = { text: "original" };
   const row = await f.row();
   if (session) {
@@ -437,4 +443,16 @@ test("a pending request survives a restart but removal prevents its execution", 
   expect(calls()).toHaveLength(0);
   expect((await listEntries(db, undefined, 10))[0]).toMatchObject({ kind: "error", preview: "Chat · Send · The plugin was removed." });
   gate.stop();
+});
+
+test("a failed or blank asynchronous preview never offers a decision", async () => {
+  const f = await gateFixture();
+  const plugin = await f.row();
+  for (const value of [{ error: "Original message missing" }, answered({ title: "Move", body: "  \n  " })]) {
+    f.fake.behaviour = obliging(async () => value);
+    const answer = await Promise.race([f.gate.ask(plugin, f.tool, { id: "1" }, {}), f.announced.promise]);
+    expect(answer).toMatchObject({ isError: true });
+    expect(await listEntries(f.db, undefined, 5)).toHaveLength(0);
+  }
+  expect(f.fake.last.methods()).not.toContain("tools/call");
 });
