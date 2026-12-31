@@ -16,14 +16,16 @@ final class HomeListTests: XCTestCase {
         let device, repo, branch, session: CGRect
     }
 
-    func testGroupedPressFillsOnlyItsCell() throws {
+    func testGroupedPressFillsOnlyItsCell() async throws {
         var style = CoveSystemStyle.coveLabelRow.look
         style.lit = true
+        var inset = CoveSystemStyle.covePlainRow.look
+        inset.lit = true
         let root = List {
             Button {
             } label: {
-                Text(verbatim: "First")
-            }.buttonStyle(.coveTintedRow)
+                Color.clear.frame(height: 22)
+            }.buttonStyle(inset)
             Button {
             } label: {
                 Color.clear.frame(height: 22)
@@ -42,7 +44,15 @@ final class HomeListTests: XCTestCase {
         window.layoutIfNeeded()
         let list = try XCTUnwrap(collection(in: host.view))
         list.layoutIfNeeded()
+        // Let the cell report the system margins to its SwiftUI label.
+        await withCheckedContinuation { continuation in
+            DispatchQueue.main.async { continuation.resume() }
+        }
         let pixels = try snapshot(list)
+        let control = try XCTUnwrap(list.cellForItem(at: IndexPath(item: 0, section: 0)))
+        let plain = control.convert(control.bounds, to: list).offsetBy(dx: 0, dy: -list.bounds.minY)
+        XCTAssertGreaterThan(pixels[Int(plain.midY)][Int(plain.minX + 3)], 250)
+        XCTAssertLessThan(pixels[Int(plain.midY)][Int(plain.midX)], 245)
         let cell = try XCTUnwrap(list.cellForItem(at: IndexPath(item: 1, section: 0)))
         let frame = cell.convert(cell.bounds, to: list).offsetBy(dx: 0, dy: -list.bounds.minY)
         let middle = pixels[Int(frame.midY)][Int(frame.midX)]

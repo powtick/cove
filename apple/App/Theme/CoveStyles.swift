@@ -33,7 +33,7 @@ private struct PressedFace<S: Shape, Label: View>: View {
                 if style.selected { wash(CoveTheme.Colors.sel) }
             }
             .overlay {
-                wash(CoveTheme.Colors.press).opacity(lit ? 1 : 0)
+                wash(CoveTheme.Colors.press, visible: lit)
                     .allowsHitTesting(false)
             }
             // motion: Press on iPhone and iPad
@@ -42,22 +42,35 @@ private struct PressedFace<S: Shape, Label: View>: View {
             .frame(minHeight: style.minimumHeight, alignment: .top)
             .contentShape(Rectangle())
     }
-    @ViewBuilder private func wash(_ color: Color) -> some View {
+
+    @ViewBuilder private func wash(_ color: Color, visible: Bool = true) -> some View {
         if style.grouped {
-            GroupedRowWash(color: color)
+            GroupedRowWash(color: color, visible: visible)
         } else {
-            style.shape.fill(color).padding(style.insets)
+            style.shape.fill(color).padding(style.insets).opacity(visible ? 1 : 0)
         }
     }
 }
 
-/// List and Form own the margins, corner mask and separators. Measure the content view in the
-/// button's coordinates so the wash travels with a swipe and never changes a sibling's hit area.
-private struct GroupedRowWash: UIViewRepresentable {
+/// List and Form own the margins, corner mask and separators. Measure the content view in
+/// the label's coordinates, keeping the wash in SwiftUI so it follows taps and swipes.
+private struct GroupedRowWash: View {
     let color: Color
+    let visible: Bool
+    @State private var padding = EdgeInsets()
 
-    final class Wash: UIView {
-        let fill = UIView()
+    var body: some View {
+        color.padding(padding)
+            .opacity(visible ? 1 : 0)
+            .background(CellMargins(padding: $padding))
+    }
+}
+
+private struct CellMargins: UIViewRepresentable {
+    @Binding var padding: EdgeInsets
+
+    final class Probe: UIView {
+        var report: ((EdgeInsets) -> Void)?
 
         override func layoutSubviews() {
             super.layoutSubviews()
@@ -65,25 +78,30 @@ private struct GroupedRowWash: UIViewRepresentable {
             while let view = ancestor {
                 if let cell = view as? UICollectionViewCell {
                     let content = cell.contentView
-                    fill.frame = convert(content.bounds, from: content)
+                    let frame = convert(content.bounds, from: content)
+                    guard !bounds.isEmpty, !frame.isEmpty else { return }
+                    let rtl = effectiveUserInterfaceLayoutDirection == .rightToLeft
+                    let left = frame.minX - bounds.minX
+                    let right = bounds.maxX - frame.maxX
+                    let insets = EdgeInsets(
+                        top: frame.minY - bounds.minY, leading: rtl ? right : left,
+                        bottom: bounds.maxY - frame.maxY, trailing: rtl ? left : right)
+                    DispatchQueue.main.async { [weak self] in self?.report?(insets) }
                     return
                 }
                 ancestor = view.superview
             }
-            fill.frame = bounds
         }
     }
 
-    func makeUIView(context: Context) -> Wash {
-        let view = Wash()
+    func makeUIView(context: Context) -> Probe {
+        let view = Probe()
         view.isUserInteractionEnabled = false
-        view.addSubview(view.fill)
         return view
     }
 
-    func updateUIView(_ view: Wash, context: Context) {
-        view.fill.backgroundColor = UIColor(color)
-        view.setNeedsLayout()
+    func updateUIView(_ view: Probe, context: Context) {
+        view.report = { if padding != $0 { padding = $0 } }
     }
 }
 
