@@ -135,12 +135,15 @@ test("old edits cannot erase either event or topic and an explicit change can dr
   expect((await hub.view(task)).task.next_at).toBeDefined();
 });
 test("the event limit pauses one task and tells why", async () => {
-  const { task, emit, hub } = await setup();
+  const { task, emit, hub, list } = await setup();
   hub.answer(async () => ({ ok: false, error: "launch_failed" }));
   for (let n = 0; n <= TASK_EVENT_LIMIT; n++) await emit("alert-" + n);
   expect((await hub.view(task)).task.paused_reason).toBe("event_limit");
   expect(hub.told.at(-1)?.run.reason).toBe("event_limit");
   expect(hub.launched).toHaveLength(TASK_EVENT_LIMIT);
+  expect(await list()).toEqual([]);
+  await emit("while paused");
+  expect(await list()).toMatchObject([{ title: "while paused", event: { count: 1 } }]);
 });
 test("even with a valid installation, events cannot start commands", async () => {
   const hub = await installed();

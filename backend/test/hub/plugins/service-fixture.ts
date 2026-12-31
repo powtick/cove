@@ -61,7 +61,6 @@ export async function fixture() {
   const changes: string[][] = [];
   const taken = new Set<string>();
   const eventInbox = {
-    accept: async (_tx: unknown, events: readonly PluginEvent[]) => new Set(events.filter((e) => taken.has(e.title)).map((e) => e.id)),
     changed: async (ids: readonly string[]) => {
       changes.push([...ids]);
     },
@@ -77,6 +76,16 @@ export async function fixture() {
     log: noopLogger,
     changed: () => undefined,
     eventInbox,
+    schedules: {
+      admit: async (_tx, events) => ({
+        accepted: new Set(events.filter((e) => taken.has(e.title)).map((e) => e.id)),
+        tasks: [],
+        changed: [],
+        start: [],
+        warn: [],
+      }),
+      admitted: () => undefined,
+    },
     received: (items) => {
       batches.push(items.length);
       received.push(...items);

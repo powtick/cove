@@ -1,5 +1,5 @@
 import type { PluginEvent, PluginEventInput, PluginInboxRule } from "../../../ops/index.js";
-import type { SqlDatabase, SqlRunner } from "../../../platform/db.js";
+import type { SqlDatabase } from "../../../platform/db.js";
 import type { Clock } from "../../../shared/clock.js";
 import { insertPluginEvents } from "../../db/repos/plugin-events.js";
 import { expireEvents, groupEvents, setInboxRule } from "../../db/repos/plugin-inbox.js";
@@ -9,8 +9,6 @@ import { eventBlocks } from "./cards.js";
 
 export interface EventInbox {
   changed: (ids: readonly string[], arrivals?: boolean) => Promise<void>;
-  /** Return just the events that joined a durable run in this very transaction. */
-  accept?: (tx: SqlRunner, events: readonly PluginEvent[]) => Promise<ReadonlySet<string>>;
 }
 export interface EventPorts {
   readonly db: SqlDatabase;
@@ -111,12 +109,11 @@ export class PluginEvents {
       );
       const eligible = events.filter((e) => !e.actor?.me);
       const admissions = eligible.length && row.enabled ? await this.deps.schedules?.admit(tx, eligible) : undefined;
-      const accepted = admissions?.accepted ?? (eligible.length ? await eventInbox?.accept?.(tx, eligible) : undefined);
       const ids = eventInbox
         ? await groupEvents(
             tx,
             row,
-            eligible.filter((e) => !accepted?.has(e.id)),
+            eligible.filter((e) => !admissions?.accepted.has(e.id)),
             newId,
             now,
           )

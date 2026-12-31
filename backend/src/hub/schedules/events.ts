@@ -109,6 +109,7 @@ async function admitTask(tx: SqlRunner, task: TaskRow, matched: PluginEvent[], r
     if (overLimit(prior, e.key)) {
       await setSchedule(tx, task.id, { next_at: undefined, paused_reason: "event_limit" }, now);
       created.push({ id, event, state: "failed", reason: "event_limit" });
+      result.accepted.add(e.id);
       result.warn.push(id);
       break;
     }
