@@ -9591,12 +9591,12 @@
         }
       }
     },
-    "The result is unknown. Check the service before taking any further action.": {
+    "Couldn't confirm the result, check the service first": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "操作结果不确定，请先到对应服务查看，不要重复操作。"
+            "value": "没能确认结果，先去对应服务查看"
           }
         }
       }

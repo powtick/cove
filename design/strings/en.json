@@ -516,7 +516,8 @@
     "done": "Done",
     "undo": "Undo",
     "approve": "Approval requested: {what}",
-    "decisionUnknown": "The result is unknown. Check the service before taking any further action.",
+    "decisionUnknown": "Couldn't confirm the result, check the service first",
+    "readFailed": "Couldn't load the details",
     "approveAny": "Approval requested",
     "elsewhere": "{n} more in other domains",
     "none": {

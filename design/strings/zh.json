@@ -516,7 +516,8 @@
     "done": "已处理",
     "undo": "撤销",
     "approve": "请求批准：{what}",
-    "decisionUnknown": "操作结果不确定，请先到对应服务查看，不要重复操作。",
+    "decisionUnknown": "没能确认结果，先去对应服务查看",
+    "readFailed": "无法加载详情",
     "approveAny": "请求批准",
     "elsewhere": "其他域还有 {n} 项待处理",
     "none": {

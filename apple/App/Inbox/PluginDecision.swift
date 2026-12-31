@@ -33,7 +33,7 @@ struct PluginDecision: View {
             if let card {
                 PluginOrigin(item: item, coordinator: coordinator, device: card.device, onJump: onJump)
                 if failed && sending {
-                    Text("The result is unknown. Check the service before taking any further action.").foregroundStyle(
+                    Text("Couldn't confirm the result, check the service first").foregroundStyle(
                         CoveTheme.Colors.err)
                 } else if failed {
                     Text("Couldn't send the answer").foregroundStyle(CoveTheme.Colors.err)
