@@ -76,6 +76,8 @@ function linkRedraws(lab: string, short: string, path: ReturnType<typeof pathOps
       const part = chunk.slice(0, n);
       for (const end of ["\n", "\r\n"]) rules.push({ from: `C${part}${end}`, to: `Clab${end}` });
       rules.push({ from: `\r\n  ${part}\x1b[K`, to: "\r\n  lab\x1b[K" });
+      // The child view can reset the link color before it draws the agent name.
+      if (part.endsWith("/")) rules.push({ from: `\x1b[94m${part}\x1b[m`, to: "\x1b[94mlab/\x1b[m" });
     }
     if (chunk.length < width) continue;
     for (let j = 1; j < width; j++) rules.push({ from: `${chunk.slice(0, j)}\r\n  ${chunk.slice(j)}`, to: "lab\r\n  dir" });
@@ -88,6 +90,8 @@ function linkRedraws(lab: string, short: string, path: ReturnType<typeof pathOps
 
 /** The macOS login keychain item agy's sign-in is kept in: go-keyring's service and account names. */
 const KEYCHAIN_ITEM = { service: "gemini", account: "antigravity" } as const;
+const TOKEN_FILE = "antigravity-oauth-token";
+const TOKEN_FILES = [`${TOKEN_FILE}-unified`, TOKEN_FILE];
 
 /** A go-keyring value with its binary prefixes decoded (`go-keyring-base64:` and `go-keyring-encoded:`). */
 export function decodeKeyringValue(value: string): string {
@@ -148,12 +152,13 @@ async function reviewPanel(r: Run, ask: string): Promise<boolean> {
 }
 
 export default function record(kit: RecordKit): RecordProfile {
-  const settingsPath = (home: string) => join(home, ".gemini/antigravity-cli/settings.json");
+  const cliDir = (home: string) => join(home, ".gemini/antigravity-cli");
+  const settingsPath = (home: string) => join(cliDir(home), "settings.json");
   const hooks = agy.forms.terminal!.sources.hooks!;
   /** The keychain value once read: `null` not read yet, `undefined` no item, a string the decoded sign-in. */
   let keychainSignIn: string | undefined | null = null;
-  /** Whether this recording has put a sign-in into the lab (later setup calls keep the lab's own refreshed copy). */
-  let tokenPlaced = false;
+  /** Keep the lab's refreshed copies between scenarios. */
+  let tokenCopies: string[] | undefined;
 
   /**
    * agy's sign-in from the macOS login keychain, read once and never written back. go-keyring (which agy uses) stores it
@@ -184,6 +189,34 @@ export default function record(kit: RecordKit): RecordProfile {
     scenarios: [
       ...backgroundScenarios(kit.background),
       {
+        name: "create-session",
+        description: "The bridge waits for the composer and verifies the first pasted prompt before submitting it once.",
+        config: ({ agent, version }) => ({ lifecycle: { agents: [{ id: agent, version }] }, startup_timeout_ms: 10_000 }),
+        async run(r) {
+          const phone = await r.rec.connect("phone");
+          const mark = r.hookMark();
+          const text = "Reply with exactly one word: created";
+          const created = await phone.call(
+            "session/create",
+            {
+              agent: agy.id,
+              idempotency_key: "create-1",
+              first_input: { input_id: "first-1", parts: [{ type: "text", text }] },
+            },
+            60_000,
+          );
+          if (!created.ok) throw new Error("session/create failed");
+          await r.rec.until("the launched agent", () => r.main !== "" && r.rec.processes.has(r.main), 30_000);
+          await r.ready();
+          await r.snap("ready");
+          // Only the bridge may send this input. A local fallback would hide a lost first prompt.
+          const prompt = await r.waitHook("PreInvocation", mark, 20_000);
+          if (prompt.lastUserInput !== text) throw new Error("the first prompt did not reach agy intact");
+          await r.waitHook("Stop", mark);
+          await r.exit();
+        },
+      },
+      {
         name: "sign-in-required",
         description: "The agent stops at the login selector in an isolated home without credentials. No prompt is sent.",
         permissions: "ask",
@@ -192,7 +225,7 @@ export default function record(kit: RecordKit): RecordProfile {
           const home = join(r.ws.parent, "signed-out");
           kit.put(settingsPath(home), JSON.stringify({ colorScheme: "terminal" }));
           await r.launch({ mode: "new" }, { installed_hooks: [] }, { ...r.options.launch, env: { HOME: home } });
-          await r.rec.until("the login selector", () => r.p().oscSeen.at(-1)?.kind === "auth" && /Select login method:[\s\S]*enter Select/.test(r.screen()));
+          await r.rec.until("the login selector", () => r.p().oscSeen.at(-1)?.kind === "auth" && /Select login method:[\s\S]*enter [Ss]elect/.test(r.screen()));
           await r.quiet();
           await r.snap("sign-in");
           r.p().kill();
@@ -214,26 +247,6 @@ export default function record(kit: RecordKit): RecordProfile {
     // an unknown --model falls back to the default (Gemini 4 Neon, high), so the recordings use the next model up, gemini-4-neon-low.
     model: () => ({ args: ["--model", "gemini-4-neon-low"], label: "gemini-4-neon-low" }),
     setup(lab, endpoint) {
-      // The Linux install keeps the OAuth token in a file. The macOS install keeps the sign-in in the login keychain: read it
-      // once, read-only, and put a copy in the lab's token file, where agy looks when its keychain is unreachable. Nothing is
-      // written to the keychain; the lab may refresh its own copy, and removeSecrets deletes it after the recording.
-      const cli = join(lab.home, ".gemini/antigravity-cli");
-      const token = join(cli, "antigravity-oauth-token");
-      const source = join(kit.realHome(), ".gemini/antigravity-cli/antigravity-oauth-token");
-      const copied: string[] = [];
-      if (!tokenPlaced) {
-        if (existsSync(source)) {
-          kit.copySecret(source, token);
-          tokenPlaced = true;
-        } else if (process.platform === "darwin") {
-          const value = keychainToken();
-          if (value !== undefined) {
-            kit.put(token, value, 0o600);
-            tokenPlaced = true;
-          }
-        }
-      }
-      if (tokenPlaced) copied.push(token);
       if (!existsSync(settingsPath(lab.home))) kit.put(settingsPath(lab.home), `${JSON.stringify({ colorScheme: "terminal", toolPermission: "request-review" }, null, 2)}\n`);
       const target = hooks.targets({ facts: { home: lab.home } })[0]!;
       const existing = existsSync(target.path!) ? readFileSync(target.path!, "utf8") : undefined;
@@ -241,7 +254,25 @@ export default function record(kit: RecordKit): RecordProfile {
       if (!plan.ok) throw new Error(plan.error);
       if (plan.value.changed) kit.put(target.path!, plan.value.after);
       kit.put(join(lab.home, ".gemini/config/abp-hook-endpoint"), `${endpoint.url}\n${endpoint.token}\n`, 0o600);
-      return copied;
+      if (tokenCopies) return tokenCopies;
+      const source = cliDir(kit.realHome());
+      const name = TOKEN_FILES.find((file) => existsSync(join(source, file)));
+      const value = !name && process.platform === "darwin" ? keychainToken() : undefined;
+      if (!name && value === undefined) return [];
+      // A fresh home reads the original fallback file. During refresh 1.6.7 can switch to the unified
+      // filename. Seed both from the same sign-in and register both for cleanup, even after a refresh.
+      const copies = TOKEN_FILES.map((file) => join(cliDir(lab.home), file));
+      try {
+        for (const copy of copies) {
+          if (name) kit.copySecret(join(source, name), copy);
+          else kit.put(copy, value!, 0o600);
+        }
+      } catch (error) {
+        for (const copy of copies) rmSync(copy, { force: true });
+        throw error;
+      }
+      tokenCopies = copies;
+      return copies;
     },
     prepare(lab, ws, trusted) {
       if (trusted) return;
@@ -270,7 +301,7 @@ export default function record(kit: RecordKit): RecordProfile {
     commandFile: (_lab, ws, name) => join(ws.cwd, ".agents", "workflows", `${name}.md`),
     // The input box, and the status line naming the model: agy loads its hooks once it signed in, and a message sent before runs without them.
     ready: (screen) =>
-      /^>/m.test(screen) && !/Requesting permission|Do you trust|Allow (access|creation)|Question \d|Navigate · enter/.test(screen) && / · (low|medium|high|xhigh|max)\s*$/m.test(screen),
+      /^>/m.test(screen) && !/Requesting permission|Do you trust|Allow (access|creation)|Question \d|[Nn]avigate · enter/.test(screen) && / · (low|medium|high|xhigh|max)\s*$/m.test(screen),
     nativeId: (payload) => (typeof payload.conversationId === "string" ? payload.conversationId : undefined),
     mcp(r, server) {
       // agy reads MCP servers from ~/.gemini/config/mcp_config.json, next to its hooks: in the isolated home, for this run only.
@@ -394,7 +425,7 @@ export default function record(kit: RecordKit): RecordProfile {
         goal: "❌ no goals: /goal is an unknown command in agy 1.5.21",
         review: "❌ no review command: /review is an unknown command in agy 1.5.21",
         "prompt-suggestion": "❌ no prompt suggestions",
-        "question-subagent": "❌ sub-agents have no ask_question tool in agy 1.6.0 (recorded on 1.5.21 to 1.5.32)",
+        "question-subagent": "❌ sub-agents have no ask_question tool since agy 1.6.0 (recorded on 1.5.21 to 1.5.32)",
       },
     },
   };

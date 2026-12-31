@@ -28,11 +28,13 @@ import {
   inputMatchText,
   joinPath,
   optionId,
+  parseAgentVersion,
   recordObject,
   type ScreenDialogRef,
   scopedPath,
   stepRewound,
   TurnTracker,
+  versionInRange,
 } from "@agent-bridge/adapter";
 import {
   type Actor,
@@ -90,7 +92,7 @@ import {
 } from "./records.js";
 
 /** Version of the terminal decoder, stamped into item sources. */
-export const DECODER_VERSION = "1.1.8";
+export const DECODER_VERSION = "1.1.9";
 
 /** What `ask_question` records for a question skipped with Escape (`A1: User Skipped`). */
 const SKIPPED_ANSWER = "User Skipped";
@@ -190,8 +192,8 @@ interface Subagent {
   readonly name?: string;
 }
 
-export function agyDecoder(name: string): Decoder {
-  return new AgyDecoder(name);
+export function agyDecoder(name: string, version?: string): Decoder {
+  return new AgyDecoder(name, version);
 }
 
 class AgyDecoder implements Decoder {
@@ -254,8 +256,19 @@ class AgyDecoder implements Decoder {
   /** The conversation this session's own conversation was forked from (its history). */
   #forkedFrom: string | undefined;
 
-  constructor(name: string) {
+  /** Whether agy is 1.6.7 or newer. Unset while its version is unknown. */
+  #atLeast167: boolean | undefined;
+
+  constructor(name: string, version?: string) {
     this.#core = new DecoderCore(name, DECODER_VERSION);
+    this.#learnVersion(version);
+  }
+
+  /** The version the session started with, or else the first one its banner shows (a session started by hand). */
+  #learnVersion(version: string | undefined): void {
+    if (this.#atLeast167 !== undefined || version === undefined) return;
+    const parsed = parseAgentVersion(version);
+    if (parsed) this.#atLeast167 = versionInRange({ min: "1.6.7" }, parsed);
   }
 
   // ------------------------------------------------------------------ entry points
@@ -686,8 +699,11 @@ class AgyDecoder implements Decoder {
       this.#commandContent(tool, str(obj(tool.input)?.CommandLine) ?? "", result);
       if (result.output !== undefined) tool.output = result.output;
     }
-    if (error) tool.error = error;
-    const status = cancelled ? "cancelled" : error || (result?.exit_code ?? 0) !== 0 ? "failed" : "completed";
+    // On a stop or exit, 1.6.7 can confirm a background command cancellation via PostToolUse.
+    // The result alone can also describe a process killed by a signal.
+    const commandCancelled = this.#atLeast167 && error === "context canceled" && text.startsWith("Command was terminated by signal or canceled.");
+    if (error && !commandCancelled) tool.error = error;
+    const status = cancelled || commandCancelled ? "cancelled" : error || (result?.exit_code ?? 0) !== 0 ? "failed" : "completed";
     tool.status = status;
     tool.ended_at = at;
     this.#core.work.end(id, status, at, detail);
@@ -761,7 +777,7 @@ class AgyDecoder implements Decoder {
 
   #userInput(record: RawRecord, step: JsonObject, conversation: string, index: number, at: string): void {
     const input = userInput(step);
-    for (const change of input.settings) if (change.key === "Model Selection") this.#configure({ ...this.#modelFields(modelOfLabel(change.to)) });
+    for (const change of input.settings) if (change.key === "Model Selection") this.#configure(this.#labelFields(modelOfLabel(change.to)));
     const review = reviewAnswer(input.text);
     if (review) this.#planReviewed(review.approved, at);
     // A client's input, or feedback a client's answer sent after rejecting a plan.
@@ -1567,11 +1583,12 @@ class AgyDecoder implements Decoder {
     const at = record.observed_at ?? EPOCH;
     this.#core.dialogShown = dialog !== undefined;
     const observed = obj(state.observed);
+    this.#learnVersion(str(observed?.version));
     if (input?.ready === true && observed) {
       const model = str(observed.model);
       const rawMode = str(observed.mode);
       const mode = rawMode === "auto" && this.#bypassLaunch ? "bypass" : rawMode;
-      const change = { ...(model ? this.#modelFields(model) : {}), ...(mode ? { mode } : {}) };
+      const change = { ...this.#labelFields(model), ...(mode ? { mode } : {}) };
       if (Object.keys(change).length > 0) this.#configure(change, "screen");
     }
     const rule = str(dialog?.rule)?.replace(/@.*$/, "");
@@ -1658,6 +1675,16 @@ class AgyDecoder implements Decoder {
   }
 
   // ------------------------------------------------------------------ settings
+
+  /** The display labels omit the 4 in the launch ids verified with agy models on 1.6.7.
+   * Keep the transcript's explicit ids and earlier releases' label interpretation intact. */
+  #labelFields(label: string | undefined): { model?: string; effort?: string } {
+    const fields = this.#modelFields(label);
+    if (this.#atLeast167 && (fields.model === "gemini-neon" || fields.model === "gemini-carbon")) {
+      fields.model = fields.model.replace("gemini-", "gemini-4-");
+    }
+    return fields;
+  }
 
   /** A model id as the model and its effort: the id's last part is the effort (`gemini-4-neon-low` → `gemini-4-neon`, `low`). */
   #modelFields(model: string | undefined): { model?: string; effort?: string } {

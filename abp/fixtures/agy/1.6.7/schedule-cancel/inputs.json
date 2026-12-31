@@ -1,0 +1,72 @@
+{
+  "actions": [
+    {
+      "at_ms": 2477,
+      "session": "01a2cdc2-0c95-7df3-bb49-61cc1d0969e4",
+      "action": "paste",
+      "text": "Call the schedule tool now exactly once with CronExpression '*/5 * * * *', Prompt AGY-ORCHARD-CRON. This is a disposable test. Report the task id immediately. Do not wait and do not use run_command.",
+      "bytes": "G1syMDB+Q2FsbCB0aGUgc2NoZWR1bGUgdG9vbCBub3cgZXhhY3RseSBvbmNlIHdpdGggQ3JvbkV4cHJlc3Npb24gJyovNSAqICogKiAqJywgUHJvbXB0IEFHWS1PUkNIQVJELUNST04uIFRoaXMgaXMgYSBkaXNwb3NhYmxlIHRlc3QuIFJlcG9ydCB0aGUgdGFzayBpZCBpbW1lZGlhdGVseS4gRG8gbm90IHdhaXQgYW5kIGRvIG5vdCB1c2UgcnVuX2NvbW1hbmQuG1syMDF+"
+    },
+    {
+      "at_ms": 2490,
+      "session": "01a2cdc2-0c95-7df3-bb49-61cc1d0969e4",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 12460,
+      "session": "01a2cdc2-0c95-7df3-bb49-61cc1d0969e4",
+      "action": "type",
+      "text": "/tasks",
+      "bytes": "L3Rhc2tz"
+    },
+    {
+      "at_ms": 12481,
+      "session": "01a2cdc2-0c95-7df3-bb49-61cc1d0969e4",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 12501,
+      "session": "01a2cdc2-0c95-7df3-bb49-61cc1d0969e4",
+      "action": "keys",
+      "keys": [
+        "k"
+      ],
+      "bytes": "aw=="
+    },
+    {
+      "at_ms": 12535,
+      "session": "01a2cdc2-0c95-7df3-bb49-61cc1d0969e4",
+      "action": "keys",
+      "keys": [
+        "escape"
+      ],
+      "bytes": "Gw=="
+    },
+    {
+      "at_ms": 12602,
+      "session": "01a2cdc2-0c95-7df3-bb49-61cc1d0969e4",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 12613,
+      "session": "01a2cdc2-0c95-7df3-bb49-61cc1d0969e4",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}

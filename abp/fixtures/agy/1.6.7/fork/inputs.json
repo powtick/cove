@@ -1,0 +1,90 @@
+{
+  "actions": [
+    {
+      "at_ms": 2112,
+      "session": "01a2cdbc-885c-7c74-85f3-4e4d86edb85f",
+      "action": "paste",
+      "text": "Remember the word BIRCH. Reply with OK.",
+      "bytes": "G1syMDB+UmVtZW1iZXIgdGhlIHdvcmQgQklSQ0guIFJlcGx5IHdpdGggT0suG1syMDF+"
+    },
+    {
+      "at_ms": 2126,
+      "session": "01a2cdbc-885c-7c74-85f3-4e4d86edb85f",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 8020,
+      "session": "01a2cdbc-885c-7c74-85f3-4e4d86edb85f",
+      "action": "paste",
+      "text": "Also remember the word OAK. Reply with OK.",
+      "bytes": "G1syMDB+QWxzbyByZW1lbWJlciB0aGUgd29yZCBPQUsuIFJlcGx5IHdpdGggT0suG1syMDF+"
+    },
+    {
+      "at_ms": 8043,
+      "session": "01a2cdbc-885c-7c74-85f3-4e4d86edb85f",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 21031,
+      "session": "01a2cdbc-885c-7c74-85f3-4e4d86edb85f",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 21038,
+      "session": "01a2cdbc-885c-7c74-85f3-4e4d86edb85f",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 30033,
+      "session": "00000000-0000-7000-8000-000000000001",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 30052,
+      "session": "00000000-0000-7000-8000-000000000001",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 40291,
+      "session": "00000000-0000-7000-8000-000000000002",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 40298,
+      "session": "00000000-0000-7000-8000-000000000002",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}

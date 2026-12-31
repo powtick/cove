@@ -6,6 +6,7 @@ import { type BackgroundTask, type RawRecord, rawRecordText } from "@agent-bridg
 import type { ScreenSnapshot } from "@agent-bridge/term";
 import { nodeFs } from "../../../tools/fixtures/node-fs.js";
 import { agy, input, parseScreen, TESTED_VERSIONS } from "../src/index.js";
+import { KILL_TASK_HINT } from "../src/task-input.js";
 import { truncatedResult } from "./truncated-result.js";
 
 function recording(name: string) {
@@ -89,7 +90,7 @@ test("the newest id is first, including after the middle row completed", () => {
 });
 
 test.each([
-  ["sequential", identical],
+  ["identical", identical],
   ["parallel", parallel],
 ] as const)("%s schedules need two distinct cursor moves to reach the last row across a numeric id boundary", (_order, sample) => {
   const { context } = sample.before(0);
@@ -125,7 +126,8 @@ test.each(["picker", "submitted"])("an unrecognized %s screen with a visible rea
     expect(key(stop.step(view(picker)))).toEqual(["down"]);
     expect(key(stop.step(view(identical.frame("second"))))).toEqual(["k"]);
   }
-  const unknown = { ...picker, lines: picker.lines.map((line) => line.replace("k Kill Task", "k Cancel")) };
+  const unknown = { ...picker, lines: picker.lines.map((line) => line.replace(KILL_TASK_HINT, "k Cancel")) };
+  expect(unknown.lines).not.toEqual(picker.lines);
   expect(parseScreen(unknown).input).toMatchObject({ ready: true, empty: true });
   expect(key(stop.step(view(unknown)))).toBe("wait");
   expect(key(stop.step(view(unknown, { timed_out: true, screen_changed: false })))).toEqual(["escape"]);
@@ -146,7 +148,10 @@ test("unrelated native ids or an incomplete snapshot cannot establish schedule o
 test("terminate submits /exit while OSC still reports a working schedule and hooks cancel the remaining ids", () => {
   const sample = recording("background-terminate");
   const { task, context } = sample.before(0);
-  expect(task.id).toEndWith("/task-6");
+  // The model may issue the three schedules in one response or in separate steps.
+  const launches = sample.raw.filter((r) => r.label === "PreToolUse").map((r) => JSON.parse(rawRecordText(r)!).stepIdx as number);
+  expect(launches).toHaveLength(3);
+  expect(task.id).toEndWith(`/task-${Math.max(...launches)}`);
   const stop = open(context, task);
   expect(["picker", "stop-newest", "closed"].map((name) => key(stop.step(view(sample.frame(name)))))).toEqual([["k"], ["escape"], "done"]);
   const closed = sample.frame("closed");

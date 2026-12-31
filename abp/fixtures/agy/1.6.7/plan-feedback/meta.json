@@ -1,0 +1,21 @@
+{
+  "agent": "agy",
+  "agent_version": "1.6.7",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "At plan approval, the option that tells the agent what to change, with feedback typed at the terminal.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "gemini-4-neon-low",
+  "permissions": "allow",
+  "session": "01a2cdc6-6752-7ca9-83e0-37f248ed056b",
+  "notes": [
+    "interaction/respond: ok",
+    "a client answered through the bridge: Tell agy what to change, with feedback"
+  ]
+}

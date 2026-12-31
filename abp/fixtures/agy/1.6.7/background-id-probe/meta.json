@@ -1,0 +1,17 @@
+{
+  "agent": "agy",
+  "agent_version": "1.6.7",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "Look for native addressing through a task argument.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "gemini-4-neon-low",
+  "permissions": "allow",
+  "session": "01a2cdbe-93d1-7531-862c-203aab6bba81"
+}

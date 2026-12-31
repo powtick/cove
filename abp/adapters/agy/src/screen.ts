@@ -36,7 +36,7 @@ import type { ScreenSnapshot } from "@agent-bridge/term";
 import { EFFORT_LEVELS, MODES, modelOfLabel } from "./records.js";
 
 /** Version of the screen rules. */
-export const SCREEN_RULES = "2";
+export const SCREEN_RULES = "3";
 
 /** agy's dialogs: `>` marks the selected row, a number chooses it; a dialog is told apart by its title too. */
 const STYLE: DialogStyle = { version: SCREEN_RULES, marker: ">", numberKeys: true, identity: { title: true } };
@@ -63,7 +63,7 @@ export function permissionKind(label: string): Pick<DialogOption, "kind" | "pers
 type Found = { dialog: Dialog; blocker?: ScreenState["blocker"] };
 
 /** The footer a dialog ends with. */
-const DIALOG_FOOTER = /↑\/↓ Navigate|esc to cancel|esc Skip|enter Confirm/;
+const DIALOG_FOOTER = /↑\/↓ [Nn]avigate|esc to cancel|esc [Ss]kip|enter [Cc]onfirm/;
 
 /** Finds the dialog on a screen, if one is there. */
 function findDialog(texts: readonly string[]): Found | undefined {
@@ -72,7 +72,7 @@ function findDialog(texts: readonly string[]): Found | undefined {
   // Folder trust: a full screen in the way, its options without numbers; the selection moves with the arrows, Enter answers.
   const trust = find(/^\s*Do you trust the contents of this project\?/);
   if (trust >= 0) {
-    const end = texts.findIndex((t, i) => i > trust && /enter Confirm/.test(t));
+    const end = texts.findIndex((t, i) => i > trust && /enter [Cc]onfirm/.test(t));
     if (end > 0) {
       const rows = rowsWithoutNumbers(texts, trust + 1, end).filter((r) => /^(yes|no)\b/i.test(r.label));
       if (rows.length > 0) {
@@ -123,7 +123,7 @@ function findDialog(texts: readonly string[]): Found | undefined {
 
   // The plan review panel (`/artifact`): one row per artifact, `y` approves and `n` rejects the selected one.
   const review = find(/^Action required\b/);
-  if (review >= 0 && find(/y\/n Approve\/reject/) > review) {
+  if (review >= 0 && find(/y\/n [Aa]pprove\/reject/) > review) {
     const row = texts.slice(review + 1).find((t) => /^[›>]\s/.test(t)) ?? texts[review + 1] ?? "";
     const file = /(?:new|updated|modified)?\s*([^\s[\]]+\.md)\b/.exec(row)?.[1] ?? "the plan";
     const options: DialogOption[] = [
@@ -161,12 +161,12 @@ function findDialog(texts: readonly string[]): Found | undefined {
   }
 
   // The parent shows a banner and a separate blocked row. The row supplies
-  // a role only when it agrees with the banner's type and requested tool.
-  const banner = texts.map((line) => /^\s*┃ (\S+) needs approval for (\S+)\s*$/.exec(line)).find(Boolean);
+  // a role only when type, requested tool and any role in the banner agree.
+  const banner = texts.map((line) => /^\s*┃ ([^:\s]+)(?:: (.+?))? needs approval for (\S+)\s*$/.exec(line)).find(Boolean);
   if (banner && texts.some((line) => line.includes("ctrl+k approve · alt+j manage"))) {
     const blocked = texts.flatMap((line) => {
-      const m = /^\s*● (Agent\(([^:()]+): [^()]+\)) · .*?\s+Blocked · (\S+) ·/.exec(line);
-      return m && m[2] === banner[1] && m[3] === banner[2] ? [m[1]!] : [];
+      const m = /^\s*● (Agent\(([^:()]+): ([^()]+)\)) · .*?\s+Blocked · (\S+) ·/.exec(line);
+      return m && m[2] === banner[1] && (banner[2] === undefined || m[3] === banner[2]) && m[4] === banner[3] ? [m[1]!] : [];
     });
     if (!blocked.length) return;
     const title = blocked.length === 1 ? blocked[0]! : "Sub-agent";
@@ -328,7 +328,7 @@ export function parseScreen(screen: ScreenSnapshot): ScreenState {
     return { dialog: found.dialog, input: { ready: false }, ...(found.blocker ? { blocker: found.blocker } : {}), ...(observed ? { observed } : {}), busy };
   }
   // A view over the input box (rewind, `/model`, `/usage`): the box is drawn but takes no text.
-  const view = texts.some((t) => /^(Rewind Conversation\b|Switch Model$|Keyboard: .*esc (Cancel|Go Back|Close))/.test(t) || /esc Close$/.test(t));
+  const view = texts.some((t) => /^(Rewind Conversation\b|Switch Model$|Keyboard: .*esc (cancel|go back|close))/i.test(t) || /esc [Cc]lose$/.test(t));
   const input = findInput(texts, screen.cols);
   if (!input) {
     const signIn = "Sign in required";

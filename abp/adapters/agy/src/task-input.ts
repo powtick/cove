@@ -2,6 +2,9 @@ import { type InputContext, type InputStrategy, refuse, stopInTaskMenu } from "@
 import type { BackgroundTask } from "@agent-bridge/protocol";
 import { nativeTask } from "./background.js";
 
+/** The task picker lowercases its shortcut labels in 1.6.7. */
+export const KILL_TASK_HINT = /\bk (?:Kill Task|kill task)\b/;
+
 export function stopTask(ctx: InputContext, request: { task: BackgroundTask } | { all: true }): InputStrategy {
   if (!("task" in request) || request.task.parent) return refuse("task_not_stoppable");
   const { task } = request;
@@ -30,7 +33,7 @@ export function stopTask(ctx: InputContext, request: { task: BackgroundTask } | 
       const start = lines.lastIndexOf("Tasks");
       if (start < 0) return;
       const panel = lines.slice(start + 1);
-      if (!panel.some((line) => line.includes("k Kill Task"))) return;
+      if (!panel.some((line) => KILL_TASK_HINT.test(line))) return;
       const rows = panel.flatMap((line) => {
         const match = /^(> )?● (\[\d\d:\d\d:\d\d\] .+ (running|completed|cancelled|failed))$/.exec(line);
         return match ? [{ selected: !!match[1], text: match[2]!, running: match[3] === "running" }] : [];

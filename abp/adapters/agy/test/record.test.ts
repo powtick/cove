@@ -1,12 +1,68 @@
 import { expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, posix } from "node:path";
-import { agentLab, scrubRules } from "../../../tools/dev/src/record/lab.js";
+import { agentLab, removeSecrets, scrubRules } from "../../../tools/dev/src/record/lab.js";
 import type { Run } from "../../../tools/dev/src/record/profile.js";
 import { KIT } from "../../../tools/dev/src/record/profiles.js";
 import { Scrubber } from "../../../tools/dev/src/record/scrub.js";
 import record from "./record.js";
+
+const legacy = "antigravity-oauth-token";
+const unified = "antigravity-oauth-token-unified";
+
+test.each([
+  ["legacy only", legacy, false],
+  ["unified only", unified, false],
+  ["both files", unified, true],
+] as const)("the lab uses the fallback path and cleans up after refresh (%s)", (_label, preferred, both) => {
+  const dir = mkdtempSync(join(tmpdir(), "agy-login-"));
+  try {
+    const home = join(dir, "source");
+    const lab = agentLab(join(dir, "lab"), "agy");
+    const file = (root: string, name: string) => join(root, ".gemini/antigravity-cli", name);
+    KIT.put(file(home, preferred), "original");
+    if (both) KIT.put(file(home, legacy), "older");
+    const agent = record({ ...KIT, realHome: () => home });
+    const setup = () => agent.setup(lab, { url: "http://localhost/hooks", token: "test" }, {});
+    const copies = setup();
+    expect(copies).toEqual([file(lab.home, unified), file(lab.home, legacy)]);
+    for (const copy of copies) {
+      expect(readFileSync(copy, "utf8")).toBe("original");
+      expect(statSync(copy).mode & 0o777).toBe(0o600);
+    }
+    KIT.put(file(lab.home, unified), "refreshed");
+    expect(setup()).toEqual(copies);
+    expect(readFileSync(file(lab.home, unified), "utf8")).toBe("refreshed");
+    removeSecrets(copies);
+    for (const copy of copies) expect(existsSync(copy)).toBe(false);
+    expect(readFileSync(file(home, preferred), "utf8")).toBe("original");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a failed second copy leaves no lab credentials behind", () => {
+  const dir = mkdtempSync(join(tmpdir(), "agy-login-"));
+  try {
+    const lab = agentLab(join(dir, "lab"), "agy");
+    const source = join(dir, ".gemini/antigravity-cli", unified);
+    KIT.put(source, "original");
+    const agent = record({
+      ...KIT,
+      realHome: () => dir,
+      copySecret(from, to) {
+        KIT.copySecret(from, to);
+        if (to.endsWith(legacy)) throw new Error("copy failed");
+      },
+    });
+    expect(() => agent.setup(lab, { url: "http://localhost/hooks", token: "test" }, {})).toThrow("copy failed");
+    for (const name of [legacy, unified]) expect(existsSync(join(lab.home, ".gemini/antigravity-cli", name))).toBe(false);
+    expect(readFileSync(source, "utf8")).toBe("original");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
 
 function joinLike(base: string, ...parts: string[]): string {
   return base.startsWith("/") ? posix.join(base, ...parts) : join(base, ...parts);
@@ -117,6 +173,13 @@ test("the child approval view can style each half of the path separately", () =>
   const scrubbed = redraws(lab, "\x1b[70C\x1b[94mvate/tmp/abc\x1b[m\n", "\x1b[82C\x1b[94mdefgh/agy/ws\x1b[m\n");
   expect(scrubbed).not.toMatch(/tmp\/|abc|defgh/);
   expect(scrubbed).toContain("\x1b[94mlab/agy/ws\x1b[m");
+});
+
+test("a colored child link update can end at the lab separator before the agent name", () => {
+  const scrubbed = redraws("/tmp/work-lab/record", "\x1b[71Cin \x1b[94m/tmp/work\x1b[m\n", "\x1b[82C\x1b[94m-lab/record/\x1b[m\n");
+  expect(scrubbed).not.toContain("record/");
+  expect(scrubbed).toContain("\x1b[94mlab/\x1b[m");
+  expect(scrubbed).toContain("\x1b[94m/to/\x1b[m");
 });
 
 test("the separate child resume process uses the recording model and effort", async () => {

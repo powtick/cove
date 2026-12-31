@@ -1,0 +1,20 @@
+{
+  "agent": "agy",
+  "agent_version": "1.6.7",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "A running turn interrupted with Esc while a command runs.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "gemini-4-neon-low",
+  "permissions": "allow",
+  "session": "01a2cdb6-4013-716b-a4ce-6b84fe7df7da",
+  "notes": [
+    "session/interrupt: ok"
+  ]
+}

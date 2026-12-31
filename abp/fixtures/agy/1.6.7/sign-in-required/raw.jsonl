@@ -1,0 +1,2 @@
+{"seq":1,"channel":"osc","observed_at":"2026-12-31T20:25:44.645Z","label":"blocked","data":{"text":"state=blocked:kind=auth:app=antigravity:msg=U2lnbiBpbiByZXF1aXJlZA=="},"term_seq":4}
+{"seq":2,"channel":"screen","observed_at":"2026-12-31T20:25:44.949Z","label":"auth@3","data":{"text":"{\"dialog\":{\"id\":\"1949f6b6\",\"rule\":\"auth@3\",\"kind\":\"auth\",\"prompt\":\"Sign in required\",\"options\":[]},\"blocker\":{\"kind\":\"auth\",\"text\":\"Sign in required\"},\"input\":{\"ready\":false}}"},"term_seq":5}
