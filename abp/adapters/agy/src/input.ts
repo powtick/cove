@@ -64,7 +64,7 @@ import {
 } from "@agent-bridge/adapter";
 import type { Answer, Interaction, Question } from "@agent-bridge/protocol";
 import { MODES } from "./records.js";
-import { attachedMedia, forkedFrom, interrupted, rewindView } from "./screen.js";
+import { attachedMedia, forkedFrom, interrupted, matchesDraft, rewindView } from "./screen.js";
 import { stopTask } from "./task-input.js";
 
 /** How long a dialog may stay on screen after its answer was typed: while agy works its spinner keeps the screen changing, and a product reads it every few seconds then. */
@@ -94,7 +94,15 @@ function foldedPaste(visible: string, expected: string): boolean {
 
 function message(ctx: InputContext, request: TextInputRequest, submit: readonly string[]): InputStrategy {
   const options = typing(submit);
-  return ctx.wait_for_prompt ? verifiedInput(request, { ...options, clear: ["ctrl+u"], foldedPaste }) : typeInput(request, options);
+  if (!ctx.wait_for_prompt) return typeInput(request, options);
+  return verifiedInput(request, {
+    ...options,
+    clear: ["ctrl+u"],
+    matchesText: (obs, visible, expected) => {
+      if (!obs.screen_state?.input?.clipped && (visible === expected || foldedPaste(visible, expected))) return true;
+      return !!obs.screen && matchesDraft(obs.screen, expected);
+    },
+  });
 }
 
 /**

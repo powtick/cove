@@ -21,6 +21,10 @@ export interface Observation {
   readonly screen?: ScreenSnapshot;
   /** Latest screen as parsed by the adapter. */
   readonly screen_state?: ScreenState;
+  /** A terminal keystroke came after the last snapshot. */
+  readonly screen_stale?: boolean;
+  /** The terminal currently wraps pasted text in mode 2004 delimiters. */
+  readonly bracketed_paste?: boolean;
   /** Latest OSC 7501 report. */
   readonly status?: StatusReport;
   /** Events the decoder produced since the previous step. */
@@ -52,6 +56,7 @@ export type Condition =
   | { readonly type: "inputReady"; readonly empty?: boolean }
   | { readonly type: "screenContains"; readonly text: string }
   | { readonly type: "screenChanged" }
+  | { readonly type: "bracketedPaste" }
   | { readonly type: "status"; readonly state: OscState }
   | { readonly type: "event"; readonly match: EventMatch }
   | { readonly type: "localIdle" }
@@ -88,6 +93,8 @@ export function conditionMet(condition: Condition, obs: Observation): boolean {
       return obs.screen !== undefined && screenContains(obs.screen, condition.text);
     case "screenChanged":
       return obs.screen_changed === true;
+    case "bracketedPaste":
+      return obs.bracketed_paste === true;
     case "status":
       return obs.status?.state === condition.state;
     case "event":
@@ -135,6 +142,8 @@ export type Action =
  * mean nothing was typed because a precondition did not hold.
  */
 export interface Abort {
+  /** Return an untouched prompt to its queue until a fresh, empty composer appears. */
+  readonly requeue?: true;
   readonly reason: string;
   readonly message?: string;
 }

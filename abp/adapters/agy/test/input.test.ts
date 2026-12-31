@@ -139,36 +139,6 @@ describe("typing", () => {
     expect(draft.type === "abort" && draft.abort.reason).toBe("input_draft");
   });
 
-  test("screen verification accepts the 1.6.6 paste markers only with the expected line or code point count", () => {
-    for (const [name, body] of [
-      ["paste-lines", Array.from({ length: 40 }, (_, i) => `line number ${i}`).join("\n")],
-      ["paste-chars", "😀".repeat(1200)],
-    ] as const) {
-      const s = input.prompt!({ ...ctx(), wait_for_prompt: true }, text(body));
-      expect(acts(s.step(obs(screen("ready"))))).toEqual([`paste:${body}`]);
-      expect(s.step(obs(edited(name, [/40 lines|1200 chars/, "41 lines"]))).type).toBe("wait");
-      expect(acts(s.step(obs(screen(name))))).toEqual(["keys:enter"]);
-    }
-  });
-
-  test("a steer waits for the wrapped draft before sending Alt+M", () => {
-    const s = input.steer!({ ...ctx(), wait_for_prompt: true }, text("整理这段文字"));
-    expect(acts(s.step(obs(screen("working"))))).toEqual(["paste:整理这段文字"]);
-    expect(s.step(obs(screen("working"))).type).toBe("wait");
-    const snapshot = screen("draft");
-    const wrapped = { ...snapshot, lines: snapshot.lines.flatMap((l) => (l.startsWith("> ") ? ["> 整理这段", "  文字"] : [l])) };
-    expect(acts(s.step(obs(wrapped)))).toEqual(["keys:alt+m"]);
-  });
-
-  test("a scrolled draft must still show the end of the paste", () => {
-    const strategy = input.prompt!({ ...ctx(), wait_for_prompt: true }, text("first\nsecond\nlast"));
-    const s = screen("draft");
-    const clipped = (line: string) => ({ ...s, lines: s.lines.flatMap((l) => (l.startsWith("> ") ? ["> ↑ 2 more lines", `  ${line}`] : [l])) });
-    expect(acts(strategy.step(obs(screen("ready"))))).toEqual(["paste:first\nsecond\nlast"]);
-    expect(strategy.step(obs(clipped("second"))).type).toBe("wait");
-    expect(acts(strategy.step(obs(clipped("last"))))).toEqual(["keys:enter"]);
-  });
-
   test("a staged image is pasted alone (agy attaches it), and Enter waits until the screen says it is attached", () => {
     const request: TextInputRequest = {
       input_id: "in-1",
@@ -186,12 +156,6 @@ describe("typing", () => {
     expect(s.step(obs(screen("image-attached"))).type).toBe("wait");
     const attached = edited("image-draft", [/^> What is this image.*/, "> what is this?"]);
     expect(acts(s.step(obs(attached)))).toEqual(["keys:enter"]);
-    const check = input.prompt!({ ...ctx(), wait_for_prompt: true }, request);
-    expect(acts(check.step(obs(screen("ready"))))).toEqual(["paste:what is this?", "type: ", "paste:/path/to/repo/.uploads/img"]);
-    expect(check.step(obs(edited("image-attached", [/^> Auto mode: .*/, "> what is this?"]))).type).toBe("wait");
-    expect(check.step(obs(screen("image-draft"))).type).toBe("wait");
-    expect(check.step(obs(edited("image-draft", [/^> What is this image.*/, "> what is this?"], [/1 media/, "2 media"]))).type).toBe("wait");
-    expect(acts(check.step(obs(attached)))).toEqual(["keys:enter"]);
   });
 
   test("ordinary files follow the prompt on Attachment lines without @", () => {

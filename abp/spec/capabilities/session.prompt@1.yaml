@@ -32,7 +32,9 @@ errors:
   invalid_params: A part of an unknown type (an input is executed, so parsing is strict), or the parts are larger than `max_input_bytes`, or `ext` larger than `max_ext_bytes`.
   dialog_open: The write step found an open dialog and stopped before typing.
   input_draft: The write step found unsent text and stopped before typing. A draft already visible when a prompt arrives on a queue-capable session follows `when_busy`.
-  local_input: The local user kept typing for too long; the input fails with this name.
+  local_input: Manual typing interrupted a draft or the local user kept typing for too long.
+  paste_unavailable: The terminal did not enable bracketed paste before a multiline draft. No keys were sent.
+  paste_unconfirmed: The expected draft could not be verified. No submit key was sent.
 
 behavior:
   - "`session/prompt` returns once the bridge has accepted and stored the input, in state `queued` or `sending`; later changes reach every client as `input_updated`."
@@ -40,12 +42,13 @@ behavior:
   - A failed prompt with `retryable: true` remains in the snapshot for an explicit retry with `input/resume`. A submitted prompt cannot be submitted twice.
   - "Replies to asynchronous messages (including those with questions) are ordinary user input. The agent continues while the user decides whether to reply."
   - Once delivered, exactly one `user_message` carries the `input_id`.
-  - With a dialog on screen or text left in the input box, nothing is written. A queue-capable session holds a new prompt behind a draft under the queue policy. A write encountering a dialog or draft fails as `dialog_open` or `input_draft`.
-  - An adapter may clear and replace an unsent draft within bounded time and attempt limits. Only submission registers a delivery candidate. If verification fails, the draft stays unsubmitted and the input remains visible as `unknown` with `paste_unconfirmed`.
+  - With a dialog on screen or text left in the input box, nothing is written. A queue-capable session holds a new prompt behind a draft under the queue policy. A write encountering a dialog or draft normally fails as `dialog_open` or `input_draft`. A verifying strategy can explicitly return an untouched input to the queue until a fresh empty composer appears.
+  - An adapter may clear and replace an unsent draft within bounded time and attempt limits. Only submission registers a delivery candidate. If verification fails, the draft stays unsubmitted and the input remains visible as `unknown` with `paste_unconfirmed`. Manual typing in either terminal interrupts a pasted draft with `unknown/local_input`. Multiline pastes require bracketed paste mode. Images are pasted only once.
   - Each user message consumes one candidate in terminal write order, including when multiple inputs are still `sending`. A mismatch spends only the oldest candidate.
   - Local typing clears every candidate. The initial match window lasts 60 000 ms or the recorded delivery timeout if longer, measured from the first text record by raw observation time.
   - Without confirmation or acceptance by `delivery_timeout_ms`, the input becomes `unknown`. The bridge never resends it.
-  - The first delivery record marking a remaining candidate `unknown` starts a late match window of 10 minutes or the recorded `delivery_timeout_ms` if longer. A match before expiry delivers the input. Local typing, cancellation, a mismatch or a new write ends its eligibility.
+  - The first delivery record marking a remaining candidate `unknown` starts a late match window of 10 minutes or the recorded `delivery_timeout_ms` if longer. A match before expiry delivers the input. Local typing, cancellation or a mismatch ends eligibility. A new submission normally ends it too, including after explicit resume.
+  - "Only a verified submission released automatically on timeout carries `auto_released: true` in its first `unknown` delivery record. Live decoding and replay keep it for different normalized text until the original late deadline from `observed_at`. Each message confirms its own id and `ext` in either order. Identical text alone confirms the latest submission and leaves the earlier input `unknown`."
   - After a bridge restart, inputs in `sending` become `unknown` and are not written again.
   - While the local user types, the input waits; waiting too long fails it as `local_input`.
   - Delivery is confirmed only by the agent's own records (session record, hook, OSC), never by the keys having been written.
@@ -63,6 +66,8 @@ conformance:
     - "ext travels with the input: receipt, pending input, user message and the turn it starts"
     - "a taken input stays sending past the 15 s timeout and is delivered when its user message arrives at 20 s"
   related:
+    - adapters/agy/test/late-input.test.ts (automatic release, distinct and identical text, late previews and replay)
+    - adapters/agy/test/verified-input.test.ts (multiline text, images, paste mode and draft verification)
     - packages/conformance/test/retry.test.ts (lost matches, the acceptance deadline, late confirmation after a timeout and expiry of the late match window)
     - "session.commands@1 (input.ts): a prompt whose text starts with / naming a command that opens a picker is refused with command_interactive; other commands are typed as they are"
     - "protocol (lifecycle.ts): after a restart a session is loaded from the store: state not fresh, inputs being sent become unknown"

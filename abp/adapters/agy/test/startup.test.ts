@@ -1,42 +1,9 @@
 import { expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { recordObject } from "@agent-bridge/adapter";
-import { World } from "@agent-bridge/conformance";
-import type { ScreenSnapshot } from "@agent-bridge/term";
-import { agy, parseScreen, transcriptPath } from "../src/index.js";
+import { parseScreen, transcriptPath } from "../src/index.js";
+import { draft, first, launch, paste, pasted, ready, screen } from "./startup-world.js";
 
-// Local 1.6.6 PTY, 385 synthetic conversations. /resume took the paste as a search
-// while leaving the empty composer in view. The last two frames are after it closed.
-const screen = (name: string): ScreenSnapshot => JSON.parse(readFileSync(join(import.meta.dir, "screens", `${name}.json`), "utf8"));
 const loading = screen("history-loading");
-const ready = screen("startup-ready");
-const pasted = screen("startup-pasted");
-const draft = (text: string) => ({ ...pasted, lines: pasted.lines.map((line) => line.replace("startup probe", text)) });
-const first = "startup probe";
-const prompt = (id: string, text = id) => ({ input_id: id, parts: [{ type: "text" as const, text }] });
-const paste = "\x1b[200~startup probe\x1b[201~";
-
-async function launch() {
-  const world = new World({
-    adapters: [agy],
-    config: { allow_untested_writes: true, startup_timeout_ms: 10000, lifecycle: { agents: [{ id: "agy", version: "1.6.6" }] } },
-    launch: () => ({ ok: true, run: "one", terminal: { writable: true, cols: 100, rows: 30, screen: true } }),
-  });
-  const phone = await world.connect("phone");
-  const created = (await phone.call("session/create", { agent: "agy", idempotency_key: "new", first_input: prompt("first", first) })) as { session: { id: string } };
-  const session = created.session.id;
-  await phone.subscribe(session);
-  await world.output(session, "\x1b[?2004h\x1b]7501;state=idle:app=antigravity\x07");
-  return {
-    world,
-    session,
-    view: () => phone.snapshot(session),
-    show: (s: ScreenSnapshot) => world.screen(session, s),
-    typed: () => world.typed(session),
-    send: (id: string, text = id) => phone.call("session/prompt", { session, ...prompt(id, text) }),
-  };
-}
 
 test("conversation loading blocks the first input through early idle, search and the loaded picker", async () => {
   const { show, world, typed, view } = await launch();
@@ -195,4 +162,78 @@ test("history taking the paste into search does not submit it or clear the searc
   expect(typed()).toBe(paste);
   expect(view().inputs[0]).toMatchObject({ state: "unknown", error: { name: "paste_unconfirmed" } });
   expect(view().session.queue_paused).toBeUndefined();
+});
+
+test.each(["local", "remote"])("%s typing interrupts a pasted draft and invalidates the empty screen for the follower", async (source) => {
+  const { world, session, phone, show, send, typed, view } = await launch();
+  const { channel } = (await phone.call("terminal/attach", { session })) as { channel: number };
+  await show(screen("ready"));
+  await send("next");
+  if (source === "remote") phone.type(channel, "q");
+  else await world.bridge.onLocalInput(session);
+  await world.settle();
+  const before = source === "remote" ? `${paste}q` : paste;
+  expect(typed()).toBe(before);
+  await world.advance(4000);
+  expect(typed()).toBe(before);
+  expect(view().inputs).toMatchObject([
+    { id: "first", state: "unknown", error: { name: "local_input" } },
+    { id: "next", state: "queued" },
+  ]);
+  await show(draft("q"));
+  expect(typed()).toBe(before);
+  await show(screen("ready"));
+  expect(typed()).toBe(`${before}\x1b[200~next\x1b[201~`);
+});
+
+test.each(["personal", "trust"])("typing just before the sign-in deadline protects %s through the input hold", async (change) => {
+  const { show, world, session, typed, send, view } = await launch();
+  await show(ready);
+  await send("next");
+  await world.advance(14900);
+  await world.bridge.onLocalInput(session);
+  await world.advance(100);
+  await show(change === "personal" ? draft("personal") : screen("trust"));
+  await world.advance(1600);
+  expect(typed()).toBe("");
+  expect(view().session.queue_paused).toBeUndefined();
+  expect(view().inputs).toMatchObject([
+    { id: "first", state: "queued" },
+    { id: "next", state: "queued" },
+  ]);
+  if (change === "personal") {
+    await show(screen("ready"));
+    expect(typed()).toBe(paste);
+  }
+});
+
+test("losing the screen during sign-in defers the untouched prompt until a fresh empty frame", async () => {
+  const { show, world, send, typed, view } = await launch();
+  await show(ready);
+  await send("next");
+  await show({ ...ready, lines: ready.lines.map(() => "") });
+  await world.advance(3500);
+  expect(view().session.queue_paused).toBeUndefined();
+  expect(view().inputs).toMatchObject([
+    { id: "first", state: "queued" },
+    { id: "next", state: "queued" },
+  ]);
+  expect(typed()).toBe("");
+  await show(screen("ready"));
+  expect(typed()).toBe(paste);
+  await show(pasted);
+  expect(typed()).toBe(`${paste}\r`);
+});
+
+test("a genuine staging failure still pauses before the verified draft starts", async () => {
+  const { show, phone, session, world, view, typed } = await launch();
+  world.unstageable.add("notes");
+  await show(screen("ready"));
+  await show(pasted);
+  await show(screen("ready"));
+  await phone.call("session/prompt", { session, input_id: "notes", parts: [{ type: "attachment", name: "notes.txt", ref: "notes" }] });
+  await world.advance(15000);
+  expect(typed()).toBe(`${paste}\r`);
+  expect(view().session.queue_paused).toEqual({ reason: "send_failed", input_id: "notes" });
+  expect(view().inputs.find((i) => i.id === "notes")).toMatchObject({ state: "failed", retryable: true, error: { name: "attachment_unavailable" } });
 });

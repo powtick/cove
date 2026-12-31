@@ -28,6 +28,7 @@ import {
   type ScreenRow,
   type ScreenSource,
   type ScreenState,
+  wrappedDraft,
 } from "@agent-bridge/adapter";
 import type { Question } from "@agent-bridge/protocol";
 import type { ScreenSnapshot } from "@agent-bridge/term";
@@ -225,7 +226,7 @@ const EFFORTS: readonly string[] = EFFORT_LEVELS;
  * starting with `>`; a panel of background tasks may follow under a rule of
  * its own. The status line is the line under the last rule.
  */
-function findInput(texts: readonly string[], cols: number): { box: NonNullable<ScreenState["input"]>; media: number; status?: number } | undefined {
+function findInput(texts: readonly string[], cols: number): { box: NonNullable<ScreenState["input"]>; media: number; hidden: number; status?: number } | undefined {
   const full = (t: string) => RULE.test(t) && [...t].length >= Math.min(cols, 100) - 1;
   const rules = texts.flatMap((t, i) => (full(t) ? [i] : []));
   if (rules.length < 2) return undefined;
@@ -236,7 +237,7 @@ function findInput(texts: readonly string[], cols: number): { box: NonNullable<S
     if (bottom - top < 2 || !/^>(\s|$)/.test(first)) continue;
     const rest = texts.slice(top + 2, bottom).map((t) => t.replace(/^ {2}/, ""));
     let text = [first.replace(/^>\s?/, ""), ...rest].join("\n").replace(/\s+$/u, "");
-    const clipped = /^↑ \d+ more lines?\s*\n/.test(text);
+    const clipped = /^↑ (\d+) more lines?\s*\n/.exec(text);
     if (clipped) text = text.slice(text.indexOf("\n") + 1);
     if (PLACEHOLDER.test(text)) text = "";
     const last = rules.at(-1)!;
@@ -252,6 +253,7 @@ function findInput(texts: readonly string[], cols: number): { box: NonNullable<S
     }
     return {
       media,
+      hidden: Number(clipped?.[1] ?? 0),
       box: { ready: true, ...(clipped && { clipped: true as const }), empty: !media && text.trim() === "", ...(text.trim() === "" ? {} : { text: text.replace(/^\s+/, "") }) },
       ...(last + 1 < texts.length ? { status: last + 1 } : {}),
     };
@@ -262,6 +264,28 @@ function findInput(texts: readonly string[], cols: number): { box: NonNullable<S
 /** Count only attachments on the current composer, excluding earlier messages. */
 export function attachedMedia(screen: ScreenSnapshot | undefined): number {
   return screen ? (findInput(screen.lines, screen.cols)?.media ?? 0) : 0;
+}
+
+/** Preserve literal image markers and spaces within a row. A scrolled box
+ * must account for all rows, including the count above the visible suffix. */
+export function matchesDraft(screen: ScreenSnapshot, expected: string): boolean {
+  const draft = findInput(screen.lines, screen.cols);
+  if (!draft?.box.text) return false;
+  const visible = draft.box.text;
+  const rows = wrappedDraft(expected, screen.cols - 2);
+  if (draft.box.clipped && (!draft.hidden || draft.hidden + visible.split("\n").length !== rows.length)) return false;
+  if (
+    rows
+      .slice(draft.hidden)
+      .map((line) => line.trimEnd())
+      .join("\n") === visible
+  )
+    return true;
+  // agy can break a CJK run at a character boundary before the right edge.
+  return (
+    !draft.box.clipped &&
+    visible.replace(/(?<=[\p{Script=Han}\p{Script=Katakana}\p{Script=Hiragana}\p{Script=Hangul}])\n(?=[\p{Script=Han}\p{Script=Katakana}\p{Script=Hiragana}\p{Script=Hangul}])/gu, "") === expected
+  );
 }
 
 /** What the status line and the header show: the model, the effort, the agent mode, agy's version, background tasks. */

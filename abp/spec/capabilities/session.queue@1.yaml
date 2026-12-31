@@ -50,7 +50,9 @@ behavior:
   - If a row disappeared and reappears, restore its queue position without writing it again unless the promotion key or the steering area confirmed promotion.
   - When a recall key removes native rows into a previously empty composer, mark them `cancelled` unless delivery won the race. Leave unverifiable text in the terminal and exclude it from `returned`.
   - A failed or uncertain send or the loss of the agent process can pause the queue.
-  - If a startup blocker interrupts preparation before any write, return the prompt to the queue. An unverified draft or a verified submission that times out stays visible as `unknown` without adding a queue hold. Later inputs still wait for an available composer.
+  - Only a verifying strategy that explicitly defers before any write returns the input to the queue on a missing or blocked composer. It waits for a fresh empty frame. Staging failures and other strategies keep their usual failure behavior.
+  - A failed draft check, manual interruption of a draft or timeout after a verified submission leaves the input visible as `unknown` without adding a hold. A manual keystroke invalidates the last frame for verified input.
+  - "On automatic release of a timed-out verified submission only, `auto_released: true` preserves late matching across distinct submissions within the original window on replay and live. Text alone identifies the latest identical submission. An ambiguous or conflicting queue or steering preview cannot take ownership of a verified follower."
   - A matching user message within 10 minutes of the first `unknown` delivery record, or the recorded `delivery_timeout_ms` if longer, clears that input's hold and lets the next prompt go when the agent is free. Queueing a follower preserves the match. Expiry alone leaves the queue paused.
   - When the agent took an input but the match was lost or the wait expired, `taken_unmatched` leaves other holds intact and allows the next input to go once the agent is free.
   - A hold for a failed or uncertain send blocks new prompts even while idle. For other pauses a new prompt may go at once when idle.
@@ -63,6 +65,8 @@ conformance:
   cases:
     - busy prompts follow queue ownership and reject answers not_idle
   related:
+    - packages/conformance/test/prompt-holds.test.ts (ordinary staging errors and delivery timeouts)
+    - adapters/agy/test/startup.test.ts (interrupted drafts, stale frames and deferred prompts)
     - packages/conformance/test/retry.test.ts (a four-minute confirmation releases the next prompt, expiry preserves the hold and an unmatched taken input leaves unrelated holds intact)
     - "session.interrupt@1 (input.ts): not working: not_working and no keys; working: the turn ends interrupted, open interactions are cancelled, the queue stays active"
     - "session.prompt@1 (input.ts): typed but never confirmed: unknown after the delivery timeout, never typed again; a late match still delivers"
