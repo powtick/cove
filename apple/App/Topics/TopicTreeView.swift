@@ -144,8 +144,10 @@ struct TopicTreeRow: View {
 
     @ScaledMetric(relativeTo: .body) private var mark = CoveTheme.Size.mark
     @ScaledMetric(relativeTo: .body) private var disc = CoveTheme.Size.send
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var entry: SessionListEntry { row.node.entry }
+    private var stacked: Bool { row.node.open && typeSize.isAccessibilitySize }
     private var selected: Bool { row.node.isSelected(from: current) }
     private var title: String { row.node.usesMainLabel ? String(localized: "Main conversation") : entry.displayTitle }
     /// How far each level steps in: past the line down from the mark above, and its bend.
@@ -160,35 +162,29 @@ struct TopicTreeRow: View {
 
     var body: some View {
         // As in the session list, the number is a button of its own: the row's lies under the words.
-        HStack(spacing: CoveTheme.Space.s1) {
-            AgentMarkView(agentID: entry.agent, state: row.node.isQuiet ? SessionDotState.none : nil, size: mark)
-                .frame(width: disc, height: disc)
-                .background { if row.node.main { Circle().fill(CoveTheme.Colors.fill2) } }
-                .allowsHitTesting(false)
-            VStack(alignment: .leading, spacing: 0) {
-                SessionRowLabel(title: title, color: titleColor, font: CoveTheme.Typography.body)
-                if row.node.open {
-                    // Short of room the device goes first: the branch says most.
-                    ViewThatFits(in: .horizontal) {
-                        Text(verbatim: place)
-                        Text(verbatim: branch).truncationMode(.middle)
-                    }
-                    .font(CoveTheme.Typography.footnote)
-                    .foregroundStyle(selected ? CoveTheme.Colors.text2 : CoveTheme.Colors.text3)
-                    .lineLimit(1)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: CoveTheme.Space.s1) {
+                AgentMarkView(agentID: entry.agent, state: row.node.isQuiet ? SessionDotState.none : nil, size: mark)
+                    .frame(width: disc, height: disc)
+                    .background { if row.node.main { Circle().fill(CoveTheme.Colors.fill2) } }
+                    .allowsHitTesting(false)
+                if stacked { Spacer(minLength: 0) } else { label }
+                if row.sent > 0, !row.node.main {
+                    SentOutButton(
+                        sent: .init(
+                            count: row.sent, open: row.unfolded, call: row.unfolded ? nil : call, toggle: toggle))
                 }
+                if row.node.open { RowStatusMark(state: entry.dotState).allowsHitTesting(false) }
             }
-            .allowsHitTesting(false)
-            if row.sent > 0, !row.node.main {
-                SentOutButton(
-                    sent: .init(count: row.sent, open: row.unfolded, call: row.unfolded ? nil : call, toggle: toggle))
+            if stacked {
+                // Keep the words clear of the line that comes down from the mark.
+                label.padding(.leading, disc / 2 + CoveTheme.Space.s1)
             }
-            if row.node.open { RowStatusMark(state: entry.dotState).allowsHitTesting(false) }
         }
         .frame(minHeight: CoveTheme.Size.hit)
         .padding(.vertical, row.node.open ? CoveTheme.Space.s1 : 0)
         .padding(.leading, CGFloat(row.depth) * step)
-        .background { TreeLines(row: row, mark: mark, disc: disc, step: step) }
+        .background { TreeLines(row: row, mark: mark, disc: disc, step: step, stacked: stacked) }
         .padding(.horizontal, CoveTheme.Space.s2)
         .background {
             Button(action: open) { Color.clear }
@@ -204,6 +200,33 @@ struct TopicTreeRow: View {
             if row.sent > 0, !row.node.main { Button("Sent out \(row.sent)", action: toggle) }
         }
         .accessibilityIdentifier("topic-session")
+    }
+
+    private var label: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if stacked {
+                Text(verbatim: title).font(CoveTheme.Typography.body).foregroundStyle(titleColor)
+            } else {
+                SessionRowLabel(title: title, color: titleColor, font: CoveTheme.Typography.body)
+            }
+            if row.node.open {
+                Group {
+                    if stacked {
+                        Text(verbatim: place)
+                    } else {
+                        // Short of room the device goes first: the branch says most.
+                        ViewThatFits(in: .horizontal) {
+                            Text(verbatim: place)
+                            Text(verbatim: branch).truncationMode(.middle)
+                        }
+                        .lineLimit(1)
+                    }
+                }
+                .font(CoveTheme.Typography.footnote)
+                .foregroundStyle(selected ? CoveTheme.Colors.text2 : CoveTheme.Colors.text3)
+            }
+        }
+        .allowsHitTesting(false)
     }
 
     private var titleColor: Color {
@@ -227,10 +250,11 @@ private struct TreeLines: View {
     /// The width every mark stands in the middle of.
     let disc: CGFloat
     let step: CGFloat
+    let stacked: Bool
 
     var body: some View {
         Canvas { context, size in
-            let middle = size.height / 2
+            let middle = stacked ? CoveTheme.Space.s1 + disc / 2 : size.height / 2
             var path = Path()
             func x(_ level: Int) -> CGFloat { CGFloat(level) * step + disc / 2 }
             for (level, goesOn) in row.above.enumerated() where goesOn {

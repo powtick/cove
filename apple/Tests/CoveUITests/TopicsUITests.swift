@@ -83,7 +83,7 @@ final class TopicsUITests: XCTestCase {
     /// The tree is one tap from any session of the topic, and one step back from another one is the main session.
     func testTree() throws {
         try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .pad, "A page of a narrow window")
-        let app = launch()
+        let app = launch(["-UIPreferredContentSizeCategoryName", UIContentSizeCategory.large.rawValue])
         let card = app.buttons["Billing export"].firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 10))
         card.tap()
@@ -128,6 +128,33 @@ final class TopicsUITests: XCTestCase {
         XCTAssertFalse(app.tabBars.buttons["Topics"].waitForExistence(timeout: 2), "The main session is under it")
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(card.waitForExistence(timeout: 5))
+    }
+
+    /// The count and the dot must leave room for both the title and the place on a phone.
+    func testTreeAtLargestSize() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "A narrow window")
+        let size = UIContentSizeCategory.accessibilityExtraExtraExtraLarge
+        let app = launch(["-UIPreferredContentSizeCategoryName", size.rawValue])
+        let card = app.buttons["Billing export"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 10))
+        card.tap()
+        let tree = app.buttons["topic-tree"].firstMatch
+        XCTAssertTrue(tree.waitForExistence(timeout: 5))
+        tree.tap()
+        let draft = button("Draft plugin interface", in: app)
+        XCTAssertTrue(draft.waitForExistence(timeout: 5))
+        keep(app, "2-tree")
+        let traits = UITraitCollection(preferredContentSizeCategory: size)
+        let line = UIFont.preferredFont(forTextStyle: .body, compatibleWith: traits).lineHeight
+        XCTAssertGreaterThan(draft.frame.height, 4 * line, "The title and place should wrap below the controls")
+        XCTAssertTrue(draft.label.hasSuffix("MacBook Pro · lantern · feat/plugin-api"))
+        XCTAssertFalse(draft.isSelected)
+        draft.tap()
+        XCTAssertTrue(tree.waitForExistence(timeout: 5))
+        tree.tap()
+        XCTAssertTrue(draft.waitForExistence(timeout: 5))
+        XCTAssertTrue(draft.isSelected)
+        keep(app, "4-tree-child")
     }
 
     /// A wide window: the topics are one side of the sidebar, the session is beside them, and the tree comes down from
