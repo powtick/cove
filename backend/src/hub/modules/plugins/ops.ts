@@ -1,12 +1,13 @@
 // The `plugin/*` operations (docs/architecture/plugins.md §5).
 import type * as z from "zod";
 
-import { type CoveActor, type OpParams, type OpResult, type PluginEvent, PluginEventInputSchema, type PluginManifest, type PluginSettings } from "../../../ops/index.js";
+import { type CoveActor, type OpParams, type OpResult, type PluginEvent, PluginEventInputSchema } from "../../../ops/index.js";
 import type { PLUGIN_OPS } from "../../../ops/plugin.js";
-import { PluginSettingsSchema } from "../../../ops/types/plugin-settings.js";
+import { badSetting, PluginSettingsSchema } from "../../../ops/types/plugin-settings.js";
 import { SQL_STATE, sqlStateOf } from "../../../platform/db.js";
 import { PAGE_DEFAULT_LIMIT, PLUGIN_TOOL_TIMEOUT_MS } from "../../../shared/constants.js";
 import { listPluginEvents } from "../../db/repos/plugin-events.js";
+import { inboxRules } from "../../db/repos/plugin-inbox.js";
 import { findPlugin, type LibraryRow, listLibraries, listPlugins, type PluginRow } from "../../db/repos/plugins.js";
 import { type Handled, type HandlerDeps, jsonObject } from "../../handlers/context.js";
 import { type Outcome, ok, refuse } from "../../outcome.js";
@@ -55,7 +56,7 @@ export function pluginGet(deps: PluginOpDeps, p: OpParams<"plugin/get">): Reply<
   return onPlugin(deps, p.plugin, async (row) => {
     const [plugin] = await deps.module.plugins.viewsOf([row]);
     if (plugin === undefined) return refuse("not_found");
-    return ok({ result: { plugin, manifest: row.manifest, settings: row.settings, has_data: await deps.module.files.hasData(row.key) } });
+    return ok({ result: { plugin, manifest: row.manifest, settings: row.settings, inbox: await inboxRules(deps.db, row.id), has_data: await deps.module.files.hasData(row.key) } });
   });
 }
 
@@ -146,24 +147,16 @@ export function pluginUpgrade(deps: PluginOpDeps, p: OpParams<"plugin/upgrade">)
 
 // -------------------------------------------------------------------- one plugin
 
-/** The first field whose value does not fit it, or that the plugin does not have. */
-export function badSetting(manifest: PluginManifest, settings: PluginSettings): string | undefined {
-  return Object.entries(settings).find(([key, value]) => {
-    const field = manifest.config.find((one) => one.key === key);
-    if (field === undefined) return true;
-    if (field.type === "switch") return typeof value !== "boolean";
-    if (field.type === "list") return !Array.isArray(value);
-    if (typeof value !== "string") return true;
-    return field.type === "select" && value !== "" && field.options !== undefined && !field.options.some((option) => option.value === value);
-  })?.[0];
-}
-
 export function pluginUpdate(deps: PluginOpDeps, p: OpParams<"plugin/update">): Reply<"plugin/update"> {
+  if (p.inbox && (p.settings !== undefined || p.enabled !== undefined)) return Promise.resolve(refuse("invalid_settings", { field: "inbox" }));
   return onPlugin(deps, p.plugin, async (row) => {
     const settings = p.settings === undefined ? undefined : PluginSettingsSchema.safeParse(p.settings);
     const bad = settings && (settings.success ? badSetting(row.manifest, settings.data) : String(settings.error.issues[0]?.path[0]));
     if (bad !== undefined) return refuse("invalid_settings", { field: bad });
-    const done = await deps.module.plugins.apply(row.id, { ...(settings?.success && { settings: settings.data }), ...(p.enabled !== undefined && { enabled: p.enabled }) }, p.version);
+    const done = p.inbox
+      ? await deps.module.plugins.events.configure(row.id, p.inbox, p.version)
+      : await deps.module.plugins.apply(row.id, { ...(settings?.success && { settings: settings.data }), ...(p.enabled !== undefined && { enabled: p.enabled }) }, p.version);
+    if (done === "invalid") return refuse("invalid_settings", { field: "inbox.type" });
     if (done === "gone") return refuse("not_found");
     const result = await pluginResult(deps, row.id);
     return done === "stale" && result.ok ? refuse("conflict", { current: jsonObject(result.value.result.plugin) }) : result;
@@ -234,7 +227,7 @@ export function pluginEvents(deps: PluginOpDeps, p: OpParams<"plugin/events">): 
   return onPlugin(deps, p.plugin, async (row) => {
     const limit = p.limit ?? PAGE_DEFAULT_LIMIT;
     const cursor = deps.cursor("plugin_events", row.id);
-    const rows = await listPluginEvents(deps.db, row.id, { type: p.type, after: p.after, limit: limit + 1 });
+    const rows = await listPluginEvents(deps.db, row.id, { entry: p.entry, type: p.type, after: p.after, limit: limit + 1 });
     return ok({ result: { ...page(rows, limit), cursor } });
   });
 }

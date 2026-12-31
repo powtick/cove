@@ -14,6 +14,7 @@ export interface Notice extends PushLocation {
   subject?: string | undefined;
   background?: PushBody["background"];
   /** A scheduled task's run tells this itself; `session` is the task when the run has none. */
+  event?: PushBody["event"];
   task?: PushBody["task"];
 }
 

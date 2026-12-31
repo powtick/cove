@@ -1,5 +1,5 @@
 // `inbox_entries` (docs/architecture/inbox.md §5), and how far the inbox has read each session.
-import type { InboxEntry } from "../../../ops/index.js";
+import { type InboxEntry, InboxEntrySchema } from "../../../ops/index.js";
 import type { SqlRow, SqlRunner } from "../../../platform/db.js";
 import { PushBodySchema } from "../../../shared/schemas/push.js";
 import { flag, IDS, idList, int, iso, json, text, textOrNull } from "./row.js";
@@ -96,7 +96,7 @@ export async function markEntry(tx: SqlRunner, entry: { readonly id: string; rea
 
 const VIEW = `select e.id, e.version, ${COLUMNS.split(", ")
   .map((c) => `e.${c}`)
-  .join(", ")}, p.icon as plugin_icon, s.topic_id, d.name as device,
+  .join(", ")}, e.event_details, p.icon as plugin_icon, s.topic_id, d.name as device,
     coalesce(t.name, abp_projection(su.summary)->>'title', s.name, s.id, e.reason, 'Cove') as title, coalesce(abp_projection(su.summary)->'agent'->>'id', t.action->>'agent') as agent,
     coalesce(s.seen_at >= e.event_at, false) or coalesce(t.failure_seen_at >= e.event_at, false) as seen
   from inbox_entries e left join plugins p on p.id=e.plugin_id left join tasks t on t.id = e.task_id left join sessions s on s.id = e.session_id
@@ -119,6 +119,7 @@ function viewRow(r: SqlRow): EntryView {
     view: {
       ...entry,
       id: text(r, "id"),
+      ...(r.event_details != null && { event: InboxEntrySchema.shape.event.parse(json(r, "event_details")) }),
       ...(typeof r.plugin_icon === "string" && { plugin_icon: text(r, "plugin_icon") }),
       version: int(r, "version"),
       state,

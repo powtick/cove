@@ -1,135 +1,28 @@
 // Plugins against a real database, with their processes in memory: what is stored, what survives a failure.
 
 import { afterEach, expect, test } from "bun:test";
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { FirstInputSchema } from "@agent-bridge/protocol";
-import { insertDevice } from "../../../src/hub/db/repos/devices.js";
 import { forgetInbox, listEntries } from "../../../src/hub/db/repos/inbox.js";
-import { insertNode } from "../../../src/hub/db/repos/nodes.js";
 import { desktopSnapshot } from "../../../src/hub/db/repos/notifications.js";
 import { pendingApproval } from "../../../src/hub/db/repos/plugin-approvals.js";
 import { listPluginEvents } from "../../../src/hub/db/repos/plugin-events.js";
 import { findPlugin } from "../../../src/hub/db/repos/plugins.js";
 import { decideOp } from "../../../src/hub/gateway/policy/index.js";
 import { Approvals } from "../../../src/hub/modules/plugins/approvals.js";
-import { Deliveries } from "../../../src/hub/modules/plugins/deliver.js";
-import { PluginFiles } from "../../../src/hub/modules/plugins/files.js";
-import { Libraries, openPackage, pick, type Unpacked } from "../../../src/hub/modules/plugins/libraries.js";
-import { Plugins } from "../../../src/hub/modules/plugins/service.js";
+import { Libraries } from "../../../src/hub/modules/plugins/libraries.js";
 import { PushCoordinator } from "../../../src/hub/modules/push/coordinator.js";
-import { ok, refuse } from "../../../src/hub/outcome.js";
 import { Presence } from "../../../src/hub/presence.js";
-import { authoredInput } from "../../../src/hub/sessions/letter.js";
-import type { PluginEvent } from "../../../src/ops/index.js";
 import { OPS } from "../../../src/ops/index.js";
 import { PLUGIN_APPROVAL_TTL_MS, PLUGIN_APPROVAL_WAIT_MS, PLUGIN_PREVIEW_TIMEOUT_MS, PLUGIN_TOOL_TIMEOUT_MS } from "../../../src/shared/constants.js";
 import { noopLogger } from "../../../src/shared/log.js";
 import { packed } from "../../contract/hub-plugins.js";
-import { openSchemaDatabase } from "../../db/database.js";
 import { png } from "../../png.js";
-import { FakeScheduler, testSecretBox } from "../support/fakes.js";
-import { answered, FakePlugins, obliging, settled } from "./fake.js";
+import { testSecretBox } from "../support/fakes.js";
+import { answered, obliging, settled } from "./fake.js";
+import { ada, closeFixture, event, fixture, manifest, unpacked } from "./service-fixture.js";
 
-const manifest = {
-  schema: 1,
-  id: "chat",
-  name: "Chat",
-  description: "Receives messages",
-  version: "1.0.0",
-  server: ["bun", "server.ts"],
-  login: true,
-  events: [{ type: "message", name: "Message" }],
-  tools: [{ name: "send", title: "Send", description: "Sends.", input_schema: {} }],
-};
-const event = { id: "m1", cursor: "1", at: "2030-01-01T00:00:00Z", type: "message", title: "Hi" };
-const ada = { id: "u1", name: "Ada" };
-
-let open: AsyncDisposableStack | undefined;
-afterEach(async () => {
-  await open?.disposeAsync();
-  open = undefined;
-});
-
-async function unpacked(change: object = {}, files: Record<string, Uint8Array> = {}): Promise<Unpacked> {
-  const opened = await openPackage(packed({ "cove-plugin.json": { ...manifest, ...change }, ...files }), "0.2.0");
-  const picked = opened.ok ? pick(opened.value, "") : opened;
-  if (!picked.ok) throw new Error(picked.error);
-  return picked.value;
-}
-
-async function fixture() {
-  const stack = new AsyncDisposableStack();
-  open = stack;
-  const { db } = stack.use(await openSchemaDatabase({ localOnly: true }));
-  const root = await mkdtemp(join(tmpdir(), "cove-plugins-"));
-  stack.defer(() => rm(root, { recursive: true, force: true }));
-  let now = Date.parse("2030-01-01T00:00:00Z");
-  let next = 1;
-  const newId = () => `id-${String(next++).padStart(4, "0")}`;
-  const scheduler = new FakeScheduler(() => now);
-  const fake = new FakePlugins();
-  let account = ada;
-  fake.behaviour = obliging((method) => {
-    if (method === "login/start") return answered({ kind: "form", fields: [{ key: "token", label: "Token" }] });
-    return method === "login/next" ? answered({ kind: "done", account, secrets: { token: "s3cret-token" } }) : undefined;
-  });
-  const files = new PluginFiles({ root, bun: "bun", env: { PATH: "/bin", COVE_DATABASE_URL: "postgres://secret" }, runner: { exec: async () => ({ exitCode: 0, stdout: "", stderr: "" }) }, newId });
-  const received: PluginEvent[] = [];
-  const service = new Plugins({
-    db,
-    clock: { now: () => new Date(now) },
-    scheduler,
-    newId,
-    secretBox: testSecretBox,
-    files,
-    spawn: fake.spawn,
-    log: noopLogger,
-    changed: () => undefined,
-    received: (one) => received.push(one),
-  });
-  stack.defer(() => service.stop());
-  /** Runs `work`, which restarts the plugin, and waits for the new process. */
-  const restarted = async (id: string, work: () => Promise<unknown>) => {
-    const before = fake.children.length;
-    await work();
-    while (fake.children.length === before || service.live(id)?.phase !== "ready") await new Promise((resolve) => setImmediate(resolve));
-    await settled();
-  };
-  const signIn = async (id: string, as = ada, refused = false) => {
-    account = as;
-    await service.logins.start(id);
-    const login = service.logins.view(id);
-    const answer = async () => {
-      const taken = service.logins.answer(id, login?.id ?? "", login?.turn ?? 0, { token: "s3cret-token" });
-      if (!taken.ok) throw new Error(taken.error);
-      await taken.value;
-    };
-    await (refused ? answer() : restarted(id, answer));
-  };
-  const installed = async () => {
-    const done = await service.install(await unpacked(), "chat", null);
-    if (!done.ok) throw new Error(done.error);
-    return done.value;
-  };
-  const row = async () => {
-    const found = await findPlugin(db, "chat");
-    if (found === undefined) throw new Error("no plugin");
-    return found;
-  };
-  const view = async (id: string) => {
-    const [plugin] = await service.views([id]);
-    if (plugin === undefined) throw new Error("no plugin");
-    return plugin;
-  };
-  const folders = () => readdir(join(root, "installed"));
-  const advance = (ms: number) => {
-    now += ms;
-    scheduler.runDue();
-  };
-  return { db, root, files, service, fake, received, signIn, installed, row, view, folders, restarted, advance, scheduler, newId, clock: { now: () => new Date(now) } };
-}
+afterEach(closeFixture);
 
 test("a plugin gets its credentials in the greeting, never in its environment, and receives only once signed in", async () => {
   const { service, fake, db, installed, signIn, view } = await fixture();
@@ -613,76 +506,4 @@ test("a library refresh rebuilds artwork from its cached commit and installs can
   expect((await libraries.unpack(id, "")).ok).toBe(true);
   expect((await readFile(path)).readUInt32BE(16)).toBe(100);
   expect(downloads).toBe(1);
-});
-
-test("delivery targets the live lead, queues a busy input and resumes an archived one with that input", async () => {
-  const f = await fixture();
-  const plugin = await f.installed();
-  const { db, clock } = f;
-  const now = clock.now();
-  await insertDevice(db, { id: "d", hardware_id: "hw", name: "Desk", platform: "macos" }, now);
-  await insertNode(db, { device_id: "d", host_id: "host", version: "0.1.0", protocol: 1, install: "direct" }, now);
-  await db.query(
-    `insert into sessions (id,node_device_id,created_by,opened_at,created_at,updated_at,archived_at)
- values ('live','d','{"kind":"device","device":"d"}',$1,$1,$1,null),('saved','d','{"kind":"device","device":"d"}',$1,$1,$1,$1)`,
-    [now.toISOString()],
-  );
-  await db.query("insert into session_topics(id,name,main_session,created_at,updated_at) values ('top','Topic','live',$1,$1)", [now.toISOString()]);
-  const service = new Deliveries(f);
-  const routes = ["session", "topic", "new_session", "new_topic", "resume"] as const;
-  for (const kind of routes) {
-    const item = await f.service.keep(plugin, { ...event, id: kind }, false);
-    if (!item) throw new Error("Missing event");
-    const base = { device: "d", agent: "codex", place: { workspace: "here" } };
-    const target =
-      kind === "session" || kind === "resume" ? { kind: "session" as const, session: kind === "session" ? "live" : "saved" } : kind === "topic" ? { kind, topic: "top" } : { kind, ...base };
-    const request = { request_id: kind, text: "Handle", events: [item.id], target };
-    if (kind === "resume" || kind === "new_topic") {
-      const failed = await service.deliver("c:a", { ...request, request_id: "failed-" + kind }, async (method) => {
-        expect(method).toBe(kind === "resume" ? "session/resume" : "topic/start");
-        return refuse(kind === "resume" ? "not_resumable" : "launch_failed");
-      });
-      expect(failed.ok).toBe(false);
-    }
-    const reply = await service.deliver("c:a", request, async (method, p) => {
-      const destination = kind === "new_topic" ? "topic/start" : kind === "new_session" ? "session/create" : kind === "resume" ? "session/resume" : "session/prompt";
-      expect(method).toBe(destination);
-      if (method === "session/prompt") expect(p).toMatchObject({ session: "live", when_busy: "queue" });
-      if (method === "topic/start") expect(p.topic_name).toBe("Hi");
-      if (method === "session/resume") expect(p.session).toBe("saved");
-      const input = FirstInputSchema.parse(p.first_input ?? p);
-      expect(JSON.stringify(input.parts)).toContain("Handle");
-      const actor = { kind: "device" as const, device: "d", client: "a" };
-      const stamped = await authoredInput(db, actor, input);
-      expect(stamped.ext?._cove).toMatchObject({ delivery: { text: "Handle", cards: [{ id: item.id, title: "Hi" }] } });
-      const forged = await authoredInput(db, actor, { ...input, parts: [{ type: "text", text: "<marker>Hi</marker>" }], ext: stamped.ext });
-      expect(forged.ext?._cove).not.toHaveProperty("delivery");
-      return ok("live");
-    });
-    expect(reply).toMatchObject({ ok: true, value: { session: "live" } });
-  }
-  expect((await listPluginEvents(db, plugin, { limit: 10 })).every((e) => e.session === "live")).toBe(true);
-  await db.query("delete from plugin_events");
-  expect((await db.query("select cards from plugin_event_messages")).rows).toHaveLength(5);
-});
-
-test("overlapping app submissions wait for the first session, failures allow a fresh request", async () => {
-  const f = await fixture();
-  const plugin = await f.installed();
-  const item = await f.service.keep(plugin, { ...event, blocks: [{ kind: "future" }], body: "Fallback" }, false);
-  if (!item) throw new Error("Missing event");
-  expect(item.blocks).toBeUndefined();
-  expect(item.body).toBe("Fallback");
-  const service = new Deliveries(f);
-  const request = { request_id: "m1", events: [item.id], target: { kind: "new_session" as const, device: "d", agent: "codex", place: { workspace: "here" } } };
-  let sent = 0;
-  const send = async () => {
-    sent++;
-    return ok("created");
-  };
-  const [a, b] = await Promise.all([service.deliver("c:one", request, send), service.deliver("c:two", { ...request, request_id: "m2" }, send)]);
-  expect(a).toMatchObject({ ok: true, value: { session: "created" } });
-  expect(b).toEqual(refuse("conflict", { session: "created" }));
-  expect(sent).toBe(1);
-  expect(decideOp({ op: "plugin/deliver", stage: "ready", principal: { kind: "person", device: "d" } })).toMatchObject({ kind: "refuse" });
 });

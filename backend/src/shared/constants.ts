@@ -235,6 +235,7 @@ export const PRESENCE_SESSIONS_MAX = 8;
 /** Interval for coalescing presence reports during continuous activity. */
 export const PRESENCE_REPORT_INTERVAL_MS = 30 * SECOND_MS;
 /** A phone is notified when the desktop alert was not acted on for this long. */
+export const PLUGIN_EVENT_NOTICE_MS = 1000;
 export const PUSH_ESCALATE_MS = 3 * MINUTE_MS;
 export const APNS_JWT_REFRESH_MS = 50 * MINUTE_MS;
 export const APNS_REQUEST_TIMEOUT_MS = 15 * SECOND_MS;

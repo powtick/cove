@@ -52,7 +52,8 @@ JSON-RPC 2.0 over standard input and output, one message per line, at most 2 MB.
 | hub | `tools/preview { name, arguments, caller }` | Optional, side-effect free. May await read-only lookups. If a target cannot be identified, fail the preview. Return a structured [approval card](#approval-cards) within 15 seconds. Include every target and the full content to be acted on. Method not found (`-32601`) selects the tool title and formatted arguments. Other failures stop the call |
 | hub | `tools/call { name, arguments, caller }` | An MCP tool result; 60 seconds from dispatch, including approved calls. `caller` is `{ approved?, session?, device?, repo?: { id, name } }`: `device` is a name, `repo.id` the remote address without scheme (`github.com/owner/repo`) or, without a remote, an id of this device's |
 | hub | `ping` | Every 30 seconds; two unanswered in a row restart the plugin |
-| plugin | `event` | One event. **Answered once it is stored**; the plugin sends the next one after that |
+| plugin | `event` | One event. Wait for the hub to acknowledge durable storage before continuing. |
+| plugin | `events/batch` | `{ events }`, a nonempty catch-up page within the same line limit. Wait for acknowledgement before sending the next page. The hub validates the entire page, deduplicates service ids, commits it with its last cursor, and groups client updates. A rejected page does not move the cursor. |
 | plugin | `secrets/update { secrets }` | A refreshed token |
 | plugin | `login/expired` (notification) | The service no longer accepts the credentials |
 | plugin | `problem { message }` (notification) | The service cannot be reached; `null` when it works again |

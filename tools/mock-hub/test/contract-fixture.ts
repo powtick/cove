@@ -286,7 +286,10 @@ export function seedMock(state: MockState, seed: Seed): void {
   if (seed.kind === "pagination") {
     state.plugins.libraries.set(ids.secondPluginLibrary, { id: ids.secondPluginLibrary, url: newLibraryUrl, ...library });
     const first = state.plugins.installed.get(ids.plugin);
-    if (first) state.plugins.installed.set(ids.secondPlugin, { ...first, key: "second", id: ids.secondPlugin });
+    if (first) {
+      first.events.push({ id: ids.secondPluginEvent, plugin: ids.plugin, type: pluginEvent.type, title: pluginEvent.title, at: now, received_at: now, test: false });
+      state.plugins.installed.set(ids.secondPlugin, { ...first, key: "second", id: ids.secondPlugin, events: [] });
+    }
   }
   state.requests.clear();
   state.requests.set(ids.completedRequest, { request_id: ids.completedRequest, caller: ids.ownerClient, op: "_cove/worktree/create", fingerprint: "fixture", state: "done" });

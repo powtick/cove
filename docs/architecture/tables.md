@@ -528,20 +528,9 @@ Index `(session_id, id desc)` for paging history. On a successful switch, the ga
 
 #### `plugin_events`: events received
 
-| Column | Type | Constraint |
-|---|---|---|
-| `id` | `text` | PK (UUIDv7: the order they were kept in) |
-| `plugin_id` | `text` | not null; FK → `plugins(id)` on delete cascade |
-| `event_id` | `text` | not null (the plugin's own id of the event) |
-| `type`, `title` | `text` | not null |
-| `happened_at`, `received_at` | `timestamptz` | not null |
-| `source`, `link`, `actor`, `blocks` | `jsonb` | Nullable |
-| `inbox_entry` | `text` | Nullable FK → `inbox_entries(id)` on delete set null, indexed with time and id |
-| `key`, `summary`, `body` | `text` | Nullable |
-| `test` | `boolean` | not null |
-
-- unique `(plugin_id, event_id)`: a repeated event is kept once. Indexes `(plugin_id, id desc)`, `(plugin_id, type, id desc)`, `(received_at)`.
-- Kept for 30 days, cleaned by `jobs`' `cleanup_plugin_events`. `check_plugin_libraries` looks for new versions once a day.
+- Required text columns are `id` (UUIDv7 primary key in receipt order), `plugin_id` (cascading FK to `plugins`), `event_id` (the service id), `type` and `title`. Also required are `happened_at` and `received_at` (timestamptz) and `test` (boolean).
+- Optional fields are `key`, `summary` and `body` (text), `source`, `link`, `actor` and `blocks` (JSONB), and `inbox_entry` (text FK to `inbox_entries`, set null on deletion and indexed with occurrence time and id).
+- Unique `(plugin_id, event_id)`. Indexes on `(plugin_id, id desc)`, `(plugin_id, type, id desc)` and `received_at`. `cleanup_plugin_events` expires events after 30 days. `check_plugin_libraries` checks for new versions daily.
 
 **`plugin_event_messages`** stores `input_id text` (primary key), a unique pair of `scope` and `request_id`, optional `run_id` and `session_id`, a SHA-256 digest of the full input, the caption, display cards in JSON and `created_at`. The session index supports history lookups. Receipts survive plugin removal and event expiry. **`plugin_event_links`** joins events to these inputs with cascading foreign keys, an input index, and one manual delivery per event enforced by a partial unique index. Lock the events in id order before allocating a receipt. Device I/O starts only after commit.
 
@@ -577,7 +566,7 @@ ABP hosted tables are written only in `abp-store/`'s own transactions, never in 
 | Task due | `domain_settings` (read) → `tasks` (`for update`, check that the job's time is still `next_at`) → `task_runs` (insert `running`, `queued` or `skipped`) → `tasks` (next time) → `jobs` (delete this one, insert the next) |
 | Task run starts or ends | `tasks` (`for update`) → `task_runs`. The launch itself happens outside the transaction |
 | Plugin decision | `plugin_approvals` → `inbox_entries` |
-| Plugin event | `plugins` (`for update`: the type exists) → `plugin_events` (insert, nothing when it is there) → `plugins` (cursor) |
+| Plugin event | `plugins` for update → `plugin_events` (deduplicate) → `inbox_entries` in id order → cursor on the locked plugin |
 | Remove a node being updated | After device and session wrap-up, the removal transaction locks `updates`, then marks the corresponding `update_targets` failed; when the whole round ends it deletes the corresponding `jobs` |
 | All-updates start | `updates` (insert) → `update_targets` (insert) → `jobs` (`update_round`) → `audit_log` |
 | After restore | `devices` (`for update`) → `nodes` (read) → `clients` → `credentials` → `tasks` → `jobs` (delete task due times) → `audit_log`; device wrap-up |

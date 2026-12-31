@@ -17,12 +17,11 @@ import {
 import type { SpawnChild } from "../../../platform/child.js";
 import type { Scheduler } from "../../../platform/clock.js";
 import { type SecretBox, sha256Hex } from "../../../platform/crypto.js";
-import type { SqlDatabase } from "../../../platform/db.js";
-import type { Clock } from "../../../shared/clock.js";
 import { PLUGIN_PROTOCOL_VERSION } from "../../../shared/constants.js";
 import type { Logger } from "../../../shared/log.js";
 import type { FrozenCall } from "../../db/repos/plugin-approvals.js";
-import { insertPluginEvent, lastPluginEvents } from "../../db/repos/plugin-events.js";
+import { lastPluginEvents } from "../../db/repos/plugin-events.js";
+import { removeEventGroups } from "../../db/repos/plugin-inbox.js";
 import {
   changePlugin,
   deletePlugin,
@@ -32,7 +31,6 @@ import {
   librariesById,
   listPlugins,
   lockPlugin,
-  moveCursor,
   type NewPlugin,
   type PluginChange,
   type PluginRow,
@@ -44,6 +42,7 @@ import {
 } from "../../db/repos/plugins.js";
 import { type Outcome, ok, refuse } from "../../outcome.js";
 import { eventBlocks } from "./cards.js";
+import { type EventPorts, PluginEvents } from "./events.js";
 import type { PluginFiles } from "./files.js";
 import type { Unpacked } from "./libraries.js";
 import { PluginLog } from "./log.js";
@@ -54,18 +53,14 @@ import { PluginRunner, type RunSpec, type Started } from "./runner.js";
 import { toolEntries } from "./tools.js";
 import { canWork, type PluginLive, pluginState, pluginView } from "./view.js";
 
-export interface PluginsDeps {
-  readonly db: SqlDatabase;
-  readonly clock: Clock;
+export interface PluginsDeps extends EventPorts {
   readonly scheduler: Scheduler;
-  readonly newId: () => string;
   readonly secretBox: SecretBox;
   readonly files: PluginFiles;
   readonly spawn: SpawnChild;
   readonly log: Logger;
   /** Tells the clients: these plugins changed, or are gone. */
   readonly changed: (plugins: readonly string[]) => void;
-  readonly received: (event: PluginEvent) => void;
 }
 
 interface Entry {
@@ -85,10 +80,12 @@ export class Plugins {
   /** Installing, upgrading, changing and removing one plugin happen one after the other. */
   readonly #turns = new Map<string, Promise<unknown>>();
   readonly logins: Logins;
+  readonly events: PluginEvents;
   #stopped = false;
 
   constructor(deps: PluginsDeps) {
     this.#deps = deps;
+    this.events = new PluginEvents(deps);
     this.logins = new Logins({
       newId: deps.newId,
       call: (plugin, method, params, timeoutMs) => this.call(plugin, method, params, timeoutMs),
@@ -295,7 +292,12 @@ export class Plugins {
     this.logins.drop(id);
     await entry?.runner.stop();
     this.#entries.delete(id);
-    await this.#deps.db.transaction((tx) => deletePlugin(tx, id));
+    const ids = await this.#deps.db.transaction(async (tx) => {
+      await lockPlugin(tx, id);
+      await deletePlugin(tx, id);
+      return removeEventGroups(tx, id, this.#deps.clock.now());
+    });
+    if (ids.length) await this.#deps.eventInbox?.changed(ids);
     await this.#deps.files.remove(folder);
     await this.#deps.files.closeData(key, withData);
   }
@@ -397,6 +399,11 @@ export class Plugins {
   // ------------------------------------------------------------------ what they send
 
   async #request(id: string, method: string, params: JsonObject): Promise<RpcAnswer> {
+    if (method === "events/batch") {
+      const batch = Recent.safeParse(params);
+      if (!batch.success || !batch.data.events.length) return { ok: false, code: RPC_ERROR.invalidParams, message: "events: expected a nonempty page of valid events" };
+      return (await this.events.batch(id, batch.data.events)) ? DONE : { ok: false, code: RPC_ERROR.invalidParams, message: "events: unrecognized event type" };
+    }
     if (method === "event") return this.#event(id, params);
     if (method === "secrets/update") return this.#secrets(id, params.secrets);
     return { ok: false, code: RPC_ERROR.methodNotFound, message: `Cove has no ${method}` };
@@ -421,17 +428,8 @@ export class Plugins {
   }
 
   /** Stores an event together with where to go on from. `undefined` for a type the plugin does not have, `null` for one it sent before. */
-  async keep(id: string, event: PluginEventInput, test: boolean): Promise<PluginEvent | null | undefined> {
-    const { db, newId, clock } = this.#deps;
-    const kept = await db.transaction(async (tx) => {
-      const row = await lockPlugin(tx, id);
-      if (row?.manifest.events.some((one) => one.type === event.type) !== true) return undefined;
-      const stored = await insertPluginEvent(tx, { id: newId(), plugin: id, event: { ...event, blocks: eventBlocks(event.blocks) }, test }, clock.now());
-      if (event.cursor !== undefined) await moveCursor(tx, id, event.cursor);
-      return stored ?? null;
-    });
-    if (kept) this.#deps.received(kept);
-    return kept;
+  keep(id: string, event: PluginEventInput, test: boolean) {
+    return this.events.keep(id, event, test);
   }
 
   async #secrets(id: string, given: JsonValue | undefined): Promise<RpcAnswer> {

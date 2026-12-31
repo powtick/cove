@@ -10,6 +10,7 @@ import {
   Id,
   PluginApprovalResultSchema,
   PluginEventSchema,
+  PluginInboxRuleSchema,
   PluginKey,
   PluginLibrarySchema,
   PluginManifestSchema,
@@ -55,7 +56,12 @@ export const PLUGIN_OPS = {
   "plugin/get": defineOp({
     description: "One plugin, its manifest and its settings.",
     params: z.object({ plugin: Ref }),
-    result: PluginResult.extend({ manifest: PluginManifestSchema, settings: Settings, has_data: z.boolean().optional().describe("It has something in its data folder.") }),
+    result: PluginResult.extend({
+      manifest: PluginManifestSchema,
+      settings: Settings,
+      inbox: z.array(PluginInboxRuleSchema).optional(),
+      has_data: z.boolean().optional().describe("It has something in its data folder."),
+    }),
     ...read,
   }),
   "plugin/icon": defineOp({
@@ -115,7 +121,7 @@ export const PLUGIN_OPS = {
   }),
   "plugin/update": defineOp({
     description: "Changes a plugin's settings, or turns it off and on. It restarts with the new settings.",
-    params: z.object({ plugin: Ref, version: Version, settings: Settings.optional(), enabled: z.boolean().optional() }),
+    params: z.object({ plugin: Ref, version: Version, settings: Settings.optional(), enabled: z.boolean().optional(), inbox: PluginInboxRuleSchema.extend({ enabled: z.boolean() }).optional() }),
     result: PluginResult,
     errors: ["invalid_settings"],
     ...app,
@@ -161,7 +167,7 @@ export const PLUGIN_OPS = {
   }),
   "plugin/events": defineOp({
     description: "The events a plugin received, newest first.",
-    params: z.object({ plugin: Ref, type: z.string().min(1).optional(), ...pageParams }),
+    params: z.object({ plugin: Ref, type: z.string().min(1).optional(), entry: Id.optional(), ...pageParams }),
     result: watchedPage(PluginEventSchema),
     ...read,
     paged: true,

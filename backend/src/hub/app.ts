@@ -18,8 +18,8 @@ import { AddressLimiter } from "./auth/limiter.js";
 import { WatchedStore } from "./db/abp-store/watched.js";
 import { forgetInbox } from "./db/repos/inbox.js";
 import { nodeHosts } from "./db/repos/nodes.js";
+import { recoverPluginNotices } from "./db/repos/plugin-notices.js";
 import { orphanUnfinished } from "./db/repos/requests.js";
-import { sessionLocation } from "./db/repos/session-location.js";
 import { ResourceBoard } from "./devices/resources.js";
 import type { FsBlobStore } from "./files/fs-blob-store.js";
 import type { AttachmentStore } from "./files/store.js";
@@ -38,7 +38,8 @@ import { HubHttp } from "./http/router.js";
 import { beginInbox } from "./modules/inbox/begin.js";
 import { concernsInbox } from "./modules/inbox/fold.js";
 import { Inbox } from "./modules/inbox/service.js";
-import { type PluginMachine, type PluginModule, pluginModule } from "./modules/plugins/module.js";
+import type { PluginMachine, PluginModule } from "./modules/plugins/module.js";
+import { wirePlugins } from "./modules/plugins/wire.js";
 import { PushCoordinator } from "./modules/push/coordinator.js";
 import { pushReader, withdrawAll } from "./modules/push/timeline.js";
 import type { NodeIdentity } from "./nodes/authenticate.js";
@@ -162,8 +163,8 @@ export class HubApp {
     const modules = options.modules ?? DEFAULT_MODULES;
     const wake = options.wakeJobs ?? (() => undefined);
     this.push = modules.includes("push") ? new PushCoordinator({ db, clock, scheduler, domain: options.hub.id, newId, box: this.#secretBox, wake, mobile, presence: this.presence }) : undefined;
-    this.inbox = modules.includes("inbox") ? new Inbox({ db, clock, newId, domain: options.hub.id, presence: this.presence, changed: (ids) => this.gateway.publisher.inbox(ids) }) : undefined;
-    this.plugins = this.#makePlugins(options, modules);
+    this.inbox = modules.includes("inbox") ? this.#makeInbox(options) : undefined;
+    this.plugins = modules.includes("plugins") ? this.#makePlugins(options) : undefined;
     this.schedules = modules.includes("automations")
       ? wireSchedules({ db, clock, scheduler, newId, push: this.push, inbox: this.inbox, wake, log: this.#log, gateway: () => this.gateway, capabilities: (device) => this.#capabilities(device) })
       : undefined;
@@ -224,26 +225,23 @@ export class HubApp {
     this.http = this.#makeHttp(options);
   }
 
-  #makePlugins(options: HubAppOptions, modules: readonly HubModule[]): PluginModule | undefined {
-    if (!modules.includes("plugins") || options.plugins === undefined) return undefined;
-    const { db, clock, scheduler, newId, attachmentStore: attachments, hub } = options;
-    return pluginModule(options.plugins, {
-      ...{ db, clock, scheduler, newId, attachments, hubVersion: hub.version, secretBox: this.#secretBox, log: this.#log },
-      changed: (ids) => runDetached("plugins_changed", this.gateway.publisher.plugins(ids), (task) => this.#log.error(task, {})),
-      received: (event) => this.gateway.publisher.pluginEvent(event),
-      approval: this.inbox && {
-        inboxChanged: (ids) => this.gateway.publisher.inbox(ids),
-        announce: async (id, session, at, closed) => {
-          await this.push?.pluginApproval(id, session, at, closed);
-        },
-        tell: async (id, session, text) => {
-          const location = await sessionLocation(db, session);
-          if (!location || location.archived_at) return false;
-          const { reply, effects } = await this.gateway.callCli({ kind: "system" }, "session/prompt", { session, input_id: id, parts: [{ type: "text", text }], when_busy: "queue" }, () => true, id);
-          await this.gateway.applyEffects(effects);
-          return reply.ok;
-        },
+  #makePlugins({ plugins, db, clock, scheduler, newId, attachmentStore: attachments, hub }: HubAppOptions) {
+    if (!plugins) return;
+    const runtime = { db, clock, scheduler, newId, attachments, hubVersion: hub.version, secretBox: this.#secretBox, log: this.#log };
+    return wirePlugins(plugins, { ...runtime, push: this.push, inbox: this.inbox, gateway: () => this.gateway });
+  }
+
+  #makeInbox({ db, clock, newId, hub }: HubAppOptions) {
+    return new Inbox({
+      db,
+      clock,
+      newId,
+      domain: hub.id,
+      presence: this.presence,
+      eventChanged: async (ids) => {
+        await this.push?.pluginEvents(ids);
       },
+      changed: (ids) => this.gateway.publisher.inbox(ids),
     });
   }
 
@@ -284,6 +282,7 @@ export class HubApp {
     if (!app.push) await withdrawAll(options.db, options.clock.now());
     if (app.inbox) await beginInbox(options.db, app.inbox, options.hub.id, options.clock.now());
     else await forgetInbox(options.db);
+    if (app.inbox && app.push) await app.push.pluginEvents(await recoverPluginNotices(options.db));
     for (const follower of app.#followers) await follower.recover();
     for (const node of await nodeHosts(options.db)) {
       // A removal the hub stopped in the middle of is finished before the sessions are read again.
@@ -374,6 +373,7 @@ export class HubApp {
     this.#switchCoordinator.close();
     this.plugins?.approvals?.stop();
     await this.plugins?.plugins.stop();
+    await this.push?.flushPluginEvents();
     await this.fsDownloads.close().catch(() => this.#log.error("fs_download_close", {}));
     await this.#fileCleanup;
     await this.gateway.closeAll("hub_restarting");

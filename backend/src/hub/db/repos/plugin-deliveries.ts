@@ -2,11 +2,11 @@
 import { isJsonObject, type JsonObject } from "@agent-bridge/protocol";
 import { sha256Hex } from "../../../platform/crypto.js";
 import type { SqlRunner } from "../../../platform/db.js";
-import { eventRow } from "./plugin-events.js";
+import { EVENT_COLUMNS, eventRow } from "./plugin-events.js";
 import { first, IDS, idList, int, json, text, textOrNull } from "./row.js";
 
 export async function deliveryEvents(tx: SqlRunner, ids: string[]) {
-  const read = await tx.query(`select * from plugin_events where id in ${IDS} order by id for update`, [idList(ids)]);
+  const read = await tx.query(`select ${EVENT_COLUMNS},event_id,inbox_entry from plugin_events where id in ${IDS} order by id for update`, [idList(ids)]);
   return read.rows.map((row) => ({ event: eventRow(row), external: text(row, "event_id"), entry: textOrNull(row, "inbox_entry") }));
 }
 

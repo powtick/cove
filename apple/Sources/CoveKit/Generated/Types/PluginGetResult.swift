@@ -10,13 +10,21 @@ public struct PluginGetResult: Codable, Hashable, Sendable {
     /// By field key: a string (`text`, `select`), a boolean (`switch`) or a list of strings
     /// (`list`).
     public var settings: JSONObject
+    public var inbox: [PluginInboxRule]?
     /// It has something in its data folder.
     public var hasData: Bool?
 
-    public init(plugin: Plugin, manifest: PluginManifest, settings: JSONObject, hasData: Bool? = nil) {
+    public init(
+        plugin: Plugin,
+        manifest: PluginManifest,
+        settings: JSONObject,
+        inbox: [PluginInboxRule]? = nil,
+        hasData: Bool? = nil
+    ) {
         self.plugin = plugin
         self.manifest = manifest
         self.settings = settings
+        self.inbox = inbox
         self.hasData = hasData
     }
 
@@ -24,6 +32,7 @@ public struct PluginGetResult: Codable, Hashable, Sendable {
         case plugin
         case manifest
         case settings
+        case inbox
         case hasData = "has_data"
     }
 
@@ -32,6 +41,7 @@ public struct PluginGetResult: Codable, Hashable, Sendable {
         self.plugin = try c.decode(Plugin.self, forKey: .plugin)
         self.manifest = try c.decode(PluginManifest.self, forKey: .manifest)
         self.settings = try c.decode(JSONObject.self, forKey: .settings)
+        self.inbox = try c.decodeIfPresent([PluginInboxRule].self, forKey: .inbox)
         self.hasData = try c.decodeIfPresent(Bool.self, forKey: .hasData)
     }
 
@@ -40,6 +50,7 @@ public struct PluginGetResult: Codable, Hashable, Sendable {
         try c.encode(self.plugin, forKey: .plugin)
         try c.encode(self.manifest, forKey: .manifest)
         try c.encode(self.settings, forKey: .settings)
+        try c.encodeIfPresent(self.inbox, forKey: .inbox)
         try c.encodeIfPresent(self.hasData, forKey: .hasData)
     }
 }

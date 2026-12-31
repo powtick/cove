@@ -6,12 +6,14 @@ import type { SqlDatabase, SqlRunner } from "../../../platform/db.js";
 import type { Clock } from "../../../shared/clock.js";
 import { TOPIC_NAME_MAX_CHARS } from "../../../shared/constants.js";
 import { deliveryEntry, deliveryEvents, failedMessage, previousDelivery, recordMessage, sentMessage } from "../../db/repos/plugin-deliveries.js";
+import { consumeEvents } from "../../db/repos/plugin-inbox.js";
 import { pluginsById } from "../../db/repos/plugins.js";
 import { sessionFacts } from "../../db/repos/sessions.js";
 import { getTopic } from "../../db/repos/topics.js";
 import { jsonObject } from "../../handlers/context.js";
 import { type Outcome, ok, refuse } from "../../outcome.js";
 import { chronological, type EventSource, eventMessage } from "./event-message.js";
+import type { EventInbox } from "./events.js";
 
 type Request = OpParams<"plugin/deliver">;
 type Answer = OpResult<"plugin/deliver">;
@@ -19,6 +21,7 @@ type Target = Request["target"];
 type Dispatch = (method: "session/create" | "session/resume" | "topic/start" | "session/prompt", params: JsonObject) => Promise<Outcome<string>>;
 
 interface Ports {
+  eventInbox?: EventInbox | undefined;
   db: SqlDatabase;
   clock: Clock;
   newId: () => string;
@@ -125,7 +128,11 @@ export class Deliveries {
       if (result.error !== "result_unknown") await failedMessage(db, input);
       return result;
     }
-    await sentMessage(db, input, result.value);
+    const ids = await db.transaction(async (tx) => {
+      await sentMessage(tx, input, result.value);
+      return consumeEvents(tx, p.events, this.deps.clock.now());
+    });
+    if (ids.length) await this.deps.eventInbox?.changed(ids);
     return ok({ session: result.value, input_id: input });
   }
 }

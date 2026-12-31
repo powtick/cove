@@ -18,6 +18,9 @@ public struct PluginEvent: Codable, Hashable, Sendable {
     public var summary: String?
     public var body: String?
     public var blocks: [CardBlock]?
+    public var entry: String?
+    /// The object's version as last read; a different one gets `conflict`.
+    public var version: Int?
     /// The latest session which received the event.
     public var session: String?
     public var link: PluginLink?
@@ -36,6 +39,8 @@ public struct PluginEvent: Codable, Hashable, Sendable {
         summary: String? = nil,
         body: String? = nil,
         blocks: [CardBlock]? = nil,
+        entry: String? = nil,
+        version: Int? = nil,
         session: String? = nil,
         link: PluginLink? = nil,
         actor: PluginActor? = nil,
@@ -52,6 +57,8 @@ public struct PluginEvent: Codable, Hashable, Sendable {
         self.summary = summary
         self.body = body
         self.blocks = blocks
+        self.entry = entry
+        self.version = version
         self.session = session
         self.link = link
         self.actor = actor
@@ -70,6 +77,8 @@ public struct PluginEvent: Codable, Hashable, Sendable {
         case summary
         case body
         case blocks
+        case entry
+        case version
         case session
         case link
         case actor
@@ -89,12 +98,21 @@ public struct PluginEvent: Codable, Hashable, Sendable {
         self.summary = try c.decodeIfPresent(String.self, forKey: .summary)
         self.body = try c.decodeIfPresent(String.self, forKey: .body)
         self.blocks = try c.decodeIfPresent([CardBlock].self, forKey: .blocks)
+        self.entry = try c.decodeIfPresent(String.self, forKey: .entry)
+        self.version = try c.decodeIfPresent(Int.self, forKey: .version)
         self.session = try c.decodeIfPresent(String.self, forKey: .session)
         self.link = try c.decodeIfPresent(PluginLink.self, forKey: .link)
         self.actor = try c.decodeIfPresent(PluginActor.self, forKey: .actor)
         self.test = try c.decodeIfPresent(Bool.self, forKey: .test)
         if self.id.utf16.count < 1 { throw schemaViolation("id must have at least 1 characters", at: c.codingPath + [CodingKeys.id]) }
         if self.plugin.utf16.count < 1 { throw schemaViolation("plugin must have at least 1 characters", at: c.codingPath + [CodingKeys.plugin]) }
+        if let v = self.entry {
+            if v.utf16.count < 1 { throw schemaViolation("entry must have at least 1 characters", at: c.codingPath + [CodingKeys.entry]) }
+        }
+        if let v = self.version {
+            if v < 1 { throw schemaViolation("version must be at least 1", at: c.codingPath + [CodingKeys.version]) }
+            if v > 9007199254740991 { throw schemaViolation("version must be at most 9007199254740991", at: c.codingPath + [CodingKeys.version]) }
+        }
         if let v = self.session {
             if v.utf16.count < 1 { throw schemaViolation("session must have at least 1 characters", at: c.codingPath + [CodingKeys.session]) }
         }
@@ -113,6 +131,8 @@ public struct PluginEvent: Codable, Hashable, Sendable {
         try c.encodeIfPresent(self.summary, forKey: .summary)
         try c.encodeIfPresent(self.body, forKey: .body)
         try c.encodeIfPresent(self.blocks, forKey: .blocks)
+        try c.encodeIfPresent(self.entry, forKey: .entry)
+        try c.encodeIfPresent(self.version, forKey: .version)
         try c.encodeIfPresent(self.session, forKey: .session)
         try c.encodeIfPresent(self.link, forKey: .link)
         try c.encodeIfPresent(self.actor, forKey: .actor)

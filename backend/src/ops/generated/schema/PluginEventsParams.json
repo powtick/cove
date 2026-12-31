@@ -13,6 +13,10 @@
       "type": "string",
       "minLength": 1
     },
+    "entry": {
+      "type": "string",
+      "minLength": 1
+    },
     "after": {
       "description": "`next` of the previous page.",
       "type": "string"

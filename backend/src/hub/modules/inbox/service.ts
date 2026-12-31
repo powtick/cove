@@ -22,6 +22,7 @@ import { askedKey, endKey, fold, type Step, stepsOf } from "./fold.js";
 const DAY_MS = 86_400_000;
 
 export interface InboxDeps {
+  eventChanged?: (ids: readonly string[]) => Promise<void>;
   readonly db: SqlDatabase;
   readonly clock: Clock;
   readonly newId: () => string;
@@ -123,6 +124,7 @@ export class Inbox {
     const marked = await db.transaction((tx) => markEntry(tx, { id: p.entry, version: p.version }, MARKS[op], clock.now()));
     const now = await this.#view(p.entry);
     if (!now) return refuse("not_found");
+    if (marked && now.view.interaction_kind === "plugin_event") await this.deps.eventChanged?.([p.entry]);
     if (marked) return ok({ result: { entry: now.view }, effects: { inbox: [p.entry] } });
     if (now.state === "gone") return refuse("conflict");
     return op === "inbox/done" && now.waits && now.view.version === p.version ? refuse("forbidden") : refuse("conflict", { current: JSON.parse(JSON.stringify(now.view)) });

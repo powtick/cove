@@ -7,7 +7,7 @@ import type { JsonObject } from "@agent-bridge/protocol";
 
 import type { HubApp } from "../../src/hub/app.js";
 import { saveApproval } from "../../src/hub/db/repos/plugin-approvals.js";
-import { insertPluginEvent } from "../../src/hub/db/repos/plugin-events.js";
+import { insertPluginEvents } from "../../src/hub/db/repos/plugin-events.js";
 import { changePlugin, insertPlugin, saveLibrary } from "../../src/hub/db/repos/plugins.js";
 import { jsonObject } from "../../src/hub/handlers/context.js";
 import type { PluginMachine } from "../../src/hub/modules/plugins/module.js";
@@ -104,8 +104,8 @@ export async function seedPlugins(db: SqlDatabase, seed: Seed, box: SecretBox, m
     at,
     new Date(at.getTime() + 86400000),
   );
-  await db.transaction((tx) => insertPluginEvent(tx, { id: ids.pluginEvent, plugin: ids.plugin, event: pluginEvent, test: false }, at));
-  if (more) await db.transaction((tx) => insertPluginEvent(tx, { id: ids.secondPluginEvent, plugin: ids.plugin, event: { ...pluginEvent, id: "message-2" }, test: false }, at));
+  await db.transaction((tx) => insertPluginEvents(tx, ids.plugin, [{ id: ids.pluginEvent, event: pluginEvent, test: false }], at));
+  if (more) await db.transaction((tx) => insertPluginEvents(tx, ids.plugin, [{ id: ids.secondPluginEvent, event: { ...pluginEvent, id: "message-2" }, test: false }], at));
   await mkdir(join(machine.root, "icons"), { recursive: true });
   await writeFile(join(machine.root, "icons", `${icon}.png`), iconPng);
   const upload = packed({ ...libraryFiles, "plugins/fixture/cove-plugin.json": JSON.parse(JSON.stringify(upgradedManifest)) });

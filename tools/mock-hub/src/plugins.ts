@@ -7,6 +7,7 @@ import {
   type OpParams,
   type Plugin,
   type PluginEvent,
+  type PluginInboxRule,
   type PluginLibrary,
   type PluginLoginStep,
   type PluginManifest,
@@ -16,7 +17,7 @@ import {
   type PluginState,
 } from "@cove/backend/ops";
 
-import { PluginSettingsSchema } from "../../../backend/src/ops/types/plugin-settings.js";
+import { badSetting, PluginSettingsSchema } from "../../../backend/src/ops/types/plugin-settings.js";
 import { compareSemver, isoAt, MockError, paginate, toJson } from "./protocol.js";
 import { type HubListeners, type MockState, nextId, nowIso } from "./state.js";
 
@@ -37,6 +38,7 @@ interface MockPlugin {
   settings: PluginSettings;
   login?: Plugin["login"];
   events: PluginEvent[];
+  inbox?: PluginInboxRule[];
   /** When the last event came, for a sign-in that expired. */
   readonly silent_since?: string;
   version: number;
@@ -285,7 +287,7 @@ export function mockPluginOps(state: MockState, listeners: HubListeners, op: OpN
     }
     case "plugin/get": {
       const plugin = find(raw.plugin);
-      return { plugin: pluginView(state, plugin), manifest: plugin.manifest, settings: plugin.settings };
+      return { plugin: pluginView(state, plugin), manifest: plugin.manifest, settings: plugin.settings, inbox: plugin.inbox ?? [] };
     }
     case "plugin/icon":
       if (typeof raw.icon === "string" && state.plugins.pictures?.has(raw.icon)) return { png: state.plugins.pictures.get(raw.icon) };
@@ -363,7 +365,19 @@ export function mockPluginOps(state: MockState, listeners: HubListeners, op: OpN
       const p = raw as OpParams<typeof op>;
       const plugin = find(p.plugin);
       if (plugin.version !== p.version) throw new MockError("conflict", "the plugin changed", { current: toJson(pluginView(state, plugin)) });
-      if (p.settings) plugin.settings = PluginSettingsSchema.parse(p.settings);
+      if (p.inbox) {
+        const { enabled, ...rule } = p.inbox;
+        if (p.settings || p.enabled !== undefined || !plugin.manifest.events.some((e) => e.type === rule.type)) throw new MockError("invalid_settings", "Invalid inbox rule", { field: "inbox" });
+        plugin.inbox = (plugin.inbox ?? []).filter((r) => r.type !== rule.type);
+        if (enabled) plugin.inbox.push(rule);
+      }
+      if (p.settings) {
+        const settings = PluginSettingsSchema.safeParse(p.settings);
+        if (!settings.success) throw new MockError("invalid_settings", "Invalid setting", { field: String(settings.error.issues[0]?.path[0]) });
+        const field = badSetting(plugin.manifest, settings.data);
+        if (field) throw new MockError("invalid_settings", "Invalid setting", { field });
+        plugin.settings = settings.data;
+      }
       const enabled = p.enabled ?? plugin.state !== "disabled";
       plugin.state = enabled ? settled(plugin) : "disabled";
       plugin.version++;
@@ -427,7 +441,7 @@ export function mockPluginOps(state: MockState, listeners: HubListeners, op: OpN
     case "plugin/events": {
       const p = raw as OpParams<typeof op>;
       const plugin = find(p.plugin);
-      const events = plugin.events.filter((event) => p.type === undefined || event.type === p.type);
+      const events = plugin.events.filter((event) => (!p.entry || event.entry === p.entry) && (p.type === undefined || event.type === p.type));
       return { ...paginate(events, p.after, p.limit), cursor: state.topicLog.cursor("plugin_events", plugin.id) };
     }
     case "plugin/send_test": {
