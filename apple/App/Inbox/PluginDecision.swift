@@ -63,32 +63,38 @@ struct PluginDecision: View {
                     Button {
                         decide(false)
                     } label: {
-                        Text("Return for changes").foregroundStyle(CoveTheme.Colors.onAccent).frame(
-                            maxWidth: .infinity)
+                        Text("Return for changes")
+                            .foregroundStyle(label(CoveTheme.Colors.onAccent, enabled: !draft.sending))
+                            .frame(maxWidth: .infinity)
                     }.buttonStyle(.borderedProminent).tint(CoveTheme.Colors.accent)
                 } else {
                     Button {
                         decide(false)
                     } label: {
-                        Text("Deny").foregroundStyle(CoveTheme.Colors.text).frame(maxWidth: .infinity)
+                        Text("Deny").foregroundStyle(label(CoveTheme.Colors.text, enabled: !draft.sending))
+                            .frame(maxWidth: .infinity)
                     }.buttonStyle(.bordered)
                     if card?.understood != false {
+                        let ready = card?.ready(draft.selections) == true
                         Button {
                             decide(true)
                         } label: {
-                            Text(verbatim: card?.verb ?? String(localized: "Approve")).foregroundStyle(
-                                CoveTheme.Colors.onAccent
-                            ).frame(maxWidth: .infinity)
+                            Text(verbatim: card?.verb ?? String(localized: "Approve"))
+                                .foregroundStyle(label(CoveTheme.Colors.onAccent, enabled: ready && !draft.sending))
+                                .frame(maxWidth: .infinity)
                         }
                         .buttonStyle(.borderedProminent).tint(
                             card?.danger == true ? CoveTheme.Colors.err : CoveTheme.Colors.accent
                         )
-                        .disabled(card?.ready(draft.selections) != true)
+                        .disabled(!ready)
                     }
                 }
             }.controlSize(.large)
         }
     }
+
+    /// A disabled button loses its fill, and the system dims its label in light only.
+    private func label(_ color: Color, enabled: Bool) -> Color { enabled ? color : CoveTheme.Colors.text2 }
 
     /// In line with what stands around it.
     private func failure(_ sentence: String, _ details: String) -> some View {
