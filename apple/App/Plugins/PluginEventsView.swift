@@ -194,14 +194,20 @@ private struct PluginEventRow: View {
                 Text("Needs Action")
             }
             if let source = event.source {
-                ViewThatFits {
-                    Text(verbatim: source.name).fixedSize()
-                    Color.clear.frame(width: 0, height: 0)
+                if large {
+                    Text(verbatim: source.name)
+                } else {
+                    ViewThatFits(in: .horizontal) {
+                        Text(verbatim: source.name).fixedSize()
+                        Color.clear.frame(width: 0, height: 0)
+                    }
                 }
             }
             TimelineView(.everyMinute) { context in
                 Text(verbatim: CoveCopy.shortTime(iso: event.at.rawValue, now: context.date))
-            }.foregroundStyle(CoveTheme.Colors.text3).layoutPriority(1)
+            }
+            .frame(minWidth: large ? nil : CoveTheme.Size.hit, alignment: .trailing)
+            .foregroundStyle(CoveTheme.Colors.text3).layoutPriority(1)
         }
         .font(CoveTheme.Typography.footnote)
     }
