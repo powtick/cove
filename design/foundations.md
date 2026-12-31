@@ -144,7 +144,7 @@ On desktop, English and digits use Geist, Chinese uses the system PingFang SC, c
 
 | | Desktop | iPhone |
 |---|---|---|
-| Body | `chat` 15/25, `prose` color; 10 between paragraphs and between blocks | `chat` 17/25 (following Dynamic Type), 10 after paragraphs |
+| Body | `chat` 15/25, `prose` color; 10 between paragraphs and between blocks | `chat` 17/25 (MarkdownUI applies Dynamic Type once to the base size), 10 after paragraphs |
 | Headings H1 / H2 / H3 / H4–H6 | `h1` 20, `h2` 18, `h3` 16, `h4` 15 (same as body, distinguished only by weight), all 600, line height about 1.3, `text` color; 20 above, 8 below | `h1` 21, `h2` 19, `h3` 17 (H4 and down same as H3), semibold; 16 above, 6 below |
 | Lists | 4 between items; round dots, nested switching to hollow circles then squares; ordered lists with monospaced numbers, nested switching to letters; task lists are read-only checkboxes (`accent` check), completed ones not struck through | Same as desktop, 6 between items |
 | Quotes | 2px `lineStrong` vertical line on the left, text `text2` | Same |
