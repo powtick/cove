@@ -19,7 +19,7 @@ export function CardSession({ entry, device }: { entry: Matter; device?: string 
   const session = useStore((s) => matterSession(s.snap, entry));
   const topic = useStore((s) => (session ? topicOfSession(s.snap, session.id) : undefined));
   const { openBeside, openSession, openTopic } = useStore.getState();
-  const title = [session ? sessionTitle(session, t) : entry.session ? entry.title : null, device].filter(Boolean).join(" · ");
+  const title = [session ? sessionTitle(session, t) : entry.session ? entry.title : null, device ?? entry.device].filter(Boolean).join(" · ");
   if (!title) return null;
   return (
     <div className="flex min-w-0 items-center gap-1 text-small text-text2">
@@ -81,8 +81,8 @@ export function Card({
   return (
     <aside data-approval={request} data-over={over ? "" : undefined} className="beside flex-col" style={{ width }} aria-label={title}>
       <div className="flex items-center gap-1 px-2 pt-2">
-        <PluginIcon domain={domain} icon={undefined} />
-        <span className="min-w-0 flex-1 text-small wrap-anywhere">{[plugin, account].filter(Boolean).join(" · ")}</span>
+        <PluginIcon domain={domain} icon={entry.pluginIcon} />
+        <span className="min-w-0 flex-1 text-small wrap-anywhere">{[plugin ?? entry.pluginName, account].filter(Boolean).join(" · ")}</span>
         <IconButton icon={X} label={t("detail.closeBeside")} onClick={() => close(id)} />
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2 text-base wrap-anywhere select-text">

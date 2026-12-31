@@ -40,6 +40,8 @@ function entry(id: string, call: FrozenCall, at: string): Entry {
     occurrence: id,
     revision: 1,
     interaction_kind: "plugin",
+    plugin: call.plugin,
+    plugin_name: call.card.plugin,
     session: sessionOf(call),
     reason: typeof call.caller.device === "string" ? visible(call.caller.device) + " · " + action(call) : action(call),
     waits: true,

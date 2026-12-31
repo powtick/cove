@@ -27,10 +27,10 @@ struct PluginSheet<BodyContent: View, Footer: View>: View {
                     HStack {
                         if let domain = coordinator.appStore.domain(id: item.id.domainID) {
                             PluginIconView(
-                                coordinator: coordinator, domain: domain, icon: nil, size: CoveTheme.Size.markLarge)
+                                coordinator: coordinator, domain: domain, icon: item.pluginIcon, size: CoveTheme.Size.markLarge)
                         }
                         VStack(alignment: .leading) {
-                            Text(verbatim: plugin ?? item.title).font(CoveTheme.Typography.headline)
+                            Text(verbatim: plugin ?? item.pluginName ?? item.title).font(CoveTheme.Typography.headline)
                             if let account {
                                 Text(verbatim: account).font(CoveTheme.Typography.footnote).foregroundStyle(
                                     CoveTheme.Colors.text2)
@@ -59,7 +59,7 @@ struct PluginOrigin: View {
     let device: String?
     let onJump: () -> Void
     var body: some View {
-        let name = [item.session != nil ? item.title : nil, device].compactMap { $0 }.joined(separator: " · ")
+        let name = [item.session != nil ? item.title : nil, device ?? item.device].compactMap { $0 }.joined(separator: " · ")
         if let id = item.session, let session = coordinator.appStore.domain(id: id.domainID)?.sessions[id.sessionID] {
             HStack(spacing: CoveTheme.Space.s1) {
                 NavigationLink(value: id) {

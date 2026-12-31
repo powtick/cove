@@ -22,6 +22,8 @@ The icons of Topics and Sessions carry no mark of their own for domains whose hu
 
 ## 3. A row
 
+The large image identifies the subject. Sessions use the agent mark alone, approvals the plugin logo with the requesting agent when there is a session, and automations the shared white calendar on automation grey with the running agent. Use the plugin module symbol after removal. Read both names for accessibility. Fade the whole group when seen.
+
 - **What it says** comes first, at most two lines, in the words it came in: the question; “Approval requested:” and the command or file; the plan's or form's title; the start of the reply; what went wrong, in red. Nothing is summed up. Unlike a notification it names the command: it is read inside the app.
 - **Whose it is** under it, one line: the session's title, or the automation's name. This second line is needed: the first says nothing about where. The agent's mark is at the start, a clock for a run without one.
 - **When**, at the end: the time alone for today, else as an automation's times.

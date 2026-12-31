@@ -64,7 +64,7 @@
             ) -> InboxEntry {
                 InboxEntry(
                     id: name, kind: kind, state: later ? .later : .open, version: 1, session: session.map(id),
-                    task: task, request: name, occurrence: "", interactionKind: card,
+                    task: task, request: name, occurrence: "", plugin:card=="plugin" ? "mail":nil, pluginName:card=="plugin" ? demoCards[name]?.plugin:nil, pluginIcon:card=="plugin" ? "mail":nil,interactionKind: card,
                     waits: card != nil && name != "asked", reason: task == nil ? nil : "host_unreachable",
                     preview: preview, title: task == nil ? "Session" : "Nightly tests", agent: "claude-code",
                     at: .init(Date(timeIntervalSinceNow: Double(-60 * minute))), seen: seen)

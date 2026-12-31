@@ -338,6 +338,7 @@ async function confirmation(session?: string) {
   expect(calls()).toHaveLength(0);
   const entries = await listEntries(f.db, undefined, 10);
   expect(entries[0]).toMatchObject({ kind: "pending", interaction_kind: "plugin", waits: true, request: id });
+  expect(entries[0]).toMatchObject({ plugin: row.id, plugin_name: "Chat" });
   if (!session) expect(entries[0]?.title).toBe("Chat · Send");
   return { ...f, gate, result, id, args, calls, told };
 }

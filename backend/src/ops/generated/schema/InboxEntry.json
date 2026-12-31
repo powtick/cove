@@ -54,6 +54,16 @@
     "occurrence": {
       "type": "string"
     },
+    "plugin": {
+      "type": "string",
+      "minLength": 1
+    },
+    "plugin_name": {
+      "type": "string"
+    },
+    "plugin_icon": {
+      "type": "string"
+    },
     "interaction_kind": {
       "description": "Of a request: the kind of card.",
       "type": "string"

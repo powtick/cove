@@ -11,6 +11,8 @@ import sql7 from "./0008_inbox.sql" with { type: "text" };
 
 import sql8 from "./0009_plugin_approvals.sql" with { type: "text" };
 
+import sql9 from "./0010_inbox_plugins.sql" with { type: "text" };
+
 export interface SchemaFile {
   readonly name: string;
   readonly sql: string;
@@ -27,10 +29,11 @@ export function loadSchemaFiles(): readonly SchemaFile[] {
     { name: "0007_topics.sql", sql: sql6 },
     { name: "0008_inbox.sql", sql: sql7 },
     { name: "0009_plugin_approvals.sql", sql: sql8 },
+    { name: "0010_inbox_plugins.sql", sql: sql9 },
   ];
 }
 
-export const SCHEMA_RANGE = { min: 9, max: 10 } as const;
+export const SCHEMA_RANGE = { min: 10, max: 11 } as const;
 export const BASELINE = { version: 4, fingerprint: "1facd1e56682336a85dc22ea6f704dd7835f2a8d0b3ffc31f91321b2895bcff4" } as const;
 
 export function migrations(files: readonly SchemaFile[]) {

@@ -3,7 +3,7 @@ import { Buffer } from "node:buffer";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { initWasm, Resvg } from "@resvg/resvg-wasm";
-import { AGENT_LOGOS, markSvg } from "../design/tokens/marks.js";
+import { AGENT_LOGOS, AUTOMATION_MARK, markSvg } from "../design/tokens/marks.js";
 import tokens from "../design/tokens/tokens.json" with { type: "json" };
 
 await initWasm(await Bun.file(Bun.resolveSync("@resvg/resvg-wasm/index_bg.wasm", import.meta.dir)).arrayBuffer());
@@ -50,6 +50,19 @@ for (const [key, logo] of Object.entries(AGENT_LOGOS)) {
   assets.set(`${dir}/Contents.json`, json({ info, images: [{ idiom: "universal", filename: "mark.svg" }] }));
   assets.set(`${dir}/mark.svg`, iosSVG(logo.viewBox, paths));
 }
+
+const { rect, path: hand, stroke } = AUTOMATION_MARK;
+const box = Object.entries(rect)
+  .map(([key, value]) => key + '="' + value + '"')
+  .join(" ");
+assets.set(
+  "automation.imageset/Contents.json",
+  json({ info, images: [{ idiom: "universal", filename: "automation.svg" }], properties: { "preserves-vector-representation": true, "template-rendering-intent": "template" } }),
+);
+assets.set(
+  "automation.imageset/automation.svg",
+  square(24, '<g fill="none" stroke="black" stroke-width="' + stroke + '" stroke-linecap="round" stroke-linejoin="round"><rect ' + box + '/><path d="' + hand + '"/></g>'),
+);
 
 async function emit(path: string, text: string) {
   const file = Bun.file(path);

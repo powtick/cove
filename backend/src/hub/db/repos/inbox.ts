@@ -15,6 +15,8 @@ export interface Entry {
   readonly request: string;
   readonly occurrence: string;
   readonly revision: number;
+  readonly plugin?: string | undefined;
+  readonly plugin_name?: string | undefined;
   readonly interaction_kind?: string | undefined;
   /** The agent stands still until it is answered. */
   readonly waits: boolean;
@@ -43,6 +45,8 @@ function entryRow(r: SqlRow): Entry {
     request: text(r, "request_id"),
     occurrence: text(r, "occurrence"),
     revision: int(r, "revision"),
+    plugin: textOrNull(r, "plugin_id") ?? undefined,
+    plugin_name: textOrNull(r, "plugin_name") ?? undefined,
     interaction_kind: textOrNull(r, "interaction_kind") ?? undefined,
     waits: flag(r, "waits"),
     background: r.background ? PushBodySchema.shape.background.parse(json(r, "background")) : undefined,
@@ -53,7 +57,7 @@ function entryRow(r: SqlRow): Entry {
   };
 }
 
-const COLUMNS = "key, kind, session_id, task_id, request_id, occurrence, revision, interaction_kind, waits, background, reason, preview, state, event_at";
+const COLUMNS = "key, kind, session_id, task_id, request_id, occurrence, revision, plugin_id, plugin_name, interaction_kind, waits, background, reason, preview, state, event_at";
 
 /** The entries these keys name, and all that is listed for the session. */
 export async function entriesFor(tx: SqlRunner, keys: readonly string[], session?: string): Promise<Map<string, Entry>> {
@@ -69,11 +73,11 @@ export async function writeEntries(tx: SqlRunner, entries: readonly Entry[], new
   if (entries.length === 0) return [];
   const { rows } = await tx.query(
     `insert into inbox_entries (id, ${COLUMNS}, created_at, updated_at)
-     select e.id, e.key, e.kind, e.session, e.task, e.request, e.occurrence, e.revision, e.interaction_kind, e.waits, e.background, e.reason, e.preview, e.state, e.event_at, $2, $2
-     from jsonb_to_recordset($1::text::jsonb) as e(id text, key text, kind text, session text, task text, request text, occurrence text, revision bigint, interaction_kind text, waits boolean,
+     select e.id, e.key, e.kind, e.session, e.task, e.request, e.occurrence, e.revision,e.plugin,e.plugin_name, e.interaction_kind, e.waits, e.background, e.reason, e.preview, e.state, e.event_at, $2, $2
+     from jsonb_to_recordset($1::text::jsonb) as e(id text, key text, kind text, session text, task text, request text, occurrence text, revision bigint,plugin text,plugin_name text, interaction_kind text, waits boolean,
        background jsonb, reason text, preview text, state text, event_at timestamptz)
      order by e.key on conflict (key) do update set kind = excluded.kind, request_id = excluded.request_id, occurrence = excluded.occurrence, revision = excluded.revision,
-       interaction_kind = excluded.interaction_kind, waits = excluded.waits, background = excluded.background, reason = excluded.reason, preview = excluded.preview, state = excluded.state,
+       plugin_id=excluded.plugin_id,plugin_name=excluded.plugin_name, interaction_kind = excluded.interaction_kind, waits = excluded.waits, background = excluded.background, reason = excluded.reason, preview = excluded.preview, state = excluded.state,
        event_at = excluded.event_at, version = inbox_entries.version + 1, updated_at = excluded.updated_at
      returning id`,
     [JSON.stringify(entries.map((entry) => ({ ...entry, id: newId() }))), now.toISOString()],
@@ -92,10 +96,10 @@ export async function markEntry(tx: SqlRunner, entry: { readonly id: string; rea
 
 const VIEW = `select e.id, e.version, ${COLUMNS.split(", ")
   .map((c) => `e.${c}`)
-  .join(", ")}, s.topic_id, d.name as device,
+  .join(", ")}, p.icon as plugin_icon, s.topic_id, d.name as device,
     coalesce(t.name, abp_projection(su.summary)->>'title', s.name, s.id, e.reason, 'Cove') as title, coalesce(abp_projection(su.summary)->'agent'->>'id', t.action->>'agent') as agent,
     coalesce(s.seen_at >= e.event_at, false) or coalesce(t.failure_seen_at >= e.event_at, false) as seen
-  from inbox_entries e left join tasks t on t.id = e.task_id left join sessions s on s.id = e.session_id
+  from inbox_entries e left join plugins p on p.id=e.plugin_id left join tasks t on t.id = e.task_id left join sessions s on s.id = e.session_id
   left join devices d on d.id = coalesce(s.node_device_id, t.action->>'device') left join abp_summaries su on su.session = s.id`;
 
 export interface EntryView {
@@ -115,6 +119,7 @@ function viewRow(r: SqlRow): EntryView {
     view: {
       ...entry,
       id: text(r, "id"),
+      ...(typeof r.plugin_icon === "string" && { plugin_icon: text(r, "plugin_icon") }),
       version: int(r, "version"),
       state,
       title: text(r, "title"),

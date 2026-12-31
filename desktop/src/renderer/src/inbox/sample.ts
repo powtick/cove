@@ -42,7 +42,7 @@ export function sampleEntries(): Matter[] {
     return [
       {
         ...entry,
-        ...(entry.card === "plugin" && { preview: sampleCard(lang).title }),
+        ...(entry.card === "plugin" && { plugin: "mail", pluginName: sampleCard(lang).plugin, pluginIcon: "mail", preview: sampleCard(lang).title }),
         domain,
         version: mark?.version ?? 1,
         state: mark?.state ?? entry.state ?? "open",

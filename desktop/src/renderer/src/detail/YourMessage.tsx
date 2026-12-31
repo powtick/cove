@@ -1,9 +1,10 @@
-import { CalendarClock, Check, Copy, GitFork, RotateCw, Trash2, Undo2 } from "lucide-react";
+import { Check, Copy, GitFork, RotateCw, Trash2, Undo2 } from "lucide-react";
 import { runDetached } from "../../../shared/detached";
 import { feeds, outbox } from "../data/live";
 import { sendFailure } from "../data/messages";
 import { dismissInput, dropOutgoing, resendOutgoing, retryInput } from "../data/outbox";
 import { useT } from "../i18n";
+import { Automation } from "../marks/automation";
 import { isThisDevice } from "../settings/store";
 import { clockTime, type Session, STRINGS } from "../shared";
 import { useStore } from "../store";
@@ -100,7 +101,7 @@ function MessageHead({ turn }: { turn: Turn }) {
   if (from.kind === "task") {
     return (
       <span className="flex items-center gap-tight px-1 text-caption text-text3">
-        <Icon icon={CalendarClock} className="size-icon-sm" />
+        <Icon icon={Automation} className="size-icon-sm" />
         {taskName ? (
           <button type="button" onClick={() => openTask(from.task)} className="rounded-item text-text2 outline-none hover:text-text focus-visible:underline">
             {t("tasks.fromTask", { name: taskName })}

@@ -86,7 +86,7 @@ struct AgentHeroMark: View {
 }
 
 /// Pure vector glyph for an agent identifier via dictionary lookup (never `if`/`switch` on agent names).
-private struct AgentGlyph: View {
+struct AgentGlyph: View {
     let agentID: String
     let size: CGFloat
     /// One colour for the whole glyph instead of the brand's.

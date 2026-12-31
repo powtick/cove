@@ -212,6 +212,8 @@ async def plugin_approval(browser, base):
     pg = await opened(browser, base, "data=demo&module=inbox&lang=en")
     try:
         row = pg.locator("[data-entry=plugin-approval] [data-row]")
+        assert await pg.locator("[data-entry=plugin-approval] [data-plugin-mark] [data-agent-badge]").count()==1
+        assert await pg.locator("[data-inbox] [data-automation-mark]").count()>0
         await row.click()
         panel = pg.locator("[data-approval=plugin-approval]")
         await panel.get_by_text("Mail · team@example.net", exact=False).wait_for()

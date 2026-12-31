@@ -48,8 +48,8 @@
   flex: none;
   align-items: center;
   justify-content: center;
-  width: var(--spacing-mark);
-  height: var(--text-base--line-height);
+  width: var(--spacing-logo);
+  height: var(--spacing-logo);
 }
 
 .inbox-time {
@@ -97,3 +97,30 @@
 .plugin-fields {
   grid-template-columns: fit-content(35%) minmax(0, 1fr);
 }
+
+/* The opening in the large image reveals the row's actual background in every state. */
+.inbox-owner,
+.inbox-ground {
+  position: relative;
+  display: flex;
+  width: 100%;
+  height: 100%;
+}
+.inbox-row:is([data-seen], [data-moved]) .inbox-owner {opacity: var(--opacity-idle);}
+.inbox-owner:has([data-agent-badge]) .inbox-ground {
+  mask: radial-gradient(circle at 91% 91%, transparent 20%, currentColor 21%);
+}
+[data-agent-badge] {
+  position: absolute;
+  bottom: -14%;
+  right: -14%;
+  width: 46%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  padding: 6%;
+  color: var(--color-badge-ink);
+  background: var(--color-badge-shell);
+}
+[data-agent-badge="claude"] {background: var(--color-badge-claude);}
+[data-agent-badge="agy"] {background: var(--color-badge-agy);}
+[data-agent-badge="codex"] {background: var(--color-badge-codex);color:var(--color-badge-codex-ink);}

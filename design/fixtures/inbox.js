@@ -18,7 +18,7 @@ import { topicOf, topicOfSession } from "./topics.js";
  * request. `reason`: why a run failed. `preview`: the text that came with it, as written.
  * @typedef {{
  *   id: string, domain: string, kind: "pending" | "error" | "done", state: MatterState, version: number,
- *   session?: string, task?: string, topic?: string, root?: string, request: string, card?: string, waits: boolean,
+ *   session?: string, task?: string, topic?: string, plugin?:string,pluginName?:string,pluginIcon?:string,device?:string, root?: string, request: string, card?: string, waits: boolean,
  *   reason?: string, preview?: string, title: string, agent?: Session["agent"], at: string, seen: boolean,
  * }} Matter
  */

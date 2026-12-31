@@ -25,6 +25,9 @@ public struct InboxEntry: Codable, Hashable, Sendable {
     /// The interaction, turn, message or run it is about; with `occurrence`, as in a notification.
     public var request: String
     public var occurrence: String
+    public var plugin: String?
+    public var pluginName: String?
+    public var pluginIcon: String?
     /// Of a request: the kind of card.
     public var interactionKind: String?
     /// The agent stands still until it is answered, so it cannot be ticked off.
@@ -56,6 +59,9 @@ public struct InboxEntry: Codable, Hashable, Sendable {
         topic: String? = nil,
         request: String,
         occurrence: String,
+        plugin: String? = nil,
+        pluginName: String? = nil,
+        pluginIcon: String? = nil,
         interactionKind: String? = nil,
         waits: Bool,
         background: InboxEntry.Background? = nil,
@@ -76,6 +82,9 @@ public struct InboxEntry: Codable, Hashable, Sendable {
         self.topic = topic
         self.request = request
         self.occurrence = occurrence
+        self.plugin = plugin
+        self.pluginName = pluginName
+        self.pluginIcon = pluginIcon
         self.interactionKind = interactionKind
         self.waits = waits
         self.background = background
@@ -98,6 +107,9 @@ public struct InboxEntry: Codable, Hashable, Sendable {
         case topic
         case request
         case occurrence
+        case plugin
+        case pluginName = "plugin_name"
+        case pluginIcon = "plugin_icon"
         case interactionKind = "interaction_kind"
         case waits
         case background
@@ -121,6 +133,9 @@ public struct InboxEntry: Codable, Hashable, Sendable {
         self.topic = try c.decodeIfPresent(String.self, forKey: .topic)
         self.request = try c.decode(String.self, forKey: .request)
         self.occurrence = try c.decode(String.self, forKey: .occurrence)
+        self.plugin = try c.decodeIfPresent(String.self, forKey: .plugin)
+        self.pluginName = try c.decodeIfPresent(String.self, forKey: .pluginName)
+        self.pluginIcon = try c.decodeIfPresent(String.self, forKey: .pluginIcon)
         self.interactionKind = try c.decodeIfPresent(String.self, forKey: .interactionKind)
         self.waits = try c.decode(Bool.self, forKey: .waits)
         self.background = try c.decodeIfPresent(InboxEntry.Background.self, forKey: .background)
@@ -143,6 +158,9 @@ public struct InboxEntry: Codable, Hashable, Sendable {
         if let v = self.topic {
             if v.utf16.count < 1 { throw schemaViolation("topic must have at least 1 characters", at: c.codingPath + [CodingKeys.topic]) }
         }
+        if let v = self.plugin {
+            if v.utf16.count < 1 { throw schemaViolation("plugin must have at least 1 characters", at: c.codingPath + [CodingKeys.plugin]) }
+        }
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -156,6 +174,9 @@ public struct InboxEntry: Codable, Hashable, Sendable {
         try c.encodeIfPresent(self.topic, forKey: .topic)
         try c.encode(self.request, forKey: .request)
         try c.encode(self.occurrence, forKey: .occurrence)
+        try c.encodeIfPresent(self.plugin, forKey: .plugin)
+        try c.encodeIfPresent(self.pluginName, forKey: .pluginName)
+        try c.encodeIfPresent(self.pluginIcon, forKey: .pluginIcon)
         try c.encodeIfPresent(self.interactionKind, forKey: .interactionKind)
         try c.encode(self.waits, forKey: .waits)
         try c.encodeIfPresent(self.background, forKey: .background)
