@@ -410,16 +410,16 @@ async def event_automation(browser, base):
 
 
 CASES = {
-    "D279": ("the plugin opens a prefilled event automation: its events in one two-level row, saved to the topic that was picked", event_automation),
-    "D293": ("Put in Inbox moves at once, the last press counts, and the sources row waits for the hub", event_rule),
-    "D292": ("the next page of a plugin's events: the old one stands until it is there or could not be read, with the keyboard still on ›", event_pages),
-    "D278": ("a plugin's events keep their columns, page and place: on arrival, from page to page, and from another module", event_history),
+    "D294": ("the plugin opens a prefilled event automation: its events in one two-level row, saved to the topic that was picked", event_automation),
+    "D307": ("Put in Inbox moves at once, the last press counts, and the sources row waits for the hub", event_rule),
+    "D306": ("the next page of a plugin's events: the old one stands until it is there or could not be read, with the keyboard still on ›", event_pages),
+    "D293": ("a plugin's events keep their columns, page and place: on arrival, from page to page, and from another module", event_history),
     "D240": ("installing a plugin says what it may do, signs in, takes a refused answer back to its step, and asks each thing of that domain once", install),
     "D241": ("an expired sign-in shows on its row and the rail until signed in again; Update and Remove go once, Cancel sends nothing", trouble),
     "D242": ("a plugin's events open a short list, a tool that writes asks before running, Esc goes back", page),
     "D243": ("the plugins' columns follow the window's width without horizontal scrolling", widths),
     "D244": ("the domain filter narrows the plugins, closes a hidden domain's page and leaves the rail's dot", filtered),
-    "D285": ("back from a plugin's page the list is scrolled where it was, with the keyboard on that plugin's row", back),
+    "D300": ("back from a plugin's page the list is scrolled where it was, with the keyboard on that plugin's row", back),
 }
 
 
