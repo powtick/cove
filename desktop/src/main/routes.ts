@@ -1,5 +1,6 @@
 // Only connection setup and credential-free probes race. A caller may issue a write once it has a winner.
 import { DirectRecovery, raceRoutes } from "@cove/backend/ops";
+import { runDetached } from "../shared/detached";
 import { systemClock } from "./clock";
 import type { AuthInfo, HubTarget } from "./http";
 
@@ -30,7 +31,7 @@ export class HubRoute {
     private readonly refresh?: () => void,
     reconnect: () => void = () => undefined,
   ) {
-    this.recovery = new DirectRecovery(clock, reconnect);
+    this.recovery = new DirectRecovery(clock, reconnect, runDetached);
   }
   get target(): HubTarget | undefined {
     return this.#target;

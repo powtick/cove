@@ -6,6 +6,7 @@ import type { Clock, Scheduler } from "../../platform/clock.js";
 import { type NodeDownloadResponse, type NodeHttpClient, type NodeUploadRequest, type NodeUploadResponse, PartialBody } from "../../platform/http.js";
 import type { WsConnection, WsDialer } from "../../platform/socket.js";
 import { HUB_DOWNLOAD_RETRY_MS, HUB_DOWNLOAD_STALL_MS } from "../../shared/constants.js";
+import { runDetached } from "../../shared/detached.js";
 import { errorCodeForLog, type Logger, noopLogger } from "../../shared/log.js";
 import type { IdentityStore } from "../storage/identity.js";
 
@@ -65,7 +66,7 @@ export class HubClient {
   constructor(options: HubClientOptions) {
     this.#o = options;
     const clock = { now: () => options.clock.now(), after: (ms: number, fn: () => void) => options.scheduler.scheduleOnce(fn, ms).cancel };
-    this.recovery = new DirectRecovery(clock, () => this.#control?.close(1000, "direct_available"));
+    this.recovery = new DirectRecovery(clock, () => this.#control?.close(1000, "direct_available"), runDetached);
     this.#log = options.log ?? noopLogger;
   }
 

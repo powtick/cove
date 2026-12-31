@@ -4,6 +4,7 @@ import { DirectRecovery } from "../../src/ops/routes.js";
 import type { NodeDownloadRequest, NodeDownloadResponse, NodeUploadRequest } from "../../src/platform/http.js";
 import type { WsConnection, WsDialOptions } from "../../src/platform/socket.js";
 import { HUB_DOWNLOAD_RETRY_MS, HUB_DOWNLOAD_STALL_MS, RELAY_DELAY_MS } from "../../src/shared/constants.js";
+import { runDetached } from "../../src/shared/detached.js";
 import { createLogger } from "../../src/shared/log.js";
 import { createFakeWsPair, FakeClock, FakeScheduler, flushMicrotasks } from "./helpers.js";
 
@@ -256,13 +257,40 @@ test("a retired route is used only if the new addresses all fail", async () => {
   expect(hub.addr).toBe(virtual);
 });
 
+test("direct recovery reports reconnect errors but treats an unreachable address as a missed probe", async () => {
+  const { hub } = fixture();
+  const errors: unknown[] = [];
+  const failure = new Error("reconnect failed");
+  const policy = new DirectRecovery(
+    hub.recovery.clock,
+    () => {
+      throw failure;
+    },
+    (task, promise) => runDetached(task, promise, (name, error) => errors.push({ name, error })),
+  );
+  policy.watch("offline", [lan], async () => {
+    throw new Error("unreachable");
+  });
+  policy.changed();
+  await flushMicrotasks();
+  expect(errors).toEqual([]);
+  policy.watch("online", [lan], async () => undefined);
+  policy.changed();
+  await flushMicrotasks();
+  expect(errors).toEqual([{ name: "direct_probe", error: failure }]);
+});
+
 test("only one bounded probe at a time, with increasing cooldown after a short-lived return", async () => {
   const { hub, scheduler } = fixture();
   let count = 0;
   const signals: AbortSignal[] = [];
-  const policy = new DirectRecovery(hub.recovery.clock, () => {
-    count++;
-  });
+  const policy = new DirectRecovery(
+    hub.recovery.clock,
+    () => {
+      count++;
+    },
+    runDetached,
+  );
   policy.watch("slow", [lan], async (_, signal) => {
     signals.push(signal);
     await Promise.withResolvers<void>().promise;
