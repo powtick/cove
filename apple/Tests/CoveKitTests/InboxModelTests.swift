@@ -41,6 +41,13 @@ struct InboxModelTests {
         for mark in inbox.sent.values { _ = await mark.value }
     }
 
+    @Test func aSlowPluginDecisionIsNeverTreatedAsAnUnsentAnswer() {
+        #expect(CoveOps.pluginAnswer.timeoutMs > CoveOps.pluginCallTool.timeoutMs)
+        #expect(InboxModel.decisionUncertain(CoveCallError.timedOut))
+        #expect(InboxModel.decisionUncertain(CoveCallError.disconnected))
+        #expect(!InboxModel.decisionUncertain(CoveCallError.notConnected))
+    }
+
     @Test func aPluginRequestWithoutASessionUsesItsOwnDomainAndFrozenID() async throws {
         var row = entry("approval", .pending, waits: true)
         row.interactionKind = "plugin"

@@ -9535,6 +9535,16 @@
         }
       }
     },
+    "The result is unknown. Check the service before taking any further action.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "操作结果不确定，请先到对应服务查看，不要重复操作。"
+          }
+        }
+      }
+    },
     "Reason for declining (optional)": {
       "localizations": {
         "zh-Hans": {

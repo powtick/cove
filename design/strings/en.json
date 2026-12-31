@@ -511,6 +511,7 @@
     "undo": "Undo",
     "approve": "Approval requested: {what}",
     "allowTool": "Approve",
+    "decisionUnknown": "The result is unknown. Check the service before taking any further action.",
     "declineNote": "Reason for declining (optional)",
     "approveAny": "Approval requested",
     "elsewhere": "{n} more in other domains",

@@ -40,6 +40,15 @@ public final class InboxModel {
         return try await client.call(CoveOps.pluginApproval, .init(approval: item.request))
     }
 
+    /// A lost answer can follow a committed tool call. Keep that decision locked until the inbox refreshes.
+    public static func decisionUncertain(_ error: Error) -> Bool {
+        guard let call = error as? CoveCallError else { return false }
+        switch call.presentation {
+        case .timedOut, .disconnected, .unreadableResponse: return true
+        default: return false
+        }
+    }
+
     public func answer(_ item: InboxItem, allow: Bool, reason: String) async throws {
         #if DEBUG
             if sampleApproval != nil, let sample {

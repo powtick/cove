@@ -938,6 +938,7 @@
   "Undo": { "from": "inbox.undo" },
   "Approval requested: %@": { "from": "inbox.approve", "args": ["what"] },
   "Approve": { "from": "inbox.allowTool" },
+  "The result is unknown. Check the service before taking any further action.": { "from": "inbox.decisionUnknown" },
   "Reason for declining (optional)": { "from": "inbox.declineNote" },
   "Approval requested": { "from": "inbox.approveAny" },
   "%lld more in other domains": { "from": "inbox.elsewhere", "args": ["n"] },

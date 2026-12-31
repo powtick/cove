@@ -119,6 +119,7 @@ test("the node uploads the package and names it, and waits for a hub that starts
   expect(callTimeoutMs("session/list")).toBe(NODE_REQUEST_TIMEOUT_MS);
   expect(callTimeoutMs("plugin/install")).toBeGreaterThan(PLUGIN_FETCH_TIMEOUT_MS + PLUGIN_PACKAGES_TIMEOUT_MS + PLUGIN_START_TIMEOUT_MS);
   expect(callTimeoutMs("plugin/call_tool")).toBeGreaterThan(PLUGIN_TOOL_TIMEOUT_MS);
+  expect(callTimeoutMs("plugin/answer")).toBeGreaterThan(PLUGIN_TOOL_TIMEOUT_MS + NODE_REQUEST_TIMEOUT_MS);
   expect(callTimeoutMs("plugin/call_tool")).toBeLessThan(AGENT_TOOL_TIMEOUT_S * 1000);
   await server.stop();
 });

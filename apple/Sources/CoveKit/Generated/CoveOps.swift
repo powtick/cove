@@ -278,7 +278,7 @@ public enum CoveOps {
     /// The complete plain text of one outstanding tool request.
     public static let pluginApproval = CoveMethod<PluginApprovalParams, PluginApprovalResult>(name: "_cove/plugin/approval")
     /// Decides once on the arguments already stored by the hub.
-    public static let pluginAnswer = CoveMethod<PluginAnswerParams, Empty>(name: "_cove/plugin/answer")
+    public static let pluginAnswer = CoveMethod<PluginAnswerParams, Empty>(name: "_cove/plugin/answer", timeoutMs: 105_000)
     /// Calls a plugin's tool.
     public static let pluginCallTool = CoveMethod<PluginCallToolParams, PluginToolResult>(name: "_cove/plugin/call_tool", timeoutMs: 75_000)
     /// What a plugin wrote since the hub started, oldest first: the last 500 lines.

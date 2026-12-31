@@ -42,7 +42,12 @@ struct PluginDecision: View {
             .safeAreaInset(edge: .bottom) {
                 if card != nil {
                     VStack(spacing: CoveTheme.Space.s1) {
-                        if failed { Text("Couldn't send the answer").foregroundStyle(CoveTheme.Colors.err) }
+                        if failed && sending {
+                            Text("The result is unknown. Check the service before taking any further action.")
+                                .foregroundStyle(CoveTheme.Colors.err)
+                        } else if failed {
+                            Text("Couldn't send the answer").foregroundStyle(CoveTheme.Colors.err)
+                        }
                         Text("Reason for declining (optional)")
                             .font(CoveTheme.Typography.footnote)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -79,7 +84,7 @@ struct PluginDecision: View {
                 dismiss()
             } catch {
                 failed = true
-                sending = false
+                sending = InboxModel.decisionUncertain(error)
             }
         }
     }

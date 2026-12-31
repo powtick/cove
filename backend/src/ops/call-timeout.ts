@@ -9,6 +9,8 @@ const SLOW: Readonly<Record<string, number>> = {
   "plugin/install": NODE_REQUEST_TIMEOUT_MS + INSTALL_MS,
   "plugin/upgrade": NODE_REQUEST_TIMEOUT_MS + INSTALL_MS,
   "plugin/call_tool": PLUGIN_TOOL_WAIT_MS,
+  // An answer may also wait for delivery of a late result to the originating session.
+  "plugin/answer": PLUGIN_TOOL_WAIT_MS + NODE_REQUEST_TIMEOUT_MS,
 };
 
 export function callTimeoutMs(op: string): number {

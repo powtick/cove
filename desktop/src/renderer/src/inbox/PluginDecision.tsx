@@ -3,6 +3,7 @@ import { X } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { runDetached } from "../../../shared/detached";
+import { CoveError } from "../data/link";
 import { live } from "../data/live";
 import { useT } from "../i18n";
 import { ask } from "../plugins/api";
@@ -72,7 +73,8 @@ export function PluginDecision({ entry, decision }: { entry: Matter; decision: D
           close(id);
         },
         (e) => {
-          updateDecision(id, { busy: false, error: e });
+          const uncertain = e instanceof CoveError && ["timed_out", "timeout", "connection_lost", "bad_response"].includes(e.name);
+          updateDecision(id, { busy: uncertain, error: e });
         },
       ),
     );
@@ -98,7 +100,7 @@ export function PluginDecision({ entry, decision }: { entry: Matter; decision: D
       </div>
       {error !== undefined && (
         <div role="alert" className="px-2 text-base text-err">
-          {failureText(t, error, "detail.answerRejected").message}
+          {busy ? t("inbox.decisionUnknown") : failureText(t, error, "detail.answerRejected").message}
         </div>
       )}
       {card && (
