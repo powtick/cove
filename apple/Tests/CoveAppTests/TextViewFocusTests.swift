@@ -64,4 +64,23 @@ final class TextViewFocusTests: XCTestCase {
         await nextUpdate()
         XCTAssertFalse(view.isFirstResponder)
     }
+
+    func testFileFocusOnAttachmentAndConflictIsDeferred() async throws {
+        func file(_ conflict: Bool) -> FileTextEditor {
+            FileTextEditor(text: .constant("file"), locked: false, conflict: conflict)
+        }
+        let host = UIHostingController(rootView: file(false))
+        let window = try show(host)
+        defer { window.isHidden = true }
+        let view = try XCTUnwrap(editor(in: host.view))
+        XCTAssertFalse(view.isFirstResponder)
+        await nextUpdate()
+        XCTAssertTrue(view.isFirstResponder)
+        host.rootView = file(true)
+        host.view.setNeedsLayout()
+        host.view.layoutIfNeeded()
+        XCTAssertTrue(view.isFirstResponder)
+        await nextUpdate()
+        XCTAssertFalse(view.isFirstResponder)
+    }
 }

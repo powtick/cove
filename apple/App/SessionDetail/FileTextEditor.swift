@@ -9,7 +9,7 @@ struct FileTextEditor: UIViewRepresentable {
 
     func makeCoordinator() -> Coordinator { Coordinator(text: $text) }
 
-    func makeUIView(context: Context) -> UITextView {
+    func makeUIView(context: Context) -> CodeTextView {
         let view = CodeTextView()
         view.backgroundColor = .clear
         view.text = text
@@ -31,20 +31,18 @@ struct FileTextEditor: UIViewRepresentable {
         return view
     }
 
-    func updateUIView(_ view: UITextView, context: Context) {
+    func updateUIView(_ view: CodeTextView, context: Context) {
         let size = UIFont.preferredFont(forTextStyle: .footnote, compatibleWith: view.traitCollection).pointSize
         view.font = .monospacedSystemFont(ofSize: size, weight: .regular)
         view.textColor = UIColor(CoveTheme.Colors.text)
         view.tintColor = UIColor(CoveTheme.Colors.accent)
         if view.markedTextRange == nil, view.text != text { view.text = text }
         view.isEditable = !locked
-        if conflict && !context.coordinator.showedConflict { view.resignFirstResponder() }
-        context.coordinator.showedConflict = conflict
+        view.conflict = conflict
     }
 
     final class Coordinator: NSObject, UITextViewDelegate {
         let text: Binding<String>
-        var showedConflict = false
         init(text: Binding<String>) { self.text = text }
         func textViewDidChange(_ view: UITextView) {
             text.wrappedValue = view.text
@@ -52,9 +50,17 @@ struct FileTextEditor: UIViewRepresentable {
     }
 }
 
-private final class CodeTextView: UITextView {
+final class CodeTextView: DeferredFocusTextView {
+    var conflict = false {
+        didSet {
+            if conflict && !oldValue {
+                requestFocus { [weak self] in self?.conflict == true ? false : nil }
+            }
+        }
+    }
+
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        if window != nil { becomeFirstResponder() }
+        if window != nil, !conflict { requestFocus { true } }
     }
 }
