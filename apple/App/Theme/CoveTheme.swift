@@ -7,13 +7,13 @@ import UIKit
 /// fixed font sizes, or literal spacing/corner-radius numbers (lint H5, H12, H16).
 enum CoveTheme {
     enum Colors {
-        static let automation = adaptive(dark:0x6E7178,light:0x6E7178)
-        static let badgeClaude = adaptive(dark:0xD97757,light:0xD97757)
-        static let badgeCodex = adaptive(dark:0xFFFFFF,light:0x2A2A2A)
-        static let badgeAgy = adaptive(dark:0x4F6BED,light:0x4F6BED)
-        static let badgeShell = adaptive(dark:0x6B6B6B,light:0x6B6B6B)
-        static let badgeInk = adaptive(dark:0xFFFFFF,light:0xFFFFFF)
-        static let badgeCodexInk = adaptive(dark:0x000000,light:0xFFFFFF)
+        static let automation = adaptive(dark: 0x6E7178, light: 0x6E7178)
+        static let badgeClaude = adaptive(dark: 0xD97757, light: 0xD97757)
+        static let badgeCodex = adaptive(dark: 0xFFFFFF, light: 0x2A2A2A)
+        static let badgeAgy = adaptive(dark: 0x4F6BED, light: 0x4F6BED)
+        static let badgeShell = adaptive(dark: 0x6B6B6B, light: 0x6B6B6B)
+        static let badgeInk = adaptive(dark: 0xFFFFFF, light: 0xFFFFFF)
+        static let badgeCodexInk = adaptive(dark: 0x000000, light: 0xFFFFFF)
         static let page = adaptive(dark: 0x0B0C0E, light: 0xE4E6E9)
         static let win = adaptive(dark: 0x18191C, light: 0xFFFFFF)
         static let side = adaptive(dark: 0x111214, light: 0xF2F3F6)
@@ -183,10 +183,10 @@ enum CoveTheme {
     }
 
     enum Size {
-        static let pluginInline:CGFloat=16
-        static let pluginCard:CGFloat=40
-        static let pluginHero:CGFloat=64
-        static let pluginRow:CGFloat = 36
+        static let pluginInline: CGFloat = 16
+        static let pluginCard: CGFloat = 40
+        static let pluginHero: CGFloat = 64
+        static let pluginRow: CGFloat = 36
         static let replyGap: CGFloat = 20
         static let turnGap: CGFloat = 40
         static let row: CGFloat = 44

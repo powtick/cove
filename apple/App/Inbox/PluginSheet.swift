@@ -1,13 +1,14 @@
 import CoveKit
 import SwiftUI
 
-struct PluginSheet<BodyContent: View, Footer: View>: View {
+struct PluginCardSheet<BodyContent: View, Footer: View>: View {
     let item: InboxItem
     let coordinator: AppCoordinator
     let plugin: String?
     let account: String?
     let title: String
     let conversation: (ScopedSessionID) -> AnyView
+    let jump: () -> Void
     @ViewBuilder let content: () -> BodyContent
     @ViewBuilder let footer: () -> Footer
     @Environment(\.dismiss) private var dismiss
@@ -27,7 +28,8 @@ struct PluginSheet<BodyContent: View, Footer: View>: View {
                     HStack {
                         if let domain = coordinator.appStore.domain(id: item.id.domainID) {
                             PluginIconView(
-                                coordinator: coordinator, domain: domain, icon: item.pluginIcon, size: CoveTheme.Size.pluginCard)
+                                coordinator: coordinator, domain: domain, icon: item.pluginIcon,
+                                size: CoveTheme.Size.pluginCard)
                         }
                         VStack(alignment: .leading) {
                             Text(verbatim: plugin ?? item.pluginName ?? item.title).font(CoveTheme.Typography.headline)
@@ -48,7 +50,14 @@ struct PluginSheet<BodyContent: View, Footer: View>: View {
                     footer()
                 }.padding(.horizontal, CoveTheme.Space.s2).padding(.bottom, CoveTheme.Space.s1).background(.bar)
             }
-            .navigationDestination(for: ScopedSessionID.self) { id in conversation(id) }
+            .navigationDestination(for: ScopedSessionID.self) { id in
+                conversation(id).toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("COVE_INBOX_JUMP", systemImage: "bubble.left.and.bubble.right", action: jump).labelStyle(
+                            .iconOnly)
+                    }
+                }
+            }
         }
     }
 }
@@ -59,7 +68,8 @@ struct PluginOrigin: View {
     let device: String?
     let onJump: () -> Void
     var body: some View {
-        let name = [item.session != nil ? item.title : nil, device ?? item.device].compactMap { $0 }.joined(separator: " · ")
+        let name = [item.session != nil ? item.title : nil, device ?? item.device].compactMap { $0 }.joined(
+            separator: " · ")
         if let id = item.session, let session = coordinator.appStore.domain(id: id.domainID)?.sessions[id.sessionID] {
             HStack(spacing: CoveTheme.Space.s1) {
                 NavigationLink(value: id) {
@@ -84,7 +94,7 @@ struct CardInput: View {
     var body: some View {
         HStack {
             Image(systemName: "pencil").foregroundStyle(CoveTheme.Colors.text2)
-            TextField(label, text: $text, axis: .vertical).lineLimit(1...3)
+            TextField(label, text: $text, axis: .vertical).accessibilityIdentifier("plugin-revision").lineLimit(1...3)
         }.padding(.horizontal, CoveTheme.Space.s2).frame(minHeight: CoveTheme.Size.hit)
             .background(CoveTheme.Colors.fill, in: RoundedRectangle(cornerRadius: CoveTheme.Radius.card))
     }

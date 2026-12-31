@@ -26,10 +26,10 @@ public struct InboxItem: Identifiable, Hashable, Sendable {
     public var place: Place
     public let version: Int
     public let session: ScopedSessionID?
-    public let plugin:String?
-    public let pluginIcon:String?
-    public let pluginName:String?
-    public let device:String?
+    public let plugin: String?
+    public let pluginIcon: String?
+    public let pluginName: String?
+    public let device: String?
     public let task: ScopedTaskID?
     /// The topic its session is in, while there is such a topic.
     public let topic: ScopedTopicID?
@@ -64,7 +64,10 @@ public struct InboxItem: Identifiable, Hashable, Sendable {
         place = entry.state == .later ? .later : .open
         version = entry.version
         session = entry.session.map { ScopedSessionID(domainID: domainID, sessionID: $0) }
-        plugin=entry.plugin;pluginIcon=entry.pluginIcon;pluginName=entry.pluginName;device=entry.device
+        plugin = entry.plugin
+        pluginIcon = entry.pluginIcon
+        pluginName = entry.pluginName
+        device = entry.device
         task = entry.task.map { ScopedTaskID(domainID: domainID, taskID: $0) }
         let inside = (known == nil ? entry.topic : known?.topic).flatMap { topics.contains($0) ? $0 : nil }
         topic = inside.map { ScopedTopicID(domainID: domainID, topicID: $0) }

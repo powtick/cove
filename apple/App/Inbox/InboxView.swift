@@ -112,7 +112,8 @@ struct InboxView: View {
     private func rows(_ rows: [InboxPage.Row], inside: Bool) -> some View {
         ForEach(rows) { row in
             InboxRow(
-                item: row.item, coordinator:coordinator, moved: row.moved, reachable: reachable(row.item), inside: inside, inbox: inbox
+                item: row.item, coordinator: coordinator, moved: row.moved, reachable: reachable(row.item),
+                inside: inside, inbox: inbox
             ) {
                 if row.item.pluginRequest { request = row.item } else { onOpen(row.item) }
             }

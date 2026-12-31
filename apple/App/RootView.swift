@@ -146,7 +146,7 @@ struct RootView: View {
                 releaseWhenOffStack(id)
             }
         }
-        .environment(\.pluginCoordinator,coordinator)
+        .environment(\.pluginCoordinator, coordinator)
         .modifier(NotificationRouting(notifications: notifications, coordinator: coordinator, open: openNotification))
         #if DEBUG
             .modifier(DebugNotification(coordinator: coordinator, open: openNotification))

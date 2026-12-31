@@ -40,7 +40,11 @@ struct ManageView: View {
     ) -> some View {
         NavigationLink(value: AppRoute.module(module)) {
             HStack(spacing: CoveTheme.Space.s1) {
-                Label { Text(title) } icon: {if let systemImage {Image(systemName:systemImage)}else{Image("automation")}}.foregroundStyle(CoveTheme.Colors.text)
+                Label {
+                    Text(title)
+                } icon: {
+                    if let systemImage { Image(systemName: systemImage) } else { Image("automation") }
+                }.foregroundStyle(CoveTheme.Colors.text)
                 Spacer()
                 if problem != nil { StatusDotView(state: state, size: CoveTheme.Size.dot) }
             }

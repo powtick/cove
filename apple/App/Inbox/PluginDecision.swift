@@ -16,9 +16,9 @@ struct PluginDecision: View {
     @State private var sending = false
 
     var body: some View {
-        PluginSheet(
+        PluginCardSheet(
             item: item, coordinator: coordinator, plugin: card?.plugin, account: card?.account,
-            title: card?.title ?? item.text, conversation: conversation
+            title: card?.title ?? item.text, conversation: conversation, jump: onJump
         ) {
             if let card {
                 PluginBlocks(blocks: card.blocks, selections: $selections)

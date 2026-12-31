@@ -334,12 +334,13 @@ private enum SVGPathParser {
 }
 
 enum AgentBadge {
-    static func colors(for key:String?)->(ground:Color,ink:Color){
-      typealias Palette=CoveTheme.Colors
-      let table:[String:(Color,Color)]=[
-       "claude":(Palette.badgeClaude,Palette.badgeInk),
-       "codex":(Palette.badgeCodex,Palette.badgeCodexInk),
-       "agy":(Palette.badgeAgy,Palette.badgeInk)]
-      return table[key ?? ""] ?? (Palette.badgeShell,Palette.badgeInk)
+    static func colors(for key: String?) -> (ground: Color, ink: Color) {
+        typealias Palette = CoveTheme.Colors
+        let table: [String: (Color, Color)] = [
+            "claude": (Palette.badgeClaude, Palette.badgeInk),
+            "codex": (Palette.badgeCodex, Palette.badgeCodexInk),
+            "agy": (Palette.badgeAgy, Palette.badgeInk),
+        ]
+        return table[key ?? ""] ?? (Palette.badgeShell, Palette.badgeInk)
     }
 }

@@ -5,7 +5,7 @@ import SwiftUI
 /// it left ticks it off or puts it off; just moved, it stays faded with Undo.
 struct InboxRow: View {
     let item: InboxItem
-    let coordinator:AppCoordinator
+    let coordinator: AppCoordinator
     let moved: Bool
     let reachable: Bool
     let inside: Bool
@@ -32,7 +32,11 @@ struct InboxRow: View {
             }
             .buttonStyle(.coveLabelRow)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(verbatim: [item.text,item.pluginName,item.agent.map { AgentDisplay.name(for:$0) },item.title].compactMap{$0}.joined(separator:", ")))
+            .accessibilityLabel(
+                Text(
+                    verbatim: [item.text, item.pluginName, item.agent.map { AgentDisplay.name(for: $0) }, item.title]
+                        .compactMap { $0 }.joined(separator: ", "))
+            )
             .accessibilityValue(Text(verbatim: AutomationText.past(item.date, now: Date())))
             .accessibilityAddTraits(.isButton)
             .accessibilityIdentifier("inbox-row")
@@ -57,8 +61,8 @@ struct InboxRow: View {
 
     private var words: some View {
         HStack(alignment: .firstTextBaseline, spacing: CoveTheme.Space.s1) {
-            InboxMark(coordinator:coordinator,item:item)
-            .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + CoveTheme.Space.s1Half / 2 }
+            InboxMark(coordinator: coordinator, item: item)
+                .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + CoveTheme.Space.s1Half / 2 }
             VStack(alignment: .leading, spacing: CoveTheme.Space.tight / 2) {
                 typeSize.line {
                     Text(verbatim: item.text)

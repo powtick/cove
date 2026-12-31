@@ -90,7 +90,8 @@ struct PluginBlocks: View {
                     }.padding(.horizontal, CoveTheme.Space.s1).frame(minHeight: CoveTheme.Size.hit).background(
                         on ? CoveTheme.Colors.fill2 : Color.clear,
                         in: RoundedRectangle(cornerRadius: CoveTheme.Radius.field))
-                }.buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : [])
+                }.buttonStyle(.plain).accessibilityIdentifier("approval-option-" + option.id).accessibilityAddTraits(
+                    on ? .isSelected : [])
             }
         }
     }
