@@ -8,6 +8,7 @@ import { eventPage, listPluginEvents } from "../../../src/hub/db/repos/plugin-ev
 import { recoverPluginNotices } from "../../../src/hub/db/repos/plugin-notices.js";
 import { inboxChange, resolveForward, triggerRefs } from "../../../src/hub/gateway/cli-events.js";
 import { decideOp } from "../../../src/hub/gateway/policy/index.js";
+import { Inbox } from "../../../src/hub/modules/inbox/service.js";
 import { Deliveries } from "../../../src/hub/modules/plugins/deliver.js";
 import { PushCoordinator } from "../../../src/hub/modules/push/coordinator.js";
 import { ok, refuse } from "../../../src/hub/outcome.js";
@@ -318,4 +319,66 @@ test("source labels resolve to stable IDs for task and Inbox rules", async () =>
   expect(rule).toMatchObject({ ok: true, value: { inbox: { sources: [{ id: "id1", name: "Projects" }] } } });
   const trigger = await triggerRefs(f.db, { kind: "event", plugin: f.plugin, types: [event.type], sources: [{ id: "Projects", name: "Projects" }] });
   expect(trigger).toMatchObject({ ok: true, value: { sources: [{ id: "id1", name: "Projects" }] } });
+});
+
+for (const action of ["done", "later"] as const) {
+  test(`card ${action} handles the frozen prefix while row actions still check versions`, async () => {
+    const f = await routing();
+    const inbox = new Inbox({ ...f, domain: "hub", presence: new Presence(), changed: async () => undefined });
+    await f.set(true);
+    await f.emit("A", "thread");
+    const current = await f.emit("A", "thread");
+    const [entry] = await f.list();
+    if (!entry || !current) throw new Error("Missing snapshot");
+    const next = await f.emit("A", "thread", { at: "2029-12-31T23:00:00Z", title: "Late arrival" });
+    if (!next) throw new Error("Missing tail");
+    const page = await eventPage(f.db, f.plugin, { entry: entry.id, through: current.id, limit: 10 });
+    expect(page.total).toBe(2);
+    expect(page.items.map((e) => e.id)).not.toContain(next.id);
+    const op = `inbox/${action}` as const;
+    expect(await inbox.mark(op, { entry: entry.id, version: entry.version })).toMatchObject({ ok: false, error: "conflict" });
+    expect(await inbox.mark(op, { entry: entry.id, through: "other" })).toMatchObject({ ok: false, error: "conflict" });
+    const result = await inbox.mark(op, { entry: entry.id, through: current.id });
+    expect(result).toMatchObject({
+      ok: true,
+      value: {
+        result: {
+          entry: { request: current.id, state: action, event: { count: 2 } },
+          remaining: { id: entry.id, request: next.id, state: "open", title: "Late arrival", event: { count: 1 } },
+        },
+      },
+    });
+    if (!result.ok) throw new Error("mark failed");
+    const handled = result.value.result.entry;
+    expect(handled.id).not.toBe(entry.id);
+    expect(result.value.effects?.inbox).toContain(entry.id);
+    expect(result.value.effects?.inbox).toContain(handled.id);
+    expect(await inbox.mark(op, { entry: entry.id, through: current.id })).toMatchObject({ ok: false, error: "conflict" });
+    expect(await f.list()).toHaveLength(action === "later" ? 2 : 1);
+    await f.emit("A", "thread");
+    expect(await f.list()).toMatchObject([{ id: entry.id, state: "open", event: { count: action === "later" ? 4 : 2 } }]);
+    const last = await f.list();
+    expect(await inbox.mark(op, { entry: entry.id, through: last[0]?.request })).toMatchObject({ ok: true, value: { result: { entry: { id: entry.id, state: action } } } });
+  });
+}
+
+test("delivery allows new arrivals before submit but never skips a member of the frozen card", async () => {
+  const f = await routing();
+  await f.set(true);
+  const first = await f.emit("A", "thread");
+  const second = await f.emit("A", "thread");
+  const [entry] = await f.list();
+  const newest = await f.emit("A", "thread");
+  if (!entry || !first || !second || !newest) throw new Error("Missing thread");
+  const service = new Deliveries(f);
+  const req = {
+    entry: entry.id,
+    version: entry.version,
+    request_id: "deliver",
+    events: [second.id, first.id],
+    target: { kind: "new_session" as const, device: "d", agent: "codex", place: { workspace: "here" } },
+  };
+  expect(await service.deliver("c:a", { ...req, events: [second.id] }, async () => ok("wrong"))).toEqual(refuse("conflict"));
+  expect(await service.deliver("c:a", req, async () => ok("one"))).toMatchObject({ ok: true, value: { session: "one" } });
+  expect(await f.list()).toMatchObject([{ id: entry.id, request: newest.id, event: { count: 1 } }]);
 });

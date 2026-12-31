@@ -21,7 +21,6 @@ export interface EventPorts {
 
 type Result = PluginEvent | null | undefined;
 interface Input {
-  id: string;
   event: PluginEventInput;
   test: boolean;
 }
@@ -59,7 +58,7 @@ export class PluginEvents {
   /** One commit and cursor movement for concurrent RPCs. Every caller still waits for durability. */
   keep(plugin: string, event: PluginEventInput, test: boolean) {
     const receipt = Promise.withResolvers<Result>();
-    const arrival = { id: this.deps.newId(), event, test, receipt };
+    const arrival = { event, test, receipt };
     const batch = this.#waiting.get(plugin);
     if (batch) batch.push(arrival);
     else {
@@ -78,7 +77,10 @@ export class PluginEvents {
   async #flush(plugin: string, items: Arrival[]) {
     const result = await this.#store(plugin, items, false);
     const stored = new Map(result?.events.map((e) => [e.id, e]));
-    for (const { receipt, event, id } of items) receipt.resolve(result?.types.has(event.type) ? (stored.get(id) ?? null) : undefined);
+    for (const item of items) {
+      const id = result?.idsByItem.get(item);
+      item.receipt.resolve(id ? (stored.get(id) ?? null) : undefined);
+    }
   }
 
   /** An explicit RPC page is all-or-nothing. A bad last member cannot advance its cursor. */
@@ -86,7 +88,7 @@ export class PluginEvents {
     return (
       (await this.#store(
         plugin,
-        events.map((event) => ({ event, id: this.deps.newId(), test: false })),
+        events.map((event) => ({ event, test: false })),
         true,
       )) !== undefined
     );
@@ -101,10 +103,16 @@ export class PluginEvents {
       const types = new Set(row.manifest.events.map((e) => e.type));
       const valid = items.filter((i) => types.has(i.event.type));
       if (atomic && valid.length !== items.length) return;
+      // Allocate feed ids only after taking the installation lock, in commit order.
+      const idsByItem = new Map<Input, string>();
       const events = await insertPluginEvents(
         tx,
         plugin,
-        valid.map(({ id, event, test }) => ({ id, test, event: { ...event, blocks: eventBlocks(event.blocks) } })),
+        valid.map((item) => {
+          const id = newId();
+          idsByItem.set(item, id);
+          return { id, test: item.test, event: { ...item.event, blocks: eventBlocks(item.event.blocks) } };
+        }),
         now,
       );
       const eligible = events.filter((e) => !e.actor?.me);
@@ -120,7 +128,7 @@ export class PluginEvents {
         : [];
       const cursor = valid.reverse().find((i) => i.event.cursor !== undefined)?.event.cursor;
       if (cursor !== undefined) await moveCursor(tx, plugin, cursor);
-      return { events, ids, types, admissions };
+      return { events, ids, idsByItem, admissions };
     });
     if (result?.admissions) this.deps.schedules?.admitted(result.admissions);
     if (result?.events.length) received(result.events);

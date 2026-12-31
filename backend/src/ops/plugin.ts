@@ -173,6 +173,7 @@ export const PLUGIN_OPS = {
       plugin: Ref,
       type: z.string().min(1).optional(),
       entry: Id.optional(),
+      through: Id.optional().describe("Include only events through this card snapshot, before paging."),
       event: Id.optional(),
       source: z.string().min(1).optional(),
       key: z.string().min(1).optional(),

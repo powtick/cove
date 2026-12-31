@@ -103,13 +103,13 @@ The columns are those of [api.md §3](api.md#3-operations), [§4.2](api.md#42-_c
 | `plugin/login_answer` | `{ plugin, login, turn, values: Record<string, string> }` → `{}` | `expired` | C | — | Plugins (sign in) |
 | `plugin/login_cancel` | `{ plugin, login }` → `{}` | — | C | — | Plugins (sign in) |
 | `plugin/recent` | `{ plugin }` → `{ events: PluginEvent[] }` | `plugin_not_running`, `plugin_timeout` | C | — | Plugins (after signing in) |
-| `plugin/events` | `{ plugin, type?, entry?, event?, source?, key?, with_sources?, after?, limit? }` → `{ items: PluginEvent[], next?, cursor, total, sources?, previous? }`. Count before the cursor, filter by source id, return distinct sources on request and the last destination for a single event’s source and key | — | C·CLI | Paginated | Plugins (detail) |
+| `plugin/events` | `{ plugin, type?, entry?, through?, event?, source?, key?, with_sources?, after?, limit? }` → `{ items: PluginEvent[], next?, cursor, total, sources?, previous? }`. Count before the cursor, bound the page and total by inclusive receipt id `through`, filter by source id, return distinct sources on request and the last destination for a single event’s source and key | — | C·CLI | Paginated | Plugins (detail) |
 | `plugin/send_test` | `{ plugin, type, request_id? }` → `{ event }` | — | C·CLI | Keyed with request_id | Plugins (detail), `plugin test` |
 | `plugin/inbox` | `{ plugin, type, enabled, sources?, request_id }` → `{ plugin }`. Change one Inbox rule only | `conflict` | CLI | keyed | `plugin inbox` |
 | `plugin/forward` | `{ request_id, events: {plugin,id}[], target, text?, files? }` → `{ session, input_id }`. Keep the owner’s Inbox entry | delivery errors | CLI | keyed | `create` and `send --event` |
 | `plugin/tools` | `{}` → `{ revision, tools: PluginToolEntry[] }` | — | CLI | — | `cove mcp` |
 | `plugin/approval` | `{ approval }` → `{ plugin, account?, device?, title, verb?, danger?, blocks }` | `expired` | C | — | Inbox |
-| `plugin/deliver` | `{ request_id, events, text?, target, entry?, version? }` → `{ session, input_id }` | `conflict`, `not_found`, launch and resume errors | C | keyed | Send stored events to an agent |
+| `plugin/deliver` | `{ request_id, events, text?, target, entry?, version? }` → `{ session, input_id }` | `conflict`, `not_found`, launch and resume errors | C | keyed | Send stored events to an agent. An Inbox submission includes all member ids through the last one seen. A stale version is accepted only for a complete prefix with a newer tail. |
 | `plugin/answer` | `{ approval, allow, reason?, choices? }` → `{}` | `expired`, `invalid_arguments` | C | — | Inbox |
 | `plugin/call_tool` | `{ request_id, plugin, tool, arguments }` → `{ content, isError? }` | `plugin_not_running`, `plugin_timeout`, `invalid_arguments { reason }` | C·CLI | — | Agents; Plugins (try a tool) |
 | `plugin/logs` | `{ plugin }` → `{ lines: { at, text }[] }` | — | C·CLI | — | Plugins (log) |

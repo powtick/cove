@@ -12,10 +12,12 @@ export async function deliveryEvents(tx: SqlRunner, ids: string[]) {
 
 export async function deliveryEntry(tx: SqlRunner, entry: string, version: number, ids: string[]) {
   const row = first((await tx.query("select version, state from inbox_entries where id=$1 and interaction_kind='plugin_event' for update", [entry])).rows);
-  if (!row || int(row, "version") !== version || !["open", "later"].includes(text(row, "state"))) return false;
-  const members = (await tx.query("select id from plugin_events where inbox_entry=$1", [entry])).rows;
+  if (!row || int(row, "version") < version || !["open", "later"].includes(text(row, "state"))) return false;
+  // A frozen card includes the complete prefix in receipt order. Only newer arrivals may be missing.
+  const members = (await tx.query("select id from plugin_events where inbox_entry=$1 order by id limit $2", [entry, ids.length + 1])).rows;
+  if ((int(row, "version") === version) !== (members.length === ids.length)) return false;
   const wanted = new Set(ids);
-  return members.length === wanted.size && members.every((row) => wanted.has(text(row, "id")));
+  return members.length >= ids.length && members.slice(0, ids.length).every((member) => wanted.has(text(member, "id")));
 }
 
 export async function previousDelivery(tx: SqlRunner, ids: string[]) {

@@ -442,7 +442,9 @@ export function mockPluginOps(state: MockState, listeners: HubListeners, op: OpN
       const p = raw as OpParams<typeof op>;
       const plugin = find(p.plugin);
       const ofType = plugin.events.filter((e) => !p.type || e.type === p.type);
-      const events = ofType.filter((e) => (!p.entry || e.entry === p.entry) && (!p.event || e.id === p.event) && (!p.source || e.source?.id === p.source) && (!p.key || e.key === p.key));
+      const events = ofType.filter(
+        (e) => (!p.through || e.id <= p.through) && (!p.entry || e.entry === p.entry) && (!p.event || e.id === p.event) && (!p.source || e.source?.id === p.source) && (!p.key || e.key === p.key),
+      );
       const sources = [...new Map([...ofType].reverse().flatMap((e) => (e.source ? [[e.source.id, e.source] as const] : []))).values()];
       const one = p.event ? events[0] : undefined;
       const previous = one?.key ? plugin.events.find((e) => e.key === one.key && e.source?.id === one.source?.id && e.session)?.session : undefined;

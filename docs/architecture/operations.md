@@ -116,7 +116,7 @@ After the hub sends a write operation, the node may have already started a proce
   - the client shows "unknown whether it succeeded", the user checks with `_cove/request/get`, and after looking decides to retry or inspect.
 - **Completion events**: claim by the specific `input_id` or that turn; an arbitrary turn of the target session cannot stand in for it.
 - **Scheduled tasks**:
-  - each scheduled run uses the task and planned time as its unique key. Plugin events and their run assignments commit together. CLI event forwarding uses a separate keyed operation. Only the App’s `plugin/deliver` can consume an Inbox entry.
+  - each scheduled run uses the task and planned time as its unique key. Plugin events and their run assignments commit together. CLI event forwarding uses a separate keyed operation. Only the App’s `plugin/deliver` can consume the submitted Inbox events. Card actions use a receipt boundary (`through` for Done and Later, the submitted ids for Send). List actions always require the exact version.
   - manual "run now", the scheduled trigger and the end of a run hold the task's row while they decide what may start, so no more run at once than the task allows.
 - **Breakpoints to test**:
   - crash before and after commit;

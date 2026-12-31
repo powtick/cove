@@ -529,9 +529,11 @@ Index `(session_id, id desc)` for paging history. On a successful switch, the ga
 
 #### `plugin_events`: events received
 
-- Required text columns are `id` (UUIDv7 primary key in receipt order), `plugin_id` (cascading FK to `plugins`), `event_id` (the service id), `type` and `title`. Also required are `happened_at` and `received_at` (timestamptz) and `test` (boolean).
+- Required text columns are `id` (UUIDv7 primary key in receipt order, allocated under the installation lock), `plugin_id` (cascading FK to `plugins`), `event_id` (the service id), `type` and `title`. Also required are `happened_at` and `received_at` (timestamptz) and `test` (boolean).
 - Optional fields are `key`, `summary` and `body` (text), `source`, `link`, `actor` and `blocks` (JSONB), and `inbox_entry` (text FK to `inbox_entries`, set null on deletion and indexed with occurrence time and id).
 - Unique `(plugin_id, event_id)`. Indexes on `(plugin_id, id desc)`, `(plugin_id, type, id desc)` and `received_at`. `cleanup_plugin_events` expires events after 30 days. `check_plugin_libraries` checks for new versions daily.
+
+Card actions split a group at a receipt id. The older part takes a new entry id and the same `event_group`. The unseen tail keeps its id and notification. An arrival combines outstanding parts before updating the count.
 
 **`plugin_event_messages`** stores `input_id text` (primary key), a unique pair of `scope` and `request_id`, optional `run_id` and `session_id`, a SHA-256 digest of the full input, the caption, display cards in JSON and `created_at`. The session index supports history lookups. Receipts survive plugin removal and event expiry. **`plugin_event_links`** joins events to these inputs with cascading foreign keys, an input index, and one manual delivery per event enforced by a partial unique index. Only an App hand-off sets `manual`. A CLI forward and an automated run have independent links. Lock the events in id order before allocating a receipt. Device I/O starts only after commit.
 

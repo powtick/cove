@@ -55,6 +55,7 @@ function selection(plugin: string, p: Options) {
   const bind = (v: string) => "$" + params.push(v);
   const filters = ["plugin_id=$1"];
   if (p.type) filters.push("type=" + bind(p.type));
+  if (p.through) filters.push("id<=" + bind(p.through));
   if (p.event) filters.push("id=" + bind(p.event));
   if (p.entry) filters.push("inbox_entry=" + bind(p.entry), "exists(select 1 from inbox_entries i where i.id=inbox_entry and i.state in ('open','later'))");
   if (p.source) {

@@ -3,6 +3,7 @@
 import { type PluginEvent, type PluginInboxRule, PluginInboxRuleSchema } from "../../../ops/index.js";
 import { sha256Hex } from "../../../platform/crypto.js";
 import type { SqlRow, SqlRunner } from "../../../platform/db.js";
+import { markEntry } from "./inbox.js";
 import type { PluginRow } from "./plugins.js";
 import { IDS, idList, int, json, text, textOrNull } from "./row.js";
 
@@ -68,7 +69,9 @@ export async function groupEvents(tx: SqlRunner, row: PluginRow, events: PluginE
     })
     .map((event) => ({ event, key: group(event) }));
   if (!matching.length) return [];
-  const groups = await openGroups(tx, row, [...new Set(matching.map((m) => m.key))], newId, now);
+  const keys = [...new Set(matching.map((m) => m.key))];
+  const folded = await wakeSplitGroups(tx, keys, now);
+  const groups = await openGroups(tx, row, keys, newId, now);
   const links = matching.map(({ event, key }) => ({ id: event.id, entry: groups.get(key) }));
   await tx.query(`update plugin_events e set inbox_entry=l.entry from jsonb_to_recordset($1::text::jsonb) as l(id text,entry text) where e.id=l.id`, [JSON.stringify(links)]);
   const versions = await refreshGroups(tx, [...groups.values()], now, true);
@@ -79,7 +82,7 @@ export async function groupEvents(tx: SqlRunner, row: PluginRow, events: PluginE
       event.version = versions.get(id);
     }
   }
-  return [...versions.keys()];
+  return [...versions.keys(), ...folded];
 }
 
 /** Lock before reading the members, including when expiry and delivery remove different members concurrently. */
@@ -91,7 +94,7 @@ async function refreshGroups(tx: SqlRunner, entries: string[], now: Date, wake: 
    select distinct on (inbox_entry) inbox_entry,id,title,happened_at,
     jsonb_strip_nulls(jsonb_build_object('type',type,'actor',actor->>'name','source',source->>'name','test',test,
         'count',count(*) over(partition by inbox_entry))) as details
-   from plugin_events where inbox_entry in ${IDS} order by inbox_entry,happened_at desc,id desc
+   from plugin_events where inbox_entry in ${IDS} order by inbox_entry,id desc
  ), affected as (
    select k.entry,l.id,l.title,l.happened_at,l.details from jsonb_array_elements_text($1::text::jsonb) k(entry) left join latest l on l.inbox_entry=k.entry
  )
@@ -133,4 +136,46 @@ export async function removeEventGroups(tx: SqlRunner, plugin: string, now: Date
     [plugin, now.toISOString()],
   );
   return rows.map((r) => text(r, "id"));
+}
+
+/** Keep the original id and its notice on the unseen tail. The handled prefix has its own
+ * state and undo version. Lock events before entries, as for delivery and expiry. */
+export async function markEventCard(tx: SqlRunner, { entry, through }: { entry: string; through: string }, state: "done" | "later", now: Date, newId: () => string) {
+  const { rows } = await tx.query("select id from plugin_events where inbox_entry=$1 and id<=$2 order by id for update", [entry, through]);
+  if (!rows.some((r) => r.id === through)) return;
+  const [current] = (await tx.query("select version, request_id from inbox_entries where id=$1 and interaction_kind='plugin_event' and state in ('open','later') for update", [entry])).rows;
+  if (!current) return;
+  if (current.request_id === through) {
+    return (await markEntry(tx, { id: entry, version: int(current, "version") }, state, now)) ? entry : undefined;
+  }
+  const handled = newId();
+  await tx.query(
+    `insert into inbox_entries(id,key,event_group,kind,request_id,occurrence,revision,interaction_kind,waits,plugin_id,plugin_name,state,event_at,created_at,updated_at)
+    select $2,'plugin_event/'||$2,event_group,kind,$3,$2,1,interaction_kind,false,plugin_id,plugin_name,$4,event_at,$5,$5
+    from inbox_entries where id=$1`,
+    [entry, handled, through, state, now.toISOString()],
+  );
+  await tx.query("update plugin_events set inbox_entry=$3 where inbox_entry=$1 and id<=$2", [entry, through, handled]);
+  await refreshGroups(tx, [entry, handled], now, false);
+  return handled;
+}
+
+/** A new arrival wakes the parts put off on a frozen card together with the live thread. */
+async function wakeSplitGroups(tx: SqlRunner, keys: string[], now: Date) {
+  const { rows } = await tx.query(
+    `select event_group, min(id) as keep from inbox_entries
+    where event_group in ${IDS} and state in ('open','later') group by event_group having count(*)>1`,
+    [idList(keys)],
+  );
+  if (!rows.length) return [];
+  const moved = await tx.query(
+    `with parts as (
+    select i.id, g.keep from inbox_entries i join jsonb_to_recordset($1::text::jsonb) g(event_group text,keep text) using(event_group)
+    where i.id<>g.keep and i.state in ('open','later')
+  ), members as (
+    select e.id,e.inbox_entry,p.keep from plugin_events e join parts p on e.inbox_entry=p.id order by e.id for update of e
+  ) update plugin_events e set inbox_entry=m.keep from members m where e.id=m.id returning m.inbox_entry`,
+    [JSON.stringify(rows)],
+  );
+  return refresh(tx, memberships(moved.rows), now);
 }
