@@ -69,7 +69,7 @@ for (const key of Object.keys(AGENT_LOGOS) as (keyof typeof AGENT_LOGOS)[]) {
   );
   const dir = `badge-${key}.imageset`;
   assets.set(dir + "/Contents.json", json({ info, images: [{ idiom: "universal", filename: "badge.svg" }] }));
-  assets.set(dir + "/badge.svg", square(46, badge));
+  assets.set(dir + "/badge.svg", `<!-- ${author} -->\n${square(46, badge)}`);
 }
 
 async function emit(path: string, text: string) {
