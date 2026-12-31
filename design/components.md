@@ -4,8 +4,6 @@ Each component writes: where the data comes from, what it looks like, what state
 
 Which actions are possible depends on the capabilities reported by the device and the agent (ABP capabilities). Unsupported actions simply don't appear, aren't greyed, and get no explanation; they are never sneakily turned into another send method. For the ABP methods each action maps to see `flows.md` §Actions and protocol.
 
----
-
 ## 1. Session list: device → repository → worktree → session
 
 One list holds every joined domain's sessions, on desktop (the sidebar) and on iPhone and iPad (the “Sessions” tab, or side of the sidebar). The one domain filter narrows it to a single domain (modules §1), the repository filter at its top to one repository (§3); the list itself has no scope picker: each row knows its own domain and device, and opening it works there ([modules.md §1](modules.md#1-navigation) "Domains"). Its rules live in `design/fixtures/navigation.js` (the tree, order and pins) and `nav-rows.js` (the rows) for the desktop and its tests, and in CoveKit's `NavigationLayout.swift` / `SessionNavigation.swift` for iPhone and iPad, both following this section and the same cases (`design/usecases/session-rows.json`); dragging lives in `design/interaction/list-drag.js` on desktop and `ListReorder.swift` on iPhone.
@@ -378,7 +376,5 @@ A `claude` / `codex` / `agy` started by hand in the terminal manager's (herdr-co
 
 See foundations.md §Brand. The mark is D (the narrow-mouthed bay); the app icon, the in-window empty states, and the lock screen notification all use it; agent marks are unrelated to the brand. Options see `design/brand/cove-logo-options.png`.
 
-
 ## 16. Plugin icons
-
 Both clients apply a quarter-side corner radius and a hairline inside the square. Use the same view for tools (16), desktop rows and cards (28), phone rows (36), phone cards (40) and the plugin page header (64). The hub has already centered the art on an opaque ground. A missing image takes the Plugins mark.

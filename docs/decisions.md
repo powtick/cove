@@ -1,6 +1,5 @@
 # Decisions
 This file records the product, design and architecture decisions **currently in force**, newest first. Every row states what holds now: when a decision changes, its row is rewritten or deleted, and git history keeps the old wording. "Rejected" lists the alternatives that were turned down. Single-screen tweaks and defect fixes go to the [design correction log](../design/README.md#2-correction-log).
-
 | Date | Decision | Why | Rejected | Where |
 |---|---|---|---|---|
 | 2026-12-31 | The hub freezes structured plugin cards, owns identity and derives square icons. The person can edit only enumerated choices. | Read the entire proposed change and its source on either client. Bind consent to the exact data executed. | Plugin-supplied styling, abbreviated previews and free-form edits | [Plugin protocol](architecture/plugin-protocol.md) |

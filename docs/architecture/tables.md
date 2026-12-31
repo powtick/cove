@@ -1,5 +1,4 @@
 # Hub tables
-
 This document lists every table on the hub: columns, constraints, indexes and lock order. The rules for creating tables, writing to the database and changing tables on upgrade are in [database.md](database.md), the API in [api.md](api.md), and what nodes and clients store locally in [storage.md](storage.md#node-local-files) and [boundary.md](boundary.md#what-clients-cache-what-they-show-when-offline).
 
 - The hub uses Postgres 18 (PGlite for development); nodes use no database.
