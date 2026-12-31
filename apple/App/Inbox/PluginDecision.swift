@@ -44,19 +44,21 @@ struct PluginDecision: View {
                         Button {
                             decide(false)
                         } label: {
-                            Text("Return for changes").frame(maxWidth: .infinity)
+                            Text("Return for changes").foregroundStyle(CoveTheme.Colors.onAccent).frame(
+                                maxWidth: .infinity)
                         }.buttonStyle(.borderedProminent).tint(CoveTheme.Colors.accent)
                     } else {
                         Button {
                             decide(false)
                         } label: {
-                            Text("Deny").frame(maxWidth: .infinity)
+                            Text("Deny").foregroundStyle(CoveTheme.Colors.text).frame(maxWidth: .infinity)
                         }.buttonStyle(.bordered)
                         if card.understood {
                             Button {
                                 decide(true)
                             } label: {
-                                Text(verbatim: card.verb).frame(maxWidth: .infinity)
+                                Text(verbatim: card.verb).foregroundStyle(CoveTheme.Colors.onAccent).frame(
+                                    maxWidth: .infinity)
                             }
                             .buttonStyle(.borderedProminent).tint(
                                 card.danger == true ? CoveTheme.Colors.err : CoveTheme.Colors.accent
