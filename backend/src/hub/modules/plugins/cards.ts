@@ -7,17 +7,50 @@ import type { FrozenCall } from "../../db/repos/plugin-approvals.js";
 import { argumentProblem } from "./tools.js";
 
 const controls = /[\p{Cc}\p{Cf}\u2028\u2029]|\u034f/gu;
+
+function emojiJoiner(line: string, i: number) {
+  return /\p{Extended_Pictographic}[\uFE0F\p{Emoji_Modifier}]?$/u.test(line.slice(Math.max(0, i - 4), i)) && /^\p{Extended_Pictographic}/u.test(line.slice(i + 1, i + 3));
+}
+
+function marker(c: string, count = 1) {
+  const code = (c.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, "0");
+  return `‹U+${code}${count > 1 ? ` ×${count}` : ""}›`;
+}
+
+function control(c: string, line: string, index: number, multiline: boolean) {
+  if (c === "\t") return multiline ? c : " ";
+  if (c === "\n" || c === "\u2028" || c === "\u2029") return multiline ? "\n" : " ";
+  if (c === "\u200d" && emojiJoiner(line, index)) return c;
+  if (/\p{Bidi_Control}|\p{Cc}/u.test(c)) return marker(c);
+  return undefined;
+}
+
 export function visible(s: string, multiline = false) {
-  return s.replace(/\r\n?/g, "\n").replace(controls, (c, i: string | number, line: string) => {
-    if (c === "\n" || c === "\u2028" || c === "\u2029") return multiline ? "\n" : " ";
-    if (
-      c === "\u200d" &&
-      /\p{Extended_Pictographic}[\uFE0F\p{Emoji_Modifier}]?$/u.test(line.slice(Math.max(0, Number(i) - 4), Number(i))) &&
-      /^\p{Extended_Pictographic}/u.test(line.slice(Number(i) + 1, Number(i) + 3))
-    )
-      return c;
-    return "‹U+" + (c.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, "0") + "›";
-  });
+  const line = s.replace(/\r\n?/g, "\n");
+  const parts: string[] = [];
+  let end = 0;
+  let first = "";
+  let count = 0;
+  for (const { 0: c, index } of line.matchAll(controls)) {
+    const gap = line.slice(end, index);
+    end = index + c.length;
+    // Mail preheaders alternate invisible padding with spaces. Count only the invisible characters.
+    const replacement = control(c, line, index, multiline);
+    if (count && replacement === undefined && /^[ \u00a0]*$/.test(gap)) {
+      count++;
+      continue;
+    }
+    if (count) parts.push(marker(first, count));
+    count = 0;
+    parts.push(gap);
+    if (replacement === undefined) {
+      first = c;
+      count = 1;
+    } else parts.push(replacement);
+  }
+  if (count) parts.push(marker(first, count));
+  parts.push(line.slice(end));
+  return parts.join("");
 }
 
 function fallback(tool: PluginTool, args: JsonObject) {

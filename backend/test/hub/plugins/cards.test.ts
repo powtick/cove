@@ -49,3 +49,17 @@ test("no preview keeps every argument and the manifest restricts choice types", 
   expect(valid({ ...tool, input_schema: { properties: { slot: { type: "number" } } } })).toBe(false);
   expect(valid({ ...tool, input_schema: { properties: { slot: { type: "array", items: { type: "number" } } } } })).toBe(false);
 });
+
+test("tabs indent message bodies but keep single-line fields readable", () => {
+  const text = "Code:\n\tif (x)\n\t\tgo()";
+  for (const kind of ["text", "source"]) expect(render({ kind, label: "A\tB", text }).blocks[0]).toMatchObject({ label: "A B", text });
+  expect(render({ kind: "fields", items: [{ label: "To", value: "A\tB" }] }).blocks[0]).toMatchObject({ items: [{ label: "To", value: "A B" }] });
+});
+
+test("email preheader padding fits on a card without hiding individual bidi controls", () => {
+  const padding = Array(6000).fill("\u200c \u00ad\u034f").join("\u00a0");
+  expect(render({ kind: "source", label: "Mail", text: "Hi " + padding + "\nBody" }).blocks[0]).toMatchObject({ text: "Hi ‹U+200C ×18000›\nBody" });
+  expect(render({ kind: "text", text: "a\u200b\u200c\u202e\u2067\u034f \u00ad \t👩‍💻\u200b" }).blocks[0]).toMatchObject({
+    text: "a‹U+200B ×2›‹U+202E›‹U+2067›‹U+034F ×2› \t👩‍💻‹U+200B›",
+  });
+});
