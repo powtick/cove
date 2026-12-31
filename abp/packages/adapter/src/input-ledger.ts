@@ -15,8 +15,10 @@ export interface InputRecordData {
    * strategy ended with {@link sentAsMessage}).
    */
   readonly text?: string;
-  /** The product's explicit delivery timeout on the first step, for deterministic replay. */
+  /** The product's explicit delivery timeout on the first text step, for deterministic replay. */
   readonly delivery_timeout_ms?: number;
+  /** Only a verified submit that timed out and released its followers automatically. */
+  readonly auto_released?: true;
   /**
    * What was done in this step. Two records mark the end of a client's
    * request: `answered` (an interaction, with its `resolution`) and `done`
@@ -62,7 +64,7 @@ interface Candidate {
   readonly original: string | undefined;
   readonly lateWindowMs: number;
   expiresAt: number;
-  state: "written" | "taken" | "unknown" | "native" | "steering";
+  state: "written" | "taken" | "unknown" | "released" | "native" | "steering";
 }
 
 /** Match recorded user messages to writes, including steers that overtake queued prompts. */
@@ -99,8 +101,8 @@ export class InputLedger {
       else if (pending && (data.action === "native" || data.action === "steering")) {
         pending.state = data.action;
         pending.expiresAt = Infinity;
-      } else if (pending && data.action === "unknown" && pending.state !== "unknown") {
-        pending.state = "unknown";
+      } else if (pending && data.action === "unknown" && pending.state !== "unknown" && pending.state !== "released") {
+        pending.state = data.auto_released === true && now !== undefined && Number.isFinite(now) ? "released" : "unknown";
         if (now !== undefined) pending.expiresAt = now + pending.lateWindowMs;
       }
     }
@@ -120,7 +122,7 @@ export class InputLedger {
       }
       return;
     }
-    // Only the first step carries text. A queued plan or subsequent keystroke opens nothing.
+    // The first non-draft step carries text. Queueing and preparing a draft open nothing.
     if (typeof data.input_id !== "string" || typeof data.text !== "string") return;
     if (this.#pending.some((p) => p.message.input?.input_id === data.input_id)) return;
     const input = { input_id: data.input_id, ...(data.kind === "terminal_queue" && { terminal: true }), ...(ext ? { ext } : {}) };
@@ -128,12 +130,15 @@ export class InputLedger {
   }
 
   #add(message: ClientMessage, text: string | undefined, now: number | undefined, timeoutMs: number): void {
-    // A new write ends late matching for uncertain writes.
+    const normalized = text === undefined ? undefined : this.normalize(text);
+    // Automatic release keeps distinguishable late messages until their original
+    // deadline. A new identical submission owns any text-only confirmation.
     for (let i = this.#pending.length - 1; i >= 0; i--) {
-      if (this.#pending[i]!.state === "unknown") this.#pending.splice(i, 1);
+      const old = this.#pending[i]!;
+      if (old.state === "unknown" || (old.state === "released" && (normalized === undefined || old.text === normalized))) this.#pending.splice(i, 1);
     }
     const expiresAt = now === undefined ? Infinity : now + Math.max(MATCH_WINDOW_MS, timeoutMs);
-    this.#pending.push({ message, original: text, text: text === undefined ? undefined : this.normalize(text), expiresAt, lateWindowMs: Math.max(TAKEN_TIMEOUT_MS, timeoutMs), state: "written" });
+    this.#pending.push({ message, original: text, text: normalized, expiresAt, lateWindowMs: Math.max(TAKEN_TIMEOUT_MS, timeoutMs), state: "written" });
   }
 
   /** Queue evidence can precede earlier user lines. Reserve one input per enqueue without consuming its user message. */

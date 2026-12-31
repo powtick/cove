@@ -54,23 +54,23 @@ const CLEAR_BATCH = 32;
 // CJK scripts and their full-width punctuation occupy two terminal cells.
 const WIDE = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\u3000-\u303f\uff01-\uff60\uffe0-\uffe6\p{Emoji_Presentation}]/u;
 
-function wrappedRows(text: string, cols: number | undefined): number {
-  let rows = 1;
+/** Physical rows for a composer with a fixed number of text cells. */
+export function wrappedDraft(text: string, cols: number | undefined): string[] {
+  const rows: string[] = [];
+  let start = 0;
+  let offset = 0;
   let col = 0;
   for (const char of text) {
-    if (char === "\n") {
-      rows++;
-      col = 0;
-      continue;
-    }
-    if (/\p{Mark}/u.test(char)) continue;
-    const width = WIDE.test(char) ? 2 : 1;
-    if (cols && col && col + width > cols) {
-      rows++;
+    const width = /\p{Mark}/u.test(char) ? 0 : WIDE.test(char) ? 2 : 1;
+    if (char === "\n" || (cols && col && col + width > cols)) {
+      rows.push(text.slice(start, offset));
+      start = char === "\n" ? offset + 1 : offset;
       col = 0;
     }
-    col += width;
+    if (char !== "\n") col += width;
+    offset += char.length;
   }
+  rows.push(text.slice(start));
   return rows;
 }
 
@@ -111,7 +111,7 @@ export function recalledDraft(texts: readonly string[], options: { edit?: string
     else if (lastChange !== undefined && obs.now_ms - lastChange >= REDRAW_MS) return reject;
     // Allow one deletion per screen row and separator, even for a scrolled
     // draft. A partial repaint must never replenish the budget.
-    budget ??= 2 * wrappedRows(expected, obs.screen?.cols);
+    budget ??= 2 * wrappedDraft(expected, obs.screen?.cols).length;
     if (budget <= 0 || (previous === input.text && !obs.screen_changed)) {
       previous = input.text;
       return wait;

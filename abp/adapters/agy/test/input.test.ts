@@ -152,7 +152,10 @@ describe("typing", () => {
     const s = input.prompt!(ctx(), request);
     expect(acts(s.step(obs(screen("ready"))))).toEqual(["paste:what is this?", "type: ", "paste:/path/to/repo/.uploads/img"]);
     expect(s.step(obs(screen("ready"))).type).toBe("wait");
-    expect(acts(s.step(obs(screen("image-attached"))))).toEqual(["keys:enter"]);
+    // A previous turn still shows its attachment above the transcript.
+    expect(s.step(obs(screen("image-attached"))).type).toBe("wait");
+    const attached = edited("image-draft", [/^> What is this image.*/, "> what is this?"]);
+    expect(acts(s.step(obs(attached)))).toEqual(["keys:enter"]);
   });
 
   test("ordinary files follow the prompt on Attachment lines without @", () => {
@@ -738,7 +741,7 @@ test("a composer scrolled beyond the first line clears only its matching visible
   ];
   const snapshot = { lines, cols: 110, rows: lines.length, cursor: { row: lines.length - 3, col: 56 } };
   const draft = obs(snapshot);
-  const full = "test this text" + Array.from({ length: 59 }, (_, i) => `\n- part ${String(i + 1).padStart(3, "0")} sample words for a very long input`).join("");
+  const full = `test this text${Array.from({ length: 59 }, (_, i) => `\n- part ${String(i + 1).padStart(3, "0")} sample words for a very long input`).join("")}`;
   expect(recalledDraft([full], {}).step(draft).type).toBe("do");
   expect(recalledDraft(["wrong"], {}).step(draft).type).toBe("abort");
 });
@@ -760,7 +763,7 @@ test("the next input can follow a queue acknowledgement without waiting for the 
 
 // The 200-line recording repainted after as few as two lines of a batch had been erased.
 test("partial redraws do not exhaust the key budget or acknowledge a nonempty composer", () => {
-  const lines = Array.from({ length: 200 }, (_, i) => "- MSG200 item " + i + ": keep this exact text, it is number " + i);
+  const lines = Array.from({ length: 200 }, (_, i) => `- MSG200 item ${i}: keep this exact text, it is number ${i}`);
   const edit = recalledDraft([lines.join("\n")], {});
   let keys = 0;
   for (let end = 200; end > 0; end -= 2) {

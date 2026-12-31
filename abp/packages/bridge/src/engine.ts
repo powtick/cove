@@ -309,7 +309,8 @@ interface Run {
   timedOut: boolean;
   heldSinceMs?: number | undefined;
   wrote: boolean;
-  recorded: boolean;
+  /** A draft opens its ledger candidate only when the strategy submits it. */
+  writePhase?: "draft" | "written" | "verified";
   cancelled: boolean;
   events: Event[];
   screenChanged: boolean;
@@ -414,7 +415,7 @@ interface InputPlan {
   queue?: boolean;
 }
 
-type DeliveryStage = "written" | "taken";
+type DeliveryStage = "written" | "verified" | "taken";
 
 interface S {
   readonly id: string;
@@ -455,6 +456,8 @@ interface S {
   statusSentMs: number;
   statusPending: boolean;
   typing?: { where: "local" | "remote"; conn?: string; untilMs: number } | undefined;
+  /** Only a strategy that defers or loses a draft can hold the queue for a new frame. */
+  promptFrame?: "edited" | "waiting";
   evidenceMs: number;
   summarySentMs: number;
   readonly idem: Map<string, IdempotencyEntry>;
@@ -2908,13 +2911,14 @@ export class BridgeEngine {
     if (next.state !== "failed") delete next.retryable;
     if (next.state !== "failed" && next.state !== "unknown" && change.error === undefined) delete next.error;
     this.#emit(s, { type: "input_updated", input: next });
+    const autoReleased = change.error?.name === "timed_out" && s.deliveryDeadlines.get(id)?.stage === "verified";
     if (next.state !== "sending") {
       s.deliveryDeadlines.delete(id);
       s.inferredSteers.delete(id);
     }
     // Start or cancel the decoder's late match window at the same point on replay.
     if ((input.state === "sending" && next.state === "unknown") || ((input.state === "unknown" || input.native) && next.state === "cancelled")) {
-      this.#appendRaw(s, "input", { text: JSON.stringify({ kind: "delivery", input_id: id, action: next.state }) }, { label: "delivery" });
+      this.#appendRaw(s, "input", { text: JSON.stringify({ kind: "delivery", input_id: id, action: next.state, ...(autoReleased && { auto_released: true }) }) }, { label: "delivery" });
     }
     if (next.state === "delivered" || next.state === "failed" || next.state === "cancelled") {
       s.inputPlans.delete(id);
@@ -2988,6 +2992,7 @@ export class BridgeEngine {
 
   #composerFree(s: S, allowWritten = false): boolean {
     return (
+      s.promptFrame !== "waiting" &&
       s.phase === "ready" &&
       !s.launching &&
       !s.rebuilding &&
@@ -3079,6 +3084,16 @@ export class BridgeEngine {
     const screen = s.screenState;
     if (!this.#queueCard(s)?.recall || !screen?.input?.ready || screen.dialog || screen.blocker || s.editingQueue || s.rebuilding) return;
     const rows = screen.queue?.rows ?? [];
+    const run = s.runs[0];
+    const draft = run?.writePhase === "draft" ? run.input : undefined;
+    // An older timed-out submit can still surface in either preview area.
+    // When ownership is ambiguous keep the current write's deadline intact.
+    const uncertain = s.tl.openInputs().filter((i) => i.state === "unknown");
+    const canClaim = (input: PendingInput, text: string) => {
+      if (input.id === draft) return false;
+      if (!uncertain.length || s.deliveryDeadlines.get(input.id)?.stage !== "verified") return true;
+      return this.#rowMatches(s, input, text) && !uncertain.some((old) => this.#rowText(s, old) !== this.#rowText(s, input) && this.#rowMatches(s, old, text));
+    };
     const previous = s.visibleQueue ?? [];
     const allowLocal = s.localQueueInput || (s.spec.reattach !== undefined && s.visibleQueue === undefined);
     if (screen.input.empty) delete s.localQueueInput;
@@ -3092,7 +3107,7 @@ export class BridgeEngine {
       const match = native.find((i) => !used.has(i.id) && this.#rowMatches(s, i, text));
       let id = same ? old.id : match?.id;
       if (!id) {
-        const writes = s.tl.openInputs().filter((i) => !used.has(i.id) && i.state === "sending");
+        const writes = s.tl.openInputs().filter((i) => !used.has(i.id) && i.state === "sending" && canClaim(i, text));
         const sent = writes.find((i) => this.#rowMatches(s, i, text)) ?? (!allowLocal ? writes.find((i) => !i.native && s.deliveryDeadlines.has(i.id)) : undefined);
         if (!sent && !allowLocal) {
           const hidden = native.find((i) => !used.has(i.id) && !rows.slice(index + 1).some((row) => this.#rowMatches(s, i, row)));
@@ -3116,7 +3131,7 @@ export class BridgeEngine {
       const same = old && old.text === text && !used.has(old.id) && (s.visibleSteering?.length === steering.length || s.tl.inputs.get(old.id)?.state === "sending");
       // The first screen after reattaching may already show a promotion.
       const matches = (i: PendingInput) => !used.has(i.id) && this.#rowMatches(s, i, text);
-      const open = s.tl.openInputs();
+      const open = s.tl.openInputs().filter((i) => canClaim(i, text));
       const match = open.find((i) => i.state === "sending" && matches(i)) ?? open.find((i) => i.native && i.state === "queued" && matches(i));
       const write = match ?? (!allowLocal ? open.find((i) => i.state === "sending" && !i.native && !used.has(i.id) && s.deliveryDeadlines.has(i.id)) : undefined);
       if (!same && !write && !allowLocal) return [];
@@ -3269,7 +3284,7 @@ export class BridgeEngine {
     const waitForDraft = Object.hasOwn(s.tl.session.capabilities, "session.queue@1") && s.screenState?.input?.empty === false;
     const held = s.startupDeadline !== undefined || this.#sendPaused(s);
     if (held && request.kind === "steer") throw abpError("not_idle", "the queue is waiting for an earlier input");
-    const blocked = !!(s.screenState?.dialog || s.screenState?.blocker || s.tl.openInteractions().length || this.#mux.localActive(s.id, this.#nowMs) || s.runs.length);
+    const blocked = !!(s.promptFrame === "waiting" || s.screenState?.dialog || s.screenState?.blocker || s.tl.openInteractions().length || this.#mux.localActive(s.id, this.#nowMs) || s.runs.length);
     const busy = held || waitForDraft || blocked || this.#busy(state) || [...s.tl.inputs.values()].some((i) => i.state === "sending" && !i.native);
     if (request.kind === "steer" && (waitForDraft || blocked || barrier)) throw abpError("not_idle", "the terminal is not available");
     let queued = request.kind === "steer" && !!nativeQueue && (pendingWrite || heldRows.length > 0);
@@ -3324,7 +3339,7 @@ export class BridgeEngine {
   /** Free except for a step machine still finishing (a prompt may follow right after). */
   #canSendIgnoringRuns(s: S): boolean {
     const state = s.tl.session.state;
-    if (s.launching || state.presence !== "live" || s.startupDeadline !== undefined) return false;
+    if (s.launching || state.presence !== "live" || s.startupDeadline !== undefined || s.promptFrame === "waiting") return false;
     if (s.screenState?.dialog || s.screenState?.blocker || s.tl.openInteractions().length > 0) return false;
     if ([...s.tl.inputs.values()].some((i) => i.state === "sending")) return false;
     return state.activity === "idle" || (state.activity === "unknown" && s.screenState?.input?.ready === true);
@@ -3497,13 +3512,24 @@ export class BridgeEngine {
           if (current?.state !== "sending") return;
           if (step.type === "done") {
             // Only a new screen row or a decoder acknowledgement establishes native ownership.
-            if (!current.native) this.#awaitDelivery(s, id);
+            if (!current.native) this.#awaitDelivery(s, id, run.writePhase === "verified" ? "verified" : "written");
             return;
           }
           if (step.type !== "abort") return;
           const { reason, message } = step.abort;
+          if (!run.wrote && step.abort.requeue && this.#queueCard(s) && (plan.kind === "prompt" || plan.kind === "steer")) {
+            s.promptFrame = "waiting";
+            const at = this.#nativeRows(s).length;
+            s.queue.splice(at, 0, id);
+            this.#setInput(s, id, { state: "queued", position: at + 1 });
+            this.#renumber(s);
+            return;
+          }
           this.#diagnostic({ code: "step_aborted", severity: "warning", session: s.id, message: `input ${id}: ${reason}${message ? ` (${message})` : ""}`, data: { reason, input_id: id } });
           if (reason === "cancelled") return void this.#setInput(s, id, { state: "cancelled" });
+          if (run.writePhase === "draft" && (reason === "paste_unconfirmed" || reason === "local_input")) {
+            return void this.#setInput(s, id, { state: "unknown", error: { name: reason, message: message ?? reason } });
+          }
           if (!run.wrote) return fail(reason, message ?? reason);
           this.#inputError(s, id, "unknown", { name: reason, message: message ?? reason });
         },
@@ -3532,13 +3558,15 @@ export class BridgeEngine {
     s.deliveryDeadlines.set(id, { stage, atMs: this.#nowMs + wait });
   }
 
-  /** Losing the match after acceptance records uncertainty without putting a hold on later inputs. */
+  /** A verified submit or an agent acceptance can time out without holding later inputs. */
   #unconfirmed(s: S, id: string, stage: DeliveryStage): void {
     if (s.deliveryDeadlines.get(id)?.stage !== stage) return;
     if (stage === "taken") {
       this.#setInput(s, id, { state: "unknown", error: { name: "taken_unmatched", message: "the agent took the input but no matching user message was found" } });
     } else {
-      this.#inputError(s, id, "unknown", { name: "timed_out", message: "the agent's records never showed the input" });
+      const error = { name: "timed_out", message: "the agent's records never showed the input" };
+      if (stage === "verified") this.#setInput(s, id, { state: "unknown", error });
+      else this.#inputError(s, id, "unknown", error);
     }
     this.#diagnostic({ code: "delivery_unknown", severity: "warning", session: s.id, message: `no user message matched input ${id}`, data: { input_id: id } });
   }
@@ -3555,6 +3583,7 @@ export class BridgeEngine {
 
   #inputContext(s: S): InputContext {
     return {
+      wait_for_prompt: !!this.#promptTimeout(s),
       ...(s.facts.facts ? { facts: s.facts.facts } : {}),
       profile: s.profile,
       session: s.tl.session,
@@ -3576,7 +3605,6 @@ export class BridgeEngine {
       actions: [],
       timedOut: false,
       wrote: false,
-      recorded: false,
       cancelled: false,
       events: [],
       screenChanged: false,
@@ -3615,6 +3643,8 @@ export class BridgeEngine {
       timed_out: run.timedOut,
       cancelled: run.cancelled,
       screen_changed: run.screenChanged,
+      screen_stale: s.promptFrame !== undefined,
+      bracketed_paste: this.#mux.modes(s.id)?.bracketedPaste === true,
       local_active: this.#mux.localActive(s.id, this.#nowMs),
     };
   }
@@ -3681,7 +3711,7 @@ export class BridgeEngine {
       }
       if (step.type === "do") {
         run.actions = [...step.actions];
-        this.#recordStep(s, run, step.actions);
+        this.#recordStep(s, run, step);
         continue;
       }
       if (step.type === "wait") {
@@ -3694,12 +3724,13 @@ export class BridgeEngine {
     return unexpected("too many steps");
   }
 
-  /** Stores what a step does as an `input` raw record (input id, the text on the first step, `ext`). */
-  #recordStep(s: S, run: Run, actions: readonly Action[]): void {
+  /** Stores what a step does as an `input` raw record (input id, the text on the first non-draft step, `ext`). */
+  #recordStep(s: S, run: Run, { actions, draft }: Extract<Step, { type: "do" }>): void {
     if (run.kind === "handshake") return;
     const summary = actions.map((a) => (a.type === "keys" ? `keys:${a.keys.length}` : a.type)).join(",");
-    const first = !run.recorded;
-    run.recorded = true;
+    const first = !draft && (run.writePhase === undefined || run.writePhase === "draft");
+    if (first) run.writePhase = run.writePhase === "draft" ? "verified" : "written";
+    else if (draft) run.writePhase ??= "draft";
     const data: Record<string, JsonValue> = { kind: run.record.kind, action: summary };
     if (run.record.input_id !== undefined) data.input_id = run.record.input_id;
     if (run.record.interaction !== undefined) data.interaction = run.record.interaction;
@@ -3851,6 +3882,7 @@ export class BridgeEngine {
       } catch (error) {
         this.#adapterFailed(s, error);
       }
+      if (state && (s.promptFrame === "edited" || (state.input?.ready && state.input.empty && !state.dialog && !state.blocker))) delete s.promptFrame;
       if (state && screenStateChanged(s.screenState, state)) {
         const record = s.spec.reattach && !s.screenState && state.dialog ? { ...state, reattached: true } : state;
         s.screenState = state;
@@ -3865,7 +3897,7 @@ export class BridgeEngine {
     if (s.screenState?.input?.ready && s.screenState.input.empty) {
       for (const [id, delivery] of s.deliveryDeadlines) {
         const plan = s.inputPlans.get(id);
-        if (delivery.stage === "written" && plan && !plan.queue && plan.kind === "prompt") plan.emptyAfterWrite = true;
+        if (delivery.stage !== "taken" && plan && !plan.queue && plan.kind === "prompt") plan.emptyAfterWrite = true;
       }
     }
     this.#checkStartup(s);
@@ -3881,9 +3913,13 @@ export class BridgeEngine {
     return s.screenState?.input?.ready === true || s.tl.session.state.activity === "working" || (run !== undefined && run.interaction === undefined && run.gate !== "agent_free");
   }
 
+  #promptTimeout(s: S): number | undefined {
+    return s.facts.screen && s.facts.terminal_writable && this.#terminal(s)?.sources.screen?.waitForPrompt ? this.#config.startup_timeout_ms : undefined;
+  }
+
   #waitForPrompt(s: S): void {
-    const timeout = this.#config.startup_timeout_ms;
-    if (timeout && s.facts.screen && s.facts.terminal_writable && this.#terminal(s)?.sources.screen?.waitForPrompt && !this.#pastStartup(s)) {
+    const timeout = this.#promptTimeout(s);
+    if (timeout && !this.#pastStartup(s)) {
       s.startupDeadline = this.#nowMs + timeout;
       this.#updateStatus(s, { session: s.id, awaiting_prompt: true });
     }
@@ -3920,6 +3956,12 @@ export class BridgeEngine {
     const changed = s.typing?.where !== who.where || s.typing.conn !== who.conn || s.typing.untilMs <= this.#nowMs;
     s.typing = { ...who, untilMs };
     if (changed) this.#updateStatus(s, { session: s.id, typing: who.conn === undefined ? { where: who.where } : { where: who.where, conn: who.conn } });
+    // Even a brief edit can invalidate the draft before the next snapshot.
+    const run = s.runs[0];
+    if (run?.writePhase === "draft") {
+      s.promptFrame = "waiting";
+      this.#finishRun(s, run, { type: "abort", abort: { reason: "local_input", message: "terminal input interrupted the draft" } });
+    } else s.promptFrame ??= "edited";
   }
 
   #keepsTermLog(): boolean {
@@ -6339,6 +6381,7 @@ export class BridgeEngine {
   #resetLaunchState(s: S): void {
     delete s.screen;
     delete s.screenState;
+    delete s.promptFrame;
     delete s.osc;
     delete s.oscStatus;
     delete s.launchBusy;
