@@ -12,6 +12,7 @@ It lives on the hub (`hub/modules/inbox/`). Nodes and ABP know nothing of it, an
 | `error` | A turn that failed, a message that did not arrive, a run of an automation that failed | The session works again, the message is sent again, or the person ticks it off |
 | `done` | A turn's regular end that is the person's to know, and an automation's run that went well unless its task has `report` off | The person ticks it off, or writes in that session |
 
+- **Plugin decisions** come from the [hub's tool gate](plugins.md#one-decision-per-call). An entry keyed by `plugin/<id>` has `interaction_kind: plugin` and `request` equal to its id. It counts as pending and cannot be ticked off while awaiting a decision. The app fetches the full text separately. Pending plugin entries survive switching the inbox off and back on. Both reading a card and claiming it check the expiry time. Completion clears the row on delivery or leaves a receipt for the person. Errors remain until explicitly dismissed. Later session turns do not clear these receipts.
 - **Whose end it is** is the rule of notifications, in one place for both ([push.md](push.md#triggers-and-filtering), `sessions/starter.ts`). One line differs: a topic's main session that a background task woke and that has something to say is in the inbox, and does not ring.
 - **What the person watched happen is not in it**: an end while the session is on screen, or seen by the time the hub reads it. Requests and errors always are.
 - Opening an entry only marks it as looked at (`seen`, from how far the session or the task has been seen). It stays.
@@ -71,7 +72,7 @@ InboxEntry = { id, kind: "pending" | "error" | "done", state: "open" | "later" |
 | `id` | `text` | PK |
 | `key` | `text` | not null; unique. The matter (§2) |
 | `kind` | `text` | not null; check `in ('pending', 'error', 'done')` |
-| `session_id`, `task_id` | `text` | FK → `sessions(id)`, `tasks(id)` on delete cascade; one of them at least |
+| `session_id`, `task_id` | `text` | FK → `sessions(id)`, `tasks(id)` on delete cascade; at least one unless `interaction_kind` is `plugin` |
 | `request_id`, `occurrence`, `revision` | `text`, `text`, `bigint` | not null. As in `notifications` |
 | `interaction_kind`, `background`, `reason`, `preview` | `text`, `jsonb`, `text`, `text` | nullable |
 | `waits` | `boolean` | not null. The agent stands still until it is answered |

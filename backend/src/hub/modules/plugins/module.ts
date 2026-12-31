@@ -13,6 +13,7 @@ import type { Logger } from "../../../shared/log.js";
 import { getFile } from "../../db/repos/files.js";
 import type { AttachmentStore } from "../../files/store.js";
 import { type Outcome, ok, refuse } from "../../outcome.js";
+import { type ApprovalPorts, Approvals } from "./approvals.js";
 import { PluginFiles } from "./files.js";
 import { Libraries } from "./libraries.js";
 import type { RepositoryHttp } from "./repository.js";
@@ -31,6 +32,7 @@ export interface PluginMachine {
 
 export interface PluginModule {
   readonly plugins: Plugins;
+  readonly approvals: Approvals | undefined;
   readonly libraries: Libraries;
   readonly files: PluginFiles;
   /** An uploaded package's bytes. */
@@ -44,6 +46,7 @@ export interface PluginModuleDeps {
   readonly scheduler: Scheduler;
   readonly newId: () => string;
   readonly secretBox: SecretBox;
+  readonly approval?: Pick<ApprovalPorts, "inboxChanged" | "announce" | "tell"> | undefined;
   readonly hubVersion: string;
   readonly attachments: AttachmentStore;
   readonly log: Logger;
@@ -54,10 +57,12 @@ export interface PluginModuleDeps {
 export function pluginModule(machine: PluginMachine, deps: PluginModuleDeps): PluginModule {
   const { db, clock, newId, hubVersion, attachments, changed } = deps;
   const files = new PluginFiles({ ...machine, newId });
+  const plugins = new Plugins({ ...deps, files, spawn: machine.spawn });
   return {
     files,
     changed,
-    plugins: new Plugins({ ...deps, files, spawn: machine.spawn }),
+    plugins,
+    approvals: deps.approval && new Approvals({ ...deps, ...deps.approval }, plugins),
     libraries: new Libraries({ db, clock, newId, files, hubVersion, http: machine.http }),
     upload: async (ref) => {
       if ((await getFile(db, ref)) === undefined) return refuse("not_found");

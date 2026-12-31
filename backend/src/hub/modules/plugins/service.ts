@@ -11,6 +11,7 @@ import type { SqlDatabase } from "../../../platform/db.js";
 import type { Clock } from "../../../shared/clock.js";
 import { PLUGIN_PROTOCOL_VERSION } from "../../../shared/constants.js";
 import type { Logger } from "../../../shared/log.js";
+import type { FrozenCall } from "../../db/repos/plugin-approvals.js";
 import { insertPluginEvent, lastPluginEvents } from "../../db/repos/plugin-events.js";
 import {
   changePlugin,
@@ -39,7 +40,7 @@ import { skillUse } from "./package.js";
 import { RPC_ERROR, type RpcAnswer, type RpcReply } from "./rpc.js";
 import { PluginRunner, type RunSpec, type Started } from "./runner.js";
 import { toolEntries } from "./tools.js";
-import { canWork, type PluginLive, pluginView } from "./view.js";
+import { canWork, type PluginLive, pluginState, pluginView } from "./view.js";
 
 export interface PluginsDeps {
   readonly db: SqlDatabase;
@@ -127,6 +128,22 @@ export class Plugins {
     const runner = this.#entries.get(id)?.runner;
     if (runner === undefined) return Promise.resolve({ ok: false, reason: "closed", message: "the plugin is not running" });
     return runner.call(method, params, timeoutMs);
+  }
+
+  /** Recheck and dispatch in the same queue as account changes, removal and upgrades. */
+  confirmed(call: FrozenCall, timeout: number): Promise<RpcReply> {
+    return this.#inTurn(call.plugin, async () => {
+      const failed = (message: string): RpcReply => ({ ok: false, reason: "refused", message });
+      const row = await findPlugin(this.#deps.db, call.plugin);
+      if (!row || row.id !== call.plugin) return failed("The plugin was removed.");
+      const state = pluginState(row, this.live(row.id));
+      if (state !== "running") return failed("The plugin cannot run (" + state + ").");
+      if ((row.account?.id ?? null) !== call.account) return failed("The signed-in account changed.");
+      if (!row.manifest.tools.some((tool) => tool.name === call.name && tool.confirm)) return failed("The tool is no longer available for approval.");
+      if (row.folder !== call.folder) return failed("The installed plugin changed.");
+      const { name, arguments: args, caller } = call;
+      return this.call(row.id, "tools/call", { name, arguments: args, caller: { ...caller, approved: true } }, timeout);
+    });
   }
 
   /**

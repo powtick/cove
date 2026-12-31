@@ -7,12 +7,18 @@ import { type Matter, matterSession } from "../shared";
 import { useStore } from "../store";
 import { openTask } from "../tasks/store";
 import { seeSample } from "./sample";
+import { openDecision } from "./store";
 
 /**
  * Opens an entry (inbox §4): its session in the drawer, at the card or the background agent it is about. A run that has
  * no session opens its automation. Looking at it leaves it where it is.
  */
 export function openEntry(entry: Matter): void {
+  openDecision(entry.card === "plugin" ? entry.id : undefined);
+  if (entry.card === "plugin") {
+    useStore.getState().closeBeside();
+    return;
+  }
   const { session, task } = entry;
   if (session === undefined) {
     if (task !== undefined) openTask(task);

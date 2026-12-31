@@ -22,9 +22,10 @@ The schema is `PluginManifestSchema` in `ops/types/plugin-manifest.ts`.
 | `login` | Whether it needs an account |
 | `config[]` | `key`, `label`, `type` (`text`, `list`, `switch`, `select`), `required`, fixed `options` |
 | `events[]` | `type`, `name`, `source_name` and `key_name` (what a source and a key are called), `actor`, `prompt`, `sample` |
-| `tools[]` | `name` (at most 30 characters), `title`, `description`, `access`, `input_schema` |
+| `tools[]` | `name` (at most 30 characters), `title`, `description`, `access`, optional `confirm`, `input_schema` |
 
 - Unknown fields are ignored. A wrong `schema`, a newer `cove` or a bad field refuses the plugin and names the field; in a library the other plugins are still offered.
+- `confirm: true` requires a decision in the app for each invocation from an agent or terminal. Set the manifest's minimum `cove` to `0.1.26` or higher. Refuse the call in the plugin unless `caller.approved === true`. Only the hub sets this field, also when a person explicitly tries the tool in the app. Never take it from `arguments`.
 - `access: "read"` says the tool changes nothing outside. It is **not a permission**: every agent can call every tool. It becomes MCP's `readOnlyHint`, by which Codex decides whether to ask and Claude Code runs calls side by side; it tells an agent whether to repeat a call that timed out; and trying another tool by hand in the app asks first. A tool that says nothing counts as a write.
 
 ### An event
@@ -46,7 +47,8 @@ JSON-RPC 2.0 over standard input and output, one message per line, at most 2 MB.
 | hub | `events/recent` | Optional: the latest few events, read only, shown once after signing in |
 | hub | `login/start`, `login/next { values? }` | The next step, or `done` ([§3](#3-signing-in)); `login/cancel` is a notification |
 | hub | `config/options { key }` | Optional: the choices of a setting, `{ options: { value, label }[] }`. Without it the person types |
-| hub | `tools/call { name, arguments, caller }` | An MCP tool result; 60 seconds. `caller` is `{ session?, device?, repo?: { id, name } }`: `device` is a name, `repo.id` the remote address without scheme (`github.com/owner/repo`) or, without a remote, an id of this device's |
+| hub | `tools/preview { name, arguments, caller }` | Optional, side-effect free. Return `{ title, body }` as complete plain text within 5 seconds. Include every target and the full content to be acted on. Method not found (`-32601`) selects the tool title and formatted arguments. Other failures stop the call |
+| hub | `tools/call { name, arguments, caller }` | An MCP tool result; 60 seconds (47 after approval). `caller` is `{ approved?, session?, device?, repo?: { id, name } }`: `device` is a name, `repo.id` the remote address without scheme (`github.com/owner/repo`) or, without a remote, an id of this device's |
 | hub | `ping` | Every 30 seconds; two unanswered in a row restart the plugin |
 | plugin | `event` | One event. **Answered once it is stored**; the plugin sends the next one after that |
 | plugin | `secrets/update { secrets }` | A refreshed token |

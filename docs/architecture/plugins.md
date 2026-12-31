@@ -54,13 +54,21 @@ Agents do not connect to the hub themselves: its certificate is self-signed and 
 - **How it gets there**: `launch_params` tells the node with `tools: true` that some enabled plugin has a tool. Claude Code then starts with `--mcp-config` and Codex with `-c mcp_servers.cove.…`, next to the servers the user configured. Antigravity has no such argument: the node keeps one entry `cove` in `~/.gemini/config/mcp_config.json` and leaves the rest alone. Without such a plugin nothing is added anywhere.
 - **Started by hand**: an agent typed into a terminal has no MCP server (Antigravity does); it uses `cove plugin call`, which the `cove` skill describes.
 - **Names**: `<key>__<tool>`, in Claude Code `mcp__cove__<key>__<tool>`: at most 63 characters. The description starts with the plugin's name and account, which tells two accounts apart.
-- **Approval** follows the agent's own mode. Cove adds no limit and allows nothing in the user's name.
+- **Approval** for a tool with `confirm: true` requires an app decision on every agent and CLI invocation, in every agent mode. Trying a tool directly in the app is itself the decision. The [plugin protocol](plugin-protocol.md) requires the plugin to check `caller.approved` before acting.
 - **Results**: MCP content (text and images), at most 1 MB. A tool's own failure is a result with `isError`. Arguments are checked against `input_schema` first. After a timeout, a read may be repeated; for a write the agent is told to check first.
 - **Who calls**: the plugin is told the session, the name of its device and the repository it works in, as far as the hub knows them; for a call by hand, the device. Nothing of what the session says goes along.
 - **Which**: those of every plugin that is on, signed in and set up. A plugin that is starting again or keeps failing stays in the list; a call then says why it cannot answer.
 - **Changes**: `cove mcp` asks for the tools every 30 seconds and tells the agent when they changed.
 - **Waiting**: the hub gives a tool 60 seconds, `cove mcp` waits 75 and Codex is set to 90, so the agent always reads the hub's own account of a timeout.
 - **Audit**: the session, the plugin and the outcome; neither arguments nor results.
+
+### One decision per call
+
+The hub validates the arguments and requests a side-effect-free preview. It stores the arguments, caller, installed plugin, account id and complete card together with an inbox entry. Without the inbox module the request fails closed. The hub allows 5 seconds for preview and waits up to 8 seconds for a result. After that the caller gets a pending result with the request id and instructions to avoid repeating the call. A request expires after 24 hours.
+
+Only an authenticated app can fetch the complete card and answer it. A conditional update claims one pending, unexpired id. The hub serializes execution with changes to the plugin. It checks the installation, enabled state, login, account and tool again and calls it once with the stored arguments and a 47-second budget. A denial returns the optional note verbatim. A claimed request found on startup has an uncertain outcome and is never run again.
+
+The hub returns a late result through `session/prompt` with `when_busy: queue` and the request id as input id. If there is no live destination or the prompt fails, the inbox retains a receipt. Errors and uncertain outcomes stay there even when delivered. Finishing removes the snapshot and withdraws the pending notification.
 
 ### Skills
 
@@ -98,6 +106,8 @@ The columns are those of [api.md §3](api.md#3-operations), [§4.2](api.md#42-_c
 | `plugin/events` | `{ plugin, type?, after?, limit? }` → `{ items: PluginEvent[], next?, cursor }` | — | C·CLI | Paginated | Plugins (detail) |
 | `plugin/send_test` | `{ plugin, type }` → `{ event }` | — | C | — | Plugins (detail) |
 | `plugin/tools` | `{}` → `{ revision, tools: PluginToolEntry[] }` | — | CLI | — | `cove mcp` |
+| `plugin/approval` | `{ approval }` → `{ plugin, account?, title, body }` | `expired` | C | — | Inbox |
+| `plugin/answer` | `{ approval, allow, reason? }` → `{}` | `expired` | C | — | Inbox |
 | `plugin/call_tool` | `{ request_id, plugin, tool, arguments }` → `{ content, isError? }` | `plugin_not_running`, `plugin_timeout`, `invalid_arguments { reason }` | C·CLI | — | Agents; Plugins (try a tool) |
 | `plugin/logs` | `{ plugin }` → `{ lines: { at, text }[] }` | — | C·CLI | — | Plugins (log) |
 

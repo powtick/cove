@@ -2,6 +2,18 @@
   "$description": "The inbox's entries that the sample sessions don't already say themselves (what waits or failed is read from them): ends, a run without a session, a question that was asked in passing. Fields as design/fixtures/inbox.js has them.",
   "demo": [
     {
+      "id": "plugin-approval",
+      "kind": "pending",
+      "session": "s03",
+      "request": "plugin-approval",
+      "card": "plugin",
+      "waits": true,
+      "preview": "Send project notes",
+      "title": "mail__send",
+      "at": "2026-12-05T10:29:00Z",
+      "seen": false
+    },
+    {
       "id": "i1",
       "kind": "pending",
       "session": "s03",

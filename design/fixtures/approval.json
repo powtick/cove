@@ -1,0 +1,6 @@
+{
+  "plugin": "mail__send",
+  "account": "team@example.net",
+  "title": "发送项目进度邮件",
+  "body": "收件人：lee@example.net\n主题：导出功能验收\n\n小林，你好！\n\n导出功能已经准备好了。周五下午两点方便一起验收吗？\n\n阿宁"
+}

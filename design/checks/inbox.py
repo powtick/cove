@@ -208,7 +208,36 @@ async def widths(browser, base):
         await pg.context.close()
 
 
+async def plugin_approval(browser, base):
+    pg = await opened(browser, base, "data=demo&module=inbox&lang=en")
+    try:
+        row = pg.locator("[data-entry=plugin-approval] [data-row]")
+        await row.click()
+        panel = pg.locator("[data-approval=plugin-approval]")
+        await panel.get_by_text("mail__send", exact=False).wait_for()
+        assert "Thanks,\nAri" in await panel.inner_text()
+        await pg.keyboard.press("Escape")
+        await panel.wait_for(state="detached")
+        await row.click()
+        note = panel.get_by_role("textbox")
+        await note.fill("Try tomorrow")
+        for width in (852, 500, 1100):
+            await pg.set_viewport_size({"width": width, "height": 720})
+            await still(pg)
+            assert (await panel.get_attribute("data-over") is not None) == (width < 852)
+            assert await panel.evaluate("(e) => e.scrollWidth <= e.clientWidth + 1")
+            assert await note.input_value() == "Try tomorrow", (width, await note.input_value())
+        assert await panel.get_by_role("button", name="Approve", exact=True).is_disabled()
+        await panel.get_by_role("button", name="Deny", exact=True).click()
+        await row.wait_for(state="detached")
+        assert await pg.evaluate(f"{ST}.log.filter(r=>r.action==='plugin/answer').map(r=>r.entry)") == ["plugin-approval"]
+        assert not pg.errors, pg.errors
+    finally:
+        await pg.close()
+
+
 CASES = {
+    "D275": ("a plugin request opens with full text and sends one decision to its own hub", plugin_approval),
     "D270": ("the inbox by type and tab: a topic's rows behind its number, one type alone, the domain filter with what waits elsewhere, and one number on the rail for every domain", page),
     "D271": ("ticking off and putting off: counts change at once, the row stays for Undo and goes by itself; what an agent waits for cannot be ticked off; only a green dot once nothing waits", moving),
     "D272": ("an entry opens its session beside the list, which stays; answered it leaves by itself; Esc, Back, ⌘3 and the way to the topic", beside),

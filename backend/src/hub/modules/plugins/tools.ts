@@ -37,13 +37,13 @@ export async function toolCaller(db: SqlRunner, actor: CoveActor): Promise<JsonO
   };
 }
 
-/** What is wrong with the arguments, for whoever wrote them. A schema zod cannot read is left to the plugin. */
+/** What is wrong with the arguments, for whoever wrote them. A confirmed call requires a schema the hub can check. */
 export function argumentProblem(tool: PluginTool, args: JsonObject): string | undefined {
   let schema: z.ZodType;
   try {
     schema = z.fromJSONSchema(tool.input_schema);
   } catch {
-    return undefined;
+    return tool.confirm ? "The hub cannot validate this tool schema." : undefined;
   }
   const issue = schema.safeParse(args).error?.issues[0];
   return issue && [issue.path.join("."), issue.message].filter((part) => part !== "").join(": ");

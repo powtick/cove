@@ -374,6 +374,10 @@ export const PLUGIN_LOG_LINE_MAX_CHARS = 2000;
 /** A plugin answers `initialize` within this, or did not start. */
 export const PLUGIN_START_TIMEOUT_MS = 30 * SECOND_MS;
 export const PLUGIN_CALL_TIMEOUT_MS = 30 * SECOND_MS;
+export const PLUGIN_APPROVAL_TTL_MS = DAY_MS;
+export const PLUGIN_APPROVAL_WAIT_MS = 8_000;
+export const PLUGIN_PREVIEW_TIMEOUT_MS = 5_000;
+export const PLUGIN_APPROVAL_SWEEP_MS = MINUTE_MS;
 export const PLUGIN_TOOL_TIMEOUT_MS = MINUTE_MS;
 /** How long `cove mcp` and `cove plugin call` wait for a tool: longer than the hub, so that the hub says what happened. */
 export const PLUGIN_TOOL_WAIT_MS = 75 * SECOND_MS;

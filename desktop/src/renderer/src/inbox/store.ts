@@ -13,7 +13,15 @@ import { holds, type Matter, type MatterType, type Moved, type Moves, type Tab, 
 import { recordAction } from "../store";
 import { moveSample, sampleEntries, watchSample } from "./sample";
 
+export interface Decision {
+  readonly id: string;
+  readonly reason: string;
+  readonly busy: boolean;
+  readonly error?: unknown;
+}
+
 interface InboxState {
+  readonly approval?: Decision | undefined;
   /** Every domain's, in no order. */
   readonly entries: readonly Matter[];
   readonly tab: Tab;
@@ -26,6 +34,15 @@ interface InboxState {
 
 export const useInbox = create<InboxState>()(() => ({ entries: live ? [] : sampleEntries(), tab: "todo", type: null, open: [], moves: {} }));
 
+/** The drawer can remount when a window switches to one column. Keep its draft with the request. */
+export function openDecision(id: string | undefined) {
+  useInbox.setState((s) => (s.approval?.id === id ? s : { approval: id ? { id, reason: "", busy: false } : undefined }));
+}
+
+export function updateDecision(id: string, patch: Partial<Omit<Decision, "id">>) {
+  useInbox.setState((s) => (s.approval?.id === id ? { approval: { ...s.approval, ...patch } } : s));
+}
+
 if (!live) watchSample((entries) => useInbox.setState({ entries }));
 
 const same = (a: readonly Matter[], b: readonly Matter[]) => a.length === b.length && a.every((entry, i) => entry === b[i]);
@@ -36,7 +53,9 @@ export function showInbox(hub: HubData): void {
   useInbox.setState((s) => {
     const left = Object.entries(s.moves).filter(([, moved]) => holds(entries, moved));
     if (same(s.entries, entries) && left.length === Object.keys(s.moves).length) return s;
-    return { entries, moves: Object.fromEntries(left) };
+    const id = s.approval?.id;
+    const closed = id && s.entries.some((item) => item.id === id) && !entries.some((item) => item.id === id);
+    return { entries, moves: Object.fromEntries(left), ...(closed && { approval: undefined }) };
   });
 }
 

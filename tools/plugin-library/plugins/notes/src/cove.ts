@@ -48,6 +48,8 @@ export interface Context {
 
 /** Who calls a tool, as far as Cove knows. */
 export interface Caller {
+  /** Set only for a confirmed invocation or a tool explicitly tried in the app. */
+  approved?: boolean;
   /** The session, when an agent in one calls. */
   session?: string;
   /** The name of the device it runs on, or of the one a person calls from. */
@@ -64,6 +66,8 @@ export interface Plugin {
   recent?(): CoveEvent[] | Promise<CoveEvent[]>;
   login?: { start(): Step | Promise<Step>; next(values: Record<string, string>): Step | Promise<Step>; cancel?(): void };
   options?(setting: string): { value: string; label: string }[] | Promise<{ value: string; label: string }[]>;
+  /** A side-effect-free, complete plain-text description of one proposed call. */
+  preview?(name: string, args: Record<string, unknown>): { title: string; body: string } | Promise<{ title: string; body: string }>;
   tools?: Record<string, (args: Record<string, unknown>, caller: Caller) => ToolResult | string | Promise<ToolResult | string>>;
 }
 
@@ -123,6 +127,9 @@ async function handle(plugin: Plugin, method: string, params: Json): Promise<unk
     case "config/options":
       if (!plugin.options) throw missing();
       return { options: await plugin.options(params.key as string) };
+    case "tools/preview":
+      if (!plugin.preview) throw missing();
+      return plugin.preview(params.name as string, (params.arguments ?? {}) as Record<string, unknown>);
     case "tools/call": {
       const tool = plugin.tools?.[params.name as string];
       if (!tool) throw missing();

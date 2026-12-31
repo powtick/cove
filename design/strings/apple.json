@@ -937,6 +937,8 @@
   "COVE_INBOX_ENDED": { "from": "settings.notify.done", "manual": true },
   "Undo": { "from": "inbox.undo" },
   "Approval requested: %@": { "from": "inbox.approve", "args": ["what"] },
+  "Approve": { "from": "inbox.allowTool" },
+  "Reason for declining (optional)": { "from": "inbox.declineNote" },
   "Approval requested": { "from": "inbox.approveAny" },
   "%lld more in other domains": { "from": "inbox.elsewhere", "args": ["n"] },
   "Nothing needs action": { "from": "inbox.none.todo" },

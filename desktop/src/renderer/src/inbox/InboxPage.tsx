@@ -17,6 +17,7 @@ import { Button, Section, Segmented } from "../ui/Form";
 import { Icon } from "../ui/Icon";
 import { walkRows } from "../ui/rows";
 import { EntryRow } from "./EntryRow";
+import { PluginDecision } from "./PluginDecision";
 import { foldTopic, showTab, showType, useInbox } from "./store";
 
 const NAMES: Record<MatterType, string> = { sessions: "nav.sessions", topics: "nav.topics", tasks: "nav.tasks" };
@@ -37,6 +38,8 @@ type View = ReturnType<typeof useView>;
 export function InboxPage() {
   const t = useT();
   const view = useView();
+  const decision = useInbox((s) => s.approval);
+  const approval = useInbox((s) => decision && s.entries.find((entry) => entry.id === decision.id && entry.card === "plugin"));
   const list = useRef<HTMLDivElement>(null);
   return (
     <div className="relative flex h-full min-w-0 flex-1 bg-canvas">
@@ -65,7 +68,7 @@ export function InboxPage() {
           </div>
         </div>
       </main>
-      <Beside action={(pane) => <Away pane={pane} />} />
+      {approval && decision ? <PluginDecision key={approval.id + approval.kind} entry={approval} decision={decision} /> : <Beside action={(pane) => <Away pane={pane} />} />}
     </div>
   );
 }

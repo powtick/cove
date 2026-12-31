@@ -9,7 +9,7 @@ import { Button } from "../ui/Form";
 import { Icon } from "../ui/Icon";
 import { IconButton } from "../ui/IconButton";
 import { openEntry } from "./open";
-import { moveEntry, undo } from "./store";
+import { moveEntry, undo, useInbox } from "./store";
 import { entryText } from "./text";
 
 /**
@@ -21,7 +21,9 @@ export function EntryRow({ entry, moved, inside }: { entry: Matter; moved: boole
   const when = useStore((s) => pastTime(entry.at, s.snap.now, s.snap.time_zone, t));
   const strings = useStore((s) => STRINGS[s.lang]);
   const session = useStore((s) => matterSession(s.snap, entry));
-  const on = useStore((s) => entry.session !== undefined && besideOf(s)?.id === entry.session);
+  const active = useInbox((s) => s.approval?.id === entry.id);
+  const onSession = useStore((s) => entry.session !== undefined && besideOf(s)?.id === entry.session);
+  const on = entry.card === "plugin" ? active : onSession;
   const text = entryText(strings, entry);
   const title = entry.task === undefined && session ? sessionTitle(session, t) : entry.title;
   const agent = session?.agent ?? entry.agent;

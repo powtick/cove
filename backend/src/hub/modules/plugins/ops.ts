@@ -264,6 +264,13 @@ export function pluginCallTool(deps: PluginOpDeps, p: z.output<(typeof PLUGIN_OP
     const problem = argumentProblem(tool, p.arguments);
     if (problem !== undefined) return refuse("invalid_arguments", { reason: problem });
     const params = { name: tool.name, arguments: p.arguments, caller: await toolCaller(deps.db, actor) };
+    if (tool.confirm) {
+      if (actor.kind === "device" && actor.client) params.caller.approved = true;
+      else {
+        if (!deps.module.approvals) return refuse("module_disabled", { module: "inbox" });
+        return ok({ result: await deps.module.approvals.ask(row, tool, p.arguments, params.caller) });
+      }
+    }
     const result = toolResult(await deps.module.plugins.call(row.id, "tools/call", params, PLUGIN_TOOL_TIMEOUT_MS));
     return result.ok ? ok({ result: result.value }) : result;
   });

@@ -6,6 +6,7 @@ import { gzipSync } from "node:zlib";
 import type { JsonObject } from "@agent-bridge/protocol";
 
 import type { HubApp } from "../../src/hub/app.js";
+import { saveApproval } from "../../src/hub/db/repos/plugin-approvals.js";
 import { insertPluginEvent } from "../../src/hub/db/repos/plugin-events.js";
 import { changePlugin, insertPlugin, saveLibrary } from "../../src/hub/db/repos/plugins.js";
 import { jsonObject } from "../../src/hub/handlers/context.js";
@@ -86,6 +87,21 @@ export async function seedPlugins(db: SqlDatabase, seed: Seed, box: SecretBox, m
       await changePlugin(tx, id, { account, settings: pluginSettings, sealed: box.seal(id, JSON.stringify({ token: "fixture-token" })) }, at, false);
     });
   }
+  await saveApproval(
+    db,
+    "fixture-approval",
+    {
+      plugin: ids.plugin,
+      folder: "folder-" + pluginKey,
+      account: account.id,
+      name: "send",
+      arguments: { text: "hi" },
+      caller: {},
+      card: { title: "Review message", plugin: "fixture__send", body: "hi" },
+    },
+    at,
+    new Date(at.getTime() + 86400000),
+  );
   await db.transaction((tx) => insertPluginEvent(tx, { id: ids.pluginEvent, plugin: ids.plugin, event: pluginEvent, test: false }, at));
   if (more) await db.transaction((tx) => insertPluginEvent(tx, { id: ids.secondPluginEvent, plugin: ids.plugin, event: { ...pluginEvent, id: "message-2" }, test: false }, at));
   await mkdir(join(machine.root, "icons"), { recursive: true });

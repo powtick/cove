@@ -168,6 +168,21 @@ export const PLUGIN_OPS = {
     ...read,
     callers: ["cli"],
   }),
+  "plugin/approval": defineOp({
+    description: "The complete plain text of one outstanding tool request.",
+    params: z.object({ approval: Id }),
+    result: z.object({ plugin: Id, account: z.string().optional(), title: z.string(), body: z.string() }),
+    errors: ["expired"],
+    ...read,
+    callers: ["client"],
+  }),
+  "plugin/answer": defineOp({
+    description: "Decides once on the arguments already stored by the hub.",
+    params: z.strictObject({ approval: Id, allow: z.boolean(), reason: z.string().max(2000).optional() }),
+    result: Empty,
+    errors: ["expired"],
+    ...app,
+  }),
   "plugin/call_tool": defineOp({
     description: "Calls a plugin's tool.",
     params: z.object({ request_id: RequestId, plugin: Ref, tool: z.string().min(1), arguments: JsonObjectSchema }),

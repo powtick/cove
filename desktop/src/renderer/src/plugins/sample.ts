@@ -1,6 +1,8 @@
 // Plugins in a browser tab (the dev preview): a hub that lives in memory and answers the same requests. Signing in takes
 // any value; `wrong` is refused, to see the step come back with its error.
 import type { OpParams, OpResult, Plugin, PluginEvent, PluginLibrary, PluginLoginStep, PluginManifest, PluginOffer, PluginSettings } from "@cove/backend/ops";
+import mailEn from "@design/fixtures/approval.en.json";
+import mailZh from "@design/fixtures/approval.json";
 import samplesEn from "@design/fixtures/plugins.en.json";
 import samplesZh from "@design/fixtures/plugins.json";
 import { create } from "zustand";
@@ -244,6 +246,8 @@ const ANSWERS: Answers = {
   "plugin/recent": (domain, { plugin }) => ({ events: domain.events({ plugin, limit: 3 }).items }),
   "plugin/events": (domain, params) => domain.events(params),
   "plugin/send_test": (domain, { plugin, type }) => ({ event: domain.test(plugin, type) }),
+  "plugin/approval": () => (useStore.getState().lang === "zh" ? mailZh : mailEn),
+  "plugin/answer": () => ({}),
   "plugin/call_tool": (_, params) => ({ content: [{ type: "text", text: JSON.stringify(params.arguments, null, 2) }] }),
   "plugin/logs": () => ({
     lines: [
@@ -254,10 +258,17 @@ const ANSWERS: Answers = {
 };
 
 /** What only reads, or was not asked by a person, stays out of the record of actions. */
-const QUIET = /\/(get|icon|library_list|events|recent|logs|config_options|preview|library_refresh)$/;
+const QUIET = /\/(approval|get|icon|library_list|events|recent|logs|config_options|preview|library_refresh)$/;
 
 export const sampleAsk: Ask = async (domain, op, params) => {
-  if (!QUIET.test(op)) recordAction({ action: op, domain, ...("plugin" in params && { plugin: String(params.plugin) }), ...("delete_data" in params && { delete_data: true }) });
+  if (!QUIET.test(op))
+    recordAction({
+      action: op,
+      domain,
+      ...("approval" in params && { entry: params.approval }),
+      ...("plugin" in params && { plugin: String(params.plugin) }),
+      ...("delete_data" in params && { delete_data: true }),
+    });
   const answer = ANSWERS[op];
   if (!answer) throw new CoveError("not_found");
   return answer(new Domain(domain), params);

@@ -7,6 +7,7 @@ import { fill, type Matter } from "../shared";
  */
 export function entryText(strings: NoticeStrings, entry: Matter): string {
   const said = entry.preview?.trim();
+  if (entry.card === "plugin" && said) return said;
   if (entry.kind === "pending") {
     if (entry.card === "permission") return said ? fill(strings.inbox.approve, { what: said }) : strings.inbox.approveAny;
     if (entry.card === "question" && said) return said;

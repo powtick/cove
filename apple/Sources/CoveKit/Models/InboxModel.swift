@@ -6,6 +6,7 @@ import Observation
 @MainActor
 @Observable
 public final class InboxModel {
+    public var notifiedApproval: ScopedEntryID?
     public var tab = InboxItem.Tab.todo
     /// The one source the page is narrowed to; nil for all.
     public var source: InboxItem.Source?
@@ -25,10 +26,32 @@ public final class InboxModel {
     @ObservationIgnored private var turn = 0
     #if DEBUG
         /// Takes the marks of the sample data, which has no hub.
+        @ObservationIgnored public var sampleApproval: PluginApprovalResult?
         @ObservationIgnored public var sample: ((InboxItem, InboxMove.Target) -> Void)?
     #endif
 
     public init() {}
+
+    public func approval(for item: InboxItem) async throws -> PluginApprovalResult {
+        #if DEBUG
+            if let sampleApproval { return sampleApproval }
+        #endif
+        guard let client = coordinator?.client(for: item.id.domainID) else { throw CoveCallError.notConnected }
+        return try await client.call(CoveOps.pluginApproval, .init(approval: item.request))
+    }
+
+    public func answer(_ item: InboxItem, allow: Bool, reason: String) async throws {
+        #if DEBUG
+            if sampleApproval != nil, let sample {
+                sample(item, .done)
+                return
+            }
+        #endif
+        guard let client = coordinator?.client(for: item.id.domainID) else { throw CoveCallError.notConnected }
+        _ = try await client.call(
+            CoveOps.pluginAnswer,
+            .init(approval: item.request, allow: allow, reason: allow || reason.isEmpty ? nil : reason))
+    }
 
     private var items: [InboxItem] { coordinator?.appStore.inboxItems ?? [] }
 

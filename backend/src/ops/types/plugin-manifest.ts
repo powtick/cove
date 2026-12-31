@@ -55,6 +55,7 @@ export const PluginToolSchema = z.object({
   title: Text,
   description: z.string().trim().min(1),
   access: openEnum(["read", "write"], "`read` changes nothing outside; everything else, and nothing said, counts as a write.").optional(),
+  confirm: z.boolean().optional().describe("Each agent or CLI call needs a separate decision in the app."),
   input_schema: JsonObjectSchema.describe("JSON Schema of the arguments, as in MCP."),
 });
 export type PluginTool = z.infer<typeof PluginToolSchema>;

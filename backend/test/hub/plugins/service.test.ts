@@ -3,13 +3,21 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-
+import { forgetInbox, listEntries } from "../../../src/hub/db/repos/inbox.js";
+import { desktopSnapshot } from "../../../src/hub/db/repos/notifications.js";
+import { pendingApproval } from "../../../src/hub/db/repos/plugin-approvals.js";
 import { listPluginEvents } from "../../../src/hub/db/repos/plugin-events.js";
 import { findPlugin } from "../../../src/hub/db/repos/plugins.js";
+import { decideOp } from "../../../src/hub/gateway/policy/index.js";
+import { Approvals } from "../../../src/hub/modules/plugins/approvals.js";
 import { PluginFiles } from "../../../src/hub/modules/plugins/files.js";
 import { openPackage, pick, type Unpacked } from "../../../src/hub/modules/plugins/libraries.js";
 import { Plugins } from "../../../src/hub/modules/plugins/service.js";
+import { PushCoordinator } from "../../../src/hub/modules/push/coordinator.js";
+import { Presence } from "../../../src/hub/presence.js";
 import type { PluginEvent } from "../../../src/ops/index.js";
+import { OPS } from "../../../src/ops/index.js";
+import { PLUGIN_APPROVAL_TTL_MS, PLUGIN_APPROVAL_WAIT_MS } from "../../../src/shared/constants.js";
 import { noopLogger } from "../../../src/shared/log.js";
 import { packed } from "../../contract/hub-plugins.js";
 import { openSchemaDatabase } from "../../db/database.js";
@@ -112,7 +120,7 @@ async function fixture() {
     now += ms;
     scheduler.runDue();
   };
-  return { db, root, service, fake, received, signIn, installed, row, view, folders, restarted, advance };
+  return { db, root, service, fake, received, signIn, installed, row, view, folders, restarted, advance, scheduler, newId, clock: { now: () => new Date(now) } };
 }
 
 test("a plugin gets its credentials in the greeting, never in its environment, and receives only once signed in", async () => {
@@ -285,4 +293,147 @@ test("tools are there while a plugin is set up, through its restarts too, and th
   expect((await view(id)).state).toBe("disabled");
   expect(await service.launchParams()).toEqual({ skills: [] });
   expect(await service.call(id, "tools/call", {})).toMatchObject({ ok: false, reason: "closed" });
+});
+
+async function confirmation(session?: string) {
+  const f = await fixture();
+  const tool = { ...manifest.tools[0]!, confirm: true };
+  const installed = await f.service.install(await unpacked({ tools: [tool] }), "chat", null);
+  if (!installed.ok) throw Error(installed.error);
+  await f.signIn(installed.value);
+  f.fake.behaviour = obliging((method) => (method === "tools/preview" ? { error: "unsupported", code: -32601 } : answered({ content: [{ type: "text", text: "ok" }] })));
+  const announced = Promise.withResolvers<string>();
+  const told: string[] = [];
+  const gate = new Approvals(
+    {
+      ...f,
+      log: noopLogger,
+      inboxChanged: async () => undefined,
+      announce: async (id) => announced.resolve(id),
+      tell: async (_id, _session, text) => {
+        told.push(text);
+        return true;
+      },
+    },
+    f.service,
+  );
+  const args = { text: "original" };
+  const row = await f.row();
+  if (session) {
+    const at = f.clock.now().toISOString();
+    await f.db.query("insert into devices (id,name,platform,version,created_at,updated_at) values ('mac','Mac','macos',1,$1,$1)", [at]);
+    await f.db.query("insert into nodes (device_id,host_id,version,protocol,install,joined_at,created_at,updated_at) values ('mac','host','1.0.0',1,'direct',$1,$1,$1)", [at]);
+    await f.db.query(`insert into sessions (id,node_device_id,created_by,opened_at,created_at,updated_at) values ($1,'mac','{"kind":"device","device":"mac"}',$2,$2,$2)`, [session, at]);
+  }
+  const result = gate.ask(row, tool, args, session ? { session } : {});
+  const id = await announced.promise;
+  const calls = () => f.fake.children.flatMap((child) => child.received.filter((r) => r.method === "tools/call"));
+  expect(calls()).toHaveLength(0);
+  const entries = await listEntries(f.db, undefined, 10);
+  expect(entries[0]).toMatchObject({ kind: "pending", interaction_kind: "plugin", waits: true, request: id });
+  return { ...f, gate, result, id, args, calls, told };
+}
+
+test("two apps decide on one immutable snapshot, without a session", async () => {
+  const { gate, args, id, calls, result } = await confirmation();
+  args.text = "changed";
+  expect(await gate.get(id)).toMatchObject({ ok: true, value: { result: { body: JSON.stringify({ text: "original" }, null, 2) } } });
+  const answer = { approval: id, allow: true };
+  expect(OPS["plugin/answer"].params.safeParse({ ...answer, arguments: {} }).success).toBe(false);
+  const decisions = await Promise.all([gate.answer(answer), gate.answer(answer)]);
+  expect(decisions.filter((d) => d.ok)).toHaveLength(1);
+  expect((await gate.answer(answer)).ok).toBe(false);
+  expect(calls()).toHaveLength(1);
+  expect(calls()[0]?.params).toMatchObject({ arguments: { text: "original" }, caller: { approved: true } });
+  expect((await result).content[0]).toEqual({ type: "text", text: "ok" });
+});
+
+test("decline passes the exact note, and CLI and agent principals cannot answer", async () => {
+  const { gate, result, id, calls } = await confirmation();
+  await gate.answer({ approval: id, allow: false, reason: "  try at 2pm  " });
+  expect((await result).content[0]).toMatchObject({ text: "Declined.\n  try at 2pm  " });
+  expect(calls()).toHaveLength(0);
+  for (const kind of ["agent", "person"] as const) {
+    expect(decideOp({ principal: { kind, device: "dev", session: "session" }, op: "plugin/answer", stage: "ready" })).toMatchObject({ kind: "refuse", error: "forbidden" });
+  }
+});
+
+test("a decision after the initial wait still runs once and leaves a receipt", async () => {
+  const { gate, result, id, calls, advance, db } = await confirmation();
+  advance(PLUGIN_APPROVAL_WAIT_MS);
+  expect(JSON.stringify(await result)).toContain("Do not retry");
+  await gate.answer({ approval: id, allow: true });
+  expect(calls()).toHaveLength(1);
+  expect((await listEntries(db, undefined, 10))[0]?.kind).toBe("done");
+});
+
+test("a late decision returns to the originating session once", async () => {
+  const { gate, result, id, calls, advance, db, told } = await confirmation("source");
+  advance(PLUGIN_APPROVAL_WAIT_MS);
+  await result;
+  await gate.answer({ approval: id, allow: true });
+  await gate.answer({ approval: id, allow: true });
+  expect(calls()).toHaveLength(1);
+  expect(told).toEqual(["chat__send · ok"]);
+  expect(await listEntries(db, undefined, 10)).toHaveLength(0);
+});
+
+test("restart never retries a claimed action", async () => {
+  const { gate, result, id, calls, db, clock } = await confirmation();
+  expect(await pendingApproval(db, id, clock.now(), true)).toBeDefined();
+  await gate.sweep(true);
+  expect(JSON.stringify(await result)).toContain("uncertain");
+  expect((await gate.answer({ approval: id, allow: true })).ok).toBe(false);
+  expect(calls()).toHaveLength(0);
+  expect((await listEntries(db, undefined, 10))[0]?.kind).toBe("error");
+});
+
+test("24 hour limit is enforced before the next sweep", async () => {
+  const { gate, result, id, calls, advance } = await confirmation();
+  advance(PLUGIN_APPROVAL_TTL_MS);
+  await result;
+  expect((await gate.answer({ approval: id, allow: true })).ok).toBe(false);
+  await gate.sweep(false);
+  expect(calls()).toHaveLength(0);
+});
+
+for (const change of [{ enabled: false }, { account: { id: "other", name: "Other" } }]) {
+  test("rechecks " + Object.keys(change)[0] + " before executing", async () => {
+    const { gate, result, id, calls, service, row } = await confirmation();
+    const plugin = await row();
+    await service.apply(plugin.id, change);
+    await gate.answer({ approval: id, allow: true });
+    expect((await result).isError).toBe(true);
+    expect(calls()).toHaveLength(0);
+  });
+}
+
+test("a sessionless request posts a generic pending notice and withdraws it", async () => {
+  const f = await fixture();
+  const at = f.clock.now().toISOString();
+  await f.db.query("insert into devices (id,name,platform,version,created_at,updated_at) values ('mac','Mac','macos',1,$1,$1)", [at]);
+  await f.db.query("insert into clients (id,device_id,kind,app_version,last_seen_at,created_at,updated_at) values ('app','mac','desktop','1.0.0',$1,$1,$1)", [at]);
+  const push = new PushCoordinator({ ...f, domain: "hub", box: testSecretBox, wake: () => undefined, presence: new Presence() });
+  await push.pluginApproval("decision", undefined, at, false);
+  const alerts = await desktopSnapshot(f.db, "hub", "app");
+  expect(alerts).toHaveLength(1);
+  expect(alerts[0]).toMatchObject({ kind: "pending", interaction_kind: "plugin", request: "decision", title: "Cove" });
+  expect(alerts[0]?.preview).toBeUndefined();
+  await push.pluginApproval("decision", undefined, at, true);
+  expect(await desktopSnapshot(f.db, "hub", "app")).toHaveLength(0);
+});
+
+test("a pending request survives a restart but removal prevents its execution", async () => {
+  const { gate, result, id, calls, service, row, db } = await confirmation();
+  gate.stop();
+  await result;
+  await forgetInbox(db);
+  await gate.start();
+  expect((await gate.get(id)).ok).toBe(true);
+  expect((await listEntries(db, undefined, 10))[0]?.id).toBe(id);
+  await service.remove(await row(), false);
+  await gate.answer({ approval: id, allow: true });
+  expect(calls()).toHaveLength(0);
+  expect((await listEntries(db, undefined, 10))[0]).toMatchObject({ kind: "error", preview: "chat__send · The plugin was removed." });
+  gate.stop();
 });

@@ -6,7 +6,7 @@ The rules both clients share (tabs, groups, counts, a row that can be taken back
 
 ## 1. Tabs and groups
 
-- **Needs Action**: permissions, plans, questions, forms and screen confirmations that wait, a question an agent asked while it went on, and errors, a failed automation's among them. A row goes when it is dealt with, wherever that was. Errors and questions asked in passing can also be ticked off; one an agent stands still for cannot.
+- **Needs Action**: plugin requests, permissions, plans, questions, forms and screen confirmations that wait, a question an agent asked while it went on, and errors, a failed automation's among them. A row goes when it is dealt with, wherever that was. Errors and questions asked in passing can also be ticked off; one an agent stands still for cannot.
 - **Unread**: a turn the user started that ended, a topic's main session that ended, an automation's run (unless “Put the result in the inbox” is off for it, [modules.md §2](modules.md#2-automations)). What they watched end is not in it. One row for each session: a newer end takes the place of the one before. It goes with ✓, or by writing in that session.
 - **Later**: what the user put there, from either tab. “Move Back” returns it; something new on the same matter brings it back by itself.
 - **Groups** in a fixed order: Sessions, Topics, Automations; the newest first in each. A session in a topic is under its topic, each topic one line with its name and how many it has, folded to begin with, the number red while something in it failed. A session an automation opened is under Automations. A group with nothing is not there.
@@ -26,6 +26,7 @@ The icons of Topics and Sessions carry no mark of their own for domains whose hu
 - **Whose it is** under it, one line: the session's title, or the automation's name. This second line is needed: the first says nothing about where. The agent's mark is at the start, a clock for a run without one.
 - **When**, at the end: the time alone for today, else as an automation's times.
 - **Opening one** only marks it as looked at: its text goes to `text2` and the agent mark fades, as a seen session's does. It stays until it is dealt with or ticked off. The session opens at the card, or at its end; a run that never got a session opens its automation.
+- **Plugin requests** open a full, scrollable plain-text card in a desktop drawer or a sheet on iPhone and iPad. It names the tool, account if present, and originating session when available. Approve and Deny appear once the card has loaded. A rejection note disables approval while it contains text. Both actions disable during submission and each decision applies to this request alone. A receipt opens read-only.
 - **✓ and Later** act at once, on every device. For five seconds the row stays where it was, faded, with “Undo” at its end; it counts nowhere any more. Undo brings it back as it was. After that it is gone without a trace on the page. Answers and replies are sent as anywhere and cannot be undone.
 - If the entry changed while the finger was on its way (asked again, a newer end), nothing is ticked off: the row shows what is new.
 - An error of ✓ or Later is one line at the top of the page. While a domain's hub is out of reach its rows stay as they were last known, and ✓ and Later are off.

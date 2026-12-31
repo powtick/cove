@@ -4,7 +4,6 @@
 import { Aggregator, AggregatorEngine } from "@agent-bridge/aggregator";
 import { type ContentDecoder, rawContentDecoder } from "@agent-bridge/bridge";
 import type { SessionSummary } from "@agent-bridge/protocol";
-
 import { DEFAULT_MODULES, type HubModule } from "../ops/modules.js";
 import type { MobilePush } from "../platform/apns.js";
 import type { Scheduler, TimerHandle } from "../platform/clock.js";
@@ -20,6 +19,7 @@ import { WatchedStore } from "./db/abp-store/watched.js";
 import { forgetInbox } from "./db/repos/inbox.js";
 import { nodeHosts } from "./db/repos/nodes.js";
 import { orphanUnfinished } from "./db/repos/requests.js";
+import { sessionLocation } from "./db/repos/session-location.js";
 import { ResourceBoard } from "./devices/resources.js";
 import type { FsBlobStore } from "./files/fs-blob-store.js";
 import type { AttachmentStore } from "./files/store.js";
@@ -230,6 +230,19 @@ export class HubApp {
       ...{ db, clock, scheduler, newId, attachments, hubVersion: hub.version, secretBox: this.#secretBox, log: this.#log },
       changed: (ids) => runDetached("plugins_changed", this.gateway.publisher.plugins(ids), (task) => this.#log.error(task, {})),
       received: (event) => this.gateway.publisher.pluginEvent(event),
+      approval: this.inbox && {
+        inboxChanged: (ids) => this.gateway.publisher.inbox(ids),
+        announce: async (id, session, at, closed) => {
+          await this.push?.pluginApproval(id, session, at, closed);
+        },
+        tell: async (id, session, text) => {
+          const location = await sessionLocation(db, session);
+          if (!location || location.archived_at) return false;
+          const { reply, effects } = await this.gateway.callCli({ kind: "system" }, "session/prompt", { session, input_id: id, parts: [{ type: "text", text }], when_busy: "queue" }, () => true, id);
+          await this.gateway.applyEffects(effects);
+          return reply.ok;
+        },
+      },
     });
   }
 
@@ -358,6 +371,7 @@ export class HubApp {
     this.#pruning?.cancel();
     this.schedules?.close();
     this.#switchCoordinator.close();
+    this.plugins?.approvals?.stop();
     await this.plugins?.plugins.stop();
     await this.fsDownloads.close().catch(() => this.#log.error("fs_download_close", {}));
     await this.#fileCleanup;

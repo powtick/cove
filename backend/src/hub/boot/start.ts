@@ -246,6 +246,7 @@ async function bootUpdates({ options, paths, hub, machine, db }: BootContext, ke
 /** Plugins start last: while an update is on trial, the hub before it may still run the same ones. */
 async function becomeHealthy(app: HubApp): Promise<void> {
   await app.confirmUpdateHealth();
+  await app.plugins?.approvals?.start();
   await app.plugins?.plugins.start();
 }
 

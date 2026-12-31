@@ -188,6 +188,14 @@ export class PushCoordinator {
     });
   }
 
+  /** Only routing identifiers leave the hub. Neither arguments nor the card appear in an alert. */
+  async pluginApproval(id: string, session: string | undefined, at: string, closed: boolean) {
+    const { domain } = this.deps;
+    const location = { domain, session: session ?? id, request: id, occurrence: id };
+    const notice: Notice = { ...location, ...notificationIdentity(location, "pending"), kind: "pending", revision: closed ? 2 : 1, closed, event_at: at, interaction_kind: "plugin" };
+    await this.#serial(() => this.#report(notice));
+  }
+
   /** A scheduled task's run that tells its own end; again when its answer came late. */
   async taskRun(run: {
     readonly task: string;
@@ -199,7 +207,7 @@ export class PushCoordinator {
     readonly at: string;
   }) {
     await this.#serial(async () => {
-      const { db, domain, clock } = this.deps;
+      const { domain } = this.deps;
       const kind = run.ok ? "done" : "error";
       const location = { domain, session: run.session ?? run.task, request: run.run, occurrence: run.at };
       const notice: Notice = {
@@ -212,18 +220,23 @@ export class PushCoordinator {
         preview: run.preview,
         task: { id: run.task, ...(run.reason !== undefined && { reason: run.reason }) },
       };
-      const told = await db.transaction(async (tx) => {
-        const info = await noticeInfo(tx, notice);
-        if (!info) return undefined;
-        const old = (await noticesByKey(tx, domain, [notice.key])).get(notice.key);
-        if (old) notice.revision = old.revision + 1;
-        const was = old ? ((await recipients(tx, [notice.key])).get(notice.key) ?? []) : [];
-        const change = planDelivery(notice, old, was, { targets: await pushTargets(tx), info, presence: this.presence, now: clock.now().getTime() });
-        await this.#save(tx, change ? [change] : []);
-        return change && { change, info };
-      });
-      if (told) this.#publish([told.change], told.info);
+      await this.#report(notice);
     });
+  }
+
+  async #report(notice: Notice) {
+    const { db, domain, clock } = this.deps;
+    const told = await db.transaction(async (tx) => {
+      const info = await noticeInfo(tx, notice);
+      if (!info) return undefined;
+      const old = (await noticesByKey(tx, domain, [notice.key])).get(notice.key);
+      if (old) notice.revision = old.revision + 1;
+      const was = old ? ((await recipients(tx, [notice.key])).get(notice.key) ?? []) : [];
+      const change = planDelivery(notice, old, was, { targets: await pushTargets(tx), info, presence: this.presence, now: clock.now().getTime() });
+      await this.#save(tx, change ? [change] : []);
+      return change && { change, info };
+    });
+    if (told) this.#publish([told.change], told.info);
   }
 
   /** The user looked at the task. */

@@ -14,6 +14,8 @@ struct InboxView: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    @State private var request: InboxItem?
+
     private var inbox: InboxModel { coordinator.inbox }
 
     var body: some View {
@@ -66,13 +68,39 @@ struct InboxView: View {
             .background(wide ? CoveTheme.Colors.win : Color(.systemGroupedBackground))
         }
         .modifier(InboxBars(coordinator: coordinator, wide: wide))
+        .sheet(item: $request) { item in
+            PluginDecision(item: item, inbox: inbox)
+        }
+        .onChange(of: inbox.notifiedApproval, initial: true) { _, _ in
+            openNotified(coordinator.appStore.inboxItems)
+        }
+        .onChange(of: coordinator.appStore.inboxItems) { _, items in
+            openNotified(items)
+            if let request,
+                !items.contains(where: {
+                    $0.id == request.id && $0.kind == request.kind && $0.request == request.request
+                })
+            {
+                self.request = nil
+            }
+        }
+    }
+
+    private func openNotified(_ items: [InboxItem]) {
+        guard let id = inbox.notifiedApproval,
+            let item = items.first(where: { $0.id == id && $0.pluginRequest })
+        else { return }
+        inbox.notifiedApproval = nil
+        request = item
     }
 
     private func rows(_ rows: [InboxPage.Row], inside: Bool) -> some View {
         ForEach(rows) { row in
             InboxRow(
                 item: row.item, moved: row.moved, reachable: reachable(row.item), inside: inside, inbox: inbox
-            ) { onOpen(row.item) }
+            ) {
+                if row.item.pluginRequest { request = row.item } else { onOpen(row.item) }
+            }
             .listRowBackground(
                 row.item.session != nil && row.item.session == selected ? CoveTheme.Colors.sel : nil)
         }

@@ -26,6 +26,10 @@
         "write"
       ]
     },
+    "confirm": {
+      "description": "Each agent or CLI call needs a separate decision in the app.",
+      "type": "boolean"
+    },
     "input_schema": {
       "description": "JSON Schema of the arguments, as in MCP.",
       "$ref": "JsonObject.json"

@@ -65,6 +65,9 @@
             guard domain == 0 else {
                 return [entry("lab", .pending, "203", "Keep the old name?", minute: 3, card: "question")]
             }
+            if ProcessInfo.processInfo.arguments.contains("-cove-ui-approval") {
+                return [entry("approval", .pending, "203", "Send project notes", minute: 1, card: "plugin")]
+            }
             return [
                 entry("push", .pending, "203", "git push -u origin fix/retry-backoff", minute: 5, card: "permission"),
                 entry(
@@ -104,6 +107,13 @@
         /// What a hub would do with a mark: the entry changes its place, and one that is done is no longer listed.
         private static func keepMarks(_ coordinator: AppCoordinator, _ domains: [DomainModel]) {
             var entries = Dictionary(uniqueKeysWithValues: domains.enumerated().map { ($1.id, inbox($0)) })
+            if ProcessInfo.processInfo.arguments.contains("-cove-ui-approval") {
+                coordinator.inbox.sampleApproval = PluginApprovalResult(
+                    plugin: "mail__send", account: "team@example.net", title: "Send project notes",
+                    body:
+                        "To: Lee <lee@example.net>\nSubject: Project notes\n\nHi Lee,\n\nThe export is ready. Can we review it together at 2 pm on Friday?\n\nThanks,\nAri"
+                )
+            }
             coordinator.inbox.sample = { item, target in
                 guard let index = entries[item.id.domainID]?.firstIndex(where: { $0.id == item.id.entryID }) else {
                     return

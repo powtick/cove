@@ -510,6 +510,8 @@
     "done": "Done",
     "undo": "Undo",
     "approve": "Approval requested: {what}",
+    "allowTool": "Approve",
+    "declineNote": "Reason for declining (optional)",
     "approveAny": "Approval requested",
     "elsewhere": "{n} more in other domains",
     "none": {

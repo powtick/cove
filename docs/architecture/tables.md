@@ -426,7 +426,7 @@ Letters and agents' operation records are defined separately in M3 per agent-com
 #### Changes to other tables
 
 - `file_uses` adds `task_id text` FK → `tasks(id)` on delete cascade; partial unique `(ref, task_id) where task_id is not null`; index `(task_id)`; check `num_nonnulls(session_id, task_id) = 1 or id = 'domain_logo'`. An attachment a task no longer uses expires like an upload that was never sent, unless a session uses it.
-- `notifications` adds `task_id text` FK → `tasks(id)` on delete cascade and `reason text`, and `session_id` becomes nullable: a run that never got a session is still told about. check `num_nonnulls(session_id, task_id) >= 1`. `notification_receipts.session_id` becomes nullable too.
+- `notifications` adds `task_id text` FK → `tasks(id)` on delete cascade and `reason text`, and `session_id` becomes nullable: a run that never got a session is still told about. at least one of the two is required except for plugin requests. `notification_receipts.session_id` becomes nullable too.
 - `domain_settings` accepts the key `automations`, and an existing domain gets its row.
 
 ### 3.5 M6 providers and models (`0002_core.sql`)
@@ -543,6 +543,8 @@ Index `(session_id, id desc)` for paging history. On a successful switch, the ga
 - unique `(plugin_id, event_id)`: a repeated event is kept once. Indexes `(plugin_id, id desc)`, `(plugin_id, type, id desc)`, `(received_at)`.
 - Kept for 30 days, cleaned by `jobs`' `cleanup_plugin_events`. `check_plugin_libraries` looks for new versions once a day.
 
+**`plugin_approvals`** has a text primary key `id` shared with the inbox, a frozen `snapshot jsonb` (installation, tool, account, arguments, caller and plain-text card), `state text` constrained to pending or running, and `expires_at timestamptz` indexed on pending rows. All are required. The snapshot survives plugin removal until the hub records a result.
+
 ## 4. Lock order
 
 When one transaction locks several tables, **follow the order below**, and within a table by primary key ascending (written in `hub/db/lock-order.ts`, referenced by repository code, with tests checking the order of every multi-table transaction):
@@ -550,7 +552,7 @@ When one transaction locks several tables, **follow the order below**, and withi
 ```
 domain_settings → devices → nodes → clients → credentials → one_time_tokens
 → providers → provider_models → session_topics → sessions → session_switches → tasks → task_runs → files → domain_profiles → uploads → file_uses
-→ plugin_libraries → plugins → plugin_events
+→ plugin_libraries → plugins → plugin_events → plugin_approvals
 → updates → update_targets → backups → push_registrations → notifications → notification_deliveries → notification_receipts
 → device_agents → device_workspaces → requests → jobs → audit_log
 ```
@@ -570,6 +572,7 @@ ABP hosted tables are written only in `abp-store/`'s own transactions, never in 
 | Session end archiving | `sessions` (write `archived_at`) → `notifications` (withdraw) → `audit_log` |
 | Task due | `domain_settings` (read) → `tasks` (`for update`, check that the job's time is still `next_at`) → `task_runs` (insert `running`, `queued` or `skipped`) → `tasks` (next time) → `jobs` (delete this one, insert the next) |
 | Task run starts or ends | `tasks` (`for update`) → `task_runs`. The launch itself happens outside the transaction |
+| Plugin decision | `plugin_approvals` → `inbox_entries` |
 | Plugin event | `plugins` (`for update`: the type exists) → `plugin_events` (insert, nothing when it is there) → `plugins` (cursor) |
 | Remove a node being updated | After device and session wrap-up, the removal transaction locks `updates`, then marks the corresponding `update_targets` failed; when the whole round ends it deletes the corresponding `jobs` |
 | All-updates start | `updates` (insert) → `update_targets` (insert) → `jobs` (`update_round`) → `audit_log` |
@@ -580,11 +583,7 @@ ABP hosted tables are written only in `abp-store/`'s own transactions, never in 
 - A deadlock or lock timeout returns `db_busy` (`retryable`), and only operations carrying a request number are retried once by the entry point.
 - The database structure is verified with a Postgres advisory lock (key `SCHEMA_ADVISORY_LOCK_KEY`).
 
----
-
 ## 5. Migration files
-
-Baseline migrations are in `hub/db/migrations/`, executed by sequence number.
 
 | File | Content |
 |---|---|
@@ -596,5 +595,6 @@ Baseline migrations are in `hub/db/migrations/`, executed by sequence number.
 | `0006_task_options.sql` | The options of a task added after its first release (§3.4) |
 | `0007_topics.sql` | `session_topics`, and `topic_id` and `replaced_by` of `sessions` ([topics.md](topics.md#5-table)) |
 | `0008_inbox.sql` | `inbox_entries`, `inbox_epoch`, `inbox_seq` and `inbox_since` of `sessions` ([inbox.md](inbox.md#5-table)), `report` of `tasks` (§3.4) |
+| `0009_plugin_approvals.sql` | `plugin_approvals` and a plugin request without a session or task in `notifications` and `inbox_entries` |
 
 - Change tables in a new migration; shipped files are append-only, see [database.md §4](database.md#4-migrations-on-upgrade). `schema_migrations` is maintained by the migration program, with `version integer` as the positive integer primary key, and required `checksum text` and `applied_at timestamptz`.

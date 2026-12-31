@@ -35,6 +35,7 @@ public struct InboxItem: Identifiable, Hashable, Sendable {
     public let request: String
     public let occurrence: String
     let card: String?
+    public var pluginRequest: Bool { card == "plugin" }
     /// Its agent stands still until it is answered: it cannot be ticked off.
     public let waits: Bool
     let reason: String?
@@ -233,6 +234,7 @@ extension InboxItem {
         func with(_ format: String, _ what: String) -> String { String(format: format, what) }
         let waiting = said ?? NSLocalizedString("Needs action", comment: "Session state")
         switch card {
+        case "plugin": return waiting
         case "permission":
             guard let said else { return NSLocalizedString("Approval requested", comment: "Inbox") }
             return with(NSLocalizedString("Approval requested: %@", comment: "Inbox"), said)

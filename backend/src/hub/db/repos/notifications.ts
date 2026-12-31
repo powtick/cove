@@ -49,7 +49,8 @@ export async function notificationSession(db: SqlRunner, session: string): Promi
 }
 
 /** What a notification says besides what happened: the session it is about, or the scheduled task. */
-export function noticeInfo(db: SqlRunner, notice: Pick<Notice, "session" | "task">): Promise<SessionInfo | undefined> {
+export function noticeInfo(db: SqlRunner, notice: Pick<Notice, "session" | "task" | "interaction_kind">): Promise<SessionInfo | undefined> {
+  if (notice.interaction_kind === "plugin") return Promise.resolve({ title: "Cove", device: "", agent: "cove" });
   return notice.task ? taskNotification(db, notice.task.id) : notificationSession(db, notice.session);
 }
 
@@ -92,7 +93,7 @@ function rowNotice(r: SqlRow, domain: string): Notice {
     key: text(r, "key"),
     id: text(r, "id"),
     domain,
-    session: textOrNull(r, "session_id") ?? text(r, "task_id"),
+    session: textOrNull(r, "session_id") ?? task ?? text(r, "request_id"),
     request: text(r, "request_id"),
     occurrence: text(r, "occurrence"),
     revision: int(r, "revision"),
@@ -156,7 +157,7 @@ export async function taskNotices(db: SqlRunner, domain: string, task: string): 
 export async function writeNotices(tx: SqlRunner, notices: Notice[], now: Date) {
   await tx.query(
     `insert into notifications (key,id,session_id,task_id,reason,request_id,occurrence,revision,kind,interaction_kind,background,preview,state,event_at,posted_at,withdrawn_at,created_at,updated_at)
-    select key,id,nullif(session,task->>'id'),task->>'id',task->>'reason',request,occurrence,revision,kind,interaction_kind,background,preview,case when closed then 'withdrawn' else 'posted' end,event_at,$2,case when closed then $2::timestamptz end,$2,$2
+    select key,id,case when interaction_kind='plugin' and session=request then null else nullif(session,task->>'id') end,task->>'id',task->>'reason',request,occurrence,revision,kind,interaction_kind,background,preview,case when closed then 'withdrawn' else 'posted' end,event_at,$2,case when closed then $2::timestamptz end,$2,$2
     from jsonb_to_recordset($1::text::jsonb) as n(key text,id text,session text,request text,occurrence text,revision bigint,kind text,interaction_kind text,background jsonb,task jsonb,preview text,closed boolean,event_at timestamptz)
     order by key on conflict (key) do update set id=excluded.id,occurrence=excluded.occurrence,revision=excluded.revision,kind=excluded.kind,interaction_kind=excluded.interaction_kind,background=excluded.background,preview=excluded.preview,
     state=excluded.state,event_at=excluded.event_at,withdrawn_at=excluded.withdrawn_at,updated_at=excluded.updated_at`,
@@ -212,12 +213,12 @@ export function posted(n: Notice, info: Pick<SessionInfo, "title" | "device" | "
 
 export async function desktopSnapshot(db: SqlRunner, domain: string, client: string): Promise<Posted[]> {
   const { rows } = await db.query(
-    `select ${NOTICE},r.previous_id,c.notify_sound,coalesce(d.name,'') as device,coalesce(t.action->>'agent',abp_projection(su.summary)->'agent'->>'id','') as agent,
-    coalesce(t.name,abp_projection(su.summary)->>'title',s.name,s.id) as title
+    `select ${NOTICE},r.previous_id,c.notify_sound,coalesce(d.name,'') as device,case when n.interaction_kind='plugin' then 'cove' else coalesce(t.action->>'agent',abp_projection(su.summary)->'agent'->>'id','') end as agent,
+    case when n.interaction_kind='plugin' then 'Cove' else coalesce(t.name,abp_projection(su.summary)->>'title',s.name,s.id) end as title
     from notification_deliveries r join notifications n on n.key=r.notification_key join clients c on c.id=r.client_id
     left join tasks t on t.id=n.task_id left join sessions s on s.id=coalesce(t.action->>'session',n.session_id)
     left join devices d on d.id=coalesce(t.action->>'device',s.node_device_id) left join abp_summaries su on su.session=s.id
-    where r.client_id=$1 and n.state='posted' and c.revoked_at is null and (t.id is not null or su.session is not null) order by n.posted_at,n.key`,
+    where r.client_id=$1 and n.state='posted' and c.revoked_at is null and (t.id is not null or su.session is not null or n.interaction_kind='plugin') order by n.posted_at,n.key`,
     [client],
   );
   return rows.map((r) =>

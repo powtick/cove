@@ -93,7 +93,7 @@ export async function markEntry(tx: SqlRunner, entry: { readonly id: string; rea
 const VIEW = `select e.id, e.version, ${COLUMNS.split(", ")
   .map((c) => `e.${c}`)
   .join(", ")}, s.topic_id, d.name as device,
-    coalesce(t.name, abp_projection(su.summary)->>'title', s.name, s.id) as title, coalesce(abp_projection(su.summary)->'agent'->>'id', t.action->>'agent') as agent,
+    coalesce(t.name, abp_projection(su.summary)->>'title', s.name, s.id, e.reason, 'Cove') as title, coalesce(abp_projection(su.summary)->'agent'->>'id', t.action->>'agent') as agent,
     coalesce(s.seen_at >= e.event_at, false) or coalesce(t.failure_seen_at >= e.event_at, false) as seen
   from inbox_entries e left join tasks t on t.id = e.task_id left join sessions s on s.id = e.session_id
   left join devices d on d.id = coalesce(s.node_device_id, t.action->>'device') left join abp_summaries su on su.session = s.id`;
@@ -172,8 +172,9 @@ export async function advance(tx: SqlRunner, session: string, epoch: number, seq
   return r && { main: flag(r, "main"), seen_at: r.seen_at ? iso(r, "seen_at") : undefined, since: r.inbox_since ? iso(r, "inbox_since") : undefined };
 }
 
-/** With the module off nothing is kept: turned on again, the inbox begins anew. */
+/** Reset the session projection when the inbox is disabled. */
 export async function forgetInbox(db: SqlRunner): Promise<void> {
-  await db.query("delete from inbox_entries");
+  // A pending plugin decision must still be reachable when the module comes back.
+  await db.query("delete from inbox_entries where interaction_kind is distinct from 'plugin' or kind <> 'pending'");
   await db.query("update sessions set inbox_epoch = null, inbox_seq = null, inbox_since = null where inbox_epoch is not null");
 }

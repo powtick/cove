@@ -12,6 +12,8 @@ public struct PluginTool: Codable, Hashable, Sendable {
     /// enum: unknown values must be accepted and kept. Values starting with `_` are reserved for
     /// extensions.
     public var access: PluginTool.Access?
+    /// Each agent or CLI call needs a separate decision in the app.
+    public var confirm: Bool?
     /// JSON Schema of the arguments, as in MCP.
     public var inputSchema: JSONObject
 
@@ -20,12 +22,14 @@ public struct PluginTool: Codable, Hashable, Sendable {
         title: String,
         description: String,
         access: PluginTool.Access? = nil,
+        confirm: Bool? = nil,
         inputSchema: JSONObject
     ) {
         self.name = name
         self.title = title
         self.description = description
         self.access = access
+        self.confirm = confirm
         self.inputSchema = inputSchema
     }
 
@@ -34,6 +38,7 @@ public struct PluginTool: Codable, Hashable, Sendable {
         case title
         case description
         case access
+        case confirm
         case inputSchema = "input_schema"
     }
 
@@ -43,6 +48,7 @@ public struct PluginTool: Codable, Hashable, Sendable {
         self.title = try c.decode(String.self, forKey: .title)
         self.description = try c.decode(String.self, forKey: .description)
         self.access = try c.decodeIfPresent(PluginTool.Access.self, forKey: .access)
+        self.confirm = try c.decodeIfPresent(Bool.self, forKey: .confirm)
         self.inputSchema = try c.decode(JSONObject.self, forKey: .inputSchema)
         if self.name.utf16.count > 30 { throw schemaViolation("name must have at most 30 characters", at: c.codingPath + [CodingKeys.name]) }
         if self.title.utf16.count < 1 { throw schemaViolation("title must have at least 1 characters", at: c.codingPath + [CodingKeys.title]) }
@@ -56,6 +62,7 @@ public struct PluginTool: Codable, Hashable, Sendable {
         try c.encode(self.title, forKey: .title)
         try c.encode(self.description, forKey: .description)
         try c.encodeIfPresent(self.access, forKey: .access)
+        try c.encodeIfPresent(self.confirm, forKey: .confirm)
         try c.encode(self.inputSchema, forKey: .inputSchema)
     }
 

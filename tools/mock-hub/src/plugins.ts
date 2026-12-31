@@ -440,6 +440,10 @@ export function mockPluginOps(state: MockState, listeners: HubListeners, op: OpN
         );
       return { revision: JSON.stringify(tools), tools };
     }
+    case "plugin/approval":
+    case "plugin/answer":
+      if (raw.approval !== "fixture-approval") throw new MockError("expired", "No such approval");
+      return op === "plugin/approval" ? { title: "Review message", plugin: "fixture__send", body: "hi" } : {};
     case "plugin/call_tool": {
       const p = raw as OpParams<typeof op>;
       const plugin = find(p.plugin);

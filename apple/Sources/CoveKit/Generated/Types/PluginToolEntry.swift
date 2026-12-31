@@ -12,6 +12,8 @@ public struct PluginToolEntry: Codable, Hashable, Sendable {
     /// enum: unknown values must be accepted and kept. Values starting with `_` are reserved for
     /// extensions.
     public var access: PluginToolEntry.Access?
+    /// Each agent or CLI call needs a separate decision in the app.
+    public var confirm: Bool?
     /// JSON Schema of the arguments, as in MCP.
     public var inputSchema: JSONObject
     public var plugin: String
@@ -26,6 +28,7 @@ public struct PluginToolEntry: Codable, Hashable, Sendable {
         title: String,
         description: String,
         access: PluginToolEntry.Access? = nil,
+        confirm: Bool? = nil,
         inputSchema: JSONObject,
         plugin: String,
         pluginKey: String,
@@ -37,6 +40,7 @@ public struct PluginToolEntry: Codable, Hashable, Sendable {
         self.title = title
         self.description = description
         self.access = access
+        self.confirm = confirm
         self.inputSchema = inputSchema
         self.plugin = plugin
         self.pluginKey = pluginKey
@@ -50,6 +54,7 @@ public struct PluginToolEntry: Codable, Hashable, Sendable {
         case title
         case description
         case access
+        case confirm
         case inputSchema = "input_schema"
         case plugin
         case pluginKey = "plugin_key"
@@ -64,6 +69,7 @@ public struct PluginToolEntry: Codable, Hashable, Sendable {
         self.title = try c.decode(String.self, forKey: .title)
         self.description = try c.decode(String.self, forKey: .description)
         self.access = try c.decodeIfPresent(PluginToolEntry.Access.self, forKey: .access)
+        self.confirm = try c.decodeIfPresent(Bool.self, forKey: .confirm)
         self.inputSchema = try c.decode(JSONObject.self, forKey: .inputSchema)
         self.plugin = try c.decode(String.self, forKey: .plugin)
         self.pluginKey = try c.decode(String.self, forKey: .pluginKey)
@@ -84,6 +90,7 @@ public struct PluginToolEntry: Codable, Hashable, Sendable {
         try c.encode(self.title, forKey: .title)
         try c.encode(self.description, forKey: .description)
         try c.encodeIfPresent(self.access, forKey: .access)
+        try c.encodeIfPresent(self.confirm, forKey: .confirm)
         try c.encode(self.inputSchema, forKey: .inputSchema)
         try c.encode(self.plugin, forKey: .plugin)
         try c.encode(self.pluginKey, forKey: .pluginKey)

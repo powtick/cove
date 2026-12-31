@@ -170,6 +170,7 @@ export class NoticeBoard {
     const target: NoticeTarget = {
       hub_id: hubId,
       session: item.session,
+      ...(item.interaction_kind === "plugin" && item.request && { approval: item.request }),
       ...(item.background?.root_agent ? { root_agent: item.background.root_agent } : {}),
       ...(item.interaction === undefined ? {} : { interaction: item.interaction }),
       ...(item.task === undefined ? {} : { task: item.task.id }),

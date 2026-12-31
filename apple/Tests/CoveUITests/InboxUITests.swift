@@ -64,6 +64,22 @@ final class InboxUITests: XCTestCase {
             thenHoldForDuration: 0.1)
     }
 
+    func testPluginApproval() {
+        let app = launch(["-cove-ui-approval"])
+        let tab = app.tabBars.buttons["Inbox"]
+        XCTAssertTrue(tab.waitForExistence(timeout: 10))
+        tab.tap()
+        let request = row("Send project notes", in: app)
+        XCTAssertTrue(request.waitForExistence(timeout: 5))
+        request.tap()
+        let approve = app.buttons["Approve"]
+        XCTAssertTrue(approve.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@", "Ari")).firstMatch.exists)
+        keep("plugin-approval")
+        approve.tap()
+        XCTAssertTrue(request.waitForNonExistence(timeout: 5))
+    }
+
     /// The number is on the inbox alone; the rows stand by what they came from, a topic's behind its line.
     func testThePage() {
         let app = launch()

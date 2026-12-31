@@ -41,6 +41,24 @@ struct InboxModelTests {
         for mark in inbox.sent.values { _ = await mark.value }
     }
 
+    @Test func aPluginRequestWithoutASessionUsesItsOwnDomainAndFrozenID() async throws {
+        var row = entry("approval", .pending, waits: true)
+        row.interactionKind = "plugin"
+        row.preview = "Review message"
+        let (h, inbox) = try await harness([row])
+        let matter = try item("approval", h)
+        #expect(matter.pluginRequest && matter.text == "Review message" && inbox.mark.todo == 1)
+        let details = PluginApprovalResult(plugin: "demo__write", title: "Review message", body: "first\nlast")
+        try await h.server.reply(CoveOps.pluginApproval.name, with: details)
+        try await h.server.reply(CoveOps.pluginAnswer.name, with: [String: String]())
+        let card = try await inbox.approval(for: matter)
+        #expect(card == details)
+        try await inbox.answer(matter, allow: false, reason: "Later")
+        let calls = await sent(CoveOps.pluginAnswer.name, h)
+        #expect(calls.count == 1 && calls.first?["approval"]?.stringValue == "approval")
+        #expect(calls.first?["reason"]?.stringValue == "Later" && calls.first?["arguments"] == nil)
+    }
+
     @Test func aRowThatIsTickedOffStaysToBeTakenBack() async throws {
         let (h, inbox) = try await harness([entry("a"), entry("b")])
         try await h.server.reply(

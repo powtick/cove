@@ -410,11 +410,21 @@ struct RootView: View {
     private func openNotification(_ destination: NotificationDestination) {
         connectLink = nil
         coordinator.wantsPairing = false
-        let route: AppRoute =
-            switch destination {
-            case .session(let id): .session(id)
-            case .automation(let id): .automation(id)
-            }
+        let route: AppRoute
+        switch destination {
+        case .session(let id): route = .session(id)
+        case .automation(let id): route = .automation(id)
+        case .approval(let id):
+            path = []
+            splitRoute = nil
+            splitDetailPath = []
+            columnVisibility = .all
+            tab = .inbox
+            coordinator.inbox.tab = .todo
+            coordinator.inbox.source = nil
+            coordinator.inbox.notifiedApproval = id
+            return
+        }
         if sizeClass == .regular {
             if case .session(let id) = route { tab = coordinator.appStore.topic(of: id) == nil ? .sessions : .topics }
             openRoute(route)
