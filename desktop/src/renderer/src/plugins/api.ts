@@ -2,6 +2,7 @@
 // rejects with a `CoveError`; `text.ts` puts it in words.
 import type { OpName, OpParams, OpResult, Plugin } from "@cove/backend/ops";
 import sampleMail from "@design/fixtures/plugin-mail.png";
+import sampleMemory from "@design/fixtures/plugin-memory.png";
 import { useEffect, useMemo, useState } from "react";
 import { useStore as useZustand } from "zustand";
 import { runDetached } from "../../../shared/detached";
@@ -99,6 +100,7 @@ export function useIcon(domain: string, icon: string | undefined): string | unde
       current = false;
     };
   }, [domain, icon]);
+  if (!live && icon === "memory") return sampleMemory;
   if (!live && icon === "mail") return sampleMail;
   return shown?.icon === icon ? shown?.url : undefined;
 }

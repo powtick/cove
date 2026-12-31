@@ -86,6 +86,7 @@ function fresh(): Sample {
       ...manifests.github,
       name: sampleCard(useStore.getState().lang).plugin,
       id: "mail",
+      version: "0.2.1",
       description: sampleCard(useStore.getState().lang).title,
       tools: [],
       config: [],

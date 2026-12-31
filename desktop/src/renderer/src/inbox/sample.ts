@@ -32,6 +32,7 @@ const markKey = (entry: Pick<Matter, "id" | "request">) => `${entry.id} ${entry.
 
 export function sampleEntries(): Matter[] {
   const { snap, dataset, lang } = useStore.getState();
+  const scenario = typeof location === "undefined" ? null : new URLSearchParams(location.search).get("card");
   const known = new Set([...snap.sessions, ...snap.archived].map((s) => s.id));
   const waiting = conversationsOf(snap).sessions.flatMap((session) => asked(session) ?? []);
   const given = GIVEN[lang][dataset].filter((entry) => entry.session === undefined || known.has(entry.session));
@@ -42,7 +43,12 @@ export function sampleEntries(): Matter[] {
     return [
       {
         ...entry,
-        ...(entry.card === "plugin" && { plugin: "mail", pluginName: sampleCard(lang).plugin, pluginIcon: "mail", preview: sampleCard(lang).title }),
+        ...(entry.card === "plugin" && {
+          plugin: "mail",
+          pluginName: sampleCard(lang).plugin,
+          ...(scenario !== "choice" && { pluginIcon: scenario === "fallback" ? "memory" : "mail" }),
+          preview: sampleCard(lang).title,
+        }),
         domain,
         version: mark?.version ?? 1,
         state: mark?.state ?? entry.state ?? "open",

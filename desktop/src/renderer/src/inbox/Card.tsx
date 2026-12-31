@@ -89,7 +89,7 @@ export function Card({
         <h2 className="text-h2 font-semibold">{title}</h2>
         {children}
       </div>
-      <div className="flex shrink-0 flex-col gap-1 border-t border-line p-2">{footer}</div>
+      <div className="flex shrink-0 flex-col gap-1 border-t border-hair p-2">{footer}</div>
       {!over && (
         <ResizeHandle
           label={t("detail.resizeBeside")}
@@ -127,7 +127,7 @@ export function Blocks({ blocks, choices, pick }: { blocks: CardBlock[]; choices
         );
       case "text":
         return (
-          <section key={blockKey} className="border-t border-line pt-2 whitespace-pre-wrap">
+          <section key={blockKey} className="border-t border-hair pt-2 whitespace-pre-wrap">
             {b.label && <div className="text-small text-text2">{b.label}</div>}
             {b.text}
           </section>
@@ -158,7 +158,7 @@ export function Blocks({ blocks, choices, pick }: { blocks: CardBlock[]; choices
         return (
           <section key={blockKey}>
             {b.label && <div className="mb-1 text-small text-text2">{b.label}</div>}
-            <ul className="divide-y divide-line rounded-row border border-line">
+            <ul className="divide-y divide-hair rounded-row border border-hair">
               {b.items.map((item, j) => {
                 const itemKey = item.text + "-" + j;
                 return (

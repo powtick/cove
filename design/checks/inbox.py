@@ -247,6 +247,7 @@ async def card_choices(browser,base):
             card=pg.locator("[data-approval]")
             await card.get_by_role("textbox").wait_for()
             if key=="choice":
+                assert await card.locator("img").count()==0
                 radio=card.get_by_role("radio").last
                 await radio.check()
                 await card.get_by_role("checkbox").last.check()
