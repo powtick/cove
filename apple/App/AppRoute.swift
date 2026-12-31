@@ -21,6 +21,13 @@ enum AppRoute: Hashable {
     /// Where a topic's next main session is started.
     case replaceMain(ScopedTopicID)
 
+    var startsSession: Bool {
+        switch self {
+        case .newSession, .newTopic, .replaceMain: true
+        default: false
+        }
+    }
+
     /// The domain whose page it is.
     var domainID: String? {
         switch self {

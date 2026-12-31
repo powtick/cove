@@ -126,7 +126,7 @@ struct ChatTimelineView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Color.clear.frame(height: CoveTheme.Space.s1Half)
                     Group {
-                        if model.isSubscribing && model.turns.isEmpty { LoadingBarsView() }
+                        if model.isSubscribing && rows.isEmpty { LoadingBarsView() }
                         if let origin = model.forkedFrom { forkedLine(origin) }
                         if model.hasMoreBefore { earlierMessages }
                         switchFailures(after: nil)

@@ -96,11 +96,28 @@ struct NewSessionModelTests {
             CoveOps.modelMenu.name, with: ModelMenuResult(items: [first], provider: nil, name: nil))
         await model.loadModelMenu()
         #expect(model.selectedModel == ModelSelection(service: nil, model: first.name, effort: "high"))
-        let created = await model.create()
+        model.attachments = [
+            h.photo,
+            DraftAttachmentItem(
+                id: "notes", name: "notes.txt", mime: "text/plain", sizeBytes: 1, isImage: false,
+                data: Data([1]), state: .uploaded(ref: "notes-ref", partKind: .attachment)),
+        ]
+        let created = await model.create { id in model.showFirstInput(in: id) }
         #expect(created == ScopedSessionID(domainID: h.domain.id, sessionID: "sess-new-1"))
         let sent = try await creations(h)
         #expect(sent.count == 1)
         #expect(sent.first?.agent == "codex")
+        let id = try #require(created)
+        let detail = try #require(h.coordinator.detailModel(for: id))
+        let bubble = try #require(detail.sendingMessages.first)
+        #expect(bubble.id == sent.first?.firstInput?.inputID)
+        #expect(bubble.text == "add jitter, tests first")
+        #expect(bubble.attachments.map(\.ref) == ["photo-ref", "notes-ref"])
+        #expect(TimelineAttachment.files(bubble.attachments).map(\.ref) == ["notes-ref"])
+        #expect(detail.header.agentID == "codex" && detail.header.isStarting)
+        await detail.refreshFromClient()
+        #expect(detail.sendingMessages == [bubble])
+        #expect(detail.header.isStarting)
         #expect(
             sent.first?.place
                 == .newWorktree(

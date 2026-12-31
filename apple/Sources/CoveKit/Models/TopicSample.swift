@@ -54,6 +54,22 @@
                 }
                 topic.version += 1
                 return try JSONValue(encoding: TopicCreateResult(topic: topic))
+            case CoveOps.sessionCreate.name, CoveOps.topicStart.name:
+                // Only the reply arrives. Neither a list update nor a detail snapshot can supply the first bubble.
+                guard self == .success,
+                    var session = try JSONDecoder().decode(Snapshots.self, from: data).sessions[
+                        "0190a8f0-0000-7000-8000-000000000204"]?.session
+                else { throw CoveCallError.notConnected }
+                session.id = "0190a8f0-0000-7000-8000-000000000299"
+                if method == CoveOps.sessionCreate.name {
+                    _ = try params.decode(as: SessionCreateParams.self)
+                    return try JSONValue(encoding: SessionCreateResult(session: session))
+                }
+                let request = try params.decode(as: TopicStartParams.self)
+                let topic = SessionTopic(
+                    id: "started", name: request.topicName, mainSession: session.id, open: 1, waiting: 0, closed: 0,
+                    version: 1, createdAt: "2026-12-20T01:00:00.000Z", updatedAt: "2026-12-20T01:00:00.000Z")
+                return try JSONValue(encoding: TopicStartResult(session: session, topic: topic))
             case CoveOps.topicReplace.name:
                 let request = try params.decode(as: TopicReplaceParams.self)
                 if self == .copyFailure {
@@ -85,6 +101,8 @@
                 session.id = "0190a8f0-0000-7000-8000-000000000299"
                 row.summary.id = session.id
                 row.summary.title = "Continue the export"
+                row.summary.state.presence = .starting
+                row.summary.state.since = Timestamp(domain.now())
                 row.device = request.device
                 domain.replaceSessions(Array(domain.sessions.values) + [row], cursor: nil)
                 topic.mainSession = session.id

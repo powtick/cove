@@ -300,7 +300,7 @@ iPhone doesn't attach a PTY and doesn't change its size. A plain terminal opens 
 
 ## 11. New session
 
-Creating doesn't use an overlay but a **new session page** (like the Codex app): Mac / iPad full screen replaces the details area with it, the sidebar's “New Session” becoming the current row; iPhone / iPad split screen pushes a page, back at the top-left. Only when choosing the target on iPhone is a sheet used, “Choose Environment” (below). “New Topic” and “Replace Main Session” are this page too ([topics §4](topics.md#4-making-a-topic), [§5](topics.md#5-changing-a-topic)).
+The **new session page** replaces the detail area on Mac and full-width iPad, with “New Session” selected in the sidebar. iPhone and narrow iPad push the page with Back at top left. “Choose Environment” opens in a sheet. “New Topic” and “Replace Main Session” use this page too ([topics §4](topics.md#4-making-a-topic), [§5](topics.md#5-changing-a-topic)). On iPhone and iPad the first send immediately shows the bubble, progress and empty reply box in their conversation positions. They stay visible through creation and initial layout. Failure restores the draft and its controls ([flows §6](flows.md#6-creating)).
 
 ```
                                             (✳)                                           ← the current agent's mark, enlarged, monochrome

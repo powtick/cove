@@ -122,20 +122,8 @@ public enum SessionWorkspaceService {
         }
     }
 
-    /// Creates a new session on a device via `_cove/session/create` (a new worktree is made in the same call).
-    public static func createSession(
-        client: DomainClient,
-        deviceID: String,
-        agentID: String,
-        place: Place?,
-        promptText: String,
-        attachments: [DraftAttachmentItem] = [],
-        modelSelection: ModelSelection? = nil,
-        config: [String: String]? = nil,
-        requestID: String = UUIDv7.generate(),
-        purpose: SessionPurpose = .itself,
-        repos: [TopicRepoInput]? = nil
-    ) async throws -> (session: String, topic: SessionTopic?) {
+    /// Build the first input once. Its id also identifies the bubble while the session opens.
+    static func firstInput(promptText: String, attachments: [DraftAttachmentItem]) -> FirstInput? {
         var parts: [InputPart] = []
         let trimmed = promptText.trimmingCharacters(in: .whitespacesAndNewlines)
         if !trimmed.isEmpty {
@@ -152,7 +140,22 @@ public enum SessionWorkspaceService {
             }
         }
 
-        let firstInput = parts.isEmpty ? nil : FirstInput(inputID: UUIDv7.generate(), parts: parts)
+        return parts.isEmpty ? nil : FirstInput(inputID: UUIDv7.generate(), parts: parts)
+    }
+
+    /// Creates a new session on a device via `_cove/session/create` (a new worktree is made in the same call).
+    public static func createSession(
+        client: DomainClient,
+        deviceID: String,
+        agentID: String,
+        place: Place?,
+        firstInput: FirstInput,
+        modelSelection: ModelSelection? = nil,
+        config: [String: String]? = nil,
+        requestID: String = UUIDv7.generate(),
+        purpose: SessionPurpose = .itself,
+        repos: [TopicRepoInput]? = nil
+    ) async throws -> (session: String, topic: SessionTopic?) {
         let settings = modelSelection?.applying(to: config) ?? config
         let service = modelSelection?.service
         switch purpose {

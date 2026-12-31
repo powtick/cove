@@ -13,8 +13,8 @@ public final class SessionDetailModel: AttachmentComposer {
     public var domainID: String { scopedID.domainID }
     public var sessionID: String { scopedID.sessionID }
 
-    // MARK: Projected Session State
     var projectedHeader: SessionHeaderProjection
+    var launchHeader: SessionHeaderProjection?
     public internal(set) var composerConfig = ComposerConfig(options: [])
     public let modelMenu = ModelMenu()
     public internal(set) var writingModel: ModelSelection?
@@ -309,6 +309,7 @@ public final class SessionDetailModel: AttachmentComposer {
 
         let wasBlocked = awaitingResend || header.startupBlocked
         if let snapshot {
+            launchHeader = nil
             let update = BackgroundSnapshot(snapshot)
             if snapshot.cursor.epoch != currentEpoch {
                 background = SessionBackground(snapshot: update)

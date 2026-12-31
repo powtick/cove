@@ -70,7 +70,8 @@ final class TimelineListScroll {
                 return
             }
         }
-        land()
+        // The first bubble is already on screen while creating this session. There is no history to hide.
+        if !model.turns.isEmpty || rows.count > 1 { land() }
         // Placed in points once the list is there: List can land a jump by ID on an estimate
         // and finish it frames later, after the push has shown it.
         targetEnd(model)

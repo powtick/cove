@@ -8,13 +8,20 @@ struct NewSessionView: View {
     let onCreated: (ScopedSessionID) -> Void
 
     @FocusState private var promptFocused: Bool
+    @State private var visible = false
     @State private var showEnvironment = false
     @State private var picker: AttachmentPicker?
 
     var body: some View {
         VStack(spacing: 0) {
-            if let since = model.creatingSince {
-                creating(since: since)
+            if let message = model.creatingMessage {
+                creating(message)
+                    .safeAreaInset(edge: .bottom, spacing: 0) {
+                        NewSessionBox(model: model, promptFocused: $promptFocused, picker: $picker, onSend: send)
+                            .disabled(true)
+                            .padding(.horizontal, CoveTheme.Space.s2)
+                            .padding(.vertical, CoveTheme.Space.s1)
+                    }
             } else {
                 // The middle folds away as a whole when it does not fit (the keyboard is up): never squeezes the box.
                 ViewThatFits(in: .vertical) {
@@ -30,8 +37,14 @@ struct NewSessionView: View {
         .background(CoveTheme.Colors.win.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
         .modifier(NewSessionAgentTitle(model: model))
-        .onAppear { promptFocused = true }
-        .onDisappear { Task { await model.persistDraft() } }
+        .onAppear {
+            visible = true
+            promptFocused = !model.isCreating
+        }
+        .onDisappear {
+            visible = false
+            Task { await model.persistDraft() }
+        }
         .task(id: model.modelTarget) { await model.loadModelMenu() }
         .task(id: model.composerNotice) { await model.waitOutComposerNotice() }
         .sheet(isPresented: $showEnvironment, onDismiss: { promptFocused = true }) {
@@ -47,14 +60,10 @@ struct NewSessionView: View {
                 onFile: model.addFile(at:)))
     }
 
-    private func creating(since: Date) -> some View {
+    private func creating(_ message: SendingMessageProjection) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CoveTheme.Space.s2) {
-                AttachmentChipStripView(
-                    items: model.modelAttachments.filter(\.isReadyToSend), composer: model, submitted: true)
-                if !model.draftText.isEmpty {
-                    UserBubbleView(text: model.draftText, attachments: [], onOpenAttachment: { _ in })
-                }
+                firstBubble(message)
                 if let copy = model.homeCopy {
                     Text("Copying the main repository")
                         .font(CoveTheme.Typography.body)
@@ -75,13 +84,35 @@ struct NewSessionView: View {
                         .accessibilityIdentifier("topic-copy-bytes")
                     }
                 } else {
-                    WorkingStatusRow(detail: String(localized: "Creating session"), sinceISO: since.ISO8601Format())
+                    WorkingStatusRow(detail: String(localized: "Creating session"), sinceISO: message.timestampISO)
                 }
             }
-            .padding(CoveTheme.Space.s2)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, CoveTheme.Space.s2)
+            .padding(.top, CoveTheme.Space.s1Half)
+            .padding(.bottom, CoveTheme.Size.turnGap)
         }
         .defaultScrollAnchor(.bottom, for: .initialOffset)
         .defaultScrollAnchor(.top, for: .alignment)
+    }
+
+    /// Until there is a session to download from, show the local pictures in the timeline's thumbnail slots.
+    /// Files go below the text from the first frame, in the same rows as in the conversation.
+    private func firstBubble(_ message: SendingMessageProjection) -> some View {
+        let files = TimelineAttachment.files(message.attachments)
+        let pictures = model.modelAttachments.filter {
+            if case .uploaded(_, .image) = $0.state { return true }
+            return false
+        }
+        return VStack(alignment: .trailing, spacing: CoveTheme.Space.tight) {
+            if !pictures.isEmpty {
+                AttachmentChipStripView(items: pictures, composer: model, submitted: true)
+            }
+            if !message.text.isEmpty || !files.isEmpty {
+                UserBubbleView(text: message.text, attachments: files, onOpenAttachment: { _ in })
+                    .disabled(!files.isEmpty)
+            }
+        }
     }
 
     private var bottom: some View {
@@ -91,7 +122,7 @@ struct NewSessionView: View {
                     notice: notice,
                     onCheckStatus: {
                         Task {
-                            if let created = await model.checkUnknownRequest() {
+                            if let created = await model.checkUnknownRequest(), visible {
                                 onCreated(created)
                             }
                         }
@@ -157,8 +188,8 @@ struct NewSessionView: View {
         promptFocused = false
         dismissSessionKeyboard()
         Task {
-            if let created = await model.create() {
-                onCreated(created)
+            await model.create { created in
+                if visible { onCreated(created) }
             }
         }
     }
@@ -307,8 +338,8 @@ private struct NewSessionAgentTitle: ViewModifier {
                     Text("Agent")
                 }
             }
-            if model.creatingSince == nil && !model.agents.isEmpty {
-                ToolbarTitleMenu { NewSessionAgentPicker(model: model) }
+            if !model.agents.isEmpty {
+                ToolbarTitleMenu { NewSessionAgentPicker(model: model).disabled(model.isCreating) }
             }
         }
     }

@@ -250,7 +250,11 @@
                     return nil
                 }
                 let record = DomainRecord(id: name.lowercased(), name: name, addresses: [], fingerprint: fingerprint)
-                let domain = DomainModel(record: record, now: { Date(timeIntervalSince1970: 0) })
+                // The successful launch shows the live elapsed-time label, just as a connected session does.
+                let domain =
+                    sample == .success
+                    ? DomainModel(record: record)
+                    : DomainModel(record: record, now: { Date(timeIntervalSince1970: 0) })
                 var hello = fixture.hello
                 hello.hub.name = name
                 // Push would ask for permission.

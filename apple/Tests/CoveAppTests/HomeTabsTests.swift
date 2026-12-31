@@ -70,6 +70,39 @@ final class HomeTabsTests: XCTestCase {
         }
     }
 
+    func testCreationKeepsTheVisibleControllerAndOneStepBack() throws {
+        let topic = ScopedTopicID(domainID: "home", topicID: "export")
+        let old = AppRoute.session(ScopedSessionID(domainID: "home", sessionID: "old"))
+        let created = AppRoute.session(ScopedSessionID(domainID: "home", sessionID: "new"))
+        let starts: [[AppRoute]] = [
+            [.newSession], [.newTopic], [.replaceMain(topic)],
+            [old, .topicTree(topic), .replaceMain(topic)],
+        ]
+        for start in starts {
+            let tabs = UIViewController()
+            let stack = UINavigationController(rootViewController: tabs)
+            let guide = CoverGuide()
+            guide.lead(stack)
+            guide.wanted = start
+            guide.follow()
+            let composer = try XCTUnwrap(stack.topViewController)
+            var updated: [AppRoute] = []
+            guide.updatePage = { page, route in
+                XCTAssertTrue(page === composer)
+                updated.append(route)
+            }
+            guide.wanted = [created]
+            guide.follow()
+            XCTAssertEqual(updated, [created])
+            XCTAssertTrue(stack.topViewController === composer, "\(start)")
+            XCTAssertEqual(guide.shown, [created])
+            XCTAssertEqual(stack.viewControllers, [tabs, composer])
+            guide.wanted = []
+            guide.follow()
+            XCTAssertEqual(stack.viewControllers, [tabs])
+        }
+    }
+
     /// A notification can open its page while a finger takes the one on screen away: only the latter leaves the path.
     func testPageOpenedDuringASwipeStays() {
         let stack = UINavigationController(rootViewController: UIViewController())

@@ -34,14 +34,6 @@ extension RootView {
         openRoute(.newTopic)
     }
 
-    @ViewBuilder var newTopicPage: some View {
-        if let newTopic {
-            NewSessionView(model: newTopic, onUpdateApp: updateApp) { main in
-                if shownRoute == .newTopic { showTopicMain(main) }
-            }
-        }
-    }
-
     var inboxScreen: some View {
         InboxView(
             coordinator: coordinator, wide: sizeClass == .regular, selected: selectedSessionID,

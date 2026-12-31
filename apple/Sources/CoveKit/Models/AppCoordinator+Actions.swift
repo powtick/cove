@@ -1,3 +1,4 @@
+import AgentBridgeKit
 import Foundation
 
 extension AppCoordinator {
@@ -56,13 +57,12 @@ extension AppCoordinator {
 
     /// Creates a new session and returns its ``ScopedSessionID``, or `nil` when the hub returned
     /// `result_unknown { request_id }` (recorded in ``unknownRequest`` and never auto-replayed).
-    public func createSession(
+    func createSession(
         domainID: String,
         deviceID: String,
-        agentID: String,
+        submitted: UnknownRequestNotice.SubmittedDraft,
         place: Place?,
-        promptText: String,
-        attachments: [DraftAttachmentItem] = [],
+        firstInput: FirstInput,
         modelSelection: ModelSelection? = nil,
         config: [String: String]? = nil,
         purpose: SessionPurpose = .itself,
@@ -81,10 +81,9 @@ extension AppCoordinator {
             let created = try await SessionWorkspaceService.createSession(
                 client: client,
                 deviceID: deviceID,
-                agentID: agentID,
+                agentID: submitted.agent,
                 place: place,
-                promptText: promptText,
-                attachments: attachments,
+                firstInput: firstInput,
                 modelSelection: modelSelection,
                 config: config,
                 requestID: requestID,
@@ -100,8 +99,7 @@ extension AppCoordinator {
                 operation: .createSession,
                 state: .unknown
             )
-            unknownRequest?.submittedDraft = .init(
-                agent: agentID, text: promptText, attachmentIDs: attachments.map(\.id))
+            unknownRequest?.submittedDraft = submitted
             return nil
         }
     }
