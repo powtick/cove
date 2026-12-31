@@ -13,6 +13,7 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 ### Changed
 
 - You can set a relay address on the hub. Cove tries direct connections first and automatically returns to them when available, after transfers and pending writes finish. Devices that can still reach the hub keep their pairing.
+- The description of a plugin's skill reaches agents only as part of the skill. It no longer stands in front of the plugins' tools as well. Codex, which lists many skills by name only, may therefore need a line in your own `AGENTS.md` to use a plugin unasked.
 
 ### Fixed
 

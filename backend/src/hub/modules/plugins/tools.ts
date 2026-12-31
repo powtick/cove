@@ -12,16 +12,8 @@ import { sessionWorkspace } from "../../db/repos/workspaces.js";
 import { type Outcome, ok, refuse } from "../../outcome.js";
 import type { RpcReply } from "./rpc.js";
 
-/** `use` is what the plugin's skill says it is for. */
-export function toolEntries(row: PluginRow, use: string | undefined): PluginToolEntry[] {
-  return row.manifest.tools.map((tool) => ({
-    ...tool,
-    plugin: row.id,
-    plugin_key: row.key,
-    plugin_name: row.manifest.name,
-    ...(use && { plugin_use: use }),
-    ...(row.account && { account: row.account.name }),
-  }));
+export function toolEntries(row: PluginRow): PluginToolEntry[] {
+  return row.manifest.tools.map((tool) => ({ ...tool, plugin: row.id, plugin_key: row.key, plugin_name: row.manifest.name, ...(row.account && { account: row.account.name }) }));
 }
 
 /** Who calls, for the plugin: ids and names, nothing of what the session says. */
