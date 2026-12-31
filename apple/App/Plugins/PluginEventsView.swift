@@ -87,10 +87,10 @@ struct PluginEventsView: View {
         .toolbar {
             Button("Send Test Event", systemImage: "flask") {
                 Task {
-                    do {
+                    do throws(PluginFailure) {
                         try await coordinator.sendTestEvent(plugin, type: type.type, in: domain)
                         await feed.reload()
-                    } catch let error as PluginFailure { failure = error }
+                    } catch { failure = error }
                 }
             }
         }
@@ -116,11 +116,11 @@ struct PluginEventsView: View {
         failure = nil
         Task {
             defer { busy = false }
-            do {
+            do throws(PluginFailure) {
                 try await coordinator.setEventInbox(
                     plugin, version: version, rule: .init(type: type.type, sources: sources, enabled: selected != nil),
                     in: domain)
-            } catch let error as PluginFailure {
+            } catch {
                 rule = before
                 failure = error
             }
