@@ -139,6 +139,13 @@ final class InboxUITests: XCTestCase {
             XCTAssertTrue(toggle.waitForExistence(timeout: 5))
             toggle.switches.firstMatch.tap()
             XCTAssertTrue(app.buttons["event-sources"].firstMatch.waitForExistence(timeout: 5))
+            if style != "largest" {
+                let rows = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Ari Chen"))
+                let ordinary = rows.element(boundBy: 2)
+                XCTAssertTrue(ordinary.waitForExistence(timeout: 5))
+                XCTAssertTrue(rows.firstMatch.label.contains("Needs Action"))
+                XCTAssertEqual(rows.firstMatch.frame.height, ordinary.frame.height, accuracy: 1)
+            }
             keep(style + "-events")
             let test = app.buttons["Send Test Event"].firstMatch
             reveal(test, in: app)

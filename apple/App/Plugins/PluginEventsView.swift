@@ -191,7 +191,7 @@ private struct PluginEventRow: View {
                     Text(verbatim: session.summary.title ?? "").lineLimit(large ? nil : 1)
                 }.buttonStyle(.borderless)
             } else if event.entry != nil {
-                Text("Needs Action")
+                Text("Needs Action").fixedSize(horizontal: !large, vertical: false)
             }
             if let source = event.source {
                 if large {
@@ -210,5 +210,6 @@ private struct PluginEventRow: View {
             .foregroundStyle(CoveTheme.Colors.text3).layoutPriority(1)
         }
         .font(CoveTheme.Typography.footnote)
+        .lineLimit(large ? nil : 1)
     }
 }
