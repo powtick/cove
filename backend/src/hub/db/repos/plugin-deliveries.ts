@@ -39,6 +39,7 @@ interface Delivery {
   scope: string;
   forwarded?: boolean;
   run?: string;
+  topic?: string | undefined;
   caption: string;
   body: string;
   cards: JsonObject[];
@@ -48,9 +49,9 @@ interface Delivery {
 
 export async function recordMessage(tx: SqlRunner, v: Delivery) {
   await tx.query(
-    `insert into plugin_event_messages(input_id,scope,request_id,run_id,digest,caption,cards,created_at)
-    values($1,$2,$3,$4,$5,$6,$7::text::jsonb,$8)`,
-    [v.id, v.scope, v.request, v.run ?? null, sha256Hex(v.body), v.caption, JSON.stringify(v.cards), v.now.toISOString()],
+    `insert into plugin_event_messages(input_id,scope,request_id,run_id,digest,caption,cards,created_at,topic_id)
+    values($1,$2,$3,$4,$5,$6,$7::text::jsonb,$8,$9)`,
+    [v.id, v.scope, v.request, v.run ?? null, sha256Hex(v.body), v.caption, JSON.stringify(v.cards), v.now.toISOString(), v.topic ?? null],
   );
   await tx.query(`insert into plugin_event_links(event_id,input_id,manual) select jsonb_array_elements_text($1::text::jsonb),$2,$3`, [idList(v.ids), v.id, !v.run && !v.forwarded]);
 }
@@ -59,8 +60,13 @@ export async function failedMessage(tx: SqlRunner, input: string) {
   await tx.query("delete from plugin_event_messages where input_id=$1 and session_id is null", [input]);
 }
 
-export async function sentMessage(tx: SqlRunner, input: string, session: string) {
-  await tx.query("update plugin_event_messages set session_id=$2 where input_id=$1 and session_id is null", [input, session]);
+export async function sentMessage(tx: SqlRunner, input: string, session: string, newTopic = false) {
+  await tx.query(
+    `update plugin_event_messages set session_id=$2,
+     topic_id=case when $3 then (select id from session_topics where main_session=$2) else topic_id end
+     where input_id=$1 and session_id is null`,
+    [input, session, newTopic],
+  );
 }
 
 /** Only the hub may attach these cards. Compare the complete text, even when the id was replayed. */

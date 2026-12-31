@@ -54,7 +54,7 @@ async function sources(tx: SqlRunner, rows: Awaited<ReturnType<typeof deliveryEv
 export async function prepareMessage(
   tx: SqlRunner,
   deps: Ports,
-  p: Pick<Request, "events" | "text" | "entry" | "version" | "request_id">,
+  p: Pick<Request, "events" | "text" | "entry" | "version" | "request_id"> & { topic?: string | undefined },
   scope: string,
   origin?: string | { forwarded: true },
 ): Promise<Outcome<Prepared>> {
@@ -79,7 +79,7 @@ export async function prepareMessage(
     if (err instanceof RangeError) return refuse("invalid_params", { message: err.message });
     throw err;
   }
-  await recordMessage(tx, { id, forwarded, request: p.request_id, scope, caption, body, cards: events.map(card), ids: p.events, now: deps.clock.now(), ...(run && { run }) });
+  await recordMessage(tx, { id, topic: p.topic, forwarded, request: p.request_id, scope, caption, body, cards: events.map(card), ids: p.events, now: deps.clock.now(), ...(run && { run }) });
   return ok({ title: latest.event.title, input: { input_id: id, parts: [{ type: "text", text: body }] } });
 }
 
@@ -127,7 +127,9 @@ export class Deliveries {
 
   async #deliver(scope: string, p: Request, dispatch: Dispatch, forwarded = false): Promise<Outcome<Answer>> {
     const { db } = this.deps;
-    const saved = await db.transaction((tx) => prepareMessage(tx, this.deps, p, scope, forwarded ? { forwarded: true } : undefined));
+    const saved = await db.transaction((tx) =>
+      prepareMessage(tx, this.deps, { ...p, topic: p.target.kind === "topic" ? p.target.topic : undefined }, scope, forwarded ? { forwarded: true } : undefined),
+    );
     if (!saved.ok) return saved;
     const input = saved.value.input.input_id;
     const result = await send(db, p.target, saved.value, dispatch);
@@ -136,7 +138,7 @@ export class Deliveries {
       return result;
     }
     const ids = await db.transaction(async (tx) => {
-      await sentMessage(tx, input, result.value);
+      await sentMessage(tx, input, result.value, p.target.kind === "new_topic");
       return forwarded ? [] : consumeEvents(tx, p.events, this.deps.clock.now());
     });
     if (ids.length) await this.deps.eventInbox?.changed(ids);

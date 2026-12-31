@@ -66,7 +66,13 @@ async function prepareRun(deps: SchedulesDeps, tx: SqlRunner, task: TaskRow, { i
   const [plugin] = await pluginsById(tx, [event.plugin]);
   if (!plugin?.enabled) return { error: "plugin_gone" };
   if (!(await acceptsMessages(tx, action, task.same_session ? (task.session_id ?? undefined) : undefined))) return { error: "invalid_params" };
-  const prepared = await prepareMessage(tx, deps, { request_id: id, text: action.prompt, events: event.ids }, requestScopeOf({ kind: "task", task: task.id, run: id }), id);
+  const prepared = await prepareMessage(
+    tx,
+    deps,
+    { request_id: id, text: action.prompt, events: event.ids, topic: action.kind === "send" ? action.topic : undefined },
+    requestScopeOf({ kind: "task", task: task.id, run: id }),
+    id,
+  );
   if (!prepared.ok) return { error: prepared.error === "not_found" ? "event_expired" : prepared.error };
   const first = prepared.value.input.parts[0];
   if (first?.type !== "text") throw new Error("missing event text");

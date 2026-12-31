@@ -37,6 +37,22 @@ const Ref = Id.describe("The plugin's id or short name.");
 const PluginResult = z.object({ plugin: PluginSchema });
 const Settings = JsonObjectSchema.describe("By field key: a string (`text`, `select`), a boolean (`switch`) or a list of strings (`list`).");
 
+const destinations = z.object({
+  has_sessions: z.boolean(),
+  has_topics: z.boolean(),
+  previous: z
+    .object({
+      kind: z.enum(["session", "topic"]),
+      id: Id,
+      title: z.string(),
+      agent: Id.optional(),
+      device: z.string().optional(),
+      repo: z.string().optional(),
+      lead: Id.optional(),
+    })
+    .nullable(),
+});
+
 const launch = SESSION_OPS["session/create"].params.omit({ request_id: true, first_input: true, form: true });
 const destination = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("session"), session: Id }),
@@ -183,6 +199,7 @@ export const PLUGIN_OPS = {
     result: watchedPage(PluginEventSchema).extend({
       total: z.int().nonnegative().optional().describe("Matching events before pagination."),
       sources: z.array(PluginAccountSchema).optional().describe("Latest names by source id for this type."),
+      destinations: destinations.optional().describe("Available choices and last usable destination on an event or first entry page."),
       previous: Id.optional().describe("For a single event, the last session used for this source and key."),
     }),
     ...read,

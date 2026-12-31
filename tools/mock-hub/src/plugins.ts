@@ -5,6 +5,7 @@ import type { JsonObject } from "@agent-bridge/protocol";
 import {
   type OpName,
   type OpParams,
+  type OpResult,
   type Plugin,
   type PluginEvent,
   type PluginInboxRule,
@@ -15,6 +16,7 @@ import {
   type PluginOffer,
   type PluginSettings,
   type PluginState,
+  TERMINAL_AGENT,
 } from "@cove/backend/ops";
 
 import { badSetting, PluginSettingsSchema } from "../../../backend/src/ops/types/plugin-settings.js";
@@ -38,6 +40,7 @@ interface MockPlugin {
   settings: PluginSettings;
   login?: Plugin["login"];
   events: PluginEvent[];
+  eventTopics?: Map<string, string>;
   inbox?: PluginInboxRule[];
   /** When the last event came, for a sign-in that expired. */
   readonly silent_since?: string;
@@ -446,13 +449,16 @@ export function mockPluginOps(state: MockState, listeners: HubListeners, op: OpN
         (e) => (!p.through || e.id <= p.through) && (!p.entry || e.entry === p.entry) && (!p.event || e.id === p.event) && (!p.source || e.source?.id === p.source) && (!p.key || e.key === p.key),
       );
       const sources = [...new Map([...ofType].reverse().flatMap((e) => (e.source ? [[e.source.id, e.source] as const] : []))).values()];
-      const one = p.event ? events[0] : undefined;
-      const previous = one?.key ? plugin.events.find((e) => e.key === one.key && e.source?.id === one.source?.id && e.session)?.session : undefined;
+      const card = p.event || (p.entry && !p.after);
+      const one = card ? events[0] : undefined;
+      const prior = one?.key ? plugin.events.find((e) => e.key === one.key && e.source?.id === one.source?.id && e.session) : undefined;
+      const previous = prior?.session;
       return {
         ...paginate(events, p.after, p.limit),
         cursor: state.topicLog.cursor("plugin_events", plugin.id),
         total: events.length,
         ...(p.with_sources && { sources }),
+        ...(card && { destinations: mockDestinations(state, previous, prior && plugin.eventTopics?.get(prior.id)) }),
         ...(previous && { previous }),
       };
     }
@@ -492,8 +498,17 @@ export function mockPluginOps(state: MockState, listeners: HubListeners, op: OpN
       const p = raw as OpParams<typeof op>;
       const events = [...state.plugins.installed.values()].flatMap((plugin) => plugin.events);
       if (!p.events.every((id) => events.some((event) => event.id === id))) throw new MockError("not_found", "No such event");
-      const session = p.target.kind === "session" ? p.target.session : p.request_id;
-      for (const event of events) if (p.events.includes(event.id)) event.session = session;
+      const topic = p.target.kind === "topic" ? p.target.topic : undefined;
+      const session = p.target.kind === "session" ? p.target.session : (topic && state.topics.get(topic)?.main_session) || p.request_id;
+      for (const plugin of state.plugins.installed.values())
+        for (const event of plugin.events)
+          if (p.events.includes(event.id)) {
+            event.session = session;
+            if (topic) {
+              plugin.eventTopics ??= new Map();
+              plugin.eventTopics.set(event.id, topic);
+            } else plugin.eventTopics?.delete(event.id);
+          }
       return { session, input_id: "event/" + p.request_id };
     }
     case "plugin/approval":
@@ -514,4 +529,24 @@ export function mockPluginOps(state: MockState, listeners: HubListeners, op: OpN
     default:
       throw new MockError("internal", `no mock for ${op}`);
   }
+}
+
+function mockDestinations(state: MockState, previous?: string, topicId?: string): NonNullable<OpResult<"plugin/events">["destinations"]> {
+  const sessions = [...state.sessions.values()].filter((s) => s.session.agent.id !== TERMINAL_AGENT);
+  const available = new Map(sessions.map((s) => [s.id, s]));
+  const topics = state.modules.includes("topics") ? [...state.topics.values()].filter((t) => available.has(t.main_session)) : [];
+  const topic = topics.find((t) => t.id === topicId);
+  const session = available.get(topic?.main_session ?? previous ?? "");
+  const workspace = session?.session.workspace;
+  return {
+    has_sessions: !!sessions.length,
+    has_topics: !!topics.length,
+    previous: !session
+      ? null
+      : topic
+        ? { kind: "topic", id: topic.id, title: topic.name, repo: workspace?.repo?.name ?? workspace?.name, lead: topic.main_session }
+        : topicId
+          ? null
+          : { kind: "session", id: session.id, title: session.session.title || workspace?.name || "", agent: session.session.agent.id, device: state.devices.get(session.device)?.name },
+  };
 }

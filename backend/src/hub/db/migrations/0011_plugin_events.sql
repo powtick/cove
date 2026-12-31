@@ -6,6 +6,7 @@ create table plugin_event_messages (
   request_id text not null,
   run_id text,
   session_id text,
+  topic_id text,
   digest text not null,
   caption text not null,
   cards jsonb not null,

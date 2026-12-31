@@ -15,6 +15,7 @@ import { ok, refuse } from "../../../src/hub/outcome.js";
 import { Presence } from "../../../src/hub/presence.js";
 import { authoredInput } from "../../../src/hub/sessions/letter.js";
 import { requestScopeOf } from "../../../src/hub/stamp.js";
+import { OPS, TERMINAL_AGENT } from "../../../src/ops/index.js";
 import { testSecretBox } from "../support/fakes.js";
 import { closeFixture, event, fixture } from "./service-fixture.js";
 
@@ -381,4 +382,54 @@ test("delivery allows new arrivals before submit but never skips a member of the
   expect(await service.deliver("c:a", { ...req, events: [second.id] }, async () => ok("wrong"))).toEqual(refuse("conflict"));
   expect(await service.deliver("c:a", req, async () => ok("one"))).toMatchObject({ ok: true, value: { session: "one" } });
   expect(await f.list()).toMatchObject([{ id: entry.id, request: newest.id, event: { count: 1 } }]);
+});
+
+test("a single card read includes availability and the current destination for this installation, source and thread", async () => {
+  const f = await routing();
+  await f.set(true);
+  const { db, clock, plugin } = f;
+  const first = await f.emit("A", "same");
+  if (!first) throw new Error("Missing event");
+  const read = async (id = first.id, topics = true) => {
+    const page = await eventPage(db, plugin, { event: id, limit: 1 }, topics);
+    return OPS["plugin/events"].result.parse({ ...page, cursor: { epoch: 1, seq: 0 } }).destinations;
+  };
+  const none = { has_sessions: false, has_topics: false, previous: null };
+  expect(await read()).toEqual(none);
+  const now = clock.now();
+  await insertDevice(db, { id: "d", hardware_id: "hw", name: "Desk", platform: "macos" }, now);
+  await insertNode(db, { device_id: "d", host_id: "host", version: "0.1.0", protocol: 1, install: "direct" }, now);
+  const seed = async (id: string, agent: string) => {
+    await db.query(
+      `insert into sessions(id,node_device_id,created_by,opened_at,created_at,updated_at,archived_at)
+      values($1,'d','{"kind":"device","device":"d"}',$2,$2,$2,$2)`,
+      [id, now.toISOString()],
+    );
+    const summary = { id, title: "Title " + id, agent: { id: agent }, workspace: { repo: { name: "Repo " + id } } };
+    await db.query("insert into abp_summaries(session,archived,last_activity_at,summary) values ($1,true,$2,$3)", [id, now.toISOString(), JSON.stringify(summary)]);
+  };
+  await seed("term", TERMINAL_AGENT);
+  expect(await read()).toEqual(none);
+  await seed("s1", "codex");
+  expect(await read()).toEqual({ ...none, has_sessions: true });
+  await db.query("insert into session_topics(id,name,main_session,created_at,updated_at) values ('t','Topic','s1',$1,$1)", [now.toISOString()]);
+  const service = new Deliveries(f);
+  expect((await service.deliver("c:a", { request_id: "direct", events: [first.id], target: { kind: "session", session: "s1" } }, async () => ok("s1"))).ok).toBe(true);
+  const second = await f.emit("A", "same");
+  const other = await f.emit("B", "same");
+  if (!second?.entry || !other) throw new Error("No entries");
+  const direct = { has_topics: true, has_sessions: true, previous: { kind: "session" as const, id: "s1", title: "Title s1", agent: "codex", device: "Desk" } };
+  expect(await read(second.id)).toEqual(direct);
+  expect((await eventPage(db, plugin, { entry: second.entry, limit: 1 })).destinations).toEqual(direct);
+  expect((await read(other.id))?.previous).toBeNull();
+  expect((await eventPage(db, plugin, { limit: 10 })).destinations).toBeUndefined();
+  expect((await service.deliver("c:a", { request_id: "topic", events: [second.id], target: { kind: "topic", topic: "t" } }, async () => ok("s1"))).ok).toBe(true);
+  await seed("s2", "codex");
+  await db.query("update session_topics set main_session='s2',name='Renamed' where id='t'");
+  expect((await read())?.previous).toEqual({ kind: "topic", id: "t", title: "Renamed", lead: "s2", repo: "Repo s2" });
+  expect(await read(first.id, false)).toEqual({ ...none, has_sessions: true });
+  await db.query("delete from session_topics");
+  expect(await read()).toEqual({ ...none, has_sessions: true });
+  await db.query("update nodes set removed_at=$1", [now.toISOString()]);
+  expect(await read()).toEqual(none);
 });

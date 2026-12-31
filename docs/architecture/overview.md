@@ -79,7 +79,7 @@ The node runs the ABP engine and adapters. It forwards terminal bytes immediatel
 
 ## One set of operations, many entry points
 
-- **Every operation is defined once, on the hub**: create, send, withdraw a message, interrupt, close, resume, answer cards, send keys, read, wait, list, event streams, worktrees, backups, domain settings, plugin event forwarding and [automations](schedules.md) are implemented and authorized on the hub. For CLI event forwarding the node supplies the verified session’s agent and uploads local attachments. The hub resolves the destination and records the message.
+- **Every operation is defined once, on the hub**: create, send, withdraw a message, interrupt, close, resume, answer cards, send keys, read, wait, list, event streams, worktrees, backups, domain settings, plugin event forwarding and [automations](schedules.md) are implemented and authorized on the hub. For CLI event forwarding the node supplies the verified session’s agent and uploads local attachments. The hub resolves the destination and records the message. A plugin event card gets its default destination and available destination kinds from the hub in the event read.
 - **Every request passes the hub's gateway first**: it identifies the caller, authorizes against the operation table, stamps `_cove`, writes the audit record, then dispatches. ABP's native methods and terminal input are no exception. The gateway, the operation table, reliable delivery of writes and version negotiation are in [operations.md](operations.md).
 - **Caller identity matrix**:
 

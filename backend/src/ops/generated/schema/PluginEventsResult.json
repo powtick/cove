@@ -30,6 +30,68 @@
         "$ref": "PluginAccount.json"
       }
     },
+    "destinations": {
+      "description": "Available choices and last usable destination on an event or first entry page.",
+      "type": "object",
+      "properties": {
+        "has_sessions": {
+          "type": "boolean"
+        },
+        "has_topics": {
+          "type": "boolean"
+        },
+        "previous": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "session",
+                    "topic"
+                  ]
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "title": {
+                  "type": "string"
+                },
+                "agent": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "device": {
+                  "type": "string"
+                },
+                "repo": {
+                  "type": "string"
+                },
+                "lead": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "kind",
+                "id",
+                "title"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "has_sessions",
+        "has_topics",
+        "previous"
+      ]
+    },
     "previous": {
       "description": "For a single event, the last session used for this source and key.",
       "type": "string",

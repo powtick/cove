@@ -13,6 +13,8 @@ public struct PluginEventsResult: Codable, Hashable, Sendable {
     public var total: Int?
     /// Latest names by source id for this type.
     public var sources: [PluginAccount]?
+    /// Available choices and last usable destination on an event or first entry page.
+    public var destinations: PluginEventsResult.Destinations?
     /// For a single event, the last session used for this source and key.
     public var previous: String?
 
@@ -22,6 +24,7 @@ public struct PluginEventsResult: Codable, Hashable, Sendable {
         cursor: Cursor,
         total: Int? = nil,
         sources: [PluginAccount]? = nil,
+        destinations: PluginEventsResult.Destinations? = nil,
         previous: String? = nil
     ) {
         self.items = items
@@ -29,6 +32,7 @@ public struct PluginEventsResult: Codable, Hashable, Sendable {
         self.cursor = cursor
         self.total = total
         self.sources = sources
+        self.destinations = destinations
         self.previous = previous
     }
 
@@ -38,6 +42,7 @@ public struct PluginEventsResult: Codable, Hashable, Sendable {
         case cursor
         case total
         case sources
+        case destinations
         case previous
     }
 
@@ -48,6 +53,7 @@ public struct PluginEventsResult: Codable, Hashable, Sendable {
         self.cursor = try c.decode(Cursor.self, forKey: .cursor)
         self.total = try c.decodeIfPresent(Int.self, forKey: .total)
         self.sources = try c.decodeIfPresent([PluginAccount].self, forKey: .sources)
+        self.destinations = try c.decodeIfPresent(PluginEventsResult.Destinations.self, forKey: .destinations)
         self.previous = try c.decodeIfPresent(String.self, forKey: .previous)
         if let v = self.total {
             if v < 0 { throw schemaViolation("total must be at least 0", at: c.codingPath + [CodingKeys.total]) }
@@ -65,6 +71,112 @@ public struct PluginEventsResult: Codable, Hashable, Sendable {
         try c.encode(self.cursor, forKey: .cursor)
         try c.encodeIfPresent(self.total, forKey: .total)
         try c.encodeIfPresent(self.sources, forKey: .sources)
+        try c.encodeIfPresent(self.destinations, forKey: .destinations)
         try c.encodeIfPresent(self.previous, forKey: .previous)
+    }
+
+    /// Available choices and last usable destination on an event or first entry page.
+    public struct Destinations: Codable, Hashable, Sendable {
+        public var hasSessions: Bool
+        public var hasTopics: Bool
+        public var previous: PluginEventsResult.Destinations.Previous?
+
+        public init(hasSessions: Bool, hasTopics: Bool, previous: PluginEventsResult.Destinations.Previous?) {
+            self.hasSessions = hasSessions
+            self.hasTopics = hasTopics
+            self.previous = previous
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case hasSessions = "has_sessions"
+            case hasTopics = "has_topics"
+            case previous
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            self.hasSessions = try c.decode(Bool.self, forKey: .hasSessions)
+            self.hasTopics = try c.decode(Bool.self, forKey: .hasTopics)
+            self.previous = try c.decodeNullable(PluginEventsResult.Destinations.Previous.self, forKey: .previous)
+        }
+
+        public func encode(to encoder: any Encoder) throws {
+            var c = encoder.container(keyedBy: CodingKeys.self)
+            try c.encode(self.hasSessions, forKey: .hasSessions)
+            try c.encode(self.hasTopics, forKey: .hasTopics)
+            try c.encodeNullable(self.previous, forKey: .previous)
+        }
+
+        public struct Previous: Codable, Hashable, Sendable {
+            public var kind: PluginEventsResult.Destinations.Previous.Kind
+            public var id: String
+            public var title: String
+            public var agent: String?
+            public var device: String?
+            public var repo: String?
+            public var lead: String?
+
+            public init(
+                kind: PluginEventsResult.Destinations.Previous.Kind,
+                id: String,
+                title: String,
+                agent: String? = nil,
+                device: String? = nil,
+                repo: String? = nil,
+                lead: String? = nil
+            ) {
+                self.kind = kind
+                self.id = id
+                self.title = title
+                self.agent = agent
+                self.device = device
+                self.repo = repo
+                self.lead = lead
+            }
+
+            private enum CodingKeys: String, CodingKey {
+                case kind
+                case id
+                case title
+                case agent
+                case device
+                case repo
+                case lead
+            }
+
+            public init(from decoder: any Decoder) throws {
+                let c = try decoder.container(keyedBy: CodingKeys.self)
+                self.kind = try c.decode(PluginEventsResult.Destinations.Previous.Kind.self, forKey: .kind)
+                self.id = try c.decode(String.self, forKey: .id)
+                self.title = try c.decode(String.self, forKey: .title)
+                self.agent = try c.decodeIfPresent(String.self, forKey: .agent)
+                self.device = try c.decodeIfPresent(String.self, forKey: .device)
+                self.repo = try c.decodeIfPresent(String.self, forKey: .repo)
+                self.lead = try c.decodeIfPresent(String.self, forKey: .lead)
+                if self.id.utf16.count < 1 { throw schemaViolation("id must have at least 1 characters", at: c.codingPath + [CodingKeys.id]) }
+                if let v = self.agent {
+                    if v.utf16.count < 1 { throw schemaViolation("agent must have at least 1 characters", at: c.codingPath + [CodingKeys.agent]) }
+                }
+                if let v = self.lead {
+                    if v.utf16.count < 1 { throw schemaViolation("lead must have at least 1 characters", at: c.codingPath + [CodingKeys.lead]) }
+                }
+            }
+
+            public func encode(to encoder: any Encoder) throws {
+                var c = encoder.container(keyedBy: CodingKeys.self)
+                try c.encode(self.kind, forKey: .kind)
+                try c.encode(self.id, forKey: .id)
+                try c.encode(self.title, forKey: .title)
+                try c.encodeIfPresent(self.agent, forKey: .agent)
+                try c.encodeIfPresent(self.device, forKey: .device)
+                try c.encodeIfPresent(self.repo, forKey: .repo)
+                try c.encodeIfPresent(self.lead, forKey: .lead)
+            }
+
+            public enum Kind: String, Codable, Hashable, Sendable, CaseIterable {
+                case session
+                case topic
+            }
+        }
     }
 }

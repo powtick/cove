@@ -224,11 +224,11 @@ export function pluginRecent(deps: PluginOpDeps, p: OpParams<"plugin/recent">): 
   return onPlugin(deps, p.plugin, async (row) => notRunning(deps, row) ?? deps.module.plugins.recent(row.id));
 }
 
-export function pluginEvents(deps: PluginOpDeps, p: OpParams<"plugin/events">): Reply<"plugin/events"> {
+export function pluginEvents(deps: PluginOpDeps, p: OpParams<"plugin/events">, topics = true): Reply<"plugin/events"> {
   return onPlugin(deps, p.plugin, async (row) => {
     const limit = p.limit ?? PAGE_DEFAULT_LIMIT;
     const cursor = deps.cursor("plugin_events", row.id);
-    const { items, ...info } = await eventPage(deps.db, row.id, { ...p, limit: limit + 1 });
+    const { items, ...info } = await eventPage(deps.db, row.id, { ...p, limit: limit + 1 }, topics);
     return ok({ result: { ...page(items, limit), ...info, cursor } });
   });
 }
