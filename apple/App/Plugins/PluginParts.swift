@@ -25,6 +25,7 @@ struct PluginIconView: View {
             } else {
                 Image(systemName: "puzzlepiece.extension").resizable().scaledToFit()
                     .foregroundStyle(CoveTheme.Colors.text2)
+                    .padding(size * 0.18)
             }
         }
         .frame(width: size, height: size)
