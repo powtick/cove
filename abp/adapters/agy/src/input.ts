@@ -190,7 +190,7 @@ function skippable(obs: Observation, questions: readonly Question[], index: numb
   )
     return abort("dialog_gone", "the screen no longer shows the requested question and choices");
   const rows = obs.screen.lines.map((line) => line.trim()).filter(Boolean);
-  if (!/^↑\/↓ Navigate .*· esc Skip$/.test(rows.at(-2) ?? "") || !/^esc to cancel\b/.test(rows.at(-1) ?? "")) {
+  if (!/^↑\/↓ [Nn]avigate .*· esc [Ss]kip$/.test(rows.at(-2) ?? "") || !/^esc to cancel\b/.test(rows.at(-1) ?? "")) {
     return abort("capability_missing", "the question has no verified Escape shortcut");
   }
   return undefined;

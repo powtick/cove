@@ -1,0 +1,1381 @@
+{
+  "session": {
+    "id": "01a2cdb3-5a77-7652-a64c-a63c39e6d3db",
+    "agent": {
+      "id": "agy",
+      "name": "agy",
+      "version": "1.6.7",
+      "support": "supported"
+    },
+    "source": "terminal",
+    "state": {
+      "presence": "exited",
+      "activity": "idle",
+      "since": "2026-12-31T20:04:13.605Z",
+      "fresh": true,
+      "evidence": "osc"
+    },
+    "capabilities": {
+      "history.fold@1": {},
+      "interaction.release@1": {},
+      "item.full_content@1": {},
+      "item.schedule@1": {},
+      "item.subagent@1": {},
+      "session.adopt@1": {},
+      "session.background_wake@1": {},
+      "session.fork@1": {
+        "at_turn": true
+      },
+      "session.meta@1": {},
+      "session.status@1": {},
+      "status.background@1": {},
+      "sync.filter@1": {},
+      "terminal.view@1": {}
+    },
+    "created_at": "1970-01-01T00:00:00.000Z",
+    "updated_at": "2026-12-31T20:04:15.643Z",
+    "last_activity_at": "2026-12-31T20:04:13.280Z",
+    "title": "agy",
+    "title_source": "auto",
+    "withheld": [
+      {
+        "capability": "input.attachments@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "input.mentions@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.dialog@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.edit_input@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "interaction.form@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "interaction.permission@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.plan_approval@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.question@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "item.monitor@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "session.actions@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.agent_message@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "session.background_stop@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.commands@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.config@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.interrupt@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.prompt@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.queue@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.queue_edit@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.rewind@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.steering@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.todos@1",
+        "reasons": [
+          "condition_failed"
+        ]
+      },
+      {
+        "capability": "stream.delta@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "terminal.input@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      }
+    ],
+    "commands": [
+      {
+        "name": "add-dir",
+        "description": "Add a directory to the workspace",
+        "source": "builtin"
+      },
+      {
+        "name": "agents",
+        "description": "List available custom agents",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "agy-customizations",
+        "description": "Guide and reference for customizing the CLI",
+        "source": "skill"
+      },
+      {
+        "name": "antigravity-guide",
+        "description": "Guide, quick reference and sitemap of the CLI",
+        "source": "skill"
+      },
+      {
+        "name": "artifact",
+        "description": "View and review artifacts",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "automation",
+        "description": "Interactive guide to design and create a scheduled background automation",
+        "source": "skill"
+      },
+      {
+        "name": "btw",
+        "description": "Ask a side question without interrupting the current task",
+        "source": "builtin"
+      },
+      {
+        "name": "changelog",
+        "description": "Show release notes and changes",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "clear",
+        "description": "Clear conversation and start a new one (/new)",
+        "source": "builtin"
+      },
+      {
+        "name": "codesearch",
+        "description": "Search code in the workspace (/cs)",
+        "source": "builtin"
+      },
+      {
+        "name": "compact",
+        "description": "Summarize the conversation to free context",
+        "source": "builtin"
+      },
+      {
+        "name": "config",
+        "description": "Open settings panel (/settings)",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "context",
+        "description": "Visualize current context usage",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "copy",
+        "description": "Copy the last planner response to the clipboard",
+        "source": "builtin"
+      },
+      {
+        "name": "credits",
+        "description": "Show remaining credits and purchase link",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "diff",
+        "description": "View uncommitted changes and per-turn diffs",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "effort",
+        "description": "Set the reasoning effort",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "exit",
+        "description": "Exit the CLI (/quit)",
+        "source": "builtin"
+      },
+      {
+        "name": "feedback",
+        "description": "Submit qualitative feedback to improve the agent",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "fork",
+        "description": "Create a branch of the current conversation at this point (/branch)",
+        "source": "builtin"
+      },
+      {
+        "name": "help",
+        "description": "Show available commands and keybindings",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "hooks",
+        "description": "Manage hook configurations for tool events",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "keybindings",
+        "description": "Set custom keybindings",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "logout",
+        "description": "Log out",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "mcp",
+        "description": "Manage MCP servers",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "migrate-agent-settings",
+        "description": "Migrate MCP servers, skills, slash commands and sub-agents from other agents",
+        "source": "skill"
+      },
+      {
+        "name": "migrate-workflows",
+        "description": "Migrate legacy workflows to skills",
+        "source": "skill"
+      },
+      {
+        "name": "model",
+        "description": "Set a model, or run a single prompt on another model",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "open",
+        "description": "Open a file or view opened or edited files",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "permissions",
+        "description": "Manage tool permissions",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "projects",
+        "description": "Create and edit projects",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "record",
+        "description": "Dictate a prompt using your microphone",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "remote-control",
+        "description": "Turn on remote control for this session (off to disable)",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "rename",
+        "description": "Rename the current conversation",
+        "source": "builtin"
+      },
+      {
+        "name": "resume",
+        "description": "Browse and resume past conversations (/switch)",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "rewind",
+        "description": "Rewind conversation to a previous message (/undo)",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "run-workflow",
+        "description": "How to write and run a dynamic workflow script",
+        "source": "skill"
+      },
+      {
+        "name": "skills",
+        "description": "List available skills",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "statusline",
+        "description": "Toggle the statusline",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "tasks",
+        "description": "View background tasks",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "thinking",
+        "description": "Toggle streaming the model's full thinking in the transcript",
+        "source": "builtin"
+      },
+      {
+        "name": "title",
+        "description": "Toggle custom terminal window title",
+        "source": "builtin"
+      },
+      {
+        "name": "usage",
+        "description": "View model quota usage (/quota)",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "voice",
+        "description": "Dictate a prompt or talk with the agent by voice",
+        "source": "builtin",
+        "interactive": true
+      }
+    ],
+    "actions": [
+      {
+        "id": "compact",
+        "kind": "compact",
+        "label": "Compact the conversation",
+        "available": true
+      },
+      {
+        "id": "clear",
+        "kind": "clear",
+        "label": "Clear the conversation",
+        "description": "Start a new conversation with an empty context; the agent's own session id changes",
+        "available": true
+      }
+    ],
+    "config": [
+      {
+        "id": "mode",
+        "category": "mode",
+        "label": "Agent mode",
+        "value": "auto",
+        "value_source": "screen",
+        "choices": [
+          {
+            "value": "default",
+            "label": "Default (ask before acting)"
+          },
+          {
+            "value": "accept-edits",
+            "label": "Accept edits"
+          },
+          {
+            "value": "auto",
+            "label": "Auto"
+          },
+          {
+            "value": "plan",
+            "label": "Plan"
+          }
+        ],
+        "settable": true,
+        "applies": "now"
+      },
+      {
+        "id": "model",
+        "category": "model",
+        "label": "Model",
+        "value": "gemini-4-neon",
+        "value_source": "screen",
+        "settable": true,
+        "applies": "restart"
+      },
+      {
+        "id": "effort",
+        "category": "effort",
+        "label": "Reasoning effort",
+        "value": "low",
+        "value_source": "screen",
+        "choices": [
+          {
+            "value": "low"
+          },
+          {
+            "value": "medium"
+          },
+          {
+            "value": "high"
+          },
+          {
+            "value": "xhigh"
+          }
+        ],
+        "settable": true,
+        "applies": "restart"
+      }
+    ],
+    "native": {
+      "id": "e683f2fe-3eb5-451b-b724-cfc3fd9c45bc",
+      "confidence": "confirmed"
+    },
+    "resumable": true
+  },
+  "cursor": {
+    "epoch": 1,
+    "seq": 92
+  },
+  "turns": [
+    {
+      "id": "t1",
+      "pos": 12,
+      "initiator": {
+        "kind": "user"
+      },
+      "status": "completed",
+      "started_at": "2026-12-31T20:03:37.198Z",
+      "ended_at": "2026-12-31T20:03:43.704Z",
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 14103,
+        "output_tokens": 111,
+        "cache_read_tokens": 9556,
+        "completeness": "complete"
+      }
+    },
+    {
+      "id": "t2",
+      "pos": 34,
+      "initiator": {
+        "kind": "user"
+      },
+      "status": "completed",
+      "started_at": "2026-12-31T20:03:45.744Z",
+      "ended_at": "2026-12-31T20:03:53.189Z",
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 4339,
+        "output_tokens": 115,
+        "cache_read_tokens": 19808,
+        "completeness": "complete"
+      }
+    },
+    {
+      "id": "t3",
+      "pos": 54,
+      "initiator": {
+        "kind": "user"
+      },
+      "status": "completed",
+      "started_at": "2026-12-31T20:03:55.286Z",
+      "ended_at": "2026-12-31T20:04:04.382Z",
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 4382,
+        "output_tokens": 154,
+        "cache_read_tokens": 20303,
+        "completeness": "complete"
+      }
+    },
+    {
+      "id": "t4",
+      "pos": 73,
+      "initiator": {
+        "kind": "user"
+      },
+      "status": "completed",
+      "started_at": "2026-12-31T20:04:06.499Z",
+      "ended_at": "2026-12-31T20:04:13.280Z",
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 4397,
+        "output_tokens": 171,
+        "cache_read_tokens": 20889,
+        "completeness": "complete"
+      }
+    }
+  ],
+  "items": [
+    {
+      "id": "step-e683f2fe-3eb5-451b-b724-cfc3fd9c45bc-0",
+      "turn": "t1",
+      "pos": 15,
+      "rev": 1,
+      "actor": {
+        "kind": "user"
+      },
+      "created_at": "2026-12-31T20:03:37.198Z",
+      "final": true,
+      "fallback": "Use your ask_question tool to ask me one question: which color do I prefer, with the options Red and Blue. Then reply with my answer only.",
+      "body": {
+        "type": "user_message",
+        "text": "Use your ask_question tool to ask me one question: which color do I prefer, with the options Red and Blue. Then reply with my answer only.",
+        "delivery": "prompt",
+        "origin": "terminal"
+      },
+      "source": {
+        "decoder": "agy/terminal",
+        "decoder_version": "1.1.9",
+        "channel": "transcript",
+        "records": [
+          9
+        ]
+      }
+    },
+    {
+      "id": "call_3854725214190023942",
+      "turn": "t1",
+      "pos": 17,
+      "rev": 2,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-31T20:03:40.006Z",
+      "final": true,
+      "fallback": "Ask a question",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_3854725214190023942",
+        "name": "ask_question",
+        "kind": "question",
+        "title": "Ask a question",
+        "status": "completed",
+        "input": {
+          "questions": [
+            {
+              "is_multi_select": false,
+              "options": [
+                "Red",
+                "Blue"
+              ],
+              "question": "Which color do you prefer?"
+            }
+          ]
+        },
+        "output": {
+          "text": "A1: Blue",
+          "bytes": 8
+        },
+        "interaction": "question-call_3854725214190023942",
+        "started_at": "2026-12-31T20:03:40.006Z",
+        "ended_at": "2026-12-31T20:03:41.896Z"
+      },
+      "source": {
+        "decoder": "agy/terminal",
+        "decoder_version": "1.1.9",
+        "channel": "transcript",
+        "records": [
+          13,
+          12,
+          17,
+          20
+        ]
+      }
+    },
+    {
+      "id": "i-question-call_3854725214190023942",
+      "turn": "t1",
+      "pos": 20,
+      "rev": 1,
+      "actor": {
+        "kind": "system"
+      },
+      "created_at": "2026-12-31T20:03:40.006Z",
+      "final": true,
+      "fallback": "Which color do you prefer?",
+      "body": {
+        "type": "interaction",
+        "interaction": "question-call_3854725214190023942"
+      },
+      "source": {
+        "decoder": "agy/terminal",
+        "decoder_version": "1.1.9",
+        "channel": "transcript",
+        "records": [
+          13
+        ]
+      }
+    },
+    {
+      "id": "step-e683f2fe-3eb5-451b-b724-cfc3fd9c45bc-3",
+      "turn": "t1",
+      "pos": 25,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-31T20:03:43.690Z",
+      "final": true,
+      "fallback": "Blue",
+      "body": {
+        "type": "agent_message",
+        "text": "Blue"
+      },
+      "source": {
+        "decoder": "agy/terminal",
+        "decoder_version": "1.1.9",
+        "channel": "transcript",
+        "records": [
+          23
+        ]
+      }
+    },
+    {
+      "id": "step-e683f2fe-3eb5-451b-b724-cfc3fd9c45bc-4",
+      "turn": "t2",
+      "pos": 37,
+      "rev": 1,
+      "actor": {
+        "kind": "user"
+      },
+      "created_at": "2026-12-31T20:03:45.744Z",
+      "final": true,
+      "fallback": "Use your ask_question tool to ask me one multiple-choice question where I may pick several: which fruits do I like, with the options Apple, Pear and Plum. Then reply with my answer only.",
+      "body": {
+        "type": "user_message",
+        "text": "Use your ask_question tool to ask me one multiple-choice question where I may pick several: which fruits do I like, with the options Apple, Pear and Plum. Then reply with my answer only.",
+        "delivery": "prompt",
+        "origin": "terminal"
+      },
+      "source": {
+        "decoder": "agy/terminal",
+        "decoder_version": "1.1.9",
+        "channel": "transcript",
+        "records": [
+          32
+        ]
+      }
+    },
+    {
+      "id": "call_14282610369579348361",
+      "turn": "t2",
+      "pos": 38,
+      "rev": 2,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-31T20:03:48.403Z",
+      "final": true,
+      "fallback": "Ask a question",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_14282610369579348361",
+        "name": "ask_question",
+        "kind": "question",
+        "title": "Ask a question",
+        "status": "completed",
+        "input": {
+          "questions": [
+            {
+              "is_multi_select": true,
+              "options": [
+                "Apple",
+                "Pear",
+                "Plum"
+              ],
+              "question": "Which fruits do you like?"
+            }
+          ]
+        },
+        "output": {
+          "text": "A1: Apple, Plum",
+          "bytes": 15
+        },
+        "interaction": "question-call_14282610369579348361",
+        "started_at": "2026-12-31T20:03:48.403Z",
+        "ended_at": "2026-12-31T20:03:49.903Z"
+      },
+      "source": {
+        "decoder": "agy/terminal",
+        "decoder_version": "1.1.9",
+        "channel": "transcript",
+        "records": [
+          34,
+          33,
+          38,
+          41
+        ]
+      }
+    },
+    {
+      "id": "i-question-call_14282610369579348361",
+      "turn": "t2",
+      "pos": 41,
+      "rev": 1,
+      "actor": {
+        "kind": "system"
+      },
+      "created_at": "2026-12-31T20:03:48.403Z",
+      "final": true,
+      "fallback": "Which fruits do you like?",
+      "body": {
+        "type": "interaction",
+        "interaction": "question-call_14282610369579348361"
+      },
+      "source": {
+        "decoder": "agy/terminal",
+        "decoder_version": "1.1.9",
+        "channel": "transcript",
+        "records": [
+          34
+        ]
+      }
+    },
+    {
+      "id": "step-e683f2fe-3eb5-451b-b724-cfc3fd9c45bc-7",
+      "turn": "t2",
+      "pos": 45,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-31T20:03:53.166Z",
+      "final": true,
+      "fallback": "Apple, Plum",
+      "body": {
+        "type": "agent_message",
+        "text": "Apple, Plum"
+      },
+      "source": {
+        "decoder": "agy/terminal",
+        "decoder_version": "1.1.9",
+        "channel": "transcript",
+        "records": [
+          44
+        ]
+      }
+    },
+    {
+      "id": "step-e683f2fe-3eb5-451b-b724-cfc3fd9c45bc-8",
+      "turn": "t3",
+      "pos": 57,
+      "rev": 1,
+      "actor": {
+        "kind": "user"
+      },
+      "created_at": "2026-12-31T20:03:55.286Z",
+      "final": true,
+      "fallback": "Use your ask_question tool once to ask me two questions together: which color do I prefer (Red or Blue), and which pet do I prefer (Cat or Dog). Then reply with my two answers only.",
+      "body": {
+        "type": "user_message",
+        "text": "Use your ask_question tool once to ask me two questions together: which color do I prefer (Red or Blue), and which pet do I prefer (Cat or Dog). Then reply with my two answers only.",
+        "delivery": "prompt",
+        "origin": "terminal"
+      },
+      "source": {
+        "decoder": "agy/terminal",
+        "decoder_version": "1.1.9",
+        "channel": "transcript",
+        "records": [
+          54
+        ]
+      }
+    },
+    {
+      "id": "call_17623812781843160977",
+      "turn": "t3",
+      "pos": 58,
+      "rev": 2,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-31T20:03:58.765Z",
+      "final": true,
+      "fallback": "Ask a question",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_17623812781843160977",
+        "name": "ask_question",
+        "kind": "question",
+        "title": "Ask a question",
+        "status": "completed",
+        "input": {
+          "questions": [
+            {
+              "is_multi_select": false,
+              "options": [
+                "Red",
+                "Blue"
+              ],
+              "question": "Which color do you prefer?"
+            },
+            {
+              "is_multi_select": false,
+              "options": [
+                "Cat",
+                "Dog"
+              ],
+              "question": "Which pet do you prefer?"
+            }
+          ]
+        },
+        "output": {
+          "text": "A1: Red\nA2: a parrot",
+          "bytes": 20
+        },
+        "interaction": "question-call_17623812781843160977",
+        "started_at": "2026-12-31T20:03:58.765Z",
+        "ended_at": "2026-12-31T20:04:02.406Z"
+      },
+      "source": {
+        "decoder": "agy/terminal",
+        "decoder_version": "1.1.9",
+        "channel": "transcript",
+        "records": [
+          56,
+          55,
+          63,
+          66
+        ]
+      }
+    },
+    {
+      "id": "i-question-call_17623812781843160977",
+      "turn": "t3",
+      "pos": 61,
+      "rev": 1,
+      "actor": {
+        "kind": "system"
+      },
+      "created_at": "2026-12-31T20:03:58.765Z",
+      "final": true,
+      "fallback": "Which color do you prefer?",
+      "body": {
+        "type": "interaction",
+        "interaction": "question-call_17623812781843160977"
+      },
+      "source": {
+        "decoder": "agy/terminal",
+        "decoder_version": "1.1.9",
+        "channel": "transcript",
+        "records": [
+          56
+        ]
+      }
+    },
+    {
+      "id": "step-e683f2fe-3eb5-451b-b724-cfc3fd9c45bc-11",
+      "turn": "t3",
+      "pos": 65,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-31T20:04:04.367Z",
+      "final": true,
+      "fallback": "Red\na parrot",
+      "body": {
+        "type": "agent_message",
+        "text": "Red\na parrot"
+      },
+      "source": {
+        "decoder": "agy/terminal",
+        "decoder_version": "1.1.9",
+        "channel": "transcript",
+        "records": [
+          69
+        ]
+      }
+    },
+    {
+      "id": "step-e683f2fe-3eb5-451b-b724-cfc3fd9c45bc-12",
+      "turn": "t4",
+      "pos": 76,
+      "rev": 1,
+      "actor": {
+        "kind": "user"
+      },
+      "created_at": "2026-12-31T20:04:06.499Z",
+      "final": true,
+      "fallback": "Use your ask_question tool once to ask me two questions together: which season do I prefer (Summer or Winter), and which drink do I prefer (Tea or Coffee). Then reply with exactly the answers you received, one per question.",
+      "body": {
+        "type": "user_message",
+        "text": "Use your ask_question tool once to ask me two questions together: which season do I prefer (Summer or Winter), and which drink do I prefer (Tea or Coffee). Then reply with exactly the answers you received, one per question.",
+        "delivery": "prompt",
+        "origin": "terminal"
+      },
+      "source": {
+        "decoder": "agy/terminal",
+        "decoder_version": "1.1.9",
+        "channel": "transcript",
+        "records": [
+          78
+        ]
+      }
+    },
+    {
+      "id": "call_4934024580135534902",
+      "turn": "t4",
+      "pos": 77,
+      "rev": 2,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-31T20:04:09.061Z",
+      "final": true,
+      "fallback": "Ask a question",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_4934024580135534902",
+        "name": "ask_question",
+        "kind": "question",
+        "title": "Ask a question",
+        "status": "completed",
+        "input": {
+          "questions": [
+            {
+              "is_multi_select": false,
+              "options": [
+                "Summer",
+                "Winter"
+              ],
+              "question": "Which season do you prefer?"
+            },
+            {
+              "is_multi_select": false,
+              "options": [
+                "Tea",
+                "Coffee"
+              ],
+              "question": "Which drink do you prefer?"
+            }
+          ]
+        },
+        "output": {
+          "text": "A1: User Skipped\nA2: Tea",
+          "bytes": 24
+        },
+        "interaction": "question-call_4934024580135534902",
+        "started_at": "2026-12-31T20:04:09.061Z",
+        "ended_at": "2026-12-31T20:04:11.221Z"
+      },
+      "source": {
+        "decoder": "agy/terminal",
+        "decoder_version": "1.1.9",
+        "channel": "transcript",
+        "records": [
+          80,
+          79,
+          87,
+          89
+        ]
+      }
+    },
+    {
+      "id": "i-question-call_4934024580135534902",
+      "turn": "t4",
+      "pos": 80,
+      "rev": 1,
+      "actor": {
+        "kind": "system"
+      },
+      "created_at": "2026-12-31T20:04:09.061Z",
+      "final": true,
+      "fallback": "Which season do you prefer?",
+      "body": {
+        "type": "interaction",
+        "interaction": "question-call_4934024580135534902"
+      },
+      "source": {
+        "decoder": "agy/terminal",
+        "decoder_version": "1.1.9",
+        "channel": "transcript",
+        "records": [
+          80
+        ]
+      }
+    },
+    {
+      "id": "step-e683f2fe-3eb5-451b-b724-cfc3fd9c45bc-15",
+      "turn": "t4",
+      "pos": 84,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-31T20:04:13.264Z",
+      "final": true,
+      "fallback": "User Skipped\nTea",
+      "body": {
+        "type": "agent_message",
+        "text": "User Skipped\nTea"
+      },
+      "source": {
+        "decoder": "agy/terminal",
+        "decoder_version": "1.1.9",
+        "channel": "transcript",
+        "records": [
+          92
+        ]
+      }
+    }
+  ],
+  "interactions": [
+    {
+      "id": "question-call_3854725214190023942",
+      "occurrence": "question-call_3854725214190023942#1",
+      "rev": 4,
+      "turn": "t1",
+      "kind": "question",
+      "title": "Question",
+      "prompt": "Which color do you prefer?",
+      "tool_call": "call_3854725214190023942",
+      "options": [],
+      "questions": [
+        {
+          "id": "q1",
+          "text": "Which color do you prefer?",
+          "mode": "single",
+          "options": [
+            {
+              "id": "red",
+              "label": "Red"
+            },
+            {
+              "id": "blue",
+              "label": "Blue"
+            }
+          ],
+          "allow_other": true
+        }
+      ],
+      "state": "resolved",
+      "answerable": [
+        "client",
+        "terminal"
+      ],
+      "resolution": {
+        "outcome": "answered",
+        "answers": [
+          {
+            "question": "q1",
+            "options": [
+              "blue"
+            ]
+          }
+        ],
+        "by": {
+          "route": "client"
+        },
+        "at": "2026-12-31T20:03:44.035Z"
+      },
+      "created_at": "2026-12-31T20:03:40.006Z",
+      "source": {
+        "decoder": "agy/terminal",
+        "decoder_version": "1.1.9",
+        "channel": "transcript",
+        "records": [
+          13,
+          12
+        ]
+      }
+    },
+    {
+      "id": "question-call_14282610369579348361",
+      "occurrence": "question-call_14282610369579348361#2",
+      "rev": 4,
+      "turn": "t2",
+      "kind": "question",
+      "title": "Question",
+      "prompt": "Which fruits do you like?",
+      "tool_call": "call_14282610369579348361",
+      "options": [],
+      "questions": [
+        {
+          "id": "q1",
+          "text": "Which fruits do you like?",
+          "mode": "multi",
+          "options": [
+            {
+              "id": "apple",
+              "label": "Apple"
+            },
+            {
+              "id": "pear",
+              "label": "Pear"
+            },
+            {
+              "id": "plum",
+              "label": "Plum"
+            }
+          ],
+          "allow_other": true
+        }
+      ],
+      "state": "resolved",
+      "answerable": [
+        "client",
+        "terminal"
+      ],
+      "resolution": {
+        "outcome": "answered",
+        "answers": [
+          {
+            "question": "q1",
+            "options": [
+              "apple",
+              "plum"
+            ]
+          }
+        ],
+        "by": {
+          "route": "client"
+        },
+        "at": "2026-12-31T20:03:53.528Z"
+      },
+      "created_at": "2026-12-31T20:03:48.403Z",
+      "source": {
+        "decoder": "agy/terminal",
+        "decoder_version": "1.1.9",
+        "channel": "transcript",
+        "records": [
+          34,
+          33
+        ]
+      }
+    },
+    {
+      "id": "question-call_17623812781843160977",
+      "occurrence": "question-call_17623812781843160977#3",
+      "rev": 4,
+      "turn": "t3",
+      "kind": "question",
+      "title": "Questions",
+      "prompt": "Which color do you prefer?",
+      "tool_call": "call_17623812781843160977",
+      "options": [],
+      "questions": [
+        {
+          "id": "q1",
+          "text": "Which color do you prefer?",
+          "mode": "single",
+          "options": [
+            {
+              "id": "red",
+              "label": "Red"
+            },
+            {
+              "id": "blue",
+              "label": "Blue"
+            }
+          ],
+          "allow_other": true
+        },
+        {
+          "id": "q2",
+          "text": "Which pet do you prefer?",
+          "mode": "single",
+          "options": [
+            {
+              "id": "cat",
+              "label": "Cat"
+            },
+            {
+              "id": "dog",
+              "label": "Dog"
+            }
+          ],
+          "allow_other": true
+        }
+      ],
+      "state": "resolved",
+      "answerable": [
+        "client",
+        "terminal"
+      ],
+      "resolution": {
+        "outcome": "answered",
+        "answers": [
+          {
+            "question": "q1",
+            "options": [
+              "red"
+            ]
+          },
+          {
+            "question": "q2",
+            "text": "a parrot"
+          }
+        ],
+        "by": {
+          "route": "client"
+        },
+        "at": "2026-12-31T20:04:04.714Z"
+      },
+      "created_at": "2026-12-31T20:03:58.765Z",
+      "source": {
+        "decoder": "agy/terminal",
+        "decoder_version": "1.1.9",
+        "channel": "transcript",
+        "records": [
+          56,
+          55
+        ]
+      }
+    },
+    {
+      "id": "question-call_4934024580135534902",
+      "occurrence": "question-call_4934024580135534902#4",
+      "rev": 4,
+      "turn": "t4",
+      "kind": "question",
+      "title": "Questions",
+      "prompt": "Which season do you prefer?",
+      "tool_call": "call_4934024580135534902",
+      "options": [],
+      "questions": [
+        {
+          "id": "q1",
+          "text": "Which season do you prefer?",
+          "mode": "single",
+          "options": [
+            {
+              "id": "summer",
+              "label": "Summer"
+            },
+            {
+              "id": "winter",
+              "label": "Winter"
+            }
+          ],
+          "allow_other": true
+        },
+        {
+          "id": "q2",
+          "text": "Which drink do you prefer?",
+          "mode": "single",
+          "options": [
+            {
+              "id": "tea",
+              "label": "Tea"
+            },
+            {
+              "id": "coffee",
+              "label": "Coffee"
+            }
+          ],
+          "allow_other": true
+        }
+      ],
+      "state": "resolved",
+      "answerable": [
+        "client",
+        "terminal"
+      ],
+      "resolution": {
+        "outcome": "answered",
+        "answers": [
+          {
+            "question": "q2",
+            "options": [
+              "tea"
+            ]
+          }
+        ],
+        "by": {
+          "route": "client"
+        },
+        "at": "2026-12-31T20:04:13.605Z"
+      },
+      "created_at": "2026-12-31T20:04:09.061Z",
+      "source": {
+        "decoder": "agy/terminal",
+        "decoder_version": "1.1.9",
+        "channel": "transcript",
+        "records": [
+          80,
+          79
+        ]
+      }
+    }
+  ],
+  "inputs": [],
+  "has_more_before": false
+}

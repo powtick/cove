@@ -1,0 +1,38 @@
+{
+  "actions": [
+    {
+      "at_ms": 2030,
+      "session": "01a2cdc9-a434-78cb-9beb-41477ac270e5",
+      "action": "paste",
+      "text": "Use invoke_subagent TypeName self to launch a subagent with Role archive. Its only task is to reply ARCHIVED once. Wait for this child to report.",
+      "bytes": "G1syMDB+VXNlIGludm9rZV9zdWJhZ2VudCBUeXBlTmFtZSBzZWxmIHRvIGxhdW5jaCBhIHN1YmFnZW50IHdpdGggUm9sZSBhcmNoaXZlLiBJdHMgb25seSB0YXNrIGlzIHRvIHJlcGx5IEFSQ0hJVkVEIG9uY2UuIFdhaXQgZm9yIHRoaXMgY2hpbGQgdG8gcmVwb3J0LhtbMjAxfg=="
+    },
+    {
+      "at_ms": 2044,
+      "session": "01a2cdc9-a434-78cb-9beb-41477ac270e5",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 34860,
+      "session": "01a2cdc9-a434-78cb-9beb-41477ac270e5",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 34867,
+      "session": "01a2cdc9-a434-78cb-9beb-41477ac270e5",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}

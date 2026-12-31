@@ -2,6 +2,10 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { rawRecordText } from "@agent-bridge/protocol";
 import type { RecordKit, Run, Scenario } from "../../../tools/dev/src/record/profile.js";
+import { KILL_TASK_HINT } from "../src/task-input.js";
+
+// The status line switched from "N subagent(s)" to a count and an /agents shortcut.
+const activeChildren = /· \d+ subagent(?:\(s\)|s? · \/agents)/;
 
 async function tasks(r: Run) {
   // Wait for the completion row naming the command, so the typed screen is recorded before Enter.
@@ -11,19 +15,19 @@ async function tasks(r: Run) {
     r.keys("enter");
     try {
       // Enter sometimes arrives before the picker opens; retry, and let the final wait below fail the recording.
-      await r.waitScreen(/Kill Task/, 3_000);
+      await r.waitScreen(KILL_TASK_HINT, 3_000);
       break;
     } catch {
       // The picker did not open yet.
     }
   }
-  await r.waitScreen(/Kill Task/);
+  await r.waitScreen(KILL_TASK_HINT);
   await r.snap("picker");
 }
 
 async function closeTasks(r: Run) {
   r.keys("escape");
-  await r.waitScreenGone(/Kill Task/);
+  await r.waitScreenGone(KILL_TASK_HINT);
   await r.waitScreen(/Exited .tasks/);
 }
 
@@ -66,7 +70,7 @@ export function backgroundScenarios({ capture, terminate, pipe, prompt, commands
       await r.slash(`/tasks ${first.conversationId}/task-${first.stepIdx}`);
       await r.quiet();
       await r.snap("id-probe");
-      if (/Kill Task/.test(r.screen())) await closeTasks(r);
+      if (KILL_TASK_HINT.test(r.screen())) await closeTasks(r);
       await tasks(r);
       await closeTasks(r);
     }),
@@ -109,10 +113,10 @@ export function backgroundScenarios({ capture, terminate, pipe, prompt, commands
         );
         await r.snap("second");
         r.keys("enter");
-        await r.waitScreenGone(/k Kill Task/);
+        await r.waitScreenGone(KILL_TASK_HINT);
         await r.snap("detail");
         r.keys("escape");
-        await r.waitScreen(/k Kill Task/);
+        await r.waitScreen(KILL_TASK_HINT);
         await r.snap("back");
         r.keys("k");
         await r.waitScreen(/cron .+(?:completed|cancelled)/i);
@@ -199,26 +203,26 @@ export function backgroundScenarios({ capture, terminate, pipe, prompt, commands
       }),
     ),
     nested(verb, async (r) => {
-      await r.waitScreen(/2 subagent\(s\)/);
+      await r.waitScreen(/· 2 subagent(?:\(s\)|s · \/agents)/);
       await r.snap("grandchild");
       await parentReport(r, /SYSTEM_MESSAGE.*NESTED/);
-      await r.waitScreenGone(/subagent\(s\)/);
+      await r.waitScreenGone(activeChildren);
     }),
     capture("subagent-parallel", "Parallel responses wake the parent after its own turn.", async (r) => {
       const { first, second } = await children(r, verb);
       await first("ALPHA");
       await second("BETA");
       await parentReport(r, /SYSTEM_MESSAGE.*ALPHA/, /SYSTEM_MESSAGE.*BETA/);
-      await r.waitScreenGone(/subagent\(s\)/);
+      await r.waitScreenGone(activeChildren);
     }),
     capture("subagent-message", "The parent relays a message after the child's first result.", async (r) => {
       await r.submit("Explicitly spawn one subagent with invoke_subagent TypeName self named writer. Its job is to reply with exactly ONE-RESULT. Wait for its response and tell me what it said.");
       await parentReport(r, /SYSTEM_MESSAGE.*ONE-RESULT/);
-      await r.waitScreenGone(/subagent\(s\)/);
+      await r.waitScreenGone(activeChildren);
       await r.snap("child-done");
       await r.submit("Delegate to the existing writer subagent via send_message. Send the subagent exactly: Reply only SECOND-ROUND. Wait for its response and report.");
       await parentReport(r, /SYSTEM_MESSAGE.*SECOND-ROUND/);
-      await r.waitScreenGone(/subagent\(s\)/);
+      await r.waitScreenGone(activeChildren);
     }),
     capture("subagent-resume", "Resume an idle child from a separate process and check for restart side effects.", async (r) => {
       await r.submit("Use invoke_subagent TypeName self to launch a subagent with Role archive. Its only task is to reply ARCHIVED once. Wait for this child to report.");
@@ -226,7 +230,7 @@ export function backgroundScenarios({ capture, terminate, pipe, prompt, commands
       const starts = r.rec.hooks.filter((h) => h.event === "SessionStart");
       const child = starts[1]?.payload.conversationId;
       if (starts.length !== 2 || typeof child !== "string" || !/^[a-f0-9-]{36}$/.test(child) || child === starts[0]?.payload.conversationId) throw new Error("missing completed child");
-      await r.waitScreenGone(/subagent\(s\)/);
+      await r.waitScreenGone(activeChildren);
       await r.snap("before-resume");
       const { argv, cwd, env } = r.probe(["--conversation", child, ...r.agent.model(r.options.launch).args, "--print", "Reply only ARCHIVE-RESUMED."]);
       const file = join(r.lab.home, ".gemini/antigravity-cli/brain", child, ".system_generated/logs/transcript_full.jsonl");
@@ -260,7 +264,7 @@ export function backgroundScenarios({ capture, terminate, pipe, prompt, commands
       r.keys("1");
       await observed(r, /A1: Apple/);
       await parentReport(r, /SYSTEM_MESSAGE.*Apple/i);
-      await r.waitScreenGone(/subagent\(s\)/);
+      await r.waitScreenGone(activeChildren);
     }),
     ...["permission-subagent", "permission-subagent-allow", "subagent-cancelled"].map((name) =>
       capture(
@@ -291,7 +295,7 @@ export function backgroundScenarios({ capture, terminate, pipe, prompt, commands
           await r.waitScreenGone(/ctrl.k approve|2\. No, deny/i);
           if (name === "permission-subagent-allow") {
             await parentReport(r, /SYSTEM_MESSAGE/);
-            await r.waitScreenGone(/subagent\(s\)/);
+            await r.waitScreenGone(activeChildren);
           } else await observed(r, /user denied permission/i);
           if (name === "subagent-cancelled") {
             await r.waitScreen(/esc back/i);

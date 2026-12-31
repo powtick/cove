@@ -1,0 +1,27 @@
+{
+  "agent": "agy",
+  "agent_version": "1.6.7",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "The agent asks a single-choice question and the answer is picked at the terminal; then a question with several choices allowed (where the agent offers it); from a client, two questions at once, and two questions with the first skipped (where the card offers skipping).",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "gemini-4-neon-low",
+  "permissions": "allow",
+  "session": "01a2cdb3-5a77-7652-a64c-a63c39e6d3db",
+  "notes": [
+    "interaction/respond: ok",
+    "a client answered through the bridge: Blue",
+    "interaction/respond: ok",
+    "a client answered through the bridge: Apple and Plum",
+    "interaction/respond: ok",
+    "a client answered through the bridge: Red, and a parrot as free text",
+    "interaction/respond: ok",
+    "a client answered through the bridge: the first question (Which season do you prefer?) skipped, Tea for the second"
+  ]
+}

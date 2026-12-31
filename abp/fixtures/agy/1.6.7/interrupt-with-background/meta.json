@@ -1,0 +1,20 @@
+{
+  "agent": "agy",
+  "agent_version": "1.6.7",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "The agent starts a command in the background and the turn is interrupted while it runs.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "gemini-4-neon-low",
+  "permissions": "allow",
+  "session": "01a2cdb6-695f-7d2f-a934-f6c02d3f5ddf",
+  "notes": [
+    "session/interrupt: ok"
+  ]
+}

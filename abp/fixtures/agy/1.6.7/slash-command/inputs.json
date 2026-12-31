@@ -1,0 +1,38 @@
+{
+  "actions": [
+    {
+      "at_ms": 2420,
+      "session": "01a2cdba-d8a8-765d-a165-1e64645f65e5",
+      "action": "paste",
+      "text": "Reply with exactly: command",
+      "bytes": "G1syMDB+UmVwbHkgd2l0aCBleGFjdGx5OiBjb21tYW5kG1syMDF+"
+    },
+    {
+      "at_ms": 2433,
+      "session": "01a2cdba-d8a8-765d-a165-1e64645f65e5",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 14018,
+      "session": "01a2cdba-d8a8-765d-a165-1e64645f65e5",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 14024,
+      "session": "01a2cdba-d8a8-765d-a165-1e64645f65e5",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}

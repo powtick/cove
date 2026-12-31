@@ -1,0 +1,1151 @@
+{
+  "session": {
+    "id": "01a2cdc8-bf4f-70a9-b1a8-80670b799b23",
+    "agent": {
+      "id": "agy",
+      "name": "agy",
+      "version": "1.6.7",
+      "support": "supported"
+    },
+    "source": "terminal",
+    "state": {
+      "presence": "exited",
+      "activity": "idle",
+      "background": {
+        "count": 0,
+        "tasks": [],
+        "ended": [
+          {
+            "id": "28b21b1f-837e-4e72-bcaf-bebf957d6626",
+            "kind": "subagent",
+            "status": "completed",
+            "label": "outer",
+            "started_at": "2026-12-31T20:27:03.883Z",
+            "ended_at": "2026-12-31T20:27:22.054Z",
+            "tool_call": "call_655240791689522193",
+            "stoppable": false
+          },
+          {
+            "id": "ff8a82be-3092-4f0a-ac70-4f06bac4e4af",
+            "kind": "subagent",
+            "status": "completed",
+            "label": "inner",
+            "started_at": "2026-12-31T20:27:09.266Z",
+            "ended_at": "2026-12-31T20:27:18.145Z",
+            "tool_call": "call_7121658028322327653",
+            "parent": "28b21b1f-837e-4e72-bcaf-bebf957d6626",
+            "stoppable": false
+          }
+        ]
+      },
+      "subagents": [
+        {
+          "id": "28b21b1f-837e-4e72-bcaf-bebf957d6626",
+          "name": "outer",
+          "type": "self",
+          "status": "completed",
+          "started_at": "2026-12-31T20:27:03.883Z",
+          "ended_at": "2026-12-31T20:27:22.054Z",
+          "last_activity_at": "2026-12-31T20:27:22.054Z",
+          "current_step": "Send a message to another agent",
+          "result": "NESTED",
+          "depth": 1
+        },
+        {
+          "id": "ff8a82be-3092-4f0a-ac70-4f06bac4e4af",
+          "name": "inner",
+          "type": "self",
+          "status": "completed",
+          "started_at": "2026-12-31T20:27:09.266Z",
+          "ended_at": "2026-12-31T20:27:18.145Z",
+          "last_activity_at": "2026-12-31T20:27:18.145Z",
+          "current_step": "Send a message to another agent",
+          "result": "NESTED",
+          "parent": "28b21b1f-837e-4e72-bcaf-bebf957d6626",
+          "depth": 2
+        }
+      ],
+      "since": "2026-12-31T20:27:25.283Z",
+      "fresh": true,
+      "evidence": "osc"
+    },
+    "capabilities": {
+      "history.fold@1": {},
+      "interaction.release@1": {},
+      "item.full_content@1": {},
+      "item.schedule@1": {},
+      "item.subagent@1": {},
+      "session.adopt@1": {},
+      "session.background_wake@1": {},
+      "session.fork@1": {
+        "at_turn": true
+      },
+      "session.meta@1": {},
+      "session.status@1": {},
+      "status.background@1": {},
+      "sync.filter@1": {},
+      "terminal.view@1": {}
+    },
+    "created_at": "1970-01-01T00:00:00.000Z",
+    "updated_at": "2026-12-31T20:27:25.994Z",
+    "last_activity_at": "2026-12-31T20:27:25.283Z",
+    "title": "agy",
+    "title_source": "auto",
+    "withheld": [
+      {
+        "capability": "input.attachments@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "input.mentions@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.dialog@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.edit_input@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "interaction.form@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "interaction.permission@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.plan_approval@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.question@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "item.monitor@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "session.actions@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.agent_message@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "session.background_stop@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.commands@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.config@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.interrupt@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.prompt@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.queue@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.queue_edit@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.rewind@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.steering@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.todos@1",
+        "reasons": [
+          "condition_failed"
+        ]
+      },
+      {
+        "capability": "stream.delta@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "terminal.input@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      }
+    ],
+    "commands": [
+      {
+        "name": "add-dir",
+        "description": "Add a directory to the workspace",
+        "source": "builtin"
+      },
+      {
+        "name": "agents",
+        "description": "List available custom agents",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "agy-customizations",
+        "description": "Guide and reference for customizing the CLI",
+        "source": "skill"
+      },
+      {
+        "name": "antigravity-guide",
+        "description": "Guide, quick reference and sitemap of the CLI",
+        "source": "skill"
+      },
+      {
+        "name": "artifact",
+        "description": "View and review artifacts",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "automation",
+        "description": "Interactive guide to design and create a scheduled background automation",
+        "source": "skill"
+      },
+      {
+        "name": "btw",
+        "description": "Ask a side question without interrupting the current task",
+        "source": "builtin"
+      },
+      {
+        "name": "changelog",
+        "description": "Show release notes and changes",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "clear",
+        "description": "Clear conversation and start a new one (/new)",
+        "source": "builtin"
+      },
+      {
+        "name": "codesearch",
+        "description": "Search code in the workspace (/cs)",
+        "source": "builtin"
+      },
+      {
+        "name": "compact",
+        "description": "Summarize the conversation to free context",
+        "source": "builtin"
+      },
+      {
+        "name": "config",
+        "description": "Open settings panel (/settings)",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "context",
+        "description": "Visualize current context usage",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "copy",
+        "description": "Copy the last planner response to the clipboard",
+        "source": "builtin"
+      },
+      {
+        "name": "credits",
+        "description": "Show remaining credits and purchase link",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "diff",
+        "description": "View uncommitted changes and per-turn diffs",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "effort",
+        "description": "Set the reasoning effort",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "exit",
+        "description": "Exit the CLI (/quit)",
+        "source": "builtin"
+      },
+      {
+        "name": "feedback",
+        "description": "Submit qualitative feedback to improve the agent",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "fork",
+        "description": "Create a branch of the current conversation at this point (/branch)",
+        "source": "builtin"
+      },
+      {
+        "name": "help",
+        "description": "Show available commands and keybindings",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "hooks",
+        "description": "Manage hook configurations for tool events",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "keybindings",
+        "description": "Set custom keybindings",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "logout",
+        "description": "Log out",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "mcp",
+        "description": "Manage MCP servers",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "migrate-agent-settings",
+        "description": "Migrate MCP servers, skills, slash commands and sub-agents from other agents",
+        "source": "skill"
+      },
+      {
+        "name": "migrate-workflows",
+        "description": "Migrate legacy workflows to skills",
+        "source": "skill"
+      },
+      {
+        "name": "model",
+        "description": "Set a model, or run a single prompt on another model",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "open",
+        "description": "Open a file or view opened or edited files",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "permissions",
+        "description": "Manage tool permissions",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "projects",
+        "description": "Create and edit projects",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "record",
+        "description": "Dictate a prompt using your microphone",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "remote-control",
+        "description": "Turn on remote control for this session (off to disable)",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "rename",
+        "description": "Rename the current conversation",
+        "source": "builtin"
+      },
+      {
+        "name": "resume",
+        "description": "Browse and resume past conversations (/switch)",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "rewind",
+        "description": "Rewind conversation to a previous message (/undo)",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "run-workflow",
+        "description": "How to write and run a dynamic workflow script",
+        "source": "skill"
+      },
+      {
+        "name": "skills",
+        "description": "List available skills",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "statusline",
+        "description": "Toggle the statusline",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "tasks",
+        "description": "View background tasks",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "thinking",
+        "description": "Toggle streaming the model's full thinking in the transcript",
+        "source": "builtin"
+      },
+      {
+        "name": "title",
+        "description": "Toggle custom terminal window title",
+        "source": "builtin"
+      },
+      {
+        "name": "usage",
+        "description": "View model quota usage (/quota)",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "voice",
+        "description": "Dictate a prompt or talk with the agent by voice",
+        "source": "builtin",
+        "interactive": true
+      }
+    ],
+    "actions": [
+      {
+        "id": "compact",
+        "kind": "compact",
+        "label": "Compact the conversation",
+        "available": true
+      },
+      {
+        "id": "clear",
+        "kind": "clear",
+        "label": "Clear the conversation",
+        "description": "Start a new conversation with an empty context; the agent's own session id changes",
+        "available": true
+      }
+    ],
+    "config": [
+      {
+        "id": "mode",
+        "category": "mode",
+        "label": "Agent mode",
+        "value": "auto",
+        "value_source": "screen",
+        "choices": [
+          {
+            "value": "default",
+            "label": "Default (ask before acting)"
+          },
+          {
+            "value": "accept-edits",
+            "label": "Accept edits"
+          },
+          {
+            "value": "auto",
+            "label": "Auto"
+          },
+          {
+            "value": "plan",
+            "label": "Plan"
+          }
+        ],
+        "settable": true,
+        "applies": "now"
+      },
+      {
+        "id": "model",
+        "category": "model",
+        "label": "Model",
+        "value": "gemini-4-neon",
+        "value_source": "screen",
+        "settable": true,
+        "applies": "restart"
+      },
+      {
+        "id": "effort",
+        "category": "effort",
+        "label": "Reasoning effort",
+        "value": "low",
+        "value_source": "screen",
+        "choices": [
+          {
+            "value": "low"
+          },
+          {
+            "value": "medium"
+          },
+          {
+            "value": "high"
+          },
+          {
+            "value": "xhigh"
+          }
+        ],
+        "settable": true,
+        "applies": "restart"
+      }
+    ],
+    "native": {
+      "id": "67a5fe94-3916-402c-b740-b778b78ce25b",
+      "confidence": "confirmed"
+    },
+    "resumable": true
+  },
+  "cursor": {
+    "epoch": 1,
+    "seq": 58
+  },
+  "turns": [
+    {
+      "id": "t1",
+      "pos": 12,
+      "initiator": {
+        "kind": "user"
+      },
+      "status": "completed",
+      "started_at": "2026-12-31T20:26:59.363Z",
+      "ended_at": "2026-12-31T20:27:07.342Z",
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 14532,
+        "output_tokens": 287,
+        "cache_read_tokens": 9571,
+        "completeness": "complete"
+      }
+    },
+    {
+      "id": "t2",
+      "pos": 48,
+      "initiator": {
+        "kind": "system"
+      },
+      "wake": {
+        "kind": "subagent",
+        "task": "28b21b1f-837e-4e72-bcaf-bebf957d6626",
+        "agent": "28b21b1f-837e-4e72-bcaf-bebf957d6626",
+        "event": "step-67a5fe94-3916-402c-b740-b778b78ce25b-4"
+      },
+      "status": "completed",
+      "started_at": "2026-12-31T20:27:22.054Z",
+      "ended_at": "2026-12-31T20:27:25.283Z",
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 2245,
+        "output_tokens": 74,
+        "cache_read_tokens": 10221,
+        "completeness": "complete"
+      }
+    }
+  ],
+  "items": [
+    {
+      "id": "step-67a5fe94-3916-402c-b740-b778b78ce25b-0",
+      "turn": "t1",
+      "pos": 15,
+      "rev": 1,
+      "actor": {
+        "kind": "user"
+      },
+      "created_at": "2026-12-31T20:26:59.363Z",
+      "final": true,
+      "fallback": "Use invoke_subagent (TypeName self) to create one child named outer. Set its instructions exactly to: Use invoke_subagent (TypeName self) to start a subagent named inner. Tell inner to run echo NESTED via shell in this directory and return exactly its output. Wait for the result and report it. Do not run the command yourself. Wait for the outer child to report.",
+      "body": {
+        "type": "user_message",
+        "text": "Use invoke_subagent (TypeName self) to create one child named outer. Set its instructions exactly to: Use invoke_subagent (TypeName self) to start a subagent named inner. Tell inner to run echo NESTED via shell in this directory and return exactly its output. Wait for the result and report it. Do not run the command yourself. Wait for the outer child to report.",
+        "delivery": "prompt",
+        "origin": "terminal"
+      },
+      "source": {
+        "decoder": "agy/terminal",
+        "decoder_version": "1.1.9",
+        "channel": "transcript",
+        "records": [
+          9
+        ]
+      }
+    },
+    {
+      "id": "step-67a5fe94-3916-402c-b740-b778b78ce25b-1-thinking",
+      "turn": "t1",
+      "pos": 17,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-31T20:27:03.883Z",
+      "final": true,
+      "fallback": "Initial planning dictates spawning a recursive subagent layer with specific role instructions. Routing execution through a child instance to delegate command delegation downward rather than handling …",
+      "body": {
+        "type": "reasoning",
+        "text": "Initial planning dictates spawning a recursive subagent layer with specific role instructions. Routing execution through a child instance to delegate command delegation downward rather than handling the execution locally.\n\n",
+        "summary": true
+      },
+      "source": {
+        "decoder": "agy/terminal",
+        "decoder_version": "1.1.9",
+        "channel": "transcript",
+        "records": [
+          13
+        ]
+      }
+    },
+    {
+      "id": "call_655240791689522193",
+      "turn": "t1",
+      "pos": 18,
+      "rev": 3,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-31T20:27:03.883Z",
+      "final": true,
+      "fallback": "Sub-agent: outer",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_655240791689522193",
+        "name": "invoke_subagent",
+        "kind": "task",
+        "title": "Sub-agent: outer",
+        "status": "completed",
+        "input": {
+          "Prompt": "Use invoke_subagent (TypeName self) to start a subagent named inner. Tell inner to run echo NESTED via shell in this directory and return exactly its output. Wait for the result and report it. Do not run the command yourself.",
+          "Role": "outer",
+          "TypeName": "self"
+        },
+        "output": {
+          "text": "Created the following subagent:\n{\n  \"conversationId\": \"28b21b1f-837e-4e72-bcaf-bebf957d6626\",\n  \"logAbsoluteUri\": \"file:///path/to/user/.gemini/antigravity-cli/brain/28b21b1f-837e-4e72-bcaf-bebf957d6626/.system_generated/logs/transcript.jsonl\",\n  \"workspaceUris\": [\n    \"file:///path/to/repo\"\n  ]\n}\nThe subagent will send you a message when it has completed its task or requires guidance. There is no need to poll for its response.",
+          "bytes": 431
+        },
+        "subagent": {
+          "id": "28b21b1f-837e-4e72-bcaf-bebf957d6626",
+          "name": "outer",
+          "type": "self",
+          "status": "completed",
+          "started_at": "2026-12-31T20:27:03.883Z",
+          "ended_at": "2026-12-31T20:27:22.054Z",
+          "result": "NESTED"
+        },
+        "background": true,
+        "started_at": "2026-12-31T20:27:03.883Z",
+        "ended_at": "2026-12-31T20:27:22.054Z"
+      },
+      "source": {
+        "decoder": "agy/terminal",
+        "decoder_version": "1.1.9",
+        "channel": "transcript",
+        "records": [
+          13,
+          12,
+          14,
+          15
+        ]
+      }
+    },
+    {
+      "id": "step-28b21b1f-837e-4e72-bcaf-bebf957d6626-0",
+      "turn": "t1",
+      "pos": 22,
+      "rev": 1,
+      "parent": "call_655240791689522193",
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-31T20:27:04.282Z",
+      "final": true,
+      "hidden": true,
+      "fallback": "Use invoke_subagent (TypeName self) to start a subagent named inner. Tell inner to run echo NESTED via shell in this directory and return exactly its output. Wait for the result and report it. Do not run the command yourself.",
+      "body": {
+        "type": "user_message",
+        "text": "Use invoke_subagent (TypeName self) to start a subagent named inner. Tell inner to run echo NESTED via shell in this directory and return exactly its output. Wait for the result and report it. Do not run the command yourself.",
+        "origin": "agent"
+      },
+      "source": {
+        "decoder": "agy/terminal",
+        "decoder_version": "1.1.9",
+        "channel": "transcript",
+        "records": [
+          21
+        ]
+      }
+    },
+    {
+      "id": "step-67a5fe94-3916-402c-b740-b778b78ce25b-3",
+      "turn": "t1",
+      "pos": 23,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-31T20:27:07.326Z",
+      "final": true,
+      "fallback": "Launched the `outer` subagent (`28b21b1f-837e-4e72-bcaf-bebf957d6626`). Waiting for it to report back.",
+      "body": {
+        "type": "agent_message",
+        "text": "Launched the `outer` subagent (`28b21b1f-837e-4e72-bcaf-bebf957d6626`). Waiting for it to report back."
+      },
+      "source": {
+        "decoder": "agy/terminal",
+        "decoder_version": "1.1.9",
+        "channel": "transcript",
+        "records": [
+          23
+        ]
+      }
+    },
+    {
+      "id": "call_7121658028322327653",
+      "turn": "t1",
+      "pos": 26,
+      "rev": 3,
+      "parent": "call_655240791689522193",
+      "actor": {
+        "kind": "subagent",
+        "id": "28b21b1f-837e-4e72-bcaf-bebf957d6626",
+        "name": "outer"
+      },
+      "created_at": "2026-12-31T20:27:09.266Z",
+      "final": true,
+      "fallback": "Sub-agent: inner",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_7121658028322327653",
+        "name": "invoke_subagent",
+        "kind": "task",
+        "title": "Sub-agent: inner",
+        "status": "completed",
+        "input": {
+          "Prompt": "Run `echo NESTED` via shell in this directory and return exactly its output to me using send_message.",
+          "Role": "inner",
+          "TypeName": "self"
+        },
+        "output": {
+          "text": "Created the following subagent:\n{\n  \"conversationId\": \"ff8a82be-3092-4f0a-ac70-4f06bac4e4af\",\n  \"logAbsoluteUri\": \"file:///path/to/user/.gemini/antigravity-cli/brain/ff8a82be-3092-4f0a-ac70-4f06bac4e4af/.system_generated/logs/transcript.jsonl\",\n  \"workspaceUris\": [\n    \"file:///path/to/repo\"\n  ]\n}\nThe subagent will send you a message when it has completed its task or requires guidance. There is no need to poll for its response.",
+          "bytes": 431
+        },
+        "subagent": {
+          "id": "ff8a82be-3092-4f0a-ac70-4f06bac4e4af",
+          "name": "inner",
+          "type": "self",
+          "status": "completed",
+          "started_at": "2026-12-31T20:27:09.266Z",
+          "ended_at": "2026-12-31T20:27:18.145Z",
+          "result": "NESTED"
+        },
+        "background": true,
+        "started_at": "2026-12-31T20:27:09.266Z",
+        "ended_at": "2026-12-31T20:27:18.145Z"
+      },
+      "source": {
+        "decoder": "agy/terminal",
+        "decoder_version": "1.1.9",
+        "channel": "transcript",
+        "records": [
+          29,
+          26,
+          30
+        ]
+      }
+    },
+    {
+      "id": "step-ff8a82be-3092-4f0a-ac70-4f06bac4e4af-0",
+      "turn": "t1",
+      "pos": 30,
+      "rev": 1,
+      "parent": "call_7121658028322327653",
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-31T20:27:09.536Z",
+      "final": true,
+      "hidden": true,
+      "fallback": "Run `echo NESTED` via shell in this directory and return exactly its output to me using send_message.",
+      "body": {
+        "type": "user_message",
+        "text": "Run `echo NESTED` via shell in this directory and return exactly its output to me using send_message.",
+        "origin": "agent"
+      },
+      "source": {
+        "decoder": "agy/terminal",
+        "decoder_version": "1.1.9",
+        "channel": "transcript",
+        "records": [
+          34
+        ]
+      }
+    },
+    {
+      "id": "call_13089435960920798290",
+      "turn": "t1",
+      "pos": 31,
+      "rev": 2,
+      "parent": "call_7121658028322327653",
+      "actor": {
+        "kind": "subagent",
+        "id": "ff8a82be-3092-4f0a-ac70-4f06bac4e4af",
+        "name": "inner"
+      },
+      "created_at": "2026-12-31T20:27:13.060Z",
+      "final": true,
+      "fallback": "Run echo NESTED",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_13089435960920798290",
+        "name": "run_command",
+        "kind": "execute",
+        "title": "Run echo NESTED",
+        "status": "completed",
+        "input": {
+          "CommandLine": "echo NESTED",
+          "WaitMsBeforeAsync": 5000,
+          "toolSummary": "Echo NESTED"
+        },
+        "content": [
+          {
+            "type": "command",
+            "command": "echo NESTED",
+            "exit_code": 0,
+            "output": {
+              "text": "NESTED",
+              "bytes": 6
+            }
+          }
+        ],
+        "output": {
+          "text": "NESTED",
+          "bytes": 6
+        },
+        "started_at": "2026-12-31T20:27:13.060Z",
+        "ended_at": "2026-12-31T20:27:13.060Z"
+      },
+      "source": {
+        "decoder": "agy/terminal",
+        "decoder_version": "1.1.9",
+        "channel": "transcript",
+        "records": [
+          39,
+          35,
+          40
+        ]
+      }
+    },
+    {
+      "id": "step-28b21b1f-837e-4e72-bcaf-bebf957d6626-3",
+      "turn": "t1",
+      "pos": 34,
+      "rev": 1,
+      "parent": "call_655240791689522193",
+      "actor": {
+        "kind": "subagent",
+        "id": "28b21b1f-837e-4e72-bcaf-bebf957d6626",
+        "name": "outer"
+      },
+      "created_at": "2026-12-31T20:27:15.221Z",
+      "final": true,
+      "fallback": "Waiting for the `inner` subagent to complete.",
+      "body": {
+        "type": "agent_message",
+        "text": "Waiting for the `inner` subagent to complete."
+      },
+      "source": {
+        "decoder": "agy/terminal",
+        "decoder_version": "1.1.9",
+        "channel": "transcript",
+        "records": [
+          43
+        ]
+      }
+    },
+    {
+      "id": "call_2066555515717659177",
+      "turn": "t1",
+      "pos": 36,
+      "rev": 2,
+      "parent": "call_7121658028322327653",
+      "actor": {
+        "kind": "subagent",
+        "id": "ff8a82be-3092-4f0a-ac70-4f06bac4e4af",
+        "name": "inner"
+      },
+      "created_at": "2026-12-31T20:27:18.056Z",
+      "final": true,
+      "fallback": "Send a message to another agent",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_2066555515717659177",
+        "name": "send_message",
+        "kind": "other",
+        "title": "Send a message to another agent",
+        "status": "completed",
+        "input": {
+          "Message": "NESTED",
+          "Recipient": "28b21b1f-837e-4e72-bcaf-bebf957d6626"
+        },
+        "output": {
+          "text": "Message sent to \"28b21b1f-837e-4e72-bcaf-bebf957d6626\".",
+          "bytes": 55
+        },
+        "started_at": "2026-12-31T20:27:18.056Z",
+        "ended_at": "2026-12-31T20:27:18.056Z"
+      },
+      "source": {
+        "decoder": "agy/terminal",
+        "decoder_version": "1.1.9",
+        "channel": "transcript",
+        "records": [
+          49,
+          44,
+          50
+        ]
+      }
+    },
+    {
+      "id": "step-28b21b1f-837e-4e72-bcaf-bebf957d6626-4",
+      "turn": "t1",
+      "pos": 40,
+      "rev": 1,
+      "parent": "call_655240791689522193",
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-31T20:27:18.145Z",
+      "final": true,
+      "hidden": true,
+      "fallback": "NESTED",
+      "body": {
+        "type": "user_message",
+        "text": "NESTED",
+        "origin": "agent"
+      },
+      "source": {
+        "decoder": "agy/terminal",
+        "decoder_version": "1.1.9",
+        "channel": "transcript",
+        "records": [
+          51
+        ]
+      }
+    },
+    {
+      "id": "step-ff8a82be-3092-4f0a-ac70-4f06bac4e4af-5",
+      "turn": "t1",
+      "pos": 42,
+      "rev": 1,
+      "parent": "call_7121658028322327653",
+      "actor": {
+        "kind": "subagent",
+        "id": "ff8a82be-3092-4f0a-ac70-4f06bac4e4af",
+        "name": "inner"
+      },
+      "created_at": "2026-12-31T20:27:20.590Z",
+      "final": true,
+      "fallback": "Done.",
+      "body": {
+        "type": "agent_message",
+        "text": "Done."
+      },
+      "source": {
+        "decoder": "agy/terminal",
+        "decoder_version": "1.1.9",
+        "channel": "transcript",
+        "records": [
+          54
+        ]
+      }
+    },
+    {
+      "id": "call_39196259214339882",
+      "turn": "t1",
+      "pos": 44,
+      "rev": 2,
+      "parent": "call_655240791689522193",
+      "actor": {
+        "kind": "subagent",
+        "id": "28b21b1f-837e-4e72-bcaf-bebf957d6626",
+        "name": "outer"
+      },
+      "created_at": "2026-12-31T20:27:21.965Z",
+      "final": true,
+      "fallback": "Send a message to another agent",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_39196259214339882",
+        "name": "send_message",
+        "kind": "other",
+        "title": "Send a message to another agent",
+        "status": "completed",
+        "input": {
+          "Message": "NESTED",
+          "Recipient": "67a5fe94-3916-402c-b740-b778b78ce25b"
+        },
+        "output": {
+          "text": "Message sent to \"67a5fe94-3916-402c-b740-b778b78ce25b\".",
+          "bytes": 55
+        },
+        "started_at": "2026-12-31T20:27:21.965Z",
+        "ended_at": "2026-12-31T20:27:21.965Z"
+      },
+      "source": {
+        "decoder": "agy/terminal",
+        "decoder_version": "1.1.9",
+        "channel": "transcript",
+        "records": [
+          60,
+          55,
+          61
+        ]
+      }
+    },
+    {
+      "id": "step-67a5fe94-3916-402c-b740-b778b78ce25b-4",
+      "turn": "t2",
+      "pos": 51,
+      "rev": 1,
+      "actor": {
+        "kind": "system"
+      },
+      "created_at": "2026-12-31T20:27:22.054Z",
+      "final": true,
+      "fallback": "NESTED",
+      "body": {
+        "kind": "subagent",
+        "task": "28b21b1f-837e-4e72-bcaf-bebf957d6626",
+        "agent": "28b21b1f-837e-4e72-bcaf-bebf957d6626",
+        "type": "background_event",
+        "text": "NESTED"
+      },
+      "source": {
+        "decoder": "agy/terminal",
+        "decoder_version": "1.1.9",
+        "channel": "transcript",
+        "records": [
+          62
+        ]
+      }
+    },
+    {
+      "id": "step-67a5fe94-3916-402c-b740-b778b78ce25b-5",
+      "turn": "t2",
+      "pos": 52,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-31T20:27:25.268Z",
+      "final": true,
+      "fallback": "The `outer` subagent reported:\n\n```\nNESTED\n```",
+      "body": {
+        "type": "agent_message",
+        "text": "The `outer` subagent reported:\n\n```\nNESTED\n```"
+      },
+      "source": {
+        "decoder": "agy/terminal",
+        "decoder_version": "1.1.9",
+        "channel": "transcript",
+        "records": [
+          64
+        ]
+      }
+    },
+    {
+      "id": "step-28b21b1f-837e-4e72-bcaf-bebf957d6626-7",
+      "turn": "t1",
+      "pos": 56,
+      "rev": 1,
+      "parent": "call_655240791689522193",
+      "actor": {
+        "kind": "subagent",
+        "id": "28b21b1f-837e-4e72-bcaf-bebf957d6626",
+        "name": "outer"
+      },
+      "created_at": "2026-12-31T20:27:25.422Z",
+      "final": true,
+      "fallback": "Reported the result (`NESTED`) to the parent agent.",
+      "body": {
+        "type": "agent_message",
+        "text": "Reported the result (`NESTED`) to the parent agent."
+      },
+      "source": {
+        "decoder": "agy/terminal",
+        "decoder_version": "1.1.9",
+        "channel": "transcript",
+        "records": [
+          69
+        ]
+      }
+    }
+  ],
+  "interactions": [],
+  "inputs": [],
+  "has_more_before": false
+}

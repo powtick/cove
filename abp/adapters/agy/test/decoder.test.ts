@@ -15,6 +15,7 @@ import { parseOscBody } from "@agent-bridge/term";
 import { nodeFs } from "../../../tools/fixtures/node-fs.js";
 import { taskResult } from "../src/background.js";
 import { agy, agyMatchText, HOOK_EVENTS, parseScreen, STEP_TYPES, transcriptPath, userInput } from "../src/index.js";
+import { screen } from "./startup-world.js";
 import { preview, truncatedResult } from "./truncated-result.js";
 
 const FIXTURES = join(import.meta.dir, "..", "..", "..", "fixtures", "agy");
@@ -32,8 +33,8 @@ const raw = (scenario: string): RawRecord[] => parseRaw(join(FIXTURES, VERSION, 
 /** 1.6.0 sub-agents have no ask_question tool; the 1.5.32 recording keeps the child-question regressions. */
 const legacyRaw = (scenario: string): RawRecord[] => parseRaw(join(import.meta.dir, "legacy", "agy", "1.5.32", scenario, "raw.jsonl"));
 
-function decode(records: readonly RawRecord[]) {
-  const profile = resolveProfile(agy, { form: "terminal", agent_version: VERSION });
+function decode(records: readonly RawRecord[], version = VERSION) {
+  const profile = resolveProfile(agy, { form: "terminal", agent_version: version });
   const decoder = agy.forms.terminal!.decoder({ profile, name: decoderName(agy, "terminal") });
   return decodeSnapshot(decoder, blankSession("s", "terminal", { id: "agy", support: "supported" }), records);
 }
@@ -165,7 +166,42 @@ describe("a client's answer to a screen dialog", () => {
   });
 });
 
+test.each(["neon", "carbon"])("a short Gemini %s label retains its launch id when restarting with another effort", (family) => {
+  const log = new Log().screen({ input: { ready: true }, observed: { model: `gemini-${family}-low` } });
+  const model = (version: string) => decode(log.records, version).session.config?.find((option) => option.id === "model")?.value;
+  expect(model("1.6.0")).toBe(`gemini-${family}`);
+  expect(model("1.6.7")).toBe(`gemini-4-${family}`);
+  // A model id in a transcript is authoritative, even when it resembles a label.
+  log.user("hello").step("PLANNER_RESPONSE", { model: `gemini-${family}-low`, content: "ok" });
+  expect(model("1.6.7")).toBe(`gemini-${family}`);
+});
+
 describe("the recordings", () => {
+  test("the first client prompt is visible between paste and the single submit, then delivered once", () => {
+    const records = raw("create-session");
+    const text = "Reply with exactly one word: created";
+    const prompts = records.filter((r) => r.channel === "input" && r.label === "prompt");
+    expect(prompts).toHaveLength(2);
+    expect(prompts.map((r) => JSON.parse(rawRecordText(r)!))).toMatchObject([
+      { input_id: "first-1", action: "paste" },
+      { input_id: "first-1", action: "keys:1", text },
+    ]);
+    const drafts = records.filter((r) => r.channel === "screen" && r.seq > prompts[0]!.seq && r.seq < prompts[1]!.seq);
+    expect(drafts.some((r) => JSON.parse(rawRecordText(r)!).input?.text === text)).toBe(true);
+    const messages = decode(records).items.filter((i) => i.body.type === "user_message");
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toMatchObject({ body: { input_id: "first-1", origin: "client", delivery: "prompt", text } });
+  });
+
+  test.each([
+    ["set-model", "gemini-4-carbon", "low"],
+    ["set-effort", "gemini-4-neon", "medium"],
+  ] as const)("%s restarts on the requested model and effort", (scenario, model, effort) => {
+    const config = decode(raw(scenario)).session.config!;
+    expect(config.find((c) => c.id === "model")?.value).toBe(model);
+    expect(config.find((c) => c.id === "effort")?.value).toBe(effort);
+  });
+
   test("reattach recognizes the login selector without its OSC report and clears it when the prompt appears", async () => {
     const fixture = (scenario: string) => {
       const loaded = loadFixture(nodeFs, join(FIXTURES, VERSION, scenario));
@@ -178,9 +214,8 @@ describe("the recordings", () => {
     const frame = login.screens[0]!.screen;
     expect(parseScreen(frame).blocker?.kind).toBe("auth");
     const normal = fixture("prompt-and-answer");
-    const signingIn = normal.bridge!.find((i) => i.type === "screen" && i.snapshot.lines.some((l) => l.includes("Signing in...")));
-    if (signingIn?.type !== "screen") throw new Error("missing automatic sign-in frame");
-    expect(parseScreen(signingIn.snapshot).blocker).toBeUndefined();
+    // The 1.6.0 automatic sign-in frame may be absent on a fast cached sign-in.
+    expect(parseScreen(screen("signing-in")).blocker).toBeUndefined();
 
     const session = login.meta.session!;
     const spec = { id: session, agent: agy.id, agent_version: VERSION, terminal: { writable: true, cols: frame.cols, rows: frame.rows, screen: true } };
@@ -274,7 +309,11 @@ describe("turns", () => {
   });
 
   test.each(["interrupt", "interrupt-with-background"])("a CANCELED result in %s ends only the interrupted call", (scenario) => {
-    const calls = decode(raw(scenario)).items.filter((i) => i.body.type === "tool_call");
+    const records = raw(scenario);
+    const interrupted = records.findIndex((r) => r.channel === "transcript" && JSON.parse(rawRecordText(r)!).status === "CANCELED");
+    expect(interrupted).toBeGreaterThan(0);
+    // The subsequent CLI shutdown may cancel the background command in a separate PostToolUse.
+    const calls = decode(records.slice(0, interrupted + 1)).items.filter((i) => i.body.type === "tool_call");
     expect(calls.at(-1)).toMatchObject({ final: true, body: { name: "run_command", status: "cancelled" } });
     if (scenario === "interrupt-with-background") expect(calls[0]).toMatchObject({ final: false, body: { status: "running", background: true } });
   });
@@ -470,6 +509,27 @@ describe("background command results", () => {
     expect(taskResult(`Task id "${id}" was canceled with result:\nTool execution was canceled\n${logFile}`)).toMatchObject({ result: undefined, cancelled: true });
   });
 
+  test("cancelling a background command needs both the cancellation error and the matching command result", () => {
+    const args = { CommandLine: "sleep 40", WaitMsBeforeAsync: 500 };
+    const toolCall = { id: "call_1", name: "run_command", args };
+    const finished = (version: string, error: string, result = "Command was terminated by signal or canceled.\n\nNo output from the command.") => {
+      const log = new Log()
+        .user("run it")
+        .step("PLANNER_RESPONSE", { tool_calls: [{ name: "run_command", args }] })
+        .hook("PreToolUse", { stepIdx: 2, toolCall })
+        .step("GENERIC", { status: "RUNNING", content: `Tool is running as a background task with task id: ${id}` })
+        .hook("PostToolUse", { stepIdx: 2, toolCall, result, error });
+      const { session, items } = decode(log.records, version);
+      const status = session.state.background?.ended?.[0]?.status;
+      expect(items.find((item) => item.id === toolCall.id)).toMatchObject({ final: true, body: { status } });
+      return status;
+    };
+    expect(finished("1.6.7", "context canceled")).toBe("cancelled");
+    expect(finished("1.6.7", "signal: killed")).toBe("failed");
+    expect(finished("1.6.7", "context canceled", "unrelated")).toBe("failed");
+    expect(finished("1.6.0", "context canceled")).toBe("failed");
+  });
+
   test("only the exact preview notice at the start of the result is stripped", () => {
     const body = truncatedResult(0);
     expect(taskResult(`Background command is still running after 14s\n${body}`)).toMatchObject({ result: undefined, cancelled: false });
@@ -632,10 +692,25 @@ test("closing a session with schedules waits for each step's own cancellation", 
   const close = records.findIndex((r) => r.label === "exit");
   const at = (end: number) => decode(records.slice(0, end)).session.state.background!;
   const pending = at(close + 1);
-  expect(pending.tasks?.map((t) => t.id.split("/").at(-1))).toEqual(["task-2", "task-4"]);
+  const taskId = (r: RawRecord) => {
+    const hook = JSON.parse(rawRecordText(r)!);
+    return `${hook.conversationId}/task-${hook.stepIdx}`;
+  };
+  const launches = records.filter((r) => r.label === "PreToolUse").map(taskId);
+  expect(new Set(launches).size).toBe(3);
+  const stopped = records
+    .slice(0, close)
+    .filter((r) => r.label === "PostToolUse")
+    .map(taskId);
+  expect(stopped).toHaveLength(1);
+  const remaining = launches.filter((id) => !stopped.includes(id)).sort();
+  expect(pending.tasks?.map((t) => t.id).sort()).toEqual(remaining);
   const replies = records.filter((r, i) => i > close && r.label === "PostToolUse");
   expect(replies).toHaveLength(2);
-  expect(at(records.indexOf(replies[0]!) + 1).count).toBe(1);
+  expect(replies.map(taskId).sort()).toEqual(remaining);
+  const oneLeft = at(records.indexOf(replies[0]!) + 1);
+  expect(oneLeft.count).toBe(1);
+  expect(oneLeft.tasks?.map((t) => t.id)).toEqual([taskId(replies[1]!)]);
   const settled = at(records.length);
   expect(settled.tasks).toEqual([]);
   expect(settled.ended?.map((t) => t.status)).toEqual(["cancelled", "cancelled", "cancelled"]);

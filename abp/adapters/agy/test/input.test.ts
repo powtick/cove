@@ -114,6 +114,32 @@ describe("the screen", () => {
     ]);
   });
 
+  test("a child approval requires agreement with the blocked row, including the role when shown", () => {
+    const child = (banner: string, extra: string[] = []) =>
+      parseScreen({
+        ...screen("ready"),
+        lines: [` ┃ ${banner} needs approval for Bash`, " ┃ ctrl+k approve · alt+j manage", "  ● Agent(self: perm_child) · Gemini Neon  Blocked · Bash · 5s", ...extra],
+      }).dialog;
+    const other = ["  ● Agent(self: other) · Gemini Neon  Blocked · Bash · 7s"];
+    expect(child("self")?.title).toBe("Agent(self: perm_child)");
+    expect(child("self", other)?.title).toBe("Sub-agent");
+    expect(child("self: perm_child", other)?.title).toBe("Agent(self: perm_child)");
+    expect(child("self: other")).toBeUndefined();
+    expect(child("review: perm_child")).toBeUndefined();
+  });
+
+  test("lowercase shortcuts still require the matching trust and plan review prompts", () => {
+    const trust = edited("trust", [/Navigate · enter Confirm/, "navigate · enter confirm"]);
+    expect(parseScreen(trust).dialog?.options).toMatchObject([{ kind: "allow_always", persists: true }, { kind: "cancel" }]);
+    const review = edited("review-panel", [/Approve\/reject/, "approve/reject"]);
+    expect(parseScreen(review).dialog?.options).toMatchObject([
+      { id: "approve", keys: ["y"] },
+      { id: "reject", keys: ["n"] },
+    ]);
+    expect(parseScreen(edited("trust", [/enter Confirm/, "enter cancel"])).dialog).toBeUndefined();
+    expect(parseScreen(edited("review-panel", [/y\/n Approve\/reject/, "y/n open/close"])).dialog).toBeUndefined();
+  });
+
   test("the input box (a mode's hint is no text), the status line: the agent mode, the model and its effort", () => {
     expect(parseScreen(screen("ready"))).toMatchObject({ input: { ready: true, empty: true }, observed: { mode: "auto", model: "gemini-4-neon-low", effort: "low" }, busy: false });
     expect(parseScreen(inMode("default")).observed?.mode).toBe("default");
@@ -328,7 +354,7 @@ describe("answers", () => {
     const recorded = JSON.parse(readFileSync(path, "utf8")) as ScreenSnapshot;
     const card = interaction("question", [], { questions: parseScreen(shown).dialog!.questions! });
     const respond = () => input.respond!(ctx(), { interaction: card, action });
-    for (const picker of [shown, recorded]) {
+    for (const picker of [shown, recorded, edited("question", [/Navigate/, "navigate"], [/esc Skip/, "esc skip"])]) {
       const reply = respond();
       expect(acts(reply.step(obs(picker)))).toEqual(["keys:escape"]);
       expect(reply.step(obs(picker)).type).toBe("wait");
@@ -645,7 +671,7 @@ describe("in the bridge", () => {
   });
 });
 
-test("a changed list invalidates the native position before a stop", () => {
+test.each(["k Kill Task", "k kill task"])("a changed list invalidates the native position before a stop (%s)", (shortcut) => {
   const task = { id: "conversation/task-2", kind: "shell", command: "second", stoppable: true };
   const context = { ...ctx(), session: { ...ctx().session, state: { background: { tasks: [task, { ...task, id: "conversation/task-3" }] } } } } as InputContext;
   const strategy = input.background_stop!(context, { task });
@@ -653,7 +679,7 @@ test("a changed list invalidates the native position before a stop", () => {
   expect(acts(strategy.step(obs(ready)))).toEqual(["type:/tasks"]);
   const view = (lines: string[]) => obs({ ...ready, lines }, { screen_changed: true, screen_state: { input: { ready: true, empty: false, text: "/tasks" } } });
   expect(acts(strategy.step(view(["> /tasks", "> /tasks  View background tasks"])))).toEqual(["keys:enter"]);
-  const menu = (name: string) => view(["Tasks", "Agent Backgrounded", "> ● [10:21:00] first running", `● [10:21:01] ${name} running`, "Keyboard: ↑/↓ Navigate  k Kill Task"]);
+  const menu = (name: string) => view(["Tasks", "Agent Backgrounded", "> ● [10:21:00] first running", `● [10:21:01] ${name} running`, `Keyboard: ↑/↓ Navigate  ${shortcut}`]);
   expect(acts(strategy.step(menu("second")))).toEqual(["keys:down"]);
   expect(strategy.step(menu("second")).type).toBe("wait");
   expect(acts(strategy.step(menu("different")))).toEqual(["keys:escape"]);

@@ -1,0 +1,99 @@
+{
+  "actions": [
+    {
+      "at_ms": 2298,
+      "session": "01a2cdc7-3408-79dc-b718-fbec456fcc53",
+      "action": "paste",
+      "text": "Use the schedule tool three times in order, each with CronExpression '*/1 * * * *', and with distinct prompts 'Reply only APPLE', 'Reply only BERRY', 'Reply only CHERRY'. This is a disposable test. Reply immediately with their task ids. Do not use other tools, poll or wait.",
+      "bytes": "G1syMDB+VXNlIHRoZSBzY2hlZHVsZSB0b29sIHRocmVlIHRpbWVzIGluIG9yZGVyLCBlYWNoIHdpdGggQ3JvbkV4cHJlc3Npb24gJyovMSAqICogKiAqJywgYW5kIHdpdGggZGlzdGluY3QgcHJvbXB0cyAnUmVwbHkgb25seSBBUFBMRScsICdSZXBseSBvbmx5IEJFUlJZJywgJ1JlcGx5IG9ubHkgQ0hFUlJZJy4gVGhpcyBpcyBhIGRpc3Bvc2FibGUgdGVzdC4gUmVwbHkgaW1tZWRpYXRlbHkgd2l0aCB0aGVpciB0YXNrIGlkcy4gRG8gbm90IHVzZSBvdGhlciB0b29scywgcG9sbCBvciB3YWl0LhtbMjAxfg=="
+    },
+    {
+      "at_ms": 2311,
+      "session": "01a2cdc7-3408-79dc-b718-fbec456fcc53",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 15242,
+      "session": "01a2cdc7-3408-79dc-b718-fbec456fcc53",
+      "action": "type",
+      "text": "/tasks",
+      "bytes": "L3Rhc2tz"
+    },
+    {
+      "at_ms": 15269,
+      "session": "01a2cdc7-3408-79dc-b718-fbec456fcc53",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 15290,
+      "session": "01a2cdc7-3408-79dc-b718-fbec456fcc53",
+      "action": "keys",
+      "keys": [
+        "down"
+      ],
+      "bytes": "G1tC"
+    },
+    {
+      "at_ms": 15303,
+      "session": "01a2cdc7-3408-79dc-b718-fbec456fcc53",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 15322,
+      "session": "01a2cdc7-3408-79dc-b718-fbec456fcc53",
+      "action": "keys",
+      "keys": [
+        "escape"
+      ],
+      "bytes": "Gw=="
+    },
+    {
+      "at_ms": 15389,
+      "session": "01a2cdc7-3408-79dc-b718-fbec456fcc53",
+      "action": "keys",
+      "keys": [
+        "k"
+      ],
+      "bytes": "aw=="
+    },
+    {
+      "at_ms": 15438,
+      "session": "01a2cdc7-3408-79dc-b718-fbec456fcc53",
+      "action": "keys",
+      "keys": [
+        "escape"
+      ],
+      "bytes": "Gw=="
+    },
+    {
+      "at_ms": 15525,
+      "session": "01a2cdc7-3408-79dc-b718-fbec456fcc53",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 15534,
+      "session": "01a2cdc7-3408-79dc-b718-fbec456fcc53",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}

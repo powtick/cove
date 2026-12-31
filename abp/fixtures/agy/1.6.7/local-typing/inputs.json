@@ -1,0 +1,62 @@
+{
+  "actions": [
+    {
+      "at_ms": 1996,
+      "session": "01a2cdb8-d1f0-786f-ad63-263d385221bd",
+      "action": "type",
+      "text": "draft text that stays",
+      "bytes": "ZHJhZnQgdGV4dCB0aGF0IHN0YXlz"
+    },
+    {
+      "at_ms": 4761,
+      "session": "01a2cdb8-d1f0-786f-ad63-263d385221bd",
+      "action": "keys",
+      "keys": [
+        "backspace",
+        "backspace",
+        "backspace",
+        "backspace",
+        "backspace",
+        "backspace",
+        "backspace",
+        "backspace",
+        "backspace",
+        "backspace",
+        "backspace",
+        "backspace",
+        "backspace",
+        "backspace",
+        "backspace",
+        "backspace",
+        "backspace",
+        "backspace",
+        "backspace",
+        "backspace",
+        "backspace",
+        "backspace",
+        "backspace",
+        "backspace",
+        "backspace"
+      ],
+      "bytes": "f39/f39/f39/f39/f39/f39/f39/f39/fw=="
+    },
+    {
+      "at_ms": 5515,
+      "session": "01a2cdb8-d1f0-786f-ad63-263d385221bd",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 5521,
+      "session": "01a2cdb8-d1f0-786f-ad63-263d385221bd",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}
