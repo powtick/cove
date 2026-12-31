@@ -50,6 +50,24 @@
         static let sentOutTwice = id("201")
 
         /// What waits in Workshop, and one thing in Lab.
+        static var approvalConversation: [TimelineTurn] {
+            let start = "2026-12-30T10:00:00Z"
+            return [
+                TimelineTurn(
+                    id: "review", status: .completed, startedAtISO: start, endedAtISO: "2026-12-30T10:01:00Z",
+                    items: [
+                        .userMessage(
+                            id: "plan", text: "The export is ready. Can you find a time to review it with Lee?",
+                            origin: .you(deviceName: nil), attachments: [], timestampISO: start),
+                        .agentMessage(
+                            id: "invite",
+                            text:
+                                "You are both free on Friday at 14:00 or 16:30. I prepared an invitation for you to review.",
+                            isStreaming: false),
+                    ], hasUserMessage: true, startsWithPrompt: true)
+            ]
+        }
+
         static var demoCards: [String: PluginApprovalResult] {
             guard let url = Bundle.main.url(forResource: "approval.en", withExtension: "json"),
                 let data = try? Data(contentsOf: url),
@@ -172,7 +190,13 @@
                     index == 0
                     ? fixture.sessions
                     : fixture.sessions.filter { $0.device == primaryDevice && $0.archivedAt == nil }
-                let placed = index == 0 && hasTopics ? inTopics(sessions) : sessions
+                var placed = index == 0 && hasTopics ? inTopics(sessions) : sessions
+                if ProcessInfo.processInfo.arguments.contains("-cove-ui-approval"),
+                    let origin = placed.firstIndex(where: { $0.summary.id == id("203") })
+                {
+                    placed[origin].summary.title = "Review the export"
+                    placed[origin].summary.state.activity = .idle
+                }
                 let onlyTopics = ProcessInfo.processInfo.arguments.contains(allInTopicsFlag)
                 domain.replaceSessions(onlyTopics ? placed.filter { $0.topic != nil } : placed, cursor: nil)
                 domain.replaceTopics(index == 0 && hasTopics ? topics : [], cursor: nil)
@@ -206,7 +230,8 @@
             let coordinator = AppCoordinator(
                 appStore: AppStore(domains: domains),
                 credentialStore: InMemoryCredentialStore(),
-                configStore: .inMemory(),
+                configStore: .inMemory(
+                    .init(appearance: ProcessInfo.processInfo.arguments.contains("-cove-ui-dark") ? .dark : .system)),
                 wsTransport: URLSessionWebSocketTransport()
             )
             if hasInbox { keepMarks(coordinator, domains) }

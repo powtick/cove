@@ -1,6 +1,10 @@
 import CoveKit
 import SwiftUI
 
+extension EnvironmentValues {
+    @Entry var approvalSessionJump: (() -> Void)? = nil
+}
+
 struct PluginCardSheet<BodyContent: View, Footer: View>: View {
     let item: InboxItem
     let coordinator: AppCoordinator
@@ -22,27 +26,28 @@ struct PluginCardSheet<BodyContent: View, Footer: View>: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(CoveTheme.Space.s2)
             }
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    HStack {
-                        if let domain = coordinator.appStore.domain(id: item.id.domainID) {
-                            PluginIconView(
-                                coordinator: coordinator, domain: domain, icon: item.pluginIcon,
-                                size: CoveTheme.Size.pluginCard)
-                        }
-                        VStack(alignment: .leading) {
-                            Text(verbatim: plugin ?? item.pluginName ?? item.title).font(CoveTheme.Typography.headline)
-                            if let account {
-                                Text(verbatim: account).font(CoveTheme.Typography.footnote).foregroundStyle(
-                                    CoveTheme.Colors.text2)
-                            }
+            .toolbar(.hidden, for: .navigationBar)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                HStack(spacing: CoveTheme.Space.s1) {
+                    if let domain = coordinator.appStore.domain(id: item.id.domainID) {
+                        PluginIconView(
+                            coordinator: coordinator, domain: domain, icon: item.pluginIcon,
+                            size: CoveTheme.Size.pluginCard)
+                    }
+                    VStack(alignment: .leading, spacing: CoveTheme.Space.tight) {
+                        Text(verbatim: plugin ?? item.pluginName ?? item.title).font(CoveTheme.Typography.headline)
+                        if let account {
+                            Text(verbatim: account).font(CoveTheme.Typography.footnote).foregroundStyle(
+                                CoveTheme.Colors.text2)
                         }
                     }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Close", systemImage: "xmark") { dismiss() }.labelStyle(.iconOnly)
-                }
+                    Spacer(minLength: 0)
+                    Button {
+                        dismiss()
+                    } label: {
+                        Image(systemName: "xmark").coveIconFrame(CoveTheme.Size.hit)
+                    }.buttonStyle(.coveCircle).glassEffect(.regular, in: Circle()).accessibilityLabel("Close")
+                }.padding(.horizontal, CoveTheme.Space.s2).padding(.vertical, CoveTheme.Space.s1).background(.bar)
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 VStack(alignment: .leading, spacing: CoveTheme.Space.s1) {
@@ -51,12 +56,7 @@ struct PluginCardSheet<BodyContent: View, Footer: View>: View {
                 }.padding(.horizontal, CoveTheme.Space.s2).padding(.bottom, CoveTheme.Space.s1).background(.bar)
             }
             .navigationDestination(for: ScopedSessionID.self) { id in
-                conversation(id).toolbar {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button("COVE_INBOX_JUMP", systemImage: "bubble.left.and.bubble.right", action: jump).labelStyle(
-                            .iconOnly)
-                    }
-                }
+                conversation(id).toolbar(.visible, for: .navigationBar).environment(\.approvalSessionJump, jump)
             }
         }
     }

@@ -7,6 +7,7 @@ struct SessionDetailView: View {
     @Bindable var coordinator: AppCoordinator
     @Bindable var model: SessionDetailModel
     @State var background: BackgroundModel
+    @Environment(\.approvalSessionJump) private var approvalJump
     let isSelected: Bool
     let onOpenSession: (ScopedSessionID) -> Void
     let onNewSessionHere: () -> Void
@@ -109,7 +110,7 @@ struct SessionDetailView: View {
                     sessionActions
                 }
             }
-            if topic != nil || !model.header.isArchived {
+            if approvalJump != nil || topic != nil || !model.header.isArchived {
                 // One item: of two the bar puts the first away into a menu before it shortens the title.
                 ToolbarItem(placement: .topBarTrailing) {
                     HStack(spacing: CoveTheme.Space.s1) {
@@ -117,6 +118,12 @@ struct SessionDetailView: View {
                             TopicTreeButton(
                                 coordinator: coordinator, topic: topic, session: model.scopedID, wide: wide,
                                 routes: topics)
+                        }
+                        if let approvalJump {
+                            Button(action: approvalJump) {
+                                Image(systemName: "bubble.left.and.bubble.right").coveIconFrame(CoveTheme.Size.hit)
+                            }.buttonStyle(.coveCircle).glassEffect(.regular, in: Circle()).accessibilityLabel(
+                                "COVE_INBOX_JUMP")
                         }
                         if !model.header.isArchived { filesButton }
                     }
@@ -167,6 +174,12 @@ struct SessionDetailView: View {
         .task(id: model.scopedID) {
             coordinator.appStore.activeSessionID = model.scopedID
             coordinator.withdrawLocalSendNotices(for: model.scopedID)
+            #if DEBUG
+                if approvalJump != nil && !coordinator.inbox.sampleCards.isEmpty {
+                    coordinator.inbox.showSampleConversation(DebugFixture.approvalConversation, in: model)
+                    return
+                }
+            #endif
             await model.subscribe()
         }
         .onChange(of: isSelected) {
@@ -268,7 +281,7 @@ struct SessionDetailView: View {
     }
 
     private var trailingButtonsWidth: CGFloat {
-        let count = CGFloat((topic == nil ? 0 : 1) + (model.header.isArchived ? 0 : 1))
+        let count = CGFloat((topic == nil ? 0 : 1) + (model.header.isArchived ? 0 : 1) + (approvalJump == nil ? 0 : 1))
         return count * NavigationTitleWidth.circleButton(scaledIcon: scaledIcon) + max(0, count - 1)
             * CoveTheme.Space.s1
     }

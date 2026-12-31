@@ -29,6 +29,10 @@ public final class InboxModel {
         /// Takes the marks of the sample data, which has no hub.
         @ObservationIgnored public var sampleCards: [String: PluginApprovalResult] = [:]
         @ObservationIgnored public var sample: ((InboxItem, InboxMove.Target) -> Void)?
+
+        public func showSampleConversation(_ turns: [TimelineTurn], in model: SessionDetailModel) {
+            model.turns = turns
+        }
     #endif
 
     public init() {}

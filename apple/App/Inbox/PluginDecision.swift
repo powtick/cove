@@ -45,7 +45,7 @@ struct PluginDecision: View {
                             decide(false)
                         } label: {
                             Text("Return for changes").frame(maxWidth: .infinity)
-                        }.buttonStyle(.borderedProminent)
+                        }.buttonStyle(.borderedProminent).tint(CoveTheme.Colors.accent)
                     } else {
                         Button {
                             decide(false)

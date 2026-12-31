@@ -66,12 +66,9 @@ final class InboxUITests: XCTestCase {
 
     func testPluginApproval() throws {
         try XCTSkipIf(wide, "Inbox and Manage tabs on iPhone")
-        let before = XCUIDevice.shared.appearance
-        defer { XCUIDevice.shared.appearance = before }
         for dark in [false, true] {
-            XCUIDevice.shared.appearance = dark ? .dark : .light
             let theme = dark ? "dark-" : "light-"
-            let app = launch(["-cove-ui-approval"])
+            let app = launch(["-cove-ui-approval"] + (dark ? ["-cove-ui-dark"] : []))
             open(app)
             let trash = row("Move to Trash", in: app)
             XCTAssertTrue(trash.waitForExistence(timeout: 10))
@@ -90,6 +87,9 @@ final class InboxUITests: XCTestCase {
                 request.tap()
                 let approve = app.buttons[verb].firstMatch
                 XCTAssertTrue(approve.waitForExistence(timeout: 5), verb)
+                if name == "send" {
+                    XCTAssertTrue(app.staticTexts["team@example.net"].firstMatch.isHittable)
+                }
                 if name == "unknown" {
                     XCTAssertTrue(app.staticTexts["Update the app to approve"].exists)
                     XCTAssertFalse(app.buttons["Send"].exists)
@@ -118,6 +118,7 @@ final class InboxUITests: XCTestCase {
                     app.buttons["View session here"].tap()
                     let back = app.navigationBars.buttons.element(boundBy: 0)
                     XCTAssertTrue(back.waitForExistence(timeout: 5))
+                    XCTAssertTrue(app.navigationBars.buttons["Open in Sessions"].firstMatch.isHittable)
                     keep(theme + "session")
                     back.tap()
                     XCTAssertTrue(radio.waitForExistence(timeout: 5))
