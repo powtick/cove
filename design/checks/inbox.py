@@ -296,7 +296,38 @@ async def card_choices(browser,base):
             await pg.close()
 
 
+CARD_ROW = "[data-entry=plugin-approval] [data-row]"
+
+
+async def card_draft(browser, base):
+    """What was picked and written stays with its request, however the card was left; spaces alone are no revision."""
+    pg = await opened(browser, base, "data=demo&module=inbox&lang=en&card=choice")
+    try:
+        row, card = pg.locator(CARD_ROW), pg.locator("[data-approval]")
+        note, radio = card.get_by_role("textbox"), card.get_by_role("radio").last
+        await row.click()
+        await note.fill("  ")
+        assert await card.get_by_role("button", name="Deny", exact=True).is_visible()
+        await note.fill("Try Monday")
+        await radio.check()
+        leave = {
+            "×": lambda: card.get_by_role("button", name="Close").click(),
+            "another row": lambda: pg.locator("[data-entry=i1] [data-row]").click(),
+        }
+        for how, go in leave.items():
+            await go()
+            await card.wait_for(state="detached")
+            await row.click()
+            assert await note.input_value() == "Try Monday" and await radio.is_checked(), how
+        await card.get_by_role("button", name="Return for changes", exact=True).click()
+        await row.wait_for(state="detached")
+        assert not pg.errors, pg.errors
+    finally:
+        await pg.close()
+
+
 CASES = {
+    "D277": ("a plugin request's card opens again as it was left, and only spaces are no revision", card_draft),
     "D276": ("card choices and revisions survive a session visit, unknown blocks cannot be approved",card_choices),
     "D275": ("a plugin request opens with full text and sends one decision to its own hub", plugin_approval),
     "D270": ("the inbox by type and tab: a topic's rows behind its number, one type alone, the domain filter with what waits elsewhere, and one number on the rail for every domain", page),

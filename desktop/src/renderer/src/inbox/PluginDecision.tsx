@@ -45,13 +45,14 @@ export function PluginDecision({ entry, decision }: { entry: Matter; decision: D
   const { id, request, domain, kind } = entry;
   const t = useT();
   const out = useStore((s) => s.snap.domains.find((d) => d.id === domain)?.hub !== undefined);
-  const { reason, busy } = decision;
+  const { busy } = decision;
+  const reason = decision.reason.trim();
   const { card, readError, unknown } = useApproval(entry);
   const error = readError ?? decision.error;
   const disabled = out || busy;
   const { choices, invalid } = selectedOptions(card, decision);
   const decide = (allow: boolean) => {
-    if (useInbox.getState().approval?.busy || out) return;
+    if (useInbox.getState().decisions[id]?.busy || out) return;
     if (allow && (!card || invalid || reason)) return;
     updateDecision(id, { busy: true, error: undefined });
     runDetached(
@@ -87,7 +88,7 @@ export function PluginDecision({ entry, decision }: { entry: Matter; decision: D
             <div className="flex flex-wrap items-end gap-1">
               <div className="min-w-0 flex-1">
                 {/* design-lint: allow H13 Inbox revision prompt (states §4) */}
-                <TextArea grow rows={1} label={t("inbox.revision")} placeholder={t("inbox.revision")} value={reason} onChange={(value) => updateDecision(id, { reason: value })} />
+                <TextArea grow rows={1} label={t("inbox.revision")} placeholder={t("inbox.revision")} value={decision.reason} onChange={(value) => updateDecision(id, { reason: value })} />
               </div>
               {reason ? (
                 <Button tone="primary" disabled={disabled} onClick={() => decide(false)}>

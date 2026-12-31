@@ -41,8 +41,8 @@ export function InboxPage() {
   const t = useT();
   const view = useView();
   const beside = useStore((s) => besideOf(s)?.id);
-  const decision = useInbox((s) => s.approval);
-  const approval = useInbox((s) => decision && s.entries.find((entry) => entry.id === decision.id && entry.card === "plugin"));
+  const approval = useInbox((s) => s.approval !== undefined && s.entries.find((entry) => entry.id === s.approval && entry.card === "plugin"));
+  const decision = useInbox((s) => (s.approval === undefined ? undefined : s.decisions[s.approval]));
   const list = useRef<HTMLDivElement>(null);
   return (
     <div className="relative flex h-full min-w-0 flex-1 bg-canvas">

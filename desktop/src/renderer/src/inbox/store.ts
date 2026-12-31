@@ -13,8 +13,8 @@ import { holds, type Matter, type MatterType, type Moved, type Moves, type Tab, 
 import { recordAction } from "../store";
 import { moveSample, sampleEntries, watchSample } from "./sample";
 
+/** What was picked and written on a plugin request's card, and where sending it stands. */
 export interface Decision {
-  readonly id: string;
   readonly choices?: Record<string, string | string[]>;
   readonly reason: string;
   readonly busy: boolean;
@@ -22,7 +22,10 @@ export interface Decision {
 }
 
 interface InboxState {
-  readonly approval?: Decision | undefined;
+  /** The entry whose card is open. */
+  readonly approval?: string | undefined;
+  /** By entry: a card closed half-way opens again as it was left, until its request is over. */
+  readonly decisions: Readonly<Record<string, Decision>>;
   /** Every domain's, in no order. */
   readonly entries: readonly Matter[];
   readonly tab: Tab;
@@ -33,18 +36,37 @@ interface InboxState {
   readonly moves: Moves;
 }
 
-export const useInbox = create<InboxState>()(() => ({ entries: live ? [] : sampleEntries(), tab: "todo", type: null, open: [], moves: {} }));
+export const useInbox = create<InboxState>()(() => ({ entries: live ? [] : sampleEntries(), decisions: {}, tab: "todo", type: null, open: [], moves: {} }));
 
-/** The drawer can remount when a window switches to one column. Keep its draft with the request. */
+const EMPTY: Decision = { reason: "", busy: false };
+
+/** Opens an entry's card, or closes the one open. An attempt that came to no answer is not held against the next one. */
 export function openDecision(id: string | undefined) {
-  useInbox.setState((s) => (s.approval?.id === id ? s : { approval: id ? { id, reason: "", busy: false } : undefined }));
+  useInbox.setState((s) => {
+    if (s.approval === id) return s;
+    if (id === undefined) return { approval: undefined };
+    const { error, ...draft } = s.decisions[id] ?? EMPTY;
+    return { approval: id, decisions: { ...s.decisions, [id]: error === undefined ? draft : { ...draft, busy: false } } };
+  });
 }
 
-export function updateDecision(id: string, patch: Partial<Omit<Decision, "id">>) {
-  useInbox.setState((s) => (s.approval?.id === id ? { approval: { ...s.approval, ...patch } } : s));
+export function updateDecision(id: string, patch: Partial<Decision>) {
+  useInbox.setState((s) => {
+    const before = s.decisions[id];
+    return before ? { decisions: { ...s.decisions, [id]: { ...before, ...patch } } } : s;
+  });
 }
 
-if (!live) watchSample((entries) => useInbox.setState({ entries }));
+/** A request that is over takes its card and what was written on it along. */
+function settle(s: InboxState, entries: readonly Matter[]): Pick<InboxState, "approval" | "decisions"> {
+  const over = (id: string) => s.entries.some((entry) => entry.id === id) && !entries.some((entry) => entry.id === id);
+  return {
+    approval: s.approval !== undefined && over(s.approval) ? undefined : s.approval,
+    decisions: Object.fromEntries(Object.entries(s.decisions).filter(([id]) => !over(id))),
+  };
+}
+
+if (!live) watchSample((entries) => useInbox.setState((s) => ({ entries, ...settle(s, entries) })));
 
 const same = (a: readonly Matter[], b: readonly Matter[]) => a.length === b.length && a.every((entry, i) => entry === b[i]);
 
@@ -54,9 +76,7 @@ export function showInbox(hub: HubData): void {
   useInbox.setState((s) => {
     const left = Object.entries(s.moves).filter(([, moved]) => holds(entries, moved));
     if (same(s.entries, entries) && left.length === Object.keys(s.moves).length) return s;
-    const id = s.approval?.id;
-    const closed = id && s.entries.some((item) => item.id === id) && !entries.some((item) => item.id === id);
-    return { entries, moves: Object.fromEntries(left), ...(closed && { approval: undefined }) };
+    return { entries, moves: Object.fromEntries(left), ...settle(s, entries) };
   });
 }
 

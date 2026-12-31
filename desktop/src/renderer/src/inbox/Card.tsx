@@ -13,7 +13,7 @@ import { ResizeHandle } from "../ui/ResizeHandle";
 import { openDecision, useInbox } from "./store";
 
 export function close(id: string) {
-  if (useInbox.getState().approval?.id === id) openDecision(undefined);
+  if (useInbox.getState().approval === id) openDecision(undefined);
 }
 export function CardSession({ entry, device }: { entry: Matter; device?: string | undefined }) {
   const t = useT();
