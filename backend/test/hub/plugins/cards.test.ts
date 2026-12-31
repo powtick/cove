@@ -8,6 +8,7 @@ const choice = { kind: "choice", id: "slot", label: "Pick", options: [option] };
 const render = (block: unknown) => makeCard(tool, {}, { title: "A\nB", verb: "Do", blocks: [block] });
 test("bounded blocks reject unknown kinds, excessive fields, oversized mail and invalid choice ids with a path", () => {
   const long = "a".repeat(140000);
+  expect(() => makeCard(tool, {}, undefined, { plugin: "Book", account: "a".repeat(512 * 1024) })).toThrow("card");
   for (const block of [
     { kind: "fields", items: [{ label: "a", value: long }] },
     { kind: "source", label: "a", text: long },

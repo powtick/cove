@@ -48,7 +48,7 @@ function parse<T extends z.ZodType>(schema: T, value: unknown): z.output<T> {
   return parsed.data;
 }
 
-export function makeCard(tool: PluginTool, args: JsonObject, raw: unknown = fallback(tool, args)) {
+export function makeCard(tool: PluginTool, args: JsonObject, raw: unknown = fallback(tool, args), identity: { plugin: string; account?: string; device?: string } = { plugin: tool.name }) {
   const input = parse(previewInput, raw);
   const ids = new Set<string>();
   const blocks = input.blocks.map((b, i): CardBlock => {
@@ -77,8 +77,8 @@ export function makeCard(tool: PluginTool, args: JsonObject, raw: unknown = fall
         return fail("unknown block");
     }
   });
-  const card = { ...input, title: visible(input.title), verb: visible(input.verb), blocks };
-  parse(PluginApprovalResultSchema, { ...card, plugin: tool.name });
+  const card = { ...input, ...identity, title: visible(input.title), verb: visible(input.verb), blocks };
+  parse(PluginApprovalResultSchema, card);
   if (Buffer.byteLength(JSON.stringify(card)) > CARD.bytes) throw new Error("card exceeds " + CARD.bytes + " UTF-8 bytes");
   return card;
 }

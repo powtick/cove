@@ -92,7 +92,11 @@ export class Approvals {
     if (!preview.ok && preview.reason !== "unsupported") return reply(preview.message, true);
     let card: ReturnType<typeof makeCard>;
     try {
-      card = makeCard(tool, args, preview.ok ? preview.result : undefined);
+      card = makeCard(tool, args, preview.ok ? preview.result : undefined, {
+        plugin: visible(row.manifest.name),
+        ...(row.account && { account: visible(row.account.name) }),
+        ...(typeof caller.device === "string" && { device: visible(caller.device) }),
+      });
     } catch (error) {
       return reply(error instanceof Error ? error.message : "Invalid approval card.", true);
     }
@@ -102,7 +106,7 @@ export class Approvals {
       folder: row.folder,
       account: row.account?.id ?? null,
       tool,
-      card: { ...card, plugin: visible(row.manifest.name), ...(row.account && { account: visible(row.account.name) }), ...(typeof caller.device === "string" && { device: visible(caller.device) }) },
+      card,
     };
     const id = newId();
     const now = clock.now();
