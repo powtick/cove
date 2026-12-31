@@ -41,7 +41,7 @@ export type CliAction =
     }
   | { readonly kind: "events"; readonly sessions: readonly string[]; readonly meta: CliGlobalMeta }
   | { readonly kind: "skill" }
-  | { readonly kind: "help" }
+  | { readonly kind: "help"; readonly command?: string }
   | { readonly kind: "call"; readonly op: string; readonly params: JsonValue; readonly meta: CliGlobalMeta }
   /** Writes the example library, or adds a plugin to one. */
   | { readonly kind: "plugin_new"; readonly folder: string; readonly id?: string; readonly name?: string; readonly meta: CliGlobalMeta }

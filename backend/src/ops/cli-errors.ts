@@ -8,12 +8,12 @@ export const REQUEST_ID_PLACEHOLDER = "<request-id>";
 export const SESSION_PLACEHOLDER = "<session>";
 
 export const ERROR_GUIDE = {
-  invalid_params: ["An argument, flag or JSON field is invalid.", "Check the command syntax, required fields and value types in cove --help."],
+  invalid_params: ["An argument, flag or JSON field is invalid.", "Check the syntax, required fields and value types with cove help <command>."],
   internal: ["The request hit an unexpected internal error.", "Use the request ID to check node and hub logs."],
   module_disabled: ["The requested hub module is disabled.", "Check modules in _cove/hello. To enable this module, update the hub configuration and restart the hub."],
   not_initialized: ["The connection has not completed its handshake.", "Reconnect the node or client and let initialization finish."],
   unsupported_version: ["The peers have no supported protocol version in common.", "Check the advertised versions and update the older peer."],
-  forbidden: ["This caller cannot use the operation or the request is restricted.", "Check the caller column in the operations table. Use the App for App-only operations."],
+  forbidden: ["This caller cannot use the operation or the request is restricted.", "cove help call lists what the CLI may call. Use the App for everything else."],
   idempotency_mismatch: ["The request ID already names a different operation or input.", "Look up its original result. Use a new ID for deliberately different work."],
   host_unreachable: ["The target service is unreachable.", "Check the local hub service for admin commands or run cove device ls to check node connectivity."],
   launch_failed: ["The agent process could not start.", "Inspect the device and its agent status with cove device get, then correct its installation or configuration."],
@@ -123,7 +123,7 @@ export const ERROR_GUIDE = {
   ],
   input_draft: ["The recipient's terminal has an unsent draft.", "Leave the draft intact and send later."],
   unsupported: ["The agent does not offer the requested capability.", "Inspect the session and choose an operation supported by that agent."],
-  method_not_found: ["The operation is unavailable on this hub or connection.", "Check the spelling, caller column and the installed hub version."],
+  method_not_found: ["The operation is unavailable on this hub or connection.", "Check the spelling with cove help call, and the installed hub version."],
 } as const satisfies Record<ErrorName | "input_not_editable" | "input_draft" | "unsupported" | "method_not_found", Guidance>;
 
 export type GuideError = keyof typeof ERROR_GUIDE;

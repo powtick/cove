@@ -10,6 +10,14 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ## [Unreleased]
 
+### Added
+
+- `cove help <command>`, or a command followed by `--help`, prints everything about that command with its errors.
+
+### Changed
+
+- The `cove` skill is a fifth of its former length, so agents that open it spend far less of their context on it. It explains the commands sessions use and names the rest. Operations, errors and exit codes moved to `cove help call` and `cove help errors`.
+
 ## [0.1.26] - 2026-12-31
 
 ### Added

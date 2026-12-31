@@ -35,9 +35,11 @@ cove repo branches [--query text] [--cwd dir] [--on device] [--limit N] [--after
 cove answer <session> <request> [<option>...] [--text "…"] [--reason "…"] [--persist]
 cove keys <session> <key>...
 cove events [session]...
+cove help [<command>]
 cove --skill
 ```
 
+- **The skill and the help** come from one command table. Every session that opens the skill pays for all of it, so it explains only the commands that sessions use, names the ones that set up or run Cove (`setup` in the table), and stays under the size a test sets. `cove help <command>`, or the command followed by `--help`, prints everything about one command or a group such as `task`, with its errors. `cove help call` lists the operations of `cove call` and `cove help errors` every error and exit code. `cove --help` gives each command one sentence.
 - **Session attribution** is given by `ABP_SESSION_ID`. Commands routed through the node and hooks use `cli.sock` (0600). [Local hub administration](overview.md#one-set-of-operations-many-entry-points) runs under the same system account through a separate socket. The node checks the session number against running local terminals, and the hub then checks the device the session belongs to. If the session number is unknown, has ended, or belongs to another device, the node returns `invalid_credentials`. In that case, check the current terminal's session number and the device the session is on.
 - Takeover does not change the process environment. Ordinary commands inherit the Cove ordinary shell session number and run as that shell session; in an external terminal without a session number they run as the device itself. Only hooks are routed by the terminal's foreground process to the [adopted agent session](sessions.md#how-hooks-attach-and-agents-started-by-hand). The session ID provides attribution, audit identity and context defaults. Agents in sessions and the device owner have identical CLI permissions. See [Identity and entry points](overview.md#one-set-of-operations-many-entry-points).
 - **Use `cove send`, not `hc send`**: to message a Cove session and read replies, always use `cove send`, `cove read`, etc., which record an audit and stamp the source through the hub; the terminal manager's own `hc send` types straight into the terminal and bypasses these. This is stated in `cove --skill`.
@@ -94,18 +96,14 @@ cove read "$peer"
   - An offline node or lost connection returns `host_unreachable`. The node refuses to remove the main checkout (`is_main_worktree`) or one with live sessions (`worktree_has_sessions`). For `uncommitted_changes`, save the changes first or pass `--force` to discard them. If Git cannot remove the checkout, `git_failed` carries its message.
 - **`repo branches`**: lists the branches of the project of the current directory (or `--cwd`): local branches first, then remote branches, each sorted by name; a remote branch is written as `<remote>/<branch>`, and when a local branch of the same name exists only the local one is listed; a branch checked out by some worktree carries that worktree's id. `--query` filters by name, `--on` specifies the device, and paging uses `--limit` and `--after`. Not being in a registered project returns `not_found`; an ordinary directory returns `not_a_repo`.
 
-Example: dispatch an agent in a new worktree (the same passage appears in `cove --skill` and `cove --help`). In a registered Git project, list branches, create a branch and worktree with a free name, open a session in it, and wait for this turn to end:
+Example: dispatch an agent in a new worktree (the same passage appears in the `cove` skill and `cove --help`). In a registered Git project, list branches, create a branch and worktree with a free name, open a session in it, and wait for this turn to end:
 
 ```sh
 cove repo branches --limit 5
 cove worktree create --name fix-login --new-branch fix-login
 cove create "Fix the redirect after login" --worktree fix-login --name login
 cove wait login
-```
-
-You can also create the worktree and open the session in one step:
-
-```sh
+# or create the worktree and open the session in one step
 cove create "Fix the redirect after login" --new-worktree --worktree login-review --new-branch login-review --name review-login
 ```
 

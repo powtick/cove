@@ -140,7 +140,7 @@ export async function runThinCli(argv: readonly string[], env: ThinCliEnv, deps:
   });
 
   if (action.kind === "help") {
-    writeOut(renderHelpText(env.executable));
+    writeOut(action.command ?? renderHelpText(env.executable));
     return 0;
   }
   if (action.kind === "skill") {
@@ -372,7 +372,7 @@ async function runWait(sessions: readonly string[], any: boolean, timeoutSeconds
   return 0;
 }
 
-export { CLI_OPS, CLI_SUBCOMMANDS, getCliAbpParamsSchema, getCliOpSpec, isCliCallableOp, renderHelpText, renderSkillDoc } from "./catalog.js";
+export { CLI_OPS, CLI_SUBCOMMANDS, getCliAbpParamsSchema, getCliOpSpec, isCliCallableOp, renderCommandHelp, renderHelpText, renderSkillDoc } from "./catalog.js";
 export { type CliClientOptions, type CliClientResult, CliSocketClient } from "./client.js";
 export { type CliError, cliExitCodeOf, formatCliError, formatCliSuccess, type OutputMode, shouldUseJson } from "./output.js";
 export { type CliAction, type CliGlobalMeta, type ParseCliOptions, parseCliArgs } from "./parse.js";
