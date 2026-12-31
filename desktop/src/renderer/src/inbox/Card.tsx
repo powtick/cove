@@ -80,7 +80,7 @@ export function Card({
         <span className="min-w-0 flex-1 text-small wrap-anywhere">{[plugin ?? entry.pluginName, account].filter(Boolean).join(" · ")}</span>
         <IconButton icon={X} label={t("detail.closeBeside")} onClick={() => close(id)} />
       </div>
-      <div ref={body} tabIndex={-1} className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2 text-base wrap-anywhere outline-none select-text">
+      <div ref={body} tabIndex={-1} data-card-body="" className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2 text-base wrap-anywhere outline-none select-text">
         <h2 className="text-h2 font-semibold">{title}</h2>
         {children}
       </div>

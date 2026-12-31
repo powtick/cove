@@ -56,6 +56,8 @@ export function PluginDecision({ entry, decision, covered }: { entry: Matter; de
   const decide = (allow: boolean) => {
     if (useInbox.getState().decisions[id]?.busy || out) return;
     if (allow && (!card || invalid || reason)) return;
+    // Its buttons lock: the keyboard must not fall off the page with them.
+    body.current?.focus({ preventScroll: true });
     updateDecision(id, { busy: true, error: undefined });
     runDetached(
       "inbox.answer",

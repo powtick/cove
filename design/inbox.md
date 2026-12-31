@@ -39,7 +39,7 @@ The large image identifies the subject. Sessions use the agent mark alone, appro
 - A group is a card, a row in it at least two lines high; a topic's rows step in under its name.
 - **Under the pointer, or with the focus on it**, Later and ✓ take the place of the time. Return opens the row, ↑ ↓ go through the rows and the topics' lines; Undo gets the focus the pressed button had.
 - **A row opens its session in the drawer at the right**, the same as beside a topic ([topics.md §3](topics.md#3-the-main-session-and-the-drawer)): all a session's page has, half the room until dragged, both sides at least `content-drag-min`; where that does not fit the drawer covers the list. The list stays, so the next row is one press away. The row whose session is open is filled `sel`.
-- The drawer stays open when its row goes, and is there again when the module is come back to. Esc, × and Back close it; over a plugin request's card Esc and Back lead to the card and × closes both. A session named in it opens in its place; before its × one button leads to the session's topic, or for a session in none to the sessions page (“Open in Sessions”).
+- The drawer stays open when its row goes, and is there again when the module is come back to. Esc, × and Back close it; over a plugin request's card Esc and Back lead to the card and × closes both. The keyboard goes along: a card that opens takes the focus at its start, never on one of its buttons, its session takes it from there and gives it back, and with the drawer gone it is on the request's row, or on the row that took its place. A session named in it opens in its place; before its × one button leads to the session's topic, or for a session in none to the sessions page (“Open in Sessions”).
 
 ## 5. iPhone and iPad
 

@@ -18,6 +18,7 @@ import { Button, Section, Segmented } from "../ui/Form";
 import { Icon } from "../ui/Icon";
 import { IconButton } from "../ui/IconButton";
 import { walkRows } from "../ui/rows";
+import { useDrawerFocus } from "./drawer-focus";
 import { EntryRow } from "./EntryRow";
 import { PluginDecision } from "./PluginDecision";
 import { foldTopic, openDecision, showTab, showType, useInbox } from "./store";
@@ -43,10 +44,12 @@ export function InboxPage() {
   const beside = useStore((s) => besideOf(s)?.id);
   const approval = useInbox((s) => s.approval !== undefined && s.entries.find((entry) => entry.id === s.approval && entry.card === "plugin"));
   const decision = useInbox((s) => (s.approval === undefined ? undefined : s.decisions[s.approval]));
+  const page = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
+  useDrawerFocus(page, approval ? approval.id : undefined, beside !== undefined);
   const { closeBeside } = useStore.getState();
   return (
-    <div className="relative flex h-full min-w-0 flex-1 bg-canvas">
+    <div ref={page} className="relative flex h-full min-w-0 flex-1 bg-canvas">
       <main aria-label={t("nav.inbox")} data-inbox="" className="page flex h-full min-w-0 flex-1 flex-col">
         <PageHead title={t("nav.inbox")}>
           <TypeFilter counts={view.types} />

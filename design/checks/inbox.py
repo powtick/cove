@@ -390,7 +390,54 @@ async def card_keys(browser, base):
         await pg.close()
 
 
+# Where the keyboard is: a row's entry, the card's text or one of its buttons, the session beside, or nowhere.
+HELD = """(() => { const e = document.activeElement; const at = (q) => e.closest(q);
+  return at('[data-entry]')?.dataset.entry ?? (at('[data-card-body]') === e ? 'card' : at('[data-approval]') ? e.getAttribute('aria-label') ?? e.innerText : at('[data-beside]') ? 'session' : null); })()"""
+
+
+async def card_focus(browser, base):
+    """The keyboard goes along: into the card but on none of its buttons, into its session and back, then to the next row."""
+    pg = await opened(browser, base, "data=demo&module=inbox&lang=en")
+    try:
+        row, card = pg.locator(CARD_ROW), pg.locator("[data-approval]")
+        order = await pg.evaluate("[...document.querySelectorAll('[data-entry]')].map((e) => e.dataset.entry)")
+        after = order[order.index("plugin-approval") + 1]
+        await row.focus()
+        await pg.keyboard.press("Enter")
+        await card.get_by_role("textbox").wait_for()
+        assert await pg.evaluate(HELD) == "card"
+        # A second Return, pressed too soon, approves nothing.
+        await pg.keyboard.press("Enter")
+        await still(pg)
+        assert await card.is_visible()
+        for close in ("Escape", "×"):
+            await card.get_by_role("button", name="View session here").press("Enter")
+            await pg.locator("[data-beside]").wait_for()
+            assert await pg.evaluate(HELD) == "session"
+            if close == "×":
+                await pg.locator("[data-beside]").get_by_role("button", name="Close the session at the side").press("Enter")
+                break
+            await pg.keyboard.press("Escape")
+            await card.wait_for()
+            assert await pg.evaluate(HELD) == "View session here"
+            await pg.keyboard.press("Escape")
+            await card.wait_for(state="detached")
+            assert await pg.evaluate(HELD) == "plugin-approval"
+            await pg.keyboard.press("Enter")
+            await card.wait_for()
+        await pg.locator("[data-beside]").wait_for(state="detached")
+        assert await pg.evaluate(HELD) == "plugin-approval"
+        await pg.keyboard.press("Enter")
+        await card.get_by_role("button", name="Deny", exact=True).press("Enter")
+        await row.wait_for(state="detached")
+        assert await pg.evaluate(HELD) == after, (await pg.evaluate(HELD), after)
+        assert not pg.errors, pg.errors
+    finally:
+        await pg.close()
+
+
 CASES = {
+    "D280": ("the keyboard goes along with a plugin card: into it, into its session and back, to its row, and to the next row once it is answered", card_focus),
     "D279": ("in a plugin card Esc closes the menu, then leaves the box, then closes the card; Return in the box returns the request", card_keys),
     "D278": ("the session opened from a card lies over it: Back finds it where it was scrolled, × closes both", card_covered),
     "D277": ("a plugin request's card opens again as it was left, and only spaces are no revision", card_draft),
