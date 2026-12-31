@@ -708,6 +708,23 @@ async def event_arrives(browser, base):
         assert not pg.errors, pg.errors
     finally:
         await pg.close()
+    # Handed over while one more came: that one waits on the row, with a card of its own.
+    pg, card, note = await event_opened(browser, base)
+    try:
+        await pg.evaluate(ARRIVES, "thread-1")
+        await note.click()
+        await pg.keyboard.type("Look at both")
+        await pg.keyboard.press("Enter")
+        await pg.locator("[data-beside] [data-event-attachment]").nth(1).wait_for()
+        await pg.get_by_role("button", name="Back to card").click()
+        await card.get_by_role("button", name="View session here").wait_for()
+        await pg.locator("[data-entry=event-mail] [data-row]").click()
+        await card.get_by_text("Never mind Friday.").wait_for()
+        assert await card.get_by_role("button", name="Done", exact=True).is_visible() and await card.get_by_role("button", name="View session here").count() == 0
+        assert await note.input_value() == ""
+        assert not pg.errors, pg.errors
+    finally:
+        await pg.close()
 
 
 async def event_search(browser, base):

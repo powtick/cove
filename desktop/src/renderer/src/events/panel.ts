@@ -61,6 +61,7 @@ const put = (module: Module, source: Source | undefined) => useEventPanel.setSta
 /** Opens an event's card from a row of the page on screen. */
 export function showEvent(source: Source): void {
   const { module, closeBeside } = useStore.getState();
+  dismissEvent();
   openDecision(undefined);
   closeBeside();
   put(module, source);
@@ -72,7 +73,10 @@ export function showGivenEvent(source: Source): void {
   const under = useEventPanel.getState().open[s.module];
   const above = besideOf(s) !== undefined;
   if (above && under && !under.above && under.plugin === source.plugin && under.id === source.id) s.closeBeside();
-  else put(s.module, { ...source, above });
+  else {
+    dismissEvent();
+    put(s.module, { ...source, above });
+  }
 }
 
 /** Closes the card on the page on screen. What was written stays, unless it was sent. */

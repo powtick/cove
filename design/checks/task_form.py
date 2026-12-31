@@ -216,6 +216,15 @@ async def agent_login(browser, base):
     assert results == [(1, True, False, 0), (0, False, True, 1)], results
 
 
+async def each(p):
+    """What a run can go to in a session: the second level of the session menu."""
+    first = await choices(p, "会话")
+    await first.filter(has_text="对话").hover()
+    rows = p.get_by_role("menu").nth(1).get_by_role("menuitem")
+    await rows.first.wait_for()
+    return rows
+
+
 async def sessions(browser, base):
     """What was written stays through every choice of session; one session runs one at a time; a terminal has none to go on in."""
     session, busy = "会话", "上一次运行未结束时"
@@ -230,10 +239,14 @@ async def sessions(browser, base):
         text = p.get_by_role("textbox", name="提示词")
         await text.fill("核对操作字号")
         assert await text.evaluate("e => [getComputedStyle(e).fontSize, getComputedStyle(e).lineHeight]") == ["15px", "25px"]
-        assert (await offered(session))[:3] == ["每次新会话", "同一个会话","已有对话"]
+        assert [name.strip() for name in await (await each(p)).all_inner_texts()] == ["每次新建", "同一个", "已有"]
+        await p.keyboard.press("Escape")
+        await p.keyboard.press("Escape")
+        await still(p)
         assert (await offered(busy))[:3] == ["排队", "跳过", "并发 2 个"]
         await pick(p, busy, "并发 3 个")
-        await pick(p, session, "同一个会话")
+        await (await each(p)).filter(has_text="同一个").click()
+        await still(p)
         assert await offered(busy) == ["排队", "跳过"] and await pill(p, busy).inner_text() == "排队"
         await pick(p, busy, "跳过")
         assert await text.input_value() == "核对操作字号"
@@ -276,15 +289,15 @@ async def written(browser, base):
         assert await p.get_by_role("switch", name="关闭会话").count() == 0
         text = p.get_by_role("textbox", name="提示词")
         kept = await text.input_value()
-        rows = await choices(p, "会话")
-        offered = [name.strip() for name in await rows.all_inner_texts()]
-        assert offered[:3] == ["每次新会话", "同一个会话", before], (offered, before)
-        await rows.filter(has_text="同一个会话").click()
+        await (await each(p)).filter(has_text="同一个").click()
         await still(p)
         assert await pill(p, "设备").count() == 1 and await text.input_value() == kept
-        await pick(p, "会话", before)
-        await p.locator("[data-destination-list=session]").wait_for()
-        await p.keyboard.press("Escape")
+        # The one it had is still the one picked: the list opens on it.
+        await (await each(p)).filter(has_text="已有").click()
+        await p.locator("[data-destination-list=session]").get_by_role("menuitem").first.wait_for()
+        await still(p)
+        await p.keyboard.press("Enter")
+        await still(p)
         assert await shown() == before and await pill(p, "设备").count() == 0
         assert await p.locator(FOOT).count() == 0, "back at what it was there is nothing to save"
         assert not p.errors, p.errors
