@@ -2,7 +2,6 @@
 // plugin protocol that carry user-visible data (docs/architecture/plugin-protocol.md). Unknown fields are ignored.
 import { JsonObjectSchema, JsonValueSchema, openEnum } from "@agent-bridge/protocol";
 import * as z from "zod";
-
 import {
   CARD,
   PLUGIN_EVENT_BODY_MAX_CHARS,
@@ -14,6 +13,7 @@ import {
   PLUGIN_TEXT_MAX_CHARS,
   PLUGIN_TOOL_NAME_MAX_CHARS,
 } from "../../shared/constants.js";
+import { pluginFileFields } from "./plugin-files.js";
 
 const Text = z.string().trim().min(1).max(PLUGIN_TEXT_MAX_CHARS);
 const Slug = z
@@ -63,6 +63,7 @@ export const PluginToolSchema = z.object({
 export type PluginTool = z.infer<typeof PluginToolSchema>;
 
 export function choiceProperty(tool: PluginTool, id: string) {
+  if (pluginFileFields(tool.input_schema).has(id)) return;
   const props = tool.input_schema.properties;
   if (!props || typeof props !== "object" || Array.isArray(props) || !Object.hasOwn(props, id) || id === "__proto__") return;
   const p = props[id];

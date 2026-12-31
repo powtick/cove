@@ -21,15 +21,15 @@ const tool = (given: JsonObject = {}): JsonObject => ({
 
 function setup(entries: readonly JsonObject[] = [tool(), tool({ name: "find", title: "Find", access: "read", account: "me@example.com" })]) {
   const lines: JsonObject[] = [];
-  const calls: { op: string; params: JsonObject }[] = [];
+  const calls: { op: string; params: JsonObject; files?: readonly string[] }[] = [];
   const hub = { tools: { revision: "1", tools: [...entries] } as JsonObject, reply: { ok: true, result: { content: [{ type: "text", text: "sent" }] } } as CliClientResult, reachable: true };
   const scheduler = new FakeScheduler(new FakeClock());
   const server = new McpServer({
     version: "1.2.3",
     scheduler,
     newId: () => `r${calls.length}`,
-    call: async (op, params) => {
-      calls.push({ op, params });
+    call: async (op, params, files) => {
+      calls.push({ op, params, ...(files && { files }) });
       if (!hub.reachable) return { ok: false, error: { name: "host_unreachable", retryable: true } };
       return op === "plugin/tools" ? { ok: true, result: hub.tools } : hub.reply;
     },
@@ -129,4 +129,15 @@ describe("cove mcp", () => {
     await server.receive("{nope");
     expect(lines.at(-1)).toMatchObject({ id: null, error: { code: -32700 } });
   });
+});
+
+test("MCP documents local paths and moves file arguments out of the hub params in stable order", async () => {
+  const file = { type: "string", format: "file" };
+  const { ask, calls } = setup([tool({ input_schema: { type: "object", properties: { docs: { type: "array", items: file }, copy: file } } })]);
+  expect(JSON.stringify((await ask("tools/list")).result)).toContain("relative to the session directory");
+  const send = (docs: string[]) => ask("tools/call", { name: "mail__send", arguments: { docs, copy: "/tmp/copy" } });
+  await send(["file.pdf", "二.bin"]);
+  expect(calls.at(-1)).toMatchObject({ files: ["/tmp/copy", "file.pdf", "二.bin"], params: { arguments: { copy: "0", docs: ["1", "2"] } } });
+  expect((await send(Array(10).fill("a"))).result?.isError).toBe(true);
+  expect(calls.filter((c) => c.op === "plugin/call_tool")).toHaveLength(1);
 });

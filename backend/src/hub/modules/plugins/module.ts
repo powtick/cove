@@ -16,6 +16,7 @@ import { PluginFiles } from "./files.js";
 import { Libraries } from "./libraries.js";
 import type { RepositoryHttp } from "./repository.js";
 import { Plugins } from "./service.js";
+import { ToolUploads } from "./uploads.js";
 
 /** What the module uses of the machine the hub runs on. */
 export interface PluginMachine {
@@ -29,6 +30,7 @@ export interface PluginMachine {
 }
 
 export interface PluginModule {
+  readonly inputs: ToolUploads;
   readonly plugins: Plugins;
   readonly deliveries: Deliveries;
   readonly approvals: Approvals | undefined;
@@ -52,13 +54,15 @@ export interface PluginModuleDeps extends EventPorts {
 export function pluginModule(machine: PluginMachine, deps: PluginModuleDeps): PluginModule {
   const { db, clock, newId, hubVersion, attachments, changed } = deps;
   const files = new PluginFiles({ ...machine, newId });
+  const inputs = new ToolUploads(machine.root, deps, !!deps.approval);
   const plugins = new Plugins({ ...deps, files, spawn: machine.spawn });
   return {
+    inputs,
     files,
     changed,
     plugins,
     deliveries: new Deliveries(deps),
-    approvals: deps.approval && new Approvals({ ...deps, ...deps.approval }, plugins),
+    approvals: deps.approval && new Approvals({ ...deps, ...deps.approval, inputs }, plugins),
     libraries: new Libraries({ db, clock, newId, files, hubVersion, http: machine.http }),
     upload: async (ref) => {
       if ((await getFile(db, ref)) === undefined) return refuse("not_found");

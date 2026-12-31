@@ -1,5 +1,7 @@
 // Runs `cove mcp` on this process's standard input and output.
+
 import { randomUUID } from "node:crypto";
+import { resolve } from "node:path";
 import type { JsonObject } from "@agent-bridge/protocol";
 
 import { systemScheduler } from "../platform/clock.js";
@@ -11,10 +13,10 @@ import { McpServer } from "./mcp.js";
 export async function runMcp(env: { readonly nodeDir: string; readonly sessionId?: string | undefined; readonly version: string }): Promise<number> {
   const client = new CliSocketClient({ socketPath: cliSocketPath(env.nodeDir) });
   let sessionId = env.sessionId;
-  const call = async (op: string, params: JsonObject) => {
-    const reply = await client.call({ op, params, ...(sessionId === undefined ? {} : { sessionId }) });
+  const call = async (op: string, params: JsonObject, files?: readonly string[]) => {
+    const reply = await client.call({ op, params, ...(files && { files: sessionId ? files : files.map((path) => resolve(path)) }), ...(sessionId === undefined ? {} : { sessionId }) });
     // An agent's shared server can outlive the session it was started in: from then on the device is the caller.
-    if (reply.ok || reply.error.name !== "invalid_credentials" || sessionId === undefined) return reply;
+    if (files || reply.ok || reply.error.name !== "invalid_credentials" || sessionId === undefined) return reply;
     sessionId = undefined;
     return client.call({ op, params });
   };

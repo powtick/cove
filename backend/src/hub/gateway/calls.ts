@@ -85,6 +85,9 @@ export class OpCalls {
       // Validation and driver messages can contain credentials or user input.
       logFailure(errorCodeForLog(error));
       return { outcome: refuse("internal") };
+    } finally {
+      // Replays and refusals never reach the handler that normally consumes the batch.
+      if (op === "plugin/call_tool" && isJsonObject(params) && typeof params.transfer === "string") await this.#deps.plugins?.inputs.cancel(deviceOf(principal), params.transfer);
     }
   }
 
@@ -136,6 +139,10 @@ export class OpCalls {
   }
 
   async #claim(request: CallRequest, op: OpName, params: JsonValue | undefined) {
+    if (op === "plugin/call_tool" && isJsonObject(params) && typeof params.transfer === "string") {
+      const transfer = this.#deps.plugins?.inputs.fingerprint(params.transfer);
+      if (transfer) params = { ...params, transfer };
+    }
     const hash = op === "provider/create" || op === "model/create" ? this.#deps.secretBox.requestFingerprint(op, canonicalJson(params ?? null)) : paramsHash(params);
     const claimed = await claim(this.#deps.db, this.#deps.clock, request, { op: opMethod(op), hash, secretResult: OPS[op].secret_result });
     // Only after checking caller, method and fingerprint. Matching card submissions join the

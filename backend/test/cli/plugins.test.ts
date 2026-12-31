@@ -10,6 +10,7 @@ import { CliSocketClient } from "../../src/cli/client.js";
 import type { CliAction } from "../../src/cli/index.js";
 import { parseCliArgs } from "../../src/cli/index.js";
 import { type GitHere, installPlugin, newPlugin } from "../../src/cli/plugins.js";
+import { callWithFiles } from "../../src/cli/tool-files.js";
 import type { CliCaller } from "../../src/cli/wait.js";
 import { CliSocketServer } from "../../src/node/cli-socket/server.js";
 import { callTimeoutMs } from "../../src/ops/index.js";
@@ -251,4 +252,66 @@ describe("cove plugin install", () => {
     expect(await last([first, second], "work")).toMatchObject({ op: "plugin/upgrade", params: { plugin: "plg_2" } });
     expect(await last([first], "work")).toMatchObject({ op: "plugin/install", params: { key: "work" } });
   });
+});
+
+test("plugin call resolves file slots on the session device and abandons incomplete uploads before asking for approval", async () => {
+  const transport = new FakeUnixTransport();
+  const forwarded: unknown[] = [];
+  const paths: string[] = [];
+  const discarded: string[] = [];
+  const transfers: string[] = [];
+  const tool = {
+    plugin: "plg_1",
+    plugin_key: "example",
+    plugin_name: "Example",
+    name: "export",
+    title: "Export",
+    description: "Export files.",
+    access: "write",
+    input_schema: { type: "object", properties: { docs: { type: "array", items: { type: "string", format: "file" } } } },
+  };
+  const server = new CliSocketServer({
+    socketPath: "/node/cli.sock",
+    transport,
+    sessionDirectory: () => "/repo",
+    sessionAgent: () => "codex",
+    cancelTransfer: async (id) => {
+      discarded.push(id);
+    },
+    control: {
+      requestCliCall: async ({ op, params }) => {
+        if (op === "plugin/tools") return { revision: "1", tools: [tool] };
+        forwarded.push({ op, params });
+        return null;
+      },
+    },
+    uploadFile: async (path, id) => {
+      paths.push(path);
+      transfers.push(id!);
+      const name = path.split("/").at(-1)!;
+      if (name.startsWith("bad-")) return { ok: false, error: { name: name.slice(4) } };
+      return { ok: true, part: { type: "attachment", ref: "uploaded", name, mime: "application/octet-stream" } };
+    },
+  });
+  await server.start();
+  try {
+    const client = new CliSocketClient({ socketPath: "/node/cli.sock", transport, scheduler: new FakeScheduler(new FakeClock()) });
+    const call = (docs: string[]) =>
+      callWithFiles((op, params, files) => client.call({ op, params, ...(files && { files }), sessionId: "session" }), { request_id: "test", plugin: "example", tool: "export", arguments: { docs } });
+    expect(await call(["a", "/home/b"])).toMatchObject({ ok: true });
+    expect(paths).toEqual(["/repo/a", "/home/b"]);
+    expect(transfers[0]).toBeTruthy();
+    expect(transfers[0]).toBe(transfers[1]);
+    expect(forwarded).toMatchObject([{ op: "plugin/call_tool", params: { arguments: { docs: ["0", "1"] }, transfer: transfers[0] } }]);
+    for (const name of ["not_found", "not_a_file", "permission_denied", "attachment_too_large"]) {
+      const result = await call(["a", "/private/bad-" + name]);
+      expect(result).toMatchObject({ ok: false, error: { name: "invalid_arguments", message: expect.stringContaining("bad-" + name) } });
+      expect(JSON.stringify(result)).not.toContain("/private/");
+      expect(discarded.at(-1)).toBe(transfers.at(-1));
+    }
+    expect(new Set(discarded).size).toBe(4);
+    expect(forwarded).toHaveLength(1);
+  } finally {
+    await server.stop();
+  }
 });

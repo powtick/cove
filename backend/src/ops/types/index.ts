@@ -12,6 +12,7 @@ export * from "./domain.js";
 export * from "./inbox.js";
 export * from "./plugin.js";
 export * from "./plugin-card.js";
+export * from "./plugin-files.js";
 export * from "./plugin-manifest.js";
 export type { PluginSettings } from "./plugin-settings.js";
 export * from "./provider.js";

@@ -1,6 +1,7 @@
+import type { JsonObject } from "@agent-bridge/protocol";
 // The `plugin/*` operations (docs/architecture/plugins.md §5).
 import type * as z from "zod";
-import { type CoveActor, eventOf, type OpParams, type OpResult, type PluginEvent, PluginEventInputSchema } from "../../../ops/index.js";
+import { type CoveActor, eventOf, type OpParams, type OpResult, type PluginEvent, PluginEventInputSchema, type PluginTool } from "../../../ops/index.js";
 import type { PLUGIN_OPS } from "../../../ops/plugin.js";
 import { badSetting, PluginSettingsSchema } from "../../../ops/types/plugin-settings.js";
 import { SQL_STATE, sqlStateOf } from "../../../platform/db.js";
@@ -190,6 +191,7 @@ export function pluginSignOut(deps: PluginOpDeps, p: OpParams<"plugin/sign_out">
 export function pluginRemove(deps: PluginOpDeps, p: OpParams<"plugin/remove">): Reply<"plugin/remove"> {
   return onPlugin(deps, p.plugin, async (row) => {
     await deps.module.plugins.remove(row, p.delete_data === true);
+    await deps.module.approvals?.closed();
     return ok({ result: {}, effects: { plugins: [row.id] } });
   });
 }
@@ -249,7 +251,7 @@ export async function pluginTools(deps: PluginOpDeps): Reply<"plugin/tools"> {
   return ok({ result: await deps.module.plugins.tools() });
 }
 
-export function pluginCallTool(deps: PluginOpDeps, p: z.output<(typeof PLUGIN_OPS)["plugin/call_tool"]["params"]>, actor: CoveActor): Reply<"plugin/call_tool"> {
+export function pluginCallTool(deps: PluginOpDeps, p: z.output<(typeof PLUGIN_OPS)["plugin/call_tool"]["params"]>, actor: CoveActor, device?: string): Reply<"plugin/call_tool"> {
   return onPlugin(deps, p.plugin, async (row) => {
     const tool = row.manifest.tools.find((one) => one.name === p.tool);
     if (tool === undefined) return refuse("not_found");
@@ -257,19 +259,52 @@ export function pluginCallTool(deps: PluginOpDeps, p: z.output<(typeof PLUGIN_OP
     if (stopped !== undefined) return stopped;
     const problem = argumentProblem(tool, p.arguments);
     if (problem !== undefined) return refuse("invalid_arguments", { reason: problem });
-    const params = { name: tool.name, arguments: p.arguments, caller: await toolCaller(deps.db, actor) };
-    if (tool.confirm) {
-      if (actor.kind === "device" && actor.client) params.caller.approved = true;
-      else {
-        if (!deps.module.approvals) return refuse("module_disabled", { module: "inbox" });
-        return ok({ result: await deps.module.approvals.ask(row, tool, p.arguments, params.caller) });
-      }
-    }
-    const result = toolResult(await deps.module.plugins.call(row.id, "tools/call", params, PLUGIN_TOOL_TIMEOUT_MS));
-    return result.ok ? ok({ result: result.value }) : result;
+    return invoke(deps, row, tool, p, { actor, device });
   });
 }
 
+async function invoke(
+  deps: PluginOpDeps,
+  row: PluginRow,
+  tool: PluginTool,
+  p: z.output<(typeof PLUGIN_OPS)["plugin/call_tool"]["params"]>,
+  { actor, device }: { actor: CoveActor; device: string | undefined },
+): Reply<"plugin/call_tool"> {
+  const { inputs, approvals, plugins } = deps.module;
+  const files = p.transfer ? inputs.take(device, p.transfer) : [];
+  if (!files) return refuse("invalid_arguments", { reason: "Upload the files again from the calling device." });
+  let kept = false;
+  try {
+    let args: JsonObject;
+    try {
+      args = inputs.arguments(tool, p.arguments, files);
+      await inputs.verify(files);
+    } catch (error) {
+      return refuse("invalid_arguments", { reason: error instanceof Error ? error.message : "Check the files." });
+    }
+    const caller = await toolCaller(deps.db, actor);
+    if (tool.confirm) {
+      if (actor.kind === "device" && actor.client) caller.approved = true;
+      else {
+        if (!approvals) return refuse("module_disabled", { module: "inbox" });
+        const batch = files.length
+          ? {
+              files,
+              arguments: args,
+              keep: () => {
+                kept = true;
+              },
+            }
+          : undefined;
+        return ok({ result: await approvals.ask(row, tool, p.arguments, caller, batch) });
+      }
+    }
+    const result = toolResult(await plugins.call(row.id, "tools/call", { name: tool.name, arguments: args, caller }, PLUGIN_TOOL_TIMEOUT_MS));
+    return result.ok ? ok({ result: result.value }) : result;
+  } finally {
+    if (!kept) await inputs.remove(files);
+  }
+}
 export function pluginLogs(deps: PluginOpDeps, p: OpParams<"plugin/logs">): Reply<"plugin/logs"> {
   return onPlugin(deps, p.plugin, async (row) => ok({ result: { lines: [...deps.module.plugins.logs(row.id)] } }));
 }

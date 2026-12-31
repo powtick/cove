@@ -1,7 +1,7 @@
 // Plugin content is untrusted. Keep the wire ids unchanged and normalize display strings only.
 import type { JsonObject } from "@agent-bridge/protocol";
 import * as z from "zod";
-import { type CardBlock, cardSelections, choiceProperty, PluginApprovalResultSchema, type PluginTool, previewInput } from "../../../ops/index.js";
+import { type CardBlock, cardSelections, choiceProperty, PluginApprovalResultSchema, type PluginTool, pluginFileFields, previewInput } from "../../../ops/index.js";
 import { CARD } from "../../../shared/constants.js";
 import type { FrozenCall } from "../../db/repos/plugin-approvals.js";
 import { argumentProblem } from "./tools.js";
@@ -58,7 +58,9 @@ const fallbackInput = previewInput.omit({ verb: true });
 function fallback(tool: PluginTool, args: JsonObject) {
   const props = tool.input_schema.properties;
   const blocks: CardBlock[] = [];
+  const files = pluginFileFields(tool.input_schema);
   for (const [key, arg] of Object.entries(args)) {
+    if (files.has(key)) continue;
     const prop = props && typeof props === "object" && !Array.isArray(props) ? props[key] : undefined;
     const label = prop && typeof prop === "object" && !Array.isArray(prop) && typeof prop.title === "string" ? prop.title : key;
     const value = typeof arg === "string" ? arg : JSON.stringify(arg, null, 2);
@@ -83,9 +85,14 @@ function parse<T extends z.ZodType>(schema: T, value: unknown): z.output<T> {
   return parsed.data;
 }
 
-export function makeCard(tool: PluginTool, args: JsonObject, raw?: unknown, identity: { plugin: string; account?: string; device?: string } = { plugin: tool.name }) {
+type CardFile = { ref: string; path: string; name: string; size: number; type: string };
+function fileItem(file: CardFile) {
+  return { text: visible(file.name), file: "tool-" + file.ref, size: file.size, type: file.type };
+}
+
+export function makeCard(tool: PluginTool, args: JsonObject, raw?: unknown, identity: { plugin: string; account?: string; device?: string } = { plugin: tool.name }, files: readonly CardFile[] = []) {
   const input: z.infer<typeof fallbackInput> & { verb?: string } = raw === undefined ? parse(fallbackInput, fallback(tool, args)) : parse(previewInput, raw);
-  return normalize(input, args, identity, tool);
+  return normalize(input, args, identity, tool, files);
 }
 
 export function eventBlocks(blocks: unknown) {
@@ -99,7 +106,14 @@ export function eventBlocks(blocks: unknown) {
   }
 }
 
-function normalize(input: z.infer<typeof fallbackInput> & { verb?: string }, args: JsonObject, identity: { plugin: string; account?: string; device?: string }, tool?: PluginTool) {
+function normalize(
+  input: z.infer<typeof fallbackInput> & { verb?: string },
+  args: JsonObject,
+  identity: { plugin: string; account?: string; device?: string },
+  tool?: PluginTool,
+  files: readonly CardFile[] = [],
+) {
+  const remaining = new Map(files.map((f) => [f.path, f]));
   const ids = new Set<string>();
   const blocks = input.blocks.map((b, i): CardBlock => {
     const fail = (why: string): never => {
@@ -111,7 +125,17 @@ function normalize(input: z.infer<typeof fallbackInput> & { verb?: string }, arg
       case "source":
         return { ...b, label: visible(b.label), text: visible(b.text, true), ...(b.from && { from: visible(b.from) }) };
       case "list":
-        return { ...b, ...(b.label && { label: visible(b.label) }), items: b.items.map((item) => ({ ...item, text: visible(item.text), ...(item.note && { note: visible(item.note) }) })) };
+        return {
+          ...b,
+          ...(b.label && { label: visible(b.label) }),
+          items: b.items.map((item) => {
+            if (item.file === undefined) return { ...item, text: visible(item.text), ...(item.note && { note: visible(item.note) }) };
+            const file = remaining.get(item.file);
+            if (!file) return fail("Unknown or repeated file.");
+            remaining.delete(item.file);
+            return fileItem(file);
+          }),
+        };
       case "fields":
         return {
           ...b,
@@ -128,9 +152,12 @@ function normalize(input: z.infer<typeof fallbackInput> & { verb?: string }, arg
         return fail("unknown block");
     }
   });
+  if (remaining.size) blocks.push({ kind: "list", items: [...remaining.values()].map(fileItem) });
   const card = { ...input, ...identity, title: visible(input.title), ...(input.verb !== undefined && { verb: visible(input.verb) }), blocks };
   parse(PluginApprovalResultSchema, card);
-  if (Buffer.byteLength(JSON.stringify(card)) > CARD.bytes) throw new Error("card exceeds " + CARD.bytes + " UTF-8 bytes");
+  const encoded = JSON.stringify(card);
+  if (files.some((f) => encoded.includes(JSON.stringify(f.path).slice(1, -1)))) throw new Error("Use the file field for a temporary path.");
+  if (Buffer.byteLength(encoded) > CARD.bytes) throw new Error("card exceeds " + CARD.bytes + " UTF-8 bytes");
   return card;
 }
 

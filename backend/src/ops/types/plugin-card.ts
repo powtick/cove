@@ -13,18 +13,26 @@ const at = z.iso.datetime({ offset: true });
 const items = <T extends z.ZodType>(item: T) => z.array(item).min(1).max(CARD.items);
 
 export const CardFieldSchema = z.strictObject({ label, value, before: value.optional(), format: z.enum(["text", "code", "time"]).optional() });
-export const CardItemSchema = z.strictObject({ text: value, note: value.optional(), format: z.enum(["text", "code"]).optional() });
+export const CardItemSchema = z.strictObject({
+  file: id.optional(),
+  size: z.int().nonnegative().optional(),
+  type: label.optional(),
+  text: value,
+  note: value.optional(),
+  format: z.enum(["text", "code"]).optional(),
+});
 export const PluginCardOptionSchema = z.strictObject({ id, label, detail: value.optional(), recommended: z.boolean().optional() });
 const fields = z.strictObject({ kind: z.literal("fields"), items: items(CardFieldSchema) });
 const source = z.strictObject({ kind: z.literal("source"), label, text, from: value.optional(), at: at.optional() });
 const message = z.strictObject({ kind: z.literal("text"), label: label.optional(), text });
 const list = z.strictObject({ kind: z.literal("list"), label: label.optional(), items: items(CardItemSchema) });
+const previewList = list.extend({ items: items(CardItemSchema.omit({ size: true, type: true }).extend({ file: value.optional() })) });
 const choice = z.strictObject({ kind: z.literal("choice"), id, label, multi: z.boolean().optional(), options: items(PluginCardOptionSchema) });
 const heading = { title: z.string().max(CARD.title).regex(/\S/), verb: z.string().max(CARD.verb).regex(/\S/), danger: z.boolean().optional() };
 export const previewInput = z.strictObject({
   ...heading,
   blocks: z
-    .array(z.discriminatedUnion("kind", [fields, source, message, list, choice]))
+    .array(z.discriminatedUnion("kind", [fields, source, message, previewList, choice]))
     .min(1)
     .max(CARD.blocks),
 });

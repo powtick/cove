@@ -371,6 +371,6 @@ export const OP_HANDLERS: ReadonlyMap<OpName, OpRun> = new Map([
   entry("plugin/answer", OPS["plugin/answer"].params, async (c, p) =>
     c.caller.client ? (c.deps.plugins?.approvals?.answer(p) ?? refuse("module_disabled", { module: "inbox" })) : refuse("forbidden"),
   ),
-  entry("plugin/call_tool", OPS["plugin/call_tool"].params, (c, p) => onPlugins(c, (deps) => pluginCallTool(deps, p, c.actor))),
+  entry("plugin/call_tool", OPS["plugin/call_tool"].params, (c, p) => onPlugins(c, (deps) => pluginCallTool(deps, p, c.actor, c.device))),
   entry("plugin/logs", OPS["plugin/logs"].params, (c, p) => onPlugins(c, (deps) => pluginLogs(deps, p))),
 ]);

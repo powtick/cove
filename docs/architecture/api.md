@@ -494,7 +494,7 @@ All HTTPS (self-signed certificate, pinned by public key fingerprint on clients 
 | `POST /files/uploads` | Bearer | `{ name, mime, size }` → `201 { upload, offset: 0, max_bytes }` | `attachment_too_large { max_bytes }` | M1 |
 | `PATCH /files/uploads/{upload}` | Bearer | `Upload-Offset` header, body is bytes → `204` + `Upload-Offset`; the last chunk → `200 { ref, kind: "image" \| "file", mime, size, name }` (the hub checks the type by file header) | `offset_mismatch { offset }`, `attachment_too_large` | M1 |
 | `HEAD /files/uploads/{upload}` | Bearer | → `Upload-Offset` (ask how much has been received before resuming) | `not_found` (cleared after `UNSENT_UPLOAD_TTL_MS`) | M1 |
-| `GET /files/{ref}` | Bearer | Supports `Range` → bytes | `not_found` | M1 |
+| `GET /files/{ref}` | Bearer | Supports `Range` → bytes. A `tool-` reference is available only to app clients while its approval is pending | `not_found`, `forbidden` | M1 |
 | `GET /fs/downloads/{download}` | Bearer | Supports `Range` → bytes (a complete read arriving before the first chunk can be relayed in real time, afterwards the staged bytes can be read or resumed) | `not_found`, `expired`, `host_unreachable` | M6 |
 
 `GET /notify` and `POST /presence` are limited to desktop clients. Notification HTTP routes check credentials first, then the module. Error bodies are `{error:{name,retryable,...}}`. Invalid or revoked credentials return 401, and a disabled module returns 409 with `module:"push"`.
@@ -513,7 +513,7 @@ All HTTPS (self-signed certificate, pinned by public key fingerprint on clients 
 | `POST /node/join` | Join token (body) | `{ token, node_version, hostname, platform, arch, os_version, model?, hardware_id?, install }` → `{ credential, device_id, host_id, hub: { id, addrs, relay_addr?, fingerprint } }` (a device re-joining after removal keeps its original `device_id` and `host_id`; duplicate device names get a suffix); errors `token_expired`, `token_used`, `rate_limited` | M1 |
 | `GET /node` | Node credential | WebSocket upgrade, control connection (§6); when the device has been removed, a credential revoked at removal still upgrades, and the hub sends one `node_removed` then closes | M1 |
 | `GET /node/link/{link}` | Node credential | WebSocket upgrade, the raw bytes of one ABP link | M1 |
-| `PUT /node/files/uploads` | Node credential | `?name=file-name` and `Content-Length`, body is file bytes, returning the same `{ ref, kind, mime, size, name }` as client uploads | M3 |
+| `PUT /node/files/uploads` | Node credential | `?name=file-name` with optional `&transfer=id` for a [plugin call](plugins.md#4-tools-for-agents), or `?discard=id` to abandon a batch, and `Content-Length`, body is file bytes, returning the same `{ ref, kind, mime, size, name }` as client uploads | M3 |
 | `GET /node/files/{ref}` | Node credential | → attachment bytes and `Content-Type` (only attachments used by sessions on this node, or attachments of the in-flight launch's first input sent to this node) | M1 |
 | `PUT /node/blobs/{download}` | Node credential | Body is chunked file bytes, limited to the node the slot specifies, `204` on success | M6 |
 | `GET /healthz` | None | → `200 { "status": "ok" }` (does not expose the version) | M1 |

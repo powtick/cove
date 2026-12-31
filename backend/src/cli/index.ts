@@ -34,6 +34,7 @@ import {
 import { parseCliArgs } from "./parse.js";
 import { installPlugin, newPlugin } from "./plugins.js";
 import { explainReceipt } from "./receipt.js";
+import { callWithFiles } from "./tool-files.js";
 import { type CliCaller, type WaitOutcome, waitForLetter, waitForSessions } from "./wait.js";
 
 export interface ThinCliEnv {
@@ -170,7 +171,7 @@ export async function runThinCli(argv: readonly string[], env: ThinCliEnv, deps:
     call: async (op, params, files) =>
       client.call({
         op,
-        ...(files && { files }),
+        ...(files && { files: env.sessionId ? files : files.map((path) => resolve(env.cwd ?? process.cwd(), path)) }),
         params: await physicalDirectory(params),
         ...(env.sessionId === undefined ? {} : { sessionId: env.sessionId }),
       }),
@@ -249,7 +250,7 @@ async function editTopic(a: Extract<CliAction, { kind: "topic_repo" }>, context:
 }
 
 async function runCall(op: string, params: JsonValue, context: RunContext): Promise<number> {
-  const response = await context.call.call(op, params);
+  const response = op === "plugin/call_tool" && isJsonObject(params) ? await callWithFiles(context.call.call, params) : await context.call.call(op, params);
   if (!response.ok) return context.fail(response.error);
   context.writeOut(formatCliSuccess(op, op === "session/prompt" ? await explainReceipt(context.call, response.result) : response.result, context.mode, params));
   return 0;

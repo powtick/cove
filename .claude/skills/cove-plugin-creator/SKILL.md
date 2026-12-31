@@ -57,8 +57,8 @@ Center the logo on a solid or transparent 512 × 512 non-interlaced 8-bit PNG (1
 - Agents run `access: "read"` tools in parallel and retry after a timeout. Never mark a tool with side effects as `read`.
 - Cove validates arguments against `input_schema`. Caller context may include `session`, `device` and `repo`.
 - Page long results. Return concise text or throw an actionable error within 60 seconds.
-- Set `confirm: true` for per-call consent (Cove 0.1.27). Trying a tool directly in the App also authorizes it.
-- Check `caller.approved === true` in the write handler. An argument cannot authorize a write.
+- For files (Cove 0.1.27), use `{"type":"string","format":"file"}` as a top-level property or the `items` of an array. Agents supply local paths. Each becomes a `ToolFile` with `name`, `size`, `type` and a temporary `path` in preview and execution. Read it only during that call. Keep it out of logs, storage and results. Show each file as `{text: file.name, file: file.path}` in a preview list. Cove supplies the name and size and adds omitted files. Never use a path from another request or make a file a choice.
+- Set `confirm: true` for per-call consent (Cove 0.1.27). Trying a tool directly in the App also authorizes it. Check `caller.approved === true` in the write handler. An argument cannot authorize a write.
 - Implement read-only `preview` (`tools/preview`) or Cove displays every argument with a localized approval button.
 - Fetch originals by id yourself and fail if absent. Never use the agent's description as the original.
 - Show the full change in plain text. Overlong content fails with a field path. See [block fields and limits](https://github.com/powtick/cove/blob/main/docs/architecture/plugin-protocol.md#approval-cards).

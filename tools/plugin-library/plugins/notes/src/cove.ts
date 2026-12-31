@@ -1,6 +1,14 @@
 // The Cove plugin protocol: JSON-RPC 2.0, one message per line on standard input and output. Copy this file into a new
 // plugin as it is; what the plugin does goes into server.ts. Write to standard error (console.error) for the log.
 
+/** A format:file argument. Read only during preview or the tool call. Never persist or log the path. */
+export interface ToolFile {
+  name: string;
+  size: number;
+  type: string;
+  path: string;
+}
+
 export interface Account {
   id: string;
   name: string;
@@ -10,7 +18,7 @@ export type ContentBlock =
   | { kind: "fields"; items: { label: string; value: string; before?: string; format?: "text" | "code" | "time" }[] }
   | { kind: "source"; label: string; text: string; from?: string; at?: string }
   | { kind: "text"; label?: string; text: string }
-  | { kind: "list"; label?: string; items: { text: string; note?: string; format?: "text" | "code" }[] };
+  | { kind: "list"; label?: string; items: { text: string; note?: string; format?: "text" | "code"; file?: ToolFile["path"] }[] };
 export type Block = ContentBlock | { kind: "choice"; id: string; label: string; multi?: boolean; options: { id: string; label: string; detail?: string; recommended?: boolean }[] };
 export interface Preview {
   title: string;

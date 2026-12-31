@@ -539,7 +539,7 @@ Card actions split a group at a receipt id. The older part takes a new entry id 
 
 **`plugin_inbox_types`** stores the enabled pairs of installation id (cascading FK) and event type as the primary key. `sources jsonb` is null for all sources. Event entries carry indexed `event_group` and `event_notice` identifiers plus `event_details jsonb` for a compact summary.
 
-**`plugin_approvals`** has a text primary key `id` shared with the inbox, a frozen `snapshot jsonb` (installation, tool, account, arguments, caller and plain-text card), `state text` constrained to pending or running, and `expires_at timestamptz` indexed on pending rows. All are required. The snapshot survives plugin removal until the hub records a result. Recovery decodes each row separately so a malformed snapshot cannot block the others.
+**`plugin_approvals`** has a text primary key `id` shared with the inbox, a frozen `snapshot jsonb` (installation, tool, account, arguments, caller, card and optional file metadata including SHA-256 digests and opaque references), `state text` constrained to pending or running, and `expires_at timestamptz` indexed on pending rows. All are required. The snapshot survives plugin removal until the hub records a result. Recovery decodes each row separately so a malformed snapshot cannot block the others.
 
 ## 4. Lock order
 

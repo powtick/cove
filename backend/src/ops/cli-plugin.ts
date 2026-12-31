@@ -45,7 +45,7 @@ export const PLUGIN_COMMANDS: readonly CommandGuide[] = [
   {
     usage: PLUGIN_CALL_USAGE,
     summary:
-      "Call a plugin's tool. Sessions started by Cove already have these tools as MCP tools named <plugin>__<tool>; use this command where they are missing. After a write timeout check the result first. " +
+      "Call a plugin's tool. Sessions started by Cove already have these tools as MCP tools named <plugin>__<tool>; use this command where they are missing. For file fields give local paths, absolute or relative to the session directory. After a write timeout check the result first. " +
       APPROVAL_HELP,
     output: "The tool's result.",
     errors: ["not_found", ...PLUGIN_OPS["plugin/call_tool"].errors, "result_unknown"],

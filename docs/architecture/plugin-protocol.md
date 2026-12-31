@@ -29,6 +29,14 @@ The schema is `PluginManifestSchema` in `ops/types/plugin-manifest.ts`.
 - `confirm: true` requires a decision in the app for each invocation from an agent or terminal. Set the manifest's minimum `cove` to `0.1.27` or higher. Refuse the call in the plugin unless `caller.approved === true`. Only the hub sets this field, also when a person explicitly tries the tool in the app. Never take it from `arguments`.
 - `access: "read"` says the tool changes nothing outside. It is **not a permission**: every agent can call every tool. It becomes MCP's `readOnlyHint`, by which Codex decides whether to ask and Claude Code runs calls side by side; it tells an agent whether to repeat a call that timed out; and trying another tool by hand in the app asks first. A tool that says nothing counts as a write.
 
+### File arguments
+
+Require Cove 0.1.27. A top-level property can be `{"type":"string","format":"file"}` or `{"type":"array","items":{"type":"string","format":"file"}}`. Tell the agent which files to supply. It gives paths on its own device, absolute or relative to the session directory. File properties cannot be choices.
+
+For both `tools/preview` and `tools/call` each file becomes `{name, size, type, path}`. Size is in bytes and type is a MIME type inferred from content. Read the temporary hub file at `path` only for this call. Never store it, log it, include it in results or modify it. Bytes travel separately and the 2 MB protocol limit still applies.
+
+In a preview list use `{text: f.name, file: f.path}` once per file. The hub checks membership, supplies the name, byte size and type, and replaces the path with an opaque reference for the app. It appends omitted files, including for a tool without a preview. Unknown or repeated paths and cards exceeding the limits fail before approval. A plain text item such as a name from an incoming message has no download.
+
 ### An event
 
 `PluginEventInputSchema`: `id`, `at` and `type` and `title` always; `cursor`, `source { id, name }`, `key`, `summary`, `body` (Markdown), `blocks` (optional read-only card blocks), `link`, `actor { id, name, me?, trusted? }` when there is one.
@@ -93,7 +101,7 @@ Return `{title,verb,danger?,blocks}` from a read-only preview. The action verb i
 | fields | items with label, value, optional before, optional format (text, code or time). Supply ISO timestamps with zone for time, including before. |
 | source | label, external text, optional from and ISO at |
 | text | complete outgoing text and optional label |
-| list | optional label and items with text, optional note and format (text or code) |
+| list | optional label and items with text, optional note and format (text or code), or a [file](#file-arguments) in a preview |
 | choice | id, label, optional multi and options with unique id, label, optional detail and recommended |
 
 Declare editable property names in the tool's choices array. They must be strings or arrays of strings under input_schema.properties. Each can appear once. The app starts with the submitted value when offered, then recommendations. For example, return a choice for slot with options for two available times looked up from the calendar. The hub supplies selected ids and a minimum. It accepts only those offered by that card and rechecks the whole input before claiming execution.

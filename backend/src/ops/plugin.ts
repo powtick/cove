@@ -286,7 +286,13 @@ export const PLUGIN_OPS = {
   }),
   "plugin/call_tool": defineOp({
     description: "Calls a plugin's tool.",
-    params: z.object({ request_id: RequestId, plugin: Ref, tool: z.string().min(1), arguments: JsonObjectSchema }),
+    params: z.object({
+      request_id: RequestId,
+      plugin: Ref,
+      tool: z.string().min(1),
+      arguments: JsonObjectSchema,
+      transfer: Id.optional().describe("Single-use upload batch staged by the authenticated node for this call."),
+    }),
     result: PluginToolResultSchema,
     errors: ["plugin_not_running", "plugin_timeout", "invalid_arguments"],
     ...write,

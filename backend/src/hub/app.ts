@@ -14,6 +14,7 @@ import type { Clock } from "../shared/clock.js";
 import { LIMITER_PRUNE_INTERVAL_MS } from "../shared/constants.js";
 import { runDetached } from "../shared/detached.js";
 import { errorCodeForLog, type Logger, noopLogger } from "../shared/log.js";
+import { wireHttp } from "./app-http.js";
 import { AddressLimiter } from "./auth/limiter.js";
 import { WatchedStore } from "./db/abp-store/watched.js";
 import { forgetInbox } from "./db/repos/inbox.js";
@@ -34,7 +35,7 @@ import { FsDownloadRegistry } from "./handlers/fs-downloads.js";
 import { FsWatchHub } from "./handlers/fs-watch.js";
 import type { SessionReads } from "./handlers/read.js";
 import { onHubStartedUpdates, type UpdateHandlerDeps } from "./handlers/updates.js";
-import { HubHttp } from "./http/router.js";
+import type { HubHttp } from "./http/router.js";
 import { beginInbox } from "./modules/inbox/begin.js";
 import { concernsInbox } from "./modules/inbox/fold.js";
 import { Inbox } from "./modules/inbox/service.js";
@@ -222,11 +223,12 @@ export class HubApp {
       onResourcesRate: (intervalS) => this.registry.broadcast({ type: "resources_rate", interval_s: intervalS }),
       retireNodes: (devices) => retireNodes(this.#retirement, devices),
     });
-    this.http = this.#makeHttp(options);
+    this.http = wireHttp(this, options);
   }
 
   #notifyFollowers(ids: readonly string[]) {
     for (const follower of this.#followers) follower.available(ids);
+    this.plugins?.approvals?.closed().catch(() => this.#log.error("plugin_session_cleanup_failed", {}));
   }
 
   #makePlugins({ plugins, db, clock, scheduler, newId, attachmentStore: attachments, hub }: HubAppOptions) {
@@ -249,32 +251,6 @@ export class HubApp {
     });
   }
 
-  #makeHttp(options: HubAppOptions): HubHttp {
-    const { db, clock } = options;
-    return new HubHttp({
-      db,
-      clock,
-      newId: options.newId,
-      randomBytes: options.randomBytes,
-      push: this.push,
-      pairLimiter: this.limiters.pairing,
-      joinLimiter: this.limiters.join,
-      minClient: options.minClient,
-      hub: options.hub,
-      releaseKey: options.releaseKey,
-      releases: options.update?.releases,
-      fsDownloads: this.fsDownloads,
-      attachments: {
-        db,
-        uploads: this.uploads,
-        store: options.attachmentStore,
-        launching: (device, ref) => this.launches.carries(device, ref),
-      },
-      effects: (effects) => this.gateway.applyEffects(effects),
-      closeClients: (clients, reason) => this.gateway.closeClients(clients, reason),
-    });
-  }
-
   /**
    * Starts over the database as it is: requests that were in flight when the hub stopped are `unknown` now, and
    * every node in use is put behind the aggregator (connected once it dials in).
@@ -283,6 +259,7 @@ export class HubApp {
     await orphanUnfinished(options.db, options.clock.now());
     const app = new HubApp(options);
     await app.uploads.recover();
+    await app.plugins?.inputs.recover();
     if (!app.push) await withdrawAll(options.db, options.clock.now());
     if (app.inbox) await beginInbox(options.db, app.inbox, options.hub.id, options.clock.now());
     else await forgetInbox(options.db);
@@ -399,6 +376,7 @@ export class HubApp {
     const now = this.#options.clock.now().getTime();
     for (const follower of this.#followers) follower.retry();
     if (this.schedules) runDetached("task_sweep", this.schedules.sweep(), (task) => this.#log.error(task, {}));
+    if (this.plugins) runDetached("plugin_upload_sweep", this.plugins.inputs.prune(), (task) => this.#log.error(task, {}));
     this.limiters.pairing.prune(now);
     this.limiters.join.prune(now);
     this.#fileCleanup ??= this.fsDownloads

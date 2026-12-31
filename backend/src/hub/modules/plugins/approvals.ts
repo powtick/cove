@@ -7,15 +7,17 @@ import type { Clock } from "../../../shared/clock.js";
 import { PLUGIN_APPROVAL_SWEEP_MS, PLUGIN_APPROVAL_TTL_MS, PLUGIN_APPROVAL_WAIT_MS, PLUGIN_PREVIEW_TIMEOUT_MS, PLUGIN_TOOL_TIMEOUT_MS } from "../../../shared/constants.js";
 import type { Logger } from "../../../shared/log.js";
 import { type Entry, writeEntries } from "../../db/repos/inbox.js";
-import { type FrozenCall, finishApproval, pendingApproval, saveApproval, staleApprovals } from "../../db/repos/plugin-approvals.js";
+import { closedFileApprovals, type FileSnapshot, type FrozenCall, finishApproval, pendingApproval, saveApproval, staleApprovals } from "../../db/repos/plugin-approvals.js";
 import type { PluginRow } from "../../db/repos/plugins.js";
 import { ok, refuse } from "../../outcome.js";
 import { preview } from "../../sessions/reply.js";
 import { choose, makeCard, visible } from "./cards.js";
 import type { Plugins } from "./service.js";
 import { toolResult } from "./tools.js";
+import type { ToolUploads } from "./uploads.js";
 
 export interface ApprovalPorts {
+  inputs?: ToolUploads;
   readonly db: SqlDatabase;
   readonly clock: Clock;
   readonly scheduler: Scheduler;
@@ -70,8 +72,21 @@ export class Approvals {
     this.#timer?.cancel();
     for (const resolve of this.#waiting.values()) resolve(reply("Hub stopping. Check the inbox. Do not retry."));
   }
+  async closed() {
+    if (!this.deps.inputs) return;
+    const stale = await closedFileApprovals(this.deps.db, this.deps.clock.now());
+    for (const { id, read } of stale) {
+      try {
+        await this.#finish(id, read(), reply("The session closed or the plugin was removed. The tool did not run.", true), true);
+      } catch {
+        this.deps.log.error("plugin_approval_recovery_failed", { request_id: id, restart: false });
+      }
+    }
+  }
+
   async sweep(restart: boolean) {
     const { db, clock, log } = this.deps;
+    await this.closed().catch(() => log.error("plugin_session_cleanup_failed", {}));
     const stale = await staleApprovals(db, clock.now(), restart).catch(() => {
       log.error("plugin_approval_scan_failed", { restart });
       return [];
@@ -85,23 +100,30 @@ export class Approvals {
     }
   }
 
-  async ask(row: PluginRow, tool: PluginTool, args: JsonObject, caller: JsonObject): Promise<PluginToolResult> {
+  async ask(row: PluginRow, tool: PluginTool, args: JsonObject, caller: JsonObject, batch?: { files: FileSnapshot[]; arguments: JsonObject; keep: () => void }): Promise<PluginToolResult> {
     const { db, newId, clock, scheduler } = this.deps;
     const params = { name: tool.name, arguments: args, caller };
-    const preview = await this.plugins.call(row.id, "tools/preview", params, PLUGIN_PREVIEW_TIMEOUT_MS);
+    const preview = await this.plugins.call(row.id, "tools/preview", batch ? { ...params, arguments: batch.arguments } : params, PLUGIN_PREVIEW_TIMEOUT_MS);
     if (!preview.ok && preview.reason !== "unsupported") return reply(preview.message, true);
     let card: ReturnType<typeof makeCard>;
     try {
-      card = makeCard(tool, args, preview.ok ? preview.result : undefined, {
-        plugin: visible(row.manifest.name),
-        ...(row.account && { account: visible(row.account.name) }),
-        ...(typeof caller.device === "string" && { device: visible(caller.device) }),
-      });
+      card = makeCard(
+        tool,
+        args,
+        preview.ok ? preview.result : undefined,
+        {
+          plugin: visible(row.manifest.name),
+          ...(row.account && { account: visible(row.account.name) }),
+          ...(typeof caller.device === "string" && { device: visible(caller.device) }),
+        },
+        batch?.files.map((f) => ({ ...f, path: this.#inputs().file(f).path })),
+      );
     } catch (error) {
       return reply(error instanceof Error ? error.message : "Invalid approval card.", true);
     }
     const call: FrozenCall = {
       ...params,
+      ...(batch && { files: batch.files }),
       plugin: row.id,
       folder: row.folder,
       account: row.account?.id ?? null,
@@ -115,6 +137,7 @@ export class Approvals {
       await saveApproval(tx, id, call, now, new Date(now.getTime() + PLUGIN_APPROVAL_TTL_MS));
       return writeEntries(tx, [entry(id, call, at)], () => id, now);
     });
+    batch?.keep();
     const answer = new Promise<PluginToolResult>((resolve) => {
       const timer = scheduler.scheduleOnce(() => {
         this.#waiting.delete(id);
@@ -127,6 +150,7 @@ export class Approvals {
       });
     });
     this.#publish(ids, id, call, at, false);
+    if (batch) await this.closed();
     return answer;
   }
 
@@ -135,8 +159,14 @@ export class Approvals {
     return call ? ok({ result: call.card }) : refuse("expired");
   }
 
+  #inputs() {
+    if (!this.deps.inputs) throw new Error("Tool storage unavailable.");
+    return this.deps.inputs;
+  }
+
   async answer(p: OpParams<"plugin/answer">) {
     const { db, clock } = this.deps;
+    await this.closed();
     const pending = await pendingApproval(db, p.approval, clock.now(), false);
     if (!pending) return refuse("expired");
     let selected: ReturnType<typeof choose> | undefined;
@@ -149,22 +179,36 @@ export class Approvals {
     const call = await pendingApproval(db, p.approval, clock.now(), true);
     if (!call) return refuse("expired");
     let result = reply(p.reason ? "Revise and resubmit.\n" + p.reason : "Declined.", true);
-    if (selected) {
-      try {
-        const response = await this.plugins.confirmed({ ...call, arguments: selected.args }, PLUGIN_TOOL_TIMEOUT_MS);
-        const parsed = toolResult(response);
-        result = parsed.ok ? parsed.value : unknown();
-      } catch {
-        result = unknown();
-      }
-      if (Object.keys(selected.choices).length) result = { ...result, content: [{ type: "text", text: "Selected: " + JSON.stringify(selected.choices) }, ...result.content] };
-    }
+    if (selected) result = await this.#approved(call, selected);
     await this.#finish(p.approval, call, result, p.allow && !!result.isError);
     return ok({ result: {} });
   }
 
+  async #approved(call: FrozenCall, selected: ReturnType<typeof choose>) {
+    let result: PluginToolResult;
+    if (call.files) {
+      try {
+        const inputs = this.#inputs();
+        await inputs.verify(call.files);
+        selected.args = inputs.arguments(call.tool, selected.args, call.files);
+      } catch (error) {
+        return reply(error instanceof Error ? error.message : "Check the files and try again.", true);
+      }
+    }
+    try {
+      const response = await this.plugins.confirmed({ ...call, arguments: selected.args }, PLUGIN_TOOL_TIMEOUT_MS);
+      const parsed = toolResult(response);
+      result = parsed.ok ? parsed.value : unknown();
+    } catch {
+      result = unknown();
+    }
+    if (Object.keys(selected.choices).length) result = { ...result, content: [{ type: "text", text: "Selected: " + JSON.stringify(selected.choices) }, ...result.content] };
+    return result;
+  }
+
   async #finish(id: string, call: FrozenCall, result: PluginToolResult, failed: boolean) {
     const { db, clock, tell } = this.deps;
+    if (call.files) await this.#inputs().remove(call.files);
     const now = clock.now();
     const at = now.toISOString();
     const session = sessionOf(call);

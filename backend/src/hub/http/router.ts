@@ -19,6 +19,7 @@ import { errorData } from "../gateway/frames.js";
 import type { ClosingReason } from "../gateway/gateway.js";
 import type { Effects, HubIdentity } from "../handlers/context.js";
 import type { FsDownloadRegistry } from "../handlers/fs-downloads.js";
+import type { ToolUploads } from "../modules/plugins/uploads.js";
 import type { PushCoordinator } from "../modules/push/coordinator.js";
 import { authenticateNode, type NodeIdentity } from "../nodes/authenticate.js";
 import { type EnrollDeps, enrollNode } from "../nodes/enroll.js";
@@ -52,7 +53,7 @@ export interface HttpDeps extends PairingDeps {
   /** The release signing key, for the install script; absent for unsigned builds. */
   readonly releaseKey?: string | undefined;
   readonly fsDownloads: FsDownloadRegistry;
-  readonly attachments: AttachmentAccessDeps & { readonly uploads: Uploads };
+  readonly attachments: AttachmentAccessDeps & { readonly uploads: Uploads; readonly inputs?: ToolUploads | undefined };
   /** Pushes what changed (a new client's or node's device). */
   readonly effects: (effects: Effects) => Promise<void>;
   /** Closes a signed-out client's connections. */
@@ -229,7 +230,9 @@ export class HubHttp {
   async #file(request: Request, ref: string): Promise<Response> {
     const who = await this.#client(request);
     if (!who.ok) return failure(who.error, who.data);
-    const file = await clientDownload(this.#deps.attachments, { ref, range: request.headers.get("range") });
+    const { inputs } = this.#deps.attachments;
+    const range = request.headers.get("range");
+    const file = ref.startsWith("tool-") && inputs ? await inputs.download(ref, range) : await clientDownload(this.#deps.attachments, { ref, range });
     if (!file.ok) return failure(file.error, file.data);
     return (await fileResponse(file.value)) ?? failure("not_found");
   }
@@ -240,6 +243,20 @@ export class HubHttp {
     const length = request.headers.get("content-length");
     if (!length || !/^\d+$/.test(length) || !Number.isSafeInteger(Number(length))) return failure("invalid_params");
     const { uploads } = this.#deps.attachments;
+    const transfer = url.searchParams.get("transfer"),
+      discard = url.searchParams.get("discard");
+    if (transfer !== null || discard !== null) {
+      const { inputs } = this.#deps.attachments;
+      if (!inputs) return failure("invalid_params");
+      if (discard !== null) {
+        await inputs.cancel(auth.node.device, discard);
+        return new Response(null, { status: 204 });
+      }
+      const max = await uploads.maxBytes();
+      if (Number(length) > max) return failure("attachment_too_large", { max_bytes: max });
+      const step = await inputs.upload(auth.node.device, transfer ?? "", url.searchParams.get("name") ?? "", Number(length), bodyChunks(request.body));
+      return step.ok ? json(step.value) : failure(step.error, step.data);
+    }
     const opened = await uploads.create({ name: url.searchParams.get("name") ?? "", mime: request.headers.get("content-type") ?? "", size: Number(length) });
     if (!opened.ok) return failure(opened.error, opened.data);
     const step = await uploads.append(opened.value.upload, 0, bodyChunks(request.body));
