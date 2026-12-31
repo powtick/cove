@@ -115,6 +115,9 @@ struct PluginDetailView: View {
         }
         .task(id: Reading(version: plugin?.installedVersion, reachable: domain?.isReachable == true)) {
             guard let domain, domain.isReachable, plugin != nil else { return }
+            #if DEBUG
+                if !coordinator.inbox.sampleCards.isEmpty { return }
+            #endif
             do throws(PluginFailure) {
                 types = try await coordinator.pluginDetails(id.pluginID, in: domain).manifest.events
             } catch {

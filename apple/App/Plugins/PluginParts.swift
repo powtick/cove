@@ -28,8 +28,8 @@ struct PluginIconView: View {
             }
         }
         .frame(width: size, height: size)
-        .clipShape(RoundedRectangle(cornerRadius:size/4))
-        .overlay(RoundedRectangle(cornerRadius:size/4).strokeBorder(CoveTheme.Colors.hair))
+        .clipShape(RoundedRectangle(cornerRadius: size / 4))
+        .overlay(RoundedRectangle(cornerRadius: size / 4).strokeBorder(CoveTheme.Colors.hair))
         .accessibilityHidden(true)
         // Read again once the domain is back, if it could not be read before.
         .task(id: Reading(icon: icon, reachable: domain.isReachable)) {
@@ -37,11 +37,16 @@ struct PluginIconView: View {
                 picture = nil
                 return
             }
-            picture=nil
+            picture = nil
             #if DEBUG
-            if icon=="mail" {picture=UIImage(named:"plugin-mail");return}
+                if ["mail", "memory"].contains(icon) {
+                    picture = UIImage(named: "plugin-" + icon)
+                    return
+                }
             #endif
-            if let png = await coordinator.pluginIcon(icon, in: domain), !Task.isCancelled { picture = UIImage(data: png) }
+            if let png = await coordinator.pluginIcon(icon, in: domain), !Task.isCancelled {
+                picture = UIImage(data: png)
+            }
         }
     }
 

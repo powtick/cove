@@ -64,23 +64,79 @@ final class InboxUITests: XCTestCase {
             thenHoldForDuration: 0.1)
     }
 
-    func testPluginApproval() {
-        let app = launch(["-cove-ui-approval"])
-        let tab = app.tabBars.buttons["Inbox"]
-        XCTAssertTrue(tab.waitForExistence(timeout: 10))
-        tab.tap()
-        let request = row("Move to Trash · Project notes", in: app)
-        XCTAssertTrue(request.waitForExistence(timeout: 5))
-        request.tap()
-        let approve = app.buttons["Move to Trash"]
-        XCTAssertTrue(approve.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Trash"].exists)
-        XCTAssertTrue(
-            app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Lee <lee@example.net>")).firstMatch
-                .exists)
-        keep("plugin-approval")
-        approve.tap()
-        XCTAssertTrue(request.waitForNonExistence(timeout: 5))
+    func testPluginApproval() throws {
+        try XCTSkipIf(wide, "Inbox and Manage tabs on iPhone")
+        let before = XCUIDevice.shared.appearance
+        defer { XCUIDevice.shared.appearance = before }
+        for dark in [false, true] {
+            XCUIDevice.shared.appearance = dark ? .dark : .light
+            let theme = dark ? "dark-" : "light-"
+            let app = launch(["-cove-ui-approval"])
+            open(app)
+            let trash = row("Move to Trash", in: app)
+            XCTAssertTrue(trash.waitForExistence(timeout: 10))
+            keep(theme + "pending")
+            side(app, 1).tap()
+            XCTAssertTrue(row("The review", in: app).waitForExistence(timeout: 5))
+            keep(theme + "unread")
+            side(app, 0).tap()
+            for (name, title, verb) in [
+                ("send", "Send project notes", "Send"), ("reply", "Reply to Lee", "Send"),
+                ("fallback", "Delete a page", "Approve"), ("unknown", "Future message", "Deny"),
+                ("choice", "Invite Lee", "Invite"), ("trash", "Move to Trash", "Move to Trash"),
+            ] {
+                let request = row(title, in: app)
+                XCTAssertTrue(request.waitForExistence(timeout: 5), title)
+                request.tap()
+                let approve = app.buttons[verb].firstMatch
+                XCTAssertTrue(approve.waitForExistence(timeout: 5), verb)
+                if name == "unknown" {
+                    XCTAssertTrue(app.staticTexts["Update the app to approve"].exists)
+                    XCTAssertFalse(app.buttons["Send"].exists)
+                } else {
+                    keep(theme + name)
+                }
+                if name == "trash" {
+                    XCTAssertTrue(app.staticTexts["Trash"].exists)
+                    XCTAssertTrue(
+                        app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Lee <lee@example.net>"))
+                            .firstMatch
+                            .exists)
+                    approve.tap()
+                    XCTAssertTrue(request.waitForNonExistence(timeout: 5))
+                    continue
+                }
+                if name == "choice" {
+                    let radio = app.buttons["approval-option-second"]
+                    radio.tap()
+                    app.buttons["approval-option-phone"].tap()
+                    let revision = app.descendants(matching: .any)["plugin-revision"].firstMatch
+                    revision.tap()
+                    revision.typeText("Try Monday instead")
+                    XCTAssertTrue(app.buttons["Return for changes"].waitForExistence(timeout: 5))
+                    keep(theme + "return")
+                    app.buttons["View session here"].tap()
+                    let back = app.navigationBars.buttons.element(boundBy: 0)
+                    XCTAssertTrue(back.waitForExistence(timeout: 5))
+                    keep(theme + "session")
+                    back.tap()
+                    XCTAssertTrue(radio.waitForExistence(timeout: 5))
+                    XCTAssertTrue(radio.isSelected && app.buttons["approval-option-phone"].isSelected)
+                    XCTAssertTrue((revision.value as? String)?.contains("Monday") == true)
+                }
+                app.buttons["Close"].firstMatch.tap()
+                XCTAssertTrue(approve.waitForNonExistence(timeout: 5))
+            }
+            app.tabBars.buttons["Manage"].tap()
+            app.buttons["Plugins"].firstMatch.tap()
+            let mail = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Mail")).firstMatch
+            XCTAssertTrue(mail.waitForExistence(timeout: 5))
+            keep(theme + "list")
+            mail.tap()
+            XCTAssertTrue(app.navigationBars["Mail"].waitForExistence(timeout: 10))
+            keep(theme + "detail")
+            app.terminate()
+        }
     }
 
     /// The number is on the inbox alone; the rows stand by what they came from, a topic's behind its line.

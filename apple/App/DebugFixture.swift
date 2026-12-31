@@ -64,7 +64,10 @@
             ) -> InboxEntry {
                 InboxEntry(
                     id: name, kind: kind, state: later ? .later : .open, version: 1, session: session.map(id),
-                    task: task, request: name, occurrence: "", plugin:card=="plugin" ? "mail":nil, pluginName:card=="plugin" ? demoCards[name]?.plugin:nil, pluginIcon:card=="plugin" ? "mail":nil,interactionKind: card,
+                    task: task, request: name, occurrence: "", plugin: card == "plugin" ? "mail" : nil,
+                    pluginName: card == "plugin" ? demoCards[name]?.plugin : nil,
+                    pluginIcon: card == "plugin" && name != "choice" ? (name == "fallback" ? "memory" : "mail") : nil,
+                    interactionKind: card,
                     waits: card != nil && name != "asked", reason: task == nil ? nil : "host_unreachable",
                     preview: preview, title: task == nil ? "Session" : "Nightly tests", agent: "claude-code",
                     at: .init(Date(timeIntervalSinceNow: Double(-60 * minute))), seen: seen)
@@ -78,7 +81,12 @@
                     return entry(
                         key, .pending, "203", key == "unknown" ? "Future message" : card.title, minute: i + 1,
                         card: "plugin")
-                }
+                } + [
+                    entry("nightly-failed", .error, nil, nil, minute: 60, task: "nightly"),
+                    entry("review", .done, "206", "The review is ready.", minute: 9),
+                    entry("read", .done, "203", "The toolchain is upgraded.", minute: 40, seen: true),
+                    entry("nightly-report", .done, "203", "All tests passed.", minute: 45, task: "nightly"),
+                ]
             }
             return [
                 entry("push", .pending, "203", "git push -u origin fix/retry-backoff", minute: 5, card: "permission"),
@@ -177,9 +185,18 @@
                 }
                 domain.replaceTasks(tasks, cursor: nil)
                 // Lab's one is signed out.
-                var plugins=fixture.plugins.filter { ($0.state == .loginExpired) == (index == 1) }
-                if ProcessInfo.processInfo.arguments.contains("-cove-ui-approval"),index==0,!plugins.isEmpty {
-                 plugins[0].icon="mail";plugins[0].name="Mail";plugins[0].description="Read, send and organize mail";plugins[0].account = .init(id:"sample",name:"team@example.org")
+                var plugins = fixture.plugins.filter { ($0.state == .loginExpired) == (index == 1) }
+                if ProcessInfo.processInfo.arguments.contains("-cove-ui-approval"), index == 0, !plugins.isEmpty {
+                    plugins[0].kind = "mail"
+                    plugins[0].key = "mail"
+                    plugins[0].installedVersion = "0.2.1"
+                    plugins[0].tools = []
+                    plugins[0].hasSettings = false
+                    plugins[0].update = nil
+                    plugins[0].icon = "mail"
+                    plugins[0].name = "Mail"
+                    plugins[0].description = "Read, send and organize mail"
+                    plugins[0].account = .init(id: "sample", name: "team@example.org")
                 }
                 domain.plugins.replace(plugins)
                 domain.plugins.replace(libraries: index == 0 ? fixture.pluginLibraries : [])
