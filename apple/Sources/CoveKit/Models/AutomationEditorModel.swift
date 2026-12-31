@@ -158,6 +158,30 @@ public final class AutomationEditorModel: Identifiable {
         if case .send(let action) = original?.action { return action.topic }
         return nil
     }
+    /// Picks a kind of event, or leaves one of several out; one of another plugin takes the place of those there were,
+    /// from every source again. A new automation says what the first one suggests until something else is written.
+    public func pick(_ kind: PluginEventType, of sender: DomainPlugins.Sender) {
+        guard var now = event, now.plugin == sender.id else {
+            let before = event.flatMap { event in
+                domain?.plugins.kinds(event.plugin)?.first { event.types.contains($0.type) }
+            }
+            event = .init(plugin: sender.id, types: [kind.type])
+            guard original == nil else { return }
+            if box.draftText == before?.prompt ?? "" { box.draftText = kind.prompt ?? "" }
+            if !name.isEmpty, name == before?.name { name = kind.name }
+            return
+        }
+        // A version without one of them leaves that one behind.
+        now.types.removeAll { type in !sender.kinds.contains { $0.type == type } }
+        if let index = now.types.firstIndex(of: kind.type) {
+            now.types.remove(at: index)
+        } else {
+            now.types.append(kind.type)
+        }
+        // The last one stays.
+        if !now.types.isEmpty { event = now }
+    }
+
     private var chosenTopic: String? { writes && destination.mode == .topic ? destination.topic?.id : nil }
 
     public var canSave: Bool {

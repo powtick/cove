@@ -89,10 +89,8 @@ struct InboxView: View {
             {
                 NavigationStack {
                     EventCardView(
-                        coordinator: coordinator,
-                        model: PluginEventCard(
-                            coordinator: coordinator, domain: domain, plugin: plugin, id: item.request),
-                        fallback: item.title,
+                        coordinator: coordinator, domain: domain, plugin: plugin, id: item.request,
+                        entry: item.id.entryID, fallback: item.title,
                         onJump: { id in
                             eventJump = id
                             request = nil

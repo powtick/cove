@@ -63,6 +63,25 @@ public final class DomainPlugins {
         return read.kinds
     }
 
+    /// A plugin that sends events, and which.
+    public struct Sender: Identifiable, Sendable {
+        public let plugin: Plugin
+        public let kinds: [PluginEventType]
+        public var id: String { plugin.id }
+    }
+
+    /// The plugins an automation can start on, as far as they are read.
+    public var senders: [Sender] {
+        sorted.compactMap { plugin in
+            guard let kinds = kinds(plugin.id), !kinds.isEmpty else { return nil }
+            return Sender(plugin: plugin, kinds: kinds)
+        }
+    }
+
+    public func loadSenders(in domain: DomainModel, using coordinator: AppCoordinator) async {
+        for plugin in sorted { await loadKinds(plugin.id, in: domain, using: coordinator) }
+    }
+
     public func valid(_ event: PluginEventSelection) -> Bool {
         guard let types = kinds(event.plugin), !event.types.isEmpty else { return false }
         return event.types.allSatisfy { name in types.contains { $0.type == name } }

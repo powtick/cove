@@ -349,6 +349,9 @@ public final class PluginEventFeed {
     /// Reads the newest page; what was read before stays until it is there.
     public func reload() async { await load(after: nil) }
 
+    /// What could not be read: the newest page, or the next one.
+    public func again() async { await load(after: isLoaded ? next : nil) }
+
     /// Reads on when the last event read comes into view.
     public func reached(_ event: PluginEvent) async {
         guard event.id == items.last?.id, let next else { return }

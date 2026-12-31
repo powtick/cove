@@ -1,15 +1,15 @@
 import CoveKit
 import SwiftUI
 
-/// Shared by the event composer and automation editor. Both lists stay scoped to the chosen domain.
+/// Where something goes (design/inbox.md §6), on an event's card and in an automation. “Existing” only leads to the list
+/// of what there is, `listing`: until one is picked there, nothing changed.
 struct EventDestinationPicker: View {
-    let coordinator: AppCoordinator
-    let domain: DomainModel
     @Binding var destination: EventDestination
+    let offers: EventOffers
+    /// The domain has topics.
+    let topics: Bool
     var automation = false
-    @State private var sessions = DestinationList(.session)
-    @State private var topics = DestinationList(.topic)
-    @State private var showing: EventDestination.Kind?
+    @Binding var listing: EventDestination.Kind?
 
     private var mode: EventDestination.Mode { destination.mode }
     private var name: LocalizedStringKey {
@@ -24,24 +24,22 @@ struct EventDestinationPicker: View {
 
     var body: some View {
         Menu {
-            if automation {
-                choice(.newSession, "A new session each time")
-                choice(.same, "The same session")
-                if sessions.available || destination.session != nil { choice(.session, "Existing Session") }
-                if domain.hasModule(.topics) && (topics.available || destination.topic != nil) {
-                    choice(.topic, "Existing Topic")
-                }
-            } else {
-                Menu {
-                    choice(.newSession, "New")
-                    if sessions.available || destination.session != nil { choice(.session, "Existing") }
-                } label: {
-                    label("Session", checked: mode == .session || mode == .newSession)
-                }
-                if domain.hasModule(.topics) {
+            Menu {
+                choice(.newSession, automation ? "New each time" : "New")
+                if automation { choice(.same, "The same one") }
+                if offers.sessions || destination.session != nil { choice(.session, "Existing") }
+            } label: {
+                label("Session", checked: [.session, .newSession, .same].contains(mode))
+            }
+            if topics {
+                let existing = offers.topics || destination.topic != nil
+                if automation {
+                    // It makes none.
+                    if existing { choice(.topic, "Topic") }
+                } else {
                     Menu {
                         choice(.newTopic, "New")
-                        if topics.available || destination.topic != nil { choice(.topic, "Existing") }
+                        if existing { choice(.topic, "Existing") }
                     } label: {
                         label("Topic", checked: mode == .topic || mode == .newTopic)
                     }
@@ -49,39 +47,19 @@ struct EventDestinationPicker: View {
             }
         } label: {
             HStack(spacing: CoveTheme.Space.tight) {
-                Text(name)
+                Text(name).lineLimit(1)
                 Image(systemName: "chevron.down")
             }.frame(minHeight: CoveTheme.Size.hit)
         }
+        .menuOrder(.fixed)
         .accessibilityIdentifier("event-destination")
-        .task(id: domain.id) {
-            sessions = DestinationList(.session)
-            topics = DestinationList(.topic)
-            await sessions.search("", in: domain, using: coordinator)
-            if domain.hasModule(.topics) { await topics.search("", in: domain, using: coordinator) }
-        }
-        .sheet(item: $showing) { kind in
-            DestinationResults(
-                coordinator: coordinator, domain: domain, list: kind == .topic ? topics : sessions,
-                selected: destination.selected?.id
-            ) { item in
-                destination.select(item, for: kind)
-                showing = nil
-            }
-        }
-        if mode == .session || mode == .topic {
+        if let selected = destination.selected {
             Button {
-                showing = mode == .topic ? .topic : .session
+                listing = mode == .topic ? .topic : .session
             } label: {
                 HStack(spacing: CoveTheme.Space.tight) {
-                    if let agent = destination.selected?.agent { AgentMarkImage(agentID: agent) }
-                    if let selected = destination.selected {
-                        Text(verbatim: selected.title).lineLimit(1)
-                    } else if mode == .topic {
-                        Text("Choose a Topic")
-                    } else {
-                        Text("Choose a Session")
-                    }
+                    if let agent = selected.agent { AgentMarkImage(agentID: agent) }
+                    Text(verbatim: selected.title.isEmpty ? String(localized: "Untitled") : selected.title).lineLimit(1)
                     Image(systemName: "chevron.down")
                 }.frame(minHeight: CoveTheme.Size.hit)
             }.accessibilityIdentifier("event-existing")
@@ -90,9 +68,11 @@ struct EventDestinationPicker: View {
 
     private func choice(_ value: EventDestination.Mode, _ name: LocalizedStringKey) -> some View {
         Button {
-            destination.mode = value
-            if value == .session { showing = .session }
-            if value == .topic { showing = .topic }
+            switch value {
+            case .session: listing = .session
+            case .topic: listing = .topic
+            default: destination.mode = value
+            }
         } label: {
             label(name, checked: mode == value)
         }
@@ -103,53 +83,79 @@ struct EventDestinationPicker: View {
     }
 }
 
-private struct DestinationResults: View {
-    let coordinator: AppCoordinator
-    let domain: DomainModel
-    let list: DestinationList
-    let selected: String?
-    let pick: (EventDestination.Choice) -> Void
+/// The sessions or topics there are, the last active first. A pick goes back with it, and so does nothing picked.
+struct DestinationPage: View {
+    @Binding private var destination: EventDestination
+    @State private var list: DestinationList
     @State private var query = ""
     @Environment(\.dismiss) private var dismiss
+
+    init(
+        coordinator: AppCoordinator, domain: DomainModel, kind: EventDestination.Kind,
+        destination: Binding<EventDestination>
+    ) {
+        _destination = destination
+        let selected = kind == .topic ? destination.wrappedValue.topic : destination.wrappedValue.session
+        _list = State(initialValue: DestinationList(kind, selected: selected, in: domain, using: coordinator))
+    }
+
     private var topic: Bool { list.kind == .topic }
+    private var selected: String? { (topic ? destination.topic : destination.session)?.id }
+
     var body: some View {
-        NavigationStack {
-            List {
-                ForEach(list.items) { item in
-                    Button {
-                        pick(item)
-                    } label: {
-                        HStack(spacing: CoveTheme.Space.s1) {
-                            if let agent = item.agent { AgentMarkImage(agentID: agent) }
-                            VStack(alignment: .leading, spacing: CoveTheme.Space.tight) {
-                                Text(verbatim: item.title)
-                                if !item.detail.isEmpty {
-                                    Text(verbatim: item.detail).font(CoveTheme.Typography.footnote).foregroundStyle(
-                                        CoveTheme.Colors.text2)
-                                }
-                            }
-                            Spacer()
-                            if item.id == selected {
-                                Image(systemName: "checkmark").foregroundStyle(CoveTheme.Colors.accent)
-                            }
-                        }
-                        .contentShape(Rectangle())
-                    }.buttonStyle(.plain)
-                        .task { await list.reached(item, in: domain, using: coordinator) }
+        List {
+            ForEach(list.items) { item in
+                Button {
+                    destination.select(item, for: list.kind)
+                    dismiss()
+                } label: {
+                    row(item)
                 }
-                if list.loading {
-                    ProgressView()
-                } else if list.failed {
-                    Text("Couldn't load the details").foregroundStyle(CoveTheme.Colors.err)
-                } else if list.items.isEmpty {
-                    if topic { Text("No matching topics") } else { Text("No matching sessions") }
+                .buttonStyle(.coveLabelRow)
+                .accessibilityAddTraits(item.id == selected ? .isSelected : [])
+                .task { await list.reached(item) }
+            }
+            if let failure = list.failure {
+                FailureLine(
+                    sentence: failure.sentence(String(localized: "Couldn't load the list")), details: failure.details,
+                    again: { Task { await list.search(query) } })
+            } else if !list.loaded {
+                LoadingBarsView()
+            } else if list.items.isEmpty {
+                (topic ? Text("No matching topics") : Text("No matching sessions"))
+                    .foregroundStyle(CoveTheme.Colors.text3)
+            }
+        }
+        .navigationTitle(topic ? "Topic" : "Session")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.visible, for: .navigationBar)
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always))
+        .task(id: query) {
+            // What is typed in one go is asked for once.
+            if !query.isEmpty { try? await Task.sleep(for: .milliseconds(120)) }
+            if !Task.isCancelled { await list.search(query) }
+        }
+    }
+
+    private func row(_ item: EventDestination.Choice) -> some View {
+        HStack(spacing: CoveTheme.Space.s1) {
+            if let agent = item.agent {
+                AgentMarkView(agentID: agent)
+            } else {
+                Image(systemName: "list.bullet.indent").foregroundStyle(CoveTheme.Colors.text2)
+            }
+            VStack(alignment: .leading, spacing: CoveTheme.Space.tight) {
+                Text(verbatim: item.title.isEmpty ? String(localized: "Untitled") : item.title)
+                    .foregroundStyle(CoveTheme.Colors.text)
+                if !item.detail.isEmpty {
+                    Text(verbatim: item.detail).font(CoveTheme.Typography.footnote)
+                        .foregroundStyle(CoveTheme.Colors.text2)
                 }
             }
-            .navigationTitle(topic ? Text("Choose a Topic") : Text("Choose a Session"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
-            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always))
-            .task(id: query) { await list.search(query, in: domain, using: coordinator) }
+            Spacer(minLength: 0)
+            if item.id == selected { Image(systemName: "checkmark").foregroundStyle(CoveTheme.Colors.accent) }
         }
+        .frame(minHeight: CoveTheme.Size.row)
+        .contentShape(Rectangle())
     }
 }

@@ -21,12 +21,12 @@ public struct InboxItem: Identifiable, Hashable, Sendable {
     /// What it came from, in the order the page has them.
     public enum Source: CaseIterable, Sendable { case sessions, topics, automations, plugins }
 
-    public let id: ScopedEntryID
+    public private(set) var id: ScopedEntryID
     public let kind: Kind
     public var place: Place
     public let version: Int
     public let session: ScopedSessionID?
-    public let event: InboxEntry.EventEntry?
+    public private(set) var event: InboxEntry.EventEntry?
     public let plugin: String?
     public let pluginIcon: String?
     public let pluginName: String?
@@ -37,7 +37,7 @@ public struct InboxItem: Identifiable, Hashable, Sendable {
     public let source: Source
     /// The background agent it is about, seen from its session.
     public let rootAgent: String?
-    public let request: String
+    public private(set) var request: String
     public let occurrence: String
     let card: String?
     public var pluginRequest: Bool { card == "plugin" }
@@ -45,9 +45,9 @@ public struct InboxItem: Identifiable, Hashable, Sendable {
     public let waits: Bool
     let reason: String?
     let preview: String?
-    public let title: String
+    public private(set) var title: String
     public let agent: String?
-    public let at: String
+    public private(set) var at: String
     public let seen: Bool
 
     /// What the lists say of its session: the topic it is in, whether an automation opened it, its title and agent.
@@ -88,6 +88,15 @@ public struct InboxItem: Identifiable, Hashable, Sendable {
         agent = known?.agent ?? entry.agent
         at = entry.at.rawValue
         seen = entry.seen
+    }
+
+    /// What an event's card showed of it, as a row of its own.
+    func part(_ shown: InboxModel.Glimpse) -> InboxItem {
+        var part = self
+        part.id = ScopedEntryID(domainID: id.domainID, entryID: "\(id.entryID)/\(shown.through)")
+        (part.request, part.title, part.at) = (shown.through, shown.title, shown.at)
+        part.event?.count = shown.count
+        return part
     }
 
     public var tab: Tab { place == .later ? .later : kind == .done ? .unread : .todo }

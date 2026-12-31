@@ -194,6 +194,33 @@ struct InboxModelTests {
         #expect(await sent(CoveOps.inboxRestore.name, h).map { $0["version"]?.intValue } == [2])
     }
 
+    @Test func aCardTakesOnlyWhatItShowed() async throws {
+        var row = entry("mail", .pending)
+        row.request = "e3"
+        row.event = .init(type: "mail", test: false, count: 3)
+        let (h, inbox) = try await harness([row])
+        let done = InboxDoneResult(entry: entry("part", .pending, state: .done, version: 1), remaining: row)
+        try await h.server.reply(CoveOps.inboxDone.name, with: done)
+        try await h.server.reply(
+            CoveOps.inboxRestore.name, with: InboxDoneResult(entry: entry("part", .pending, version: 2)))
+        // The card was opened at the second; a third has come since.
+        inbox.move(
+            try item("mail", h), to: .done,
+            shown: .init(through: "e2", title: "Second", at: "2026-12-07T00:59:00.000Z", count: 2))
+        #expect(rows(inbox) == ["mail", "(mail/e2)"])
+        await answered(inbox)
+        let call = await sent(CoveOps.inboxDone.name, h).first
+        #expect(call?["entry"]?.stringValue == "mail" && call?["through"]?.stringValue == "e2")
+        #expect(call?["version"] == nil)
+        // Taken back it is an entry of its own.
+        inbox.undo(ScopedEntryID(domainID: h.domain.id, entryID: "mail/e2"))
+        h.domain.replaceInbox([row, entry("part", .pending, version: 2)], cursor: nil)
+        await answered(inbox)
+        let back = await sent(CoveOps.inboxRestore.name, h).first
+        #expect(back?["entry"]?.stringValue == "part" && back?["version"]?.intValue == 1)
+        #expect(Set(rows(inbox)) == ["mail", "part"])
+    }
+
     @Test func leftAloneItGoesByItself() async throws {
         let (h, inbox) = try await harness([entry("a")])
         inbox.undoTime = .milliseconds(50)

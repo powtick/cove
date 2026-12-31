@@ -113,26 +113,6 @@
         }
       }
     },
-    "Choose a Session": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "选择对话"
-          }
-        }
-      }
-    },
-    "Choose a Topic": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "选择话题"
-          }
-        }
-      }
-    },
     "No matching sessions": {
       "localizations": {
         "zh-Hans": {
@@ -183,12 +163,72 @@
         }
       }
     },
-    "Sent to %@": {
+    "Couldn't hand it over": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已交给 %@"
+            "value": "没能交出去"
+          }
+        }
+      }
+    },
+    "Couldn't confirm it was handed over": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还不知道有没有交出去"
+          }
+        }
+      }
+    },
+    "Couldn't load the list": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法加载列表"
+          }
+        }
+      }
+    },
+    "New each time": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每次新建"
+          }
+        }
+      }
+    },
+    "The same one": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同一个"
+          }
+        }
+      }
+    },
+    "Previous Page": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上一页"
+          }
+        }
+      }
+    },
+    "Next Page": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下一页"
           }
         }
       }
@@ -209,16 +249,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "事件"
-          }
-        }
-      }
-    },
-    "Plugin": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "插件"
           }
         }
       }

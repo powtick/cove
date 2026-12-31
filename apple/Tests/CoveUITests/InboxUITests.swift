@@ -95,6 +95,29 @@ final class InboxUITests: XCTestCase {
         XCTAssertTrue(selected.label.contains("Billing export"))
     }
 
+    /// The keyboard is up and what is under the box stands on it.
+    private func above(_ button: XCUIElement, in app: XCUIApplication) {
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(button.wait(for: \.isHittable, toEqual: true, timeout: 3), "the keyboard covers the card's box")
+    }
+
+    private func box(_ app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any)["plugin-revision"].firstMatch
+    }
+
+    /// The menu's “Existing”, or in an automation its “Topic”, leads to a page of what there is; back without a pick
+    /// nothing has changed.
+    private func openTopics(_ app: XCUIApplication, automation: Bool = false) {
+        let menu = app.buttons["event-destination"].firstMatch
+        XCTAssertTrue(menu.waitForExistence(timeout: 5))
+        menu.tap()
+        let topic = app.buttons["Topic"].firstMatch
+        XCTAssertTrue(topic.waitForExistence(timeout: 5))
+        topic.tap()
+        if !automation { app.buttons["Existing"].firstMatch.tap() }
+        XCTAssertTrue(app.navigationBars["Topic"].waitForExistence(timeout: 5))
+    }
+
     func testEventAutomation() throws {
         try XCTSkipIf(wide, "Inbox and Manage tabs on iPhone")
         for style in ["light", "dark", "largest"] {
@@ -113,12 +136,24 @@ final class InboxUITests: XCTestCase {
             let editor = app.navigationBars["New Automation"].firstMatch
             XCTAssertTrue(editor.waitForExistence(timeout: 6))
             XCTAssertTrue(app.buttons["event-sources"].firstMatch.waitForExistence(timeout: 5))
+            keep(style + "-automation-trigger")
+            // The event is one row; its page has a section for each plugin.
+            XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Plugin")).firstMatch.exists)
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Event, New mail")).firstMatch.tap()
+            let kind = app.buttons["New mail"].firstMatch
+            XCTAssertTrue(app.navigationBars["Event"].waitForExistence(timeout: 5) && kind.exists)
+            kind.tap()
+            XCTAssertTrue(kind.isSelected, "one always stays")
+            keep(style + "-automation-events")
+            app.navigationBars["Event"].buttons.firstMatch.tap()
             let menu = app.buttons["event-destination"].firstMatch
             for _ in 0..<3 where !menu.isHittable { app.swipeUp() }
-            XCTAssertTrue(menu.waitForExistence(timeout: 5))
             keep(style + "-automation")
-            menu.tap()
-            app.buttons["Existing Topic"].firstMatch.tap()
+            openTopics(app, automation: true)
+            app.navigationBars["Topic"].buttons.firstMatch.tap()
+            XCTAssertTrue(menu.waitForExistence(timeout: 5))
+            XCTAssertTrue(menu.label.contains("A new session each time"))
+            openTopics(app, automation: true)
             selectBilling(app)
             keep(style + "-automation-topic")
             app.terminate()
@@ -137,16 +172,20 @@ final class InboxUITests: XCTestCase {
             pluginEvents(app)
             let toggle = app.switches["Put in Inbox"].firstMatch
             XCTAssertTrue(toggle.waitForExistence(timeout: 5))
-            toggle.switches.firstMatch.tap()
-            XCTAssertTrue(app.buttons["event-sources"].firstMatch.waitForExistence(timeout: 5))
+            let sources = app.buttons["event-sources"].firstMatch
+            XCTAssertTrue(sources.waitForExistence(timeout: 5))
             if style != "largest" {
-                let rows = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Ari Chen"))
-                let ordinary = rows.element(boundBy: 2)
-                XCTAssertTrue(ordinary.waitForExistence(timeout: 5))
-                XCTAssertTrue(rows.firstMatch.label.contains("Needs Action"))
-                XCTAssertEqual(rows.firstMatch.frame.height, ordinary.frame.height, accuracy: 1)
+                let waits = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Ari Chen")).firstMatch
+                let given = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Lin Yue")).firstMatch
+                XCTAssertTrue(waits.waitForExistence(timeout: 5) && given.exists)
+                XCTAssertTrue(waits.label.contains("Needs Action · Ari Chen · Inbox"))
+                XCTAssertEqual(waits.frame.height, given.frame.height, accuracy: 0.5)
             }
             keep(style + "-events")
+            toggle.switches.firstMatch.tap()
+            XCTAssertTrue(sources.waitForNonExistence(timeout: 5))
+            toggle.switches.firstMatch.tap()
+            XCTAssertTrue(sources.waitForExistence(timeout: 5))
             let test = app.buttons["Send Test Event"].firstMatch
             reveal(test, in: app)
             test.tap()
@@ -157,19 +196,16 @@ final class InboxUITests: XCTestCase {
             reveal(row, in: app)
             XCTAssertTrue(row.waitForExistence(timeout: 5))
             row.tap()
-            let field = app.textFields.firstMatch
+            let field = box(app)
             XCTAssertTrue(field.waitForExistence(timeout: 5))
             field.tap()
-            app.buttons["event-destination"].firstMatch.tap()
-            app.buttons["Topic"].firstMatch.tap()
-            app.buttons["Existing"].firstMatch.tap()
+            openTopics(app)
             selectBilling(app)
             app.buttons["Send"].firstMatch.tap()
             XCTAssertTrue(
                 app.staticTexts["Check the schedule and draft a reply."].firstMatch.waitForExistence(timeout: 6))
             app.navigationBars.buttons.firstMatch.tap()
-            let recipient = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Sent to")).firstMatch
-            XCTAssertTrue(recipient.waitForExistence(timeout: 5))
+            XCTAssertTrue(app.buttons["View session here"].firstMatch.waitForExistence(timeout: 5))
             app.terminate()
         }
     }
@@ -193,32 +229,86 @@ final class InboxUITests: XCTestCase {
             XCTAssertTrue(earlier.waitForExistence(timeout: 6))
             keep(style + "-card")
             earlier.tap()
-            XCTAssertTrue(app.staticTexts["Could we move delivery to Friday?"].firstMatch.waitForExistence(timeout: 5))
+            let before = app.staticTexts["Could we move delivery to Friday?"].firstMatch
+            XCTAssertTrue(before.waitForExistence(timeout: 5))
+            before.tap()
             keep(style + "-merged")
             earlier.tap()
-            let field = app.textFields.firstMatch
-            XCTAssertTrue(field.waitForExistence(timeout: 4))
+            let field = box(app)
+            let (send, done) = (app.buttons["Send"].firstMatch, app.buttons["Done"].firstMatch)
+            XCTAssertTrue(done.waitForExistence(timeout: 4) && !send.exists)
             field.tap()
+            XCTAssertTrue(send.waitForExistence(timeout: 4) && !done.exists)
+            keep(style + "-asked")
+            // The suggestion is selected: what is typed takes its place.
+            field.typeText("Ask for Monday")
+            XCTAssertEqual(field.value as? String, "Ask for Monday")
             let menu = app.buttons["event-destination"].firstMatch
-            XCTAssertTrue(menu.waitForExistence(timeout: 4))
             menu.tap()
             XCTAssertTrue(app.buttons["Topic"].firstMatch.waitForExistence(timeout: 5))
             keep(style + "-target")
             app.buttons["Topic"].firstMatch.tap()
+            XCTAssertTrue(app.buttons["Existing"].firstMatch.waitForExistence(timeout: 5))
+            keep(style + "-target-topic")
             app.buttons["Existing"].firstMatch.tap()
-            let search = app.searchFields.firstMatch
-            XCTAssertTrue(search.waitForExistence(timeout: 4))
+            XCTAssertTrue(app.navigationBars["Topic"].waitForExistence(timeout: 5))
+            // Back without a pick nothing has changed, and the box has the keyboard again.
+            app.navigationBars["Topic"].buttons.firstMatch.tap()
+            XCTAssertTrue(send.waitForExistence(timeout: 5))
+            XCTAssertTrue(menu.label.contains("New Session") && (field.value as? String) == "Ask for Monday")
+            above(send, in: app)
+            // So it is after the agent, device and folder.
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Claude Code · ")).firstMatch.tap()
+            let environment = app.navigationBars["Choose Environment"]
+            XCTAssertTrue(environment.waitForExistence(timeout: 5))
+            environment.buttons["Close"].firstMatch.tap()
+            XCTAssertTrue(environment.waitForNonExistence(timeout: 5))
+            above(send, in: app)
+            openTopics(app)
             keep(style + "-topics")
+            let search = app.searchFields.firstMatch
             search.tap()
             search.typeText("Billing")
             selectBilling(app)
-            XCTAssertTrue(app.buttons["Send"].firstMatch.waitForExistence(timeout: 4))
-            app.buttons["Send"].firstMatch.tap()
-            XCTAssertTrue(
-                app.staticTexts["Check the schedule and draft a reply."].firstMatch.waitForExistence(timeout: 6))
+            XCTAssertEqual(field.value as? String, "Ask for Monday")
+            above(send, in: app)
+            keep(style + "-ready")
+            send.tap()
+            XCTAssertTrue(app.staticTexts["Ask for Monday"].firstMatch.waitForExistence(timeout: 6))
             keep(style + "-sent")
             app.navigationBars.buttons.firstMatch.tap()
-            XCTAssertTrue(earlier.waitForExistence(timeout: 4))
+            // Handed over the card stays, with its session and nothing left to do.
+            XCTAssertTrue(app.buttons["View session here"].firstMatch.waitForExistence(timeout: 5))
+            XCTAssertTrue(send.waitForNonExistence(timeout: 3), "the session's own is gone with it")
+            XCTAssertTrue(earlier.exists && !done.exists)
+            keep(style + "-back")
+            app.buttons["Close"].firstMatch.tap()
+            XCTAssertTrue(row.waitForNonExistence(timeout: 5))
+            app.terminate()
+        }
+    }
+
+    /// Twelve earlier events come ten at a time; the arrows stay where they were pressed on the shorter last page.
+    func testEventEarlier() throws {
+        try XCTSkipIf(wide, "Inbox and Manage tabs on iPhone")
+        for style in ["light", "dark"] {
+            let app = launch(["-cove-ui-events"] + (style == "dark" ? ["-cove-ui-dark"] : []))
+            open(app)
+            let row = row("Nightly build #412", in: app)
+            reveal(row, in: app)
+            row.tap()
+            let earlier = app.buttons["12 earlier"].firstMatch
+            XCTAssertTrue(earlier.waitForExistence(timeout: 6))
+            earlier.tap()
+            let next = app.buttons["Next Page"].firstMatch
+            XCTAssertTrue(next.waitForExistence(timeout: 6))
+            app.swipeUp()
+            keep(style + "-earlier-first")
+            let place = next.frame
+            next.tap()
+            XCTAssertTrue(app.staticTexts["11–12 / 12"].firstMatch.waitForExistence(timeout: 4))
+            XCTAssertEqual(next.frame, place)
+            keep(style + "-earlier-last")
             app.terminate()
         }
     }

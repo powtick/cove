@@ -18,7 +18,8 @@ struct AutomationEventTitle: View {
             if missing {
                 Text("Plugin or event unavailable").foregroundStyle(CoveTheme.Colors.err)
             } else {
-                let parts = (chip ? [] : [plugin?.name ?? event.plugin]) + names
+                let kinds = names.joined(separator: String(localized: "plugin.comma"))
+                let parts = (chip ? [] : [plugin?.name ?? event.plugin]) + [kinds]
                 Text(verbatim: parts.joined(separator: " · "))
             }
         }
@@ -28,6 +29,7 @@ struct AutomationEventTitle: View {
     }
 }
 
+/// Which events start it, in one row, and where from.
 struct AutomationEventFields: View {
     @Bindable var model: AutomationEditorModel
     let domain: DomainModel
@@ -35,90 +37,80 @@ struct AutomationEventFields: View {
     let selection: PluginEventSelection
     @State private var observed: [PluginAccount] = []
 
-    private var plugins: [Plugin] {
-        domain.plugins.sorted.filter { $0.state != .disabled && domain.plugins.kinds($0.id)?.isEmpty != true }
-    }
     private var selected: [PluginEventType] {
         (domain.plugins.kinds(selection.plugin) ?? []).filter { selection.types.contains($0.type) }
     }
 
     var body: some View {
-        Menu {
-            ForEach(plugins, id: \.id) { plugin in
-                Button {
-                    choose(plugin.id)
-                } label: {
-                    let title = [plugin.name, plugin.account?.name].compactMap { $0 }.joined(separator: " · ")
-                    if plugin.id == selection.plugin {
-                        Label(title, systemImage: "checkmark")
-                    } else {
-                        Text(verbatim: title)
-                    }
-                }
-            }
-        } label: {
-            LabeledContent("Plugin") {
-                if let p = plugins.first(where: { $0.id == selection.plugin }) {
-                    HStack(spacing: CoveTheme.Space.s1) {
-                        PluginIconView(
-                            coordinator: coordinator, domain: domain, icon: p.icon, size: CoveTheme.Size.pluginInline)
-                        Text(verbatim: p.name)
-                    }
-                } else {
-                    Text("Plugin or event unavailable").foregroundStyle(CoveTheme.Colors.err)
-                }
-            }
-        }
-        .task(id: domain.plugins.sorted.map(\.version)) {
-            for p in plugins {
-                await domain.plugins.loadKinds(p.id, in: domain, using: coordinator)
-                if !Task.isCancelled, model.event?.plugin == "", domain.plugins.kinds(p.id)?.isEmpty == false {
-                    choose(p.id)
-                }
-            }
-        }
-        Menu {
-            ForEach(domain.plugins.kinds(selection.plugin) ?? [], id: \.type) { kind in
-                let checked = selection.types.contains(kind.type)
-                Button {
-                    var filter = selection
-                    if checked { filter.types.removeAll { $0 == kind.type } } else { filter.types.append(kind.type) }
-                    model.event = filter
-                    suggest()
-                } label: {
-                    if checked { Label(kind.name, systemImage: "checkmark") } else { Text(verbatim: kind.name) }
-                }.disabled(checked && selection.types.count == 1)
-            }
+        NavigationLink {
+            AutomationEventPage(model: model, domain: domain, coordinator: coordinator)
         } label: {
             LabeledContent("Event") {
                 if domain.plugins.valid(selection) {
-                    Text(verbatim: selected.map(\.name).joined(separator: " · "))
-                } else {
+                    Text(verbatim: selected.map(\.name).joined(separator: String(localized: "plugin.comma")))
+                } else if domain.plugins.kinds(selection.plugin) != nil || domain.plugins.items[selection.plugin] == nil
+                {
                     Text("Plugin or event unavailable").foregroundStyle(CoveTheme.Colors.err)
                 }
             }
         }
+        // What was known stays until the next answer.
         .task(id: PluginEventSelection(plugin: selection.plugin, types: selection.types)) {
-            observed = []
+            var found: [PluginAccount] = []
             for type in selection.types {
                 let page = try? await coordinator.eventPage(
                     .init(plugin: selection.plugin, type: type, withSources: true, limit: 1), in: domain)
-                if !Task.isCancelled { observed += page?.sources ?? [] }
+                found += page?.sources ?? []
             }
+            if !Task.isCancelled { observed = found }
         }
         EventSourceMenu(name: selected.first?.sourceName, observed: observed, selected: selection.sources) {
             model.event?.sources = $0
         }
     }
+}
 
-    private func choose(_ id: String) {
-        guard let first = domain.plugins.kinds(id)?.first else { return }
-        model.event = .init(plugin: id, types: [first.type])
-        suggest()
+/// The plugins that send events, a section each, and which. Several of one plugin can be picked; one of another takes
+/// their place.
+private struct AutomationEventPage: View {
+    let model: AutomationEditorModel
+    let domain: DomainModel
+    let coordinator: AppCoordinator
+
+    var body: some View {
+        List {
+            ForEach(domain.plugins.senders) { sender in
+                Section {
+                    ForEach(sender.kinds, id: \.type) { kind in row(kind, of: sender) }
+                } header: {
+                    HStack(spacing: CoveTheme.Space.s1) {
+                        PluginIconView(
+                            coordinator: coordinator, domain: domain, icon: sender.plugin.icon,
+                            size: CoveTheme.Size.pluginInline)
+                        Text(
+                            verbatim: [sender.plugin.name, sender.plugin.account?.name].compactMap(\.self)
+                                .joined(separator: " · "))
+                    }
+                }
+            }
+        }
+        .navigationTitle("Event")
+        .navigationBarTitleDisplayMode(.inline)
     }
-    private func suggest() {
-        guard model.original == nil, model.box.draftText.isEmpty, let picked = model.event else { return }
-        model.box.draftText =
-            domain.plugins.kinds(picked.plugin)?.first(where: { picked.types.contains($0.type) })?.prompt ?? ""
+
+    private func row(_ kind: PluginEventType, of sender: DomainPlugins.Sender) -> some View {
+        let checked = model.event?.plugin == sender.id && model.event?.types.contains(kind.type) == true
+        return Button {
+            model.pick(kind, of: sender)
+        } label: {
+            HStack {
+                Text(verbatim: kind.name).foregroundStyle(CoveTheme.Colors.text)
+                Spacer(minLength: 0)
+                if checked { Image(systemName: "checkmark").foregroundStyle(CoveTheme.Colors.accent) }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.coveLabelRow)
+        .accessibilityAddTraits(checked ? .isSelected : [])
     }
 }

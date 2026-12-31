@@ -13,45 +13,60 @@ struct PluginDecision: View {
     @Environment(\.dismiss) private var dismiss
     @State private var card: PluginApprovalResult?
     @State private var unread: PluginFailure?
+    @State private var opened: ScopedSessionID?
 
     var body: some View {
-        PluginCardSheet(
-            item: item, coordinator: coordinator, plugin: card?.plugin, account: card?.account,
-            title: card?.title ?? item.text, conversation: conversation, jump: onJump
-        ) {
-            if let card {
-                PluginBlocks(blocks: card.blocks, selections: edited(\.selections)).disabled(draft.sending)
-            } else if item.kind != .pending {
-                Text(verbatim: item.text)
-            } else if let unread {
-                failure(unread.sentence(String(localized: "Couldn't load the details")), unread.details)
-            } else {
-                LoadingBarsView()
-            }
-        } footer: {
-            if item.kind == .pending {
-                PluginOrigin(item: item, coordinator: coordinator, device: card?.device, onJump: onJump)
-                if let error = draft.failure {
-                    failure(
-                        draft.sending
-                            ? String(localized: "Couldn't confirm the result, check the service first")
-                            : error.sentence(String(localized: "Couldn't send the answer")), error.details)
+        NavigationStack {
+            PluginCardContents(
+                domainID: item.id.domainID, icon: item.pluginIcon, coordinator: coordinator,
+                plugin: card?.plugin ?? item.pluginName ?? item.title, account: card?.account,
+                title: card?.title ?? item.text, opened: $opened, conversation: conversation, jump: { _ in onJump() }
+            ) {
+                if let card {
+                    PluginBlocks(blocks: card.blocks, selections: edited(\.selections)).disabled(draft.sending)
+                } else if item.kind != .pending {
+                    Text(verbatim: item.text)
+                } else {
+                    CardUnread(failure: unread, again: reachable ? { Task { await read() } } : nil)
                 }
-                // Keeps its room while the card is read, so nothing moves when it comes.
-                answer.disabled(card == nil || draft.sending).opacity(card == nil ? 0 : 1)
-                    .accessibilityHidden(card == nil)
+            } footer: {
+                origin
+                if item.kind == .pending {
+                    if let error = draft.failure {
+                        CardFailure(
+                            sentence: draft.sending
+                                ? String(localized: "Couldn't confirm the result, check the service first")
+                                : error.sentence(String(localized: "Couldn't send the answer")), details: error.details)
+                    }
+                    // Keeps its room while the card is read, so nothing moves when it comes.
+                    answer.disabled(card == nil || draft.sending).opacity(card == nil ? 0 : 1)
+                        .accessibilityHidden(card == nil)
+                }
             }
         }
         .onAppear { inbox.openCard(item) }
         // Read again once the hub is back; what was read stays until then.
-        .task(id: reachable) {
-            guard item.kind == .pending else { return }
-            do throws(PluginFailure) {
-                card = try await inbox.approval(for: item)
-                unread = nil
-            } catch {
-                if !Task.isCancelled { unread = error }
-            }
+        .task(id: reachable) { await read() }
+    }
+
+    private func read() async {
+        guard item.kind == .pending else { return }
+        do throws(PluginFailure) {
+            card = try await inbox.approval(for: item)
+            unread = nil
+        } catch {
+            if !Task.isCancelled { unread = error }
+        }
+    }
+
+    /// Where it was asked, on a card that is dealt with too.
+    @ViewBuilder private var origin: some View {
+        let device = card?.device ?? item.device
+        let name = [item.session != nil ? item.title : nil, device].compactMap(\.self).joined(separator: " · ")
+        if let id = item.session, let session = coordinator.appStore.domain(id: id.domainID)?.sessions[id.sessionID] {
+            CardSession(title: name, agent: session.summary.agent.id, open: { opened = id }, jump: onJump)
+        } else if !name.isEmpty {
+            Text(verbatim: name).font(CoveTheme.Typography.footnote)
         }
     }
 
@@ -60,45 +75,19 @@ struct PluginDecision: View {
             CardInput(label: "Or tell it what to change", text: edited(\.reason))
             HStack {
                 if draft.revision != nil {
-                    Button {
-                        decide(false)
-                    } label: {
-                        Text("Return for changes")
-                            .foregroundStyle(label(CoveTheme.Colors.onAccent, enabled: !draft.sending))
-                            .frame(maxWidth: .infinity)
-                    }.buttonStyle(.borderedProminent).tint(CoveTheme.Colors.accent)
+                    CardButton(title: Text("Return for changes"), main: CoveTheme.Colors.accent) { decide(false) }
                 } else {
-                    Button {
-                        decide(false)
-                    } label: {
-                        Text("Deny").foregroundStyle(label(CoveTheme.Colors.text, enabled: !draft.sending))
-                            .frame(maxWidth: .infinity)
-                    }.buttonStyle(.bordered)
+                    CardButton(title: Text("Deny")) { decide(false) }
                     if card?.understood != false {
-                        let ready = card?.ready(draft.selections) == true
-                        Button {
-                            decide(true)
-                        } label: {
-                            Text(verbatim: card?.verb ?? String(localized: "Approve"))
-                                .foregroundStyle(label(CoveTheme.Colors.onAccent, enabled: ready && !draft.sending))
-                                .frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.borderedProminent).tint(
-                            card?.danger == true ? CoveTheme.Colors.err : CoveTheme.Colors.accent
-                        )
-                        .disabled(!ready)
+                        CardButton(
+                            title: Text(verbatim: card?.verb ?? String(localized: "Approve")),
+                            main: card?.danger == true ? CoveTheme.Colors.err : CoveTheme.Colors.accent,
+                            ready: card?.ready(draft.selections) == true
+                        ) { decide(true) }
                     }
                 }
             }.controlSize(.large)
         }
-    }
-
-    /// A disabled button loses its fill, and the system dims its label in light only.
-    private func label(_ color: Color, enabled: Bool) -> Color { enabled ? color : CoveTheme.Colors.text2 }
-
-    /// In line with what stands around it.
-    private func failure(_ sentence: String, _ details: String) -> some View {
-        FailureLine(sentence: sentence, details: details).padding(.horizontal, -CoveTheme.Space.s1)
     }
 
     private func edited<Value>(_ part: WritableKeyPath<CardDraft, Value> & Sendable) -> Binding<Value> {

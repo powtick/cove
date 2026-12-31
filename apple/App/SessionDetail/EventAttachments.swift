@@ -40,9 +40,7 @@ struct EventAttachments: View {
             if let coordinator, let domainID, let domain = coordinator.appStore.domain(id: domainID) {
                 NavigationStack {
                     EventCardView(
-                        coordinator: coordinator,
-                        model: PluginEventCard(
-                            coordinator: coordinator, domain: domain, plugin: event.plugin, id: event.id),
+                        coordinator: coordinator, domain: domain, plugin: event.plugin, id: event.id, entry: nil,
                         fallback: event.title)
                 }
             }

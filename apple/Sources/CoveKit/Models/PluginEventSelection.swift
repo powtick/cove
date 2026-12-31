@@ -18,9 +18,12 @@ public struct PluginEventSelection: Hashable, Sendable {
         .event(.init(plugin: plugin, types: types, sources: sources.isEmpty ? nil : sources))
     }
 
+    /// In one order whatever is picked: no row moves under the finger.
     public static func choices(observed: [PluginAccount], selected: [PluginAccount]) -> [PluginAccount] {
         var seen = Set<String>()
-        return (observed + selected).filter { seen.insert($0.id).inserted }
+        return (observed + selected).filter { seen.insert($0.id).inserted }.sorted {
+            ($0.name, $0.id) < ($1.name, $1.id)
+        }
     }
 }
 

@@ -94,18 +94,9 @@
             }
             if eventDemo {
                 guard domain == 0 else { return [] }
-                var e = entry("event-mail", .pending, nil, nil, minute: 1, card: "plugin_event")
-                e.plugin = "mail"
-                e.pluginName = "Mail"
-                e.pluginIcon = "mail"
-                e.title = "Re: Confirm the delivery date"
-                e.request = "event-0"
-                e.agent = nil
-                e.waits = false
-                e.event = .init(type: "received", actor: "Ari Chen", source: "Inbox", test: false, count: 2)
                 return [
                     entry("ask", .pending, "203", "Review the export?", minute: 2, card: "question"),
-                    entry("nightly-failed", .error, nil, nil, minute: 60, task: "nightly"), e,
+                    entry("nightly-failed", .error, nil, nil, minute: 60, task: "nightly"),
                 ]
             }
             guard domain == 0 else {
@@ -166,22 +157,25 @@
             if ProcessInfo.processInfo.arguments.contains("-cove-ui-approval") {
                 coordinator.inbox.sampleCards = demoCards
             }
-            coordinator.inbox.sample = { item, target in
-                if eventDemo, target == .done, let domain = domains.first(where: { $0.id == item.id.domainID }) {
-                    coordinator.inbox.sampleEvents?.remove(item.id.entryID, in: domain)
-                    return
-                }
-                guard let index = entries[item.id.domainID]?.firstIndex(where: { $0.id == item.id.entryID }) else {
-                    return
-                }
-                entries[item.id.domainID]?[index].state =
+            let events = coordinator.inbox.sampleEvents
+            if let events, let domain = domains.first {
+                domain.replaceInbox((entries[domain.id] ?? []) + events.rows(), cursor: nil)
+            }
+            coordinator.inbox.sample = { item, target, through in
+                let id = item.id.entryID
+                let state: InboxEntry.State =
                     switch target {
                     case .open: .open
                     case .later: .later
                     case .done: .done
                     }
-                domains.first { $0.id == item.id.domainID }?
-                    .replaceInbox((entries[item.id.domainID] ?? []).filter { $0.state != .done }, cursor: nil)
+                guard let domain = domains.first(where: { $0.id == item.id.domainID }) else { return id }
+                if item.event != nil { return events?.mark(id, state, through: through, in: domain) ?? id }
+                guard let index = entries[domain.id]?.firstIndex(where: { $0.id == id }) else { return id }
+                entries[domain.id]?[index].state = state
+                let rows = domain === domains.first ? events?.rows() ?? [] : []
+                domain.replaceInbox((entries[domain.id] ?? []).filter { $0.state != .done } + rows, cursor: nil)
+                return id
             }
         }
 
@@ -260,7 +254,9 @@
                 wsTransport: URLSessionWebSocketTransport()
             )
             if eventDemo, let plugin = domains.first?.plugins.items["mail"] {
-                coordinator.inbox.sampleEvents = eventFixture(plugin)
+                let sessions = domains[0].sessions.values.filter { $0.summary.agent.id != "terminal" }
+                    .sorted { $0.summary.id < $1.summary.id }
+                coordinator.inbox.sampleEvents = eventFixture(plugin, sessions: sessions.map(\.summary.id))
             }
             if hasInbox { keepMarks(coordinator, domains) }
             if hasTopics {

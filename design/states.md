@@ -24,6 +24,7 @@ Rules shared by both ends: where and how a problem is told, when a dialog is use
 | Desktop failed to save a file | Only one row with a red icon and the reason under the file top bar, no dialog. On conflict reuse [the conflict prompt on the same row](files.md#2-file-panel-desktop) | On conflict, reload, overwrite anyway, or save as copy |
 | Opening a file failed | One sentence naming the failure (`not_found` → doesn't exist, multiple suffix matches → several files match this path, `path_denied` → protected location, anything else → couldn't open) under the file panel's top bar (beside the link when it fails before opening; iPhone under the file page's bar with “Retry”) ([files.md §7](files.md#7-the-file-page)) | Retry (iPhone) |
 | An action in a menu, settings, or devices failed (rename, delete, update) | The row that started it, one sentence in place + Details | Retry |
+| A plugin's card, or the list of its events, could not be read | In place of what was to be read; the box and the buttons come with it. A list read before stays, with the sentence at the start of its last line | Retry while its hub can be reached; by itself once it is back |
 | Closing a session was refused or its outcome is unknown | The session stays open with its bottom-area error or “Check result” reconciliation notice; if “Check result” confirms completion while the session list is resetting or reconnecting, closing stays armed and leaves once the live list confirms archiving or removal | Check result / Retry |
 
 ## 2. Connection

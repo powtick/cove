@@ -7,12 +7,19 @@ struct PluginEventsView: View {
     let domain: DomainModel
     let plugin: String
     let type: PluginEventType
-    @State var feed: PluginEventFeed
-    @State private var rule: PluginInboxRule?
-    @State private var busy = false
+    @State private var feed: PluginEventFeed
+    @State private var rule: EventRule
     @State private var failure: PluginFailure?
     @State private var editor: AutomationEditorModel?
     @Environment(\.eventRoutes) private var routes
+
+    init(coordinator: AppCoordinator, domain: DomainModel, plugin: String, type: PluginEventType) {
+        (self.coordinator, self.domain, self.plugin, self.type) = (coordinator, domain, plugin, type)
+        _feed = State(
+            initialValue: PluginEventFeed(coordinator: coordinator, domain: domain, plugin: plugin, type: type.type))
+        _rule = State(
+            initialValue: EventRule(coordinator: coordinator, domain: domain, plugin: plugin, type: type.type))
+    }
 
     private var version: Int? { domain.plugins.items[plugin]?.version }
     private var related: [CoveTask] {
@@ -28,18 +35,16 @@ struct PluginEventsView: View {
         List {
             if domain.hasModule(.inbox) {
                 Section {
-                    Toggle("Put in Inbox", isOn: Binding(get: { rule != nil }, set: { save($0 ? [] : nil) }))
-                    if let rule {
-                        EventSourceMenu(name: type.sourceName, observed: feed.sources, selected: rule.sources ?? []) {
-                            save($0)
-                        }
+                    Toggle("Put in Inbox", isOn: Binding(get: { rule.shown != nil }, set: { rule.turn($0) }))
+                    if !rule.failedOnSources { refused }
+                    // Only once the hub has it: refused, it was never there.
+                    if let now = rule.now {
+                        EventSourceMenu(
+                            name: type.sourceName, observed: feed.sources, selected: (rule.shown ?? now).sources ?? []
+                        ) { rule.take($0) }
+                        if rule.failedOnSources { refused }
                     }
-                }.disabled(busy)
-            }
-            if let failure {
-                FailureLine(
-                    sentence: failure.sentence(String(localized: "Couldn't change the plugin")),
-                    details: failure.details)
+                }.disabled(!domain.isReachable)
             }
             if domain.hasModule(.automations) {
                 Section {
@@ -52,21 +57,32 @@ struct PluginEventsView: View {
                             LabeledContent("Automations") { Text(verbatim: task.name) }
                         }
                     }
-                    Button("New Automation", systemImage: "plus") {
+                    Button {
                         let form = AutomationEditorModel(coordinator: coordinator, domainID: domain.id)
                         form.event = .init(plugin: plugin, types: [type.type])
                         form.name = type.name
                         form.box.draftText = type.prompt ?? ""
                         editor = form
+                    } label: {
+                        Label {
+                            Text("New Automation").foregroundStyle(CoveTheme.Colors.text)
+                        } icon: {
+                            Image(systemName: "plus").foregroundStyle(CoveTheme.Colors.text2)
+                        }
                     }
+                    .buttonStyle(.coveLabelRow)
                 }
+            }
+            if let failure {
+                FailureLine(
+                    sentence: failure.sentence(String(localized: "Couldn't change the plugin")),
+                    details: failure.details)
             }
             Section {
                 ForEach(feed.items, id: \.id) { event in
                     NavigationLink {
                         EventCardView(
-                            coordinator: coordinator,
-                            model: .init(coordinator: coordinator, domain: domain, plugin: plugin, id: event.id),
+                            coordinator: coordinator, domain: domain, plugin: plugin, id: event.id, entry: event.entry,
                             fallback: event.title)
                     } label: {
                         PluginEventRow(domain: domain, event: event)
@@ -75,8 +91,11 @@ struct PluginEventsView: View {
                 }
                 if let failure = feed.failure {
                     FailureLine(
-                        sentence: failure.sentence(String(localized: "Couldn't load events")), details: failure.details)
-                } else if feed.isLoaded, feed.items.isEmpty {
+                        sentence: failure.sentence(String(localized: "Couldn't load events")), details: failure.details,
+                        again: { Task { await feed.again() } })
+                } else if !feed.isLoaded {
+                    LoadingBarsView()
+                } else if feed.items.isEmpty {
                     Text("No events yet").foregroundStyle(CoveTheme.Colors.text3)
                 }
             }
@@ -87,6 +106,7 @@ struct PluginEventsView: View {
         .toolbar {
             Button("Send Test Event", systemImage: "flask") {
                 Task {
+                    failure = nil
                     do throws(PluginFailure) {
                         try await coordinator.sendTestEvent(plugin, type: type.type, in: domain)
                         await feed.reload()
@@ -99,32 +119,17 @@ struct PluginEventsView: View {
         .refreshable { await load() }
     }
 
-    private func load() async {
-        do {
-            let detail = try await coordinator.pluginDetails(plugin, in: domain)
-            if !busy { rule = detail.inbox?.first { $0.type == type.type } }
-        } catch { failure = error }
-        await feed.reload()
+    /// The press was refused: said under what was pressed.
+    @ViewBuilder private var refused: some View {
+        if let failure = rule.failure {
+            FailureLine(
+                sentence: failure.sentence(String(localized: "Couldn't change the plugin")), details: failure.details)
+        }
     }
 
-    private func save(_ selected: [PluginAccount]?) {
-        guard let version, !busy else { return }
-        let before = rule
-        let sources = selected?.isEmpty == false ? selected : nil
-        rule = selected.map { _ in .init(type: type.type, sources: sources) }
-        busy = true
-        failure = nil
-        Task {
-            defer { busy = false }
-            do throws(PluginFailure) {
-                try await coordinator.setEventInbox(
-                    plugin, version: version, rule: .init(type: type.type, sources: sources, enabled: selected != nil),
-                    in: domain)
-            } catch {
-                rule = before
-                failure = error
-            }
-        }
+    private func load() async {
+        if let detail = try? await coordinator.pluginDetails(plugin, in: domain) { rule.read(detail.inbox) }
+        await feed.reload()
     }
 }
 
@@ -136,80 +141,73 @@ struct EventSourceMenu: View {
     var body: some View {
         let choices = PluginEventSelection.choices(observed: observed, selected: selected)
         if choices.count > 1 || !selected.isEmpty {
-            Menu {
-                Button {
-                    change([])
-                } label: {
-                    if selected.isEmpty { Label("All", systemImage: "checkmark") } else { Text("All") }
-                }
-                ForEach(choices, id: \.id) { source in
-                    let current = selected.contains { $0.id == source.id }
+            let picked = selected.map(\.name).joined(separator: String(localized: "plugin.comma"))
+            MenuRow(
+                title: name ?? String(localized: "plugin.source"),
+                value: selected.isEmpty ? String(localized: "All") : picked, truncation: .tail
+            ) {
+                Group {
                     Button {
-                        change(current ? selected.filter { $0.id != source.id } : selected + [source])
+                        change([])
                     } label: {
-                        if current { Label(source.name, systemImage: "checkmark") } else { Text(verbatim: source.name) }
+                        if selected.isEmpty { Label("All", systemImage: "checkmark") } else { Text("All") }
+                    }
+                    ForEach(choices, id: \.id) { source in
+                        let current = selected.contains { $0.id == source.id }
+                        Button {
+                            change(current ? selected.filter { $0.id != source.id } : selected + [source])
+                        } label: {
+                            if current {
+                                Label(source.name, systemImage: "checkmark")
+                            } else {
+                                Text(verbatim: source.name)
+                            }
+                        }
                     }
                 }
-            } label: {
-                LabeledContent {
-                    if selected.isEmpty {
-                        Text("All")
-                    } else {
-                        Text(verbatim: selected.map(\.name).joined(separator: " · "))
-                    }
-                } label: {
-                    Text(verbatim: name ?? String(localized: "plugin.source"))
-                }
+                // Several can be picked in one go.
+                .menuActionDismissBehavior(.disabled)
             }
             .accessibilityIdentifier("event-sources")
         }
     }
 }
 
+/// What it says and when, and under it how far it is, who it is from and where it came from.
 private struct PluginEventRow: View {
     let domain: DomainModel
     let event: PluginEvent
     @Environment(\.dynamicTypeSize) private var size
-    @Environment(\.eventRoutes) private var routes
 
     var body: some View {
         let large = size.isAccessibilitySize
-        let layout =
-            large ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(spacing: CoveTheme.Space.s1))
-        layout {
-            Text(verbatim: event.title).font(CoveTheme.Typography.body).lineLimit(large ? nil : 1).frame(
-                maxWidth: .infinity, alignment: .leading)
-            if let actor = event.actor {
-                Text(verbatim: actor.name).foregroundStyle(CoveTheme.Colors.text2).lineLimit(large ? nil : 1)
+        let session = event.session.flatMap { domain.sessions[$0] }?.summary
+        let state =
+            session.map { $0.title ?? String(localized: "Untitled") }
+            ?? (event.session == nil && event.entry != nil ? String(localized: "Needs Action") : nil)
+        let test = event.test == true ? String(localized: "Test") : nil
+        let about = [test, state, event.actor?.name, event.source?.name].compactMap(\.self).joined(separator: " · ")
+        let head =
+            large
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CoveTheme.Space.tight))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: CoveTheme.Space.s1))
+        VStack(alignment: .leading, spacing: CoveTheme.Space.tight) {
+            head {
+                Text(verbatim: event.title).font(CoveTheme.Typography.body)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                EventTime(event: event)
             }
-            if event.test == true { Text("Test") }
-            if let id = event.session, let session = domain.sessions[id] {
-                Button {
-                    routes?.jump(.init(domainID: domain.id, sessionID: id))
-                } label: {
-                    AgentMarkImage(agentID: session.summary.agent.id)
-                    Text(verbatim: session.summary.title ?? "").lineLimit(large ? nil : 1)
-                }.buttonStyle(.borderless)
-            } else if event.entry != nil {
-                Text("Needs Action").fixedSize(horizontal: !large, vertical: false)
-            }
-            if let source = event.source {
-                if large {
-                    Text(verbatim: source.name)
-                } else {
-                    ViewThatFits(in: .horizontal) {
-                        Text(verbatim: source.name).fixedSize()
-                        Color.clear.frame(width: 0, height: 0)
-                    }
+            HStack(spacing: CoveTheme.Space.tight) {
+                if let session {
+                    // No taller than its line: every row is as high as the next.
+                    AgentMarkView(agentID: session.agent.id, size: CoveTheme.Size.icon)
+                        .padding(.vertical, -CoveTheme.Space.tight)
                 }
+                Text(verbatim: about)
             }
-            TimelineView(.everyMinute) { context in
-                Text(verbatim: CoveCopy.shortTime(iso: event.at.rawValue, now: context.date))
-            }
-            .frame(minWidth: large ? nil : CoveTheme.Size.hit, alignment: .trailing)
-            .foregroundStyle(CoveTheme.Colors.text3).layoutPriority(1)
+            .font(CoveTheme.Typography.footnote).foregroundStyle(CoveTheme.Colors.text2)
         }
-        .font(CoveTheme.Typography.footnote)
         .lineLimit(large ? nil : 1)
+        .accessibilityElement(children: .combine)
     }
 }

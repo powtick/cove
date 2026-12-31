@@ -9,7 +9,11 @@ struct AutomationTriggerFields: View {
         Section("Trigger") {
             Picker("Repeat", selection: kind) {
                 ForEach(Rule.Kind.allCases) { Text($0.title).tag(Optional($0)) }
-                if !model.isCommand { Text("Event").tag(nil as Rule.Kind?) }
+                if offersEvents { Text("Event").tag(nil as Rule.Kind?) }
+            }
+            .task(id: model.domain?.plugins.sorted.map(\.version)) {
+                guard let domain = model.domain, let coordinator = model.coordinator else { return }
+                await domain.plugins.loadSenders(in: domain, using: coordinator)
             }
             if let event = model.event, let domain = model.domain, let coordinator = model.coordinator {
                 AutomationEventFields(model: model, domain: domain, coordinator: coordinator, selection: event)
@@ -39,6 +43,11 @@ struct AutomationTriggerFields: View {
         }
     }
 
+    /// A plugin has to send some, and a command takes none.
+    private var offersEvents: Bool {
+        model.event != nil || (!model.isCommand && model.domain?.plugins.senders.isEmpty == false)
+    }
+
     private struct Asked: Equatable {
         let rule: Rule?
         let zone: String
@@ -51,8 +60,8 @@ struct AutomationTriggerFields: View {
                 if let kind {
                     model.event = nil
                     model.rule = model.rule.switched(to: kind, now: Date(), in: model.timeZone)
-                } else if model.event == nil && !model.isCommand {
-                    model.event = .init(plugin: "", types: [])
+                } else if model.event == nil, let first = model.domain?.plugins.senders.first {
+                    first.kinds.first.map { model.pick($0, of: first) }
                 }
             })
     }

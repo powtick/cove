@@ -1,74 +1,117 @@
 import CoveKit
 import SwiftUI
 
+// The parts of a plugin's card (design/inbox.md §3, §6): a request and an event are read, told and answered alike.
+
 extension EnvironmentValues {
     @Entry var approvalSessionJump: (() -> Void)? = nil
 }
 
-struct PluginCardSheet<BodyContent: View, Footer: View>: View {
-    let item: InboxItem
-    let coordinator: AppCoordinator
-    let plugin: String?
-    let account: String?
+/// The session a card is about: its name opens it there, the button after it leads to its page and leaves the card.
+struct CardSession: View {
     let title: String
-    let conversation: (ScopedSessionID) -> AnyView
+    let agent: String?
+    let open: () -> Void
     let jump: () -> Void
-    @ViewBuilder let content: () -> BodyContent
-    @ViewBuilder let footer: () -> Footer
+
     var body: some View {
-        NavigationStack {
-            PluginCardContents(
-                domainID: item.id.domainID, icon: item.pluginIcon, coordinator: coordinator,
-                plugin: plugin ?? item.pluginName ?? item.title, account: account, title: title, content: content,
-                footer: footer
-            )
-            .navigationDestination(for: ScopedSessionID.self) { id in
-                conversation(id).toolbar(.visible, for: .navigationBar).environment(\.approvalSessionJump, jump)
+        HStack(spacing: CoveTheme.Space.s1) {
+            Button(action: open) {
+                HStack(spacing: CoveTheme.Space.s1) {
+                    if let agent { AgentMarkView(agentID: agent) }
+                    Text(verbatim: title.isEmpty ? String(localized: "Untitled") : title).lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                }
+                .frame(minHeight: CoveTheme.Size.hit)
             }
+            .buttonStyle(.cove)
+            .accessibilityLabel(Text("View session here"))
+            .accessibilityValue(Text(verbatim: title))
+            Button(action: jump) {
+                Image(systemName: "bubble.left.and.bubble.right").frame(
+                    minWidth: CoveTheme.Size.hit, minHeight: CoveTheme.Size.hit)
+            }
+            .buttonStyle(.cove)
+            .accessibilityLabel("COVE_INBOX_JUMP")
+            Spacer(minLength: 0)
         }
+        .font(CoveTheme.Typography.subheadline).foregroundStyle(CoveTheme.Colors.text2)
     }
 }
 
-struct PluginOrigin: View {
-    let item: InboxItem
-    let coordinator: AppCoordinator
-    let device: String?
-    let onJump: () -> Void
+/// What stands for what is not read yet: its bars after a moment, or why it was not. `again`: while its hub can be asked.
+struct CardUnread: View {
+    let failure: PluginFailure?
+    let again: (() -> Void)?
+
     var body: some View {
-        let name = [item.session != nil ? item.title : nil, device ?? item.device].compactMap { $0 }.joined(
-            separator: " · ")
-        if let id = item.session, let session = coordinator.appStore.domain(id: id.domainID)?.sessions[id.sessionID] {
-            HStack(spacing: CoveTheme.Space.s1) {
-                NavigationLink(value: id) {
-                    AgentMarkView(agentID: session.summary.agent.id, state: .unread)
-                    Text(verbatim: name).lineLimit(2)
-                }.accessibilityLabel(Text("View session here")).frame(minHeight: CoveTheme.Size.hit)
-                Button(action: onJump) {
-                    Image(systemName: "bubble.left.and.bubble.right").frame(
-                        minWidth: CoveTheme.Size.hit, minHeight: CoveTheme.Size.hit)
-                }.accessibilityLabel("COVE_INBOX_JUMP")
-                Spacer(minLength: 0)
-            }.font(CoveTheme.Typography.subheadline).foregroundStyle(CoveTheme.Colors.text2)
-        } else if !name.isEmpty {
-            Text(verbatim: name).font(CoveTheme.Typography.footnote)
+        if let failure {
+            CardFailure(
+                sentence: failure.sentence(String(localized: "Couldn't load the details")), details: failure.details,
+                again: again)
+        } else {
+            LoadingBarsView()
         }
     }
 }
 
+/// In line with what stands around it.
+struct CardFailure: View {
+    let sentence: String
+    let details: String
+    var again: (() -> Void)?
+
+    var body: some View {
+        FailureLine(sentence: sentence, details: details, again: again).padding(.horizontal, -CoveTheme.Space.s1)
+    }
+}
+
+/// The box of a card.
 struct CardInput: View {
     let label: LocalizedStringKey
     @Binding var text: String
+    var focus: FocusState<Bool>.Binding?
     @Environment(\.isEnabled) private var enabled
     var body: some View {
         HStack {
             Image(systemName: "pencil").foregroundStyle(CoveTheme.Colors.text2)
-            TextField(label, text: $text, axis: .vertical).accessibilityIdentifier("plugin-revision").lineLimit(1...3)
+            let field = TextField(label, text: $text, axis: .vertical).accessibilityIdentifier("plugin-revision")
+                .lineLimit(1...3)
+            if let focus { field.focused(focus) } else { field }
         }.padding(.horizontal, CoveTheme.Space.s2).frame(minHeight: CoveTheme.Size.hit)
             .background(CoveTheme.Colors.fill, in: RoundedRectangle(cornerRadius: CoveTheme.Radius.card))
             .opacity(enabled ? 1 : CoveTheme.Opacity.disabled)
     }
 }
 
+/// A button under the box, all of them as wide as each other. `main`: what the card is for, in its tint.
+struct CardButton: View {
+    let title: Text
+    var main: Color?
+    var ready = true
+    let action: () -> Void
+    @Environment(\.isEnabled) private var enabled
+
+    var body: some View {
+        let button = Button(action: action) {
+            // A disabled button loses its fill, and the system dims its label in light only.
+            title.foregroundStyle(
+                enabled && ready
+                    ? main == nil ? CoveTheme.Colors.text : CoveTheme.Colors.onAccent : CoveTheme.Colors.text2
+            )
+            .frame(maxWidth: .infinity)
+        }
+        .disabled(!ready)
+        if let main {
+            button.buttonStyle(.borderedProminent).tint(main)
+        } else {
+            button.buttonStyle(.bordered)
+        }
+    }
+}
+
+/// A card's page: whose it is over it, what it says, and its action area at the bottom. The session opened from it lies
+/// over it, so going back finds it as it was.
 struct PluginCardContents<BodyContent: View, Footer: View>: View {
     let domainID: String
     let icon: String?
@@ -76,6 +119,9 @@ struct PluginCardContents<BodyContent: View, Footer: View>: View {
     let plugin: String
     let account: String?
     let title: String
+    @Binding var opened: ScopedSessionID?
+    let conversation: (ScopedSessionID) -> AnyView
+    let jump: (ScopedSessionID) -> Void
     @ViewBuilder let content: () -> BodyContent
     @ViewBuilder let footer: () -> Footer
     @Environment(\.dismiss) private var dismiss
@@ -88,7 +134,11 @@ struct PluginCardContents<BodyContent: View, Footer: View>: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(CoveTheme.Space.s2)
         }
+        .scrollDismissesKeyboard(.interactively)
         .toolbar(.hidden, for: .navigationBar)
+        .navigationDestination(item: $opened) { id in
+            conversation(id).toolbar(.visible, for: .navigationBar).environment(\.approvalSessionJump) { jump(id) }
+        }
         .safeAreaInset(edge: .top, spacing: 0) {
             HStack(spacing: CoveTheme.Space.s1) {
                 if let domain = coordinator.appStore.domain(id: domainID) {
