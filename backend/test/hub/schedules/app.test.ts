@@ -75,3 +75,23 @@ test("a run without any session is told under the task's own id", async () => {
     await app.close();
   }
 });
+
+test("plugin events cannot create a command or replace the trigger of a scheduled command", async () => {
+  await using fixture = await openSchemaDatabase();
+  const app = await startTestApp(fixture.db, { clock: { now: () => new Date(now) } });
+  try {
+    const action = { kind: "create", device: ids.personalDevice, agent: "shell", form: "terminal", workspace: ids.workspace, new_worktree: false, config: {}, prompt: "npm test", attachments: [] };
+    const triggers = [{ kind: "event", plugin: ids.plugin, types: ["message"] }];
+    const command = { name: "Nightly", action };
+    const rejected = await app.gateway.calls.call(owner, "task/create", { ...command, request_id: "never", triggers });
+    expect(rejected.outcome).toMatchObject({ ok: false, error: "invalid_params" });
+    const made = await app.gateway.calls.call(owner, "task/create", { ...command, request_id: "time", triggers: [{ kind: "schedule", rule: { kind: "daily", time: "03:00" }, timezone: "UTC" }] });
+    const { task } = OPS["task/create"].result.parse(made.outcome.ok ? made.outcome.value : undefined);
+    const edit = await app.gateway.calls.call(owner, "task/update", { task: task.id, version: task.version, changes: { triggers } });
+    expect(edit.outcome).toMatchObject({ ok: false, error: "invalid_params" });
+    const read = await app.gateway.calls.call(owner, "task/get", { task: task.id });
+    expect(OPS["task/get"].result.parse(read.outcome.ok ? read.outcome.value : undefined).task).toEqual(task);
+  } finally {
+    await app.close();
+  }
+});

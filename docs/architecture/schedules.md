@@ -27,6 +27,8 @@ A **task** is stored in the hub's Postgres, table `tasks`, with these fields:
 - **Who created it, who changed it**: which client or which session's agent. Used only for display and bookkeeping: a domain has one user, and all tasks are visible and editable on every client.
 - **`version`**: an optimistic lock for edits, see [database.md](database.md#3-writing-performance-transactions-deadlocks). The schedule moving on does not change it.
 
+**Plugin events require a message-capable agent.** Desktop, iPhone and the CLI must exclude terminal commands from event triggers. The hub checks the complete action and trigger together on create, duplicate and edit, including edits that supply only a new trigger. Changing a scheduled command to an event trigger returns `invalid_params` and preserves the command, schedule and version. The hub checks the target again before dispatch so a restored task cannot send event data to a shell. Time-based commands retain their normal behavior.
+
 A **terminal** task has the agent `shell`: its message is a command. The hub creates the session with the `command` launch setting, the shell runs it and ends, and the session keeps the exit code and the last line ([terminals.md](terminals.md)). The node has to know that setting (`command` in ABP's `bridge.lifecycle@1`); a run on an older node fails with `node_outdated`.
 
 **Runs** are in the table `task_runs`, deleted along with the task. Each has its planned time, start and end, state, reason, the session it opened or wrote to, a one-line summary (the first sentence of the answer, a command's last line, or what went wrong) and, for a command, the exit code. A task keeps its latest 500 finished runs; older ones are regularly cleaned up.

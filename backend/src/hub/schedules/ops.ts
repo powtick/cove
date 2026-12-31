@@ -13,7 +13,7 @@ import { defineTask, deleteTask, getTask, insertTask, listTasks, lockTask, markF
 import { findWorktree, workspacePath } from "../db/repos/workspaces.js";
 import { commitTx, type Handled, type HandlerDeps, jsonObject } from "../handlers/context.js";
 import { type Outcome, ok, Refused, refusal, refuse } from "../outcome.js";
-import { opensConversation, startsAlike } from "./launch.js";
+import { allowsEventInput, opensConversation, startsAlike } from "./launch.js";
 import { nextRuns, RuleError } from "./rule.js";
 import { type Schedules, upcoming } from "./service.js";
 import { runView, taskViews } from "./view.js";
@@ -55,6 +55,7 @@ export function taskCreate(deps: TaskDeps, by: CoveActor, p: OpParams<"task/crea
       same_session: p.same_session ?? false,
       report: p.report ?? true,
     };
+    if (!(await allowsEventInput(deps.db, definition))) return refuse("invalid_params");
     const next = checkedNext(definition, now);
     await checkAction(deps, definition, now);
     const id = deps.newId();
@@ -71,6 +72,7 @@ export function taskUpdate(deps: TaskDeps, by: CoveActor, p: OpParams<"task/upda
     const definition = await redefined(deps.db, before, p.changes);
     // Clients send the triggers with every edit. The same ones leave the schedule alone, a time that has just come included.
     const retimed = !jsonEqual(jsonObject(definition).triggers, jsonObject(before).triggers);
+    if ((retimed || p.changes.action) && !(await allowsEventInput(deps.db, definition))) return refuse("invalid_params");
     const next = retimed ? checkedNext(definition, now) : undefined;
     // A new name or time needs nothing of the action: it may have lost its session or folder meanwhile.
     if (p.changes.action || SHAPES.some((field) => p.changes[field] !== undefined)) await checkAction(deps, definition, now);
@@ -128,6 +130,7 @@ export async function taskDelete(deps: TaskDeps, p: OpParams<"task/delete">): Re
 export async function taskDuplicate(deps: TaskDeps, by: CoveActor, p: OpParams<"task/duplicate">): Reply<"task/duplicate"> {
   const from = await getTask(deps.db, p.task);
   if (!from) return refuse("not_found");
+  if (!(await allowsEventInput(deps.db, from))) return refuse("invalid_params");
   const id = deps.newId();
   const { name, triggers, action, max_running, when_full, close_session, same_session, report } = from;
   await store(deps, { definition: { name, triggers, action, max_running, when_full, close_session, same_session, report }, id, by, paused: true, next: undefined }, deps.clock.now());
