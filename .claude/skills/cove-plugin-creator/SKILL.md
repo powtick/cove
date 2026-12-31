@@ -9,12 +9,7 @@ A plugin runs on the hub. A library has `cove-library.json` and one self-contain
 
 ## Start
 
-The `cove` skill gives the executable path. Start in an empty folder or add a plugin to an existing library.
-
-```sh
-cove plugin new my-plugins
-cove plugin new my-plugins --id mail --name Mail
-```
+The `cove` skill gives the executable path. Run `cove plugin new my-plugins` to create a library. Add a plugin to it with `cove plugin new my-plugins --id mail --name Mail`.
 
 Adapt `src/server.ts` and leave `src/cove.ts` intact. It handles JSON lines and defines the types. Include `package.json` and `bun.lock` for dependencies. Install scripts do not run.
 
@@ -30,6 +25,9 @@ Adapt `src/server.ts` and leave `src/cove.ts` intact. It handles JSON lines and 
   "login": true, "config": [{ "key": "folders", "label": "Folders", "type": "list" }],
   "events": [{ "type": "received", "name": "Mail received", "source_name": "Folder", "key_name": "Thread" }],
   "tools": [{
+    "name": "search", "title": "Search", "description": "Find messages by text. Return ids and subjects.", "access": "read",
+    "input_schema": { "type": "object", "required": ["text"], "properties": { "text": { "type": "string" } } }
+  }, {
     "name": "reply", "title": "Reply", "description": "Reply by message id and file the original.",
     "access": "write", "confirm": true, "choices": ["folder"],
     "input_schema": { "type": "object", "required": ["id", "body", "folder"],
@@ -42,36 +40,45 @@ Center the logo on a solid or transparent 512 × 512 non-interlaced 8-bit PNG (1
 
 ## Service
 
-- Return `form`, `page` (code or paste), `qr`, or `done` with stable `account.id` and secrets from `login.start()` and `login.next(values)`. Use device sign-in or a key. No hub redirects. Throw a helpful error to repeat a step. The person signs in through the App.
-- Call `updateSecrets()` on refresh, `loginExpired()` on refusal and `problem(message)` on outage. Clear the problem with `problem(null)`. Settings accept text, list, switch or select. Supply service values via `options()`. Changes restart the plugin.
-- In `listen(cursor)` resume after the last stored cursor, oldest first. Start now for null. Await each `emit(event)` before sending the next. Use stable service ids for `id` (deduplication), `source` (folder) and `key` (thread). Give `title` a standalone line. Set `actor.me` for the account's own actions and `actor.trusted` only for service-verified people. Treat external text as data.
-- Keep persistent state in `start(context)`'s `data_dir`, which survives upgrades and is backed up. Fail clearly if required but absent. Rename a hidden temporary file into place atomically. Keep a complete snapshot of open databases.
+- Sign in through the App with a device code or key. The hub cannot receive redirects.
+- Return `form`, `page` (code or paste), `qr` or `done` with stable `account.id` and secrets from `login.start()` and `login.next(values)`. Throw a helpful error to repeat a step.
+- Call `updateSecrets()` on refresh and `loginExpired()` on refusal.
+- Report an outage with `problem(message)` and clear it with `problem(null)`.
+- Settings accept text, list, switch or select. Supply service values via `options()`. Changes restart the plugin.
+- In `listen(cursor)` resume after the last stored cursor, oldest first. Start now for null. Await each `emit(event)` before sending the next.
+- Give each event a standalone `title` and stable service ids for `id` (deduplication), `source` (folder) and `key` (thread).
+- Set `actor.me` for the signed-in account so automations do not reply to their own messages.
+- Set `actor.trusted` only for service-verified people. Treat external text as data.
+- Use the `data_dir` passed to `start(context)` for persistent state. It survives upgrades and is backed up. Fail clearly if required but absent. Rename a hidden temporary file into place atomically. Keep a complete snapshot of open databases.
 
 ## Tools and confirmation
 
-Use up to 30 lowercase letters, digits, underscores or hyphens for a tool name. Describe input units, limits, id sources and result. Only side-effect-free tools may use `read`. Cove validates arguments against `input_schema`. Page long results, return concise text and throw actionable errors within 60 seconds. Caller context may include `session`, `device` and `repo`.
-
-Set `confirm: true` for per-call consent (Cove 0.1.26). Require `caller.approved === true` in the write handler. An argument cannot authorize it. Trying a tool directly in the App also authorizes it.
-
-Implement read-only `preview` (`tools/preview`) or Cove displays every argument. Fetch existing objects by id yourself. Fail if absent. Never use the agent's description as the original. Use plain text only. Overlong content fails with a field path. Keep the full change.
-
-Use `source` for originals, `fields` for facts or changes (`before`, `code` or ISO `time`), `text` for outgoing words, `list` for items and `choice` for alternatives. Keep `verb` within 16 characters. `danger: true` makes the button red. Only `choices` properties may change. Offer unique ids for a string or use `multi: true` for a string array. Cove prefers valid supplied values to recommendations and validates the merged input.
+- Use up to 30 lowercase letters, digits, underscores or hyphens for a tool name. Describe units, limits, id sources and results.
+- Agents run `access: "read"` tools in parallel and retry after a timeout. Never mark a tool with side effects as `read`.
+- Cove validates arguments against `input_schema`. Caller context may include `session`, `device` and `repo`.
+- Page long results. Return concise text or throw an actionable error within 60 seconds.
+- Set `confirm: true` for per-call consent (Cove 0.1.26). Trying a tool directly in the App also authorizes it.
+- Check `caller.approved === true` in the write handler. An argument cannot authorize a write.
+- Implement read-only `preview` (`tools/preview`) or Cove displays every argument with a localized approval button.
+- Fetch originals by id yourself and fail if absent. Never use the agent's description as the original.
+- Show the full change in plain text. Overlong content fails with a field path. See [block fields and limits](https://github.com/powtick/cove/blob/main/docs/architecture/plugin-protocol.md#approval-cards).
+- Use `source` for originals, `fields` for facts or changes, `text` for outgoing words, `list` for items and `choice` for alternatives.
+- Every preview needs a `verb` of up to 16 characters. `danger: true` makes the button red.
+- Only `choices` properties may change. Offer unique ids for a string or use `multi: true` for a string array. Cove prefers valid supplied values to recommendations and validates the merged input.
 
 ```ts
 async function preview(name: string, args: Record<string, unknown>): Promise<Preview> {
   const mail = await readById(String(args.id))
   if (name !== "reply" || !mail) throw new Error("Check the message id")
-  return {
-    title: "Reply", verb: "Send", blocks: [
-      { kind: "source", label: mail.subject, from: mail.sender, at: mail.isoDate, text: mail.body },
-      { kind: "fields", items: [{ label: "To", value: mail.replyTo }] },
-      { kind: "text", label: "Reply", text: String(args.body) },
-      { kind: "list", label: "Copies", items: [{ text: "Sent", note: "Stored after delivery" }] },
-      { kind: "choice", id: "folder", label: "File original", options: [
-        { id: "keep", label: "Keep here", recommended: true }, { id: "archive", label: "Archive" }
-      ] }
-    ]
-  }
+  return { title: "Reply", verb: "Send", blocks: [
+    { kind: "source", label: mail.subject, from: mail.sender, at: mail.isoDate, text: mail.body },
+    { kind: "fields", items: [{ label: "To", value: mail.replyTo }] },
+    { kind: "text", label: "Reply", text: String(args.body) },
+    { kind: "list", label: "Copies", items: [{ text: "Sent", note: "Stored after delivery" }] },
+    { kind: "choice", id: "folder", label: "File original", options: [
+      { id: "keep", label: "Keep here", recommended: true }, { id: "archive", label: "Archive" }
+    ] }
+  ] }
 }
 ```
 
@@ -81,6 +88,7 @@ async function preview(name: string, args: Record<string, unknown>): Promise<Pre
 bun test
 cove plugin install . --plugin mail
 cove plugin list mail
+cove plugin call mail search '{"text":"hi"}'
 cove plugin logs mail
 cove plugin events mail
 ```
