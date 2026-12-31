@@ -16,33 +16,35 @@ interface Read {
   readonly items: readonly unknown[];
   readonly next?: string | undefined;
 }
-type Shown<T> = T & { readonly trail: Trail };
+export type Shown<T> = T & { readonly trail: Trail };
 
 /**
  * A list read a page at a time. A page stands until the next one is here, and the last press counts. Every page is read
- * by its own cursor, so an older one stays where it is while newer rows arrive.
+ * by its own cursor, so an older one stays where it is while newer rows arrive. `first`: the page it was left at.
  */
-export function usePages<T extends Read>(read: (after: string | undefined) => Promise<T>, start: Trail) {
-  const [page, setPage] = useState<Shown<T>>();
+export function usePages<T extends Read>(read: (after: string | undefined) => Promise<T>, start: Trail, first?: Shown<T>) {
+  const [page, setPage] = useState(first);
   const [error, setError] = useState<unknown>();
-  const wanted = useRef(start);
+  const wanted = useRef(first?.trail ?? start);
   const asked = useRef(0);
   const turn = useCallback(
-    (to: Trail = wanted.current) => {
+    (to?: Trail) => {
       const ticket = ++asked.current;
-      wanted.current = to;
+      if (to) wanted.current = to;
+      const trail = wanted.current;
       runDetached(
         "plugins.events",
-        read(to.at(-1)).then(
+        read(trail.at(-1)).then(
           (result) => {
             if (ticket !== asked.current) return;
             setError(undefined);
-            setPage({ ...result, trail: to });
+            setPage({ ...result, trail });
           },
           (failed: unknown) => {
             if (ticket !== asked.current) return;
-            setError(failed);
+            // What nobody asked for fails unseen: the page is still there.
             setPage((before) => {
+              if (to || !before) setError(failed);
               if (before) wanted.current = before.trail;
               return before;
             });

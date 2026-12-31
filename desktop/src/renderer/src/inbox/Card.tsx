@@ -60,8 +60,9 @@ export function Unread({ error, again }: { error: unknown; again: (() => void) |
           type="button"
           className="shrink-0 rounded-item hover:underline"
           onClick={(e) => {
-            // It goes with the reason: the keyboard stays in the card.
-            e.currentTarget.closest<HTMLElement>("[data-card-body]")?.focus({ preventScroll: true });
+            // It goes with the reason: the keyboard goes to the row this unfolded from, or to the start of the card.
+            const { currentTarget: at } = e;
+            (at.closest("section, li")?.querySelector<HTMLElement>("[aria-expanded]") ?? at.closest<HTMLElement>("[data-card-body]"))?.focus({ preventScroll: true });
             again();
           }}
         >

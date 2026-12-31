@@ -96,7 +96,7 @@ function fresh(): Sample {
       events: eventDemo() ? [eventData(useStore.getState().lang).type] : [],
     };
     plugins.studio.mail = viewOf("mail", "mail", manifest, { icon: "mail", account: { id: "sample", name: "team@example.org" } });
-    kept.mail = { manifest, settings: {}, events: eventDemo() ? sampleHistory(useStore.getState().lang) : [], has_data: false };
+    kept.mail = { manifest, settings: {}, inbox: manifest.events.map(({ type }) => ({ type })), events: eventDemo() ? sampleHistory(useStore.getState().lang) : [], has_data: false };
   }
   return { plugins, kept, libraries: { [library.domain]: [{ ...from, offers }] } };
 }

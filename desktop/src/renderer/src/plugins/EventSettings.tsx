@@ -1,6 +1,6 @@
 import type { Plugin, PluginEvent, PluginEventType, PluginInboxRule } from "@cove/backend/ops";
 import { ChevronDown, ChevronRight, Plus } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { runDetached } from "../../../shared/detached";
 import { useT } from "../i18n";
 import { useModuleDomains } from "../nav/modules";
@@ -8,9 +8,9 @@ import { openTask, startTask, useTasks } from "../tasks/store";
 import { DropMenu, MenuItem } from "../ui/ContextMenu";
 import { Switch } from "../ui/Form";
 import { Icon } from "../ui/Icon";
-import { ask } from "./api";
+import { ask, useReady } from "./api";
 import { RowFailure } from "./Parts";
-import { attempt, usePluginPages } from "./store";
+import { usePluginPages } from "./store";
 
 type Source = NonNullable<PluginEvent["source"]>;
 const row = "flex min-h-option min-w-0 items-center justify-between gap-2 px-2 text-base";
@@ -31,7 +31,8 @@ export function SourcePicker({
   disabled?: boolean;
 }) {
   const t = useT();
-  const options = new Map([...selected, ...observed].map((s) => [s.id, s]));
+  // In one order whatever is picked: no row moves under the pointer.
+  const options = new Map([...observed, ...selected].sort((a, b) => a.name.localeCompare(b.name)).map((s) => [s.id, s]));
   if (options.size <= 1 && !selected.length) return null;
   const name = label || t("eventsUI.source");
   const all = t("eventsUI.all");
@@ -45,13 +46,13 @@ export function SourcePicker({
         className={button}
         trigger={
           <>
-            <span className="truncate">{selected.map((s) => options.get(s.id)?.name).join(" · ") || all}</span>
+            <span className="truncate">{selected.map((s) => options.get(s.id)?.name).join(t("plugins.comma")) || all}</span>
             <Icon icon={ChevronDown} className="size-icon-sm shrink-0 text-text3" />
           </>
         }
         menu={
           <>
-            <MenuItem checked={!selected.length} disabled={disabled} onClick={() => onChange([])}>
+            <MenuItem closeOnClick={false} checked={!selected.length} disabled={disabled} onClick={() => onChange([])}>
               {all}
             </MenuItem>
             {[...options.values()].map((s) => {
@@ -68,62 +69,109 @@ export function SourcePicker({
     </div>
   );
 }
-export function EventSettings({ domain, plugin, type, rule, sources }: { domain: string; plugin: Plugin; type: PluginEventType; rule: PluginInboxRule | undefined; sources: readonly Source[] }) {
+
+type Rule = PluginInboxRule | undefined;
+/** A kind's rule as it was last read, and the plugin's version then. */
+export interface RuleRead {
+  readonly rule: Rule;
+  readonly version: number;
+}
+
+/**
+ * Whether a kind of event goes to the inbox, and from which sources. A press shows at once and locks nothing: the last one
+ * counts, and those before it that have not gone yet never do. Refused, it is again what the hub has.
+ */
+function useRule(domain: string, plugin: Plugin, type: string, { rule, version: read }: RuleRead) {
+  /** What was pressed and has no answer yet. */
+  const [wanted, want] = useState<{ readonly rule: Rule }>();
+  /** The hub's answer, until the plugin is read again. */
+  const [answered, answer] = useState<RuleRead>();
+  const next = useRef<{ readonly rule: Rule; readonly at: string } | undefined>(undefined);
+  const sending = useRef(false);
+  const version = useRef(plugin.version);
+  version.current = Math.max(version.current, plugin.version);
+  const now = answered && answered.version > read ? answered.rule : rule;
+  const send = async () => {
+    sending.current = true;
+    while (next.current) {
+      const { rule: value, at } = next.current;
+      next.current = undefined;
+      try {
+        const inbox = { ...(value ?? { type }), enabled: value !== undefined };
+        const { plugin: after } = await ask(domain, "plugin/update", { plugin: plugin.id, version: version.current, inbox });
+        version.current = after.version;
+        answer({ rule: value, version: after.version });
+      } catch (error) {
+        // What was pressed since goes on; else it is told where it was pressed.
+        if (!next.current) usePluginPages.setState({ failure: { at, error } });
+      }
+    }
+    sending.current = false;
+    want(undefined);
+  };
+  const set = (value: Rule, at: string) => {
+    usePluginPages.setState({ failure: null });
+    want({ rule: value });
+    next.current = { rule: value, at };
+    if (!sending.current) runDetached("plugins.inbox", send());
+  };
+  return { now, shown: wanted ? wanted.rule : now, set };
+}
+
+export function EventSettings({ domain, plugin, type, rule, sources }: { domain: string; plugin: Plugin; type: PluginEventType; rule: RuleRead; sources: readonly Source[] }) {
   const t = useT();
   const inbox = useModuleDomains("inbox");
   const tasks = useModuleDomains("automations");
+  const ready = useReady(domain);
   const related = useTasks((s) => s.tasks).filter((task) => task.domain === domain && task.event?.plugin === plugin.id && task.event.types.includes(type.type));
   const at = `rule:${plugin.id}:${type.type}`;
-  const busy = usePluginPages((s) => !!s.busy[at]);
-  const [pending, setPending] = useState<{ base: PluginInboxRule | undefined; value: PluginInboxRule | undefined }>();
-  const active = pending && pending.base === rule ? pending.value : rule;
-  const save = (enabled: boolean, filter: Source[] = []) => {
-    const next = { type: type.type, ...(filter.length && { sources: filter }) };
-    setPending({ base: rule, value: enabled ? next : undefined });
-    runDetached(
-      "plugins.inbox",
-      attempt(at, () => ask(domain, "plugin/update", { plugin: plugin.id, version: plugin.version, inbox: { ...next, enabled } })).then((ok) => {
-        if (!ok) setPending(undefined);
-      }),
-    );
-  };
+  const { now, shown, set } = useRule(domain, plugin, type.type, rule);
+  const save = (from: readonly Source[]) => ({ type: type.type, ...(from.length > 0 && { sources: [...from] }) });
   return (
-    <>
-      <div className="my-1 empty:hidden flex flex-col divide-y divide-hair2 overflow-hidden rounded-card shadow-raised bg-surface text-text">
-        {(!inbox || inbox.includes(domain)) && (
-          <>
+    <div className="my-1 flex flex-col divide-y divide-hair2 overflow-hidden rounded-card bg-surface text-text shadow-raised empty:hidden">
+      {(!inbox || inbox.includes(domain)) && (
+        <>
+          <div>
             <div className={row}>
               {t("eventsUI.enabled")}
-              <Switch checked={!!active} disabled={busy} label={t("eventsUI.enabled")} onChange={save} />
+              <Switch checked={shown !== undefined} disabled={!ready} label={t("eventsUI.enabled")} onChange={(on) => set(on ? save([]) : undefined, at)} />
             </div>
-            {active && <SourcePicker label={type.source_name} selected={active.sources ?? []} observed={sources} disabled={busy} onChange={(list) => save(true, list)} />}
-          </>
-        )}
-        {(!tasks || tasks.includes(domain)) && (
-          <>
-            {related.map((task) => (
-              <button key={task.id} type="button" className={row + " hover:bg-fill"} onClick={() => openTask(task.id)}>
-                {t("tasks.title")}
-                <span className={button}>
-                  <span className="truncate">{task.name}</span>
-                  <Icon icon={ChevronRight} className="size-icon-sm text-text3" />
-                </span>
-              </button>
-            ))}
-            <button
-              type="button"
-              className={row + " text-link hover:bg-fill"}
-              onClick={() => startTask({ domain, event: { plugin: plugin.id, types: [type.type], name: type.name, prompt: type.prompt ?? "" } })}
-            >
-              <span className="flex items-center gap-1">
-                <Icon icon={Plus} className="size-icon-sm" />
-                {t("tasks.new")}
+            <Told at={at} />
+          </div>
+          {/* Only once the hub has it: refused, it was never there. */}
+          {now && (
+            <div className="empty:hidden">
+              <SourcePicker label={type.source_name} selected={(shown ?? now).sources ?? []} observed={sources} disabled={!ready} onChange={(list) => set(save(list), at + ":sources")} />
+              <Told at={at + ":sources"} />
+            </div>
+          )}
+        </>
+      )}
+      {(!tasks || tasks.includes(domain)) && (
+        <>
+          {related.map((task) => (
+            <button key={task.id} type="button" className={row + " hover:bg-fill"} onClick={() => openTask(task.id)}>
+              {t("tasks.title")}
+              <span className={button}>
+                <span className="truncate">{task.name}</span>
+                <Icon icon={ChevronRight} className="size-icon-sm text-text3" />
               </span>
             </button>
-          </>
-        )}
-      </div>
-      <RowFailure at={at} />
-    </>
+          ))}
+          <button type="button" className={row + " hover:bg-fill"} onClick={() => startTask({ domain, event: { plugin: plugin.id, types: [type.type], name: type.name, prompt: type.prompt ?? "" } })}>
+            <span className="flex items-center gap-1">
+              <Icon icon={Plus} className="text-text2" />
+              {t("tasks.new")}
+            </span>
+          </button>
+        </>
+      )}
+    </div>
   );
 }
+
+const Told = ({ at }: { at: string }) => (
+  <div className="px-2 pb-1 empty:hidden">
+    <RowFailure at={at} />
+  </div>
+);

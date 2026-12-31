@@ -1,29 +1,30 @@
-import type { OpResult, Plugin, PluginEvent, PluginEventType, PluginInboxRule } from "@cove/backend/ops";
-import { ChevronLeft, ChevronRight, FlaskConical } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import type { OpResult, Plugin, PluginEvent, PluginEventType } from "@cove/backend/ops";
+import { FlaskConical } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
 import { runDetached } from "../../../shared/detached";
 import { live } from "../data/live";
 import { keep, lookUp } from "../data/peers";
 import { scoped } from "../data/view";
 import { useWhen } from "../devices/model";
 import { type Choice, targets } from "../events/destinations";
-import { showEvent } from "../events/panel";
+import { dismissEvent, showEvent, useEventPanel } from "../events/panel";
 import { useT } from "../i18n";
+import { Unread } from "../inbox/Card";
 import { Logo } from "../marks/AgentMark";
 import { useStore } from "../store";
 import { IconButton } from "../ui/IconButton";
 import { ask, useEventsChanged, useReady } from "./api";
 import { Chevron, DisclosureButton } from "./Disclosure";
-import { EventSettings } from "./EventSettings";
+import { EventSettings, type RuleRead } from "./EventSettings";
+import { PAGE, Pager, usePages } from "./Pager";
 import { Part, RowFailure } from "./Parts";
-import { attempt } from "./store";
-
-const PAGE = 10;
+import { attempt, leaveAt, usePluginPages } from "./store";
 
 /** The kinds of events a plugin receives; one opens in place to the latest of its kind, a page at a time. */
-export function EventTypes({ domain, plugin, types, rules }: { domain: string; plugin: Plugin; types: readonly PluginEventType[]; rules: readonly PluginInboxRule[] }) {
+export function EventTypes({ domain, plugin, detail }: { domain: string; plugin: Plugin; detail: OpResult<"plugin/get"> }) {
   const t = useT();
-  const [open, setOpen] = useState<string | null>(null);
+  const open = usePluginPages((s) => s.place.type);
+  const types = detail.manifest.events;
   if (types.length === 0) return null;
   return (
     <Part title={t("plugins.events")} count={types.length}>
@@ -31,12 +32,12 @@ export function EventTypes({ domain, plugin, types, rules }: { domain: string; p
         {types.map((type) => (
           <EventTypeRow
             key={type.type}
-            rule={rules.find((r) => r.type === type.type)}
+            rule={{ rule: detail.inbox?.find((r) => r.type === type.type), version: detail.plugin.version }}
             domain={domain}
             plugin={plugin}
             type={type}
             open={open === type.type}
-            onToggle={() => setOpen(open === type.type ? null : type.type)}
+            onToggle={() => leaveAt({ type: open === type.type ? undefined : type.type, events: undefined })}
           />
         ))}
       </ul>
@@ -44,21 +45,7 @@ export function EventTypes({ domain, plugin, types, rules }: { domain: string; p
   );
 }
 
-function EventTypeRow({
-  domain,
-  plugin,
-  type,
-  rule,
-  open,
-  onToggle,
-}: {
-  domain: string;
-  plugin: Plugin;
-  type: PluginEventType;
-  rule: PluginInboxRule | undefined;
-  open: boolean;
-  onToggle: () => void;
-}) {
+function EventTypeRow({ domain, plugin, type, rule, open, onToggle }: { domain: string; plugin: Plugin; type: PluginEventType; rule: RuleRead; open: boolean; onToggle: () => void }) {
   const t = useT();
   const at = `event:${plugin.id}:${type.type}`;
   const test = async () => {
@@ -80,92 +67,78 @@ function EventTypeRow({
   );
 }
 
-type Trail = readonly (string | undefined)[];
-type PageOf = OpResult<"plugin/events"> & { trail: Trail };
-
-/** Replay the current cursor on arrival, so an older page stays anchored to its first row. */
+/** The latest of a kind. What arrives has the page on screen read again by its cursor, so an older one stays where it is. */
 function useReceived(domain: string, plugin: string, type: string, version: number) {
-  const [page, setPage] = useState<PageOf>();
-  const trail = useRef<Trail>([undefined]);
-  const sequence = useRef(0);
   const ready = useReady(domain);
-  const read = useCallback(
-    (to: Trail = trail.current) => {
-      if (!ready) return;
-      const ticket = ++sequence.current;
-      trail.current = to;
-      runDetached(
-        "plugins.events",
-        ask(domain, "plugin/events", { plugin, type, limit: PAGE, with_sources: true, after: to.at(-1) }).then((result) => {
-          if (ticket === sequence.current) setPage({ ...result, trail: to });
-        }),
-      );
-    },
-    [ready, domain, plugin, type],
-  );
-  const refresh = useCallback(() => read(), [read]);
+  const read = useCallback((after: string | undefined) => ask(domain, "plugin/events", { plugin, type, limit: PAGE, with_sources: true, after }), [domain, plugin, type]);
+  const { page, error, turn } = usePages(read, [undefined], usePluginPages.getState().place.events);
+  useEffect(() => {
+    if (page) leaveAt({ events: page });
+  }, [page]);
+  const refresh = useCallback(() => {
+    if (ready) turn();
+  }, [ready, turn]);
   // A changed filter may also have removed the pending labels.
   // biome-ignore lint/correctness/useExhaustiveDependencies: reread after each settings change.
   useEffect(refresh, [refresh, version]);
   useEventsChanged(domain, plugin, refresh);
-  return { page, read };
+  return { page, error, turn, again: ready ? turn : undefined };
 }
 
-function Received({ domain, plugin, type, rule }: { domain: string; plugin: Plugin; type: PluginEventType; rule: PluginInboxRule | undefined }) {
+function Received({ domain, plugin, type, rule }: { domain: string; plugin: Plugin; type: PluginEventType; rule: RuleRead }) {
   const t = useT();
-  const { page, read } = useReceived(domain, plugin.id, type.type, plugin.version);
-  const { trail = [undefined], items = [], next, total, sources = [] } = page ?? {};
-  const offset = (trail.length - 1) * PAGE;
-  const paged = trail.length > 1 || next !== undefined;
+  const { page, error, turn, again } = useReceived(domain, plugin.id, type.type, plugin.version);
   return (
     <div className="flex flex-col pb-1">
-      <EventSettings domain={domain} plugin={plugin} type={type} rule={rule} sources={sources} />
-      {page && items.length === 0 && <p className="m-0 py-1 text-base text-text3">{t("plugins.noEvents")}</p>}
-      <ul className="event-history m-0 list-none p-0" data-paged={paged ? "" : undefined}>
-        {items.map((event) => (
-          <EventRow key={event.id} domain={domain} plugin={plugin} event={event} />
-        ))}
-      </ul>
-      {paged && (
-        <div className="-mr-1 flex items-center justify-end gap-1 text-small text-text3 tabular-nums">
-          {total !== undefined && <span>{t("eventsUI.position", { start: offset + 1, end: offset + items.length, total })}</span>}
-          <IconButton icon={ChevronLeft} label={t("plugins.previous")} disabled={trail.length === 1} onClick={() => read(trail.slice(0, -1))} />
-          <IconButton icon={ChevronRight} label={t("plugins.next")} disabled={next === undefined} onClick={() => read([...trail, next])} />
-        </div>
+      <EventSettings domain={domain} plugin={plugin} type={type} rule={rule} sources={page?.sources ?? []} />
+      {!page && <Unread error={error} again={again} />}
+      {page?.items.length === 0 && <p className="m-0 py-1 text-base text-text3">{t("plugins.noEvents")}</p>}
+      {page && (
+        <>
+          <ul className="event-history m-0 list-none p-0" data-paged={page.trail.length > 1 || page.next !== undefined ? "" : undefined}>
+            {page.items.map((event) => (
+              <EventRow key={event.id} domain={domain} plugin={plugin} event={event} />
+            ))}
+          </ul>
+          <Pager page={page} total={page.total} error={error} turn={turn} />
+        </>
       )}
     </div>
   );
 }
 
+/** What it says and who, how far it is, where it came from and when, each in its column: a page turned moves none of them. */
 function EventRow({ event, domain, plugin }: { event: PluginEvent; domain: string; plugin: Plugin }) {
   const t = useT();
   const when = useWhen();
+  const on = useEventPanel((s) => s.open.plugins?.row === event.id);
+  const { id, title, entry, session, actor, source, at } = event;
+  const pending = session === undefined && entry !== undefined && t("inbox.todo");
   return (
-    <li className="relative -mx-1 flex h-row items-center gap-1 rounded-row px-1 text-base hover:bg-fill">
+    <li data-entry={id} className={`relative -mx-1 flex h-row items-center gap-2 rounded-row px-1 text-base ${on ? "bg-sel" : "hover:bg-fill"}`}>
       <button
         type="button"
-        aria-label={event.title}
-        onClick={() => showEvent({ domain, plugin: plugin.id, id: event.id, icon: plugin.icon, name: plugin.name, title: event.title, entry: event.entry, row: event.id })}
+        data-row=""
+        aria-label={[title, actor?.name, pending].filter(Boolean).join(", ")}
+        aria-current={on ? "true" : undefined}
+        onClick={() => showEvent({ domain, plugin: plugin.id, id, icon: plugin.icon, name: plugin.name, title, entry, row: id })}
         className="absolute inset-0 rounded-row outline-none focus-visible:inset-ring focus-visible:inset-ring-ring"
       />
       <span className="pointer-events-none flex min-w-0 flex-1 items-center gap-1">
-        <span className="min-w-0 truncate text-text">{event.title}</span>
+        <span className="min-w-0 truncate text-text">{title}</span>
         {event.test && <span className="shrink-0 rounded-tag bg-fill2 px-1 text-caption text-text2">{t("plugins.test")}</span>}
-        <span className="max-w-time shrink-0 truncate text-text2">{event.actor?.name}</span>
+        <span className="max-w-time shrink-0 truncate text-text2">{actor?.name}</span>
       </span>
-      {event.session ? (
-        <Handled domain={domain} id={event.session} />
-      ) : (
-        event.entry && <span className="pointer-events-none shrink-0 rounded-tag bg-fill2 px-1 text-caption text-text2">{t("inbox.todo")}</span>
-      )}
-      <span className="event-origin pointer-events-none w-time shrink-0 truncate text-small text-text2">{event.source?.name}</span>
-      <time dateTime={event.at} className="pointer-events-none w-time shrink-0 truncate text-right text-small text-text3 tabular-nums">
-        {when(event.at)}
+      <span className="event-state pointer-events-none flex w-label shrink-0 text-small text-text2">{session === undefined ? pending : <Handled domain={domain} id={session} />}</span>
+      <span className="event-origin pointer-events-none w-source shrink-0 truncate text-small text-text2">{source?.name}</span>
+      <time dateTime={at} className="pointer-events-none w-time shrink-0 truncate text-right text-small text-text3 tabular-nums">
+        {when(at)}
       </time>
     </li>
   );
 }
 
+/** The session it went to; it opens in the drawer. */
 function Handled({ domain, id }: { domain: string; id: string }) {
   const t = useT();
   const key = live ? scoped(domain, id) : id;
@@ -190,12 +163,13 @@ function Handled({ domain, id }: { domain: string; id: string }) {
       await lookUp(live, key);
       keep(key);
     }
-    useStore.getState().openSession(key);
+    dismissEvent();
+    useStore.getState().openBeside(key);
   };
   return (
     <button
       type="button"
-      className="relative flex max-w-label shrink-0 items-center gap-tight rounded-tag bg-fill2 px-1 text-small text-text2 hover:text-text"
+      className="pointer-events-auto relative flex min-w-0 items-center gap-tight rounded-item outline-none hover:text-text focus-visible:inset-ring focus-visible:inset-ring-ring"
       onClick={() => runDetached("plugins.session", visit())}
     >
       {agent && (

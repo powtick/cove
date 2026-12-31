@@ -1,6 +1,6 @@
 import type { OpResult, Plugin } from "@cove/backend/ops";
 import { ChevronRight, ExternalLink, Settings } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { runDetached } from "../../../shared/detached";
 import { Loading } from "../detail/Loading";
 import { useT } from "../i18n";
@@ -12,7 +12,7 @@ import { ask, useListed, usePluginDomains, usePlugins, useReady } from "./api";
 import { EventTypes } from "./Events";
 import { Part, Permissions, PluginIcon, RowFailure } from "./Parts";
 import { applyRemedy, PluginMenu } from "./PluginMenu";
-import { attempt, folderOf, install, type Offered, type OpenPage, startUpgrade, usePluginPages } from "./store";
+import { attempt, folderOf, install, leaveAt, type Offered, type OpenPage, startUpgrade, usePluginPages } from "./store";
 import { Tools } from "./Tools";
 import { remedyLabel, troubleOf } from "./text";
 
@@ -25,6 +25,17 @@ function Page({ name, children }: { name: string; children: ReactNode }) {
   const t = useT();
   const narrow = useStore((s) => s.tier === "narrow");
   const home = () => usePluginPages.getState().show(null);
+  // Back from another module it is where it was.
+  const view = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const node = view.current;
+    if (!node) return;
+    const { page, place } = usePluginPages.getState();
+    node.scrollTop = place.top;
+    return () => {
+      if (usePluginPages.getState().page === page) leaveAt({ top: node.scrollTop });
+    };
+  }, []);
   return (
     <>
       <PageBar back={narrow ? home : undefined}>
@@ -42,7 +53,7 @@ function Page({ name, children }: { name: string; children: ReactNode }) {
           </nav>
         )}
       </PageBar>
-      <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">
+      <div ref={view} className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">
         <div className="mx-auto flex max-w-content flex-col gap-3">{children}</div>
       </div>
     </>
@@ -83,7 +94,7 @@ function useSource(domain: string, plugin: Plugin | undefined): ReactNode {
 
 /** What only its own page needs of a plugin, read again when the plugin changed. */
 function useDetail(domain: string, plugin: Plugin | undefined): Detail | undefined {
-  const [detail, setDetail] = useState<Detail>();
+  const [detail, setDetail] = useState(() => usePluginPages.getState().place.detail);
   const ready = useReady(domain);
   const id = plugin?.id;
   const version = plugin && `${plugin.version}:${plugin.installed_version}`;
@@ -93,7 +104,9 @@ function useDetail(domain: string, plugin: Plugin | undefined): Detail | undefin
     runDetached(
       "plugins.detail",
       ask(domain, "plugin/get", { plugin: id }).then((detail) => {
-        if (current) setDetail(detail);
+        if (!current) return;
+        setDetail(detail);
+        leaveAt({ detail });
       }),
     );
     return () => {
@@ -133,7 +146,7 @@ function Installed({ domain, id }: { domain: string; id: string }) {
       <p className="m-0 text-base text-text">{plugin.description}</p>
       {detail ? (
         <>
-          <EventTypes domain={domain} plugin={plugin} types={detail.manifest.events} rules={detail.inbox ?? []} />
+          <EventTypes domain={domain} plugin={plugin} detail={detail} />
           <Tools domain={domain} plugin={plugin} tools={detail.manifest.tools} />
           <Info version={plugin.installed_version} source={source} />
         </>

@@ -1808,8 +1808,14 @@ input {
 .event-history[data-paged] {
   min-height: calc(10 * var(--spacing-row));
 }
-@container event-history (max-width: 480px) {
+/* The title keeps `label` of its row: the source gives way first, then how far it is. */
+@container event-history (max-width: 567px) {
   .event-origin {
+    display: none;
+  }
+}
+@container event-history (max-width: 447px) {
+  .event-state {
     display: none;
   }
 }

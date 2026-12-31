@@ -110,6 +110,29 @@ async def still(page) -> None:
     await page.wait_for_function(ANIMATIONS_DONE)
 
 
+async def hold_hub(pg):
+    """Loads the page again with a sample hub that answers when the check says: `hub.hold(op)`, then `hub.go(op, error)`."""
+
+    async def sample(route):
+        answer = await route.fetch()
+        before = await answer.text()
+        body = before
+        for now, then in (
+            ("const answer = ANSWERS[op];", "const failed = await window.hub.wait(op); if (failed) throw new CoveError(failed); const answer = ANSWERS[op];"),
+            ("if (!live) return sample(", "const failed = live ? undefined : await window.hub.wait('targets:' + query); if (failed) throw new CoveError(failed); if (!live) return sample("),
+        ):
+            body = body.replace(now, then)
+        assert body != before, "the sample hub changed: hold its answers another way"
+        await route.fulfill(response=answer, body=body)
+
+    await pg.route("**/plugins/sample.ts*", sample)
+    await pg.route("**/events/destinations.ts*", sample)
+    await pg.add_init_script("""window.hub = { held: {}, hold(op) { this.held[op] = Promise.withResolvers(); },
+      async wait(op) { const held = this.held[op]; if (held) { held.asked = true; return held.promise; } },
+      go(op, error) { this.held[op].resolve(error); delete this.held[op]; } };""")
+    await pg.reload()
+
+
 async def open_groups(page) -> None:
     """Open every closed process group on screen: their rows are built only while open (components §6 Process group)."""
     closed = page.locator("main [data-group][aria-expanded=false]")

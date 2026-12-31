@@ -1,13 +1,12 @@
 import type { PluginEvent } from "@cove/backend/ops";
 import { useCallback, useState } from "react";
-import { Loading, useLate } from "../detail/Loading";
+import { useLate } from "../detail/Loading";
 import { useWhen } from "../devices/model";
 import { useT } from "../i18n";
-import { ask } from "../plugins/api";
+import { Unread } from "../inbox/Card";
+import { ask, useReady } from "../plugins/api";
 import { Chevron, DisclosureButton } from "../plugins/Disclosure";
 import { PAGE, Pager, usePages } from "../plugins/Pager";
-import { failureText } from "../plugins/text";
-import { InlineError } from "../ui/InlineError";
 import { Presence } from "../ui/Presence";
 import { EventBody } from "./EventBody";
 
@@ -22,6 +21,7 @@ export function Earlier({ domain, current, count }: { domain: string; current: P
   const { plugin, entry, id: through } = current;
   const read = useCallback((after: string | undefined) => ask(domain, "plugin/events", { plugin, entry, through, limit: PAGE, after }), [domain, plugin, entry, through]);
   const { page, error, turn } = usePages(read, [through]);
+  const ready = useReady(domain);
   const late = useLate(open && !page);
   const name = t("eventsUI.earlier", { n: count });
   const toggle = () => {
@@ -49,14 +49,10 @@ export function Earlier({ domain, current, count }: { domain: string; current: P
                 <Pager page={page} total={count} error={error} turn={turn} />
               </div>
             </div>
-          ) : error !== undefined ? (
-            <div className="px-1">
-              <InlineError {...failureText(t, error, "inbox.readFailed")} />
-            </div>
           ) : (
-            late && (
+            (late || error !== undefined) && (
               <div className="px-1">
-                <Loading label={t("sidebar.loading")} />
+                <Unread error={error} again={ready ? turn : undefined} />
               </div>
             )
           ))}
