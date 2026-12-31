@@ -230,6 +230,8 @@
   "Existing Session": { "from": "topics.there" },
   "With %lld it sent out": { "from": "topics.with", "args": ["n"] },
   "Replace Main Session": { "from": "topics.replace" },
+  "Replace Main": "换主会话",
+  "Dissolve": "解散话题",
   "Dissolve Topic": { "from": "topics.dissolve" },
   "Dissolve topic “%@”?": { "from": "topics.dissolveAsk", "args": ["name"] },
   "%lld sessions are still open. Close them too?": { "from": "topics.dissolveOpen", "args": ["n"] },

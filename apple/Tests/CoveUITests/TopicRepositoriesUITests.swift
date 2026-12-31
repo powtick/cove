@@ -13,7 +13,7 @@ extension TopicsUITests {
 
     func testTopicRepositories() {
         let app = openTopics()
-        app.buttons["Billing export"].firstMatch.press(forDuration: 1)
+        cardOptions(app)
         let item = app.buttons["Repositories"].firstMatch
         XCTAssertTrue(item.waitForExistence(timeout: 5))
         keep(app, "menu")
@@ -113,10 +113,12 @@ extension TopicsUITests {
         cancel.tap()
     }
 
-    func testTopicCardMenuScroll() {
+    func testTopicCardSwipeAtLargestSize() {
         let app = openLargeTopics()
-        app.buttons["Billing export"].firstMatch.press(forDuration: 1)
-        checkDissolve(app, "card-scroll")
+        swipeCard(app)
+        keep(app, "card-swipe")
+        app.buttons["Dissolve Topic"].firstMatch.tap()
+        XCTAssertTrue(app.alerts["Dissolve topic “Billing export”?"].waitForExistence(timeout: 5))
     }
 
     func testTopicTreeMenuScroll() {
@@ -134,9 +136,7 @@ extension TopicsUITests {
     private func openRepositories(_ sample: String, ended: Bool = false) -> XCUIApplication {
         let app = openTopics(["-cove-ui-topic-sample", sample])
         if ended { button("Ended", in: app).tap() }
-        let card = app.buttons[ended ? "Dark theme" : "Billing export"].firstMatch
-        XCTAssertTrue(card.waitForExistence(timeout: 5))
-        card.press(forDuration: 1)
+        cardOptions(app, ended ? "Dark theme" : "Billing export")
         let item = app.buttons["Repositories"].firstMatch
         XCTAssertTrue(item.waitForExistence(timeout: 5))
         item.tap()
@@ -227,10 +227,9 @@ extension TopicsUITests {
 
     private func replacement(_ sample: String) -> XCUIApplication {
         let app = openTopics(["-cove-ui-topic-sample", sample])
-        app.buttons["Billing export"].firstMatch.press(forDuration: 1)
+        swipeCard(app)
         let replace = app.buttons["Replace Main Session"].firstMatch
         XCTAssertTrue(replace.waitForExistence(timeout: 5))
-        if !replace.isHittable { app.buttons["Repositories"].firstMatch.swipeUp() }
         replace.tap()
         let target = app.buttons["new-target"].firstMatch
         XCTAssertTrue(target.waitForExistence(timeout: 5))

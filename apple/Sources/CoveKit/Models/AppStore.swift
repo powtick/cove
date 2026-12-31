@@ -95,8 +95,9 @@ public final class AppStore {
         domains.contains { $0.hello == nil ? !$0.topics.isEmpty : $0.hasModule(.topics) }
     }
 
-    /// The shown domains' topics, by domain, the oldest first.
-    public var topics: [TopicEntry] { shownDomains.flatMap(\.topicEntries) }
+    public func topicList(layout: NavigationLayout) -> TopicList {
+        TopicList(domains.flatMap(\.topicEntries), layout: layout, domain: scopeID)
+    }
 
     public func topic(_ id: ScopedTopicID) -> TopicEntry? {
         guard let domain = domain(id: id.domainID) else { return nil }

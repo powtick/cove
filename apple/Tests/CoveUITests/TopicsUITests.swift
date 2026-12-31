@@ -30,7 +30,7 @@ final class TopicsUITests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", start)).firstMatch
     }
 
-    private func sessionPage(_ app: XCUIApplication) -> XCUIElement {
+    func sessionPage(_ app: XCUIApplication) -> XCUIElement {
         app.descendants(matching: .any)["session-title"].firstMatch
     }
 
@@ -197,23 +197,45 @@ final class TopicsUITests: XCTestCase {
         return app
     }
 
-    /// A topic's menu asks before anything goes, and says what becomes of the open sessions.
-    func testCardMenu() {
-        let app = launch()
+    /// The wide sidebar also has a More button in its header.
+    private func cardMore(_ app: XCUIApplication) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label == 'More' AND identifier != 'home-more'")).firstMatch
+    }
+
+    func swipeCard(_ app: XCUIApplication, _ title: String = "Billing export") {
+        let card = app.buttons[title].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        card.swipeLeft()
+        let dissolve = app.buttons["Dissolve Topic"].firstMatch
+        let replace = app.buttons["Replace Main Session"].firstMatch
+        let more = cardMore(app)
+        XCTAssertTrue(dissolve.waitForExistence(timeout: 3))
+        XCTAssertTrue(replace.isHittable && more.isHittable)
+        XCTAssertGreaterThan(dissolve.frame.midX, replace.frame.midX)
+        XCTAssertGreaterThan(replace.frame.midX, more.frame.midX)
+    }
+
+    func cardOptions(_ app: XCUIApplication, _ title: String = "Billing export") {
+        swipeCard(app, title)
+        cardMore(app).tap()
+        XCTAssertTrue(app.buttons["Rename"].firstMatch.waitForExistence(timeout: 5))
+    }
+
+    /// A full swipe cannot dissolve the topic. The outer button opens the existing confirmation.
+    func testCardSwipe() {
+        let app = openTopics()
         let card = app.buttons["Billing export"].firstMatch
-        XCTAssertTrue(card.waitForExistence(timeout: 10))
-        card.press(forDuration: 1)
-        for item in ["Rename", "Replace Main Session", "Dissolve Topic"] {
-            XCTAssertTrue(app.buttons[item].waitForExistence(timeout: 5), item)
-        }
-        keep(app, "1-menu")
-        app.buttons["Rename"].tap()
+        swipeCard(app)
+        keep(app, "1-swipe")
+        cardMore(app).tap()
+        XCTAssertTrue(app.buttons["Repositories"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["Rename"].firstMatch.tap()
         let rename = app.alerts["Rename"]
         XCTAssertTrue(rename.waitForExistence(timeout: 5))
         XCTAssertEqual(rename.textFields.firstMatch.value as? String, "Billing export")
         rename.buttons["Cancel"].tap()
-        card.press(forDuration: 1)
-        app.buttons["Dissolve Topic"].tap()
+        swipeCard(app)
+        app.buttons["Dissolve Topic"].firstMatch.tap()
         let ask = app.alerts["Dissolve topic “Billing export”?"]
         XCTAssertTrue(ask.waitForExistence(timeout: 5))
         XCTAssertTrue(
@@ -225,11 +247,58 @@ final class TopicsUITests: XCTestCase {
         XCTAssertTrue(card.exists)
     }
 
+    func testCardDragPersists() {
+        let args = ["-cove-ui-topic-list", UUID().uuidString]
+        let app = openTopics(args)
+        let first = app.buttons["Billing export"].firstMatch
+        let second = app.buttons["Homelab"].firstMatch
+        let third = app.buttons["Preview environment"].firstMatch
+        XCTAssertLessThan(first.frame.minY, second.frame.minY)
+        second.press(forDuration: 0.8, thenDragTo: third, withVelocity: .slow, thenHoldForDuration: 0.4)
+        XCTAssertTrue(waitFor { second.frame.minY > third.frame.minY })
+        XCTAssertTrue(first.isHittable)
+        keep(app, "1-dropped")
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(first.waitForExistence(timeout: 10))
+        XCTAssertLessThan(first.frame.minY, third.frame.minY)
+        XCTAssertLessThan(third.frame.minY, second.frame.minY)
+        second.tap()
+        XCTAssertTrue(sessionPage(app).waitForExistence(timeout: 5))
+    }
+
+    func testCardsScrollAndDragToEdge() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "Narrow page with a tab bar")
+        let app = openTopics(["-cove-ui-topic-list", UUID().uuidString, "-cove-ui-inbox"])
+        let card = app.buttons["Homelab"].firstMatch
+        let first = app.buttons["Billing export"].firstMatch
+        card.swipeUp()
+        XCTAssertTrue(waitFor { !first.isHittable })
+        keep(app, "1-topics-scrolled")
+        app.swipeDown(velocity: .fast)
+        XCTAssertTrue(waitFor { first.isHittable })
+        // Release inside the scrollable area. Dropping onto the tab bar cancels the system drag.
+        let bottom = app.tabBars.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0))
+            .withOffset(CGVector(dx: 0, dy: -12))
+        card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.8, thenDragTo: bottom, withVelocity: .slow, thenHoldForDuration: 1.2)
+        XCTAssertTrue(waitFor { !first.isHittable })
+        keep(app, "2-bottom")
+        XCTAssertGreaterThan(card.frame.midY, app.frame.midY)
+        let top = app.navigationBars.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 1))
+            .withOffset(CGVector(dx: 0, dy: 12))
+        card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.8, thenDragTo: top, withVelocity: .slow, thenHoldForDuration: 2)
+        keep(app, "3-top")
+        XCTAssertTrue(waitFor { first.isHittable })
+        XCTAssertLessThan(card.frame.minY, app.buttons["Search"].firstMatch.frame.minY)
+    }
+
     /// The name under the agent on the page a topic is started on.
     private func topicName(_ app: XCUIApplication) -> XCUIElement { app.staticTexts["topic-name"].firstMatch }
 
     /// “+”, a name on the sheet or none, then “Next”: the page a topic is started on, ready to write on.
-    private func newTopicPage(_ app: XCUIApplication, named typed: String = "", left: String = "") {
+    func newTopicPage(_ app: XCUIApplication, named typed: String = "", left: String = "") {
         XCTAssertTrue(app.buttons["new-topic"].firstMatch.waitForExistence(timeout: 10))
         app.buttons["new-topic"].firstMatch.tap()
         let next = app.buttons["create-topic"]

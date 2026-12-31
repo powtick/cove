@@ -2351,6 +2351,26 @@
         }
       }
     },
+    "Replace Main": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "换主会话"
+          }
+        }
+      }
+    },
+    "Dissolve": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "解散话题"
+          }
+        }
+      }
+    },
     "Dissolve Topic": {
       "localizations": {
         "zh-Hans": {

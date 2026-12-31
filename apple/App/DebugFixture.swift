@@ -68,6 +68,30 @@
             ]
         }
 
+        /// Enough live rows for an edge scroll, isolated from the ordinary fixture's session counts.
+        private static func addCards(to topics: inout [SessionTopic], sessions: inout [CoveSession]) {
+            let names = [
+                "Homelab", "Preview environment", "Search", "Notifications", "Release checklist", "Onboarding",
+                "Agent settings", "Terminal", "Inbox", "Build pipeline", "File browser", "Typography", "Deployment",
+                "Keyboard shortcuts", "Sync", "Backups",
+            ]
+            guard let main = sessions.first(where: { $0.summary.id == id("204") }) else { return }
+            for (index, name) in names.enumerated() {
+                var session = main
+                let key = "card-\(index)"
+                session.summary.id = id(String(300 + index))
+                session.topic = key
+                session.homeTopic = nil
+                session.homeName = nil
+                sessions.append(session)
+                let date = "2026-11-\(30 - index)T01:00:00.000Z"
+                topics.append(
+                    SessionTopic(
+                        id: key, name: name, mainSession: session.summary.id, open: 1, waiting: 0, closed: 0,
+                        version: 1, createdAt: .init(rawValue: date), updatedAt: .init(rawValue: date)))
+            }
+        }
+
         static let sentOutTwice = id("201")
 
         /// What waits in Workshop, and one thing in Lab.
@@ -219,6 +243,7 @@
             let sample = arguments.firstIndex(of: "-cove-ui-topic-sample").flatMap {
                 arguments.dropFirst($0 + 1).first.flatMap(TopicSample.init(rawValue:))
             }
+            let list = arguments.firstIndex(of: "-cove-ui-topic-list").flatMap { arguments.dropFirst($0 + 1).first }
             let primaryDevice = fixture.devices.first?.id
             let domains = ["Workshop", "Lab"].enumerated().compactMap { index, name -> DomainModel? in
                 guard let fingerprint = Fingerprint(digest: Data((0..<32).map { UInt8($0 + index) })) else {
@@ -256,9 +281,11 @@
                     placed[origin].summary.title = "Review the export"
                     placed[origin].summary.state.activity = .idle
                 }
+                var cards = index == 0 && hasTopics ? topics : []
+                if list != nil && !cards.isEmpty { addCards(to: &cards, sessions: &placed) }
                 let onlyTopics = ProcessInfo.processInfo.arguments.contains(allInTopicsFlag)
                 domain.replaceSessions(onlyTopics ? placed.filter { $0.topic != nil } : placed, cursor: nil)
-                domain.replaceTopics(index == 0 && hasTopics ? topics : [], cursor: nil)
+                domain.replaceTopics(cards, cursor: nil)
                 domain.replaceInbox(hasInbox ? inbox(index) : [], cursor: nil)
                 let tasks = fixture.tasks.map { task in
                     var task = task
@@ -292,8 +319,10 @@
             let coordinator = AppCoordinator(
                 appStore: AppStore(domains: domains),
                 credentialStore: InMemoryCredentialStore(),
-                configStore: .inMemory(
-                    .init(appearance: ProcessInfo.processInfo.arguments.contains("-cove-ui-dark") ? .dark : .system)),
+                configStore: list.map { LocalConfigStore(suiteName: "cove.ui.cards.\($0)") }
+                    ?? .inMemory(
+                        .init(
+                            appearance: ProcessInfo.processInfo.arguments.contains("-cove-ui-dark") ? .dark : .system)),
                 wsTransport: URLSessionWebSocketTransport()
             )
             if eventDemo, let plugin = domains.first?.plugins.items["mail"] {

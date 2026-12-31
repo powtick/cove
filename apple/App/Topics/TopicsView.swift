@@ -12,21 +12,39 @@ struct TopicsView: View {
     let onOpenModule: (HomeModuleDestination) -> Void
     let onOpenSession: (ScopedSessionID) -> Void
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var more: TopicEntry?
     @State private var showsOver = false
     @State private var asked: TopicActions.Ask?
 
     var body: some View {
         let store = coordinator.appStore
-        let topics = store.topics
+        let topics = store.topicList(layout: coordinator.navigationLayout)
         let members = Dictionary(
             grouping: store.shownDomains.flatMap(\.sessionListEntries).filter { $0.topic != nil }, by: \.topic)
-        let over = topics.filter(\.isOver)
+        let over = topics.ended
         List {
-            if topics.isEmpty {
+            if topics.live.isEmpty && over.isEmpty {
                 NoTopicsYet(coordinator: coordinator, start: routes.start, make: routes.make)
             }
-            ForEach(topics.filter { !$0.isOver }) { topic in
-                Section { card(topic, members[topic.id] ?? []) }
+            if !topics.live.isEmpty {
+                Section {
+                    ForEach(topics.live.enumerated(), id: \.element.id) { index, topic in
+                        card(topic, members[topic.id] ?? [])
+                            .accessibilityActions {
+                                if index > 0 {
+                                    Button("Move Up") { move(topics, from: index, to: index - 1) }
+                                }
+                                if index + 1 < topics.live.count {
+                                    Button("Move Down") { move(topics, from: index, to: index + 1) }
+                                }
+                            }
+                    }
+                    .onMove { source, destination in
+                        guard let from = source.first, source.count == 1 else { return }
+                        move(topics, from: from, to: destination > from ? destination - 1 : destination)
+                    }
+                }
             }
             if !over.isEmpty {
                 Section {
@@ -47,12 +65,20 @@ struct TopicsView: View {
                     .listRowBackground(Color.clear)
                 }
                 if showsOver {
-                    ForEach(over) { topic in Section { card(topic, members[topic.id] ?? []) } }
+                    Section { ForEach(over) { topic in card(topic, members[topic.id] ?? []) } }
                 }
             }
         }
         .listStyle(.insetGrouped)
+        .listRowSpacing(CoveTheme.Space.s1Half)
         .listSectionSpacing(CoveTheme.Space.s1Half)
+        .confirmationDialog(
+            Text(verbatim: more?.name ?? ""),
+            isPresented: Binding(get: { more != nil }, set: { if !$0 { more = nil } }),
+            presenting: more
+        ) { topic in
+            TopicMenuItems(topic: topic, asked: $asked, routes: routes).options
+        }
         .modifier(TopicActions(coordinator: coordinator, asked: $asked))
         .safeAreaInset(edge: .top, spacing: 0) {
             VStack(spacing: 0) {
@@ -67,17 +93,50 @@ struct TopicsView: View {
         .modifier(TopicsBars(coordinator: coordinator, wide: wide, onNew: routes.start))
     }
 
+    private func move(_ topics: TopicList, from index: Int, to slot: Int) {
+        guard let layout = coordinator.navigationLayout.moving(topics.place(at: index), to: slot) else { return }
+        if reduceMotion {
+            var transaction = Transaction(animation: nil)
+            transaction.disablesAnimations = true
+            withTransaction(transaction) { coordinator.setNavigationLayout(layout) }
+        } else {
+            coordinator.setNavigationLayout(layout)
+        }
+        let name = topics.live[index].name
+        AccessibilityNotification.Announcement(String(localized: "\(name), \(slot + 1) of \(topics.live.count)")).post()
+    }
+
     private func card(_ topic: TopicEntry, _ sessions: [SessionListEntry]) -> some View {
-        Button {
+        let shape = RoundedRectangle(cornerRadius: CoveTheme.Radius.group)
+        let current = wide && selected == topic.id
+        return Button {
             routes.open(topic)
         } label: {
             TopicCard(
                 coordinator: coordinator, topic: topic, sessions: sessions,
-                named: coordinator.appStore.shownDomains.count > 1)
+                named: coordinator.appStore.shownDomains.count > 1
+            )
+            .padding(.horizontal, CoveTheme.Space.s2)
+            .padding(.vertical, CoveTheme.Space.s1Half)
+            .frame(maxWidth: .infinity, minHeight: CoveTheme.Size.hit, alignment: .leading)
         }
-        .buttonStyle(.coveLabelRow)
-        .contextMenu { TopicMenuItems(topic: topic, asked: $asked, routes: routes) }
-        .listRowBackground(selected == topic.id ? CoveTheme.Colors.sel : nil)
+        .buttonStyle(.coveCell(selected: current))
+        .background(Color(.secondarySystemGroupedBackground))
+        .clipShape(shape)
+        .contentShape(.dragPreview, shape)
+        .listRowInsets(EdgeInsets())
+        .listRowSeparator(.hidden)
+        .listRowBackground(Color.clear)
+        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+            Button("Dissolve", systemImage: "rectangle.stack.badge.minus") { asked = .dissolve(topic) }
+                .tint(CoveTheme.Colors.err)
+                .accessibilityLabel("Dissolve Topic")
+            Button("Replace Main", systemImage: "arrow.triangle.2.circlepath") { routes.replaceMain(topic) }
+                .tint(CoveTheme.Colors.text2)
+                .accessibilityLabel("Replace Main Session")
+            Button("More", systemImage: "ellipsis") { more = topic }
+        }
+        .accessibilityAddTraits(current ? .isSelected : [])
         .accessibilityIdentifier("topic-card")
     }
 }
@@ -167,7 +226,6 @@ private struct TopicCard: View {
                     .lineLimit(1)
             }
         }
-        .padding(.vertical, CoveTheme.Space.tight)
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: topic.name))

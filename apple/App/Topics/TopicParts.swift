@@ -131,12 +131,16 @@ struct TopicMenuItems: View {
     let routes: TopicRoutes
 
     var body: some View {
+        options
+        Button("Replace Main Session", systemImage: "arrow.triangle.2.circlepath") { routes.replaceMain(topic) }
+        Divider()
+        Button("Dissolve Topic", systemImage: "rectangle.stack.badge.minus") { asked = .dissolve(topic) }
+    }
+
+    @ViewBuilder var options: some View {
         Button("Rename", systemImage: "pencil") { asked = .rename(topic) }
         if topic.home != nil || topic.repos != nil {
             Button("Repositories", systemImage: "folder") { routes.repositories(topic) }
         }
-        Button("Replace Main Session", systemImage: "arrow.triangle.2.circlepath") { routes.replaceMain(topic) }
-        Divider()
-        Button("Dissolve Topic", systemImage: "rectangle.stack.badge.minus") { asked = .dissolve(topic) }
     }
 }

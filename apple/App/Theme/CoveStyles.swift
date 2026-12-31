@@ -106,6 +106,13 @@ extension PrimitiveButtonStyle where Self == CoveButtonStyle<RoundedRectangle> {
     }
 }
 
+extension PrimitiveButtonStyle where Self == CoveButtonStyle<Rectangle> {
+    /// A cell that owns its entire surface. Its clipping shape supplies the corners.
+    static func coveCell(selected: Bool) -> Self {
+        .init(look: .init(shape: Rectangle(), selected: selected))
+    }
+}
+
 extension PrimitiveButtonStyle where Self == CoveButtonStyle<Capsule> {
     static var covePill: Self {
         .init(look: .init(shape: Capsule(), minimumHit: CoveTheme.Size.hit, dims: true))
