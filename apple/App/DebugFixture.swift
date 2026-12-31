@@ -39,10 +39,12 @@
         private static var topics: [SessionTopic] {
             [
                 SessionTopic(
-                    id: "export", name: "Billing export", mainSession: id("204"), open: 4, waiting: 2, closed: 1,
+                    id: "export", name: "Billing export", repo: "harbor", mainSession: id("204"), open: 4, waiting: 2,
+                    closed: 1,
                     version: 1, createdAt: "2026-12-07T01:00:00.000Z", updatedAt: "2026-12-07T01:00:00.000Z"),
                 SessionTopic(
-                    id: "theme", name: "Dark theme", mainSession: id("292"), open: 0, waiting: 0, closed: 1, version: 1,
+                    id: "theme", name: "Dark theme", repo: "lantern", mainSession: id("292"), open: 0, waiting: 0,
+                    closed: 1, version: 1,
                     createdAt: "2026-12-05T01:00:00.000Z", updatedAt: "2026-12-05T01:00:00.000Z"),
             ]
         }

@@ -161,6 +161,7 @@ struct EventSourceMenu: View {
                     Text(verbatim: name ?? String(localized: "plugin.source"))
                 }
             }
+            .accessibilityIdentifier("event-sources")
         }
     }
 }

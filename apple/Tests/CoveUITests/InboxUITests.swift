@@ -83,7 +83,8 @@ final class InboxUITests: XCTestCase {
         received.tap()
     }
 
-    func testEventAutomation() {
+    func testEventAutomation() throws {
+        try XCTSkipIf(wide, "Inbox and Manage tabs on iPhone")
         for style in ["light", "dark", "largest"] {
             let extra =
                 style == "dark"
@@ -99,6 +100,7 @@ final class InboxUITests: XCTestCase {
             create.tap()
             let editor = app.navigationBars["New Automation"].firstMatch
             XCTAssertTrue(editor.waitForExistence(timeout: 6))
+            XCTAssertTrue(app.buttons["event-sources"].firstMatch.waitForExistence(timeout: 5))
             let menu = app.buttons["event-destination"].firstMatch
             for _ in 0..<3 where !menu.isHittable { app.swipeUp() }
             XCTAssertTrue(menu.waitForExistence(timeout: 5))
@@ -116,7 +118,8 @@ final class InboxUITests: XCTestCase {
         }
     }
 
-    func testEventSettings() {
+    func testEventSettings() throws {
+        try XCTSkipIf(wide, "Inbox and Manage tabs on iPhone")
         for style in ["light", "dark", "largest"] {
             let extra =
                 style == "dark"
@@ -127,10 +130,8 @@ final class InboxUITests: XCTestCase {
             pluginEvents(app)
             let toggle = app.switches["Put in Inbox"].firstMatch
             XCTAssertTrue(toggle.waitForExistence(timeout: 5))
-            toggle.tap()
-            XCTAssertTrue(
-                app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Folder")).firstMatch.waitForExistence(
-                    timeout: 5))
+            toggle.switches.firstMatch.tap()
+            XCTAssertTrue(app.buttons["event-sources"].firstMatch.waitForExistence(timeout: 5))
             keep(style + "-events")
             let test = app.buttons["Send Test Event"].firstMatch
             reveal(test, in: app)
@@ -153,12 +154,14 @@ final class InboxUITests: XCTestCase {
             XCTAssertTrue(
                 app.staticTexts["Check the schedule and draft a reply."].firstMatch.waitForExistence(timeout: 6))
             app.navigationBars.buttons.firstMatch.tap()
-            XCTAssertTrue(field.waitForExistence(timeout: 5))
+            let recipient = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Sent to")).firstMatch
+            XCTAssertTrue(recipient.waitForExistence(timeout: 5))
             app.terminate()
         }
     }
 
     func testEventDelivery() throws {
+        try XCTSkipIf(wide, "Inbox and Manage tabs on iPhone")
         for style in ["light", "dark", "largest"] {
             let extra =
                 style == "dark"
@@ -176,6 +179,7 @@ final class InboxUITests: XCTestCase {
             XCTAssertTrue(earlier.waitForExistence(timeout: 6))
             keep(style + "-card")
             earlier.tap()
+            XCTAssertTrue(app.staticTexts["Could we move delivery to Friday?"].firstMatch.waitForExistence(timeout: 5))
             keep(style + "-merged")
             earlier.tap()
             let field = app.textFields.firstMatch
@@ -184,6 +188,7 @@ final class InboxUITests: XCTestCase {
             let menu = app.buttons["event-destination"].firstMatch
             XCTAssertTrue(menu.waitForExistence(timeout: 4))
             menu.tap()
+            XCTAssertTrue(app.buttons["Topic"].firstMatch.waitForExistence(timeout: 5))
             keep(style + "-target")
             app.buttons["Topic"].firstMatch.tap()
             app.buttons["Existing"].firstMatch.tap()

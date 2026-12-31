@@ -64,9 +64,9 @@ public struct EventDestination: Hashable, Sendable {
 }
 
 extension AppCoordinator {
-    fileprivate func hasArchivedAgent(in domain:DomainModel) async throws -> Bool {
-        guard let client=client(for:domain.id) else {return false}
-        let page=try await client.call(CoveOps.sessionList,.init(includeArchived:true,agentsOnly:true,limit:1))
+    fileprivate func hasArchivedAgent(in domain: DomainModel) async throws -> Bool {
+        guard let client = client(for: domain.id) else { return false }
+        let page = try await client.call(CoveOps.sessionList, .init(includeArchived: true, agentsOnly: true, limit: 1))
         return !page.items.isEmpty
     }
 
@@ -145,10 +145,10 @@ public final class DestinationList {
             if query.isEmpty, next == nil {
                 first = result
                 available = !result.items.isEmpty
-                if !available,kind == .session {
-                    let any=try await coordinator.hasArchivedAgent(in:domain)
-                    guard version==token, !Task.isCancelled else {return}
-                    available=any
+                if !available, kind == .session {
+                    let any = try await coordinator.hasArchivedAgent(in: domain)
+                    guard version == token, !Task.isCancelled else { return }
+                    available = any
                 }
             }
             let ids = Set(items.map(\.id))

@@ -59,9 +59,11 @@ struct AutomationEventFields: View {
         } label: {
             LabeledContent("Plugin") {
                 if let p = plugins.first(where: { $0.id == selection.plugin }) {
-                    PluginIconView(
-                        coordinator: coordinator, domain: domain, icon: p.icon, size: CoveTheme.Size.pluginInline)
-                    Text(verbatim: p.name)
+                    HStack(spacing: CoveTheme.Space.s1) {
+                        PluginIconView(
+                            coordinator: coordinator, domain: domain, icon: p.icon, size: CoveTheme.Size.pluginInline)
+                        Text(verbatim: p.name)
+                    }
                 } else {
                     Text("Plugin or event unavailable").foregroundStyle(CoveTheme.Colors.err)
                 }
@@ -96,9 +98,6 @@ struct AutomationEventFields: View {
                 }
             }
         }
-        EventSourceMenu(name: selected.first?.sourceName, observed: observed, selected: selection.sources) {
-            model.event?.sources = $0
-        }
         .task(id: PluginEventSelection(plugin: selection.plugin, types: selection.types)) {
             observed = []
             for type in selection.types {
@@ -106,6 +105,9 @@ struct AutomationEventFields: View {
                     .init(plugin: selection.plugin, type: type, withSources: true, limit: 1), in: domain)
                 if !Task.isCancelled { observed += page?.sources ?? [] }
             }
+        }
+        EventSourceMenu(name: selected.first?.sourceName, observed: observed, selected: selection.sources) {
+            model.event?.sources = $0
         }
     }
 
