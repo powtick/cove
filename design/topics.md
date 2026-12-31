@@ -96,3 +96,7 @@ The same topics and the same actions, laid out for one session at a time: no dra
   - From a conversation the same sheet is “Make a Topic” in the title's menu, on that session alone, the focus in the name.
 - **Replace Main Session** (§5) is the new session page, pushed, its message written already; also at the bottom of a closed main session, beside “Resume Session”. Rename and Dissolve are system alerts, and so is an error of any of these.
 - **iPad with its sidebar**: a segmented control at the sidebar's top, “Topics”, “Sessions” and “Inbox” (each only while some hub has it; none while there is only one), instead of the first three tabs; a notification turns it to the side its session is on. The card of the topic on screen is filled `sel`, “New Topic” floats at the bottom right as “New Session” does. A session opens in the main area, in place of the one before, and the tree comes down from its button as a popover, at least `topic-tree` wide.
+
+### From an inbox card
+
+The session name opens a temporary view within the card's drawer or sheet. Back restores the card. The conversation button beside the name or in the detail header opens the owning topic at that session when it belongs to a topic. Close the sheet first on iPhone. Archived sessions remain reachable. Deleted sessions leave only their name.

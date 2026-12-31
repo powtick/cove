@@ -6,6 +6,19 @@ export interface Account {
   name: string;
 }
 
+export type ContentBlock =
+  | { kind: "fields"; items: { label: string; value: string; before?: string; format?: "text" | "code" | "time" }[] }
+  | { kind: "source"; label: string; text: string; from?: string; at?: string }
+  | { kind: "text"; label?: string; text: string }
+  | { kind: "list"; label?: string; items: { text: string; note?: string; format?: "text" | "code" }[] };
+export type Block = ContentBlock | { kind: "choice"; id: string; label: string; multi?: boolean; options: { id: string; label: string; detail?: string; recommended?: boolean }[] };
+export interface Preview {
+  title: string;
+  verb: string;
+  danger?: boolean;
+  blocks: Block[];
+}
+
 export interface CoveEvent {
   /** The same for the same event, however often it is sent: Cove keeps it once. */
   id: string;
@@ -67,7 +80,7 @@ export interface Plugin {
   login?: { start(): Step | Promise<Step>; next(values: Record<string, string>): Step | Promise<Step>; cancel?(): void };
   options?(setting: string): { value: string; label: string }[] | Promise<{ value: string; label: string }[]>;
   /** A side-effect-free, complete plain-text description of one proposed call. */
-  preview?(name: string, args: Record<string, unknown>): { title: string; body: string } | Promise<{ title: string; body: string }>;
+  preview?(name: string, args: Record<string, unknown>): Preview | Promise<Preview>;
   tools?: Record<string, (args: Record<string, unknown>, caller: Caller) => ToolResult | string | Promise<ToolResult | string>>;
 }
 

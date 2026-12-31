@@ -23,7 +23,7 @@ The schema is `PluginManifestSchema` in `ops/types/plugin-manifest.ts`.
 | `login` | Whether it needs an account |
 | `config[]` | `key`, `label`, `type` (`text`, `list`, `switch`, `select`), `required`, fixed `options` |
 | `events[]` | `type`, `name`, `source_name` and `key_name` (what a source and a key are called), `actor`, `prompt`, `sample` |
-| `tools[]` | `name` (at most 30 characters), `title`, `description`, `access`, optional `confirm`, `input_schema` |
+| `tools[]` | `name` (at most 30 characters), `title`, `description`, `access`, optional `confirm` and `choices`, `input_schema` |
 
 - Unknown fields are ignored. A wrong `schema`, a newer `cove` or a bad field refuses the plugin and names the field; in a library the other plugins are still offered.
 - `confirm: true` requires a decision in the app for each invocation from an agent or terminal. Set the manifest's minimum `cove` to `0.1.26` or higher. Refuse the call in the plugin unless `caller.approved === true`. Only the hub sets this field, also when a person explicitly tries the tool in the app. Never take it from `arguments`.

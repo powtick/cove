@@ -7,3 +7,5 @@ An example that needs no service. Sign in with any name, a key that starts with 
 - `skill/SKILL.md`: when and how agents use its tools.
 - `src/cove.ts`: the plugin protocol. Copy it as it is.
 - `test/`: `bun test`.
+
+Ask an agent to add a note. In Inbox, choose Personal or Work and press Add. Run list to verify the notebook and the complete text.

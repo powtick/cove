@@ -30,7 +30,7 @@ The example uses every part once. Read `src/server.ts`, keep what you need and d
 {
   "schema": 1, "id": "mail", "name": "Mail",
   "description": "New mail as events; search and send",
-  "icon": "icon.png", "version": "0.1.0", "cove": "0.1.18",
+  "icon": "icon.png", "version": "0.1.0", "cove": "0.1.26",
   "server": ["bun", "src/server.ts"], "skill": "skill/SKILL.md",
   "hosts": ["api.mail.example"],
   "login": true,
@@ -42,7 +42,7 @@ The example uses every part once. Read `src/server.ts`, keep what you need and d
 
 - `id`: at most 20 lower-case letters, digits and `-`. It is also the folder's name and stays the same for good.
 - `server`: `bun` is the one inside Cove. The hub's image has no Node.js, Python or shell tools to rely on.
-- `icon`: a square PNG, at most 64 KB. `hosts`: every address the plugin talks to. The person sees them before installing.
+- `icon`: 512 × 512 non-interlaced 8-bit PNG, at most 128 KB. Center the art, no rounding or shadow. Use a solid ground or transparency over `"icon_ground": "#RRGGBB"` (default white). Cove trims and frames it. `hosts`: every address the plugin talks to. The person sees them before installing.
 - `config`: what the person chooses, of type `text`, `list`, `switch` or `select`. With `options()` in the program the App offers the service's own choices. A change restarts the plugin.
 - `version`: raise it for every update; the hub offers only a higher one. `cove`: the oldest hub it runs on, 0.1.18 at least.
 
@@ -65,9 +65,36 @@ The example uses every part once. Read `src/server.ts`, keep what you need and d
 
 - `name`: at most 30 lower-case letters, digits, `_` and `-`. Agents see it as `<plugin>__<name>`.
 - `description` tells an agent when to use the tool and what comes back. Name the units, the limits and where an id comes from.
-- For a tool that needs a person every time, declare `"confirm": true` and require `"cove": "0.1.26"` or later. An async `preview` can read the target without changing it. Fail if it cannot be identified. Return a plain-text title and complete body, or let the hub show the arguments. Refuse execution unless `caller.approved === true`, including when testing directly over JSON-RPC. Never read approval from tool arguments. `access` is `read` only when nothing changes at the service. Agents run reads side by side and repeat them after a timeout.
+- Set `access` to `read` only for side-effect-free tools. Agents can repeat and parallelize reads.
+- For a decision every time, declare `"confirm": true` and require Cove 0.1.26. Only run with `caller.approved === true`. Never trust an argument for this. Trying a tool directly in the app also authorizes it.
 - `input_schema`: a JSON Schema object with `required` and a description for each property. Cove checks the arguments before your code runs.
 - Return short text an agent can read, not a raw answer. Page long lists. Throw an `Error` that says what to do next. A call has 60 seconds. The second argument says who calls: `session`, `device` (its name) and `repo` (`id`, `name`), each only when Cove knows it.
+
+### Confirmation
+
+Implement `preview` (`tools/preview`) read-only. Without it the hub lists all arguments. Look up every existing object by id. Throw if absent. Never use an agent's description of the original. Keep the complete contents. Overlong values fail with a field path. No HTML, styles or Markdown.
+
+For a reply tool declare `"choices": ["folder"]` and a string property `folder` in `input_schema`. Only declared properties may change. Offer unique ids. Use `multi: true` with a string array. The hub favors the submitted selection, then recommendations, and rechecks the merged arguments. Use a short `verb` (16 characters). `danger: true` makes the button red for destructive actions.
+
+```ts
+async function preview(name: string, args: Record<string, unknown>): Promise<Preview> {
+  const mail = await readById(String(args.id))
+  if (name !== "reply" || !mail) throw new Error("Check the message id")
+  return {
+    title: "Reply", verb: "Send", blocks: [
+      { kind: "source", label: mail.subject, from: mail.sender, at: mail.isoDate, text: mail.body },
+      { kind: "fields", items: [{ label: "To", value: mail.replyTo }] },
+      { kind: "text", label: "Reply", text: String(args.body) },
+      { kind: "list", label: "Copies", items: [{ text: "Sent", note: "Stored after delivery" }] },
+      { kind: "choice", id: "folder", label: "File original", options: [
+        { id: "keep", label: "Keep here", recommended: true }, { id: "archive", label: "Archive" }
+      ] }
+    ]
+  }
+}
+```
+
+Use `source` for existing content, `fields` for facts or changes (`before`, `format: "code"` or ISO `"time"`), `text` for outgoing words, `list` for items and `choice` for alternatives. Try an agent request against a fake account. Inspect Inbox, return it with a reason, resubmit, pick another option and approve. Check exactly one write with the chosen value.
 
 ## Data and a skill
 
