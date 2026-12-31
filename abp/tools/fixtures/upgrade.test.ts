@@ -321,6 +321,7 @@ test("a record the decoder cannot parse is a diagnostic difference", async () =>
   expect(report.differences.some((d) => d.check === "decode_diagnostic" && d.summary.includes("not JSON"))).toBe(true);
 });
 
+// Replays 22 recordings, about five seconds of work: Bun's default limit.
 test("a candidate exercises its write path without opting other versions into writes", async () => {
   const { fixtures, recorded } = setup(
     "tool-call",
@@ -349,4 +350,4 @@ test("a candidate exercises its write path without opting other versions into wr
   const report = await upgradeCheck({ agent: AGENT, recorded, fixturesRoot: fixtures });
   expect(report.checks.find((check) => check.name === "capability cases")?.status).toBe("pass");
   expect(report.differences.filter((d) => d.check === "case_failed")).toEqual([]);
-});
+}, 30_000);
