@@ -64,16 +64,56 @@ final class InboxUITests: XCTestCase {
             thenHoldForDuration: 0.1)
     }
 
+    private func reveal(_ target: XCUIElement, in app: XCUIApplication) {
+        for _ in 0..<4 where !target.isHittable { app.swipeUp() }
+    }
+
     private func pluginEvents(_ app: XCUIApplication) {
         app.tabBars.buttons["Manage"].tap()
-        app.buttons["Plugins"].firstMatch.tap()
+        let plugins = app.buttons["Plugins"].firstMatch
+        if !plugins.isHittable { app.swipeUp() }
+        plugins.tap()
         let mail = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Mail")).firstMatch
         XCTAssertTrue(mail.waitForExistence(timeout: 5))
         mail.tap()
         let received = app.buttons["New mail"].firstMatch
+        reveal(received, in: app)
         XCTAssertTrue(received.waitForExistence(timeout: 5))
         if !received.isHittable { app.swipeUp() }
         received.tap()
+    }
+
+    func testEventAutomation() {
+        for style in ["light", "dark", "largest"] {
+            let extra =
+                style == "dark"
+                ? ["-cove-ui-dark"]
+                : style == "largest"
+                    ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] : []
+            let app = launch(["-cove-ui-events"] + extra)
+            pluginEvents(app)
+            let create = app.buttons["New Automation"].firstMatch
+            reveal(create, in: app)
+            XCTAssertTrue(create.waitForExistence(timeout: 6))
+            if !create.isHittable { app.swipeUp() }
+            create.tap()
+            let editor = app.navigationBars["New Automation"].firstMatch
+            XCTAssertTrue(editor.waitForExistence(timeout: 6))
+            let menu = app.buttons["event-destination"].firstMatch
+            for _ in 0..<3 where !menu.isHittable { app.swipeUp() }
+            XCTAssertTrue(menu.waitForExistence(timeout: 5))
+            keep(style + "-automation")
+            menu.tap()
+            app.buttons["Existing Topic"].firstMatch.tap()
+            let billing = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Billing export")).firstMatch
+            XCTAssertTrue(billing.waitForExistence(timeout: 5))
+            billing.tap()
+            let selected = app.buttons["event-existing"].firstMatch
+            XCTAssertTrue(selected.waitForExistence(timeout: 5))
+            XCTAssertTrue(selected.label.contains("Billing export"))
+            keep(style + "-automation-topic")
+            app.terminate()
+        }
     }
 
     func testEventSettings() {
@@ -92,11 +132,14 @@ final class InboxUITests: XCTestCase {
                 app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Folder")).firstMatch.waitForExistence(
                     timeout: 5))
             keep(style + "-events")
-            app.buttons["Send Test Event"].firstMatch.tap()
+            let test = app.buttons["Send Test Event"].firstMatch
+            reveal(test, in: app)
+            test.tap()
             open(app)
             let row = app.buttons.matching(
                 NSPredicate(format: "identifier == 'inbox-row' AND label CONTAINS %@", "Test")
             ).firstMatch
+            reveal(row, in: app)
             XCTAssertTrue(row.waitForExistence(timeout: 5))
             row.tap()
             let field = app.textFields.firstMatch
@@ -125,6 +168,7 @@ final class InboxUITests: XCTestCase {
             let app = launch(["-cove-ui-events"] + extra)
             open(app)
             let row = row("Re: Confirm", in: app)
+            reveal(row, in: app)
             XCTAssertTrue(row.waitForExistence(timeout: 8))
             keep(style + "-inbox")
             row.tap()
@@ -225,7 +269,9 @@ final class InboxUITests: XCTestCase {
                 XCTAssertTrue(approve.waitForNonExistence(timeout: 5))
             }
             app.tabBars.buttons["Manage"].tap()
-            app.buttons["Plugins"].firstMatch.tap()
+            let plugins = app.buttons["Plugins"].firstMatch
+            if !plugins.isHittable { app.swipeUp() }
+            plugins.tap()
             let mail = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Mail")).firstMatch
             XCTAssertTrue(mail.waitForExistence(timeout: 5))
             keep(theme + "list")

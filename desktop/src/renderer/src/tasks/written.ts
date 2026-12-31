@@ -138,6 +138,10 @@ export function useWritten(key: string, domain: string, saved: Draft, version: n
     draft: changes ? { ...saved, ...changes } : saved,
     changed: kept === null && (picked || changes !== undefined),
     change: (to: Partial<Draft>) => {
+      if (to.action && to.action.prompt !== (drafts.get(key) ?? "")) {
+        drafts.set(key, to.action.prompt);
+        setBox((n) => n + 1);
+      }
       setKept(null);
       setChanges(key, differing({ ...changes, ...to }, saved));
     },

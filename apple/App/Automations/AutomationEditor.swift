@@ -83,6 +83,17 @@ private struct AutomationActionFields: View {
     @Binding var picker: AttachmentPicker?
     let chooseEnvironment: () -> Void
 
+    private func target(_ coordinator: AppCoordinator, _ domain: DomainModel) -> some View {
+        EventDestinationPicker(
+            coordinator: coordinator, domain: domain, destination: $model.destination, automation: true)
+    }
+    private var chip: AutomationEventTitle? {
+        guard let coordinator = model.coordinator, let domain = model.domain, let event = model.event else {
+            return nil
+        }
+        return AutomationEventTitle(coordinator: coordinator, domain: domain, event: event, chip: true)
+    }
+
     private var writes: NewSessionBox.Writes {
         model.writes ? .message : model.isCommand ? .command : .launch
     }
@@ -91,20 +102,11 @@ private struct AutomationActionFields: View {
         let box = model.box
         Section("Action") {
             // A command's terminal ends with it: there is nothing to go on in.
-            if !model.isCommand {
-                let written = model.writtenSession.map { ($0, model.openSessionName($0)) }
-                Picker("Session", selection: $model.sessions) {
-                    Text("A new session each time").tag(AutomationSessions.each)
-                    Text("The same session").tag(AutomationSessions.same)
-                    if let (id, name) = written {
-                        Group {
-                            if let name { Text("To “\(name)”") } else { Text("The session was closed. Pick another") }
-                        }
-                        .tag(AutomationSessions.written(id))
-                    }
-                }
-                .pickerStyle(.menu)
-                .tint(model.writes && written?.1 == nil ? CoveTheme.Colors.err : CoveTheme.Colors.text2)
+            if !model.isCommand, let coordinator = model.coordinator, let domain = model.domain {
+                ViewThatFits(in: .horizontal) {
+                    HStack { target(coordinator, domain) }.fixedSize(horizontal: true, vertical: false)
+                    VStack(alignment: .leading) { target(coordinator, domain) }
+                }.buttonStyle(.borderless)
             }
             if !model.writes {
                 NewSessionTargetBar(
@@ -116,7 +118,7 @@ private struct AutomationActionFields: View {
             }
         }
         Section {
-            NewSessionBox(model: box, promptFocused: promptFocused, picker: $picker, writes: writes)
+            NewSessionBox(model: box, promptFocused: promptFocused, picker: $picker, writes: writes, event: chip)
                 .listRowInsets(EdgeInsets())
         } footer: {
             if !model.writes, let unavailable = box.unavailableReason { Text(verbatim: unavailable.sentence) }

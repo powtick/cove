@@ -251,14 +251,32 @@ struct AutomationEditorTests {
             let model = AutomationEditorModel(
                 coordinator: setup.coordinator, domainID: setup.domain.id, original: try setup.task())
             #expect(model.sessions == .written(session) && model.writtenSession == session && model.writes)
-            #expect(model.openSessionName(session) == name && model.canSave == (name != nil))
+            #expect(model.openSessionName(session) == name && model.canSave)
             #expect(!model.canCloseSession && !model.canRunSeveral)
-            guard name != nil else { continue }
+            // An archived conversation will be restored on dispatch.
             #expect(await model.save())
             let sent = try await setup.sent(CoveOps.taskUpdate.name, as: TaskUpdateParams.self)
+            #expect(sent.explicitChange == true)
             #expect(sent.changes.action == .send(.init(session: session, prompt: "Anything new?", attachments: [])))
             #expect(sent.changes.sameSession == false && sent.changes.closeSession == false)
         }
+    }
+
+    @Test func aTopicAndItsLeadAreKeptTogether() async throws {
+        let setup = try await Self.connected { task in
+            task.action = .send(.init(session: "lead", topic: "topic", prompt: "Ask", attachments: []))
+        }
+        let model = AutomationEditorModel(
+            coordinator: setup.coordinator, domainID: setup.domain.id, original: try setup.task())
+        #expect(model.destination.mode == .topic && !model.hasChanges)
+        model.destination.mode = .newSession
+        #expect(model.sessions == .each && model.hasChanges)
+        model.destination.mode = .topic
+        #expect(await model.save())
+        let sent = try await setup.sent(CoveOps.taskUpdate.name, as: TaskUpdateParams.self)
+        #expect(sent.changes.action == .send(.init(session: "lead", topic: "topic", prompt: "Ask", attachments: [])))
+        let filter = PluginEventSelection(plugin: "mail", types: ["received"], sources: [.init(id: "i", name: "Inbox")])
+        #expect(PluginEventSelection(filter.trigger) == filter)
     }
 
     @Test func aTerminalCommandStaysOne() async throws {
@@ -274,6 +292,9 @@ struct AutomationEditorTests {
             coordinator: setup.coordinator, domainID: setup.domain.id,
             original: try setup.task())
         #expect(model.isCommand && model.canSave && model.box.unavailableReason == nil)
+        model.event = .init(plugin: "mail", types: ["received"])
+        #expect(!model.canSave)
+        model.event = nil
         model.box.draftText = "bun test --bail"
         model.box.removeAttachment(id: "f1")
         #expect(await model.save())

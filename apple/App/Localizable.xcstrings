@@ -203,6 +203,46 @@
         }
       }
     },
+    "Event": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "事件"
+          }
+        }
+      }
+    },
+    "Plugin": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "插件"
+          }
+        }
+      }
+    },
+    "Plugin or event unavailable": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "插件或事件不可用"
+          }
+        }
+      }
+    },
+    "No matching event": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有符合条件的事件"
+          }
+        }
+      }
+    },
     "Plugins": {
       "localizations": {
         "zh-Hans": {
@@ -9007,6 +9047,46 @@
         }
       }
     },
+    "Paused after too many runs for the same key in one hour": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同一件事一小时内触发过多，已暂停"
+          }
+        }
+      }
+    },
+    "The topic was dissolved": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "话题已解散"
+          }
+        }
+      }
+    },
+    "The event expired": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "事件已清理"
+          }
+        }
+      }
+    },
+    "The plugin is unavailable": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "插件不可用"
+          }
+        }
+      }
+    },
     "hub offline": {
       "localizations": {
         "zh-Hans": {
@@ -9403,16 +9483,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "独立 worktree"
-          }
-        }
-      }
-    },
-    "The session was closed. Pick another": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "原来的会话已关闭，重新选择"
           }
         }
       }

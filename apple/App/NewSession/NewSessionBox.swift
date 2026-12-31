@@ -73,6 +73,7 @@ struct NewSessionBox: View {
     var promptFocused: FocusState<Bool>.Binding
     @Binding var picker: AttachmentPicker?
     var writes = Writes.launch
+    var event: AutomationEventTitle? = nil
     /// Nil in an automation, whose box is saved with it: there the agent is chosen in the box.
     var onSend: (() -> Void)?
 
@@ -94,6 +95,11 @@ struct NewSessionBox: View {
     }
 
     @ViewBuilder private var message: some View {
+        if let event {
+            event
+                .font(CoveTheme.Typography.subheadline)
+                .padding(.horizontal, CoveTheme.Space.s1Half)
+        }
         AttachmentChipStripView(items: model.modelAttachments, composer: model)
             .padding(.horizontal, CoveTheme.Space.s1Half)
 

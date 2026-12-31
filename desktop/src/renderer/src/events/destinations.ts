@@ -22,6 +22,7 @@ export interface Destination {
   topic?: Choice;
 }
 export interface Page {
+  archivedOnly?: boolean;
   items: Choice[];
   next?: string | undefined;
 }
@@ -39,6 +40,10 @@ export async function targets(domain: string, kind: Kind, query = "", after?: st
     return { items: result.items.map((t) => ({ id: t.id, title: t.name, detail: t.repo ?? "", lead: t.main_session })), next: result.next };
   }
   const result = await call(link, "session/list", { ...params, session, include_archived: !!session || !!query.trim() });
+  if (!session && !query && !after && !result.items.length) {
+    const any = await call(link, "session/list", { agents_only: true, include_archived: true, limit: 1 });
+    return { items: [], archivedOnly: any.items.length > 0 };
+  }
   return {
     items: result.items.map((s) => ({
       id: s.summary.id,

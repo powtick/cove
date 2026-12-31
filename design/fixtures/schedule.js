@@ -37,13 +37,14 @@ import { checkoutTarget, freshTarget, inProject, isMain, mainTarget, projectOf, 
  * `config`: the launch settings by the agent's own option ids (`mode`, `model`, `effort` …). `own`: a new worktree
  * each time.
  * @typedef {TaskFolder & { kind: "new", agent: Agent, own: boolean, service?: string, config: Record<string, string>, prompt: string, attachments: TaskFile[] }} NewAction
- * @typedef {NewAction | { kind: "send", session: string, prompt: string, attachments: TaskFile[] }} TaskAction
+ * @typedef {NewAction | { kind: "send", session: string, topic?:string, prompt: string, attachments: TaskFile[] }} TaskAction
  *
  * @typedef {object} Run
  * @property {string} id
  * @property {string} at  when it was due
  * @property {"queued" | "running" | "ok" | "failed" | "stopped" | "skipped"} state
- * @property {"schedule" | "manual"} by
+ * @property {"schedule" | "manual" | "event"} by
+ * @property {{id:string,title:string,count:number}} [event]
  * @property {string} [reason]  a code: why it failed, stopped or was skipped
  * @property {string} [note]  what came of it: the answer's first sentence, a command's last line, what went wrong
  * @property {number} [exit]  a command's exit code
@@ -55,7 +56,7 @@ import { checkoutTarget, freshTarget, inProject, isMain, mainTarget, projectOf, 
  * @property {string} domain
  * @property {string} name
  * @property {Rule} rule
- * @property {{plugin:string,types:string[],sources?:{id:string,name:string}[]}} [event]
+ * @property {{plugin:string,types:string[],sources?:{id:string,name:string}[]|undefined}|undefined} [event]
  * @property {string} tz  IANA time zone the rule's clock times are in
  * @property {boolean} paused
  * @property {TaskAction} action

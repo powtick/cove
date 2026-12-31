@@ -16,6 +16,14 @@ public struct EventDestination: Hashable, Sendable {
         public let agent: String?
         public let lead: String?
 
+        init(id: String, title: String, lead: String? = nil) {
+            self.id = id
+            self.title = title
+            detail = ""
+            agent = nil
+            self.lead = lead
+        }
+
         init(_ topic: SessionTopic) {
             id = topic.id
             title = topic.name
@@ -56,6 +64,12 @@ public struct EventDestination: Hashable, Sendable {
 }
 
 extension AppCoordinator {
+    fileprivate func hasArchivedAgent(in domain:DomainModel) async throws -> Bool {
+        guard let client=client(for:domain.id) else {return false}
+        let page=try await client.call(CoveOps.sessionList,.init(includeArchived:true,agentsOnly:true,limit:1))
+        return !page.items.isEmpty
+    }
+
     public func destinations(
         in domain: DomainModel, kind: EventDestination.Kind, query: String = "", after: String? = nil,
         session: String? = nil
@@ -131,6 +145,11 @@ public final class DestinationList {
             if query.isEmpty, next == nil {
                 first = result
                 available = !result.items.isEmpty
+                if !available,kind == .session {
+                    let any=try await coordinator.hasArchivedAgent(in:domain)
+                    guard version==token, !Task.isCancelled else {return}
+                    available=any
+                }
             }
             let ids = Set(items.map(\.id))
             items += result.items.filter { !ids.contains($0.id) }

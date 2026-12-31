@@ -25,7 +25,7 @@ struct AutomationPage: View {
                 if let failure = coordinator.automationFailure(id) { FailureLine(failure: failure) }
                 if domain.holdsAutomations { Section { HeldRow(coordinator: coordinator, domain: domain) } }
                 Section("Trigger") {
-                    part { when(task, held: domain.holdsAutomations) }
+                    part { when(task, domain: domain, held: domain.holdsAutomations) }
                 }
                 .disabled(!domain.isReachable)
                 Section("Action") {
@@ -118,15 +118,17 @@ struct AutomationPage: View {
         .foregroundStyle(CoveTheme.Colors.text)
     }
 
-    private func when(_ task: CoveTask, held: Bool) -> some View {
+    private func when(_ task: CoveTask, domain: DomainModel, held: Bool) -> some View {
         VStack(alignment: .leading, spacing: CoveTheme.Space.tight) {
-            if let schedule = task.schedule {
+            if let event = task.event {
+                AutomationEventTitle(coordinator: coordinator, domain: domain, event: event)
+            } else if let schedule = task.schedule {
                 Text(verbatim: AutomationText.rule(schedule.rule, zone: schedule.timezone))
             }
             Group {
                 if task.paused {
                     Text("Paused")
-                } else if !held, !times.isEmpty {
+                } else if task.event == nil, !held, !times.isEmpty {
                     textSize.line {
                         Text("Next runs").fixedSize()
                         TimelineView(.everyMinute) { context in
@@ -224,11 +226,13 @@ private struct AutomationAction: View {
                     action.prompt, files: action.attachments.map { $0.name ?? $0.ref },
                     command: action.agent == AutomationText.terminalAgent)
             case .send(let action):
-                let name = domain.sessionName(action.session)
+                let name =
+                    action.topic.flatMap { domain.topics[$0]?.name }
+                    ?? (action.topic == nil ? domain.sessionName(action.session) ?? action.session : nil)
                 who(
                     agent: domain.automationAgent(.send(action)),
                     text: name.map { String(localized: "To “\($0)”") }
-                        ?? String(localized: "The session was closed. Pick another"),
+                        ?? String(localized: "The topic was dissolved"),
                     gone: name == nil)
                 message(action.prompt, files: action.attachments.map { $0.name ?? $0.ref }, command: false)
             case .unknown:
@@ -288,6 +292,7 @@ private struct RunRow: View {
                 }
                 .font(CoveTheme.Typography.subheadline)
                 .foregroundStyle(CoveTheme.Colors.text2)
+                if let event = run.event { Text(verbatim: event.title).lineLimit(2) }
                 RunOutcome(run: run, waiting: waiting)
             }
             .frame(maxWidth: .infinity, alignment: .leading)

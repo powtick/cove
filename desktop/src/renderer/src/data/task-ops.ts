@@ -14,6 +14,7 @@ export interface SavedTask {
   readonly was?: Pick<Task, "id" | "version"> | undefined;
   readonly name: string;
   readonly rule: Rule;
+  readonly event?: Task["event"];
   readonly tz: string;
   readonly parallel: number;
   readonly full: Task["full"];
@@ -27,7 +28,7 @@ export interface SavedTask {
 export async function saveTaskOp(
   runtime: HubDataRuntime,
   hubId: string,
-  { was, name, rule, tz, parallel, full, closes, same, quiet, action }: SavedTask,
+  { was, name, rule, event, tz, parallel, full, closes, same, quiet, action }: SavedTask,
   files: readonly TaskFile[],
   requestId: string,
 ): Promise<string> {
@@ -35,7 +36,7 @@ export async function saveTaskOp(
   if (!link?.ready) throw new CoveError("not_connected");
   const set = {
     name,
-    triggers: [{ kind: "schedule" as const, rule, timezone: tz }],
+    triggers: event ? [{ kind: "event" as const, ...event }] : [{ kind: "schedule" as const, rule, timezone: tz }],
     action: hubActionOf(action, files),
     max_running: same || action.kind === "send" ? 1 : parallel,
     when_full: full,
@@ -44,7 +45,7 @@ export async function saveTaskOp(
     report: !quiet,
   };
   const { task } = was
-    ? await call(link, "task/update", { task: readyLinkFor(runtime, was.id).id, changes: set, version: was.version ?? 1 })
+    ? await call(link, "task/update", { task: readyLinkFor(runtime, was.id).id, changes: set, explicit_change: true, version: was.version ?? 1 })
     : await call(link, "task/create", { request_id: requestId, ...set });
   return scoped(hubId, task.id);
 }

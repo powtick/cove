@@ -52,7 +52,7 @@ export function DestinationPicker({ domain, value, onChange, automation = false 
       {t(label)}
     </MenuItem>
   );
-  const existing = (kind: Kind) => (pages[kind]?.items.length || value[kind] ? item(kind, automation ? labels[kind] : "eventsUI.existing") : null);
+  const existing = (kind: Kind) => (pages[kind]?.items.length || pages[kind]?.archivedOnly || value[kind] ? item(kind, automation ? labels[kind] : "eventsUI.existing") : null);
   const branch = (kind: Kind, newKind: Mode) => (
     <SubMenu
       icon={kind === "topic" ? MessagesSquare : MessageSquare}
@@ -87,7 +87,7 @@ export function DestinationPicker({ domain, value, onChange, automation = false 
   return (
     <>
       <DropMenu
-        label={label}
+        label={automation ? t("tasks.session") : label}
         trigger={<Chip icon={mode === "new_session" ? SquarePen : mode === "session" || mode === "same" ? MessageSquare : MessagesSquare} text={label} />}
         menu={menu}
         onClosed={() => {
@@ -223,7 +223,16 @@ function Results({ domain, kind, selected, initial, onPick }: { domain: string; 
     <div className="flex w-dialog max-w-full flex-col" data-destination-list={kind}>
       <label className="flex h-menu-item items-center gap-1 px-1 text-text2">
         <Icon icon={Search} />
-        <input ref={field} type="search" aria-label={t("sidebar.search")} value={query} onChange={(e) => setQuery(e.target.value)} className="min-w-0 flex-1 bg-transparent text-text outline-none" />
+        <input
+          ref={field}
+          type="search"
+          aria-label={t("sidebar.search")}
+          // design-lint: allow H13 (the search control of the existing destination list)
+          placeholder={t("sidebar.search")}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          className="min-w-0 flex-1 bg-transparent text-text outline-none"
+        />
       </label>
       <div
         className="event-targets overflow-y-auto"

@@ -8,21 +8,26 @@ struct AutomationTriggerFields: View {
     var body: some View {
         Section("Trigger") {
             Picker("Repeat", selection: kind) {
-                ForEach(Rule.Kind.allCases) { Text($0.title).tag($0) }
+                ForEach(Rule.Kind.allCases) { Text($0.title).tag(Optional($0)) }
+                if !model.isCommand { Text("Event").tag(nil as Rule.Kind?) }
             }
-            RuleFields(model: model)
-            if model.rule.isRepeatedAtAClock { zone }
-            if !model.rule.isComplete || model.neverRuns {
-                Text("Invalid time").foregroundStyle(CoveTheme.Colors.err)
-            } else if !model.times.isEmpty {
-                LabeledContent("Next runs") {
-                    VStack(alignment: .trailing) {
-                        ForEach(model.times, id: \.self) { NearTime(date: $0) }
+            if let event = model.event, let domain = model.domain, let coordinator = model.coordinator {
+                AutomationEventFields(model: model, domain: domain, coordinator: coordinator, selection: event)
+            } else {
+                RuleFields(model: model)
+                if model.rule.isRepeatedAtAClock { zone }
+                if !model.rule.isComplete || model.neverRuns {
+                    Text("Invalid time").foregroundStyle(CoveTheme.Colors.err)
+                } else if !model.times.isEmpty {
+                    LabeledContent("Next runs") {
+                        VStack(alignment: .trailing) {
+                            ForEach(model.times, id: \.self) { NearTime(date: $0) }
+                        }
                     }
                 }
             }
         }
-        .task(id: Asked(rule: model.rule, zone: model.zone)) { await model.loadTimes() }
+        .task(id: Asked(rule: model.event == nil ? model.rule : nil, zone: model.zone)) { await model.loadTimes() }
         Section {
             Picker("While one is running", selection: $model.whileRunning) {
                 Text("Queue").tag(WhileRunning.queue)
@@ -35,14 +40,21 @@ struct AutomationTriggerFields: View {
     }
 
     private struct Asked: Equatable {
-        let rule: Rule
+        let rule: Rule?
         let zone: String
     }
 
-    private var kind: Binding<Rule.Kind> {
+    private var kind: Binding<Rule.Kind?> {
         Binding(
-            get: { model.rule.formKind },
-            set: { model.rule = model.rule.switched(to: $0, now: Date(), in: model.timeZone) })
+            get: { model.event == nil ? model.rule.formKind : nil },
+            set: { kind in
+                if let kind {
+                    model.event = nil
+                    model.rule = model.rule.switched(to: kind, now: Date(), in: model.timeZone)
+                } else if model.event == nil && !model.isCommand {
+                    model.event = .init(plugin: "", types: [])
+                }
+            })
     }
 
     private var zone: some View {

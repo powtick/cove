@@ -233,7 +233,34 @@ async def event_history(browser,base):
         await p.close()
 
 
+async def event_automation(browser,base):
+    p=await open_plugins(browser,base,"&data=topics&lang=en&card=event")
+    try:
+        await domain(p,"studio").get_by_role("button",name="Mail",exact=True).click()
+        await p.get_by_role("button",name="New mail",exact=True).click()
+        await p.get_by_role("button",name="New Automation",exact=True).click()
+        editor=p.get_by_role("main",name="New Automation")
+        await expect(editor.locator("[data-attached-event]")).to_contain_text("New mail")
+        await expect(editor.locator("textarea")).to_have_value("Check the schedule and draft a reply.")
+        await expect(editor).to_contain_text("Mail · New mail")
+        await editor.locator('[aria-label="Agent"]').click()
+        await p.get_by_role("menuitem").first.wait_for()
+        await expect(p.get_by_role("menuitem",name="Terminal",exact=True)).to_have_count(0)
+        await p.keyboard.press("Escape")
+        await editor.get_by_role("button",name="Session",exact=True).click()
+        await p.get_by_role("menuitem",name="Existing Topic",exact=True).click()
+        await p.locator("[data-destination-list=topic]").get_by_role("menuitem").first.click()
+        await editor.get_by_role("button",name="Create",exact=True).click()
+        await expect(p.locator("[data-task-row]").filter(has_text="Mail · New mail")).to_contain_text("Mail · New mail")
+        await expect(p.locator("[data-task-row]").filter(has_text="Mail · New mail").locator("[data-run=next]")).to_have_count(0)
+        await expect(p.get_by_role("button",name="Session",exact=True)).to_contain_text("Existing Topic")
+        assert not p.errors,p.errors
+    finally:
+        await p.close()
+
+
 CASES = {
+    "D279": ("the plugin opens a prefilled event automation, saved to the selected topic",event_automation),
     "D278": ("a plugin keeps a later page still on arrival and its new test reaches an existing topic through Inbox",event_history),
     "D240": ("installing a plugin says what it may do, signs in, takes a refused answer back to its step, and asks each thing of that domain once", install),
     "D241": ("an expired sign-in shows on its row and the rail until signed in again; Update and Remove go once, Cancel sends nothing", trouble),
