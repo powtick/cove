@@ -14,6 +14,8 @@ struct InboxView: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    let conversation: (ScopedSessionID) -> AnyView
+    @State private var jump: InboxItem?
     @State private var request: InboxItem?
 
     private var inbox: InboxModel { coordinator.inbox }
@@ -68,8 +70,21 @@ struct InboxView: View {
             .background(wide ? CoveTheme.Colors.win : Color(.systemGroupedBackground))
         }
         .modifier(InboxBars(coordinator: coordinator, wide: wide))
-        .sheet(item: $request) { item in
-            PluginDecision(item: item, inbox: inbox)
+        .sheet(
+            item: $request,
+            onDismiss: {
+                if let item = jump {
+                    jump = nil
+                    onOpen(item)
+                }
+            }
+        ) { item in
+            PluginDecision(
+                item: item, coordinator: coordinator, conversation: conversation,
+                onJump: {
+                    jump = item
+                    request = nil
+                })
         }
         .onChange(of: inbox.notifiedApproval, initial: true) { _, _ in
             openNotified(coordinator.appStore.inboxItems)

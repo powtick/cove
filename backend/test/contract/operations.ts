@@ -229,7 +229,7 @@ export const operationFixtures: FixtureTable = {
   "plugin/events": { block: "B10", params: plugin, returns: { items: [{ id: ids.pluginEvent, plugin: ids.plugin, type: "message" }] } },
   "plugin/send_test": { block: "B10", params: { ...plugin, type: "message" }, returns: { event: { plugin: ids.plugin, type: "message", test: true } } },
   "plugin/tools": { block: "B10", actor: "owner_cli", params: {}, returns: { tools: [{ plugin: ids.plugin, plugin_key: pluginKey, name: "send", access: "write", account: account.name }] } },
-  "plugin/approval": { block: "B10", params: { approval: "fixture-approval" }, returns: { title: "Review message", plugin: "Fixture · Send" } },
+  "plugin/approval": { block: "B10", params: { approval: "fixture-approval" }, returns: { title: "Review message", plugin: "Fixture", verb: "Send", blocks: [{ kind: "text", text: "hi" }] } },
   "plugin/answer": { block: "B10", params: { approval: "fixture-approval", allow: false } },
   "plugin/call_tool": { block: "B10", params: { ...request, ...plugin, tool: "send", arguments: { text: "hi" } }, returns: toolResult, different: { arguments: { text: "bye" } } },
   "plugin/logs": { block: "B10", params: plugin, returns: { lines: [] } },

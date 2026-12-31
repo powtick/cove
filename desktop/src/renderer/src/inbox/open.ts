@@ -17,6 +17,13 @@ export function openEntry(entry: Matter): void {
   openDecision(entry.card === "plugin" ? entry.id : undefined);
   if (entry.card === "plugin") {
     useStore.getState().closeBeside();
+    if (live && entry.session && !matterSession(useStore.getState().snap, entry)) {
+      const session = entry.session;
+      runDetached(
+        "inbox.lookup",
+        lookUp(live, session).then(() => keep(session)),
+      );
+    }
     return;
   }
   const { session, task } = entry;

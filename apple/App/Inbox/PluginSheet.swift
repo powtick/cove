@@ -1,0 +1,91 @@
+import CoveKit
+import SwiftUI
+
+struct PluginSheet<BodyContent: View, Footer: View>: View {
+    let item: InboxItem
+    let coordinator: AppCoordinator
+    let plugin: String?
+    let account: String?
+    let title: String
+    let conversation: (ScopedSessionID) -> AnyView
+    @ViewBuilder let content: () -> BodyContent
+    @ViewBuilder let footer: () -> Footer
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: CoveTheme.Space.s2) {
+                    Text(verbatim: title).font(CoveTheme.Typography.headline)
+                    content()
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(CoveTheme.Space.s2)
+            }
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    HStack {
+                        if let domain = coordinator.appStore.domain(id: item.id.domainID) {
+                            PluginIconView(
+                                coordinator: coordinator, domain: domain, icon: nil, size: CoveTheme.Size.markLarge)
+                        }
+                        VStack(alignment: .leading) {
+                            Text(verbatim: plugin ?? item.title).font(CoveTheme.Typography.headline)
+                            if let account {
+                                Text(verbatim: account).font(CoveTheme.Typography.footnote).foregroundStyle(
+                                    CoveTheme.Colors.text2)
+                            }
+                        }
+                    }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Close", systemImage: "xmark") { dismiss() }.labelStyle(.iconOnly)
+                }
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                VStack(alignment: .leading, spacing: CoveTheme.Space.s1) {
+                    Divider()
+                    footer()
+                }.padding(.horizontal, CoveTheme.Space.s2).padding(.bottom, CoveTheme.Space.s1).background(.bar)
+            }
+            .navigationDestination(for: ScopedSessionID.self) { id in conversation(id) }
+        }
+    }
+}
+
+struct PluginOrigin: View {
+    let item: InboxItem
+    let coordinator: AppCoordinator
+    let device: String?
+    let onJump: () -> Void
+    var body: some View {
+        let name = [item.session != nil ? item.title : nil, device].compactMap { $0 }.joined(separator: " · ")
+        if let id = item.session, let session = coordinator.appStore.domain(id: id.domainID)?.sessions[id.sessionID] {
+            HStack(spacing: CoveTheme.Space.s1) {
+                NavigationLink(value: id) {
+                    AgentMarkView(agentID: session.summary.agent.id, state: .unread)
+                    Text(verbatim: name).lineLimit(2)
+                }.accessibilityLabel(Text("View session here")).frame(minHeight: CoveTheme.Size.hit)
+                Button(action: onJump) {
+                    Image(systemName: "bubble.left.and.bubble.right").frame(
+                        minWidth: CoveTheme.Size.hit, minHeight: CoveTheme.Size.hit)
+                }.accessibilityLabel("COVE_INBOX_JUMP")
+                Spacer(minLength: 0)
+            }.font(CoveTheme.Typography.subheadline).foregroundStyle(CoveTheme.Colors.text2)
+        } else if !name.isEmpty {
+            Text(verbatim: name).font(CoveTheme.Typography.footnote)
+        }
+    }
+}
+
+struct CardInput: View {
+    let label: LocalizedStringKey
+    @Binding var text: String
+    var body: some View {
+        HStack {
+            Image(systemName: "pencil").foregroundStyle(CoveTheme.Colors.text2)
+            TextField(label, text: $text, axis: .vertical).lineLimit(1...3)
+        }.padding(.horizontal, CoveTheme.Space.s2).frame(minHeight: CoveTheme.Size.hit)
+            .background(CoveTheme.Colors.fill, in: RoundedRectangle(cornerRadius: CoveTheme.Radius.card))
+    }
+}

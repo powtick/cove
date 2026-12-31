@@ -4,6 +4,7 @@ import { JsonObjectSchema, openEnum } from "@agent-bridge/protocol";
 import * as z from "zod";
 
 import {
+  CARD,
   PLUGIN_EVENT_BODY_MAX_CHARS,
   PLUGIN_EVENT_SUMMARY_MAX_CHARS,
   PLUGIN_EVENT_TITLE_MAX_CHARS,
@@ -55,11 +56,21 @@ export const PluginToolSchema = z.object({
   title: Text,
   description: z.string().trim().min(1),
   access: openEnum(["read", "write"], "`read` changes nothing outside; everything else, and nothing said, counts as a write.").optional(),
+  choices: z.array(z.string().min(1).max(CARD.id)).max(CARD.blocks).optional(),
   confirm: z.boolean().optional().describe("Each agent or CLI call needs a separate decision in the app."),
   input_schema: JsonObjectSchema.describe("JSON Schema of the arguments, as in MCP."),
 });
 export type PluginTool = z.infer<typeof PluginToolSchema>;
 
+export function choiceProperty(tool: PluginTool, id: string) {
+  const props = tool.input_schema.properties;
+  if (!props || typeof props !== "object" || Array.isArray(props) || !Object.hasOwn(props, id) || id === "__proto__") return;
+  const p = props[id];
+  if (!p || typeof p !== "object" || Array.isArray(p)) return;
+  if (p.type === "string") return { multi: false, minimum: 1 };
+  const items = p.items;
+  if (p.type === "array" && items && typeof items === "object" && !Array.isArray(items) && items.type === "string") return { multi: true, minimum: typeof p.minItems === "number" ? p.minItems : 0 };
+}
 function unique<T>(items: readonly T[], key: (item: T) => string): boolean {
   return new Set(items.map(key)).size === items.length;
 }
@@ -92,7 +103,12 @@ export const PluginManifestSchema = z.object({
     .refine((events) => unique(events, (event) => event.type))
     .default([]),
   tools: z
-    .array(PluginToolSchema)
+    .array(
+      PluginToolSchema.refine(
+        (t) => !t.choices || (t.confirm && unique(t.choices, (k) => k) && t.choices.every((id) => choiceProperty(t, id))),
+        "choices must name distinct string or string-array properties of a confirmed tool",
+      ),
+    )
     .max(PLUGIN_FIELDS_MAX)
     .refine((tools) => unique(tools, (tool) => tool.name))
     .default([]),

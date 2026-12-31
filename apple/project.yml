@@ -37,6 +37,8 @@ targets:
       - NotificationMarks.xcassets
       - path: ../THIRD_PARTY_NOTICES.md
         buildPhase: resources
+      - path: ../design/fixtures/approval.en.json
+        buildPhase: resources
       - path: ../design/fixtures/background.json
         buildPhase: resources
       - path: ../design/fixtures/background-cards.json

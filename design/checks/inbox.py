@@ -214,7 +214,7 @@ async def plugin_approval(browser, base):
         row = pg.locator("[data-entry=plugin-approval] [data-row]")
         await row.click()
         panel = pg.locator("[data-approval=plugin-approval]")
-        await panel.get_by_text("Mail · Send email", exact=False).wait_for()
+        await panel.get_by_text("Mail · team@example.net", exact=False).wait_for()
         assert "mail__send" not in await panel.inner_text()
         assert "Thanks,\nAri" in await panel.inner_text()
         await pg.keyboard.press("Escape")
@@ -228,8 +228,8 @@ async def plugin_approval(browser, base):
             assert (await panel.get_attribute("data-over") is not None) == (width < 852)
             assert await panel.evaluate("(e) => e.scrollWidth <= e.clientWidth + 1")
             assert await note.input_value() == "Try tomorrow", (width, await note.input_value())
-        assert await panel.get_by_role("button", name="Approve", exact=True).is_disabled()
-        await panel.get_by_role("button", name="Deny", exact=True).click()
+        assert not await panel.get_by_role("button", name="Send",exact=True).count()
+        await panel.get_by_role("button", name="Return for changes",exact=True).click()
         await row.wait_for(state="detached")
         assert await pg.evaluate(f"{ST}.log.filter(r=>r.action==='plugin/answer').map(r=>r.entry)") == ["plugin-approval"]
         assert not pg.errors, pg.errors
@@ -237,7 +237,42 @@ async def plugin_approval(browser, base):
         await pg.close()
 
 
+async def card_choices(browser,base):
+    for key in ("choice","unknown","fallback","trash"):
+        pg = await opened(browser,base,"data=demo&module=inbox&lang=en&card="+key)
+        try:
+            await pg.locator("[data-entry=plugin-approval] [data-row]").click()
+            card=pg.locator("[data-approval]")
+            await card.get_by_role("textbox").wait_for()
+            if key=="choice":
+                radio=card.get_by_role("radio").last
+                await radio.check()
+                await card.get_by_role("checkbox").last.check()
+                await card.get_by_role("textbox").fill("Later")
+                await card.get_by_role("button",name="View session here").click()
+                await pg.locator("[data-beside] [data-pane]").wait_for()
+                await pg.get_by_role("button",name="Back to card").click()
+                assert await card.get_by_role("textbox").input_value()=="Later"
+                assert await radio.is_checked() and await card.get_by_role("checkbox").last.is_checked()
+                await card.get_by_role("textbox").fill("")
+                await card.get_by_role("button",name="Open in Sessions",exact=True).click()
+                await pg.locator("main[data-pane]").wait_for()
+            elif key=="unknown":
+                assert "Update the app to approve" in await card.inner_text()
+                assert not await card.get_by_role("button",name="Send",exact=True).count()
+                await card.get_by_role("button",name="Deny",exact=True).click()
+            elif key=="fallback":
+                assert "docs/setup.md" in await card.inner_text()
+            else:
+                assert "Lee <lee@example.net>" in await card.inner_text()
+                assert not await card.locator("a").count()
+            assert not pg.errors,pg.errors
+        finally:
+            await pg.close()
+
+
 CASES = {
+    "D276": ("card choices and revisions survive a session visit, unknown blocks cannot be approved",card_choices),
     "D275": ("a plugin request opens with full text and sends one decision to its own hub", plugin_approval),
     "D270": ("the inbox by type and tab: a topic's rows behind its number, one type alone, the domain filter with what waits elsewhere, and one number on the rail for every domain", page),
     "D271": ("ticking off and putting off: counts change at once, the row stays for Undo and goes by itself; what an agent waits for cannot be ticked off; only a green dot once nothing waits", moving),

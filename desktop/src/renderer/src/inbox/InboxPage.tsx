@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, ListTree } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, ListTree } from "lucide-react";
 import { type ReactNode, useMemo, useRef } from "react";
 import { INBOX_OPS } from "../data/ops-state";
 import { Beside, ToSessions } from "../detail/Beside";
@@ -8,6 +8,7 @@ import { DomainMark } from "../marks/DomainMark";
 import { useModuleOn } from "../nav/modules";
 import { PageHead } from "../nav/PageHead";
 import { useShownDomains } from "../nav/scope";
+import { besideOf } from "../panes";
 import { inboxView, type MatterRow, type MatterType, scopeOf, TABS, topicOfSession } from "../shared";
 import type { Pane } from "../state";
 import { useStore } from "../store";
@@ -15,6 +16,7 @@ import { ToTopic } from "../topics/ToTopic";
 import { DropMenu, MenuItem, MenuSeparator } from "../ui/ContextMenu";
 import { Button, Section, Segmented } from "../ui/Form";
 import { Icon } from "../ui/Icon";
+import { IconButton } from "../ui/IconButton";
 import { walkRows } from "../ui/rows";
 import { EntryRow } from "./EntryRow";
 import { PluginDecision } from "./PluginDecision";
@@ -38,6 +40,7 @@ type View = ReturnType<typeof useView>;
 export function InboxPage() {
   const t = useT();
   const view = useView();
+  const beside = useStore((s) => besideOf(s)?.id);
   const decision = useInbox((s) => s.approval);
   const approval = useInbox((s) => decision && s.entries.find((entry) => entry.id === decision.id && entry.card === "plugin"));
   const list = useRef<HTMLDivElement>(null);
@@ -68,7 +71,11 @@ export function InboxPage() {
           </div>
         </div>
       </main>
-      {approval && decision ? <PluginDecision key={approval.id + approval.kind} entry={approval} decision={decision} /> : <Beside action={(pane) => <Away pane={pane} />} />}
+      {approval && decision && !beside ? (
+        <PluginDecision key={approval.id + approval.kind} entry={approval} decision={decision} />
+      ) : (
+        <Beside start={approval && <IconButton icon={ChevronLeft} label={t("inbox.backCard")} onClick={useStore.getState().closeBeside} />} action={(pane) => <Away pane={pane} />} />
+      )}
     </div>
   );
 }

@@ -1,0 +1,97 @@
+import CoveKit
+import SwiftUI
+
+/// Literal text, including links, is deliberately separate from the event Markdown view.
+struct PluginBlocks: View {
+    let blocks: [CardBlock]
+    @Binding var selections: [String: [String]]
+    private func when(_ value: String) -> String {
+        TimeFormatter.parseISO8601(value)?.formatted(date: .abbreviated, time: .shortened) ?? value
+    }
+    private func heading(_ label: String) -> some View {
+        Text(verbatim: label).font(CoveTheme.Typography.footnote).foregroundStyle(CoveTheme.Colors.text2)
+    }
+    var body: some View {
+        ForEach(blocks.indices, id: \.self) { i in
+            switch blocks[i] {
+            case .fields(let fields):
+                Grid(alignment: .topLeading, horizontalSpacing: CoveTheme.Space.s2, verticalSpacing: CoveTheme.Space.s1)
+                {
+                    ForEach(fields.indices, id: \.self) { j in
+                        let field = fields[j]
+                        GridRow {
+                            Text(verbatim: field.label).foregroundStyle(CoveTheme.Colors.text2)
+                            VStack(alignment: .leading) {
+                                if let before = field.before {
+                                    Text(verbatim: (field.format == .time ? when(before) : before) + " →")
+                                        .strikethrough().foregroundStyle(CoveTheme.Colors.text2)
+                                }
+                                Text(verbatim: field.format == .time ? when(field.value) : field.value)
+                            }.font(field.format == .code ? CoveTheme.Typography.code : CoveTheme.Typography.body)
+                        }
+                    }
+                }
+            case .source(let source):
+                VStack(alignment: .leading, spacing: CoveTheme.Space.tight) {
+                    heading(source.label)
+                    Text(verbatim: source.text)
+                    let meta = [source.from, source.at.map { when($0.rawValue) }].compactMap { $0 }.joined(
+                        separator: " · ")
+                    if !meta.isEmpty { heading(meta) }
+                }.frame(maxWidth: .infinity, alignment: .leading).padding(CoveTheme.Space.s2).background(
+                    CoveTheme.Colors.fill, in: RoundedRectangle(cornerRadius: CoveTheme.Radius.card))
+            case .text(let text):
+                Divider()
+                if let label = text.label { heading(label) }
+                Text(verbatim: text.text).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+            case .list(let list):
+                if let label = list.label { heading(label) }
+                VStack(alignment: .leading) {
+                    ForEach(list.items.indices, id: \.self) { j in
+                        if j > 0 { Divider() }
+                        let item = list.items[j]
+                        HStack {
+                            Text(verbatim: item.text).font(
+                                item.format == .code ? CoveTheme.Typography.code : CoveTheme.Typography.body)
+                            Spacer()
+                            if let note = item.note { heading(note) }
+                        }
+                    }
+                }.padding(CoveTheme.Space.s1).overlay(
+                    RoundedRectangle(cornerRadius: CoveTheme.Radius.field).strokeBorder(
+                        CoveTheme.Colors.lineStrong, lineWidth: CoveTheme.Size.stroke))
+            case .choice(let choice): options(choice)
+            case .unknown: Text("Update the app to approve").foregroundStyle(CoveTheme.Colors.err)
+            }
+        }
+    }
+    private func options(_ c: CardBlock.Choice) -> some View {
+        let picked = selections[c.id] ?? c.selected
+        return VStack(alignment: .leading, spacing: CoveTheme.Space.tight) {
+            heading(c.label)
+            ForEach(c.options, id: \.id) { option in
+                let on = picked.contains(option.id)
+                let multi = c.multi == true
+                Button {
+                    selections[c.id] =
+                        multi ? (on ? picked.filter { $0 != option.id } : picked + [option.id]) : [option.id]
+                } label: {
+                    HStack {
+                        Image(
+                            systemName: multi
+                                ? (on ? "checkmark.square.fill" : "square")
+                                : (on ? "largecircle.fill.circle" : "circle"))
+                        VStack(alignment: .leading) {
+                            Text(verbatim: option.label)
+                            if let detail = option.detail { heading(detail) }
+                        }
+                        Spacer(minLength: 0)
+                        if option.recommended == true { Text("Recommended").font(CoveTheme.Typography.footnote) }
+                    }.padding(.horizontal, CoveTheme.Space.s1).frame(minHeight: CoveTheme.Size.hit).background(
+                        on ? CoveTheme.Colors.fill2 : Color.clear,
+                        in: RoundedRectangle(cornerRadius: CoveTheme.Radius.field))
+                }.buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+    }
+}

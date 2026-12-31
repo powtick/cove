@@ -12,6 +12,7 @@ public struct PluginTool: Codable, Hashable, Sendable {
     /// enum: unknown values must be accepted and kept. Values starting with `_` are reserved for
     /// extensions.
     public var access: PluginTool.Access?
+    public var choices: [String]?
     /// Each agent or CLI call needs a separate decision in the app.
     public var confirm: Bool?
     /// JSON Schema of the arguments, as in MCP.
@@ -22,6 +23,7 @@ public struct PluginTool: Codable, Hashable, Sendable {
         title: String,
         description: String,
         access: PluginTool.Access? = nil,
+        choices: [String]? = nil,
         confirm: Bool? = nil,
         inputSchema: JSONObject
     ) {
@@ -29,6 +31,7 @@ public struct PluginTool: Codable, Hashable, Sendable {
         self.title = title
         self.description = description
         self.access = access
+        self.choices = choices
         self.confirm = confirm
         self.inputSchema = inputSchema
     }
@@ -38,6 +41,7 @@ public struct PluginTool: Codable, Hashable, Sendable {
         case title
         case description
         case access
+        case choices
         case confirm
         case inputSchema = "input_schema"
     }
@@ -48,12 +52,20 @@ public struct PluginTool: Codable, Hashable, Sendable {
         self.title = try c.decode(String.self, forKey: .title)
         self.description = try c.decode(String.self, forKey: .description)
         self.access = try c.decodeIfPresent(PluginTool.Access.self, forKey: .access)
+        self.choices = try c.decodeIfPresent([String].self, forKey: .choices)
         self.confirm = try c.decodeIfPresent(Bool.self, forKey: .confirm)
         self.inputSchema = try c.decode(JSONObject.self, forKey: .inputSchema)
         if self.name.utf16.count > 30 { throw schemaViolation("name must have at most 30 characters", at: c.codingPath + [CodingKeys.name]) }
         if self.title.utf16.count < 1 { throw schemaViolation("title must have at least 1 characters", at: c.codingPath + [CodingKeys.title]) }
         if self.title.utf16.count > 200 { throw schemaViolation("title must have at most 200 characters", at: c.codingPath + [CodingKeys.title]) }
         if self.description.utf16.count < 1 { throw schemaViolation("description must have at least 1 characters", at: c.codingPath + [CodingKeys.description]) }
+        if let v = self.choices {
+            if v.count > 64 { throw schemaViolation("choices must have at most 64 elements", at: c.codingPath + [CodingKeys.choices]) }
+            for e0 in v {
+                if e0.utf16.count < 1 { throw schemaViolation("choices elements must have at least 1 characters", at: c.codingPath + [CodingKeys.choices]) }
+                if e0.utf16.count > 128 { throw schemaViolation("choices elements must have at most 128 characters", at: c.codingPath + [CodingKeys.choices]) }
+            }
+        }
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -62,6 +74,7 @@ public struct PluginTool: Codable, Hashable, Sendable {
         try c.encode(self.title, forKey: .title)
         try c.encode(self.description, forKey: .description)
         try c.encodeIfPresent(self.access, forKey: .access)
+        try c.encodeIfPresent(self.choices, forKey: .choices)
         try c.encodeIfPresent(self.confirm, forKey: .confirm)
         try c.encode(self.inputSchema, forKey: .inputSchema)
     }

@@ -15,10 +15,10 @@ import { Loading } from "./Loading";
  * The drawer of the page on screen (topics §3, inbox §4, modules §2): a session next to what the page shows, with all a
  * session's page has. `action`: what its bar offers before the ×.
  */
-export function Beside({ action }: { action: (pane: Pane) => ReactNode }) {
+export function Beside({ action, start }: { start?: ReactNode; action: (pane: Pane) => ReactNode }) {
   const id = useStore((s) => besideOf(s)?.id);
   const face = useStore((s) => besideOf(s)?.face);
-  return id !== undefined && face !== undefined && <Drawer key={id} pane={{ id, face }} action={action} />;
+  return id !== undefined && face !== undefined && <Drawer key={id} pane={{ id, face }} start={start} action={action} />;
 }
 
 /** Leads out of the drawer: its session on the sessions page. */
@@ -28,7 +28,7 @@ export function ToSessions({ pane }: { pane: Pane }) {
 }
 
 /** Where there is no room for both it covers the page under it. Its left edge drags. */
-function Drawer({ pane, action }: { pane: Pane; action: (pane: Pane) => ReactNode }) {
+function Drawer({ pane, action, start }: { start?: ReactNode; pane: Pane; action: (pane: Pane) => ReactNode }) {
   const t = useT();
   const found = useFound(pane.id);
   const width = useStore((s) => besideRoom(s).width);
@@ -40,6 +40,7 @@ function Drawer({ pane, action }: { pane: Pane; action: (pane: Pane) => ReactNod
     <aside data-beside={pane.id} data-over={over ? "" : undefined} aria-label={found ? sessionTitle(found.session, t) : undefined} className="beside" style={{ width }}>
       {found ? (
         <SessionPane
+          start={start}
           found={found}
           pane={pane}
           aside
@@ -52,7 +53,7 @@ function Drawer({ pane, action }: { pane: Pane; action: (pane: Pane) => ReactNod
         />
       ) : (
         <section data-pane={pane.id} className="flex h-full min-w-0 flex-1 flex-col">
-          <TitleBar aside end={close} />
+          <TitleBar aside start={start} end={close} />
           <div className="conversation-column">
             <Loading label={t("detail.readingSession")} />
           </div>

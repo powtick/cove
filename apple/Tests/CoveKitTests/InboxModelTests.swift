@@ -55,7 +55,8 @@ struct InboxModelTests {
         let (h, inbox) = try await harness([row])
         let matter = try item("approval", h)
         #expect(matter.pluginRequest && matter.text == "Review message" && inbox.mark.todo == 1)
-        let details = PluginApprovalResult(plugin: "Demo · Write", title: "Review message", body: "first\nlast")
+        let details = PluginApprovalResult(
+            plugin: "Demo", title: "Review message", verb: "Write", blocks: [.text(.init(text: "first\nlast"))])
         try await h.server.reply(CoveOps.pluginApproval.name, with: details)
         try await h.server.reply(CoveOps.pluginAnswer.name, with: [String: String]())
         let card = try await inbox.approval(for: matter)
@@ -64,6 +65,13 @@ struct InboxModelTests {
         let calls = await sent(CoveOps.pluginAnswer.name, h)
         #expect(calls.count == 1 && calls.first?["approval"]?.stringValue == "approval")
         #expect(calls.first?["reason"]?.stringValue == "Later" && calls.first?["arguments"] == nil)
+    }
+
+    @Test func futureCardsCanOnlyBeDeclined() throws {
+        let card = try JSONDecoder().decode(
+            PluginApprovalResult.self,
+            from: Data(#"{"plugin":"Mail","title":"New kind","verb":"Send","blocks":[{"kind":"future"}]}"#.utf8))
+        #expect(!card.understood)
     }
 
     @Test func aRowThatIsTickedOffStaysToBeTakenBack() async throws {

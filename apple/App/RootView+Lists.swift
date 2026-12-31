@@ -44,7 +44,8 @@ extension RootView {
     var inboxScreen: some View {
         InboxView(
             coordinator: coordinator, wide: sizeClass == .regular, selected: selectedSessionID,
-            onOpenModule: { openRoute(.module($0)) }, onOpen: openEntry, onOpenSession: { openRoute(.session($0)) })
+            onOpenModule: { openRoute(.module($0)) }, onOpen: openEntry, onOpenSession: { openRoute(.session($0)) },
+            conversation: { AnyView(routeDestinationView(.session($0), embedded: true)) })
     }
 
     /// An entry's session, over its topic's main one when it is in a topic; its automation when the run got none.

@@ -443,7 +443,7 @@ export function mockPluginOps(state: MockState, listeners: HubListeners, op: OpN
     case "plugin/approval":
     case "plugin/answer":
       if (raw.approval !== "fixture-approval") throw new MockError("expired", "No such approval");
-      return op === "plugin/approval" ? { title: "Review message", plugin: "Fixture · Send", body: "hi" } : {};
+      return op === "plugin/approval" ? { title: "Review message", plugin: "Fixture", verb: "Send", blocks: [{ kind: "text", text: "hi" }] } : {};
     case "plugin/call_tool": {
       const p = raw as OpParams<typeof op>;
       const plugin = find(p.plugin);

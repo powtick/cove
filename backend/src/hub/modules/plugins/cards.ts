@@ -1,0 +1,121 @@
+// Plugin content is untrusted. Keep the wire ids unchanged and normalize display strings only.
+import type { JsonObject } from "@agent-bridge/protocol";
+import * as z from "zod";
+import { type CardBlock, cardSelections, choiceProperty, PluginApprovalResultSchema, type PluginTool, previewInput } from "../../../ops/index.js";
+import { CARD } from "../../../shared/constants.js";
+import type { FrozenCall } from "../../db/repos/plugin-approvals.js";
+import { argumentProblem } from "./tools.js";
+
+const controls = /[\p{Cc}\p{Cf}\u2028\u2029]|\u034f/gu;
+export function visible(s: string, multiline = false) {
+  return s.replace(/\r\n?/g, "\n").replace(controls, (c, i: string | number, line: string) => {
+    if (c === "\n" || c === "\u2028" || c === "\u2029") return multiline ? "\n" : " ";
+    if (
+      c === "\u200d" &&
+      /\p{Extended_Pictographic}[\uFE0F\p{Emoji_Modifier}]?$/u.test(line.slice(Math.max(0, Number(i) - 4), Number(i))) &&
+      /^\p{Extended_Pictographic}/u.test(line.slice(Number(i) + 1, Number(i) + 3))
+    )
+      return c;
+    return "‹U+" + (c.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, "0") + "›";
+  });
+}
+
+function fallback(tool: PluginTool, args: JsonObject) {
+  const props = tool.input_schema.properties;
+  const blocks: CardBlock[] = [];
+  for (const [key, arg] of Object.entries(args)) {
+    const prop = props && typeof props === "object" && !Array.isArray(props) ? props[key] : undefined;
+    const label = prop && typeof prop === "object" && !Array.isArray(prop) && typeof prop.title === "string" ? prop.title : key;
+    const value = typeof arg === "string" ? arg : JSON.stringify(arg, null, 2);
+    if ((arg !== null && typeof arg === "object") || value.length > CARD.label || /[\r\n]/.test(value)) {
+      blocks.push({ kind: "text", label, text: value });
+      continue;
+    }
+    const last = blocks.at(-1);
+    if (last?.kind === "fields" && last.items.length < CARD.items) last.items.push({ label, value });
+    else blocks.push({ kind: "fields", items: [{ label, value }] });
+  }
+  return { title: tool.title, verb: "批准", blocks: blocks.length ? blocks : [{ kind: "text", text: tool.description }] };
+}
+
+function parse<T extends z.ZodType>(schema: T, value: unknown): z.output<T> {
+  const parsed = schema.safeParse(value);
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    if (!issue) throw new Error("Invalid card.");
+    throw new Error("card." + issue.path.join(".") + ": " + issue.message);
+  }
+  return parsed.data;
+}
+
+export function makeCard(tool: PluginTool, args: JsonObject, raw: unknown = fallback(tool, args)) {
+  const input = parse(previewInput, raw);
+  const ids = new Set<string>();
+  const blocks = input.blocks.map((b, i): CardBlock => {
+    const fail = (why: string): never => {
+      throw new Error("card.blocks." + i + ": " + why);
+    };
+    switch (b.kind) {
+      case "text":
+        return { ...b, ...(b.label && { label: visible(b.label) }), text: visible(b.text, true) };
+      case "source":
+        return { ...b, label: visible(b.label), text: visible(b.text, true), ...(b.from && { from: visible(b.from) }) };
+      case "list":
+        return { ...b, ...(b.label && { label: visible(b.label) }), items: b.items.map((item) => ({ ...item, text: visible(item.text), ...(item.note && { note: visible(item.note) }) })) };
+      case "fields":
+        return {
+          ...b,
+          items: b.items.map((f, j) => {
+            if (f.format === "time" && [f.value, f.before].some((t) => t !== undefined && !z.iso.datetime({ offset: true }).safeParse(t).success)) fail("items." + j + " requires an ISO timestamp");
+            return { ...f, label: visible(f.label), value: visible(f.value), ...(f.before !== undefined && { before: visible(f.before) }) };
+          }),
+        };
+      case "choice": {
+        return choiceBlock(b, tool, args, ids, fail);
+      }
+      default:
+        return fail("unknown block");
+    }
+  });
+  const card = { ...input, title: visible(input.title), verb: visible(input.verb), blocks };
+  parse(PluginApprovalResultSchema, { ...card, plugin: tool.name });
+  if (Buffer.byteLength(JSON.stringify(card)) > CARD.bytes) throw new Error("card exceeds " + CARD.bytes + " UTF-8 bytes");
+  return card;
+}
+
+export function choose(call: FrozenCall, input: unknown = {}) {
+  const answers = parse(cardSelections, input);
+  const blocks = call.card.blocks.filter((b) => b.kind === "choice");
+  if (Object.keys(answers).some((k) => !blocks.some((b) => b.id === k))) throw new Error("Choice is not on the card.");
+  const choices: JsonObject = {};
+  for (const b of blocks) {
+    const answer = Object.hasOwn(answers, b.id) ? answers[b.id] : b.multi ? b.selected : b.selected[0];
+    const values = Array.isArray(answer) ? answer : [answer];
+    if (answer === undefined || !!b.multi !== Array.isArray(answer) || new Set(values).size !== values.length || values.some((v) => !b.options.some((o) => o.id === v)))
+      throw new Error("Invalid selection for " + b.id);
+    choices[b.id] = answer;
+  }
+  const args = { ...call.arguments, ...choices };
+  const issue = argumentProblem(call.tool, args);
+  if (issue) throw new Error(issue);
+  return { args, choices };
+}
+
+function choiceBlock(b: Extract<z.infer<typeof previewInput>["blocks"][number], { kind: "choice" }>, tool: PluginTool, args: JsonObject, ids: Set<string>, fail: (reason: string) => never): CardBlock {
+  const property = choiceProperty(tool, b.id);
+  if (!property || !tool.choices?.includes(b.id) || ids.has(b.id) || property.multi !== !!b.multi) return fail("undeclared, repeated or mismatched choice");
+  ids.add(b.id);
+  const offered = new Set(b.options.map((o) => o.id));
+  if (offered.size !== b.options.length) return fail("duplicate option id");
+  const original = args[b.id];
+  const values = (Array.isArray(original) ? original : [original]).filter((v): v is string => typeof v === "string" && offered.has(v));
+  const defaults = b.options.filter((o) => o.recommended).map((o) => o.id);
+  const selected = values.length ? [...new Set(values)] : b.multi && Array.isArray(original) && !original.length ? [] : defaults;
+  return {
+    ...b,
+    label: visible(b.label),
+    options: b.options.map((o) => ({ ...o, label: visible(o.label), ...(o.detail && { detail: visible(o.detail) }) })),
+    selected: b.multi ? selected : selected.slice(0, 1),
+    minimum: property.minimum,
+  };
+}

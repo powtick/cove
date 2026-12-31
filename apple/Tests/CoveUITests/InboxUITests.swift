@@ -72,12 +72,12 @@ final class InboxUITests: XCTestCase {
         let request = row("Move to Trash · Project notes", in: app)
         XCTAssertTrue(request.waitForExistence(timeout: 5))
         request.tap()
-        let approve = app.buttons["Approve"]
+        let approve = app.buttons["Move to Trash"]
         XCTAssertTrue(approve.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Mail · Move to Trash · team@example.net"].exists)
-        let body = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@", "Destination: Trash")).firstMatch
-        XCTAssertTrue(body.exists)
-        XCTAssertTrue(body.label.contains("Lee <lee@example.net>") && body.label.contains("2026-12-30 10:01 UTC"))
+        XCTAssertTrue(app.staticTexts["Trash"].exists)
+        XCTAssertTrue(
+            app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Lee <lee@example.net>")).firstMatch
+                .exists)
         keep("plugin-approval")
         approve.tap()
         XCTAssertTrue(request.waitForNonExistence(timeout: 5))

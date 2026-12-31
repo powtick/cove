@@ -14,6 +14,9 @@
     "reason": {
       "type": "string",
       "maxLength": 2000
+    },
+    "choices": {
+      "$ref": "JsonObject.json"
     }
   },
   "required": [

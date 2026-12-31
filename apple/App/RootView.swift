@@ -244,7 +244,7 @@ struct RootView: View {
     }
 
     @ViewBuilder
-    private func routeDestinationView(_ route: AppRoute) -> some View {
+    func routeDestinationView(_ route: AppRoute, embedded: Bool = false) -> some View {
         switch route {
         case .session(let scopedID):
             if let model = coordinator.detailModel(for: scopedID) {
@@ -252,7 +252,7 @@ struct RootView: View {
                     coordinator: coordinator,
                     model: model,
                     background: BackgroundModel(session: model),
-                    isSelected: selectedSessionID == scopedID,
+                    isSelected: embedded || selectedSessionID == scopedID,
                     onOpenSession: { nextID in openRoute(.session(nextID)) },
                     onNewSessionHere: { openNewSession(from: .session(scopedID)) },
                     onOpenTask: { task in

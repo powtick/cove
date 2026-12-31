@@ -15,6 +15,7 @@ import { moveSample, sampleEntries, watchSample } from "./sample";
 
 export interface Decision {
   readonly id: string;
+  readonly choices?: Record<string, string | string[]>;
   readonly reason: string;
   readonly busy: boolean;
   readonly error?: unknown;

@@ -5,22 +5,40 @@
   "type": "object",
   "properties": {
     "plugin": {
-      "type": "string",
-      "minLength": 1
+      "type": "string"
     },
     "account": {
       "type": "string"
     },
-    "title": {
+    "device": {
       "type": "string"
     },
-    "body": {
-      "type": "string"
+    "title": {
+      "type": "string",
+      "maxLength": 4096,
+      "pattern": "\\S"
+    },
+    "verb": {
+      "type": "string",
+      "maxLength": 16,
+      "pattern": "\\S"
+    },
+    "danger": {
+      "type": "boolean"
+    },
+    "blocks": {
+      "minItems": 1,
+      "maxItems": 64,
+      "type": "array",
+      "items": {
+        "$ref": "CardBlock.json"
+      }
     }
   },
   "required": [
     "plugin",
     "title",
-    "body"
+    "verb",
+    "blocks"
   ]
 }

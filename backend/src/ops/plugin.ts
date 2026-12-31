@@ -4,8 +4,10 @@ import * as z from "zod";
 
 import { defineOp } from "./define.js";
 import {
+  cardSelections,
   Empty,
   Id,
+  PluginApprovalResultSchema,
   PluginEventSchema,
   PluginKey,
   PluginLibrarySchema,
@@ -171,16 +173,16 @@ export const PLUGIN_OPS = {
   "plugin/approval": defineOp({
     description: "The complete plain text of one outstanding tool request.",
     params: z.object({ approval: Id }),
-    result: z.object({ plugin: Id, account: z.string().optional(), title: z.string(), body: z.string() }),
+    result: PluginApprovalResultSchema,
     errors: ["expired"],
     ...read,
     callers: ["client"],
   }),
   "plugin/answer": defineOp({
     description: "Decides once on the arguments already stored by the hub.",
-    params: z.strictObject({ approval: Id, allow: z.boolean(), reason: z.string().max(2000).optional() }),
+    params: z.strictObject({ approval: Id, allow: z.boolean(), reason: z.string().max(2000).optional(), choices: JsonObjectSchema.refine((v) => cardSelections.safeParse(v).success).optional() }),
     result: Empty,
-    errors: ["expired"],
+    errors: ["expired", "invalid_arguments"],
     ...app,
   }),
   "plugin/call_tool": defineOp({

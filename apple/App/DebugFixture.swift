@@ -50,6 +50,13 @@
         static let sentOutTwice = id("201")
 
         /// What waits in Workshop, and one thing in Lab.
+        static var demoCards: [String: PluginApprovalResult] {
+            guard let url = Bundle.main.url(forResource: "approval.en", withExtension: "json"),
+                let data = try? Data(contentsOf: url),
+                let cards = try? JSONDecoder().decode([String: PluginApprovalResult].self, from: data)
+            else { return [:] }
+            return cards
+        }
         private static func inbox(_ domain: Int) -> [InboxEntry] {
             func entry(
                 _ name: String, _ kind: InboxEntry.Kind, _ session: String?, _ preview: String?, minute: Int,
@@ -66,7 +73,12 @@
                 return [entry("lab", .pending, "203", "Keep the old name?", minute: 3, card: "question")]
             }
             if ProcessInfo.processInfo.arguments.contains("-cove-ui-approval") {
-                return [entry("approval", .pending, "203", "Move to Trash · Project notes", minute: 1, card: "plugin")]
+                return ["trash", "send", "reply", "choice", "fallback", "unknown"].enumerated().compactMap { i, key in
+                    guard let card = demoCards[key] else { return nil }
+                    return entry(
+                        key, .pending, "203", key == "unknown" ? "Future message" : card.title, minute: i + 1,
+                        card: "plugin")
+                }
             }
             return [
                 entry("push", .pending, "203", "git push -u origin fix/retry-backoff", minute: 5, card: "permission"),
@@ -108,11 +120,7 @@
         private static func keepMarks(_ coordinator: AppCoordinator, _ domains: [DomainModel]) {
             var entries = Dictionary(uniqueKeysWithValues: domains.enumerated().map { ($1.id, inbox($0)) })
             if ProcessInfo.processInfo.arguments.contains("-cove-ui-approval") {
-                coordinator.inbox.sampleApproval = PluginApprovalResult(
-                    plugin: "Mail · Move to Trash", account: "team@example.net", title: "Move to Trash · Project notes",
-                    body:
-                        "From external email\nSubject: Project notes\nFrom: Lee <lee@example.net>\nDate: 2026-12-30 10:01 UTC\n\nFolder: INBOX\nMessage ID: 10:1\nDestination: Trash"
-                )
+                coordinator.inbox.sampleCards = demoCards
             }
             coordinator.inbox.sample = { item, target in
                 guard let index = entries[item.id.domainID]?.firstIndex(where: { $0.id == item.id.entryID }) else {

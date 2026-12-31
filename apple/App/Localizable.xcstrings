@@ -2621,6 +2621,62 @@
         }
       }
     },
+    "Or tell it what to change": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "或者告诉它怎么改"
+          }
+        }
+      }
+    },
+    "Return for changes": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "退回修改"
+          }
+        }
+      }
+    },
+    "Update the app to approve": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新 App 后才能确认"
+          }
+        }
+      }
+    },
+    "View session here": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在这里查看会话"
+          }
+        }
+      }
+    },
+    "COVE_INBOX_JUMP": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open in Sessions"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在会话页打开"
+          }
+        }
+      }
+    },
     "Deny": {
       "localizations": {
         "zh-Hans": {
@@ -9525,32 +9581,12 @@
         }
       }
     },
-    "Approve": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "同意"
-          }
-        }
-      }
-    },
     "The result is unknown. Check the service before taking any further action.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "操作结果不确定，请先到对应服务查看，不要重复操作。"
-          }
-        }
-      }
-    },
-    "Reason for declining (optional)": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "拒绝理由（可选）"
           }
         }
       }

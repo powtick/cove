@@ -93,3 +93,7 @@
   line-height: var(--text-base--line-height);
   text-align: start;
 }
+
+.plugin-fields {
+  grid-template-columns: fit-content(35%) minmax(0, 1fr);
+}

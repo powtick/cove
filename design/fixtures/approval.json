@@ -1,6 +1,189 @@
 {
-  "plugin": "邮箱 · 发送邮件",
-  "account": "team@example.net",
-  "title": "发送项目进度邮件",
-  "body": "收件人：lee@example.net\n主题：导出功能验收\n\n小林，你好！\n\n导出功能已经准备好了。周五下午两点方便一起验收吗？\n\n阿宁"
+  "send": {
+    "plugin": "邮箱",
+    "account": "team@example.net",
+    "device": "dev01",
+    "title": "发送项目进度邮件",
+    "verb": "发送",
+    "blocks": [
+      {
+        "kind": "fields",
+        "items": [
+          {
+            "label": "收件人",
+            "value": "lee@example.net"
+          },
+          {
+            "label": "抄送",
+            "value": "ari@example.net"
+          },
+          {
+            "label": "密送",
+            "value": "sam@example.net"
+          },
+          {
+            "label": "主题",
+            "value": "导出功能验收"
+          }
+        ]
+      },
+      {
+        "kind": "text",
+        "text": "小林，你好！\n\n导出功能已经准备好了。周五下午两点方便一起验收吗？\n\n阿宁"
+      }
+    ]
+  },
+  "reply": {
+    "plugin": "邮箱",
+    "account": "team@example.net",
+    "device": "dev01",
+    "title": "回复小林",
+    "verb": "发送",
+    "blocks": [
+      {
+        "kind": "source",
+        "label": "来自外部邮件",
+        "text": "导出功能验收\n\n验收能改到下周一吗？",
+        "from": "小林 <lee@example.net>",
+        "at": "2026-12-30T10:01:00Z"
+      },
+      {
+        "kind": "fields",
+        "items": [
+          {
+            "label": "收件人",
+            "value": "lee@example.net"
+          },
+          {
+            "label": "主题",
+            "value": "导出功能验收"
+          }
+        ]
+      },
+      {
+        "kind": "text",
+        "text": "可以，下周一上午十点方便吗？"
+      }
+    ]
+  },
+  "trash": {
+    "plugin": "邮箱",
+    "account": "team@example.net",
+    "device": "dev01",
+    "title": "把这封邮件移到垃圾箱",
+    "verb": "移到垃圾箱",
+    "danger": true,
+    "blocks": [
+      {
+        "kind": "source",
+        "label": "来自外部邮件",
+        "text": "旧版验收表，请以周五更新的版本为准",
+        "from": "小林 <lee@example.net>",
+        "at": "2026-12-30T10:01:00Z"
+      },
+      {
+        "kind": "fields",
+        "items": [
+          {
+            "label": "从",
+            "value": "INBOX"
+          },
+          {
+            "label": "到",
+            "value": "Trash"
+          }
+        ]
+      }
+    ]
+  },
+  "choice": {
+    "plugin": "日程",
+    "device": "dev01",
+    "title": "约小林验收",
+    "verb": "发出邀请",
+    "blocks": [
+      {
+        "kind": "choice",
+        "id": "slot",
+        "label": "时间",
+        "options": [
+          {
+            "id": "first",
+            "label": "周五 14:00",
+            "detail": "两人都有空",
+            "recommended": true
+          },
+          {
+            "id": "second",
+            "label": "周五 16:30"
+          }
+        ],
+        "selected": ["first"]
+      },
+      {
+        "kind": "choice",
+        "id": "notify",
+        "label": "提醒",
+        "multi": true,
+        "options": [
+          {
+            "id": "mail",
+            "label": "邮件"
+          },
+          {
+            "id": "phone",
+            "label": "手机"
+          }
+        ],
+        "selected": ["mail"]
+      },
+      {
+        "kind": "list",
+        "label": "参与人",
+        "items": [
+          {
+            "text": "Lee",
+            "note": "lee@example.net"
+          },
+          {
+            "text": "Ari",
+            "note": "ari@example.net"
+          }
+        ]
+      }
+    ]
+  },
+  "fallback": {
+    "plugin": "知识库",
+    "device": "dev01",
+    "title": "删除一页",
+    "verb": "批准",
+    "blocks": [
+      {
+        "kind": "fields",
+        "items": [
+          {
+            "label": "页面",
+            "value": "docs/setup.md"
+          },
+          {
+            "label": "原因",
+            "value": "内容已并入 deploy.md"
+          }
+        ]
+      }
+    ]
+  },
+  "unknown": {
+    "plugin": "邮箱",
+    "account": "team@example.net",
+    "device": "dev01",
+    "title": "发送项目进度邮件",
+    "verb": "发送",
+    "blocks": [
+      {
+        "kind": "future"
+      }
+    ]
+  }
 }

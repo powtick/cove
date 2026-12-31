@@ -1,10 +1,12 @@
 // The inbox of the browser preview: what a hub does (docs/architecture/inbox.md), in short. What waits or failed is read
 // from the sample's sessions; ends come from design/fixtures/inbox.json.
+
 import samplesEn from "@design/fixtures/inbox.en.json";
 import samples from "@design/fixtures/inbox.json";
 import { attentionOf, conversationsOf, type Dataset, domainOfSession, type Matter, type Moved, type Session } from "../shared";
 import { useStore } from "../store";
 import { transcriptOf } from "../transcript";
+import { sampleCard } from "./sampleCard";
 
 type Given = Omit<Matter, "domain" | "version" | "state"> & Partial<Pick<Matter, "state">>;
 const GIVEN = { zh: samples, en: samplesEn } as Record<"zh" | "en", Record<Dataset, Given[]>>;
@@ -37,7 +39,16 @@ export function sampleEntries(): Matter[] {
     const mark = marks.get(markKey(entry));
     if (mark?.state === "done") return [];
     const domain = (entry.session === undefined ? undefined : domainOfSession(snap, entry.session)) ?? snap.domains[0]?.id ?? "";
-    return [{ ...entry, domain, version: mark?.version ?? 1, state: mark?.state ?? entry.state ?? "open", seen: mark?.seen ?? entry.seen }];
+    return [
+      {
+        ...entry,
+        ...(entry.card === "plugin" && { preview: sampleCard(lang).title }),
+        domain,
+        version: mark?.version ?? 1,
+        state: mark?.state ?? entry.state ?? "open",
+        seen: mark?.seen ?? entry.seen,
+      },
+    ];
   });
 }
 

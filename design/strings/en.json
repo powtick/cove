@@ -501,6 +501,11 @@
     "lead": "Main session of the topic “{name}”"
   },
   "inbox": {
+    "revision": "Or tell it what to change",
+    "returnEdit": "Return for changes",
+    "updateCard": "Update the app to approve",
+    "readSession": "View session here",
+    "backCard": "Back to card",
     "todo": "Needs Action",
     "unread": "Unread",
     "later": "Later",
@@ -510,9 +515,7 @@
     "done": "Done",
     "undo": "Undo",
     "approve": "Approval requested: {what}",
-    "allowTool": "Approve",
     "decisionUnknown": "The result is unknown. Check the service before taking any further action.",
-    "declineNote": "Reason for declining (optional)",
     "approveAny": "Approval requested",
     "elsewhere": "{n} more in other domains",
     "none": {

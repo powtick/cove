@@ -404,3 +404,6 @@ export const PLUGIN_STOP_GRACE_MS = 5 * SECOND_MS;
 export const PLUGIN_PACKAGES_TIMEOUT_MS = 2 * MINUTE_MS;
 /** Reading a repository: each request. */
 export const PLUGIN_FETCH_TIMEOUT_MS = MINUTE_MS;
+
+/** Per approval or event card. Lengths count UTF-16 code units after making controls visible. */
+export const CARD = { blocks: 64, items: 100, label: 256, title: 4096, verb: 16, id: 128, value: 8192, text: 131072, bytes: 512 * 1024 } as const;

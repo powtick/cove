@@ -1,3 +1,4 @@
+import AgentBridgeKit
 import Foundation
 import Observation
 
@@ -26,7 +27,7 @@ public final class InboxModel {
     @ObservationIgnored private var turn = 0
     #if DEBUG
         /// Takes the marks of the sample data, which has no hub.
-        @ObservationIgnored public var sampleApproval: PluginApprovalResult?
+        @ObservationIgnored public var sampleCards: [String: PluginApprovalResult] = [:]
         @ObservationIgnored public var sample: ((InboxItem, InboxMove.Target) -> Void)?
     #endif
 
@@ -34,7 +35,7 @@ public final class InboxModel {
 
     public func approval(for item: InboxItem) async throws -> PluginApprovalResult {
         #if DEBUG
-            if let sampleApproval { return sampleApproval }
+            if let sample = sampleCards[item.request] { return sample }
         #endif
         guard let client = coordinator?.client(for: item.id.domainID) else { throw CoveCallError.notConnected }
         return try await client.call(CoveOps.pluginApproval, .init(approval: item.request))
@@ -49,17 +50,31 @@ public final class InboxModel {
         }
     }
 
-    public func answer(_ item: InboxItem, allow: Bool, reason: String) async throws {
+    public func answer(
+        _ item: InboxItem, allow: Bool, reason: String, card: PluginApprovalResult? = nil,
+        selections: [String: [String]] = [:]
+    ) async throws {
         #if DEBUG
-            if sampleApproval != nil, let sample {
+            if sampleCards[item.request] != nil, let sample {
                 sample(item, .done)
                 return
             }
         #endif
         guard let client = coordinator?.client(for: item.id.domainID) else { throw CoveCallError.notConnected }
+        var choices: JSONObject = [:]
+        if allow, let card {
+            for block in card.blocks {
+                if case .choice(let c) = block {
+                    let ids = selections[c.id] ?? c.selected
+                    choices[c.id] = c.multi == true ? .array(ids.map { .string($0) }) : .string(ids.first ?? "")
+                }
+            }
+        }
         _ = try await client.call(
             CoveOps.pluginAnswer,
-            .init(approval: item.request, allow: allow, reason: allow || reason.isEmpty ? nil : reason))
+            .init(
+                approval: item.request, allow: allow, reason: allow || reason.isEmpty ? nil : reason,
+                choices: choices.isEmpty ? nil : choices))
     }
 
     private var items: [InboxItem] { coordinator?.appStore.inboxItems ?? [] }
@@ -158,5 +173,21 @@ public final class InboxModel {
             _ = try? await client.call(
                 CoveOps.sessionMarkSeen, .init(session: session.sessionID, seenAt: .init(seen)))
         }
+    }
+}
+
+extension PluginApprovalResult {
+    public var understood: Bool {
+        !blocks.contains {
+            if case .unknown = $0 { return true }
+            return false
+        }
+    }
+    public func ready(_ selections: [String: [String]]) -> Bool {
+        understood
+            && blocks.allSatisfy {
+                guard case .choice(let c) = $0 else { return true }
+                return (selections[c.id] ?? c.selected).count >= (c.minimum ?? (c.multi == true ? 0 : 1))
+            }
     }
 }

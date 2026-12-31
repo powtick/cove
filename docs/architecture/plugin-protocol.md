@@ -47,7 +47,7 @@ JSON-RPC 2.0 over standard input and output, one message per line, at most 2 MB.
 | hub | `events/recent` | Optional: the latest few events, read only, shown once after signing in |
 | hub | `login/start`, `login/next { values? }` | The next step, or `done` ([§3](#3-signing-in)); `login/cancel` is a notification |
 | hub | `config/options { key }` | Optional: the choices of a setting, `{ options: { value, label }[] }`. Without it the person types |
-| hub | `tools/preview { name, arguments, caller }` | Optional, side-effect free. May await read-only lookups. If a target cannot be identified, fail the preview. Return nonblank `{ title, body }` as complete plain text within 15 seconds. Include every target and the full content to be acted on. Method not found (`-32601`) selects the tool title and formatted arguments. Other failures stop the call |
+| hub | `tools/preview { name, arguments, caller }` | Optional, side-effect free. May await read-only lookups. If a target cannot be identified, fail the preview. Return a structured [approval card](#approval-cards) within 15 seconds. Include every target and the full content to be acted on. Method not found (`-32601`) selects the tool title and formatted arguments. Other failures stop the call |
 | hub | `tools/call { name, arguments, caller }` | An MCP tool result; 60 seconds from dispatch, including approved calls. `caller` is `{ approved?, session?, device?, repo?: { id, name } }`: `device` is a name, `repo.id` the remote address without scheme (`github.com/owner/repo`) or, without a remote, an id of this device's |
 | hub | `ping` | Every 30 seconds; two unanswered in a row restart the plugin |
 | plugin | `event` | One event. **Answered once it is stored**; the plugin sends the next one after that |
@@ -80,3 +80,19 @@ The plugin answers `login/start` and every `login/next` with a step:
 - The sign-in is part of `Plugin.login` and pushed like every change: started on the desktop, it can go on on the phone. Whoever answers a step first moves it on (`turn`).
 - Signing in again has to be the same account, or it is refused: whatever is set up for this account would silently get another one's events. Signing out first forgets the account.
 - There is no OAuth redirect: a service cannot redirect to a hub with a self-signed certificate. Plugins use a code, or a page that gives one back.
+
+## Approval cards
+
+Return `{title,verb,danger?,blocks}` from a read-only preview. Keep the action verb short. Danger changes only the confirm button's color. The hub supplies identity. Text is literal, with no markup, active links or styling. Look up every existing object yourself using its stable id. For example, fetch the original message and sender from IMAP using the mailbox generation and UID. Never take a description of the original from the agent. If identification fails, throw and do not act.
+
+| kind | Contents |
+|---|---|
+| fields | items with label, value, optional before, optional format (text, code or time). Supply ISO timestamps with zone for time, including before. |
+| source | label, external text, optional from and ISO at |
+| text | complete outgoing text and optional label |
+| list | optional label and items with text, optional note and format (text or code) |
+| choice | id, label, optional multi and options with unique id, label, optional detail and recommended |
+
+Declare editable property names in the tool's choices array. They must be strings or arrays of strings under input_schema.properties. Each can appear once. The app starts with the submitted value when offered, then recommendations. For example, return a choice for slot with options for two available times looked up from the calendar. The hub supplies selected ids and a minimum. It accepts only those offered by that card and rechecks the whole input before claiming execution.
+
+Limits count UTF-16 units after making controls visible. A card allows 512 KiB of UTF-8 JSON, 64 blocks, 100 items or options per block, 4096 for the title, 16 for the verb, 128 per id, 256 per label, 8192 per field, sender, list text, note or detail, and 131072 per source or text body. An invalid or oversized preview fails with a path. No content is shortened. Single-line values fold newlines to spaces. Control, bidi and invisible format characters become visible code points, preserving emoji joiners.

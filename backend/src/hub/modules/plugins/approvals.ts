@@ -1,7 +1,5 @@
 // One durable question per call. An in-memory waiter is only a shortcut for a quick answer.
 import type { JsonObject } from "@agent-bridge/protocol";
-import * as z from "zod";
-
 import type { OpParams, PluginTool, PluginToolResult } from "../../../ops/index.js";
 import type { Scheduler, TimerHandle } from "../../../platform/clock.js";
 import type { SqlDatabase } from "../../../platform/db.js";
@@ -13,6 +11,7 @@ import { type FrozenCall, finishApproval, pendingApproval, saveApproval, staleAp
 import type { PluginRow } from "../../db/repos/plugins.js";
 import { ok, refuse } from "../../outcome.js";
 import { preview } from "../../sessions/reply.js";
+import { choose, makeCard, visible } from "./cards.js";
 import type { Plugins } from "./service.js";
 import { toolResult } from "./tools.js";
 
@@ -27,8 +26,7 @@ export interface ApprovalPorts {
   readonly tell: (id: string, session: string, text: string) => Promise<boolean>;
 }
 
-const VisibleText = z.string().regex(/\S/);
-const Preview = z.object({ title: VisibleText, body: VisibleText });
+const action = (call: FrozenCall) => call.card.plugin + " · " + visible(call.tool.title);
 const reply = (text: string, isError = false): PluginToolResult => ({ content: [{ type: "text", text }], ...(isError && { isError }) });
 const unknown = () => reply("The outcome is uncertain. Check the service before taking any further action. Do not retry.", true);
 const sessionOf = (call: FrozenCall) => (typeof call.caller.session === "string" ? call.caller.session : undefined);
@@ -43,7 +41,7 @@ function entry(id: string, call: FrozenCall, at: string): Entry {
     revision: 1,
     interaction_kind: "plugin",
     session: sessionOf(call),
-    reason: typeof call.caller.device === "string" ? call.caller.device + " · " + call.card.plugin : call.card.plugin,
+    reason: typeof call.caller.device === "string" ? visible(call.caller.device) + " · " + action(call) : action(call),
     waits: true,
     preview: preview(call.card.title),
     state: "open",
@@ -90,14 +88,19 @@ export class Approvals {
     const params = { name: tool.name, arguments: args, caller };
     const preview = await this.plugins.call(row.id, "tools/preview", params, PLUGIN_PREVIEW_TIMEOUT_MS);
     if (!preview.ok && preview.reason !== "unsupported") return reply(preview.message, true);
-    const card = preview.ok ? Preview.safeParse(preview.result).data : { title: tool.title, body: JSON.stringify(args, null, 2) };
-    if (!card) return reply("The plugin could not show the complete request.", true);
+    let card: ReturnType<typeof makeCard>;
+    try {
+      card = makeCard(tool, args, preview.ok ? preview.result : undefined);
+    } catch (error) {
+      return reply(error instanceof Error ? error.message : "Invalid approval card.", true);
+    }
     const call: FrozenCall = {
       ...params,
       plugin: row.id,
       folder: row.folder,
       account: row.account?.id ?? null,
-      card: { ...card, plugin: `${row.manifest.name} · ${tool.title}`, ...(row.account && { account: row.account.name }) },
+      tool,
+      card: { ...card, plugin: visible(row.manifest.name), ...(row.account && { account: visible(row.account.name) }), ...(typeof caller.device === "string" && { device: visible(caller.device) }) },
     };
     const id = newId();
     const now = clock.now();
@@ -128,17 +131,27 @@ export class Approvals {
 
   async answer(p: OpParams<"plugin/answer">) {
     const { db, clock } = this.deps;
+    const pending = await pendingApproval(db, p.approval, clock.now(), false);
+    if (!pending) return refuse("expired");
+    let selected: ReturnType<typeof choose> | undefined;
+    try {
+      if (p.allow) selected = choose(pending, p.choices);
+      else if (p.choices) return refuse("invalid_arguments", { reason: "A return cannot select options." });
+    } catch (error) {
+      return refuse("invalid_arguments", { reason: error instanceof Error ? error.message : "Invalid choices." });
+    }
     const call = await pendingApproval(db, p.approval, clock.now(), true);
     if (!call) return refuse("expired");
-    let result = reply("Declined." + (p.reason ? "\n" + p.reason : ""), true);
-    if (p.allow) {
+    let result = reply(p.reason ? "Revise and resubmit.\n" + p.reason : "Declined.", true);
+    if (selected) {
       try {
-        const response = await this.plugins.confirmed(call, PLUGIN_TOOL_TIMEOUT_MS);
+        const response = await this.plugins.confirmed({ ...call, arguments: selected.args }, PLUGIN_TOOL_TIMEOUT_MS);
         const parsed = toolResult(response);
         result = parsed.ok ? parsed.value : unknown();
       } catch {
         result = unknown();
       }
+      if (Object.keys(selected.choices).length) result = { ...result, content: [{ type: "text", text: "Selected: " + JSON.stringify(selected.choices) }, ...result.content] };
     }
     await this.#finish(p.approval, call, result, p.allow && !!result.isError);
     return ok({ result: {} });
@@ -149,7 +162,7 @@ export class Approvals {
     const now = clock.now();
     const at = now.toISOString();
     const session = sessionOf(call);
-    const text = call.card.plugin + " · " + messageOf(result);
+    const text = action(call) + " · " + messageOf(result);
     const waiting = this.#waiting.get(id);
     // Settle the quick result before yielding, so the deadline cannot take its place during a database write.
     waiting?.(result);

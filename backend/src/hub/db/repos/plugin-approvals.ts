@@ -1,7 +1,7 @@
 // The row lives until a tool has a result. Only a transition out of pending permits execution.
 import { JsonObjectSchema } from "@agent-bridge/protocol";
 import * as z from "zod";
-
+import { PluginApprovalResultSchema, PluginToolSchema } from "../../../ops/index.js";
 import type { SqlRunner } from "../../../platform/db.js";
 import { json, text } from "./row.js";
 
@@ -12,7 +12,8 @@ const Frozen = z.object({
   name: z.string(),
   arguments: JsonObjectSchema,
   caller: JsonObjectSchema,
-  card: z.object({ plugin: z.string(), account: z.string().optional(), title: z.string(), body: z.string() }),
+  tool: PluginToolSchema,
+  card: PluginApprovalResultSchema,
 });
 export type FrozenCall = z.infer<typeof Frozen>;
 

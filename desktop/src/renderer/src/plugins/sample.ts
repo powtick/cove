@@ -1,12 +1,12 @@
 // Plugins in a browser tab (the dev preview): a hub that lives in memory and answers the same requests. Signing in takes
 // any value; `wrong` is refused, to see the step come back with its error.
 import type { OpParams, OpResult, Plugin, PluginEvent, PluginLibrary, PluginLoginStep, PluginManifest, PluginOffer, PluginSettings } from "@cove/backend/ops";
-import mailEn from "@design/fixtures/approval.en.json";
-import mailZh from "@design/fixtures/approval.json";
+import { PluginApprovalResultSchema } from "@cove/backend/ops";
 import samplesEn from "@design/fixtures/plugins.en.json";
 import samplesZh from "@design/fixtures/plugins.json";
 import { create } from "zustand";
 import { CoveError } from "../data/link";
+import { sampleCard } from "../inbox/sampleCard";
 import { recordAction, useStore } from "../store";
 import type { Ask, PluginOp } from "./api";
 
@@ -246,7 +246,11 @@ const ANSWERS: Answers = {
   "plugin/recent": (domain, { plugin }) => ({ events: domain.events({ plugin, limit: 3 }).items }),
   "plugin/events": (domain, params) => domain.events(params),
   "plugin/send_test": (domain, { plugin, type }) => ({ event: domain.test(plugin, type) }),
-  "plugin/approval": () => (useStore.getState().lang === "zh" ? mailZh : mailEn),
+  "plugin/approval": () => {
+    const result = PluginApprovalResultSchema.safeParse(sampleCard(useStore.getState().lang));
+    if (!result.success) throw new CoveError("bad_response");
+    return result.data;
+  },
   "plugin/answer": () => ({}),
   "plugin/call_tool": (_, params) => ({ content: [{ type: "text", text: JSON.stringify(params.arguments, null, 2) }] }),
   "plugin/logs": () => ({

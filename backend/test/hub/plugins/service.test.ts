@@ -345,7 +345,7 @@ async function confirmation(session?: string) {
 test("two apps decide on one immutable snapshot, without a session", async () => {
   const { gate, args, id, calls, result } = await confirmation();
   args.text = "changed";
-  expect(await gate.get(id)).toMatchObject({ ok: true, value: { result: { plugin: "Chat · Send", body: JSON.stringify({ text: "original" }, null, 2) } } });
+  expect(await gate.get(id)).toMatchObject({ ok: true, value: { result: { plugin: "Chat", verb: "批准", blocks: [{ kind: "fields", items: [{ label: "text", value: "original" }] }] } } });
   const answer = { approval: id, allow: true };
   expect(OPS["plugin/answer"].params.safeParse({ ...answer, arguments: {} }).success).toBe(false);
   const decisions = await Promise.all([gate.answer(answer), gate.answer(answer)]);
@@ -359,7 +359,7 @@ test("two apps decide on one immutable snapshot, without a session", async () =>
 test("decline passes the exact note, and CLI and agent principals cannot answer", async () => {
   const { gate, result, id, calls } = await confirmation();
   await gate.answer({ approval: id, allow: false, reason: "  try at 2pm  " });
-  expect((await result).content[0]).toMatchObject({ text: "Declined.\n  try at 2pm  " });
+  expect((await result).content[0]).toMatchObject({ text: "Revise and resubmit.\n  try at 2pm  " });
   expect(calls()).toHaveLength(0);
   for (const kind of ["agent", "person"] as const) {
     expect(decideOp({ principal: { kind, device: "dev", session: "session" }, op: "plugin/answer", stage: "ready" })).toMatchObject({ kind: "refuse", error: "forbidden" });
@@ -449,7 +449,7 @@ test("a pending request survives a restart but removal prevents its execution", 
 test("a failed or blank asynchronous preview never offers a decision", async () => {
   const f = await gateFixture();
   const plugin = await f.row();
-  for (const value of [{ error: "Original message missing" }, answered({ title: "Move", body: "  \n  " })]) {
+  for (const value of [{ error: "Original message missing" }, answered({ title: "Move", verb: "Move", blocks: [{ kind: "text", text: "  \n  " }] })]) {
     f.fake.behaviour = obliging(async () => value);
     const answer = await Promise.race([f.gate.ask(plugin, f.tool, { id: "1" }, {}), f.announced.promise]);
     expect(answer).toMatchObject({ isError: true });
@@ -464,7 +464,7 @@ test("a slow preview and the quick answer window together fit inside one tool ti
   expect(PLUGIN_PREVIEW_TIMEOUT_MS + PLUGIN_APPROVAL_WAIT_MS).toBeLessThan(PLUGIN_TOOL_TIMEOUT_MS);
   const f = await gateFixture();
   const lookup = Promise.withResolvers<void>();
-  const card = { title: "Move message", body: "Original subject and sender" };
+  const card = { title: "Move message", verb: "Move", blocks: [{ kind: "source", label: "Message", text: "Original subject and sender" }] };
   f.fake.behaviour = obliging(async () => {
     await lookup.promise;
     return answered(card);
@@ -527,4 +527,35 @@ test("an expiry scan failure is logged without rejecting hub startup", async () 
   await f.gate.start();
   f.gate.stop();
   expect(f.errors).toHaveLength(2);
+});
+
+test("card choices are validated before claim and applied exactly once", async () => {
+  const f = await gateFixture();
+  const tool = {
+    ...f.tool,
+    choices: ["slot", "tags"],
+    input_schema: { type: "object", properties: { slot: { type: "string", enum: ["a", "b"] }, tags: { type: "array", minItems: 1, items: { type: "string" } }, fixed: { type: "string" } } },
+  };
+  const options = [
+    { id: "a", label: "A", recommended: true },
+    { id: "b", label: "B" },
+    { id: "c", label: "C" },
+  ];
+  const blocks = [
+    { kind: "choice", id: "slot", label: "Time", options },
+    { kind: "choice", id: "tags", multi: true, label: "Tags", options },
+  ];
+  f.fake.behaviour = obliging((method) => answered(method === "tools/preview" ? { title: "Review", verb: "Book", blocks } : { content: [{ type: "text", text: "Booked" }] }));
+  const result = f.gate.ask(await f.row(), tool, { slot: "b", fixed: "keep" }, {});
+  const approval = await f.announced.promise;
+  expect(await f.gate.get(approval)).toMatchObject({ ok: true, value: { result: { blocks: [{ selected: ["b"] }, { selected: ["a"] }] } } });
+  const answer = { approval, allow: true };
+  for (const choices of [{ slot: "a", fixed: "replace" }, { slot: "other" }, { slot: ["a"] }, { slot: "c" }, { tags: "b" }, { tags: [] }, { tags: ["b", "b"] }]) {
+    expect(await f.gate.answer({ ...answer, choices })).toMatchObject({ ok: false, error: "invalid_arguments" });
+    expect((await f.gate.get(approval)).ok).toBe(true);
+  }
+  const done = await Promise.all([1, 2].map(() => f.gate.answer({ ...answer, choices: { slot: "a", tags: ["b"] } })));
+  expect(done.filter((r) => r.ok)).toHaveLength(1);
+  expect(f.fake.last.paramsOf("tools/call")).toMatchObject({ arguments: { slot: "a", tags: ["b"], fixed: "keep" } });
+  expect(JSON.stringify(await result)).toContain("Selected");
 });
