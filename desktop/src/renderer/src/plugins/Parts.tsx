@@ -7,7 +7,7 @@ import { useIcon } from "./api";
 import { usePluginPages } from "./store";
 import { failureText } from "./text";
 
-/** A plugin's picture on a small raised square; the module's own mark for one without. `large`: its page's head. */
+/** A plugin's picture on a small raised square; the module's own mark for one without, nothing yet while its picture is read. `large`: its page's head. */
 export function PluginIcon({ domain, icon, large = false, inline = false }: { domain: string; icon: string | undefined; large?: boolean; inline?: boolean }) {
   const url = useIcon(domain, icon);
   return (
@@ -15,7 +15,8 @@ export function PluginIcon({ domain, icon, large = false, inline = false }: { do
       aria-hidden="true"
       className={`flex shrink-0 items-center justify-center overflow-hidden relative bg-surface text-text2 after:pointer-events-none after:absolute after:inset-0 after:rounded-plugin after:border after:border-hair rounded-plugin ${large ? "size-hero" : inline ? "size-plugin-inline" : "size-logo"}`}
     >
-      {url ? <img src={url} alt="" className="size-full object-cover" /> : <Blocks strokeWidth={ICON_STROKE} className={large ? "size-file-icon" : inline ? "size-icon-sm" : "size-rail-icon"} />}
+      {url && <img src={url} alt="" className="size-full object-cover" />}
+      {url === null && <Blocks strokeWidth={ICON_STROKE} className={large ? "size-file-icon" : inline ? "size-icon-sm" : "size-rail-icon"} />}
     </span>
   );
 }

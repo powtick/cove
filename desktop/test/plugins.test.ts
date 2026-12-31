@@ -4,6 +4,7 @@ import type { Plugin, PluginManifest } from "@cove/backend/ops";
 import { makeT } from "../../design/strings/format.js";
 import { CoveError } from "../src/renderer/src/data/link";
 import { additions } from "../src/renderer/src/plugins/additions";
+import { readPicture, usePictures } from "../src/renderer/src/plugins/pictures";
 import { failureText, pluginTool, troubleOf } from "../src/renderer/src/plugins/text";
 import { argumentsOf, blankArguments, parsedArguments } from "../src/renderer/src/plugins/tool-arguments";
 import strings from "../src/shared/strings.json";
@@ -88,4 +89,21 @@ test("a tool's arguments start with the required ones and have to be one object"
   expect(JSON.parse(blankArguments(schema))).toEqual({ to: "" });
   expect(parsedArguments('{"to":"a"}')).toEqual({ to: "a" });
   for (const text of ["", "[]", '"a"', "{to"]) expect(parsedArguments(text)).toBeUndefined();
+});
+
+test("a plugin's picture is read once and is there at once from then on; one that could not be read is asked for again", async () => {
+  const shown = () => usePictures.getState().hash;
+  let asked = 0;
+  const read = (png: string | null) => () => {
+    asked++;
+    return png === null ? Promise.reject(new CoveError("not_connected")) : Promise.resolve({ png });
+  };
+  const first = readPicture("hash", read(null));
+  // Not known yet is not the same as none: only then does the module's mark stand in.
+  expect(shown()).toBeUndefined();
+  await Promise.all([first, readPicture("hash", read("other"))]);
+  expect([shown(), asked]).toEqual([null, 1]);
+  await readPicture("hash", read("AA"));
+  await readPicture("hash", read("BB"));
+  expect([shown(), asked]).toEqual(["data:image/png;base64,AA", 2]);
 });
