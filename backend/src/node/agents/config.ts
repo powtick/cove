@@ -17,6 +17,8 @@ export interface LaunchConfigProbe {
 type Choice = NonNullable<ConfigOption["choices"]>[number];
 
 const choices = (values: readonly string[]): Choice[] => values.map((value) => ({ value }));
+/** Ultra and Persistent exist on some models only. The installed catalog lists them per model. */
+const CODEX_COMMON_EFFORT = CODEX_EFFORT.filter((level) => level !== "ultra" && level !== "persistent");
 const ModelSettings = z.object({
   model: z.string().min(1).optional(),
   env: z.record(z.string(), z.string()).optional(),
@@ -85,12 +87,7 @@ export async function codexLaunchChoices(probe: LaunchConfigProbe): Promise<Conf
       },
     ]),
   );
-  return reportMenu(
-    probe,
-    [option("model", "Model", models, settings?.model), option("effort", "Reasoning effort", choices(CODEX_EFFORT.filter((level) => level !== "ultra")), settings?.model_reasoning_effort)],
-    details,
-    false,
-  );
+  return reportMenu(probe, [option("model", "Model", models, settings?.model), option("effort", "Reasoning effort", choices(CODEX_COMMON_EFFORT), settings?.model_reasoning_effort)], details, false);
 }
 
 export async function agyLaunchChoices(probe: LaunchConfigProbe): Promise<ConfigOption[]> {
