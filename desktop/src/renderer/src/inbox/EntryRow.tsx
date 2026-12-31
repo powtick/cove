@@ -29,7 +29,8 @@ export function EntryRow({ entry, moved, inside }: { entry: Matter; moved: boole
   const text = entryText(strings, entry);
   const title = entry.task === undefined && session ? sessionTitle(session, t) : entry.title;
   const agent = session?.agent ?? entry.agent;
-  const owner = entry.pluginName ?? (entry.task ? t("nav.tasks") : "");
+  const task = entry.task ?? session?.task;
+  const owner = entry.pluginName ?? (task ? t("nav.tasks") : "");
   const identity = [owner, agent && t("agent." + agent)].filter(Boolean).join(", ");
 
   return (
@@ -43,7 +44,7 @@ export function EntryRow({ entry, moved, inside }: { entry: Matter; moved: boole
         onClick={() => openEntry(entry)}
         className="absolute inset-0 outline-none focus-visible:inset-ring focus-visible:inset-ring-ring"
       />
-      <InboxMark entry={entry} agent={agent} moved={moved} />
+      <InboxMark entry={entry} agent={agent} task={task} moved={moved} />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className={`line-clamp-2 text-base wrap-anywhere ${moved ? "text-text3" : toneOf(entry)}`}>{text}</span>
         <span className={`truncate text-small ${moved ? "text-text3" : "text-text2"}`}>{title}</span>
@@ -95,14 +96,14 @@ function TakeBack({ id }: { id: string }) {
   );
 }
 
-function InboxMark({ entry, agent, moved }: { entry: Matter; agent: Matter["agent"]; moved: boolean }) {
+function InboxMark({ entry, agent, task, moved }: { entry: Matter; agent: Matter["agent"]; task: Matter["task"]; moved: boolean }) {
   const badge = entry.plugin && !entry.session ? undefined : agent;
   return (
     <span className="inbox-mark">
-      {!entry.plugin && !entry.task && agent ? (
+      {!entry.plugin && !task && agent ? (
         <AgentMark agent={agent} attention={entry.seen || moved ? "idle" : "done"} />
       ) : (
-        <span className="inbox-owner" data-plugin-mark={entry.plugin} data-automation-mark={entry.plugin ? undefined : entry.task}>
+        <span className="inbox-owner" data-plugin-mark={entry.plugin} data-automation-mark={entry.plugin ? undefined : task}>
           <span className="inbox-ground">
             {entry.plugin ? (
               <PluginIcon domain={entry.domain} icon={entry.pluginIcon} />
