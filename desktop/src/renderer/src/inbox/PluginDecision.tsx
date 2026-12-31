@@ -3,57 +3,59 @@ import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { runDetached } from "../../../shared/detached";
 import { CoveError } from "../data/link";
 import { live } from "../data/live";
+import { Loading } from "../detail/Loading";
 import { useT } from "../i18n";
-import { ask } from "../plugins/api";
+import { ask, useReady } from "../plugins/api";
 import { failureText } from "../plugins/text";
 import type { Matter } from "../shared";
 import { useStore } from "../store";
 import { Button, TextArea } from "../ui/Form";
+import { InlineError } from "../ui/InlineError";
+import { Presence } from "../ui/Presence";
 import { Blocks, Card, CardSession, close, selection } from "./Card";
 import { moveSample } from "./sample";
 import { type Decision, updateDecision, useInbox } from "./store";
 
+/** Reads the card, and again whenever its hub is back; what was read stays until then. */
 function useApproval({ domain, request, kind }: Matter) {
-  const [card, setCard] = useState<OpResult<"plugin/approval">>();
-  const [readError, setError] = useState<unknown>();
+  const ready = useReady(domain);
+  const [read, setRead] = useState<{ readonly card?: OpResult<"plugin/approval">; readonly error?: unknown }>({});
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a hub that is back is asked again
   useEffect(() => {
+    if (kind !== "pending") return;
     let open = true;
-    if (kind === "pending") {
-      runDetached(
-        "inbox.approval",
-        ask(domain, "plugin/approval", { approval: request }).then(
-          (value) => {
-            if (open) setCard(value);
-          },
-          (e) => {
-            if (open) setError(e);
-          },
-        ),
-      );
-    }
-
+    runDetached(
+      "inbox.approval",
+      ask(domain, "plugin/approval", { approval: request }).then(
+        (card) => {
+          if (open) setRead({ card });
+        },
+        (error) => {
+          if (open) setRead((before) => (before.card ? before : { error }));
+        },
+      ),
+    );
     return () => {
       open = false;
     };
-  }, [domain, request, kind]);
-  const unknown = readError instanceof CoveError && readError.name === "bad_response";
-  return { card, readError, unknown };
+  }, [domain, request, kind, ready]);
+  const unknown = read.error instanceof CoveError && read.error.name === "bad_response";
+  return { ...read, unknown };
 }
 
 /** `covered`: the session opened from it is on top. */
 export function PluginDecision({ entry, decision, covered }: { entry: Matter; decision: Decision; covered: boolean }) {
   const { id, request, domain, kind } = entry;
   const t = useT();
-  const out = useStore((s) => s.snap.domains.find((d) => d.id === domain)?.hub !== undefined);
   const body = useRef<HTMLDivElement>(null);
+  const out = useStore((s) => s.snap.domains.find((d) => d.id === domain)?.hub !== undefined);
   const { busy } = decision;
-  const reason = decision.reason.trim();
-  const { card, readError, unknown } = useApproval(entry);
-  const error = readError ?? decision.error;
-  const disabled = out || busy;
+  const { card, error: unread, unknown } = useApproval(entry);
   const { choices, invalid } = selectedOptions(card, decision);
+  const failure = decision.error === undefined ? null : failureText(t, decision.error, "detail.answerRejected");
   const decide = (allow: boolean) => {
+    const reason = decision.reason.trim();
     if (useInbox.getState().decisions[id]?.busy || out) return;
     if (allow && (!card || invalid || reason)) return;
     // Its buttons lock: the keyboard must not fall off the page with them.
@@ -74,15 +76,6 @@ export function PluginDecision({ entry, decision, covered }: { entry: Matter; de
     );
   };
 
-  // As in every box: Return sends what is written, ⇧Return is a new line, Esc only leaves the box. It never approves.
-  const keys = (e: KeyboardEvent) => {
-    if (e.nativeEvent.isComposing) return;
-    if (e.key === "Escape") body.current?.focus({ preventScroll: true });
-    if (e.key !== "Enter" || e.shiftKey) return;
-    e.preventDefault();
-    if (reason) decide(false);
-  };
-
   return (
     <Card
       entry={entry}
@@ -94,42 +87,12 @@ export function PluginDecision({ entry, decision, covered }: { entry: Matter; de
       footer={
         <>
           <CardSession entry={entry} device={card?.device} />
-          {error !== undefined && !unknown && (
-            <div role="alert" className="text-base text-err">
-              {busy ? t("inbox.decisionUnknown") : failureText(t, error, "detail.answerRejected").message}
-            </div>
-          )}
-          {(card || unknown) && (
-            <div className="flex flex-wrap items-end gap-1">
-              <div className="min-w-0 flex-1">
-                <TextArea
-                  grow
-                  rows={1}
-                  label={t("inbox.revision")}
-                  // design-lint: allow H13 (the inbox's revision box, states §4)
-                  placeholder={t("inbox.revision")}
-                  value={decision.reason}
-                  onChange={(value) => updateDecision(id, { reason: value })}
-                  onKeyDown={keys}
-                />
-              </div>
-              {reason ? (
-                <Button tone="primary" disabled={disabled} onClick={() => decide(false)}>
-                  {t("inbox.returnEdit")}
-                </Button>
-              ) : (
-                <>
-                  <Button disabled={disabled} onClick={() => decide(false)}>
-                    {t("detail.deny")}
-                  </Button>
-                  {card && (
-                    <Button tone={card.danger ? "danger" : "primary"} disabled={disabled || !!invalid} onClick={() => decide(true)}>
-                      {card.verb ?? t("inbox.approveTool")}
-                    </Button>
-                  )}
-                </>
-              )}
-            </div>
+          <Presence className="error-in [--error-gap:var(--spacing)]">{failure && <InlineError message={busy ? t("inbox.decisionUnknown") : failure.message} detail={failure.detail} />}</Presence>
+          {card || unknown ? (
+            <Answer id={id} card={card} decision={decision} disabled={out || busy} invalid={invalid} decide={decide} leave={() => body.current?.focus({ preventScroll: true })} />
+          ) : (
+            // Kept while the card is read, so nothing moves up when the buttons come.
+            kind === "pending" && <div className="h-field" />
           )}
         </>
       }
@@ -137,13 +100,81 @@ export function PluginDecision({ entry, decision, covered }: { entry: Matter; de
       {unknown ? (
         t("inbox.updateCard")
       ) : card ? (
-        <Blocks blocks={card.blocks} choices={decision.choices} pick={(key, value) => updateDecision(id, { choices: { ...decision.choices, [key]: value } })} />
-      ) : kind !== "pending" ? (
-        entry.preview
+        <Blocks blocks={card.blocks} choices={decision.choices} locked={busy} pick={(key, value) => updateDecision(id, { choices: { ...decision.choices, [key]: value } })} />
       ) : (
-        !error && t("sidebar.loading")
+        <Unread entry={entry} error={unread} />
       )}
     </Card>
+  );
+}
+
+/** What stands for the card's blocks: a receipt's words, nothing while it is read (later its bars), or why it was not. */
+function Unread({ entry, error }: { entry: Matter; error: unknown }) {
+  const t = useT();
+  if (entry.kind !== "pending") return entry.preview;
+  return error === undefined ? <Loading label={t("sidebar.loading")} /> : <InlineError {...failureText(t, error, "inbox.readFailed")} />;
+}
+
+/** What to change, or deny and the action. Once a decision is on its way nothing in it changes any more. */
+function Answer({
+  id,
+  card,
+  decision,
+  disabled,
+  invalid,
+  decide,
+  leave,
+}: {
+  id: string;
+  card: OpResult<"plugin/approval"> | undefined;
+  decision: Decision;
+  disabled: boolean;
+  invalid: boolean;
+  decide: (allow: boolean) => void;
+  leave: () => void;
+}) {
+  const t = useT();
+  const revises = decision.reason.trim() !== "";
+  // As in every box: Return sends what is written, ⇧Return is a new line, Esc only leaves the box. It never approves.
+  const keys = (e: KeyboardEvent) => {
+    if (e.nativeEvent.isComposing) return;
+    if (e.key === "Escape") leave();
+    if (e.key !== "Enter" || e.shiftKey) return;
+    e.preventDefault();
+    if (revises) decide(false);
+  };
+  return (
+    <div className="flex flex-wrap items-end gap-1">
+      <div className="min-w-0 flex-1">
+        <TextArea
+          grow
+          rows={1}
+          label={t("inbox.revision")}
+          // design-lint: allow H13 (the inbox's revision box, states §4)
+          placeholder={t("inbox.revision")}
+          value={decision.reason}
+          readOnly={decision.busy}
+          onChange={(value) => updateDecision(id, { reason: value })}
+          onKeyDown={keys}
+        />
+      </div>
+      {revises ? (
+        <Button tone="primary" disabled={disabled} onClick={() => decide(false)}>
+          {t("inbox.returnEdit")}
+        </Button>
+      ) : (
+        <>
+          <Button disabled={disabled} onClick={() => decide(false)}>
+            {t("detail.deny")}
+          </Button>
+          {card && (
+            <Button tone={card.danger ? "danger" : "primary"} disabled={disabled || invalid} onClick={() => decide(true)}>
+              {card.verb ?? t("inbox.approveTool")}
+            </Button>
+          )}
+        </>
+      )}
+    </div>
   );
 }
 
@@ -156,6 +187,6 @@ function selectedOptions(card: OpResult<"plugin/approval"> | undefined, decision
         return [b.id, b.multi ? picked : (picked[0] ?? "")];
       }),
   );
-  const invalid = card?.blocks.some((b) => b.kind === "choice" && selection(b, decision.choices).length < (b.minimum ?? (b.multi ? 0 : 1)));
+  const invalid = (card?.blocks ?? []).some((b) => b.kind === "choice" && selection(b, decision.choices).length < (b.minimum ?? (b.multi ? 0 : 1)));
   return { choices, invalid };
 }

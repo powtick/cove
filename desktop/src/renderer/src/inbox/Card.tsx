@@ -106,7 +106,18 @@ export function selection(block: Extract<CardBlock, { kind: "choice" }>, choices
   const picked = Object.hasOwn(choices, block.id) ? choices[block.id] : block.multi ? block.selected : block.selected[0];
   return Array.isArray(picked) ? picked : picked ? [picked] : [];
 }
-export function Blocks({ blocks, choices, pick }: { blocks: CardBlock[]; choices?: Selections | undefined; pick?: (id: string, v: string | string[]) => void }) {
+export function Blocks({
+  blocks,
+  choices,
+  locked = false,
+  pick,
+}: {
+  blocks: CardBlock[];
+  choices?: Selections | undefined;
+  /** What was picked is on its way. */
+  locked?: boolean;
+  pick?: (id: string, v: string | string[]) => void;
+}) {
   const t = useT();
   const when = useWhen("exact");
   return blocks.map((b, i) => {
@@ -169,7 +180,7 @@ export function Blocks({ blocks, choices, pick }: { blocks: CardBlock[]; choices
       case "choice": {
         const selected = selection(b, choices);
         return (
-          <fieldset key={blockKey} className="min-w-0">
+          <fieldset key={blockKey} disabled={locked} className="min-w-0 disabled:opacity-60">
             <legend className="pb-1 text-small text-text2">{b.label}</legend>
             {b.options.map((o) => {
               const on = selected.includes(o.id);

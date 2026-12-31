@@ -443,7 +443,73 @@ async def card_focus(browser, base):
         await pg.close()
 
 
+async def hold_hub(pg):
+    """Loads the page again with a sample hub that answers when the check says: `hub.hold(op)`, then `hub.go(op, error)`."""
+
+    async def sample(route):
+        answer = await route.fetch()
+        before = await answer.text()
+        body = before.replace("const answer = ANSWERS[op];", "const failed = await window.hub.held[op]?.promise; if (failed) throw new CoveError(failed); const answer = ANSWERS[op];")
+        assert body != before, "sampleAsk changed: hold its answers another way"
+        await route.fulfill(response=answer, body=body)
+
+    await pg.route("**/plugins/sample.ts*", sample)
+    await pg.add_init_script("""window.hub = { held: {}, hold(op) { this.held[op] = Promise.withResolvers(); },
+      go(op, error) { this.held[op].resolve(error); delete this.held[op]; } };""")
+    await pg.reload()
+
+
+async def card_waits(browser, base):
+    """While the card is read nothing says so and nothing moves when it comes; sent, all of it is locked; what failed is told as anywhere."""
+    pg = await opened(browser, base, "data=demo&module=inbox&lang=en&card=choice")
+    try:
+        await hold_hub(pg)
+        row, card = pg.locator(CARD_ROW), pg.locator("[data-approval]")
+        session, note = card.get_by_role("button", name="View session here"), card.get_by_role("textbox")
+        await pg.evaluate("hub.hold('plugin/approval')")
+        await row.click()
+        await card.locator("[data-loading] span").first.wait_for()
+        early = (await session.bounding_box())["y"]
+        assert await card.get_by_role("button", name="Deny").count() == 0 and "Loading" not in await card.inner_text()
+        await pg.evaluate("hub.go('plugin/approval')")
+        await note.wait_for()
+        assert (await session.bounding_box())["y"] == early
+        # A press that is refused gives everything back, with the reason and what is behind it.
+        send = card.get_by_role("button", name="Invite", exact=True)
+        await pg.evaluate("hub.hold('plugin/answer')")
+        await send.click()
+        locked = [send, card.get_by_role("radio").first, card.get_by_role("checkbox").first]
+        assert not any([await e.is_enabled() for e in locked]) and not await note.is_editable()
+        assert await pg.evaluate(HELD) == "card"
+        await pg.evaluate("hub.go('plugin/answer', 'invalid_params')")
+        await card.get_by_text("Couldn't send the answer").wait_for()
+        assert all([await e.is_enabled() for e in locked]) and await note.is_editable()
+        await card.get_by_role("button", name="Details").click()
+        await card.get_by_text("invalid_params").wait_for()
+        # One whose answer never came stays locked; opened again it can be tried again, with what was written.
+        await note.fill("Try Monday")
+        await pg.evaluate("hub.hold('plugin/answer')")
+        await pg.keyboard.press("Enter")
+        await pg.evaluate("hub.go('plugin/answer', 'timed_out')")
+        await card.get_by_text("Couldn't confirm the result").wait_for()
+        assert not await note.is_editable()
+        await pg.keyboard.press("Escape")
+        await card.wait_for(state="detached")
+        await pg.evaluate("hub.hold('plugin/approval')")
+        await row.click()
+        await pg.evaluate("hub.go('plugin/approval', 'internal')")
+        await card.get_by_text("Couldn't load the details").wait_for()
+        await pg.keyboard.press("Escape")
+        await row.click()
+        await note.wait_for()
+        assert await note.is_editable() and await note.input_value() == "Try Monday"
+        assert not pg.errors, pg.errors
+    finally:
+        await pg.close()
+
+
 CASES = {
+    "D281": ("a plugin card that is read, sent, refused or unanswered: nothing moves, what was sent is locked, and the reason stands in it", card_waits),
     "D280": ("the keyboard goes along with a plugin card: into it, into its session and back, to its row, and to the next row once it is answered", card_focus),
     "D279": ("in a plugin card Esc closes the menu, then leaves the box, then closes the card; Return in the box returns the request", card_keys),
     "D278": ("the session opened from a card lies over it: Back finds it where it was scrolled, × closes both", card_covered),

@@ -176,11 +176,14 @@ export function TextArea({
   placeholder,
   invalid = false,
   mono = false,
+  readOnly = false,
   onKeyDown,
 }: {
   placeholder?: string;
   invalid?: boolean;
   mono?: boolean;
+  /** Sent, or not to be changed now: dimmed as a disabled field, but it keeps the focus. */
+  readOnly?: boolean;
   onKeyDown?: (e: ReactKeyboardEvent) => void;
   value: string;
   onChange: (v: string) => void;
@@ -201,7 +204,8 @@ export function TextArea({
       autoComplete={mono ? "off" : undefined}
       onChange={(e) => onChange(e.target.value)}
       onKeyDown={onKeyDown}
-      className={`w-full min-w-0 resize-none rounded-item bg-fill px-1 text-text inset-ring inset-ring-hair outline-none focus:inset-ring-ring aria-invalid:inset-ring-err placeholder:text-text3 ${size}`}
+      readOnly={readOnly}
+      className={`w-full min-w-0 resize-none rounded-item bg-fill px-1 text-text inset-ring inset-ring-hair outline-none focus:inset-ring-ring aria-invalid:inset-ring-err placeholder:text-text3 read-only:opacity-60 ${size}`}
     />
   );
 }
