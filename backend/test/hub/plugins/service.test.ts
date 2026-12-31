@@ -304,10 +304,11 @@ async function gateFixture() {
   f.fake.behaviour = obliging((method) => (method === "tools/preview" ? { error: "unsupported", code: -32601 } : answered({ content: [{ type: "text", text: "ok" }] })));
   const announced = Promise.withResolvers<string>();
   const told: string[] = [];
+  const errors: unknown[] = [];
   const gate = new Approvals(
     {
       ...f,
-      log: noopLogger,
+      log: { ...noopLogger, error: (event, fields) => errors.push({ event, fields }) },
       inboxChanged: async () => undefined,
       announce: async (id) => announced.resolve(id),
       tell: async (_id, _session, text) => {
@@ -317,7 +318,7 @@ async function gateFixture() {
     },
     f.service,
   );
-  return { ...f, gate, tool, announced, told };
+  return { ...f, gate, tool, announced, told, errors };
 }
 
 async function confirmation(session?: string) {
@@ -497,4 +498,33 @@ test("execution keeps its full minute even after the caller stops waiting", asyn
   await answer;
   expect((await listEntries(f.db, undefined, 10))[0]).toMatchObject({ kind: "done", preview: "Chat · Send · finished" });
   expect(f.calls()).toHaveLength(1);
+});
+
+test("one corrupt snapshot and one failed receipt do not stop startup recovery", async () => {
+  const { gate, db, id, result, clock, errors, calls } = await confirmation();
+  gate.stop();
+  await result;
+  await pendingApproval(db, id, clock.now(), true);
+  await db.query(
+    `insert into plugin_approvals (id,snapshot,state,expires_at,created_at,updated_at)
+    select 'broken', '{"private":"private payload"}'::jsonb,state,expires_at,created_at,updated_at from plugin_approvals where id=$1
+    union all select 'missing',snapshot || '{"caller":{"session":"missing-session"}}'::jsonb,state,expires_at,created_at,updated_at from plugin_approvals where id=$1`,
+    [id],
+  );
+  await gate.start();
+  gate.stop();
+  expect((await listEntries(db, undefined, 10))[0]).toMatchObject({ id, kind: "error" });
+  expect(errors).toHaveLength(2);
+  expect(JSON.stringify(errors)).toContain("broken");
+  expect(JSON.stringify(errors)).toContain("missing");
+  expect(JSON.stringify(errors)).not.toContain("private payload");
+  expect(calls()).toHaveLength(0);
+});
+
+test("an expiry scan failure is logged without rejecting hub startup", async () => {
+  const f = await gateFixture();
+  await f.db.query("alter table plugin_approvals rename to unavailable_approvals");
+  await f.gate.start();
+  f.gate.stop();
+  expect(f.errors).toHaveLength(2);
 });

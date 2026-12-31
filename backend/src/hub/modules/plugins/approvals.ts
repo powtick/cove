@@ -71,8 +71,17 @@ export class Approvals {
     for (const resolve of this.#waiting.values()) resolve(reply("Hub stopping. Check the inbox. Do not retry."));
   }
   async sweep(restart: boolean) {
-    for (const { id, call } of await staleApprovals(this.deps.db, this.deps.clock.now(), restart)) {
-      await this.#finish(id, call, restart ? unknown() : reply("Approval expired. The tool did not run.", true), true);
+    const { db, clock, log } = this.deps;
+    const stale = await staleApprovals(db, clock.now(), restart).catch(() => {
+      log.error("plugin_approval_scan_failed", { restart });
+      return [];
+    });
+    for (const { id, read } of stale) {
+      try {
+        await this.#finish(id, read(), restart ? unknown() : reply("Approval expired. The tool did not run.", true), true);
+      } catch {
+        log.error("plugin_approval_recovery_failed", { request_id: id, restart });
+      }
     }
   }
 

@@ -42,5 +42,6 @@ export async function staleApprovals(db: SqlRunner, now: Date, restart: boolean)
   const { rows } = restart
     ? await db.query("select id,snapshot from plugin_approvals where state='running'")
     : await db.query("update plugin_approvals set state='running',updated_at=$1 where state='pending' and expires_at<=$1 returning id,snapshot", [now.toISOString()]);
-  return rows.map((row) => ({ id: text(row, "id"), call: Frozen.parse(json(row, "snapshot")) }));
+  // Decode inside the per-request recovery boundary. A bad snapshot must not hide the rest of the batch.
+  return rows.map((row) => ({ id: text(row, "id"), read: () => Frozen.parse(json(row, "snapshot")) }));
 }
