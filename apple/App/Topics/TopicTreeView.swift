@@ -174,7 +174,7 @@ struct TopicTreeRow: View {
                         Text(verbatim: branch).truncationMode(.middle)
                     }
                     .font(CoveTheme.Typography.footnote)
-                    .foregroundStyle(CoveTheme.Colors.text3)
+                    .foregroundStyle(selected ? CoveTheme.Colors.text2 : CoveTheme.Colors.text3)
                     .lineLimit(1)
                 }
             }

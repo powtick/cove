@@ -3,6 +3,7 @@
 import os
 
 from harness import ST, open_desktop, settled, still
+from row_contrast import check
 from send import FADE
 
 TOPICS = "data=topics&module=topics"
@@ -126,7 +127,13 @@ async def side_by_side(browser, base):
         assert await main.locator(".mark").evaluate("e => getComputedStyle(e).opacity") == "1"
         assert await title.evaluate("e => getComputedStyle(e).color === getComputedStyle(e.closest('.topic-session').querySelector('.mark')).color")
         assert await pg.locator(".topic-tree .bg-sel, .topic-tree [aria-current]").count() == 0
+        place_label = pg.locator('.topic-tree [data-session=s06] .text-caption')
+        await check(place_label, "text3")
+        await pg.locator(".topic-tree [data-session=s06]").hover()
+        await check(place_label, "text2")
         await tree(pg, "s06")
+        await pg.mouse.move(720, 72)
+        await check(place_label, "text2")
         for session, branch in [("m02", "main"), ("s06", "main"), ("s07", "feat/plugin-api")]:
             place = pg.locator(f'.topic-tree [data-session={session}] [id$="-place"]')
             assert await place.text_content() == f"MacBook Pro·lantern·{branch}", await place.text_content()

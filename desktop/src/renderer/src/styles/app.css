@@ -1444,6 +1444,10 @@ input {
   padding-block: var(--spacing-tight);
 }
 
+.topic-tree [data-session]:is(:hover, .bg-sel) {
+  --color-text3: var(--color-text2);
+}
+
 .topic-session > .mark {
   margin-top: 3px;
 }
