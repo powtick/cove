@@ -35,16 +35,18 @@ export interface Sender {
 export function useSenders(domain: string): readonly Sender[] {
   const plugins = on(usePlugins(domain));
   const [read, show] = useState<ReadonlyMap<string, readonly PluginEventType[]>>(new Map());
-  const versions = JSON.stringify(plugins.map((p) => [p.id, p.installed_version]));
+  const versions = plugins.map((p) => `${p.id} ${p.installed_version}`).join("\n");
   useEffect(() => {
     let current = true;
-    for (const [id, version] of JSON.parse(versions) as [string, string][])
+    for (const one of versions.split("\n").filter(Boolean)) {
+      const [id = "", version = ""] = one.split(" ");
       runDetached(
         "tasks.senders",
         typesOf(domain, id, version).then((types) => {
           if (current) show((before) => new Map(before).set(id, types));
         }),
       );
+    }
     return () => {
       current = false;
     };
