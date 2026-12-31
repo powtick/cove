@@ -240,7 +240,7 @@ async def plugin_approval(browser, base):
 
 
 async def card_choices(browser,base):
-    for key, lang in (("choice", "en"), ("unknown", "en"), ("fallback", "en"), ("fallback", "zh"), ("trash", "en")):
+    for key, lang in (("choice", "en"), ("unknown", "en"), ("fallback", "en"), ("fallback", "zh"), ("trash", "en"), ("reply", "zh")):
         pg = await opened(browser,base,f"data=demo&module=inbox&lang={lang}&card={key}")
         try:
             await pg.locator("[data-entry=plugin-approval] [data-row]").click()
@@ -269,7 +269,10 @@ async def card_choices(browser,base):
                 label = "Approve" if lang == "en" else "批准"
                 assert await card.get_by_role("button", name=label, exact=True).is_visible()
             else:
-                assert "Lee <lee@example.net>" in await card.inner_text()
+                text = await card.inner_text()
+                assert ("Lee <lee@example.net>" if lang == "en" else "小林 <lee@example.net>") in text
+                stamp = "Dec 30 10:01" if lang == "en" else "12月30日 10:01"
+                assert stamp in text, text
                 assert not await card.locator("a").count()
             assert not pg.errors,pg.errors
         finally:

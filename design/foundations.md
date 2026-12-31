@@ -175,10 +175,11 @@ Rules:
 
 - Only three weights: regular (400), medium (500), semibold (600); the iPhone large title uses bold (700) per iOS.
 - Numbers (times, counts, `+84 −12`, version numbers) use monospaced digits `.monospacedDigit()`.
-- Times have five forms, all in `design/strings/format.js` shared by both ends; which one is used depends on the place:
+- Times have six forms, all in `design/strings/format.js` shared by both ends; which one is used depends on the place:
   - **Short format** (`shortTime`): where the place is narrow, just to gauge how far away. Within 1 minute “now”, within 1 hour “3m”, within 1 day “5h”, within 7 days “2d”, older a date “Nov 29”. The iPhone devices module's last-seen and pairing times use it; session and archive rows carry no time (components §1).
   - **Relative time in a sentence** (`relativeTime`): within 1 minute “just now”, within 1 hour “3 min ago”, the same day the clock time, yesterday “yesterday”, within 7 days the weekday, older a date. A device card's “Last online” and pairing times use it.
   - **Clock time** (`clockTime`): “08:52” on messages, receipts, action records, and notifications, 24-hour in both languages, calculated in the domain's time zone.
+  - **Date and clock time** (`dateTime`): desktop approval cards show the localized date and 24-hour time for sources and time fields, including future changes. Show the year when it differs from the current year in the snapshot’s time zone.
   - **Run timer** (`runTimer`): “0:43”, “1:02:16”, only in a running session.
   - **Worked for** (`duration`, `toolTime`): a turn writes “2m 14s”, under 1 minute seconds only; a tool row under 10 seconds keeps one decimal, “1.8s”.
 - Chinese line length: the body container width `content` (two cells on each side), the desktop `chat` line about 48 Chinese characters. Narrow screens reflow; only code blocks, wide tables, and the terminal can scroll horizontally.

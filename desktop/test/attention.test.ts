@@ -15,7 +15,7 @@ import {
 } from "../../design/fixtures/attention.js";
 import sampleJson from "../../design/fixtures/sample.json";
 import en from "../../design/strings/en.json";
-import { aroundSlot, errorSentence, makeT, relativeTime, runTimer } from "../../design/strings/format.js";
+import { aroundSlot, dateTime, errorSentence, makeT, relativeTime, runTimer } from "../../design/strings/format.js";
 import zh from "../../design/strings/zh.json";
 
 const sample = sampleJson as Snapshot;
@@ -117,6 +117,14 @@ describe("attention", () => {
 
 describe("format", () => {
   const now = "2026-12-05T10:30:00Z";
+  test("card dates include the clock and compare years in the snapshot time zone", () => {
+    const boundary = "2026-12-31T16:01:00Z";
+    expect(dateTime(boundary, now, "zh", "Asia/Shanghai")).toBe("2027年1月1日 00:01");
+    expect(dateTime(boundary, now, "zh", "UTC")).toBe("12月31日 16:01");
+    expect(dateTime("2026-01-01T00:01:00Z", now, "en", "America/Los_Angeles")).toBe("Dec 31, 2025 16:01");
+    expect(dateTime("2027-01-01T10:01:00Z", boundary, "en", "Asia/Shanghai")).toBe("Jan 1 18:01");
+  });
+
   test("relative times and run timer", () => {
     const t = makeT(zh);
     expect(relativeTime("2026-12-05T10:29:40Z", now, "zh", t, "UTC")).toBe("刚刚");

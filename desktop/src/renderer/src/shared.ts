@@ -164,7 +164,7 @@ export {
 export * from "@design/fixtures/targets.js";
 export { completePart, isLong, type Part, partLines, preview, sampleStep, toolDetail } from "@design/fixtures/tools.js";
 export { countedTopics, dispatchTree, isOver, outsideTopics, type Topic, type TopicNode, takenAlong, topicCandidates, topicOf, topicOfSession, topicState } from "@design/fixtures/topics.js";
-export { aroundSlot, clockTime, duration, errorSentence, fill, type Lang, makeT, relativeTime, runTimer, type Translate, toolTime, workingText } from "@design/strings/format.js";
+export { aroundSlot, clockTime, dateTime, duration, errorSentence, fill, type Lang, makeT, relativeTime, runTimer, type Translate, toolTime, workingText } from "@design/strings/format.js";
 export { AGENT_LOGOS, type Agent, HARDWARE_MARKS, LOGO, LOGO_STROKE, PLATFORM_LOGOS, type Platform } from "@design/tokens/marks.js";
 export { modelCheck, readConfig } from "../../shared/model-forms";
 

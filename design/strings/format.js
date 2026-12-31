@@ -187,6 +187,22 @@ export function clockTime(iso, timeZone) {
 }
 
 /**
+ * A date and clock time for an exact value. Compare calendar years after converting both instants to the same zone.
+ * @param {string} iso
+ * @param {string} nowIso
+ * @param {Lang} lang
+ * @param {string} timeZone
+ */
+export function dateTime(iso, nowIso, lang, timeZone) {
+  const then = Date.parse(iso);
+  const locale = LOCALE[lang];
+  const year = new Intl.DateTimeFormat(locale, { timeZone, year: "numeric" });
+  const sameYear = year.format(then) === year.format(Date.parse(nowIso));
+  const date = new Intl.DateTimeFormat(locale, { timeZone, year: sameYear ? undefined : "numeric", month: "short", day: "numeric" });
+  return `${date.format(then)} ${clockTime(iso, timeZone)}`;
+}
+
+/**
  * How long a turn took: "2 分 14 秒" / "2m 14s"; under a minute, seconds only.
  * @param {number} seconds
  * @param {Translate} t

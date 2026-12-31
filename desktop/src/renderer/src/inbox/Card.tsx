@@ -1,6 +1,7 @@
 import type { CardBlock } from "@cove/backend/ops";
 import { MessagesSquare, X } from "lucide-react";
 import { type ReactNode, useEffect } from "react";
+import { useWhen } from "../devices/model";
 import { useT } from "../i18n";
 import { Logo } from "../marks/AgentMark";
 import { PluginIcon } from "../plugins/Parts";
@@ -111,9 +112,9 @@ export function selection(block: Extract<CardBlock, { kind: "choice" }>, choices
   const picked = Object.hasOwn(choices, block.id) ? choices[block.id] : block.multi ? block.selected : block.selected[0];
   return Array.isArray(picked) ? picked : picked ? [picked] : [];
 }
-const when = (s: string) => new Date(s).toLocaleString();
 export function Blocks({ blocks, choices, pick }: { blocks: CardBlock[]; choices?: Selections | undefined; pick?: (id: string, v: string | string[]) => void }) {
   const t = useT();
+  const when = useWhen("exact");
   return blocks.map((b, i) => {
     const blockKey = b.kind + "-" + i;
     switch (b.kind) {
