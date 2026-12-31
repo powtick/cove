@@ -1,0 +1,54 @@
+{
+  "actions": [
+    {
+      "at_ms": 1758,
+      "session": "01a2cda7-a7e4-750f-8a9e-7f3d1c0ff21d",
+      "action": "paste",
+      "text": "Reply with exactly: before compaction",
+      "bytes": "G1syMDB+UmVwbHkgd2l0aCBleGFjdGx5OiBiZWZvcmUgY29tcGFjdGlvbhtbMjAxfg=="
+    },
+    {
+      "at_ms": 1764,
+      "session": "01a2cda7-a7e4-750f-8a9e-7f3d1c0ff21d",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 6768,
+      "session": "01a2cda7-a7e4-750f-8a9e-7f3d1c0ff21d",
+      "action": "type",
+      "text": "/compact",
+      "bytes": "L2NvbXBhY3Q="
+    },
+    {
+      "at_ms": 6775,
+      "session": "01a2cda7-a7e4-750f-8a9e-7f3d1c0ff21d",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 8777,
+      "session": "01a2cda7-a7e4-750f-8a9e-7f3d1c0ff21d",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 10972,
+      "session": "01a2cda7-a7e4-750f-8a9e-7f3d1c0ff21d",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}

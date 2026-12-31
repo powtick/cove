@@ -648,6 +648,56 @@ describe("settings", () => {
     expect(result.last.type).toBe("done");
   });
 
+  const astra = frame("  Select Model and Effort", "› 1. GPT-6.3 Astra (current)", "  enter select · esc back");
+  const astraLevels = (row: number, footer: string) =>
+    frame("  Select Reasoning Level for GPT-6.3 Astra", ...["Extra high", "Persistent", "More reasoning…"].map((name, i) => `${row === i ? "›" : " "} ${i + 4}. ${name}`), `  ${footer} · esc back`);
+  const effortRequest = (value: string) => input.set_config!(ctx([{ id: "effort", value: "xhigh" }]), { id: "effort", value });
+  const startAstra = [screen("ready"), screen("ready"), astra, astra];
+
+  test("0.180 selects Persistent on the first page and reads the spaced model name", () => {
+    const levels = astraLevels(0, "enter default · s session");
+    const selected = astraLevels(1, "enter default · s session");
+    const done = frame("› ", "  GPT-6.3 Astra persistent · /repo", "  ← for agents · ? for shortcuts   ∞ Persistent");
+    expect(parseScreen(done).observed).toMatchObject({ model: "gpt-6.3-astra", effort: "persistent" });
+    const result = run(effortRequest("persistent"), [...startAstra, levels, selected, done]);
+    expect(result.done).toEqual(["paste:/model", "keys:enter", "keys:enter", "keys:down", "keys:s"]);
+    expect(result.last.type).toBe("done");
+  });
+
+  test("0.180 opens More reasoning with Enter and confirms Ultra with the advertised session key", () => {
+    const more = astraLevels(2, "enter select");
+    const max = frame("  Advanced Reasoning", "› 1. Max", "  2. Ultra", "  enter default · s session · esc back");
+    const ultra = frame("  Advanced Reasoning", "  1. Max", "› 2. Ultra", "  enter apply · s session · esc back");
+    const done = frame("• Model changed to gpt-6.3-astra low for this session only", "» ", "  GPT-6.3 Astra ultra · /repo");
+    const result = run(effortRequest("ultra"), [...startAstra, more, max, ultra, done]);
+    expect(result.done).toEqual(["paste:/model", "keys:enter", "keys:enter", "keys:enter", "keys:down", "keys:s"]);
+    expect(result.last.type).toBe("done");
+    expect(parseScreen(done).input).toEqual({ ready: true, empty: true });
+    expect(parseScreen(frame("» draft text", "  GPT-6.3 Astra ultra · /repo")).input).toEqual({ ready: true, empty: false, text: "draft text" });
+  });
+
+  test.each(["enter apply", "enter default", "enter select"])("a level without a session key cannot save defaults (%s)", (hint) => {
+    const result = run(effortRequest("persistent"), [...startAstra, astraLevels(1, hint)]);
+    expect(result.done).toEqual(["paste:/model", "keys:enter", "keys:enter"]);
+    expect(result.last.type).toBe("abort");
+  });
+
+  test("a stale default footer on More reasoning cannot send Enter", () => {
+    const result = run(effortRequest("ultra"), [...startAstra, astraLevels(2, "enter default · s session")]);
+    expect(result.done).toEqual(["paste:/model", "keys:enter", "keys:enter"]);
+    expect(result.last.type).toBe("abort");
+  });
+
+  test("switching from Ultra to Luna uses the offered default for this session only", () => {
+    const context = ctx([{ id: "effort", value: "ultra" }]);
+    const change = input.set_config!({ ...context, profile: { ...context.profile, agent_version: "0.180.0" } }, { id: "model", value: "gpt-6-luna" });
+    const luna = frame("  Select Model and Effort", "› 8. GPT-6 Luna", "  enter select · esc back");
+    const levels = frame("  Select Reasoning Level for GPT-6 Luna", "› 2. Medium (default)", "  5. More reasoning…   Max consumes usage limits faster", "  enter default · s session · esc back");
+    const result = run(change, [screen("ready"), screen("ready"), luna, levels, frame("› ", "  GPT-6 Luna medium · /repo")]);
+    expect(result.done).toEqual(["paste:/model", "keys:enter", "keys:enter", "keys:s"]);
+    expect(result.last.type).toBe("done");
+  });
+
   test("the permissions: /permissions, the preset's row, Enter, confirmed by the screen", () => {
     const at = (row: number) => edited("permissions-picker", [/^› /, "  "], ...([[new RegExp(`^  ${row}\\. `), `› ${row}. `]] as [RegExp, string][]));
     const s = input.set_config!(ctx([{ id: "mode", value: "ask" }]), { id: "mode", value: "read-only" });
@@ -785,6 +835,15 @@ test("the terminal stop command requires explicit bulk scope and the matching co
   const wrong = obs(screenWith("› /stop  stop all background terminals"), { screen_changed: true, screen_state: { input: { ready: true, empty: false, text: "/stop-other" } } });
   expect(bulk.step(wrong).type).toBe("wait");
   expect(bulk.step({ ...wrong, local_active: true }).type).toBe("abort");
+});
+
+test("only the native weekly limit banner can sit between a stop acknowledgement and the composer", () => {
+  const ack = "• Stopping all background terminals.";
+  const banner = "                                                                 ⚠ weekly limit: 20% left · /status";
+  const activity = (...rows: string[]) => parseScreen(frame(ack, ...rows, "", "› ", "  GPT-6 Luna low · /repo")).observed?.activity;
+  expect(activity(banner)).toBe("Stopping all background terminals.");
+  expect(activity("• A later response", banner)).toBeUndefined();
+  expect(activity("  ⚠ weekly limit: 20% left · /status and more")).toBeUndefined();
 });
 
 test("two identical /ps rows allow the explicit bulk request only", () => {

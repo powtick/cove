@@ -44,7 +44,6 @@ import {
   refuse,
   type Step,
   screenSteps,
-  sendKeys,
   sentAsMessage,
   sequence,
   strategy,
@@ -58,7 +57,7 @@ import {
 import type { Answer, Interaction } from "@agent-bridge/protocol";
 
 import { answerPermission } from "./approval.js";
-import { effortOfLabel, modelOfLabel, PERMISSION_PRESETS, PLAN_FEEDBACK } from "./records.js";
+import { effortOfLabel, hasModelEfforts, modelEfforts, modelOfLabel, PERMISSION_PRESETS, PLAN_FEEDBACK } from "./records.js";
 import { type Picker, permissionsShown, pickerOf, planModeShown, rewindSelection, rewound, STOPPING_TERMINALS } from "./screen.js";
 
 const abort = (reason: string, message?: string): Step => ({ type: "abort", abort: message === undefined ? { reason } : { reason, message } });
@@ -173,12 +172,7 @@ const pickerTitled = (title: RegExp) => (obs: Observation) => {
  * the one `wanted` names, then presses `confirm`. The rows of a long list
  * scroll: a row not shown yet is looked for further down, then up.
  */
-function pickRow(
-  title: RegExp,
-  wanted: (row: { readonly label: string; readonly current: boolean }) => boolean,
-  confirm: readonly string[] | ((picker: Picker) => readonly string[]),
-  what: string,
-): InputStrategy {
+function pickRow(title: RegExp, wanted: (row: Picker["rows"][number]) => boolean, confirm: readonly string[] | ((picker: Picker) => readonly string[] | undefined), what: string): InputStrategy {
   let presses = 0;
   let lastSelected: string | undefined;
   let pressedAt: number | undefined;
@@ -207,8 +201,10 @@ function pickRow(
     }
     pressedAt = undefined;
     if (selected && wanted(selected)) {
+      const keys = typeof confirm === "function" ? confirm(picker) : confirm;
+      if (!keys) return abort("unexpected", `no safe confirmation key for ${what}`);
       sent = true;
-      return { type: "do", actions: [{ type: "keys", keys: toPresses(typeof confirm === "function" ? confirm(picker) : confirm) }] };
+      return { type: "do", actions: [{ type: "keys", keys: toPresses(keys) }] };
     }
     if (presses >= 40) return abort("unexpected", `${what} is not in the picker`);
     // A row shown above or below: straight there.
@@ -222,6 +218,8 @@ function pickRow(
   });
 }
 
+// Only a selection footer allows Enter to navigate. A reasoning footer could save the user's defaults.
+const selectMenu = (p: Picker) => (p.enter === "select" ? ["enter"] : undefined);
 const MODEL_PICKER = /^Select Model and Effort$/;
 const LEVEL_PICKER = /^Select Reasoning Level\b/;
 const ADVANCED_LEVEL_PICKER = /^Advanced Reasoning$/;
@@ -235,8 +233,9 @@ function confirmModel(model: string | undefined, effort: string | undefined): In
     const line = (obs.screen?.lines ?? []).filter((l) => /Model changed to \S+ \S+ for this session only/.test(l)).at(-1);
     const m = line === undefined ? undefined : /Model changed to (\S+) (\S+) for this session only/.exec(line);
     const observed = obs.screen_state?.observed;
-    const shownModel = m?.[1] ?? observed?.model;
-    const shownEffort = (m?.[2] === undefined ? undefined : effortOfLabel(m[2])) ?? observed?.effort;
+    // A previous acknowledgement can still be in the transcript. The live status takes precedence.
+    const shownModel = observed?.model ?? m?.[1];
+    const shownEffort = observed?.effort ?? (m?.[2] === undefined ? undefined : effortOfLabel(m[2]));
     return obs.screen_state?.input?.ready === true && (model === undefined || shownModel === model) && (effort === undefined || shownEffort === effort);
   };
   return until(said, 5000, `the ${model ?? effort} did not show`);
@@ -265,11 +264,10 @@ function setModel(current: { effort?: string }, model: string | undefined, effor
       if (wait.type !== "abort" || effort !== undefined) return wait;
     }
     if (!picker) return abort("dialog_gone", "the reasoning picker is no longer on screen");
-    // 0.179 applies the level to this session with Enter when the picker offers only that; earlier versions save the default with Enter and the session with `s`.
-    const session = (p: Picker) => (p.enter === "session" ? ["enter"] : ["s"]);
+    const session = (p: Picker) => (p.sessionKey ? [p.sessionKey] : undefined);
     if (advanced && picker.rows.some(more)) {
       selectLevel = sequence(
-        pickRow(LEVEL_PICKER, more, ["enter"], "more reasoning levels"),
+        pickRow(LEVEL_PICKER, more, selectMenu, "more reasoning levels"),
         until((next) => pickerTitled(ADVANCED_LEVEL_PICKER)(next)?.rows.some(requested) === true, 5000, "the advanced reasoning levels did not show"),
         pickRow(ADVANCED_LEVEL_PICKER, requested, session, `the effort ${levelOf}`),
       );
@@ -277,7 +275,7 @@ function setModel(current: { effort?: string }, model: string | undefined, effor
       selectLevel = pickRow(LEVEL_PICKER, requested, session, `the effort ${levelOf}`);
     } else {
       const fallback = picker.rows.find((row) => row.default)?.label;
-      selectLevel = fallback === undefined ? sendKeys(session(picker)) : pickRow(LEVEL_PICKER, (row) => row.label === fallback, session, "the model's default effort");
+      selectLevel = pickRow(LEVEL_PICKER, (row) => (fallback === undefined ? row.selected : row.label === fallback), session, "the model's default effort");
     }
     return selectLevel.step(obs);
   });
@@ -285,7 +283,7 @@ function setModel(current: { effort?: string }, model: string | undefined, effor
     noDialog(),
     submitCommand("/model"),
     until((obs) => pickerTitled(MODEL_PICKER)(obs) !== undefined, 5000, "the model picker did not open"),
-    pickRow(MODEL_PICKER, (row) => (model === undefined ? row.current : modelOfLabel(row.label) === model), ["enter"], model === undefined ? "the current model" : `the model ${model}`),
+    pickRow(MODEL_PICKER, (row) => (model === undefined ? row.current : modelOfLabel(row.label) === model), selectMenu, model === undefined ? "the current model" : `the model ${model}`),
     until((obs) => pickerTitled(LEVEL_PICKER)(obs) !== undefined, 5000, "the reasoning levels did not show"),
     levels,
     confirmModel(model, effort),
@@ -322,7 +320,12 @@ function setCollaboration(value: string): InputStrategy {
     const plan = planModeShown(obs.screen?.lines ?? []);
     return plan === undefined ? undefined : plan ? "plan" : "default";
   };
-  const picker = strategy((obs) => (pickerTitled(LEVEL_PICKER)(obs) ? { type: "do", actions: [{ type: "keys", keys: toPresses(["s"]) }] } : { type: "done" }));
+  const picker = strategy((obs) => {
+    const level = pickerTitled(LEVEL_PICKER)(obs);
+    if (!level) return { type: "done" };
+    if (!level.sessionKey) return abort("unexpected", "no session-only key for the plan reasoning level");
+    return { type: "do", actions: [{ type: "keys", keys: toPresses([level.sessionKey]) }] };
+  });
   return sequence(
     noDialog(),
     inputReady(10_000),
@@ -347,8 +350,12 @@ const setConfig: NonNullable<InputFactories["set_config"]> = (ctx, { id, value }
       return idle(setPermissions(value));
     case "collaboration":
       return idle(setCollaboration(value));
-    case "model":
-      return idle(setModel({ ...(current("effort") ? { effort: current("effort")! } : {}) }, value, undefined));
+    case "model": {
+      const effort = current("effort");
+      // Luna's submenu still has Max. Do not enter it looking for Ultra when switching from Astra.
+      const unavailable = hasModelEfforts(ctx.profile.agent_version) && effort === "ultra" && !modelEfforts(value).includes(effort);
+      return idle(setModel(effort && !unavailable ? { effort } : {}, value, undefined));
+    }
     case "effort":
       if (!effortOfLabel(value)) return refuse("unexpected", `${value} is not an effort level`);
       return idle(setModel({}, undefined, value));
@@ -548,7 +555,7 @@ export const input: InputFactories = {
         return menuCommand(obs, "/stop");
       }
       if (phase === "command") {
-        if (obs.screen_state?.input?.text !== "/stop" || !lines.some((l) => l === "› /stop stop all background terminals")) return;
+        if (obs.screen_state?.input?.text !== "/stop" || !lines.some((l) => /^[›»] \/stop stop all background terminals$/.test(l))) return;
         phase = "submitted";
         return { type: "keys", keys: toPresses(["enter"]) };
       }

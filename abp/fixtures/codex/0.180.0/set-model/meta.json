@@ -1,0 +1,32 @@
+{
+  "agent": "codex",
+  "agent_version": "0.180.0",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "The model switched in place with the agent's picker where it does not save a default, then by exiting and resuming with another model; the isolated home's configuration is compared before and after.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true,
+    "lifecycle": {
+      "agents": [
+        {
+          "id": "codex",
+          "version": "0.180.0"
+        }
+      ]
+    },
+    "hook_url": "http://127.0.0.1:47600/hooks"
+  },
+  "model": "gpt-6-luna low",
+  "permissions": "allow",
+  "session": "01a2cdac-36c9-70c3-a042-ece513bc5500",
+  "notes": [
+    "animations off (tui.animations=false)",
+    "session/set_config: ok",
+    "session/set_config model gpt-6.1-sol: restarted false",
+    "global configuration of the isolated home changed: no"
+  ]
+}

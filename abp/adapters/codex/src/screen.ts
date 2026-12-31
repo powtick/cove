@@ -34,8 +34,8 @@ import type { ScreenSnapshot } from "@agent-bridge/term";
 
 import { effortOfLabel, hasAdvancedReasoning, modelOfLabel, presetOfLabel } from "./records.js";
 
-/** Screen rules version 5 recognizes the lowercase service tiers shown by Codex 0.177.4. */
-export const SCREEN_RULES = "5";
+/** Screen rules version 6 recognizes the Ultra composer, Persistent effort and the weekly limit banner. */
+export const SCREEN_RULES = "6";
 
 /**
  * Codex's dialogs: `›` marks the selected row, which a hot key (`(y)`) or
@@ -225,19 +225,19 @@ function findDialog(lines: readonly ScreenLine[]): Found | undefined {
 
 const BANNER = /^\s*│?\s*>_ OpenAI Codex \(v([^ )]+)\)\s*│?\s*$/;
 /** `GPT-6.3-Astra max fast · /path · <title>`. Limit the optional tier to known names to avoid matching transcript prose. */
-const STATUS = /^\s{2}(\S.*?)\s+(minimal|low|medium|high|xhigh|max|ultra|default)(?:\s+(?:[Ff]ast|[Ff]lex|[Pp]riority|ultrafast|low latency))?\s+·\s+\S/;
+const STATUS = /^\s{2}(\S.*?)\s+(minimal|low|medium|high|xhigh|max|ultra|persistent|default)(?:\s+(?:[Ff]ast|[Ff]lex|[Pp]riority|ultrafast|low latency))?\s+·\s+\S/;
 /** The footer lines under the status line. */
 const FOOTER = /\? for shortcuts|tab to queue message|esc again to edit previous message|Browsing transcript|esc to interrupt\)|ctrl \+ c again|for agents/;
 
-/** Where the input box is: the last `› ` line above the status line, with the lines that continue it. */
+/** Where the input box is: the last `› ` or Ultra `» ` line above the status line, with the lines that continue it. */
 function findInput(lines: readonly ScreenLine[]): { box: ScreenState["input"]; top: number; status?: number } | undefined {
   const status = lastIndex(lines, (l) => STATUS.test(l.text));
   const footer = lastIndex(lines, (l) => FOOTER.test(l.text));
   // A tall composer hides the footer. Codex keeps the prompt sign and a right-edge scroll arrow.
-  const scrolled = lastIndex(lines, (l) => /^›\s.*\s↑\s*$/.test(l.text));
+  const scrolled = lastIndex(lines, (l) => /^[›»]\s.*\s↑\s*$/.test(l.text));
   const bottom = scrolled >= 0 && scrolled > Math.max(status, footer) ? lines.length : status >= 0 ? status : footer;
   if (bottom < 0) return undefined;
-  const top = lastIndex(lines, (l, i) => i < bottom && /^›(\s|$)/.test(l.text));
+  const top = lastIndex(lines, (l, i) => i < bottom && /^[›»](\s|$)/.test(l.text));
   if (top < 0) return undefined;
   const first = lines[top]!;
   // The placeholder is dim; typed text is not.
@@ -246,7 +246,7 @@ function findInput(lines: readonly ScreenLine[]): { box: ScreenState["input"]; t
   while (rest.length > 0 && /^(?:─+)?$/.test(rest.at(-1)!.trim())) rest.pop();
   const clipped = top === scrolled;
   const body = (line: string) => (clipped ? line.replace(/\s+[↑↓]\s*$/, "") : line);
-  const text = placeholder ? "" : [body(first.text.replace(/^›\s?/, "")), ...rest.map((t) => body(t.replace(/^ {2}/, "")))].join("\n").replace(/\s+$/u, "");
+  const text = placeholder ? "" : [body(first.text.replace(/^[›»]\s?/, "")), ...rest.map((t) => body(t.replace(/^ {2}/, "")))].join("\n").replace(/\s+$/u, "");
   // The transcript view keeps the box on screen, but it takes no text.
   const browsing = lines.some((l) => /Browsing transcript/.test(l.text));
   return { top, box: { ready: !browsing, ...(clipped && { clipped: true as const }), empty: text === "", ...(text === "" ? {} : { text }) }, ...(status >= 0 ? { status } : {}) };
@@ -275,7 +275,7 @@ function observe(lines: readonly ScreenLine[], status: number | undefined): { ob
       break;
     }
   }
-  const busy = lines.some((l) => /\besc to interrupt\)/.test(l.text) && !/^›/.test(l.text));
+  const busy = lines.some((l) => /\besc to interrupt\)/.test(l.text) && !/^[›»]/.test(l.text));
   return { ...(Object.keys(observed).length > 0 ? { observed } : {}), busy };
 }
 
@@ -327,8 +327,9 @@ export function parseScreen(screen: ScreenSnapshot): ScreenState {
   const title = threadTitle(screen.title);
   const plan = planModeShown(screen.lines);
   const mode = permissionsShown(screen.lines);
-  // An earlier acknowledgement can remain in scrollback while new commands run.
-  const last = lastIndex(lines, (line, i) => i < input.top && !!line.text.trim());
+  // The weekly limit banner sits immediately above the composer, below the last response.
+  // Any other message after a /stop acknowledgement still makes that acknowledgement stale.
+  const last = lastIndex(lines, (line, i) => i < input.top && !!line.text.trim() && !/^ +⚠ weekly limit: \d{1,3}% left · \/status\s*$/.test(line.text));
   const stopping = lines[last]?.text.trim() === `• ${STOPPING_TERMINALS}`;
   const observed = {
     ...seen.observed,
@@ -354,17 +355,21 @@ export const screen: ScreenSource = {
 export interface Picker {
   readonly title: string;
   readonly rows: readonly { readonly label: string; readonly current: boolean; readonly default: boolean; readonly selected: boolean }[];
-  /** `session` when Enter applies the choice to this session only (0.179), `default` when Enter saves it as the default, `select` for another picker. */
-  readonly enter: "select" | "default" | "session";
+  /** Enter navigates a menu, sets a default, applies a level or explicitly limits it to this session. */
+  readonly enter: "select" | "default" | "apply" | "session";
+  /** Only a key explicitly advertised as session-only may confirm a reasoning level. */
+  readonly sessionKey?: "s" | "enter";
 }
 
 /** The picker on screen, if one is open: the line before its first numbered row is its title, a footer ends it. */
 export function pickerOf(screen: ScreenSnapshot | undefined): Picker | undefined {
   if (!screen) return undefined;
   const lines = screenLines(screen);
-  const footer = lastIndex(lines, (l) => /enter (select|default|session)\b.*esc back/.test(l.text));
+  const footer = lastIndex(lines, (l) => /enter (select|default|apply|session)\b.*esc back/.test(l.text));
   if (footer < 0) return undefined;
-  const enter = /enter session\b/.test(lines[footer]!.text) ? "session" : /enter default\b/.test(lines[footer]!.text) ? "default" : "select";
+  const hint = lines[footer]!.text.trim();
+  const enter = /enter (select|default|apply|session)\b/.exec(hint)![1] as Picker["enter"];
+  const sessionKey = /^enter session · esc back$/.test(hint) ? "enter" : /^enter (default|apply) · s session · esc back$/.test(hint) ? "s" : undefined;
   const titleAt = lastIndex(lines, (l, i) => i < footer && /^\s{2,}(Select |Update Model Permissions|Advanced Reasoning|Enable full access\?)/.test(l.text));
   if (titleAt < 0) return undefined;
   const title = lines[titleAt]!.text.trim();
@@ -390,7 +395,7 @@ export function pickerOf(screen: ScreenSnapshot | undefined): Picker | undefined
   // The title is painted before the previous picker disappears. Don't move in an
   // unrelated menu or press Enter until the native confirmation rows are both present.
   if (title === "Enable full access?" && (rows.length !== 2 || rows[0]?.label !== "Yes, continue anyway" || rows[1]?.label !== "Cancel")) return undefined;
-  return { title, rows, enter };
+  return { title, rows, enter, ...(sessionKey ? { sessionKey } : {}) };
 }
 
 /** The transcript view a double Esc opens: the selected prompt (inverse video), as shown. */
@@ -399,9 +404,9 @@ export function rewindSelection(screen: ScreenSnapshot | undefined): { selected?
   const lines = screenLines(screen);
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]!;
-    if (!/^›\s/.test(line.text) || !styled(line, 2, "inverse")) continue;
+    if (!/^[›»]\s/.test(line.text) || !styled(line, 2, "inverse")) continue;
     // A long prompt wraps: its lines are inverse too.
-    let text = line.text.replace(/^›\s/, "");
+    let text = line.text.replace(/^[›»]\s/, "");
     for (let k = i + 1; k < lines.length && /^ {2}\S/.test(lines[k]!.text) && styled(lines[k]!, 2, "inverse"); k++) text += ` ${lines[k]!.text.trim()}`;
     return { selected: text.replace(/\s+/g, " ").trim() };
   }

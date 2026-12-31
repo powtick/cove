@@ -11,7 +11,7 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync,
 import { join } from "node:path";
 import { forwardCommand } from "@agent-bridge/adapter";
 import type { AgentLab, RecordKit, RecordProfile, Run } from "../../../tools/dev/src/record/profile.js";
-import codex, { parseScreen } from "../src/index.js";
+import codex, { parseScreen, pickerOf } from "../src/index.js";
 import { backgroundScenarios } from "./background-record.js";
 
 /** Every Codex hook event, forwarded: the adapter's own four and the rest. */
@@ -130,9 +130,10 @@ export default function record(kit: RecordKit): RecordProfile {
         await r.waitScreenGone(/Select Model and Effort/i, 10_000);
       } else if (/Select Reasoning Level/i.test(r.screen())) {
         await r.snap("plan-reasoning-picker");
-        // `s` keeps the highlighted reasoning level for this session only.
-        r.note("codex: /plan asked for the reasoning level of plan mode; `s` kept the current one for this session");
-        r.type("s");
+        const key = pickerOf(r.p().emulator.snapshot())?.sessionKey;
+        if (!key) throw new Error("no session-only key for the plan reasoning level");
+        r.note(`codex: /plan offered ${key} to keep the reasoning level for this session`);
+        r.keys(key);
         await r.waitScreenGone(/Select Reasoning Level/i, 10_000);
       } else break;
     }
@@ -319,7 +320,7 @@ export default function record(kit: RecordKit): RecordProfile {
       // The input box takes text before the session's settings arrive (until then the status line names no effort, then
       // "default"); a mode chosen before that is lost when they arrive.
       async afterStart(r) {
-        await r.rec.until("Codex's session settings", () => /^\s*\S+ (minimal|low|medium|high|xhigh) · /m.test(r.screen()), 20_000).catch(() => r.note("codex: the status line shows no effort"));
+        await r.rec.until("Codex's session settings", () => !!parseScreen(r.p().emulator.snapshot()).observed?.effort, 20_000).catch(() => r.note("codex: the status line shows no effort"));
       },
       async allow(r) {
         r.keys("y");
@@ -335,7 +336,8 @@ export default function record(kit: RecordKit): RecordProfile {
       words: {
         question: "request_user_input tool",
         todo: "update_plan tool",
-        subagent: "Spawn one sub-agent with your spawn_agent tool; it should run the shell command `echo from-subagent` and report the output. Wait for it, then reply with that output only.",
+        subagent:
+          "Use spawn_agent to delegate to one subagent named echo_child. Ask the child to run the shell command `echo from-subagent` and report its output. Do not run the command yourself. Wait for the child with wait_agent and reply with its output only.",
         background: "as a background terminal",
       },
       // Questions exist only in plan mode; one choice each, several questions at once.
@@ -367,7 +369,11 @@ export default function record(kit: RecordKit): RecordProfile {
       },
       dialogShown: (screen) => /^\s*[❯›>]?\s*\d+\.\s+\S/m.test(screen) || /\(y\)|Press enter|enter Confirm|Enter to/i.test(screen),
       async planMode(r) {
-        await r.slash("/plan");
+        // Both plan workspaces already contain "/plan" in the path on the status line.
+        // Wait for the actual command row before pressing Enter, even during a startup redraw.
+        r.type("/plan");
+        await r.waitScreen(/^› \/plan +switch to Plan mode\s*$/m, 10_000);
+        r.keys("enter");
         await planPickers(r);
         await r.ready();
         // Plan mode holds once the screen has settled with it.
@@ -472,7 +478,7 @@ export default function record(kit: RecordKit): RecordProfile {
         "permission-edit": "❌ no way to change the arguments",
         "permission-release": "— does not apply",
         "prompt-suggestion": "❌ no prompt suggestions",
-        goal: "❌ Codex 0.179 disables goals in new chats; /goal selects a model for persistent mode",
+        goal: "❌ Codex 0.179 and 0.180 disable goals in new chats; /goal selects a model for persistent mode",
       },
       // Codex refuses an MCP tool call under `never` ("requires approval"): it asks, and the call is allowed at the terminal.
       permissions: { "mcp-form": "ask" },

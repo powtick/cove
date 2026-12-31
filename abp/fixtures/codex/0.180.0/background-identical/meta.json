@@ -1,0 +1,20 @@
+{
+  "agent": "codex",
+  "agent_version": "0.180.0",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "Two terminals running the exact same command are stopped together.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "gpt-6-luna low",
+  "permissions": "allow",
+  "session": "01a2cdf1-63c6-74fb-a699-3fccd9b2c8e1",
+  "notes": [
+    "animations off (tui.animations=false)"
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "agent": "codex",
+  "agent_version": "0.180.0",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "A multi-file patch, including a rename, followed by a separate attempt to delete a non-UTF-8 file.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "gpt-6-luna low",
+  "permissions": "allow",
+  "session": "01a2cdf6-a2c9-744c-84b0-ef339b87433e",
+  "notes": [
+    "animations off (tui.animations=false)"
+  ]
+}

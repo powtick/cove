@@ -467,13 +467,26 @@ export function presetOfLabel(label: string): string | undefined {
   return PERMISSION_PRESETS.find((p) => p.label.toLowerCase() === label.trim().toLowerCase())?.value;
 }
 
-/** Reasoning efforts, lowest first, as `-c model_reasoning_effort` takes them and the `/model` picker lists them. */
-export const EFFORT_LEVELS = ["minimal", "low", "medium", "high", "xhigh", "max", "ultra"] as const;
+/** Reasoning efforts as `-c model_reasoning_effort` takes them and the `/model` picker lists them. */
+export const EFFORT_LEVELS = ["minimal", "low", "medium", "high", "xhigh", "max", "ultra", "persistent"] as const;
 
 /** The 0.174 picker adds an Advanced Reasoning submenu for settings such as Max. */
 export function hasAdvancedReasoning(version: string | undefined): boolean {
   const parsed = version === undefined ? undefined : parseAgentVersion(version);
   return parsed !== undefined && versionInRange({ min: "0.174.0" }, parsed);
+}
+
+/** The extra choices in the 0.180 model catalog. The picker is still checked before any level is applied. */
+export function hasModelEfforts(version: string | undefined): boolean {
+  const parsed = version === undefined ? undefined : parseAgentVersion(version);
+  return parsed !== undefined && versionInRange({ min: "0.180.0" }, parsed);
+}
+
+const ULTRA_MODELS = new Set(["gpt-6.3-astra", "gpt-6.2-astra", "gpt-6.2-sol", "gpt-6.1-terra", "gpt-6.1-sol", "gpt-6-astra", "gpt-6-sol"]);
+
+export function modelEfforts(model: string | undefined): string[] {
+  if (!model || !ULTRA_MODELS.has(model)) return [];
+  return model === "gpt-6.3-astra" ? ["ultra", "persistent"] : ["ultra"];
 }
 
 /** Whether a new chat offers the goal commands (`/goal <objective>`, `/goal clear`). Codex 0.179 disables goals in new chats and `/goal` selects a model for persistent mode. */
