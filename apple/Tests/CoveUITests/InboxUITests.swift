@@ -124,6 +124,13 @@ final class InboxUITests: XCTestCase {
                     XCTAssertTrue(radio.waitForExistence(timeout: 5))
                     XCTAssertTrue(radio.isSelected && app.buttons["approval-option-phone"].isSelected)
                     XCTAssertTrue((revision.value as? String)?.contains("Monday") == true)
+                    // Closed half-way it opens again as it was left.
+                    app.buttons["Close"].firstMatch.tap()
+                    XCTAssertTrue(radio.waitForNonExistence(timeout: 5))
+                    request.tap()
+                    XCTAssertTrue(radio.waitForExistence(timeout: 5))
+                    XCTAssertTrue(radio.isSelected && app.buttons["approval-option-phone"].isSelected)
+                    XCTAssertTrue((revision.value as? String)?.contains("Monday") == true)
                 }
                 app.buttons["Close"].firstMatch.tap()
                 XCTAssertTrue(approve.waitForNonExistence(timeout: 5))

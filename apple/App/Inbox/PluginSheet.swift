@@ -91,11 +91,13 @@ struct PluginOrigin: View {
 struct CardInput: View {
     let label: LocalizedStringKey
     @Binding var text: String
+    @Environment(\.isEnabled) private var enabled
     var body: some View {
         HStack {
             Image(systemName: "pencil").foregroundStyle(CoveTheme.Colors.text2)
             TextField(label, text: $text, axis: .vertical).accessibilityIdentifier("plugin-revision").lineLimit(1...3)
         }.padding(.horizontal, CoveTheme.Space.s2).frame(minHeight: CoveTheme.Size.hit)
             .background(CoveTheme.Colors.fill, in: RoundedRectangle(cornerRadius: CoveTheme.Radius.card))
+            .opacity(enabled ? 1 : CoveTheme.Opacity.disabled)
     }
 }

@@ -61,10 +61,83 @@ struct InboxModelTests {
         try await h.server.reply(CoveOps.pluginAnswer.name, with: [String: String]())
         let card = try await inbox.approval(for: matter)
         #expect(card == details)
-        try await inbox.answer(matter, allow: false, reason: "Later")
+        inbox.edit(matter) { $0.reason = "Later" }
+        #expect(await inbox.decide(matter, allow: false, card: card))
         let calls = await sent(CoveOps.pluginAnswer.name, h)
         #expect(calls.count == 1 && calls.first?["approval"]?.stringValue == "approval")
         #expect(calls.first?["reason"]?.stringValue == "Later" && calls.first?["arguments"] == nil)
+    }
+
+    private func plugin(_ id: String) -> InboxEntry {
+        var row = entry(id, .pending, waits: true)
+        row.interactionKind = "plugin"
+        return row
+    }
+
+    private let choice = PluginApprovalResult(
+        plugin: "Demo", title: "Invite Lee", verb: "Invite",
+        blocks: [
+            .choice(
+                .init(
+                    id: "slot", label: "Time", options: [.init(id: "a", label: "Fri"), .init(id: "b", label: "Mon")],
+                    selected: ["a"]))
+        ])
+
+    @Test func aCardClosedHalfwayOpensAsItWasUntilItsRequestIsOver() async throws {
+        let (h, inbox) = try await harness([plugin("a"), plugin("b")])
+        let (a, b) = (try item("a", h), try item("b", h))
+        inbox.openCard(a)
+        inbox.edit(a) { $0.selections["slot"] = ["b"] }
+        inbox.edit(a) { $0.reason = "Not Friday" }
+        inbox.openCard(b)
+        #expect(inbox.draft(of: b) == CardDraft())
+        inbox.openCard(a)
+        #expect(inbox.draft(of: a).selections == ["slot": ["b"]] && inbox.draft(of: a).revision == "Not Friday")
+        h.domain.replaceInbox([plugin("b")], cursor: nil)
+        inbox.openCard(b)
+        #expect(inbox.draft(of: a) == CardDraft())
+    }
+
+    @Test func spacesAloneChangeNothingAndWhatIsWrittenIsNeverApproved() async throws {
+        let (h, inbox) = try await harness([plugin("a")])
+        let a = try item("a", h)
+        try await h.server.reply(CoveOps.pluginAnswer.name, with: [String: String]())
+        inbox.edit(a) { $0.reason = " Not Friday\n" }
+        #expect(await inbox.decide(a, allow: true, card: choice) == false)
+        #expect(await sent(CoveOps.pluginAnswer.name, h).isEmpty)
+        inbox.edit(a) { $0.reason = " \n " }
+        #expect(await inbox.decide(a, allow: true, card: choice))
+        let call = await sent(CoveOps.pluginAnswer.name, h).first
+        #expect(call?["allow"]?.boolValue == true && call?["reason"] == nil)
+        #expect(call?["choices"]?["slot"]?.stringValue == "a")
+    }
+
+    @Test func aRefusedDecisionCanBeMadeAgainAndOneOnItsWayCannotBeChanged() async throws {
+        let (h, inbox) = try await harness([plugin("a")])
+        let a = try item("a", h)
+        await h.server.reject(CoveOps.pluginAnswer.name, name: "internal")
+        inbox.edit(a) { $0.reason = " Monday " }
+        #expect(await inbox.decide(a, allow: false, card: choice) == false)
+        #expect(!inbox.draft(of: a).sending && inbox.draft(of: a).failure?.details == "internal")
+        try await h.server.reply(CoveOps.pluginAnswer.name, with: [String: String]())
+        #expect(await inbox.decide(a, allow: false, card: choice))
+        // The hub has it: until its row goes nothing on the card changes, and nothing is sent twice.
+        inbox.edit(a) { $0.reason = "Tuesday" }
+        #expect(inbox.draft(of: a).reason == " Monday ")
+        #expect(await inbox.decide(a, allow: false, card: choice) == false)
+        #expect(await sent(CoveOps.pluginAnswer.name, h).map { $0["reason"]?.stringValue } == ["Monday", "Monday"])
+    }
+
+    @Test func aDecisionWithoutAnAnswerStaysLockedUntilTheCardIsOpenedAgain() async throws {
+        let (h, inbox) = try await harness([plugin("a")])
+        let a = try item("a", h)
+        try await h.server.reply(CoveOps.pluginAnswer.name, with: "unreadable")
+        inbox.edit(a) { $0.reason = "Monday" }
+        #expect(await inbox.decide(a, allow: false, card: choice) == false)
+        #expect(inbox.draft(of: a).sending && inbox.draft(of: a).failure != nil)
+        inbox.openCard(a)
+        #expect(!inbox.draft(of: a).sending && inbox.draft(of: a).failure == nil)
+        #expect(inbox.draft(of: a).revision == "Monday")
     }
 
     @Test func aCardWithoutAPreviewLeavesItsActionToTheApp() throws {

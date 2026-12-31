@@ -2,6 +2,21 @@ import AgentBridgeKit
 import Foundation
 import Observation
 
+/// What was picked and written on a plugin request's card, and where sending it stands.
+public struct CardDraft: Hashable, Sendable {
+    public var selections: [String: [String]] = [:]
+    public var reason = ""
+    /// The decision is on its way, or went without an answer: nothing on the card changes any more.
+    public internal(set) var sending = false
+    public internal(set) var failure: PluginFailure?
+
+    /// What to change, once more than spaces are written: then the card goes back instead of being approved or denied.
+    public var revision: String? {
+        let words = reason.trimmingCharacters(in: .whitespacesAndNewlines)
+        return words.isEmpty ? nil : words
+    }
+}
+
 /// The inbox page (design/inbox.md): which part of it shows, and what was just ticked off or put off. A mark goes to
 /// the entry's own hub at once; for a few seconds its row stays where it was, to be taken back.
 @MainActor
@@ -16,6 +31,14 @@ public final class InboxModel {
     public private(set) var moves: InboxRules.Moves = [:]
     /// What the last mark was refused with.
     public var failure: SessionFailure?
+    /// A card closed half-way opens again as it was left, until its request is over.
+    private var drafts: [CardID: CardDraft] = [:]
+
+    private struct CardID: Hashable {
+        let entry: ScopedEntryID
+        let request: String
+        init(_ item: InboxItem) { (entry, request) = (item.id, item.request) }
+    }
 
     @ObservationIgnored weak var coordinator: AppCoordinator?
     /// How long a row that was moved stays to be taken back.
@@ -37,12 +60,52 @@ public final class InboxModel {
 
     public init() {}
 
-    public func approval(for item: InboxItem) async throws -> PluginApprovalResult {
+    public func approval(for item: InboxItem) async throws(PluginFailure) -> PluginApprovalResult {
         #if DEBUG
             if let sample = sampleCards[item.request] { return sample }
         #endif
-        guard let client = coordinator?.client(for: item.id.domainID) else { throw CoveCallError.notConnected }
-        return try await client.call(CoveOps.pluginApproval, .init(approval: item.request))
+        guard let client = coordinator?.client(for: item.id.domainID) else {
+            throw PluginFailure(CoveCallError.notConnected)
+        }
+        do {
+            return try await client.call(CoveOps.pluginApproval, .init(approval: item.request))
+        } catch { throw PluginFailure(error) }
+    }
+
+    public func draft(of item: InboxItem) -> CardDraft { drafts[CardID(item)] ?? CardDraft() }
+
+    /// Changes what is picked or written, while it is not on its way.
+    public func edit(_ item: InboxItem, _ change: (inout CardDraft) -> Void) {
+        var draft = draft(of: item)
+        guard !draft.sending else { return }
+        change(&draft)
+        drafts[CardID(item)] = draft
+    }
+
+    /// An attempt that came to no answer is not held against the next one; what belongs to requests that are over goes.
+    public func openCard(_ item: InboxItem) {
+        let left = Set(items.map(CardID.init))
+        drafts = drafts.filter { left.contains($0.key) }
+        guard draft(of: item).failure != nil else { return }
+        drafts[CardID(item)]?.failure = nil
+        drafts[CardID(item)]?.sending = false
+    }
+
+    /// Sends the decision once. True when the hub has it.
+    public func decide(_ item: InboxItem, allow: Bool, card: PluginApprovalResult) async -> Bool {
+        var draft = draft(of: item)
+        guard !draft.sending, !allow || (card.ready(draft.selections) && draft.revision == nil) else { return false }
+        draft.sending = true
+        draft.failure = nil
+        drafts[CardID(item)] = draft
+        do {
+            try await answer(item, allow: allow, reason: draft.revision, card: card, selections: draft.selections)
+            return true
+        } catch {
+            drafts[CardID(item)]?.sending = Self.decisionUncertain(error)
+            drafts[CardID(item)]?.failure = PluginFailure(error)
+            return false
+        }
     }
 
     /// A lost answer can follow a committed tool call. Keep that decision locked until the inbox refreshes.
@@ -54,9 +117,8 @@ public final class InboxModel {
         }
     }
 
-    public func answer(
-        _ item: InboxItem, allow: Bool, reason: String, card: PluginApprovalResult? = nil,
-        selections: [String: [String]] = [:]
+    private func answer(
+        _ item: InboxItem, allow: Bool, reason: String?, card: PluginApprovalResult, selections: [String: [String]]
     ) async throws {
         #if DEBUG
             if sampleCards[item.request] != nil, let sample {
@@ -66,7 +128,7 @@ public final class InboxModel {
         #endif
         guard let client = coordinator?.client(for: item.id.domainID) else { throw CoveCallError.notConnected }
         var choices: JSONObject = [:]
-        if allow, let card {
+        if allow {
             for block in card.blocks {
                 if case .choice(let c) = block {
                     let ids = selections[c.id] ?? c.selected
@@ -77,7 +139,7 @@ public final class InboxModel {
         _ = try await client.call(
             CoveOps.pluginAnswer,
             .init(
-                approval: item.request, allow: allow, reason: allow || reason.isEmpty ? nil : reason,
+                approval: item.request, allow: allow, reason: allow ? nil : reason,
                 choices: choices.isEmpty ? nil : choices))
     }
 
