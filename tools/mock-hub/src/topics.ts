@@ -1,6 +1,6 @@
 // Topics of the mock hub: a main session and what it sent out. Which sessions join by themselves is in `topicOf`
 // (state.ts); here a topic is made, changed and read.
-import { OPS, type OpName, type OpParams, type OpResult, sessionName, type TopicHome, type TopicMember, type TopicRepo } from "@cove/backend/ops";
+import { OPS, type OpName, type OpParams, type OpResult, sessionName, TERMINAL_AGENT, type TopicHome, type TopicMember, type TopicRepo } from "@cove/backend/ops";
 
 import { MockError, paginate, toJson } from "./protocol.js";
 import { broadcastSession, broadcastTopic, type HubListeners, type MockSessionRecord, type MockState, type MockTopic, nextId, nowIso, sessionOf, topicView } from "./state.js";
@@ -35,7 +35,17 @@ function isTopicOp(op: OpName): op is TopicOp {
 
 const handlers: Handlers = {
   "topic/list": ({ state }, p) => {
-    const views = [...state.topics.values()].map((topic) => topicView(state, topic));
+    const activity = new Map<string, string>();
+    if (p.recent) for (const rec of state.sessions.values()) if (rec.topic && (activity.get(rec.topic) ?? "") < rec.session.last_activity_at) activity.set(rec.topic, rec.session.last_activity_at);
+    const views = [...state.topics.values()].flatMap((topic) => {
+      const lead = state.sessions.get(topic.main_session)?.session;
+      if (p.agents_only && lead?.agent.id === TERMINAL_AGENT) return [];
+      const repo = lead?.workspace?.repo?.name ?? lead?.workspace?.name;
+      const query = p.query?.trim().toLowerCase();
+      if (query && ![topic.name, repo].some((s) => s?.toLowerCase().includes(query))) return [];
+      return [{ ...topicView(state, topic), ...((p.recent || p.query || p.agents_only) && repo && { repo }) }];
+    });
+    if (p.recent) views.sort((a, b) => (activity.get(b.id) ?? "").localeCompare(activity.get(a.id) ?? "") || b.id.localeCompare(a.id));
     return { ...paginate(views, p.after, p.limit), cursor: state.topicLog.cursor("session_topics") };
   },
   "topic/get": ({ state }, p) => {

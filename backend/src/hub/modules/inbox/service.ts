@@ -2,14 +2,15 @@
 // takes in how scheduled tasks ended, and lets the person put entries off or tick them off.
 import type { EventEnvelope } from "@agent-bridge/protocol";
 
-import type { InboxEntry, OpParams, OpResult } from "../../../ops/index.js";
+import type { OpParams, OpResult } from "../../../ops/index.js";
 import { pageToken, readPageToken } from "../../../ops/page-token.js";
 import type { SqlDatabase, SqlRunner } from "../../../platform/db.js";
 import type { Clock } from "../../../shared/clock.js";
 import { CLEANUP_BATCH, CLEANUP_INTERVAL_MS, INBOX_KEEP_DAYS, PAGE_DEFAULT_LIMIT } from "../../../shared/constants.js";
 import { priorToPage } from "../../db/abp-store/background.js";
-import { advance, deleteOldEntries, type EntryState, type EntryView, entriesFor, entryViews, listEntries, listedOf, markEntry, type ReadSession, writeEntries } from "../../db/repos/inbox.js";
+import { advance, deleteOldEntries, type EntryState, entriesFor, entryViews, listEntries, listedOf, markEntry, type ReadSession, writeEntries } from "../../db/repos/inbox.js";
 import type { Notice } from "../../db/repos/notification-model.js";
+import { markEventCard } from "../../db/repos/plugin-inbox.js";
 import type { Handled } from "../../handlers/context.js";
 import type { JobOutcome } from "../../jobs/runner.js";
 import { PageTurns } from "../../notices/ends.js";
@@ -22,6 +23,7 @@ import { askedKey, endKey, fold, type Step, stepsOf } from "./fold.js";
 const DAY_MS = 86_400_000;
 
 export interface InboxDeps {
+  eventChanged?: (ids: readonly string[]) => Promise<void>;
   readonly db: SqlDatabase;
   readonly clock: Clock;
   readonly newId: () => string;
@@ -43,7 +45,7 @@ export interface RunEnd {
 }
 
 type MarkOp = "inbox/done" | "inbox/later" | "inbox/restore";
-const MARKS: Readonly<Record<MarkOp, EntryState>> = { "inbox/done": "done", "inbox/later": "later", "inbox/restore": "open" };
+const MARKS = { "inbox/done": "done", "inbox/later": "later", "inbox/restore": "open" } as const satisfies Record<MarkOp, EntryState>;
 
 export const isListed = ({ state }: { readonly state: string }): boolean => state === "open" || state === "later";
 
@@ -117,19 +119,27 @@ export class Inbox {
     return ok({ items: shown, ...(items.length > limit && last && { next: pageToken([last.at, last.id]) }) });
   }
 
-  /** An entry that changed since the person saw it stays as it is: they are given what it is now. */
-  async mark(op: MarkOp, p: OpParams<MarkOp>): Promise<Outcome<Handled<{ readonly entry: InboxEntry }>>> {
-    const { db, clock } = this.deps;
-    const marked = await db.transaction((tx) => markEntry(tx, { id: p.entry, version: p.version }, MARKS[op], clock.now()));
-    const now = await this.#view(p.entry);
+  /** Rows use optimistic versions. A plugin card names the last member the person saw. */
+  async mark(op: MarkOp, p: OpParams<MarkOp>): Promise<Outcome<Handled<OpResult<"inbox/done">>>> {
+    const { db, clock, newId } = this.deps;
+    const state = MARKS[op];
+    const through = "through" in p ? p.through : undefined;
+    if ((through === undefined) === (p.version === undefined) || (through && state === "open")) return refuse("invalid_params");
+    const marked = await db.transaction(async (tx) => {
+      if (through && state !== "open") return markEventCard(tx, { entry: p.entry, through }, state, clock.now(), newId);
+      return p.version !== undefined && (await markEntry(tx, { id: p.entry, version: p.version }, state, clock.now())) ? p.entry : undefined;
+    });
+    const ids = marked && marked !== p.entry ? [marked, p.entry] : [p.entry];
+    const views = await entryViews(db, ids);
+    const now = views.find((v) => v.view.id === (marked ?? p.entry));
     if (!now) return refuse("not_found");
-    if (marked) return ok({ result: { entry: now.view }, effects: { inbox: [p.entry] } });
+    if (marked) {
+      if (now.view.interaction_kind === "plugin_event") await this.deps.eventChanged?.(ids);
+      const remaining = views.find((v) => v.view.id !== marked && isListed(v))?.view;
+      return ok({ result: { entry: now.view, ...(remaining && { remaining }) }, effects: { inbox: ids } });
+    }
     if (now.state === "gone") return refuse("conflict");
     return op === "inbox/done" && now.waits && now.view.version === p.version ? refuse("forbidden") : refuse("conflict", { current: JSON.parse(JSON.stringify(now.view)) });
-  }
-
-  async #view(entry: string): Promise<EntryView | undefined> {
-    return (await entryViews(this.deps.db, [entry]))[0];
   }
 
   async cleanup(): Promise<JobOutcome> {

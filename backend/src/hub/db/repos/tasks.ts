@@ -7,7 +7,7 @@ import type { SqlRow, SqlRunner } from "../../../platform/db.js";
 import { first, IDS, idList, int, iso, isoOrNull, json, text, textOrNull } from "./row.js";
 
 /** Why a task does not run by itself; `null` while it does. */
-export type PausedReason = "user" | "once_done" | "restored";
+export type PausedReason = "user" | "once_done" | "restored" | "event_limit";
 
 /** What the user sets. */
 export interface TaskDefinition {
@@ -38,7 +38,7 @@ export interface TaskRow extends TaskDefinition {
 const COLUMNS =
   "id, name, triggers, action, max_running, when_full, close_session, same_session, report, paused_reason, next_at, failure_seen_at, session_id, created_by, updated_by, version, created_at, updated_at";
 const Triggers = z.array(TaskTriggerSchema);
-const PausedReasonSchema = z.enum(["user", "once_done", "restored"]);
+const PausedReasonSchema = z.enum(["user", "once_done", "restored", "event_limit"]);
 const WhenFullSchema = z.enum(TASK_WHEN_FULL);
 
 function taskRow(row: SqlRow): TaskRow {
@@ -156,4 +156,17 @@ function onlyRow(rows: readonly SqlRow[]): TaskRow {
   const row = first(rows);
   if (row === undefined) throw new Error("no task row returned");
   return taskRow(row);
+}
+
+export async function eventTasks(db: SqlRunner, plugin: string) {
+  return (await db.query(`select ${COLUMNS} from tasks where triggers->0->>'kind'='event' and triggers->0->>'plugin'=$1 order by id`, [plugin])).rows.map(taskRow);
+}
+
+export async function lockEventTasks(tx: SqlRunner, plugin: string) {
+  return (await tx.query(`select ${COLUMNS} from tasks where triggers->0->>'kind'='event' and triggers->0->>'plugin'=$1 and paused_reason is null order by id for update`, [plugin])).rows.map(taskRow);
+}
+
+export async function tasksForTopic(db: SqlRunner, topic: string) {
+  const { rows } = await db.query("select id from tasks where action->>'topic'=$1", [topic]);
+  return rows.map((r) => text(r, "id"));
 }

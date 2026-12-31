@@ -174,7 +174,7 @@ public struct TimelineRows: RandomAccessCollection, Sendable {
     }
 
     private static func timestamp(for turn: TimelineTurn) -> Date? {
-        if case .userMessage(_, _, _, _, let iso) = turn.items.first,
+        if case .userMessage(_, _, _, _, let iso, _) = turn.items.first,
             let date = TimeFormatter.parseISO8601(iso)
         {
             return date
@@ -183,7 +183,7 @@ public struct TimelineRows: RandomAccessCollection, Sendable {
             return date
         }
         for item in turn.items {
-            if case .userMessage(_, _, _, _, let iso) = item,
+            if case .userMessage(_, _, _, _, let iso, _) = item,
                 let date = TimeFormatter.parseISO8601(iso)
             {
                 return date

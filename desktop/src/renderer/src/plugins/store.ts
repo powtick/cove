@@ -1,11 +1,12 @@
 // Where the plugin pages are: the page on screen, the dialog over it, the libraries of each domain, what is under way.
-import type { Plugin, PluginLibrary, PluginOffer, PluginSource } from "@cove/backend/ops";
+import type { OpResult, Plugin, PluginLibrary, PluginOffer, PluginSource } from "@cove/backend/ops";
 import { create } from "zustand";
 import { CoveError } from "../data/link";
 import { scopeOf } from "../shared";
 import { useStore } from "../store";
 import { type Additions, additions } from "./additions";
 import { ask, newRequestId, uploadFolder } from "./api";
+import type { Shown } from "./Pager";
 
 /** A plugin that can be installed: where from, and the folder on this computer it was read from. */
 export interface Offered {
@@ -33,8 +34,25 @@ export interface Failure {
   readonly error: unknown;
 }
 
+/** Where the list of plugins was left: how far it was scrolled, and the row whose page was opened from it. */
+interface Left {
+  readonly top: number;
+  readonly row?: string;
+}
+
+/** Where a plugin's page was left for another module, and what it had on screen. */
+interface Place {
+  readonly top: number;
+  readonly detail?: OpResult<"plugin/get">;
+  /** The kind of events that is open, and its page. */
+  readonly type?: string | undefined;
+  readonly events?: Shown<OpResult<"plugin/events">> | undefined;
+}
+
 interface PluginsState {
   readonly page: OpenPage | null;
+  readonly left: Left;
+  readonly place: Place;
   readonly dialog: PluginDialog | null;
   readonly libraries: Readonly<Record<string, readonly PluginLibrary[]>>;
   /** Rows with something under way. */
@@ -45,19 +63,26 @@ interface PluginsState {
   setLibraries(domain: string, libraries: readonly PluginLibrary[]): void;
 }
 
+/** The row of the list a page is opened from. */
+export const rowOf = (page: OpenPage): string => (page.kind === "plugin" ? `plugin:${page.id}` : `offer:${page.library?.id}:${page.offer.path}`);
+
 export const usePluginPages = create<PluginsState>()((set) => ({
   page: null,
+  left: { top: 0 },
+  place: { top: 0 },
   dialog: null,
   libraries: {},
   busy: {},
   failure: null,
   show: (page) => {
     if (page) useStore.getState().setDomain(page.domain);
-    set({ page, dialog: null, failure: null });
+    set((s) => ({ page, place: { top: 0 }, dialog: null, failure: null, left: !page && s.page ? { ...s.left, row: rowOf(s.page) } : s.left }));
   },
   ask: (dialog) => set({ dialog, failure: null }),
   setLibraries: (domain, libraries) => set((s) => ({ libraries: { ...s.libraries, [domain]: libraries } })),
 }));
+
+export const leaveAt = (place: Partial<Place>) => usePluginPages.setState((s) => ({ place: { ...s.place, ...place } }));
 
 // The domain filter hides the plugin on screen: its page gives way to the list, as an automation's does.
 useStore.subscribe((s, before) => {

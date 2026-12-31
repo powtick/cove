@@ -95,6 +95,7 @@
     "no_update_available": 3,
     "version_changed": 3,
     "invalid_rule": 2,
+    "no_matching_event": 3,
     "once_done": 3,
     "run_started": 3,
     "device_not_usable": 4,

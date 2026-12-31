@@ -24,6 +24,7 @@ Rules shared by both ends: where and how a problem is told, when a dialog is use
 | Desktop failed to save a file | Only one row with a red icon and the reason under the file top bar, no dialog. On conflict reuse [the conflict prompt on the same row](files.md#2-file-panel-desktop) | On conflict, reload, overwrite anyway, or save as copy |
 | Opening a file failed | One sentence naming the failure (`not_found` → doesn't exist, multiple suffix matches → several files match this path, `path_denied` → protected location, anything else → couldn't open) under the file panel's top bar (beside the link when it fails before opening; iPhone under the file page's bar with “Retry”) ([files.md §7](files.md#7-the-file-page)) | Retry (iPhone) |
 | An action in a menu, settings, or devices failed (rename, delete, update) | The row that started it, one sentence in place + Details | Retry |
+| A plugin's card, or the list of its events, could not be read | In place of what was to be read; the box and the buttons come with it. A list read before stays, with the sentence at the start of its last line | Retry while its hub can be reached; by itself once it is back |
 | Closing a session was refused or its outcome is unknown | The session stays open with its bottom-area error or “Check result” reconciliation notice; if “Check result” confirms completion while the session list is resetting or reconnecting, closing stays armed and leaves once the live list confirms archiving or removal | Check result / Retry |
 
 ## 2. Connection
@@ -64,6 +65,7 @@ The composer in principle has no placeholder (foundations §Copy). Only in the f
 | The field for pasting a pairing link on first launch and in “Join Domain” | `cove://connect?…` (what a link looks like, not an explanation; the question is on the row above the field, modules §5) |
 | The field for the code a sign-in page hands back (modules §4 “Signing in”) | “Paste authorization code”; the field has no other label |
 | A plugin repository's address (modules §6) | `https://github.com/you/my-plugins` |
+| Inbox plugin card (inbox §3) | Or tell it what to change |
 | Model service forms (modules §4) | DeepSeek's real examples, the same copy as the command-line help and the cove skill (`PROVIDER_EXAMPLES` in `ops/`): the name “DeepSeek”, the environment variable and config.toml lines, the key `<your-deepseek-key>`, the model name `deepseek-flash`, the context window `1048576`, the Other row; when editing a provider the key's placeholder is the original last 4 characters |
 
 ## 5. Dialogs

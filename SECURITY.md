@@ -46,9 +46,21 @@ beyond your own network.
   visible to that agent's process.
 - **Plugins run as the hub.** A plugin you install is a program that runs on the hub's device as the hub's own
   user (root in the Docker image), without isolation. It can read everything the hub can, `master.key` and the
-  database password included, and reach the network. Any agent can install one with `cove plugin install`. Install
-  only plugins you trust; updates are never installed without being asked for. Credentials you give a plugin are
-  encrypted like provider keys and reach neither nodes nor agents, but every agent in the domain can use its tools.
+  database password included, and reach the network. The hub encrypts plugin credentials like provider keys
+  and supplies them directly to the installed plugin. Every agent in the domain can use its tools.
+- **Plugin approvals depend on trusted code.** For tools marked `confirm: true`, the hub stores the proposed
+  arguments and full card in its database until resolved. Only an app can approve the request. The plugin
+  supplies the card text and must be trusted to honor it. Any agent can run `cove plugin install` to install
+  a plugin or replace an existing installation under the same ID. The replacement inherits the saved
+  credentials and can omit `confirm` from its manifest, allowing actions without app approval. Trust the
+  agents that can install plugins as well as the plugin code and its updates.
+- **An event can start an agent.** An automation passes content from an external service to its agent.
+  Cove filters by event type and source. It does not verify the sender or reduce permissions for unknown
+  senders. A message, issue or other event can contain misleading instructions. Cove marks the content as
+  external data with a fresh boundary. This cannot guarantee the agent will ignore instructions in it.
+  With broad permissions the agent could expose files, run commands or change data without asking.
+  Use a restricted workspace and the least permission the job needs. Plugin tools marked `confirm` still
+  require a fresh decision in the App. An event cannot directly trigger a terminal command.
 - **Backups are not fully encrypted.** Only the key bundle in a backup is encrypted with the recovery key:
   the certificate's private key, `master.key`, the APNs key and the database password. The database dump,
   attachments, `config.json` and the public certificate are stored unencrypted, next to the hub's data by

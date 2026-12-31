@@ -26,6 +26,19 @@
         "write"
       ]
     },
+    "choices": {
+      "maxItems": 64,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128
+      }
+    },
+    "confirm": {
+      "description": "Each agent or CLI call needs a separate decision in the app.",
+      "type": "boolean"
+    },
     "input_schema": {
       "description": "JSON Schema of the arguments, as in MCP.",
       "$ref": "JsonObject.json"

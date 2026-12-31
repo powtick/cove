@@ -135,6 +135,7 @@ export function SubMenu({
   openOnHover = true,
   label,
   icon,
+  mark,
   checked,
   menu,
   onClick,
@@ -143,6 +144,8 @@ export function SubMenu({
   openOnHover?: boolean;
   label: ReactNode;
   icon?: LucideIcon;
+  /** In the icon's place, a picture that keeps its own size and colors. */
+  mark?: ReactNode;
   checked?: boolean;
   menu: ReactNode;
   /** Clicking the row itself also chooses something (a project: its main checkout); the caller closes the menu. */
@@ -162,6 +165,7 @@ export function SubMenu({
             <Icon icon={icon} />
           </span>
         )}
+        {mark}
         <span className="min-w-0 flex-1 truncate pr-1">{label}</span>
         {checked && <Icon icon={Check} className="shrink-0 text-text2" />}
         <Icon icon={ChevronRight} className="shrink-0 text-text3" />
@@ -216,13 +220,15 @@ export function DropMenu({
   onClosed,
   onOpen,
   finalFocus,
+  at,
 }: {
-  trigger: ReactNode;
+  /** None for a menu another one leads to: it opens and closes with `at`. */
+  trigger?: ReactNode;
   triggerRef?: RefObject<HTMLButtonElement | null> | undefined;
   label: string;
   title?: string;
   menu: ReactNode;
-  side?: "bottom" | "right";
+  side?: "bottom" | "right" | "top";
   align?: "start" | "end";
   className?: string;
   /** Out of reach (the new-session page's project while its device is offline): seen, not opened. */
@@ -235,23 +241,29 @@ export function DropMenu({
   onClosed?: () => void;
   /** As it opens. */
   onOpen?: () => void;
+  /** Without a trigger: whether it is open, what it stands at, and what shuts it. */
+  at?: { readonly open: boolean; readonly anchor: RefObject<HTMLElement | null>; readonly close: () => void };
 }) {
   return (
     <Menu.Root
+      {...(at && { open: at.open })}
       onOpenChange={(open) => {
         if (open) onOpen?.();
+        else at?.close();
       }}
       actionsRef={actions as RefObject<{ close(): void; unmount(): void } | null> | undefined}
       onOpenChangeComplete={(open) => {
         if (!open) onClosed?.();
       }}
     >
-      <Menu.Trigger ref={triggerRef} aria-label={label} title={title} disabled={disabled} className={`no-drag outline-none focus-visible:inset-ring focus-visible:inset-ring-ring ${className}`}>
-        {trigger}
-      </Menu.Trigger>
+      {trigger !== undefined && (
+        <Menu.Trigger ref={triggerRef} aria-label={label} title={title} disabled={disabled} className={`no-drag outline-none focus-visible:inset-ring focus-visible:inset-ring-ring ${className}`}>
+          {trigger}
+        </Menu.Trigger>
+      )}
       <Menu.Portal>
-        <Menu.Positioner className="z-50 outline-none" side={side} align={align} sideOffset={4} collisionPadding={EDGE}>
-          <Menu.Popup className={POPUP} {...(finalFocus ? { finalFocus: () => finalFocus() ?? true } : {})}>
+        <Menu.Positioner className="z-50 outline-none" side={side} align={align} sideOffset={4} collisionPadding={EDGE} anchor={at?.anchor}>
+          <Menu.Popup className={POPUP} {...(at && { "aria-label": label })} {...(finalFocus ? { finalFocus: () => finalFocus() ?? true } : {})}>
             <div className="menu-scroll">{menu}</div>
           </Menu.Popup>
         </Menu.Positioner>

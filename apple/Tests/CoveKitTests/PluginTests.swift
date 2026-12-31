@@ -62,6 +62,13 @@ struct PluginTests {
         #expect(plugins.sorted.map(\.state) == [.failed])
     }
 
+    @Test func eventFiltersIncludeExpiredSourcesAndUseTheLatestNames() {
+        let saved = [PluginAccount(id: "a", name: "Old"), PluginAccount(id: "b", name: "Kept")]
+        let observed = [PluginAccount(id: "a", name: "New")]
+        let choices = PluginEventSelection.choices(observed: observed, selected: saved)
+        #expect(choices.map(\.name) == ["Kept", "New"])
+    }
+
     @Test func eventsAreReadAPageAtATime() async {
         var asked: [String?] = []
         let feed = PluginEventFeed { (after) async throws(PluginFailure) in

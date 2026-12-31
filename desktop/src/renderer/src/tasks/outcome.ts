@@ -28,12 +28,14 @@ export function outcomeText(t: Translate, run: Run, waiting = false): string {
 /** The run a row tells about: the latest that started; a skipped one only while there is no other. */
 export const lastRun = (task: Pick<Task, "runs">): Run | undefined => task.runs.find((r) => r.state !== "queued" && r.state !== "skipped") ?? task.runs.find((r) => r.state === "skipped");
 
-/** The session an automation writes to, while it is open. */
-export const sessionTo = (snap: Snapshot, action: TaskAction) => (action.kind === "send" ? snap.sessions.find((s) => s.id === action.session) : undefined);
+/** A target present in the current snapshot. */
+export const sessionTo = (snap: Snapshot, action: TaskAction) => (action.kind === "send" ? [...snap.sessions, ...snap.archived].find((s) => s.id === action.session) : undefined);
 
-/** What it works on is gone: the session was closed, or the folder is no longer there. */
+/** A dissolved topic or a missing folder. */
 export function lostText(t: Translate, snap: Snapshot, action: TaskAction): string | null {
-  if (action.kind === "send") return sessionTo(snap, action) ? null : t("tasks.sessionGone");
+  if (action.kind === "send" && action.topic) return snap.topics?.some((t) => t.id === action.topic) ? null : t("tasks.reason.topic_gone");
+  // A saved target can be archived outside the snapshot. The hub restores it when a run starts.
+  if (action.kind === "send") return null;
   return targetOf(snap, action).repo ? null : t("tasks.folderGone");
 }
 

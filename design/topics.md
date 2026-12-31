@@ -91,7 +91,7 @@ Every topic that goes on, as dots and lines: each session with a line to the one
 | A notification of another session in a topic | Its topic, the drawer on that session |
 | A notification of a session in no topic | The sessions page |
 | The session list, search, a mail's sender | The sessions page, that session alone |
-| The inbox, an automation's run | It stays on that page, in a drawer like this one ([inbox.md §4](inbox.md#4-desktop), [modules.md §2](modules.md#2-automations)) |
+| The inbox, an automation's run, a plugin's event | It stays on that page, in a drawer like this one ([inbox.md §4](inbox.md#4-desktop), [modules.md §2](modules.md#2-automations), [§6](modules.md#6-plugins)) |
 
 On iPhone and iPad see §8.
 
@@ -112,3 +112,7 @@ The same topics and the same actions, laid out for one session at a time: no dra
 - The home stays out of project lists, filters and pickers, including automations. In Sessions it appears after the device’s projects only for sessions with no other row. Search groups every match by where it works, including topic homes, with no separate Topics group. A session working there shows the topic name in place of the repository, without a branch. Use the live topic name first, then the last name kept with the session or workspace after dissolution. Its title menu stays the same.
 - **Replace Main Session** (§5) is the new session page, pushed, its message written already. It is also at the bottom of a closed main session, beside “Resume Session”. For a topic with a home, choose a device and agent. Moving to another device requires the device with the home to be reachable. Show only “Copying the main repository” until the first bytes arrive, then the copied byte count alone if the total is unknown, or a progress bar and both counts when it is known. A failed launch leaves the message and reason on the page. File and copy error codes appear only in Details. Rename and Dissolve are system alerts, and so is an error of any of these.
 - **iPad with its sidebar**: a segmented control at the sidebar's top, “Topics”, “Sessions” and “Inbox” (each only while some hub has it; none while there is only one), instead of the first three tabs; a notification turns it to the side its session is on. The card of the topic on screen is filled `sel`, “New Topic” floats at the bottom right as “New Session” does. A session opens in the main area, in place of the one before, and the tree comes down from its button as a popover, at least `topic-tree` wide.
+
+### From an inbox card
+
+The session name opens a temporary view within the card's drawer or sheet. Back restores the card. The conversation button beside the name or in the detail header opens the owning topic at that session when it belongs to a topic. Close the sheet first on iPhone. Archived sessions remain reachable. Deleted sessions leave only their name.

@@ -10,6 +10,7 @@ export function runView(run: RunRow): TaskRun {
     task: run.task_id,
     planned_at: run.planned_at,
     trigger: run.trigger,
+    ...(run.event?.ids.at(-1) && { event: { title: run.event.title, id: run.event.ids.at(-1) ?? "", count: run.event.ids.length } }),
     state: run.state,
     ...(run.reason !== null && { reason: run.reason }),
     ...(run.session_id !== null && { session: run.session_id }),

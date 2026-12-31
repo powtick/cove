@@ -27,6 +27,7 @@ export class PluginLog {
   }
 
   mask(text: string): string {
+    text = text.replace(/[^\s"']*[\\/]\.calls[\\/]\.uploads[\\/][a-f0-9]{64}/g, "[file]");
     return this.#secrets.reduce((masked, secret) => masked.replaceAll(secret, "•••"), text);
   }
 

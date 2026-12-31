@@ -76,6 +76,8 @@ export const RECOVERY_SCRYPT = { n: 2 ** 17, r: 8, p: 1 } as const;
 export const BACKUP_DAILY_LOCAL_HOUR = 3;
 
 /** Scheduled tasks keep this many of their latest finished runs. */
+export const TASK_EVENT_LIMIT = 30;
+export const TASK_EVENT_WINDOW_MS = HOUR_MS;
 export const TASK_RUNS_KEPT = 500;
 /** Most runs of one scheduled task at the same time. */
 export const TASK_RUNNING_MAX = 10;
@@ -245,6 +247,7 @@ export const PRESENCE_SESSIONS_MAX = 8;
 /** Interval for coalescing presence reports during continuous activity. */
 export const PRESENCE_REPORT_INTERVAL_MS = 30 * SECOND_MS;
 /** A phone is notified when the desktop alert was not acted on for this long. */
+export const PLUGIN_EVENT_NOTICE_MS = 1000;
 export const PUSH_ESCALATE_MS = 3 * MINUTE_MS;
 export const APNS_JWT_REFRESH_MS = 50 * MINUTE_MS;
 export const APNS_REQUEST_TIMEOUT_MS = 15 * SECOND_MS;
@@ -363,8 +366,10 @@ export const PLUGIN_TEXT_MAX_CHARS = 200;
 export const PLUGIN_FIELDS_MAX = 100;
 /** Cloning a repository the hub cannot read, on the device of whoever installs from it. */
 export const PLUGIN_CLONE_TIMEOUT_MS = 2 * MINUTE_MS;
-export const PLUGIN_ICON_MAX_BYTES = 64 * 1024;
+export const PLUGIN_ICON_MAX_BYTES = 128 * 1024;
 export const PLUGIN_SKILL_MAX_BYTES = 32 * 1024;
+/** Bound the whole input, including the instruction, envelope and any title-only history. */
+export const PLUGIN_EVENT_INPUT_MAX_BYTES = 6 * MIB;
 export const PLUGIN_EVENT_TITLE_MAX_CHARS = 200;
 export const PLUGIN_EVENT_SUMMARY_MAX_CHARS = 500;
 export const PLUGIN_EVENT_BODY_MAX_CHARS = 64 * 1024;
@@ -384,6 +389,10 @@ export const PLUGIN_LOG_LINE_MAX_CHARS = 2000;
 /** A plugin answers `initialize` within this, or did not start. */
 export const PLUGIN_START_TIMEOUT_MS = 30 * SECOND_MS;
 export const PLUGIN_CALL_TIMEOUT_MS = 30 * SECOND_MS;
+export const PLUGIN_APPROVAL_TTL_MS = DAY_MS;
+export const PLUGIN_APPROVAL_WAIT_MS = 40 * SECOND_MS;
+export const PLUGIN_PREVIEW_TIMEOUT_MS = 15 * SECOND_MS;
+export const PLUGIN_APPROVAL_SWEEP_MS = MINUTE_MS;
 export const PLUGIN_TOOL_TIMEOUT_MS = MINUTE_MS;
 /** How long `cove mcp` and `cove plugin call` wait for a tool: longer than the hub, so that the hub says what happened. */
 export const PLUGIN_TOOL_WAIT_MS = 75 * SECOND_MS;
@@ -410,6 +419,9 @@ export const PLUGIN_STOP_GRACE_MS = 5 * SECOND_MS;
 export const PLUGIN_PACKAGES_TIMEOUT_MS = 2 * MINUTE_MS;
 /** Reading a repository: each request. */
 export const PLUGIN_FETCH_TIMEOUT_MS = MINUTE_MS;
+
+/** Per approval or event card. Lengths count UTF-16 code units after making controls visible. */
+export const CARD = { blocks: 64, items: 100, label: 256, title: 4096, verb: 16, id: 128, value: 8192, text: 131072, bytes: 512 * 1024 } as const;
 
 /** Poll the hosted turn, allowing several missed CLI wait renewals before delivery. */
 export const REPORT_POLL_MS = 3000;

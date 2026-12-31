@@ -132,7 +132,8 @@ export class AbpCalls {
     if (!nested && method !== "session/prompt" && method !== "session/steer") return ok(params);
     const raw = nested ? params.first_input : params;
     const hasImage = isJsonObject(raw) && Array.isArray(raw.parts) && raw.parts.some((p) => isJsonObject(p) && p.type === "image");
-    if (!nested && !hasImage && principal.kind !== "agent") return ok(params);
+    const eventInput = principal.kind === "task" || stringOf(params, "input_id")?.startsWith("event/");
+    if (!nested && !hasImage && principal.kind !== "agent" && !eventInput) return ok(params);
     const input = FirstInputSchema.safeParse(raw);
     if (!input.success) return refuse("invalid_params");
     let images = fork?.plan.selection.image_input;

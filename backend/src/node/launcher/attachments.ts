@@ -54,13 +54,14 @@ export class AttachmentStager implements Attachments {
     this.#log = options.log ?? noopLogger;
   }
 
-  async upload(policy: PathPolicy, path: string): Promise<{ ok: true; part: InputPart } | { ok: false; error: NodeError }> {
+  async upload(policy: PathPolicy, path: string, transfer?: string): Promise<{ ok: true; part: InputPart } | { ok: false; error: NodeError }> {
     if (this.#hub.addr === undefined) return { ok: false, error: { name: "host_unreachable", retryable: true } };
     const file = await policy.openVerifiedFile(path);
     if (!file.ok) return { ok: false, error: { name: file.error, message: file.message } };
     const body = blobChunks(file.handle, file.stat.size);
     try {
-      const query = new URLSearchParams({ name: basename(path) });
+      const original = basename(path);
+      const query = new URLSearchParams(transfer ? { name: original.replace(/[\p{Cc}\p{Bidi_Control}\\/]/gu, "_"), transfer } : { name: original });
       const response = await this.#hub.upload(`/node/files/uploads?${query}`, { size: file.stat.size, body, readReceipt: true });
       const receipt: unknown = response.body && JSON.parse(response.body);
       if (!response.ok) {
@@ -77,6 +78,15 @@ export class AttachmentStager implements Attachments {
       await body.return();
       await file.handle.close();
     }
+  }
+
+  async cancelTransfer(transfer: string) {
+    const body = {
+      async *[Symbol.asyncIterator]() {
+        yield new Uint8Array(0);
+      },
+    };
+    await this.#hub.upload("/node/files/uploads?discard=" + encodeURIComponent(transfer), { body, size: 0 });
   }
 
   /** Downloads `ref` from hub into `~/.cove/node/staged/<session>/` and returns the local path, or `undefined` on error. */

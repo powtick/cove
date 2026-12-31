@@ -19,6 +19,8 @@ public struct Posted: Codable, Hashable, Sendable {
     /// A scheduled task's run that no session event tells about: a command that ended, or a launch
     /// that failed. `session` is the run's session, or the task when it has none.
     public var task: Posted.Task?
+    /// Plugin name and event type or count. Open the inbox when there is no single entry.
+    public var event: Posted.EventPosted?
     /// The session's title, or the scheduled task's name.
     public var title: String
     /// The device's name.
@@ -43,6 +45,7 @@ public struct Posted: Codable, Hashable, Sendable {
         interactionKind: InteractionKind? = nil,
         background: Posted.Background? = nil,
         task: Posted.Task? = nil,
+        event: Posted.EventPosted? = nil,
         title: String,
         device: String,
         preview: String? = nil,
@@ -59,6 +62,7 @@ public struct Posted: Codable, Hashable, Sendable {
         self.interactionKind = interactionKind
         self.background = background
         self.task = task
+        self.event = event
         self.title = title
         self.device = device
         self.preview = preview
@@ -77,6 +81,7 @@ public struct Posted: Codable, Hashable, Sendable {
         case interactionKind = "interaction_kind"
         case background
         case task
+        case event
         case title
         case device
         case preview
@@ -96,6 +101,7 @@ public struct Posted: Codable, Hashable, Sendable {
         self.interactionKind = try c.decodeIfPresent(InteractionKind.self, forKey: .interactionKind)
         self.background = try c.decodeIfPresent(Posted.Background.self, forKey: .background)
         self.task = try c.decodeIfPresent(Posted.Task.self, forKey: .task)
+        self.event = try c.decodeIfPresent(Posted.EventPosted.self, forKey: .event)
         self.title = try c.decode(String.self, forKey: .title)
         self.device = try c.decode(String.self, forKey: .device)
         self.preview = try c.decodeIfPresent(String.self, forKey: .preview)
@@ -132,6 +138,7 @@ public struct Posted: Codable, Hashable, Sendable {
         try c.encodeIfPresent(self.interactionKind, forKey: .interactionKind)
         try c.encodeIfPresent(self.background, forKey: .background)
         try c.encodeIfPresent(self.task, forKey: .task)
+        try c.encodeIfPresent(self.event, forKey: .event)
         try c.encode(self.title, forKey: .title)
         try c.encode(self.device, forKey: .device)
         try c.encodeIfPresent(self.preview, forKey: .preview)
@@ -248,6 +255,53 @@ public struct Posted: Codable, Hashable, Sendable {
             var c = encoder.container(keyedBy: CodingKeys.self)
             try c.encode(self.id, forKey: .id)
             try c.encodeIfPresent(self.reason, forKey: .reason)
+        }
+    }
+
+    /// Plugin name and event type or count. Open the inbox when there is no single entry.
+    public struct EventPosted: Codable, Hashable, Sendable {
+        public var plugin: String
+        public var count: Int
+        public var entry: String?
+        public var type: String?
+
+        public init(plugin: String, count: Int, entry: String? = nil, type: String? = nil) {
+            self.plugin = plugin
+            self.count = count
+            self.entry = entry
+            self.type = type
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case plugin
+            case count
+            case entry
+            case type
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            self.plugin = try c.decode(String.self, forKey: .plugin)
+            self.count = try c.decode(Int.self, forKey: .count)
+            self.entry = try c.decodeIfPresent(String.self, forKey: .entry)
+            self.type = try c.decodeIfPresent(String.self, forKey: .type)
+            if self.plugin.utf16.count < 1 { throw schemaViolation("plugin must have at least 1 characters", at: c.codingPath + [CodingKeys.plugin]) }
+            if self.count <= 0 { throw schemaViolation("count must be more than 0", at: c.codingPath + [CodingKeys.count]) }
+            if self.count > 9007199254740991 { throw schemaViolation("count must be at most 9007199254740991", at: c.codingPath + [CodingKeys.count]) }
+            if let v = self.entry {
+                if v.utf16.count < 1 { throw schemaViolation("entry must have at least 1 characters", at: c.codingPath + [CodingKeys.entry]) }
+            }
+            if let v = self.type {
+                if v.utf16.count < 1 { throw schemaViolation("type must have at least 1 characters", at: c.codingPath + [CodingKeys.type]) }
+            }
+        }
+
+        public func encode(to encoder: any Encoder) throws {
+            var c = encoder.container(keyedBy: CodingKeys.self)
+            try c.encode(self.plugin, forKey: .plugin)
+            try c.encode(self.count, forKey: .count)
+            try c.encodeIfPresent(self.entry, forKey: .entry)
+            try c.encodeIfPresent(self.type, forKey: .type)
         }
     }
 }

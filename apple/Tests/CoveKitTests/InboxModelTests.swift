@@ -17,6 +17,29 @@ struct InboxModelTests {
             waits: waits, title: id, at: "2026-12-07T01:00:00.000Z", seen: false)
     }
 
+    @Test func switchingDestinationKeepsTheTopicAndNewSessionPicks() {
+        let topic = SessionTopic(
+            id: "t", name: "Reviews", repo: "harbor", mainSession: "lead", open: 1, waiting: 0, closed: 0, version: 1,
+            createdAt: "2026-12-07T01:00:00.000Z", updatedAt: "2026-12-07T01:00:00.000Z")
+        var destination = EventDestination()
+        destination.select(.init(topic), for: .topic)
+        destination.mode = .newSession
+        #expect(destination.selected == nil)
+        destination.mode = .topic
+        #expect(destination.selected?.lead == "lead")
+        #expect(destination.selected?.detail == "harbor")
+    }
+
+    @Test func pluginEventsHaveTheirOwnGroupAndCount() async throws {
+        var entry = entry("Invoice", .pending)
+        entry.event = .init(type: "mail", actor: "Sender", source: "Inbox", test: false, count: 2)
+        let (h, inbox) = try await harness([entry])
+        let value = try item("Invoice", h)
+        #expect(value.text == "Invoice")
+        #expect(value.subtitle.hasPrefix("Sender · Inbox · 2"))
+        #expect(inbox.page.sources[.plugins] == 1)
+    }
+
     private func harness(_ entries: [InboxEntry]) async throws -> (h: MenuHarness, inbox: InboxModel) {
         let h = try await MenuHarness.connected()
         var hello = h.server.fixture.hello
@@ -41,6 +64,119 @@ struct InboxModelTests {
         for mark in inbox.sent.values { _ = await mark.value }
     }
 
+    @Test func aSlowPluginDecisionIsNeverTreatedAsAnUnsentAnswer() {
+        #expect(CoveOps.pluginAnswer.timeoutMs > CoveOps.pluginCallTool.timeoutMs)
+        #expect(InboxModel.decisionUncertain(CoveCallError.timedOut))
+        #expect(InboxModel.decisionUncertain(CoveCallError.disconnected))
+        #expect(!InboxModel.decisionUncertain(CoveCallError.notConnected))
+    }
+
+    @Test func aPluginRequestWithoutASessionUsesItsOwnDomainAndFrozenID() async throws {
+        var row = entry("approval", .pending, waits: true)
+        row.interactionKind = "plugin"
+        row.preview = "Review message"
+        let (h, inbox) = try await harness([row])
+        let matter = try item("approval", h)
+        #expect(matter.pluginRequest && matter.text == "Review message" && inbox.mark.todo == 1)
+        let details = PluginApprovalResult(
+            plugin: "Demo", title: "Review message", verb: "Write", blocks: [.text(.init(text: "first\nlast"))])
+        try await h.server.reply(CoveOps.pluginApproval.name, with: details)
+        try await h.server.reply(CoveOps.pluginAnswer.name, with: [String: String]())
+        let card = try await inbox.approval(for: matter)
+        #expect(card == details)
+        inbox.edit(matter) { $0.reason = "Later" }
+        #expect(await inbox.decide(matter, allow: false, card: card))
+        let calls = await sent(CoveOps.pluginAnswer.name, h)
+        #expect(calls.count == 1 && calls.first?["approval"]?.stringValue == "approval")
+        #expect(calls.first?["reason"]?.stringValue == "Later" && calls.first?["arguments"] == nil)
+    }
+
+    private func plugin(_ id: String) -> InboxEntry {
+        var row = entry(id, .pending, waits: true)
+        row.interactionKind = "plugin"
+        return row
+    }
+
+    private let choice = PluginApprovalResult(
+        plugin: "Demo", title: "Invite Lee", verb: "Invite",
+        blocks: [
+            .choice(
+                .init(
+                    id: "slot", label: "Time", options: [.init(id: "a", label: "Fri"), .init(id: "b", label: "Mon")],
+                    selected: ["a"]))
+        ])
+
+    @Test func aCardClosedHalfwayOpensAsItWasUntilItsRequestIsOver() async throws {
+        let (h, inbox) = try await harness([plugin("a"), plugin("b")])
+        let (a, b) = (try item("a", h), try item("b", h))
+        inbox.openCard(a)
+        inbox.edit(a) { $0.selections["slot"] = ["b"] }
+        inbox.edit(a) { $0.reason = "Not Friday" }
+        inbox.openCard(b)
+        #expect(inbox.draft(of: b) == CardDraft())
+        inbox.openCard(a)
+        #expect(inbox.draft(of: a).selections == ["slot": ["b"]] && inbox.draft(of: a).revision == "Not Friday")
+        h.domain.replaceInbox([plugin("b")], cursor: nil)
+        inbox.openCard(b)
+        #expect(inbox.draft(of: a) == CardDraft())
+    }
+
+    @Test func spacesAloneChangeNothingAndWhatIsWrittenIsNeverApproved() async throws {
+        let (h, inbox) = try await harness([plugin("a")])
+        let a = try item("a", h)
+        try await h.server.reply(CoveOps.pluginAnswer.name, with: [String: String]())
+        inbox.edit(a) { $0.reason = " Not Friday\n" }
+        #expect(await inbox.decide(a, allow: true, card: choice) == false)
+        #expect(await sent(CoveOps.pluginAnswer.name, h).isEmpty)
+        inbox.edit(a) { $0.reason = " \n " }
+        #expect(await inbox.decide(a, allow: true, card: choice))
+        let call = await sent(CoveOps.pluginAnswer.name, h).first
+        #expect(call?["allow"]?.boolValue == true && call?["reason"] == nil)
+        #expect(call?["choices"]?["slot"]?.stringValue == "a")
+    }
+
+    @Test func aRefusedDecisionCanBeMadeAgainAndOneOnItsWayCannotBeChanged() async throws {
+        let (h, inbox) = try await harness([plugin("a")])
+        let a = try item("a", h)
+        await h.server.reject(CoveOps.pluginAnswer.name, name: "internal")
+        inbox.edit(a) { $0.reason = " Monday " }
+        #expect(await inbox.decide(a, allow: false, card: choice) == false)
+        #expect(!inbox.draft(of: a).sending && inbox.draft(of: a).failure?.details == "internal")
+        try await h.server.reply(CoveOps.pluginAnswer.name, with: [String: String]())
+        #expect(await inbox.decide(a, allow: false, card: choice))
+        // The hub has it: until its row goes nothing on the card changes, and nothing is sent twice.
+        inbox.edit(a) { $0.reason = "Tuesday" }
+        #expect(inbox.draft(of: a).reason == " Monday ")
+        #expect(await inbox.decide(a, allow: false, card: choice) == false)
+        #expect(await sent(CoveOps.pluginAnswer.name, h).map { $0["reason"]?.stringValue } == ["Monday", "Monday"])
+    }
+
+    @Test func aDecisionWithoutAnAnswerStaysLockedUntilTheCardIsOpenedAgain() async throws {
+        let (h, inbox) = try await harness([plugin("a")])
+        let a = try item("a", h)
+        try await h.server.reply(CoveOps.pluginAnswer.name, with: "unreadable")
+        inbox.edit(a) { $0.reason = "Monday" }
+        #expect(await inbox.decide(a, allow: false, card: choice) == false)
+        #expect(inbox.draft(of: a).sending && inbox.draft(of: a).failure != nil)
+        inbox.openCard(a)
+        #expect(!inbox.draft(of: a).sending && inbox.draft(of: a).failure == nil)
+        #expect(inbox.draft(of: a).revision == "Monday")
+    }
+
+    @Test func aCardWithoutAPreviewLeavesItsActionToTheApp() throws {
+        let card = try JSONDecoder().decode(
+            PluginApprovalResult.self,
+            from: Data(#"{"plugin":"Demo","title":"Book","blocks":[{"kind":"text","text":"Room A"}]}"#.utf8))
+        #expect(card.understood && card.verb == nil)
+    }
+
+    @Test func futureCardsCanOnlyBeDeclined() throws {
+        let card = try JSONDecoder().decode(
+            PluginApprovalResult.self,
+            from: Data(#"{"plugin":"Mail","title":"New kind","verb":"Send","blocks":[{"kind":"future"}]}"#.utf8))
+        #expect(!card.understood)
+    }
+
     @Test func aRowThatIsTickedOffStaysToBeTakenBack() async throws {
         let (h, inbox) = try await harness([entry("a"), entry("b")])
         try await h.server.reply(
@@ -56,6 +192,33 @@ struct InboxModelTests {
         await answered(inbox)
         #expect(await sent(CoveOps.inboxDone.name, h).map { $0["version"]?.intValue } == [1])
         #expect(await sent(CoveOps.inboxRestore.name, h).map { $0["version"]?.intValue } == [2])
+    }
+
+    @Test func aCardTakesOnlyWhatItShowed() async throws {
+        var row = entry("mail", .pending)
+        row.request = "e3"
+        row.event = .init(type: "mail", test: false, count: 3)
+        let (h, inbox) = try await harness([row])
+        let done = InboxDoneResult(entry: entry("part", .pending, state: .done, version: 1), remaining: row)
+        try await h.server.reply(CoveOps.inboxDone.name, with: done)
+        try await h.server.reply(
+            CoveOps.inboxRestore.name, with: InboxDoneResult(entry: entry("part", .pending, version: 2)))
+        // The card was opened at the second; a third has come since.
+        inbox.move(
+            try item("mail", h), to: .done,
+            shown: .init(through: "e2", title: "Second", at: "2026-12-07T00:59:00.000Z", count: 2))
+        #expect(rows(inbox) == ["mail", "(mail/e2)"])
+        await answered(inbox)
+        let call = await sent(CoveOps.inboxDone.name, h).first
+        #expect(call?["entry"]?.stringValue == "mail" && call?["through"]?.stringValue == "e2")
+        #expect(call?["version"] == nil)
+        // Taken back it is an entry of its own.
+        inbox.undo(ScopedEntryID(domainID: h.domain.id, entryID: "mail/e2"))
+        h.domain.replaceInbox([row, entry("part", .pending, version: 2)], cursor: nil)
+        await answered(inbox)
+        let back = await sent(CoveOps.inboxRestore.name, h).first
+        #expect(back?["entry"]?.stringValue == "part" && back?["version"]?.intValue == 1)
+        #expect(Set(rows(inbox)) == ["mail", "part"])
     }
 
     @Test func leftAloneItGoesByItself() async throws {

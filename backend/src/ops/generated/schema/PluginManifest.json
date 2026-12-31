@@ -23,6 +23,10 @@
       "minLength": 1,
       "maxLength": 200
     },
+    "icon_ground": {
+      "type": "string",
+      "pattern": "^#[a-fA-F0-9]{6}$"
+    },
     "icon": {
       "description": "A square PNG in the plugin's folder.",
       "type": "string",

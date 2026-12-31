@@ -34,6 +34,7 @@ import {
 import { parseCliArgs } from "./parse.js";
 import { installPlugin, newPlugin } from "./plugins.js";
 import { explainReceipt } from "./receipt.js";
+import { callWithFiles } from "./tool-files.js";
 import { type CliCaller, type WaitOutcome, waitForLetter, waitForSessions } from "./wait.js";
 
 export interface ThinCliEnv {
@@ -90,6 +91,7 @@ async function withReply(call: CliCaller, item: CliWaitItem, receipts: Map<strin
 async function physicalDirectory(params: JsonValue): Promise<JsonValue> {
   if (!isJsonObject(params)) return params;
   // What a scheduled task does says where, like a session.
+  if (isJsonObject(params.target)) return { ...params, target: await physicalDirectory(params.target) };
   if (isJsonObject(params.changes)) return { ...params, changes: await physicalDirectory(params.changes) };
   if (isJsonObject(params.action)) return { ...params, action: await physicalDirectory(params.action) };
   const at = async (here: JsonObject): Promise<JsonObject> => {
@@ -140,7 +142,7 @@ export async function runThinCli(argv: readonly string[], env: ThinCliEnv, deps:
   });
 
   if (action.kind === "help") {
-    writeOut(renderHelpText(env.executable));
+    writeOut(action.command ?? renderHelpText(env.executable));
     return 0;
   }
   if (action.kind === "skill") {
@@ -169,7 +171,7 @@ export async function runThinCli(argv: readonly string[], env: ThinCliEnv, deps:
     call: async (op, params, files) =>
       client.call({
         op,
-        ...(files && { files }),
+        ...(files && { files: env.sessionId ? files : files.map((path) => resolve(env.cwd ?? process.cwd(), path)) }),
         params: await physicalDirectory(params),
         ...(env.sessionId === undefined ? {} : { sessionId: env.sessionId }),
       }),
@@ -248,7 +250,7 @@ async function editTopic(a: Extract<CliAction, { kind: "topic_repo" }>, context:
 }
 
 async function runCall(op: string, params: JsonValue, context: RunContext): Promise<number> {
-  const response = await context.call.call(op, params);
+  const response = op === "plugin/call_tool" && isJsonObject(params) ? await callWithFiles(context.call.call, params) : await context.call.call(op, params);
   if (!response.ok) return context.fail(response.error);
   context.writeOut(formatCliSuccess(op, op === "session/prompt" ? await explainReceipt(context.call, response.result) : response.result, context.mode, params));
   return 0;
@@ -278,6 +280,10 @@ function letterReceipt(call: CliCaller, receipt: JsonObject, result: { timedOut:
   if (delivery.turn || delivery.state === "failed" || delivery.state === "cancelled") return "final";
 }
 
+function letterSession(receipt: JsonObject, input: string, fallback: string) {
+  return typeof receipt.session === "string" ? receipt.session : (sessionOfLetter(input) ?? fallback);
+}
+
 async function runSend(action: Extract<CliAction, { kind: "send" }>, context: RunContext): Promise<number> {
   const original = action.call.params;
   const params = action.now && isJsonObject(original) ? { ...original, when_busy: "steer" } : original;
@@ -289,7 +295,7 @@ async function runSend(action: Extract<CliAction, { kind: "send" }>, context: Ru
     return 0;
   }
   if (!isJsonObject(receipt) || typeof receipt.input_id !== "string") return context.fail(internal("missing letter ID"));
-  const session = sessionOfLetter(receipt.input_id) ?? action.session;
+  const session = letterSession(receipt, receipt.input_id, action.session);
   const result = await waitForLetter({ call: context.call, scheduler: context.scheduler, now: context.now, timeoutMs: action.wait.timeoutSeconds * SECOND_MS }, session, receipt.input_id);
   if (!result.ok) return context.fail(result.error);
   const { delivery, reply, timedOut } = result;
@@ -316,8 +322,9 @@ async function runCreate(action: Extract<CliAction, { kind: "create" }>, context
   const response = await context.call.call(action.call.op, action.call.params);
   if (!response.ok) return context.fail(response.error);
   const parsed = OPS["session/create"].result.safeParse(response.result);
-  if (!parsed.success) return context.fail(internal("malformed session/create result from the local node"));
-  const session = parsed.data.session.id;
+  const forwarded = action.call.op === "plugin/forward" && isJsonObject(response.result) ? response.result.session : undefined;
+  const session = parsed.success ? parsed.data.session.id : forwarded;
+  if (typeof session !== "string") return context.fail(internal("malformed create result from the local node"));
   const outcome = await waitForSessions({
     targets: [{ session, needsTurn: true }],
     any: true,
@@ -372,7 +379,7 @@ async function runWait(sessions: readonly string[], any: boolean, timeoutSeconds
   return 0;
 }
 
-export { CLI_OPS, CLI_SUBCOMMANDS, getCliAbpParamsSchema, getCliOpSpec, isCliCallableOp, renderHelpText, renderSkillDoc } from "./catalog.js";
+export { CLI_OPS, CLI_SUBCOMMANDS, getCliAbpParamsSchema, getCliOpSpec, isCliCallableOp, renderCommandHelp, renderHelpText, renderSkillDoc } from "./catalog.js";
 export { type CliClientOptions, type CliClientResult, CliSocketClient } from "./client.js";
 export { type CliError, cliExitCodeOf, formatCliError, formatCliSuccess, type OutputMode, shouldUseJson } from "./output.js";
 export { type CliAction, type CliGlobalMeta, type ParseCliOptions, parseCliArgs } from "./parse.js";

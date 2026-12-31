@@ -70,11 +70,14 @@ function formatWorktreeRows(workspace: Record<string, JsonValue>): (readonly str
 function formatTaskRow(item: Record<string, JsonValue>): readonly string[] {
   const last = isRecord(item.last_run) ? item.last_run : {};
   const state = item.paused === true ? "paused" : last.state === "running" ? "running" : "on";
-  return [stringifyCell(item.id), stringifyCell(item.name), state, stringifyCell(item.next_at), stringifyCell(last.state), stringifyCell(item.queued)];
+  const event = Array.isArray(item.triggers) ? item.triggers.find((x) => isRecord(x) && x.kind === "event") : undefined;
+  const next = isRecord(event) && Array.isArray(event.types) ? String(event.plugin) + ":" + event.types.join(",") : item.next_at;
+  return [stringifyCell(item.id), stringifyCell(item.name), state, stringifyCell(next), stringifyCell(last.state), stringifyCell(item.queued)];
 }
 
 function formatRunRow(item: Record<string, JsonValue>): readonly string[] {
-  return [stringifyCell(item.id), stringifyCell(item.planned_at), stringifyCell(item.state), stringifyCell(item.session), stringifyCell(item.reason ?? item.summary ?? "")];
+  const detail = [isRecord(item.event) ? String(item.event.id) + " " + String(item.event.title) : undefined, item.reason ?? item.summary].filter(Boolean).join(" · ");
+  return [stringifyCell(item.id), stringifyCell(item.planned_at), stringifyCell(item.state), stringifyCell(item.session), stringifyCell(detail)];
 }
 
 function formatBranchRow(item: Record<string, JsonValue>): readonly string[] {
@@ -170,8 +173,9 @@ export function pendingCards(result: JsonValue): JsonValue[] {
 
 /** Formats a successful operation result for stdout. */
 export function formatCliSuccess(op: string, result: JsonValue, mode: OutputMode, params?: JsonValue): string {
+  result = eventDetails(op, result);
   if (op === "session/get" && isRecord(result)) result = { ...result, interactions: pendingCards(result) };
-  if (shouldUseJson(mode)) return `${JSON.stringify(result, null, 2)}\n`;
+  if (shouldUseJson(mode) || op === "plugin/events" || op === "plugin/get") return `${JSON.stringify(result, null, 2)}\n`;
   if (isRecord(result)) {
     if (op === "session/read") return formatRead(result, isRecord(params) && params.latest !== true);
     const table = formatOpTable(op, result);
@@ -278,4 +282,22 @@ export function formatCloseItems(items: readonly CliCloseItem[], mode: OutputMod
 export function formatCliError(error: CliError, mode: OutputMode): string {
   if (shouldUseJson(mode)) return `${JSON.stringify({ error, hint: errorHint(error) }, null, 2)}\n`;
   return `cove: ${errorText(error)}`;
+}
+
+function eventDetails(op: string, result: JsonValue): JsonValue {
+  if (!isRecord(result)) return result;
+  if (op === "plugin/events" && Array.isArray(result.items)) return { ...result, items: result.items.filter(isRecord).map((e) => ({ ...e, in_inbox: !!e.entry, delivered_to: e.session ?? null })) };
+  if (op !== "plugin/get" || !isRecord(result.manifest)) return result;
+  const m = result.manifest;
+  const rows = (x: JsonValue | undefined) => (Array.isArray(x) ? x.filter(isRecord) : []);
+  const tasks = rows(result.automations);
+  const rules = rows(result.inbox);
+  return {
+    ...result,
+    manifest: {
+      ...m,
+      tools: rows(m.tools).map((t) => ({ ...t, confirm: t.confirm === true })),
+      events: rows(m.events).map((e) => ({ ...e, in_inbox: rules.some((r) => r.type === e.type), automations: tasks.filter((t) => Array.isArray(t.types) && t.types.includes(e.type ?? "")) })),
+    },
+  };
 }

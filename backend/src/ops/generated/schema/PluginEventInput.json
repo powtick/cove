@@ -40,6 +40,10 @@
     "body": {
       "type": "string"
     },
+    "blocks": {
+      "description": "Optional read-only blocks. Invalid blocks fall back to the body.",
+      "$ref": "JsonValue.json"
+    },
     "link": {
       "$ref": "PluginLink.json"
     },

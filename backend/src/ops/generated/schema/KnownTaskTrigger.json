@@ -24,6 +24,39 @@
         "rule",
         "timezone"
       ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "event"
+        },
+        "plugin": {
+          "type": "string",
+          "minLength": 1
+        },
+        "types": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "sources": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "$ref": "PluginAccount.json"
+          }
+        }
+      },
+      "required": [
+        "kind",
+        "plugin",
+        "types"
+      ]
     }
   ]
 }

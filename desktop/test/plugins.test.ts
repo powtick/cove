@@ -4,8 +4,9 @@ import type { Plugin, PluginManifest } from "@cove/backend/ops";
 import { makeT } from "../../design/strings/format.js";
 import { CoveError } from "../src/renderer/src/data/link";
 import { additions } from "../src/renderer/src/plugins/additions";
-import { failureText, pluginToolName, troubleOf } from "../src/renderer/src/plugins/text";
-import { argumentsOf, blankArguments, parsedArguments } from "../src/renderer/src/plugins/tool-arguments";
+import { readPicture, usePictures } from "../src/renderer/src/plugins/pictures";
+import { failureText, pluginTool, troubleOf } from "../src/renderer/src/plugins/text";
+import { argumentsOf, blankArguments, canTry, parsedArguments } from "../src/renderer/src/plugins/tool-arguments";
 import strings from "../src/shared/strings.json";
 
 const t = makeT(strings.zh);
@@ -74,9 +75,9 @@ test("an update says what it adds, and nothing when it adds nothing", () => {
 
 test("a session's step names a plugin's tool in the plugin's words", () => {
   const lark = plugin({ key: "lark-2", name: "飞书", tools: [{ name: "send__now", title: "发送消息" }] });
-  expect(pluginToolName([lark], { server: "cove", tool: "lark-2__send__now" })).toBe("飞书 · 发送消息");
+  expect(pluginTool([lark], { server: "cove", tool: "lark-2__send__now" })?.title).toBe("飞书 · 发送消息");
   for (const mcp of [undefined, { server: "docs", tool: "lark-2__send__now" }, { server: "cove", tool: "gone__send" }, { server: "cove", tool: "lark-2__other" }])
-    expect(pluginToolName([lark], mcp)).toBeUndefined();
+    expect(pluginTool([lark], mcp)).toBeUndefined();
 });
 
 test("a tool's arguments start with the required ones and have to be one object", () => {
@@ -88,4 +89,34 @@ test("a tool's arguments start with the required ones and have to be one object"
   expect(JSON.parse(blankArguments(schema))).toEqual({ to: "" });
   expect(parsedArguments('{"to":"a"}')).toEqual({ to: "a" });
   for (const text of ["", "[]", '"a"', "{to"]) expect(parsedArguments(text)).toBeUndefined();
+});
+
+test("a plugin's picture is read once and is there at once from then on; one that could not be read is asked for again", async () => {
+  const shown = () => usePictures.getState().hash;
+  let asked = 0;
+  const read = (png: string | null) => () => {
+    asked++;
+    return png === null ? Promise.reject(new CoveError("not_connected")) : Promise.resolve({ png });
+  };
+  const first = readPicture("hash", read(null));
+  // Not known yet is not the same as none: only then does the module's mark stand in.
+  expect(shown()).toBeUndefined();
+  await Promise.all([first, readPicture("hash", read("other"))]);
+  expect([shown(), asked]).toEqual([null, 1]);
+  await readPicture("hash", read("AA"));
+  await readPicture("hash", read("BB"));
+  expect([shown(), asked]).toEqual(["data:image/png;base64,AA", 2]);
+});
+
+test("trying a tool omits optional file fields and requires a device when a file is mandatory", () => {
+  const file = { type: "string", format: "file" };
+  const schema = { type: "object", properties: { copy: file, docs: { type: "array", items: file }, note: { type: "string" } }, required: ["note"] };
+  expect(canTry(schema)).toBe(true);
+  expect(argumentsOf(schema)).toEqual([{ name: "note", text: "" }]);
+  expect(JSON.parse(blankArguments(schema))).toEqual({ note: "" });
+  for (const key of ["copy", "docs"]) {
+    const required = { ...schema, required: [key] };
+    expect(canTry(required)).toBe(false);
+    expect(blankArguments(required)).toBe("{}");
+  }
 });

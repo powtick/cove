@@ -80,6 +80,7 @@ public struct SessionFailure: Hashable, Sendable {
         case gitFailed
         case changedElsewhere
         case timeOver, timePassed
+        case noMatchingEvent
         case runStarted
     }
 
@@ -205,6 +206,7 @@ public struct SessionFailure: Hashable, Sendable {
             case CoveErrorName.conflict.rawValue: .changedElsewhere
             case CoveErrorName.invalidRule.rawValue: .timeOver
             case CoveErrorName.onceDone.rawValue: .timePassed
+            case CoveErrorName.noMatchingEvent.rawValue: .noMatchingEvent
             case CoveErrorName.runStarted.rawValue: .runStarted
             default: nil
             }
@@ -411,6 +413,7 @@ public struct SessionFailure: Hashable, Sendable {
         case .changedElsewhere: NSLocalizedString("it was changed elsewhere", comment: "")
         case .timeOver: NSLocalizedString("this time won’t come", comment: "")
         case .timePassed: NSLocalizedString("its time has passed", comment: "")
+        case .noMatchingEvent: NSLocalizedString("No matching event", comment: "Automation")
         case .runStarted: NSLocalizedString("the run has started", comment: "")
         }
     }

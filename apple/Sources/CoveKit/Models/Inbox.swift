@@ -19,29 +19,35 @@ public struct InboxItem: Identifiable, Hashable, Sendable {
     public enum Place: Sendable { case open, later }
     public enum Tab: CaseIterable, Sendable { case todo, unread, later }
     /// What it came from, in the order the page has them.
-    public enum Source: CaseIterable, Sendable { case sessions, topics, automations }
+    public enum Source: CaseIterable, Sendable { case sessions, topics, automations, plugins }
 
-    public let id: ScopedEntryID
+    public private(set) var id: ScopedEntryID
     public let kind: Kind
     public var place: Place
     public let version: Int
     public let session: ScopedSessionID?
+    public private(set) var event: InboxEntry.EventEntry?
+    public let plugin: String?
+    public let pluginIcon: String?
+    public let pluginName: String?
+    public let device: String?
     public let task: ScopedTaskID?
     /// The topic its session is in, while there is such a topic.
     public let topic: ScopedTopicID?
     public let source: Source
     /// The background agent it is about, seen from its session.
     public let rootAgent: String?
-    public let request: String
+    public private(set) var request: String
     public let occurrence: String
     let card: String?
+    public var pluginRequest: Bool { card == "plugin" }
     /// Its agent stands still until it is answered: it cannot be ticked off.
     public let waits: Bool
     let reason: String?
     let preview: String?
-    public let title: String
+    public private(set) var title: String
     public let agent: String?
-    public let at: String
+    public private(set) var at: String
     public let seen: Bool
 
     /// What the lists say of its session: the topic it is in, whether an automation opened it, its title and agent.
@@ -59,10 +65,18 @@ public struct InboxItem: Identifiable, Hashable, Sendable {
         place = entry.state == .later ? .later : .open
         version = entry.version
         session = entry.session.map { ScopedSessionID(domainID: domainID, sessionID: $0) }
+        event = entry.event
+        plugin = entry.plugin
+        pluginIcon = entry.pluginIcon
+        pluginName = entry.pluginName
+        device = entry.device
         task = entry.task.map { ScopedTaskID(domainID: domainID, taskID: $0) }
         let inside = (known == nil ? entry.topic : known?.topic).flatMap { topics.contains($0) ? $0 : nil }
         topic = inside.map { ScopedTopicID(domainID: domainID, topicID: $0) }
-        source = topic != nil ? .topics : entry.task != nil || known?.automated == true ? .automations : .sessions
+        source =
+            entry.event != nil
+            ? .plugins
+            : topic != nil ? .topics : entry.task != nil || known?.automated == true ? .automations : .sessions
         rootAgent = entry.background?.rootAgent
         request = entry.request
         occurrence = entry.occurrence
@@ -74,6 +88,15 @@ public struct InboxItem: Identifiable, Hashable, Sendable {
         agent = known?.agent ?? entry.agent
         at = entry.at.rawValue
         seen = entry.seen
+    }
+
+    /// What an event's card showed of it, as a row of its own.
+    func part(_ shown: InboxModel.Glimpse) -> InboxItem {
+        var part = self
+        part.id = ScopedEntryID(domainID: id.domainID, entryID: "\(id.entryID)/\(shown.through)")
+        (part.request, part.title, part.at) = (shown.through, shown.title, shown.at)
+        part.event?.count = shown.count
+        return part
     }
 
     public var tab: Tab { place == .later ? .later : kind == .done ? .unread : .todo }
@@ -213,7 +236,21 @@ public enum InboxRules {
 extension InboxItem {
     /// What it says: the question, what is asked for, the start of the reply or what went wrong, in the words it came
     /// in. Unlike a notification it names the command or file a permission is for.
+    public var subtitle: String {
+        guard let event else { return title }
+        let count =
+            event.count > 1
+            ? String(format: NSLocalizedString("%lld events", comment: "Plugin events in one inbox row"), event.count)
+            : nil
+        let line = [
+            event.test ? NSLocalizedString("Test", comment: "Test event") : nil, event.actor, event.source, count,
+        ].compactMap(\.self)
+            .joined(separator: " · ")
+        return line.isEmpty ? (pluginName ?? "") : line
+    }
+
     public var text: String {
+        if event != nil { return title }
         let said = preview.flatMap { $0.isEmpty ? nil : $0 }
         switch kind {
         case .pending: return asked(said)
@@ -233,6 +270,7 @@ extension InboxItem {
         func with(_ format: String, _ what: String) -> String { String(format: format, what) }
         let waiting = said ?? NSLocalizedString("Needs action", comment: "Session state")
         switch card {
+        case "plugin": return waiting
         case "permission":
             guard let said else { return NSLocalizedString("Approval requested", comment: "Inbox") }
             return with(NSLocalizedString("Approval requested: %@", comment: "Inbox"), said)

@@ -6,7 +6,8 @@ import { gzipSync } from "node:zlib";
 import type { JsonObject } from "@agent-bridge/protocol";
 
 import type { HubApp } from "../../src/hub/app.js";
-import { insertPluginEvent } from "../../src/hub/db/repos/plugin-events.js";
+import { saveApproval } from "../../src/hub/db/repos/plugin-approvals.js";
+import { insertPluginEvents } from "../../src/hub/db/repos/plugin-events.js";
 import { changePlugin, insertPlugin, saveLibrary } from "../../src/hub/db/repos/plugins.js";
 import { jsonObject } from "../../src/hub/handlers/context.js";
 import type { PluginMachine } from "../../src/hub/modules/plugins/module.js";
@@ -81,13 +82,30 @@ export async function seedPlugins(db: SqlDatabase, seed: Seed, box: SecretBox, m
   for (const [id, key] of [[ids.plugin, pluginKey] as const, ...(more ? [[ids.secondPlugin, "second"] as const] : [])]) {
     const folder = `folder-${key}`;
     await mkdir(join(machine.root, "installed", folder), { recursive: true });
+    await writeFile(join(machine.root, "installed", folder, "icon.png"), iconPng);
     await db.transaction(async (tx) => {
       await insertPlugin(tx, { id, library: { id: ids.pluginLibrary, path: "plugins/fixture" }, key, folder, manifest: pluginManifest, icon }, at);
       await changePlugin(tx, id, { account, settings: pluginSettings, sealed: box.seal(id, JSON.stringify({ token: "fixture-token" })) }, at, false);
     });
   }
-  await db.transaction((tx) => insertPluginEvent(tx, { id: ids.pluginEvent, plugin: ids.plugin, event: pluginEvent, test: false }, at));
-  if (more) await db.transaction((tx) => insertPluginEvent(tx, { id: ids.secondPluginEvent, plugin: ids.plugin, event: { ...pluginEvent, id: "message-2" }, test: false }, at));
+  await saveApproval(
+    db,
+    "fixture-approval",
+    {
+      plugin: ids.plugin,
+      folder: "folder-" + pluginKey,
+      account: account.id,
+      name: "send",
+      arguments: { text: "hi" },
+      caller: {},
+      tool: { name: "send", title: "Send", description: "Send", input_schema: {}, confirm: true },
+      card: { title: "Review message", plugin: "Fixture", verb: "Send", blocks: [{ kind: "text", text: "hi" }] },
+    },
+    at,
+    new Date(at.getTime() + 86400000),
+  );
+  await db.transaction((tx) => insertPluginEvents(tx, ids.plugin, [{ id: ids.pluginEvent, event: pluginEvent, test: false }], at));
+  if (more) await db.transaction((tx) => insertPluginEvents(tx, ids.plugin, [{ id: ids.secondPluginEvent, event: { ...pluginEvent, id: "message-2" }, test: false }], at));
   await mkdir(join(machine.root, "icons"), { recursive: true });
   await writeFile(join(machine.root, "icons", `${icon}.png`), iconPng);
   const upload = packed({ ...libraryFiles, "plugins/fixture/cove-plugin.json": JSON.parse(JSON.stringify(upgradedManifest)) });

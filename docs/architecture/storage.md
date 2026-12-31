@@ -56,6 +56,7 @@ The hub depends on only one database connection string, `database_url`, and is n
   - **Type**: judged by the first few bytes; PNG, JPEG, GIF, WebP, HEIC/HEIF and AVIF count as images, and PDF is recognized as `application/pdf`; when a client says image but the bytes do not match, it is treated as an ordinary file (`application/octet-stream`), and others keep the client's type.
   - **Cleanup** (`cleanup_uploads`, 500 rows per batch): expired uploads are deleted, along with unfinished ones and their partial files; when there is no upload, no session uses it, and nobody has uploaded the same content again within 7 days, the row is deleted then the file. When deleting a file it is first moved aside, then the row checked again, and if someone happened to finish uploading the same content meanwhile it is put back.
 
+- **Tool inputs** live in `plugins/.calls/.uploads/` with random names and owner-only permissions. These staging files are outside backups and the permanent attachment catalogue. A restored request cannot run if its files are missing.
 - **Plugins**: `plugins/` in the hub data directory holds the installed packages, icons, the libraries' archives and one data folder per plugin ([plugins.md](plugins.md)); accounts, settings and events are in the database.
 
 ## Behavior bounds when the hub is offline

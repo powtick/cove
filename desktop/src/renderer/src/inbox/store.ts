@@ -3,9 +3,10 @@
 
 import { create } from "zustand";
 import { runDetached } from "../../../shared/detached";
+import type { Attachment } from "../conversation";
 import { recordWriteFailure } from "../data/actions";
 import type { HubData } from "../data/hub";
-import { entriesOf, markOp, moveEntryOp } from "../data/inbox";
+import { entriesOf, Marks, markOp } from "../data/inbox";
 import { CoveError } from "../data/link";
 import { live } from "../data/live";
 import { INBOX_OPS, useOpsState } from "../data/ops-state";
@@ -13,7 +14,20 @@ import { holds, type Matter, type MatterType, type Moved, type Moves, type Tab, 
 import { recordAction } from "../store";
 import { moveSample, sampleEntries, watchSample } from "./sample";
 
+/** What was picked and written on a plugin request's card, and where sending it stands. */
+export interface Decision {
+  readonly file?: Attachment | undefined;
+  readonly choices?: Record<string, string | string[]>;
+  readonly reason: string;
+  readonly busy: boolean;
+  readonly error?: unknown;
+}
+
 interface InboxState {
+  /** The entry whose card is open. */
+  readonly approval?: string | undefined;
+  /** By entry: a card closed half-way opens again as it was left, until its request is over. */
+  readonly decisions: Readonly<Record<string, Decision>>;
   /** Every domain's, in no order. */
   readonly entries: readonly Matter[];
   readonly tab: Tab;
@@ -24,9 +38,37 @@ interface InboxState {
   readonly moves: Moves;
 }
 
-export const useInbox = create<InboxState>()(() => ({ entries: live ? [] : sampleEntries(), tab: "todo", type: null, open: [], moves: {} }));
+export const useInbox = create<InboxState>()(() => ({ entries: live ? [] : sampleEntries(), decisions: {}, tab: "todo", type: null, open: [], moves: {} }));
 
-if (!live) watchSample((entries) => useInbox.setState({ entries }));
+const EMPTY: Decision = { reason: "", busy: false };
+
+/** Opens an entry's card, or closes the one open. An attempt that came to no answer is not held against the next one. */
+export function openDecision(id: string | undefined) {
+  useInbox.setState((s) => {
+    if (s.approval === id) return s;
+    if (id === undefined) return { approval: undefined };
+    const { error, file: _file, ...draft } = s.decisions[id] ?? EMPTY;
+    return { approval: id, decisions: { ...s.decisions, [id]: error === undefined ? draft : { ...draft, busy: false } } };
+  });
+}
+
+export function updateDecision(id: string, patch: Partial<Decision>) {
+  useInbox.setState((s) => {
+    const before = s.decisions[id];
+    return before ? { decisions: { ...s.decisions, [id]: { ...before, ...patch } } } : s;
+  });
+}
+
+/** A request that is over takes its card and what was written on it along. */
+function settle(s: InboxState, entries: readonly Matter[]): Pick<InboxState, "approval" | "decisions"> {
+  const over = (id: string) => s.entries.some((entry) => entry.id === id) && !entries.some((entry) => entry.id === id);
+  return {
+    approval: s.approval !== undefined && over(s.approval) ? undefined : s.approval,
+    decisions: Object.fromEntries(Object.entries(s.decisions).filter(([id]) => !over(id))),
+  };
+}
+
+if (!live) watchSample((entries) => useInbox.setState((s) => ({ entries, ...settle(s, entries) })));
 
 const same = (a: readonly Matter[], b: readonly Matter[]) => a.length === b.length && a.every((entry, i) => entry === b[i]);
 
@@ -36,7 +78,7 @@ export function showInbox(hub: HubData): void {
   useInbox.setState((s) => {
     const left = Object.entries(s.moves).filter(([, moved]) => holds(entries, moved));
     if (same(s.entries, entries) && left.length === Object.keys(s.moves).length) return s;
-    return { entries, moves: Object.fromEntries(left) };
+    return { entries, moves: Object.fromEntries(left), ...settle(s, entries) };
   });
 }
 
@@ -52,33 +94,28 @@ function forget(id: string, moved: Moved): void {
   });
 }
 
-/** The version each entry has after the last mark sent for it. */
-const sent = new Map<string, Promise<number>>();
+const marks = new Marks();
 
 /** Shows the move at once and sends it. One that comes too late (the entry changed, or is over) leaves it as the hub has it. */
-function move(moved: Moved, to: Moved["to"]): void {
+function move(moved: Moved, to: Moved["to"], card?: { readonly of: Matter; readonly through: string }): void {
   const { entry } = moved;
   const { id } = entry;
   useInbox.setState((s) => ({ moves: { ...s.moves, [id]: moved } }));
-  setTimeout(() => forget(id, moved), UNDO_MS);
+  setTimeout(() => {
+    forget(id, moved);
+    if (!useInbox.getState().moves[id]) marks.forget(id);
+  }, UNDO_MS);
   useOpsState.getState().clearError(INBOX_OPS);
-  recordAction({ action: markOp(to), entry: id });
-  if (!live) return moveSample(entry, to);
-  const runtime = live;
-  const before = sent.get(id);
-  const run = Promise.resolve(before)
-    .catch(() => undefined)
-    .then((version) => moveEntryOp(runtime, id, Math.max(entry.version, version ?? 0), to));
-  sent.set(id, run);
-  const settled = run
-    .then(() => undefined)
+  recordAction({ action: markOp(to), entry: card?.of.id ?? id, ...(card && { through: card.through }) });
+  if (!live) return moveSample(card?.of ?? entry, to, card?.through);
+  const settled = marks
+    .send(live, id, card?.of ?? entry, to, card?.through)
+    // What a card showed is back as an entry of its own: that one is the row now.
+    .then((marked) => marked.id !== id && moved.back && forget(id, moved))
     .catch((error: unknown) => {
       forget(id, moved);
       if (error instanceof CoveError && error.name === "conflict") return;
       recordWriteFailure(INBOX_OPS, { hubId: entry.domain, op: `_cove/${markOp(to)}`, error });
-    })
-    .finally(() => {
-      if (sent.get(id) === run) sent.delete(id);
     });
   runDetached("inbox.move", settled);
 }
@@ -86,8 +123,30 @@ function move(moved: Moved, to: Moved["to"]): void {
 /** Ticks an entry off, puts it off, or takes one that was put off back among the others. */
 export const moveEntry = (entry: Matter, to: Moved["to"]) => move({ entry, to }, to);
 
+/** What an event's card showed of its entry, from the latest event it had. */
+export interface Glimpse {
+  readonly through: string;
+  readonly title: string;
+  readonly at: string;
+  readonly count: number;
+}
+
+/** From its card, only what that showed: where more came since, that stays on the row, and what was shown leaves as a row of its own. */
+export function moveShown(entry: Matter, to: Moved["to"], { through, title, at, count }: Glimpse): void {
+  if (to === "open") return moveEntry(entry, to);
+  const shown = entry.request === through || !entry.event ? entry : { ...entry, id: `${entry.id}/${through}`, request: through, title, at, event: { ...entry.event, count } };
+  move({ entry: shown, to }, to, { of: entry, through });
+}
+
 /** Takes a move back while its row is still there. */
 export function undo(id: string): void {
   const moved = useInbox.getState().moves[id];
   if (moved) move({ ...moved, back: true }, moved.entry.state);
+}
+
+export function backFromFile() {
+  const { approval, decisions } = useInbox.getState();
+  if (!approval || !decisions[approval]?.file) return false;
+  updateDecision(approval, { file: undefined });
+  return true;
 }

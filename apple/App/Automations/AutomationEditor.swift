@@ -10,6 +10,8 @@ struct AutomationEditor: View {
     @State private var showsEnvironment = false
     @State private var picker: AttachmentPicker?
     @State private var discarding = false
+    /// The list of what there is that is pushed.
+    @State private var listing: EventDestination.Kind?
 
     var body: some View {
         NavigationStack {
@@ -23,7 +25,7 @@ struct AutomationEditor: View {
                 }
                 AutomationTriggerFields(model: model)
                 AutomationActionFields(
-                    model: model, promptFocused: $promptFocused, picker: $picker,
+                    model: model, promptFocused: $promptFocused, picker: $picker, listing: $listing,
                     chooseEnvironment: {
                         promptFocused = false
                         showsEnvironment = true
@@ -35,6 +37,12 @@ struct AutomationEditor: View {
             }
             .disabled(model.saving)
             .scrollDismissesKeyboard(.interactively)
+            .navigationDestination(item: $listing) { kind in
+                if let coordinator = model.coordinator, let domain = model.domain {
+                    DestinationPage(
+                        coordinator: coordinator, domain: domain, kind: kind, destination: $model.destination)
+                }
+            }
             .navigationTitle(model.original == nil ? "New Automation" : "Edit Automation")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -81,7 +89,21 @@ private struct AutomationActionFields: View {
     @Bindable var model: AutomationEditorModel
     var promptFocused: FocusState<Bool>.Binding
     @Binding var picker: AttachmentPicker?
+    @Binding var listing: EventDestination.Kind?
     let chooseEnvironment: () -> Void
+    @State private var offers = EventOffers()
+
+    private func target(_ domain: DomainModel) -> some View {
+        EventDestinationPicker(
+            destination: $model.destination, offers: offers, topics: domain.hasModule(.topics), automation: true,
+            listing: $listing)
+    }
+    private var chip: AutomationEventTitle? {
+        guard let coordinator = model.coordinator, let domain = model.domain, let event = model.event else {
+            return nil
+        }
+        return AutomationEventTitle(coordinator: coordinator, domain: domain, event: event, chip: true)
+    }
 
     private var writes: NewSessionBox.Writes {
         model.writes ? .message : model.isCommand ? .command : .launch
@@ -91,20 +113,14 @@ private struct AutomationActionFields: View {
         let box = model.box
         Section("Action") {
             // A command's terminal ends with it: there is nothing to go on in.
-            if !model.isCommand {
-                let written = model.writtenSession.map { ($0, model.openSessionName($0)) }
-                Picker("Session", selection: $model.sessions) {
-                    Text("A new session each time").tag(AutomationSessions.each)
-                    Text("The same session").tag(AutomationSessions.same)
-                    if let (id, name) = written {
-                        Group {
-                            if let name { Text("To “\(name)”") } else { Text("The session was closed. Pick another") }
-                        }
-                        .tag(AutomationSessions.written(id))
-                    }
+            if !model.isCommand, let coordinator = model.coordinator, let domain = model.domain {
+                ViewThatFits(in: .horizontal) {
+                    HStack { target(domain) }.fixedSize(horizontal: true, vertical: false)
+                    VStack(alignment: .leading) { target(domain) }
                 }
-                .pickerStyle(.menu)
-                .tint(model.writes && written?.1 == nil ? CoveTheme.Colors.err : CoveTheme.Colors.text2)
+                .buttonStyle(.cove)
+                .font(CoveTheme.Typography.subheadline).foregroundStyle(CoveTheme.Colors.text2)
+                .task(id: domain.id) { offers = await coordinator.destinationOffers(in: domain) }
             }
             if !model.writes {
                 NewSessionTargetBar(
@@ -116,7 +132,7 @@ private struct AutomationActionFields: View {
             }
         }
         Section {
-            NewSessionBox(model: box, promptFocused: promptFocused, picker: $picker, writes: writes)
+            NewSessionBox(model: box, promptFocused: promptFocused, picker: $picker, writes: writes, event: chip)
                 .listRowInsets(EdgeInsets())
         } footer: {
             if !model.writes, let unavailable = box.unavailableReason { Text(verbatim: unavailable.sentence) }

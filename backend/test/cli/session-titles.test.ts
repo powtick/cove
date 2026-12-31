@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { parseCliArgs, renderHelpText, renderSkillDoc } from "../../src/cli/index.js";
+import { parseCliArgs, renderCommandHelp, renderHelpText, renderSkillDoc } from "../../src/cli/index.js";
 
 const parse = (args: string[]) => parseCliArgs(args, { resolveCwd: () => "/project", generateRequestId: () => "generated" });
 const title = `Review\n${"a".repeat(81)}`;
@@ -47,10 +47,9 @@ test("rename rejects a missing session or title and a blank title locally", () =
 });
 
 test("help and the installed skill distinguish the title from the address", () => {
-  for (const doc of [renderHelpText(), renderSkillDoc()]) {
-    expect(doc).toContain("[--name name] [--title title]");
-    const rename = doc.split("\n\n").find((section) => section.includes("cove rename <session> <title> [--request-id <id>]"));
-    expect(rename).toContain("The session ID and --name stay the same.");
-    expect(rename).toContain("capability_missing");
-  }
+  for (const doc of [renderHelpText(), renderSkillDoc()]) expect(doc).toContain("[--name name] [--title title]");
+  const rename = renderCommandHelp(["rename"]);
+  expect(rename).toContain("cove rename <session> <title> [--request-id <id>]");
+  expect(rename).toContain("capability_missing");
+  for (const doc of [rename, renderSkillDoc()]) expect(doc).toContain("The session ID and --name stay the same.");
 });

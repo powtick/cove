@@ -1,7 +1,9 @@
 // What the plugin pages read and ask: every domain's hub in the App, the sample in a browser tab. A failed request
 // rejects with a `CoveError`; `text.ts` puts it in words.
 import type { OpName, OpParams, OpResult, Plugin } from "@cove/backend/ops";
-import { useEffect, useMemo, useState } from "react";
+import sampleMail from "@design/fixtures/plugin-mail.png";
+import sampleMemory from "@design/fixtures/plugin-memory.png";
+import { useEffect, useMemo } from "react";
 import { useStore as useZustand } from "zustand";
 import { runDetached } from "../../../shared/detached";
 import { call, unwatch, watch } from "../data/cove";
@@ -11,6 +13,7 @@ import { live } from "../data/live";
 import { useDomainsOn, useModuleDomains } from "../nav/modules";
 import { bridge } from "../platform/electron";
 import { useStore } from "../store";
+import { readPicture, usePictures } from "./pictures";
 import { sampleAsk, sampleFolder, usePluginSample } from "./sample";
 
 export type PluginOp = Extract<OpName, `plugin/${string}`>;
@@ -72,33 +75,20 @@ export function useListed(domain: string): boolean {
   return !live || phase === "live";
 }
 
-const icons = new Map<string, Promise<string>>();
-
-/** A plugin's picture as a data address; undefined until it is there, and when there is none. */
-export function useIcon(domain: string, icon: string | undefined): string | undefined {
-  const [shown, setShown] = useState<{ readonly icon: string; readonly url: string }>();
+/** A plugin's picture as a data address, there at once when it was read before; null when there is none or its hub is out of reach, undefined while that is not known. */
+export function useIcon(domain: string, icon: string | undefined): string | null | undefined {
+  const ready = useReady(domain);
+  const out = useStore((s) => s.snap.domains.some((one) => one.id === domain && one.hub !== undefined));
+  const picture = usePictures((s) => (icon === undefined ? null : s[icon]));
   useEffect(() => {
-    if (icon === undefined) return;
-    let current = true;
-    // The id is the picture's hash: the same in every domain, and never another picture.
-    let url = icons.get(icon);
-    if (url === undefined) {
-      url = ask(domain, "plugin/icon", { icon }).then(({ png }) => `data:image/png;base64,${png}`);
-      icons.set(icon, url);
-      url.catch(() => icons.delete(icon));
-    }
-    runDetached(
-      "plugins.icon",
-      url.then((loaded) => {
-        if (current) setShown({ icon, url: loaded });
-      }),
-      () => undefined,
-    );
-    return () => {
-      current = false;
-    };
-  }, [domain, icon]);
-  return shown?.icon === icon ? shown?.url : undefined;
+    if (icon !== undefined && live && ready)
+      runDetached(
+        "plugins.icon",
+        readPicture(icon, () => ask(domain, "plugin/icon", { icon })),
+      );
+  }, [domain, icon, ready]);
+  if (live) return picture ?? (out ? null : picture);
+  return icon === "memory" ? sampleMemory : icon === "mail" ? sampleMail : null;
 }
 
 /** Calls `changed` when a plugin received something, while its events are on screen. */

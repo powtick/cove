@@ -6,7 +6,7 @@ import SwiftUI
 /// domain's hub, with the same views as a session file. It has no folder and no workspace: its links only scroll to
 /// its own headings, and nothing beside it is read.
 struct AttachmentFilePage: View {
-    let model: SessionDetailModel
+    let download: @MainActor (String) async throws -> DownloadedFile
     let attachment: TimelineAttachment
     @State private var state: FileLoadState<Loaded> = .idle
     @State private var showSource: Bool?
@@ -20,11 +20,15 @@ struct AttachmentFilePage: View {
     }
 
     init(model: SessionDetailModel, attachment: TimelineAttachment) {
-        self.model = model
+        self.init(attachment: attachment) { try await model.downloadAttachment(ref: $0) }
+    }
+
+    init(attachment: TimelineAttachment, download: @escaping @MainActor (String) async throws -> DownloadedFile) {
+        self.download = download
         self.attachment = attachment
         _handOff = State(
             initialValue: FileHandOff(name: attachment.name) {
-                guard let ref = attachment.ref, let file = try? await model.downloadAttachment(ref: ref) else {
+                guard let ref = attachment.ref, let file = try? await download(ref) else {
                     return nil
                 }
                 return try? await AttachmentPreviewFile.make(file.data, name: attachment.name)
@@ -161,7 +165,7 @@ struct AttachmentFilePage: View {
         }
         state = .loading
         do {
-            let file = try await model.downloadAttachment(ref: ref)
+            let file = try await download(ref)
             try Task.checkCancellation()
             let data = file.data
             if data.count <= FileFormats.attachmentTextBytes, !data.prefix(8192).contains(0),

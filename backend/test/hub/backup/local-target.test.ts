@@ -74,7 +74,7 @@ describe("LocalBackupTarget", () => {
 
   test("copies completed attachments but does not traverse or list transient dot directories", async () => {
     const files = join(root, "files-with-staging");
-    for (const rel of [".uploads", ".retiring", "ab/.staging"]) {
+    for (const rel of [".uploads", ".retiring", ".calls/.uploads", "ab/.staging"]) {
       await mkdir(join(files, rel), { recursive: true });
       await writeFile(join(files, rel, "transient"), "may disappear during backup");
     }
@@ -83,7 +83,7 @@ describe("LocalBackupTarget", () => {
     await target.create(backup);
     expect(await target.copyTree(backup, files, "data/files", undefined)).toEqual(["ab/kept"]);
     expect(await readFile(join(backup, "data", "files", "ab", "kept"), "utf8")).toBe("complete");
-    for (const rel of [".uploads", ".retiring", "ab/.staging"]) {
+    for (const rel of [".uploads", ".retiring", ".calls/.uploads", "ab/.staging"]) {
       await expect(stat(join(backup, "data", "files", rel))).rejects.toMatchObject({ code: "ENOENT" });
     }
   });

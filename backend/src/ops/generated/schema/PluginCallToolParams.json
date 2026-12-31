@@ -20,6 +20,11 @@
     },
     "arguments": {
       "$ref": "JsonObject.json"
+    },
+    "transfer": {
+      "description": "Single-use upload batch staged by the authenticated node for this call.",
+      "type": "string",
+      "minLength": 1
     }
   },
   "required": [

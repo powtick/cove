@@ -28,9 +28,6 @@ struct ChatMarkdownView: View {
         case thinking
     }
 
-    @ScaledMetric(relativeTo: .body) private var chatSize = CoveTheme.Chat.size
-    @ScaledMetric(relativeTo: .subheadline) private var thinkingSize = CoveTheme.Chat.thinking
-
     var body: some View {
         Markdown(
             MarkdownOutline.displaySource(
@@ -43,11 +40,11 @@ struct ChatMarkdownView: View {
         .textSelection(.enabled)
     }
 
-    private var baseSize: CGFloat { tier == .chat ? chatSize : thinkingSize }
     private var baseColor: Color { tier == .chat ? CoveTheme.Colors.prose : CoveTheme.Colors.text2 }
 
     private var theme: Theme {
-        let base = baseSize
+        // MarkdownUI already applies Dynamic Type to the theme's base font.
+        let base = tier == .chat ? CoveTheme.Chat.size : CoveTheme.Chat.thinking
         let color = baseColor
         let lineSpacing = tier == .chat ? CoveTheme.Chat.lineSpacing : CoveTheme.Chat.thinkingLineSpacing
         return Theme()

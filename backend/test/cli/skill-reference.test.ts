@@ -1,8 +1,9 @@
 import { expect, test } from "bun:test";
-import { CLI_SUBCOMMANDS, renderHelpText, renderSkillDoc } from "../../src/cli/catalog.js";
+import { CLI_SUBCOMMANDS, renderCommandHelp, renderHelpText, renderSkillDoc } from "../../src/cli/catalog.js";
+import { parseCliArgs } from "../../src/cli/index.js";
 import { CLI_ABP_METHODS } from "../../src/ops/abp-policy.js";
 import { ERROR_GUIDE } from "../../src/ops/cli-errors.js";
-import { OP_USAGE } from "../../src/ops/cli-reference.js";
+import { commandName, OP_USAGE } from "../../src/ops/cli-reference.js";
 import { ERRORS, OPS } from "../../src/ops/index.js";
 
 test("worktree rm guides callers through every lookup, dispatch and removal error", () => {
@@ -13,8 +14,8 @@ test("worktree rm guides callers through every lookup, dispatch and removal erro
   expect(ERROR_GUIDE.conflict[1]).toContain("cove worktree ls --json");
 });
 
-test("help and the skill show the node directory option for both service commands", () => {
-  for (const doc of [renderSkillDoc(), renderHelpText()]) {
+test("help shows the node directory option for both service commands", () => {
+  for (const doc of [renderCommandHelp(["node", "service"]), renderHelpText()]) {
     expect(doc).toContain("cove node service install [--node-dir dir] [--no-start]");
     expect(doc).toContain("cove node service uninstall [--node-dir dir]");
   }
@@ -49,39 +50,102 @@ test.each([
   expect(`${cmd?.summary} ${cmd?.output}`).toMatch(impact);
 });
 
-test("help and the skill explain each command, operation, fixed error and its recovery", () => {
-  for (const doc of [renderSkillDoc(), renderHelpText()]) {
-    expect(doc).toMatch(/cove hub upgrade <version>.*local node socket/);
-    expect(doc).toMatch(/admin socket.*status, setup, pair, release-token and upgrade without a version/);
-    expect(doc).toMatch(/cove hub apns import.*writes the key file directly/);
-    expect(doc).not.toMatch(/humans?[ -]only|human in app|owner CLI|ask(?:ing)? (?:the (?:user|owner)|a person)|outside (?:an? )?(?:agent )?sessions?\b|run manually from a session/i);
-    for (const cmd of CLI_SUBCOMMANDS) {
-      expect(doc).toContain(cmd.usage);
-      expect(cmd.summary.length).toBeGreaterThan(12);
-      expect(doc).toContain(cmd.summary);
-      expect(cmd.output.length).toBeGreaterThan(10);
-      expect(doc).toContain("Output: " + cmd.output);
-      if (!cmd.errors.length) expect(cmd.diagnostic?.length).toBeGreaterThan(10);
-      for (const err of cmd.errors) expect(doc).toContain(err + " — " + ERROR_GUIDE[err][1]);
-    }
-    for (const [name, spec] of Object.entries(OPS)) {
-      const row = doc.split("\n").find((line) => line.startsWith("| `" + name + "` |"));
-      expect(row).toContain(spec.description.replaceAll("|", "\\|"));
-      expect(row).toContain(OP_USAGE[name as keyof typeof OPS]);
-      expect(row).toMatch(/\| \{[^|]*\} \| \{/);
-      expect(row).toStartWith("| `" + name + "` | " + (spec.callers.includes("cli") ? "CLI" : "App") + " |");
-    }
-    expect(doc).toContain('{key="backup", value, version} or {key="connection", value, version}');
-    expect(doc).toContain("Without it, Cove uses the agent's own login on the target device and never inherits the caller's service.");
-    expect(doc).toContain("--service with a provider ID or exact name for the archived agent");
-    for (const name of CLI_ABP_METHODS) expect(doc).toContain("| `" + name + "` | CLI (ABP)");
-    const identityError = doc.split("\n").find((line) => line.startsWith("| `invalid_credentials` |"));
-    expect(identityError).toContain("ABP_SESSION_ID");
-    for (const name of [...Object.keys(ERRORS), "input_draft"]) {
-      const [meaning, action] = ERROR_GUIDE[name as keyof typeof ERROR_GUIDE];
-      expect(meaning.length).toBeGreaterThan(10);
-      expect(action.length).toBeGreaterThan(10);
-      expect(doc).toContain("| `" + name + "` | " + meaning + " | " + action + " |");
-    }
+const words = (usage: string) => commandName(usage).split(" ");
+const BLAMES_PERSON = /humans?[ -]only|human in app|owner CLI|ask(?:ing)? (?:the (?:user|owner)|a person)|outside (?:an? )?(?:agent )?sessions?\b|run manually from a session/i;
+
+test("cove help <command> explains each command, its output and every error it names", () => {
+  for (const cmd of CLI_SUBCOMMANDS.filter((entry) => commandName(entry.usage))) {
+    const doc = renderCommandHelp(words(cmd.usage));
+    expect(doc).toContain(cmd.usage);
+    expect(cmd.summary.length).toBeGreaterThan(12);
+    expect(doc).toContain(cmd.summary);
+    expect(cmd.output.length).toBeGreaterThan(10);
+    expect(doc).toContain("Output: " + cmd.output);
+    expect(doc).not.toMatch(BLAMES_PERSON);
+    if (!cmd.errors.length) expect(cmd.diagnostic?.length).toBeGreaterThan(10);
+    for (const err of cmd.errors) expect(doc).toContain(err + " — " + ERROR_GUIDE[err][1]);
   }
+});
+
+test("cove help call lists every operation the CLI may call and no other", () => {
+  const doc = renderCommandHelp(["call"]) ?? "";
+  const called = Object.entries(OPS).filter(([, spec]) => (spec.callers as readonly string[]).includes("cli"));
+  expect(Object.keys(OP_USAGE).sort()).toEqual(called.map(([name]) => name).sort());
+  for (const [name, spec] of called) {
+    const row = doc.split("\n").find((line) => line.startsWith("| `" + name + "` |"));
+    expect(row).toContain(spec.description.replaceAll("|", "\\|"));
+    expect(row).toContain(OP_USAGE[name as keyof typeof OP_USAGE]);
+    expect(row).toMatch(/\| \{[^|]*\} \| \{/);
+  }
+  for (const name of CLI_ABP_METHODS) expect(doc).toContain("| `" + name + "` (ABP) |");
+  expect(doc).not.toContain("`presence/report`");
+});
+
+test("cove help errors explains every error and its recovery", () => {
+  const doc = renderCommandHelp(["errors"]) ?? "";
+  expect(doc.split("\n").find((line) => line.startsWith("| `invalid_credentials` |"))).toContain("ABP_SESSION_ID");
+  for (const name of [...Object.keys(ERRORS), "input_draft"]) {
+    const [meaning, action] = ERROR_GUIDE[name as keyof typeof ERROR_GUIDE];
+    expect(meaning.length).toBeGreaterThan(10);
+    expect(action.length).toBeGreaterThan(10);
+    expect(doc).toContain("| `" + name + "` | " + meaning + " | " + action + " |");
+  }
+});
+
+test("cove --help names every command and what they share", () => {
+  const doc = renderHelpText();
+  expect(doc).toMatch(/cove hub upgrade <version>.*local node socket/);
+  expect(doc).toMatch(/admin socket.*status, setup, pair, release-token and upgrade without a version/);
+  expect(doc).toMatch(/cove hub apns import.*writes the key file directly/);
+  expect(doc).not.toMatch(BLAMES_PERSON);
+  for (const cmd of CLI_SUBCOMMANDS) expect(doc).toContain("  " + cmd.usage + "\n");
+});
+
+test("the skill explains everyday commands, names the rest and stays short", () => {
+  const doc = renderSkillDoc();
+  for (const cmd of CLI_SUBCOMMANDS) {
+    if (!cmd.setup) expect(doc).toContain("### `" + cmd.usage + "`\n" + cmd.summary + "\nOutput: " + cmd.output);
+    else expect(doc).not.toContain(cmd.usage + "`\n");
+  }
+  const named = doc.split("\n").find((line) => line.startsWith("Read cove help before")) ?? "";
+  for (const name of ["provider add", "model rm", "hub setup", "node join"]) expect(named).toContain("`cove " + name + "`");
+  // Run bare, these two start a daemon.
+  expect(named).not.toMatch(/`cove (?:hub|node)?`/);
+  expect(doc).toContain("--service with a provider ID or exact name for the archived agent");
+  expect(doc).not.toMatch(BLAMES_PERSON);
+  // Every session that opens it pays for the whole text. Explain setup and errors in cove help instead.
+  expect(Buffer.byteLength(doc)).toBeLessThan(24 * 1024);
+});
+
+test.each([
+  [["help"], undefined],
+  [["--help"], undefined],
+  [
+    ["help", "worktree", "rm"],
+    ["worktree", "rm"],
+  ],
+  [
+    ["worktree", "remove", "--help"],
+    ["worktree", "rm"],
+  ],
+  [["task", "-h"], ["task"]],
+  [
+    ["help", "device", "list"],
+    ["device", "ls"],
+  ],
+  [
+    ["repo", "remove", "--help"],
+    ["repo", "remove"],
+  ],
+  [["help", "errors"], ["errors"]],
+] as const)("%j prints help", (argv, topic) => {
+  const command = topic && renderCommandHelp(topic);
+  expect(parseCliArgs(argv, { resolveCwd: (path = ".") => path, generateRequestId: () => "r" })).toEqual(topic ? { kind: "help", command: command! } : { kind: "help" });
+});
+
+test("--help after anything but a command is not taken for a question about it", () => {
+  const parse = (...argv: string[]) => parseCliArgs(argv, { resolveCwd: (path = ".") => path, generateRequestId: () => "r" });
+  expect(parse("send", "s1", "--help")).toMatchObject({ kind: "error" });
+  expect(parse("send", "s1", "--", "--help")).toMatchObject({ kind: "call", params: { session: "s1" } });
+  expect(parse("help", "nothing")).toMatchObject({ kind: "error", message: 'no such command: nothing (run "cove --help")' });
 });

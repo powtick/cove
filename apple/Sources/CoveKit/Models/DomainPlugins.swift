@@ -53,7 +53,60 @@ public final class DomainPlugins {
         for id in removes ?? [] { items.removeValue(forKey: id) }
     }
 
+    private var events: [String: (version: String, kinds: [PluginEventType])] = [:]
+    @ObservationIgnored private var pending: [String: Task<[PluginEventType]?, Never>] = [:]
+
+    public func kinds(_ id: String) -> [PluginEventType]? {
+        guard let p = items[id], p.state != .disabled, let read = events[id], read.version == p.installedVersion else {
+            return nil
+        }
+        return read.kinds
+    }
+
+    /// A plugin that sends events, and which.
+    public struct Sender: Identifiable, Sendable {
+        public let plugin: Plugin
+        public let kinds: [PluginEventType]
+        public var id: String { plugin.id }
+    }
+
+    /// The plugins an automation can start on, as far as they are read.
+    public var senders: [Sender] {
+        sorted.compactMap { plugin in
+            guard let kinds = kinds(plugin.id), !kinds.isEmpty else { return nil }
+            return Sender(plugin: plugin, kinds: kinds)
+        }
+    }
+
+    public func loadSenders(in domain: DomainModel, using coordinator: AppCoordinator) async {
+        for plugin in sorted { await loadKinds(plugin.id, in: domain, using: coordinator) }
+    }
+
+    public func valid(_ event: PluginEventSelection) -> Bool {
+        guard let types = kinds(event.plugin), !event.types.isEmpty else { return false }
+        return event.types.allSatisfy { name in types.contains { $0.type == name } }
+    }
+
+    /// Rows and editors share one read for each installed version.
+    public func loadKinds(_ id: String, in domain: DomainModel, using coordinator: AppCoordinator) async {
+        guard let plugin = items[id], plugin.state != .disabled, kinds(id) == nil else { return }
+        let key = id + ":" + plugin.installedVersion
+        if let read = pending[key] {
+            _ = await read.value
+            return
+        }
+        let read = Task { try? await coordinator.pluginDetails(id, in: domain).manifest.events }
+        pending[key] = read
+        if let kinds = await read.value, items[id]?.installedVersion == plugin.installedVersion {
+            events[id] = (plugin.installedVersion, kinds)
+        }
+        pending[key] = nil
+    }
+
     func clear() {
+        events.removeAll()
+        for read in pending.values { read.cancel() }
+        pending.removeAll()
         items.removeAll()
     }
 }

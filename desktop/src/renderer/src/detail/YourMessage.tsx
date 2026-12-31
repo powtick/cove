@@ -1,9 +1,10 @@
-import { CalendarClock, Check, Copy, GitFork, RotateCw, Trash2, Undo2 } from "lucide-react";
+import { Check, Copy, GitFork, RotateCw, Trash2, Undo2, Zap } from "lucide-react";
 import { runDetached } from "../../../shared/detached";
 import { feeds, outbox } from "../data/live";
 import { sendFailure } from "../data/messages";
 import { dismissInput, dropOutgoing, resendOutgoing, retryInput } from "../data/outbox";
 import { useT } from "../i18n";
+
 import { isThisDevice } from "../settings/store";
 import { clockTime, type Session, STRINGS } from "../shared";
 import { useStore } from "../store";
@@ -17,6 +18,7 @@ import { Presence } from "../ui/Presence";
 import { useCopied } from "../ui/useCopied";
 import { AttachmentRows, Attachments } from "./Attachments";
 import { problemOf } from "./connection";
+import { EventAttachments } from "./EventAttachments";
 import { useExtras } from "./extras";
 
 /*
@@ -69,7 +71,20 @@ export function YourMessage({
             <HoverTime turn={turn} />
           </div>
         </div>
-        {turn.text ? unsent && actions ? <UnsentBubble session={session} turn={turn} /> : <div className={BUBBLE}>{turn.text}</div> : turn.attachments && <Attachments items={turn.attachments} />}
+        {turn.events?.length ? (
+          <div className={`flex min-w-0 flex-col gap-1 ${BUBBLE}`}>
+            <EventAttachments events={turn.events} />
+            {turn.text}
+          </div>
+        ) : turn.text ? (
+          unsent && actions ? (
+            <UnsentBubble session={session} turn={turn} />
+          ) : (
+            <div className={BUBBLE}>{turn.text}</div>
+          )
+        ) : (
+          turn.attachments && <Attachments items={turn.attachments} />
+        )}
       </div>
       {turn.attachments && <AttachmentRows items={turn.attachments} />}
       <Presence className="error-in max-w-full items-end gap-tight [--error-gap:var(--spacing-tight)]">{unsent && <SendFailure session={session} turn={turn} actions={actions} />}</Presence>
@@ -100,7 +115,7 @@ function MessageHead({ turn }: { turn: Turn }) {
   if (from.kind === "task") {
     return (
       <span className="flex items-center gap-tight px-1 text-caption text-text3">
-        <Icon icon={CalendarClock} className="size-icon-sm" />
+        <Icon icon={Zap} className="size-icon-sm" />
         {taskName ? (
           <button type="button" onClick={() => openTask(from.task)} className="rounded-item text-text2 outline-none hover:text-text focus-visible:underline">
             {t("tasks.fromTask", { name: taskName })}

@@ -7,6 +7,7 @@ import { DevPanel } from "./dev/DevPanel";
 import { DevicesMain } from "./devices/DevicesPage";
 import { openJoinDomain } from "./devices/store";
 import { useT } from "./i18n";
+import { CardDrawer } from "./inbox/CardDrawer";
 import { InboxPage } from "./inbox/InboxPage";
 import { useGlobalKeys } from "./keys";
 import { Rail } from "./nav/Rail";
@@ -50,6 +51,17 @@ function MainPage() {
   return module === "devices" ? <DevicesMain /> : <Detail />;
 }
 
+/** The page, and a plugin's card next to it; one box for both, where the keyboard finds its way between them. */
+function Main() {
+  const page = useRef<HTMLDivElement>(null);
+  return (
+    <div ref={page} className="contents">
+      <MainPage />
+      <CardDrawer page={page} />
+    </div>
+  );
+}
+
 function Window() {
   const tier = useStore((s) => s.tier);
   const sidebar = useStore(sidebarOf);
@@ -60,7 +72,7 @@ function Window() {
   const first = useStore((s) => s.first);
   const { setSidebar, setRailOpen } = useStore.getState();
   if (first) return <FirstLaunch />;
-  const main = <MainPage />;
+  const main = <Main />;
   const sidebarShown = hasSidebar(module);
   const overlay = sidebarShown && sidebar === "overlay";
   if (tier === "narrow") {

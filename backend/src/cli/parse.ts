@@ -3,7 +3,7 @@ import { type JsonValue, JsonValueSchema } from "@agent-bridge/protocol";
 
 import { COVE_PREFIX } from "../ops/index.js";
 import { type CliAction, errorAction, type ParseCliOptions } from "./actions.js";
-import { getCliAbpParamsSchema, getOperationSpec } from "./catalog.js";
+import { getCliAbpParamsSchema, getOperationSpec, renderCommandHelp } from "./catalog.js";
 import { type CliGlobalMeta, parseFlags, parsePositiveInt, stripGlobalFlags } from "./flags.js";
 import { parsePlugin } from "./parse-plugins.js";
 import { parseRegistration } from "./parse-registration.js";
@@ -201,8 +201,15 @@ function parseCommand(command: string, rest: readonly string[], meta: CliGlobalM
     case "call":
       return parseGenericCall(rest, meta, opts);
     default:
-      return errorAction(`unknown command: ${command} (run "cove --help" or "cove --skill")`);
+      return errorAction(`unknown command: ${command} (run "cove --help")`);
   }
+}
+
+const HELP_FLAGS: ReadonlySet<string> = new Set(["--help", "-h"]);
+
+function parseHelp(words: readonly string[]): CliAction {
+  const command = renderCommandHelp(words);
+  return command === undefined ? errorAction(`no such command: ${words.join(" ")} (run "cove --help")`) : { kind: "help", command };
 }
 
 /** Parses CLI arguments (excluding `node`/`hub`/`exec`/`version` handled by the top-level dispatcher). */
@@ -210,7 +217,12 @@ export function parseCliArgs(argv: readonly string[], opts: ParseCliOptions): Cl
   const stripped = stripGlobalFlags(argv);
   if (!stripped.ok) return errorAction(stripped.message);
   const [command, ...rest] = stripped.rest;
-  if (command === undefined || command === "--help" || command === "-h" || command === "help") return { kind: "help" };
+  if (command === undefined || HELP_FLAGS.has(command)) return { kind: "help" };
+  if (command === "help") return rest.length ? parseHelp(rest) : { kind: "help" };
+  if (HELP_FLAGS.has(rest.at(-1) ?? "") && rest.slice(0, -1).every((word) => !word.startsWith("-"))) {
+    const asked = parseHelp([command, ...rest.slice(0, -1)]);
+    if (asked.kind === "help") return asked;
+  }
   if (command === "--skill") return { kind: "skill" };
   return parseCommand(command, rest, stripped.meta, opts);
 }

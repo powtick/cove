@@ -1,5 +1,4 @@
 # Hub tables
-
 This document lists every table on the hub: columns, constraints, indexes and lock order. The rules for creating tables, writing to the database and changing tables on upgrade are in [database.md](database.md), the API in [api.md](api.md), and what nodes and clients store locally in [storage.md](storage.md#node-local-files) and [boundary.md](boundary.md#what-clients-cache-what-they-show-when-offline).
 
 - The hub uses Postgres 18 (PGlite for development); nodes use no database.
@@ -394,7 +393,7 @@ Letters and agents' operation records are defined separately in M3 per agent-com
 | `when_full` | `text` | not null, default `queue`; check `in ('queue', 'skip')`. What becomes of a due time while `max_running` runs go on |
 | `close_session`, `same_session`, `report` | `boolean` | not null; the first two default false, `report` true |
 | `session_id` | `text` | FK → `sessions(id)` on delete set null, indexed. The session a task with `same_session` goes on in |
-| `paused_reason` | `text` | Nullable; check `in ('user', 'once_done', 'restored')`. A task is paused when it has one |
+| `paused_reason` | `text` | Nullable; check `in ('user', 'once_done', 'restored', 'event_limit')`. A task is paused when it has one |
 | `next_at` | `timestamptz` | Nullable. The `task_due` job with another time is not this task's any more |
 | `failure_seen_at` | `timestamptz` | Nullable ("unseen failure" = the last failure's `finished_at` later than it, with no success after that failure) |
 | `created_by`, `updated_by` | `jsonb` | not null (`Actor`) |
@@ -407,7 +406,8 @@ Letters and agents' operation records are defined separately in M3 per agent-com
 | `id` | `text` | PK. Also the request id and the message id of what the run sends |
 | `task_id` | `text` | not null; FK → `tasks(id)` on delete cascade |
 | `planned_at` | `timestamptz` | not null |
-| `trigger` | `text` | not null; check `in ('schedule', 'manual')` |
+| `trigger` | `text` | not null; check `in ('schedule', 'manual', 'event')` |
+| `event_data`, `event_input` | `jsonb` | Nullable. Event ids, latest title and grouping fields survive source cleanup. Keep the prepared input only until launch resolves |
 | `state` | `text` | not null; check `in ('queued', 'running', 'ok', 'failed', 'stopped', 'skipped')` |
 | `reason` | `text` | Nullable (`TASK_RUN_REASONS`, or the name of the error a launch met) |
 | `session_id` | `text` | FK → `sessions(id)` on delete set null |
@@ -426,7 +426,7 @@ Letters and agents' operation records are defined separately in M3 per agent-com
 #### Changes to other tables
 
 - `file_uses` adds `task_id text` FK → `tasks(id)` on delete cascade; partial unique `(ref, task_id) where task_id is not null`; index `(task_id)`; check `num_nonnulls(session_id, task_id) = 1 or id = 'domain_logo'`. An attachment a task no longer uses expires like an upload that was never sent, unless a session uses it.
-- `notifications` adds `task_id text` FK → `tasks(id)` on delete cascade and `reason text`, and `session_id` becomes nullable: a run that never got a session is still told about. check `num_nonnulls(session_id, task_id) >= 1`. `notification_receipts.session_id` becomes nullable too.
+- `notifications` adds `task_id text` FK → `tasks(id)` on delete cascade and `reason text`, and `session_id` becomes nullable: a run that never got a session is still told about. at least one of the two is required except for plugin requests. `notification_receipts.session_id` becomes nullable too.
 - `domain_settings` accepts the key `automations`, and an existing domain gets its row.
 
 ### 3.5 M6 providers and models (`0002_core.sql`)
@@ -529,19 +529,17 @@ Index `(session_id, id desc)` for paging history. On a successful switch, the ga
 
 #### `plugin_events`: events received
 
-| Column | Type | Constraint |
-|---|---|---|
-| `id` | `text` | PK (UUIDv7: the order they were kept in) |
-| `plugin_id` | `text` | not null; FK → `plugins(id)` on delete cascade |
-| `event_id` | `text` | not null (the plugin's own id of the event) |
-| `type`, `title` | `text` | not null |
-| `happened_at`, `received_at` | `timestamptz` | not null |
-| `source`, `link`, `actor` | `jsonb` | Nullable |
-| `key`, `summary`, `body` | `text` | Nullable |
-| `test` | `boolean` | not null |
+- Required text columns are `id` (UUIDv7 primary key in receipt order, allocated under the installation lock), `plugin_id` (cascading FK to `plugins`), `event_id` (the service id), `type` and `title`. Also required are `happened_at` and `received_at` (timestamptz) and `test` (boolean).
+- Optional fields are `key`, `summary` and `body` (text), `source`, `link`, `actor` and `blocks` (JSONB), and `inbox_entry` (text FK to `inbox_entries`, set null on deletion and indexed with occurrence time and id).
+- Unique `(plugin_id, event_id)`. Indexes on `(plugin_id, id desc)`, `(plugin_id, type, id desc)` and `received_at`. `cleanup_plugin_events` expires events after 30 days. `check_plugin_libraries` checks for new versions daily.
 
-- unique `(plugin_id, event_id)`: a repeated event is kept once. Indexes `(plugin_id, id desc)`, `(plugin_id, type, id desc)`, `(received_at)`.
-- Kept for 30 days, cleaned by `jobs`' `cleanup_plugin_events`. `check_plugin_libraries` looks for new versions once a day.
+Card actions split a group at a receipt id. The older part takes a new entry id and the same `event_group`. The unseen tail keeps its id and notification. An arrival combines outstanding parts before updating the count.
+
+**`plugin_event_messages`** stores `input_id text` (primary key), a unique pair of `scope` and `request_id`, optional `run_id`, `session_id` and `topic_id`, a SHA-256 digest of the full input, the caption, display cards in JSON and `created_at`. The session index supports history lookups. The topic id survives dissolution so a former lead cannot become a default session. An App hand-off also saves `request_hash`, the random event boundary `marker`, the resolved `target_session` if any, and `resume`. This reconstructs the exact input without retaining a second copy of the event body. A committed `session_id` is the durable reply. Receipts survive plugin removal and event expiry. **`plugin_event_links`** joins events to these inputs with cascading foreign keys, an input index, and a nullable `prior_input`, and a partial unique index on `(event_id, coalesce(prior_input, ''))` for manual links. Each event can have one initial manual delivery and one successor per observed input. A failed successor releases its own slot and leaves the previous receipt intact. Only an App hand-off sets `manual`. A CLI forward and an automated run have independent links. Lock the events in id order before allocating a receipt. Device I/O starts only after commit.
+
+**`plugin_inbox_types`** stores the enabled pairs of installation id (cascading FK) and event type as the primary key. `sources jsonb` is null for all sources. Event entries carry indexed `event_group` and `event_notice` identifiers plus `event_details jsonb` for a compact summary.
+
+**`plugin_approvals`** has a text primary key `id` shared with the inbox, a frozen `snapshot jsonb` (installation, tool, account, arguments, caller, card and optional file metadata including SHA-256 digests and opaque references), `state text` constrained to pending or running, and `expires_at timestamptz` indexed on pending rows. All are required. The snapshot survives plugin removal until the hub records a result. Recovery decodes each row separately so a malformed snapshot cannot block the others.
 
 ## 4. Lock order
 
@@ -550,7 +548,7 @@ When one transaction locks several tables, **follow the order below**, and withi
 ```
 domain_settings → devices → nodes → clients → credentials → one_time_tokens
 → providers → provider_models → session_topics → topic_homes → sessions → session_switches → tasks → task_runs → files → domain_profiles → uploads → file_uses
-→ plugin_libraries → plugins → plugin_events
+→ plugin_libraries → plugins → plugin_events → plugin_approvals
 → updates → update_targets → backups → push_registrations → notifications → notification_deliveries → notification_receipts
 → device_agents → device_workspaces → turn_reports → delegations → requests → jobs → audit_log
 ```
@@ -570,7 +568,8 @@ ABP hosted tables are written only in `abp-store/`'s own transactions, never in 
 | Session end archiving | `sessions` (write `archived_at`) → `notifications` (withdraw) → `audit_log` |
 | Task due | `domain_settings` (read) → `tasks` (`for update`, check that the job's time is still `next_at`) → `task_runs` (insert `running`, `queued` or `skipped`) → `tasks` (next time) → `jobs` (delete this one, insert the next) |
 | Task run starts or ends | `tasks` (`for update`) → `task_runs`. The launch itself happens outside the transaction |
-| Plugin event | `plugins` (`for update`: the type exists) → `plugin_events` (insert, nothing when it is there) → `plugins` (cursor) |
+| Plugin decision | `plugin_approvals` → `inbox_entries` |
+| Plugin event | `plugins` for update → `plugin_events` (deduplicate) → `inbox_entries` in id order → cursor on the locked plugin |
 | Remove a node being updated | After device and session wrap-up, the removal transaction locks `updates`, then marks the corresponding `update_targets` failed; when the whole round ends it deletes the corresponding `jobs` |
 | All-updates start | `updates` (insert) → `update_targets` (insert) → `jobs` (`update_round`) → `audit_log` |
 | After restore | `devices` (`for update`) → `nodes` (read) → `clients` → `credentials` → `tasks` → `jobs` (delete task due times) → `audit_log`; device wrap-up |
@@ -581,8 +580,6 @@ ABP hosted tables are written only in `abp-store/`'s own transactions, never in 
 - The database structure is verified with a Postgres advisory lock (key `SCHEMA_ADVISORY_LOCK_KEY`).
 
 ## 5. Migration files
-
-Baseline migrations are in `hub/db/migrations/`, executed by sequence number.
 
 | File | Content |
 |---|---|
@@ -595,5 +592,6 @@ Baseline migrations are in `hub/db/migrations/`, executed by sequence number.
 | `0007_topics.sql` | `session_topics`, and `topic_id` and `replaced_by` of `sessions` ([topics.md](topics.md#5-table)) |
 | `0008_inbox.sql` | `inbox_entries`, `inbox_epoch`, `inbox_seq` and `inbox_since` of `sessions` ([inbox.md](inbox.md#5-table)), `report` of `tasks` (§3.4) |
 | `0009_topic_homes.sql` | [Topic homes and projects](topics.md) with retained names and one active copy per topic, `sessions.report_default`, `delegations` keyed by session and input with immutable return paths, optional wake epoch and a renewable wait, and `turn_reports` keyed by session, turn, recipient and phase (question occurrence or final), with receipt or stable input ID, destination, body and send status. A `turn_report` job per delegated input retries pending mail in `seq_id` order across restarts. |
+| `0010_plugins.sql` | `plugin_approvals`, a plugin's requests and events in `notifications` and `inbox_entries` with its id and display name, event blocks, delivery receipts and inbox routing (§3.10), and events as triggers of tasks |
 
 - Change tables in a new migration; shipped files are append-only, see [database.md §4](database.md#4-migrations-on-upgrade). `schema_migrations` is maintained by the migration program, with `version integer` as the positive integer primary key, and required `checksum text` and `applied_at timestamptz`.

@@ -21,6 +21,10 @@ export const PushKindSchema = z.enum(["pending", "done", "error"]);
 export type PushKind = z.infer<typeof PushKindSchema>;
 
 export const PushBodySchema = z.object({
+  event: z
+    .object({ plugin: Id, count: z.int().positive(), entry: Id.optional(), type: Id.optional() })
+    .optional()
+    .describe("Plugin name and event type or count. Open the inbox when there is no single entry."),
   agent: Id.optional().describe("The session agent id."),
   interaction_kind: InteractionKindSchema.optional().describe("The kind of the pending interaction."),
   background: z

@@ -33,6 +33,7 @@ export const SessionTopicSchema = z
   .object({
     id: Id,
     name: z.string(),
+    repo: z.string().optional().describe("Checkout of the main session, on the destination list."),
     home: TopicHomeSchema.optional(),
     repos: z.array(TopicRepoSchema).optional(),
     main_session: Id.describe("The session the user talks to. It can be closed while the topic goes on."),

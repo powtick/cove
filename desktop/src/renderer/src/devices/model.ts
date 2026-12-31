@@ -6,7 +6,7 @@ import { useMemo } from "react";
 import { resourceThresholdsFor } from "../data/device-web";
 import { useT } from "../i18n";
 import { useSettings } from "../settings/store";
-import { deviceData, devicesInError, relativeTime } from "../shared";
+import { dateTime, deviceData, devicesInError, relativeTime } from "../shared";
 import { useStore } from "../store";
 import type { AgentInfo } from "./setups";
 import type { DevicesState } from "./store";
@@ -39,11 +39,11 @@ export const hubsOf = (data: { domains: unknown }) => data.domains as Record<str
 export const machinesOf = (data: { machines: unknown }) => data.machines as Record<string, MachineInfo>;
 
 /** A moment in words, in the snapshot's own now and time zone. */
-export function useWhen() {
+export function useWhen(style: "relative" | "exact" = "relative") {
   const t = useT();
   const lang = useStore((s) => s.lang);
   const snap = useStore((s) => s.snap);
-  return (iso: string) => relativeTime(iso, snap.now, lang, t, snap.time_zone);
+  return (iso: string) => (style === "exact" ? dateTime(iso, snap.now, lang, snap.time_zone) : relativeTime(iso, snap.now, lang, t, snap.time_zone));
 }
 
 /** The settings sample as the device rules read it. */

@@ -64,6 +64,396 @@ final class InboxUITests: XCTestCase {
             thenHoldForDuration: 0.1)
     }
 
+    private func reveal(_ target: XCUIElement, in app: XCUIApplication) {
+        for _ in 0..<4 where !target.isHittable { app.swipeUp() }
+    }
+
+    private func pluginEvents(_ app: XCUIApplication) {
+        app.tabBars.buttons["Manage"].tap()
+        let plugins = app.buttons["Plugins"].firstMatch
+        if !plugins.isHittable { app.swipeUp() }
+        plugins.tap()
+        let mail = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Mail")).firstMatch
+        XCTAssertTrue(mail.waitForExistence(timeout: 5))
+        mail.tap()
+        let received = app.buttons["New mail"].firstMatch
+        reveal(received, in: app)
+        XCTAssertTrue(received.waitForExistence(timeout: 5))
+        if !received.isHittable { app.swipeUp() }
+        received.tap()
+    }
+
+    private func selectBilling(_ app: XCUIApplication) {
+        let choice = app.buttons.matching(
+            NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "Billing export", "harbor")
+        ).firstMatch
+        XCTAssertTrue(choice.waitForExistence(timeout: 5))
+        choice.tap()
+        XCTAssertTrue(app.searchFields.firstMatch.waitForNonExistence(timeout: 5))
+        let selected = app.buttons["event-existing"].firstMatch
+        XCTAssertTrue(selected.waitForExistence(timeout: 5))
+        XCTAssertTrue(selected.label.contains("Billing export"))
+    }
+
+    /// The keyboard is up and what is under the box stands on it.
+    private func above(_ button: XCUIElement, in app: XCUIApplication) {
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(button.wait(for: \.isHittable, toEqual: true, timeout: 3), "the keyboard covers the card's box")
+    }
+
+    private func box(_ app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any)["plugin-revision"].firstMatch
+    }
+
+    /// The menu's “Existing”, or in an automation its “Topic”, leads to a page of what there is; back without a pick
+    /// nothing has changed.
+    private func openTopics(_ app: XCUIApplication, automation: Bool = false) {
+        let menu = app.buttons["event-destination"].firstMatch
+        XCTAssertTrue(menu.waitForExistence(timeout: 5))
+        menu.tap()
+        let topic = app.buttons["Topic"].firstMatch
+        XCTAssertTrue(topic.waitForExistence(timeout: 5))
+        topic.tap()
+        if !automation { app.buttons["Existing"].firstMatch.tap() }
+        XCTAssertTrue(app.navigationBars["Topic"].waitForExistence(timeout: 5))
+    }
+
+    func testEventAutomation() throws {
+        try XCTSkipIf(wide, "Inbox and Manage tabs on iPhone")
+        for style in ["light", "dark", "largest"] {
+            let extra =
+                style == "dark"
+                ? ["-cove-ui-dark"]
+                : style == "largest"
+                    ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] : []
+            let app = launch(["-cove-ui-events"] + extra)
+            pluginEvents(app)
+            let create = app.buttons["New Automation"].firstMatch
+            reveal(create, in: app)
+            XCTAssertTrue(create.waitForExistence(timeout: 6))
+            if !create.isHittable { app.swipeUp() }
+            create.tap()
+            let editor = app.navigationBars["New Automation"].firstMatch
+            XCTAssertTrue(editor.waitForExistence(timeout: 6))
+            XCTAssertTrue(app.buttons["event-sources"].firstMatch.waitForExistence(timeout: 5))
+            keep(style + "-automation-trigger")
+            // The event is one row; its page has a section for each plugin.
+            XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Plugin")).firstMatch.exists)
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Event, New mail")).firstMatch.tap()
+            let kind = app.buttons["New mail"].firstMatch
+            XCTAssertTrue(app.navigationBars["Event"].waitForExistence(timeout: 5) && kind.exists)
+            kind.tap()
+            XCTAssertTrue(kind.isSelected, "one always stays")
+            keep(style + "-automation-events")
+            app.navigationBars["Event"].buttons.firstMatch.tap()
+            let menu = app.buttons["event-destination"].firstMatch
+            for _ in 0..<3 where !menu.isHittable { app.swipeUp() }
+            keep(style + "-automation")
+            openTopics(app, automation: true)
+            app.navigationBars["Topic"].buttons.firstMatch.tap()
+            XCTAssertTrue(menu.waitForExistence(timeout: 5))
+            XCTAssertTrue(menu.label.contains("A new session each time"))
+            openTopics(app, automation: true)
+            selectBilling(app)
+            keep(style + "-automation-topic")
+            app.terminate()
+        }
+    }
+
+    func testEventSettings() throws {
+        try XCTSkipIf(wide, "Inbox and Manage tabs on iPhone")
+        for style in ["light", "dark", "largest"] {
+            let extra =
+                style == "dark"
+                ? ["-cove-ui-dark"]
+                : style == "largest"
+                    ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] : []
+            let app = launch(["-cove-ui-events"] + extra)
+            pluginEvents(app)
+            let toggle = app.switches["Put in Inbox"].firstMatch
+            XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+            let sources = app.buttons["event-sources"].firstMatch
+            XCTAssertTrue(sources.waitForExistence(timeout: 5))
+            if style != "largest" {
+                let waits = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Ari Chen")).firstMatch
+                let given = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Lin Yue")).firstMatch
+                XCTAssertTrue(waits.waitForExistence(timeout: 5) && given.exists)
+                XCTAssertTrue(waits.label.contains("Needs Action · Ari Chen · Inbox"))
+                XCTAssertEqual(waits.frame.height, given.frame.height, accuracy: 0.5)
+            }
+            keep(style + "-events")
+            toggle.switches.firstMatch.tap()
+            XCTAssertTrue(sources.waitForNonExistence(timeout: 5))
+            toggle.switches.firstMatch.tap()
+            XCTAssertTrue(sources.waitForExistence(timeout: 5))
+            let test = app.buttons["Send Test Event"].firstMatch
+            reveal(test, in: app)
+            test.tap()
+            open(app)
+            let row = app.buttons.matching(
+                NSPredicate(format: "identifier == 'inbox-row' AND label CONTAINS %@", "Test")
+            ).firstMatch
+            reveal(row, in: app)
+            XCTAssertTrue(row.waitForExistence(timeout: 5))
+            row.tap()
+            let field = box(app)
+            XCTAssertTrue(field.waitForExistence(timeout: 5))
+            field.tap()
+            openTopics(app)
+            selectBilling(app)
+            app.buttons["Send"].firstMatch.tap()
+            XCTAssertTrue(
+                app.staticTexts["Check the schedule and draft a reply."].firstMatch.waitForExistence(timeout: 6))
+            app.navigationBars.buttons.firstMatch.tap()
+            XCTAssertTrue(app.buttons["View session here"].firstMatch.waitForExistence(timeout: 5))
+            app.terminate()
+        }
+    }
+
+    func testEventDelivery() throws {
+        try XCTSkipIf(wide, "Inbox and Manage tabs on iPhone")
+        for style in ["light", "dark", "largest"] {
+            let extra =
+                style == "dark"
+                ? ["-cove-ui-dark"]
+                : style == "largest"
+                    ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] : []
+            let app = launch(["-cove-ui-events"] + extra)
+            open(app)
+            let row = row("Re: Confirm", in: app)
+            reveal(row, in: app)
+            XCTAssertTrue(row.waitForExistence(timeout: 8))
+            keep(style + "-inbox")
+            row.tap()
+            let earlier = app.buttons["1 earlier"].firstMatch
+            XCTAssertTrue(earlier.waitForExistence(timeout: 6))
+            keep(style + "-card")
+            earlier.tap()
+            let before = app.staticTexts["Could we move delivery to Friday?"].firstMatch
+            XCTAssertTrue(before.waitForExistence(timeout: 5))
+            before.tap()
+            keep(style + "-merged")
+            earlier.tap()
+            let field = box(app)
+            let (send, done) = (app.buttons["Send"].firstMatch, app.buttons["Done"].firstMatch)
+            XCTAssertTrue(done.waitForExistence(timeout: 4) && !send.exists)
+            field.tap()
+            XCTAssertTrue(send.waitForExistence(timeout: 4) && !done.exists)
+            keep(style + "-asked")
+            // The suggestion is selected: what is typed takes its place.
+            field.typeText("Ask for Monday")
+            XCTAssertEqual(field.value as? String, "Ask for Monday")
+            let menu = app.buttons["event-destination"].firstMatch
+            menu.tap()
+            XCTAssertTrue(app.buttons["Topic"].firstMatch.waitForExistence(timeout: 5))
+            keep(style + "-target")
+            app.buttons["Topic"].firstMatch.tap()
+            XCTAssertTrue(app.buttons["Existing"].firstMatch.waitForExistence(timeout: 5))
+            keep(style + "-target-topic")
+            app.buttons["Existing"].firstMatch.tap()
+            XCTAssertTrue(app.navigationBars["Topic"].waitForExistence(timeout: 5))
+            // Back without a pick nothing has changed, and the box has the keyboard again.
+            app.navigationBars["Topic"].buttons.firstMatch.tap()
+            XCTAssertTrue(send.waitForExistence(timeout: 5))
+            XCTAssertTrue(menu.label.contains("New Session") && (field.value as? String) == "Ask for Monday")
+            above(send, in: app)
+            // So it is after the agent, device and folder.
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Claude Code · ")).firstMatch.tap()
+            let environment = app.navigationBars["Choose Environment"]
+            XCTAssertTrue(environment.waitForExistence(timeout: 5))
+            environment.buttons["Close"].firstMatch.tap()
+            XCTAssertTrue(environment.waitForNonExistence(timeout: 5))
+            above(send, in: app)
+            openTopics(app)
+            keep(style + "-topics")
+            let search = app.searchFields.firstMatch
+            search.tap()
+            search.typeText("Billing")
+            selectBilling(app)
+            XCTAssertEqual(field.value as? String, "Ask for Monday")
+            above(send, in: app)
+            keep(style + "-ready")
+            send.tap()
+            XCTAssertTrue(app.staticTexts["Ask for Monday"].firstMatch.waitForExistence(timeout: 6))
+            keep(style + "-sent")
+            app.navigationBars.buttons.firstMatch.tap()
+            // Handed over the card stays, with its session and nothing left to do.
+            XCTAssertTrue(app.buttons["View session here"].firstMatch.waitForExistence(timeout: 5))
+            XCTAssertTrue(send.waitForNonExistence(timeout: 3), "the session's own is gone with it")
+            XCTAssertTrue(earlier.exists && !done.exists)
+            keep(style + "-back")
+            app.buttons["Close"].firstMatch.tap()
+            XCTAssertTrue(row.waitForNonExistence(timeout: 5))
+            app.terminate()
+        }
+    }
+
+    /// Twelve earlier events come ten at a time; the arrows stay where they were pressed on the shorter last page.
+    func testEventEarlier() throws {
+        try XCTSkipIf(wide, "Inbox and Manage tabs on iPhone")
+        for style in ["light", "dark"] {
+            let app = launch(["-cove-ui-events"] + (style == "dark" ? ["-cove-ui-dark"] : []))
+            open(app)
+            let row = row("Nightly build #412", in: app)
+            reveal(row, in: app)
+            row.tap()
+            let earlier = app.buttons["12 earlier"].firstMatch
+            XCTAssertTrue(earlier.waitForExistence(timeout: 6))
+            earlier.tap()
+            let next = app.buttons["Next Page"].firstMatch
+            XCTAssertTrue(next.waitForExistence(timeout: 6))
+            app.swipeUp()
+            keep(style + "-earlier-first")
+            let place = next.frame
+            next.tap()
+            XCTAssertTrue(app.staticTexts["11–12 / 12"].firstMatch.waitForExistence(timeout: 4))
+            XCTAssertEqual(next.frame, place)
+            keep(style + "-earlier-last")
+            app.terminate()
+        }
+    }
+
+    func testApprovalAttachment() throws {
+        try XCTSkipIf(wide, "Inbox tab on iPhone")
+        for style in ["light", "dark", "largest"] {
+            let extra =
+                style == "dark"
+                ? ["-cove-ui-dark"]
+                : style == "largest"
+                    ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] : []
+            let app = launch(["-cove-ui-approval"] + extra)
+            open(app)
+            let request = row("Invite Lee", in: app)
+            reveal(request, in: app)
+            XCTAssertTrue(request.waitForExistence(timeout: 5))
+            request.tap()
+            let radio = app.buttons["approval-option-second"]
+            XCTAssertTrue(radio.waitForExistence(timeout: 5))
+            reveal(radio, in: app)
+            radio.tap()
+            let revision = app.descendants(matching: .any)["plugin-revision"].firstMatch
+            revision.tap()
+            revision.typeText("Monday")
+            XCTAssertTrue(app.buttons["Return for changes"].waitForExistence(timeout: 5))
+            // Dismiss the software keyboard before comparing the sheet's scroll position.
+            app.buttons["Close"].firstMatch.tap()
+            XCTAssertTrue(radio.waitForNonExistence(timeout: 5))
+            request.tap()
+            XCTAssertTrue(radio.waitForExistence(timeout: 5))
+            let file = app.buttons["approval-file-tool-demo"].firstMatch
+            XCTAssertTrue(file.waitForExistence(timeout: 5))
+            let session = app.buttons["View session here"].firstMatch
+            // XCTest can report a row underneath the pinned footer as hittable.
+            for _ in 0..<6 {
+                if file.isHittable && file.frame.maxY < session.frame.minY - 4 { break }
+                let start = session.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 50, dy: -40))
+                start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -230)))
+            }
+            XCTAssertTrue(file.isHittable)
+            XCTAssertLessThan(file.frame.maxY, session.frame.minY)
+            let before = file.frame.minY
+            keep("file-" + style)
+            file.tap()
+            let back = app.navigationBars.buttons["BackButton"].firstMatch
+            XCTAssertTrue(back.waitForExistence(timeout: 5))
+            XCTAssertTrue(back.isHittable)
+            keep("preview-" + style)
+            back.tap()
+            XCTAssertTrue(file.waitForExistence(timeout: 5))
+            XCTAssertTrue(radio.isSelected)
+            XCTAssertTrue((revision.value as? String)?.contains("Monday") == true)
+            XCTAssertTrue(file.isHittable)
+            XCTAssertEqual(file.frame.minY, before, accuracy: 5)
+            keep("returned-" + style)
+            app.terminate()
+        }
+    }
+
+    func testPluginApproval() throws {
+        try XCTSkipIf(wide, "Inbox and Manage tabs on iPhone")
+        for dark in [false, true] {
+            let theme = dark ? "dark-" : "light-"
+            let app = launch(["-cove-ui-approval"] + (dark ? ["-cove-ui-dark"] : []))
+            open(app)
+            let trash = row("Move to Trash", in: app)
+            XCTAssertTrue(trash.waitForExistence(timeout: 10))
+            keep(theme + "pending")
+            side(app, 1).tap()
+            XCTAssertTrue(row("The review", in: app).waitForExistence(timeout: 5))
+            keep(theme + "unread")
+            side(app, 0).tap()
+            for (name, title, verb) in [
+                ("send", "Send project notes", "Send"), ("reply", "Reply to Lee", "Send"),
+                ("fallback", "Delete a page", "Approve"), ("unknown", "Future message", "Deny"),
+                ("choice", "Invite Lee", "Invite"), ("trash", "Move to Trash", "Move to Trash"),
+            ] {
+                let request = row(title, in: app)
+                XCTAssertTrue(request.waitForExistence(timeout: 5), title)
+                request.tap()
+                let approve = app.buttons[verb].firstMatch
+                XCTAssertTrue(approve.waitForExistence(timeout: 5), verb)
+                if name == "send" {
+                    XCTAssertTrue(app.staticTexts["team@example.net"].firstMatch.isHittable)
+                }
+                if name == "unknown" {
+                    XCTAssertTrue(app.staticTexts["Update the app to approve"].exists)
+                    XCTAssertFalse(app.buttons["Send"].exists)
+                } else {
+                    keep(theme + name)
+                }
+                if name == "trash" {
+                    XCTAssertTrue(app.staticTexts["Trash"].exists)
+                    XCTAssertTrue(
+                        app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Lee <lee@example.net>"))
+                            .firstMatch
+                            .exists)
+                    approve.tap()
+                    XCTAssertTrue(request.waitForNonExistence(timeout: 5))
+                    continue
+                }
+                if name == "choice" {
+                    let radio = app.buttons["approval-option-second"]
+                    radio.tap()
+                    app.buttons["approval-option-phone"].tap()
+                    let revision = app.descendants(matching: .any)["plugin-revision"].firstMatch
+                    revision.tap()
+                    revision.typeText("Try Monday instead")
+                    XCTAssertTrue(app.buttons["Return for changes"].waitForExistence(timeout: 5))
+                    keep(theme + "return")
+                    app.buttons["View session here"].tap()
+                    let back = app.navigationBars.buttons.element(boundBy: 0)
+                    XCTAssertTrue(back.waitForExistence(timeout: 5))
+                    XCTAssertTrue(app.navigationBars.buttons["Open in Sessions"].firstMatch.isHittable)
+                    keep(theme + "session")
+                    back.tap()
+                    XCTAssertTrue(radio.waitForExistence(timeout: 5))
+                    XCTAssertTrue(radio.isSelected && app.buttons["approval-option-phone"].isSelected)
+                    XCTAssertTrue((revision.value as? String)?.contains("Monday") == true)
+                    // Closed half-way it opens again as it was left.
+                    app.buttons["Close"].firstMatch.tap()
+                    XCTAssertTrue(radio.waitForNonExistence(timeout: 5))
+                    request.tap()
+                    XCTAssertTrue(radio.waitForExistence(timeout: 5))
+                    XCTAssertTrue(radio.isSelected && app.buttons["approval-option-phone"].isSelected)
+                    XCTAssertTrue((revision.value as? String)?.contains("Monday") == true)
+                }
+                app.buttons["Close"].firstMatch.tap()
+                XCTAssertTrue(approve.waitForNonExistence(timeout: 5))
+            }
+            app.tabBars.buttons["Manage"].tap()
+            let plugins = app.buttons["Plugins"].firstMatch
+            if !plugins.isHittable { app.swipeUp() }
+            plugins.tap()
+            let mail = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Mail")).firstMatch
+            XCTAssertTrue(mail.waitForExistence(timeout: 5))
+            keep(theme + "list")
+            mail.tap()
+            XCTAssertTrue(app.navigationBars["Mail"].waitForExistence(timeout: 10))
+            keep(theme + "detail")
+            app.terminate()
+        }
+    }
+
     /// The number is on the inbox alone; the rows stand by what they came from, a topic's behind its line.
     func testThePage() {
         let app = launch()

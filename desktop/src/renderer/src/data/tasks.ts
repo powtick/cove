@@ -1,5 +1,5 @@
 // Scheduled tasks as the screens draw them (design/fixtures/schedule.js) and as the hub keeps them. Pure.
-import { type CoveTask, type TaskAction as HubAction, type Rule, scheduleOf, type TaskRun } from "@cove/backend/ops";
+import { type CoveTask, eventOf, type TaskAction as HubAction, type Rule, scheduleOf, type TaskRun } from "@cove/backend/ops";
 import { agentIdOf, agentOf } from "../../../shared/agents";
 import type { Run, Task, TaskAction, TaskFile } from "../shared";
 import type { HubData } from "./hub";
@@ -14,7 +14,8 @@ export function runOf(hubId: string, run: TaskRun): Run {
     at: run.planned_at,
     // A state from a newer hub says nothing here but that the run is over.
     state: STATES.find((state) => state === run.state) ?? "stopped",
-    by: run.trigger === "manual" ? "manual" : "schedule",
+    ...(run.event && { event: run.event }),
+    by: run.trigger === "event" ? "event" : run.trigger === "manual" ? "manual" : "schedule",
     ...(run.reason !== undefined && { reason: run.reason }),
     ...(run.summary !== undefined && { note: run.summary }),
     ...(run.exit_code !== undefined && { exit: run.exit_code }),
@@ -26,7 +27,7 @@ export function runOf(hubId: string, run: TaskRun): Run {
 function actionOf(hubId: string, action: HubAction): TaskAction {
   const { prompt } = action;
   const attachments = action.attachments.map(({ ref, as, name }) => ({ ref, as, name: name ?? ref }));
-  if (action.kind === "send") return { kind: "send", session: scoped(hubId, action.session), prompt, attachments };
+  if (action.kind === "send") return { kind: "send", session: scoped(hubId, action.session), ...(action.topic && { topic: scoped(hubId, action.topic) }), prompt, attachments };
   return {
     kind: "new",
     agent: agentOf(action.agent),
@@ -47,6 +48,7 @@ const UNKNOWN_RULE: Rule = { kind: "cron", expr: "" };
 
 function taskOf(hubId: string, task: CoveTask): Task {
   const schedule = scheduleOf(task.triggers);
+  const event = eventOf(task.triggers);
   const { recent_runs: recent, last_run: last } = task;
   // The latest run that started can be older than the records that came with the task.
   const runs = last && !recent.some((run) => run.id === last.id) ? [...recent, last] : recent;
@@ -54,6 +56,7 @@ function taskOf(hubId: string, task: CoveTask): Task {
     id: scoped(hubId, task.id),
     domain: hubId,
     name: task.name,
+    ...(event && { event: { plugin: event.plugin, types: event.types, sources: event.sources } }),
     rule: schedule?.rule ?? UNKNOWN_RULE,
     tz: schedule?.timezone ?? "UTC",
     paused: task.paused,
@@ -95,7 +98,8 @@ export function heldDomains(hub: HubData): string[] {
 export function hubActionOf(action: TaskAction, files: readonly TaskFile[]): HubAction {
   const { prompt } = action;
   const attachments = files.flatMap(({ ref, as = "attachment" }) => (ref === undefined ? [] : [{ ref, as }]));
-  if (action.kind === "send") return { kind: "send", session: unscoped(action.session)?.id ?? action.session, prompt, attachments };
+  if (action.kind === "send")
+    return { kind: "send", session: unscoped(action.session)?.id ?? action.session, ...(action.topic && { topic: unscoped(action.topic)?.id ?? action.topic }), prompt, attachments };
   const { worktree_id, subdir, service, own } = action;
   return {
     kind: "create",

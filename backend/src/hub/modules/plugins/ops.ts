@@ -1,13 +1,15 @@
+import type { JsonObject } from "@agent-bridge/protocol";
 // The `plugin/*` operations (docs/architecture/plugins.md §5).
 import type * as z from "zod";
-
-import { type CoveActor, type OpParams, type OpResult, type PluginEvent, PluginEventInputSchema, type PluginManifest, type PluginSettings } from "../../../ops/index.js";
+import { type CoveActor, eventOf, type OpParams, type OpResult, type PluginEvent, PluginEventInputSchema, type PluginTool } from "../../../ops/index.js";
 import type { PLUGIN_OPS } from "../../../ops/plugin.js";
-import { PluginSettingsSchema } from "../../../ops/types/plugin-settings.js";
+import { badSetting, PluginSettingsSchema } from "../../../ops/types/plugin-settings.js";
 import { SQL_STATE, sqlStateOf } from "../../../platform/db.js";
 import { PAGE_DEFAULT_LIMIT, PLUGIN_TOOL_TIMEOUT_MS } from "../../../shared/constants.js";
-import { listPluginEvents } from "../../db/repos/plugin-events.js";
+import { eventPage } from "../../db/repos/plugin-events.js";
+import { inboxRules } from "../../db/repos/plugin-inbox.js";
 import { findPlugin, type LibraryRow, listLibraries, listPlugins, type PluginRow } from "../../db/repos/plugins.js";
+import { eventTasks } from "../../db/repos/tasks.js";
 import { type Handled, type HandlerDeps, jsonObject } from "../../handlers/context.js";
 import { type Outcome, ok, refuse } from "../../outcome.js";
 import { openPackage, pick, type Unpacked } from "./libraries.js";
@@ -55,7 +57,8 @@ export function pluginGet(deps: PluginOpDeps, p: OpParams<"plugin/get">): Reply<
   return onPlugin(deps, p.plugin, async (row) => {
     const [plugin] = await deps.module.plugins.viewsOf([row]);
     if (plugin === undefined) return refuse("not_found");
-    return ok({ result: { plugin, manifest: row.manifest, settings: row.settings, has_data: await deps.module.files.hasData(row.key) } });
+    const automations = (await eventTasks(deps.db, row.id)).map((t) => ({ id: t.id, name: t.name, types: eventOf(t.triggers)?.types ?? [] }));
+    return ok({ result: { plugin, automations, manifest: row.manifest, settings: row.settings, inbox: await inboxRules(deps.db, row.id), has_data: await deps.module.files.hasData(row.key) } });
   });
 }
 
@@ -146,24 +149,16 @@ export function pluginUpgrade(deps: PluginOpDeps, p: OpParams<"plugin/upgrade">)
 
 // -------------------------------------------------------------------- one plugin
 
-/** The first field whose value does not fit it, or that the plugin does not have. */
-export function badSetting(manifest: PluginManifest, settings: PluginSettings): string | undefined {
-  return Object.entries(settings).find(([key, value]) => {
-    const field = manifest.config.find((one) => one.key === key);
-    if (field === undefined) return true;
-    if (field.type === "switch") return typeof value !== "boolean";
-    if (field.type === "list") return !Array.isArray(value);
-    if (typeof value !== "string") return true;
-    return field.type === "select" && value !== "" && field.options !== undefined && !field.options.some((option) => option.value === value);
-  })?.[0];
-}
-
 export function pluginUpdate(deps: PluginOpDeps, p: OpParams<"plugin/update">): Reply<"plugin/update"> {
+  if (p.inbox && (p.settings !== undefined || p.enabled !== undefined)) return Promise.resolve(refuse("invalid_settings", { field: "inbox" }));
   return onPlugin(deps, p.plugin, async (row) => {
     const settings = p.settings === undefined ? undefined : PluginSettingsSchema.safeParse(p.settings);
     const bad = settings && (settings.success ? badSetting(row.manifest, settings.data) : String(settings.error.issues[0]?.path[0]));
     if (bad !== undefined) return refuse("invalid_settings", { field: bad });
-    const done = await deps.module.plugins.apply(row.id, { ...(settings?.success && { settings: settings.data }), ...(p.enabled !== undefined && { enabled: p.enabled }) }, p.version);
+    const done = p.inbox
+      ? await deps.module.plugins.events.configure(row.id, p.inbox, p.version)
+      : await deps.module.plugins.apply(row.id, { ...(settings?.success && { settings: settings.data }), ...(p.enabled !== undefined && { enabled: p.enabled }) }, p.version);
+    if (done === "invalid") return refuse("invalid_settings", { field: "inbox.type" });
     if (done === "gone") return refuse("not_found");
     const result = await pluginResult(deps, row.id);
     return done === "stale" && result.ok ? refuse("conflict", { current: jsonObject(result.value.result.plugin) }) : result;
@@ -196,6 +191,7 @@ export function pluginSignOut(deps: PluginOpDeps, p: OpParams<"plugin/sign_out">
 export function pluginRemove(deps: PluginOpDeps, p: OpParams<"plugin/remove">): Reply<"plugin/remove"> {
   return onPlugin(deps, p.plugin, async (row) => {
     await deps.module.plugins.remove(row, p.delete_data === true);
+    await deps.module.approvals?.closed();
     return ok({ result: {}, effects: { plugins: [row.id] } });
   });
 }
@@ -230,12 +226,12 @@ export function pluginRecent(deps: PluginOpDeps, p: OpParams<"plugin/recent">): 
   return onPlugin(deps, p.plugin, async (row) => notRunning(deps, row) ?? deps.module.plugins.recent(row.id));
 }
 
-export function pluginEvents(deps: PluginOpDeps, p: OpParams<"plugin/events">): Reply<"plugin/events"> {
+export function pluginEvents(deps: PluginOpDeps, p: OpParams<"plugin/events">, topics = true): Reply<"plugin/events"> {
   return onPlugin(deps, p.plugin, async (row) => {
     const limit = p.limit ?? PAGE_DEFAULT_LIMIT;
     const cursor = deps.cursor("plugin_events", row.id);
-    const rows = await listPluginEvents(deps.db, row.id, { type: p.type, after: p.after, limit: limit + 1 });
-    return ok({ result: { ...page(rows, limit), cursor } });
+    const { items, ...info } = await eventPage(deps.db, row.id, { ...p, limit: limit + 1 }, topics);
+    return ok({ result: { ...page(items, limit), ...info, cursor } });
   });
 }
 
@@ -255,7 +251,7 @@ export async function pluginTools(deps: PluginOpDeps): Reply<"plugin/tools"> {
   return ok({ result: await deps.module.plugins.tools() });
 }
 
-export function pluginCallTool(deps: PluginOpDeps, p: z.output<(typeof PLUGIN_OPS)["plugin/call_tool"]["params"]>, actor: CoveActor): Reply<"plugin/call_tool"> {
+export function pluginCallTool(deps: PluginOpDeps, p: z.output<(typeof PLUGIN_OPS)["plugin/call_tool"]["params"]>, actor: CoveActor, device?: string): Reply<"plugin/call_tool"> {
   return onPlugin(deps, p.plugin, async (row) => {
     const tool = row.manifest.tools.find((one) => one.name === p.tool);
     if (tool === undefined) return refuse("not_found");
@@ -263,12 +259,52 @@ export function pluginCallTool(deps: PluginOpDeps, p: z.output<(typeof PLUGIN_OP
     if (stopped !== undefined) return stopped;
     const problem = argumentProblem(tool, p.arguments);
     if (problem !== undefined) return refuse("invalid_arguments", { reason: problem });
-    const params = { name: tool.name, arguments: p.arguments, caller: await toolCaller(deps.db, actor) };
-    const result = toolResult(await deps.module.plugins.call(row.id, "tools/call", params, PLUGIN_TOOL_TIMEOUT_MS));
-    return result.ok ? ok({ result: result.value }) : result;
+    return invoke(deps, row, tool, p, { actor, device });
   });
 }
 
+async function invoke(
+  deps: PluginOpDeps,
+  row: PluginRow,
+  tool: PluginTool,
+  p: z.output<(typeof PLUGIN_OPS)["plugin/call_tool"]["params"]>,
+  { actor, device }: { actor: CoveActor; device: string | undefined },
+): Reply<"plugin/call_tool"> {
+  const { inputs, approvals, plugins } = deps.module;
+  const files = p.transfer ? inputs.take(device, p.transfer) : [];
+  if (!files) return refuse("invalid_arguments", { reason: "Upload the files again from the calling device." });
+  let kept = false;
+  try {
+    let args: JsonObject;
+    try {
+      args = inputs.arguments(tool, p.arguments, files);
+      await inputs.verify(files);
+    } catch (error) {
+      return refuse("invalid_arguments", { reason: error instanceof Error ? error.message : "Check the files." });
+    }
+    const caller = await toolCaller(deps.db, actor);
+    if (tool.confirm) {
+      if (actor.kind === "device" && actor.client) caller.approved = true;
+      else {
+        if (!approvals) return refuse("module_disabled", { module: "inbox" });
+        const batch = files.length
+          ? {
+              files,
+              arguments: args,
+              keep: () => {
+                kept = true;
+              },
+            }
+          : undefined;
+        return ok({ result: await approvals.ask(row, tool, p.arguments, caller, batch) });
+      }
+    }
+    const result = toolResult(await plugins.call(row.id, "tools/call", { name: tool.name, arguments: args, caller }, PLUGIN_TOOL_TIMEOUT_MS));
+    return result.ok ? ok({ result: result.value }) : result;
+  } finally {
+    if (!kept) await inputs.remove(files);
+  }
+}
 export function pluginLogs(deps: PluginOpDeps, p: OpParams<"plugin/logs">): Reply<"plugin/logs"> {
   return onPlugin(deps, p.plugin, async (row) => ok({ result: { lines: [...deps.module.plugins.logs(row.id)] } }));
 }

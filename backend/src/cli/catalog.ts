@@ -35,7 +35,7 @@ export function getCliAbpParamsSchema(method: string): z.ZodType | undefined {
 }
 
 export { AGENT_FLOW, AGENT_FLOW_ONE_STEP, CLI_SUBCOMMANDS } from "../ops/cli-commands.js";
-export { renderHelpText, renderSkillDoc } from "../ops/cli-reference.js";
+export { renderCommandHelp, renderHelpText, renderSkillDoc } from "../ops/cli-reference.js";
 
 /** The hub checks the caller against the operation table. */
 export function getOperationSpec(op: string): OpSpec | undefined {

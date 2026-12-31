@@ -7,6 +7,7 @@ import Foundation
 /// What starts a run. Kinds a client does not know are kept.
 public enum TaskTrigger: Codable, Hashable, Sendable {
     case schedule(TaskTrigger.Schedule)
+    case event(TaskTrigger.EventTrigger)
     /// A `kind` this version does not know, or a known one that does not decode, kept verbatim.
     case unknown(JSONValue)
 
@@ -14,6 +15,7 @@ public enum TaskTrigger: Codable, Hashable, Sendable {
     public var kind: String {
         switch self {
         case .schedule: return "schedule"
+        case .event: return "event"
         case .unknown(let value): return value["kind"]?.stringValue ?? ""
         }
     }
@@ -33,6 +35,8 @@ public enum TaskTrigger: Codable, Hashable, Sendable {
         switch tag {
         case "schedule":
             self = .schedule(try TaskTrigger.Schedule(from: decoder))
+        case "event":
+            self = .event(try TaskTrigger.EventTrigger(from: decoder))
         default:
             return nil
         }
@@ -41,6 +45,8 @@ public enum TaskTrigger: Codable, Hashable, Sendable {
     public func encode(to encoder: any Encoder) throws {
         switch self {
         case .schedule(let value):
+            try value.encode(to: encoder)
+        case .event(let value):
             try value.encode(to: encoder)
         case .unknown(let value):
             try value.encode(to: encoder)
@@ -75,6 +81,48 @@ public enum TaskTrigger: Codable, Hashable, Sendable {
             try c.encode("schedule", forKey: ._tag)
             try c.encode(self.rule, forKey: .rule)
             try c.encode(self.timezone, forKey: .timezone)
+        }
+    }
+
+    public struct EventTrigger: Codable, Hashable, Sendable {
+        public var plugin: String
+        public var types: [String]
+        public var sources: [PluginAccount]?
+
+        public init(plugin: String, types: [String], sources: [PluginAccount]? = nil) {
+            self.plugin = plugin
+            self.types = types
+            self.sources = sources
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case plugin
+            case types
+            case sources
+            case _tag = "kind"
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            self.plugin = try c.decode(String.self, forKey: .plugin)
+            self.types = try c.decode([String].self, forKey: .types)
+            self.sources = try c.decodeIfPresent([PluginAccount].self, forKey: .sources)
+            if self.plugin.utf16.count < 1 { throw schemaViolation("plugin must have at least 1 characters", at: c.codingPath + [CodingKeys.plugin]) }
+            if self.types.count < 1 { throw schemaViolation("types must have at least 1 elements", at: c.codingPath + [CodingKeys.types]) }
+            for e0 in self.types {
+                if e0.utf16.count < 1 { throw schemaViolation("types elements must have at least 1 characters", at: c.codingPath + [CodingKeys.types]) }
+            }
+            if let v = self.sources {
+                if v.count < 1 { throw schemaViolation("sources must have at least 1 elements", at: c.codingPath + [CodingKeys.sources]) }
+            }
+        }
+
+        public func encode(to encoder: any Encoder) throws {
+            var c = encoder.container(keyedBy: CodingKeys.self)
+            try c.encode("event", forKey: ._tag)
+            try c.encode(self.plugin, forKey: .plugin)
+            try c.encode(self.types, forKey: .types)
+            try c.encodeIfPresent(self.sources, forKey: .sources)
         }
     }
 }

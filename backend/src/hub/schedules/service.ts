@@ -3,7 +3,7 @@
 // about a task is taken in a transaction that holds its row; nothing here keeps state a restart would lose.
 import { type EventEnvelope, knownEvent, type PendingInput } from "@agent-bridge/protocol";
 
-import { scheduleOf, type TaskAction, TERMINAL_AGENT } from "../../ops/index.js";
+import { eventOf, type PluginEvent, scheduleOf, type TaskAction, TERMINAL_AGENT } from "../../ops/index.js";
 import type { Scheduler } from "../../platform/clock.js";
 import type { SqlRunner } from "../../platform/db.js";
 import { TASK_ANSWER_LATE_MS, TASK_DEVICE_GRACE_MS, TASK_DEVICE_RETRY_MS, TASK_LAUNCH_LOST_MS, TASK_RUNS_KEPT, TASK_SESSION_GRACE_MS, TASK_SESSION_RETRY_MS } from "../../shared/constants.js";
@@ -11,8 +11,10 @@ import { errorCodeForLog } from "../../shared/log.js";
 import { deleteJobByKey, insertJob, type JobRow } from "../db/repos/jobs.js";
 import { letterDelivery } from "../db/repos/letter.js";
 import { turnReplies } from "../db/repos/notifications.js";
+import { sentMessage } from "../db/repos/plugin-deliveries.js";
 import { sessionFacts } from "../db/repos/sessions.js";
 import { readSettings } from "../db/repos/settings.js";
+import { latestMatch } from "../db/repos/task-events.js";
 import { messageArrived, type RunTurn, runTurn, turnOfItem } from "../db/repos/task-facts.js";
 import * as runs from "../db/repos/task-runs.js";
 import { getTask, goOnIn, lockTask, setSchedule, type TaskRow } from "../db/repos/tasks.js";
@@ -24,7 +26,8 @@ import { firstSentence, replyTurn } from "../sessions/reply.js";
 import { starterOf, turnMessages } from "../sessions/starter.js";
 import { Awake, admitted, isHeld, startable, whenDue } from "./admission.js";
 import { type ClosePorts, Closer } from "./closing.js";
-import { failureReason, type LaunchPorts, launch, MOVING } from "./launch.js";
+import { type Admissions, actionForRun, admitEvents } from "./events.js";
+import { allowsEventInput, failureReason, type LaunchPorts, launch, MOVING } from "./launch.js";
 import { exitResult, inputResult, type Settled, turnResult } from "./outcome.js";
 import { nextRun } from "./rule.js";
 
@@ -122,18 +125,41 @@ export class Schedules {
     if (at !== undefined) await insertJob(tx, { id: this.#deps.newId(), kind: JOB_KINDS.task_due, dedupe_key: task, params: {}, run_at: at }, now);
   }
 
+  admit(tx: SqlRunner, events: readonly PluginEvent[]) {
+    return admitEvents(tx, events, this.#deps);
+  }
+
+  admitted(batch: Admissions) {
+    if (!batch.tasks.length || this.#closed) return;
+    this.#track("task_events", this.#publishEvents(batch));
+  }
+
+  async #publishEvents(batch: Admissions) {
+    await this.#deps.publish(batch.tasks, batch.changed);
+    for (const run of await runs.runsById(this.#deps.db, [...batch.start, ...batch.warn])) {
+      if (run.state === "failed") await this.#tell(run, false, true);
+      else this.#begin(run);
+    }
+  }
+
   /** Runs a task now, whatever its schedule says. */
-  async runNow(id: string): Promise<Outcome<runs.RunRow>> {
+  async runNow(id: string, eventId?: string): Promise<Outcome<runs.RunRow>> {
     const { db, clock } = this.#deps;
     const now = clock.now();
     const run = await db.transaction(async (tx) => {
       const paused = await domainPaused(tx);
       const task = await lockTask(tx, id);
       if (!task) return undefined;
+      const filter = eventOf(task.triggers);
+      if (!filter && eventId) return "invalid_params" as const;
+      if (!(await allowsEventInput(tx, task))) return "invalid_params" as const;
+      const event = filter ? await latestMatch(tx, filter, eventId) : undefined;
+      if (filter && !event) return "no_matching_event" as const;
       const state = admitted(await runs.openRuns(tx, id), task.max_running, isHeld(task, paused));
-      return this.#insert(tx, task, { trigger: "manual", planned_at: now.toISOString(), state }, now);
+      return this.#insert(tx, task, { event, trigger: "manual", planned_at: now.toISOString(), state }, now);
     });
     if (!run) return refuse("not_found");
+    if (typeof run === "string") return refuse(run);
     if (run.state === "running") this.#begin(run);
     return ok(run);
   }
@@ -188,14 +214,14 @@ export class Schedules {
   #insert(
     tx: SqlRunner,
     task: TaskRow,
-    run: { readonly trigger: runs.RunTrigger; readonly planned_at: string; readonly state: "queued" | "running" | "skipped"; readonly reason?: string },
+    run: { readonly event?: runs.EventRun | undefined; readonly trigger: runs.RunTrigger; readonly planned_at: string; readonly state: "queued" | "running" | "skipped"; readonly reason?: string },
     now: Date,
   ): Promise<runs.RunRow | undefined> {
-    return runs.insertRun(tx, { id: this.#deps.newId(), task: task.id, session: targetSession(task.action), ...run }, now);
+    return runs.insertRun(tx, { id: this.#deps.newId(), task: task.id, session: run.event ? undefined : targetSession(task.action), ...run }, now);
   }
 
   #begin(run: runs.RunRow): void {
-    if (this.#closed) return;
+    if (this.#closed || this.#launching.has(run.id)) return;
     this.#launching.add(run.id);
     if (run.session_id !== null) this.#follow(run.session_id, run.id);
     this.#track(
@@ -219,7 +245,13 @@ export class Schedules {
     if (!task) return;
     const known = task.same_session ? (task.session_id ?? undefined) : undefined;
     if (known !== undefined) this.#follow(known, run.id);
-    const answer = await launch(this.#deps, { task, run: run.id, goesOnIn: known === undefined ? undefined : { session: known, closing: this.#closer.isClosing(known) } });
+    const target = await actionForRun(this.#deps, task, run);
+    if (!target.action) return this.#settle(run, { state: "failed", reason: target.error });
+    const answer = await launch(this.#deps, {
+      task: { ...task, action: target.action },
+      run: run.id,
+      goesOnIn: known === undefined ? undefined : { session: known, closing: this.#closer.isClosing(known) },
+    });
     if (answer.ok) return this.#attach(run, answer.session);
     const now = clock.now();
     // Right after the hub started or woke, its devices are still connecting.
@@ -239,6 +271,7 @@ export class Schedules {
   async #attach(run: runs.RunRow, session: string): Promise<void> {
     const attached = await this.#deps.db.transaction(async (tx) => {
       await lockTask(tx, run.task_id);
+      if (run.event) await sentMessage(tx, run.id, session);
       await goOnIn(tx, run.task_id, run.id, session);
       return runs.attachSession(tx, run.id, session, this.#deps.clock.now());
     });
@@ -281,6 +314,10 @@ export class Schedules {
     for (const run of await runs.runningRuns(db)) {
       if (this.#launching.has(run.id)) continue;
       const session = run.session_id ?? (await runs.sessionMadeFor(db, run.id)) ?? (await runs.sessionWrittenTo(db, run));
+      if (run.event && session === undefined) {
+        this.#begin(run);
+        continue;
+      }
       if (session !== undefined && run.session_id === null) await this.#attach(run, session);
       else if (session !== undefined) {
         this.#follow(session, run.id);

@@ -7,7 +7,9 @@ import { archiveUrls, downloadCommit, headCommit, latestCommit, type RepositoryH
 import { PLUGIN_ICON_MAX_BYTES, PLUGIN_SKILL_MAX_BYTES } from "../../../src/shared/constants.js";
 import { tarParts } from "../../../src/shared/plugin-package.js";
 
-const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1]);
+import { png } from "../../png.js";
+
+const PNG = png();
 const manifest = { schema: 1, id: "one", name: "One", description: "Does one thing", version: "1.0.0", server: ["bun", "a.ts"] };
 
 export function packed(files: Readonly<Record<string, object | string | Uint8Array>>): Uint8Array {

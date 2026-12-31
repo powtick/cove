@@ -1,11 +1,12 @@
 import type { EventEnvelope } from "@agent-bridge/protocol";
 import type { OpParams } from "../../../ops/index.js";
 import { ApnsRejected, type MobilePush } from "../../../platform/apns.js";
-import type { Scheduler } from "../../../platform/clock.js";
+import type { Scheduler, TimerHandle } from "../../../platform/clock.js";
 import type { SecretBox } from "../../../platform/crypto.js";
 import type { SqlDatabase, SqlRunner } from "../../../platform/db.js";
 import type { Clock } from "../../../shared/clock.js";
-import { CLEANUP_BATCH, CLEANUP_INTERVAL_MS, NOTIFICATIONS_KEEP_DAYS } from "../../../shared/constants.js";
+import { CLEANUP_BATCH, CLEANUP_INTERVAL_MS, NOTIFICATIONS_KEEP_DAYS, PLUGIN_EVENT_NOTICE_MS } from "../../../shared/constants.js";
+import { runDetached } from "../../../shared/detached.js";
 import type { PushMessage } from "../../../shared/schemas/push.js";
 import { priorToPage } from "../../db/abp-store/background.js";
 import { getClient, setNotifyPrefs } from "../../db/repos/clients.js";
@@ -29,6 +30,7 @@ import {
   writeNotices,
   writeRecipients,
 } from "../../db/repos/notifications.js";
+import { pluginNotices } from "../../db/repos/plugin-notices.js";
 import { forgetPushClient, pushRegistration, pushTargets, registerPush } from "../../db/repos/push-clients.js";
 import type { ClosingReason } from "../../gateway/gateway.js";
 import type { JobOutcome } from "../../jobs/runner.js";
@@ -188,6 +190,71 @@ export class PushCoordinator {
     });
   }
 
+  /** Only routing identifiers leave the hub. Neither arguments nor the card appear in an alert. */
+  async pluginApproval(id: string, session: string | undefined, at: string, closed: boolean) {
+    const { domain } = this.deps;
+    const location = { domain, session: session ?? id, request: id, occurrence: id };
+    const notice: Notice = { ...location, ...notificationIdentity(location, "pending"), kind: "pending", revision: closed ? 2 : 1, closed, event_at: at, interaction_kind: "plugin" };
+    await this.#serial(() => this.#report(notice));
+  }
+
+  readonly #events = new Set<string>();
+  #eventTimer: TimerHandle | undefined;
+
+  queuePluginEvents(ids: readonly string[]) {
+    for (const id of ids) this.#events.add(id);
+    this.#eventTimer ??= this.deps.scheduler.scheduleOnce(() => runDetached("plugin_notices", this.flushPluginEvents()), PLUGIN_EVENT_NOTICE_MS);
+  }
+
+  async flushPluginEvents() {
+    this.#eventTimer?.cancel();
+    this.#eventTimer = undefined;
+    const ids = [...this.#events];
+    this.#events.clear();
+    await this.pluginEvents(ids);
+    await this.#tail;
+  }
+
+  /** Snapshot the latest committed membership, including a dismissal during the burst window. */
+  async pluginEvents(ids: readonly string[]) {
+    if (!ids.length) return;
+    await this.#serial(async () => {
+      const { domain, db, newId, clock } = this.deps;
+      const info = { title: "Cove", device: "", agent: "cove" };
+      const changes = await db.transaction(async (tx) => {
+        const groups = await pluginNotices(tx, ids, newId);
+        if (!groups.length) return [];
+        const pending = groups.map(({ id, active }) => {
+          const location = { domain, session: id, request: id, occurrence: id };
+          return { ...location, ...notificationIdentity(location, "pending"), active };
+        });
+        const keys = pending.map((item) => item.key);
+        const before = await noticesByKey(tx, domain, keys);
+        const was = await recipients(tx, keys);
+        const routing = { targets: await pushTargets(tx), info, presence: this.presence, now: clock.now().getTime() };
+        const changes: NoticeDelivery[] = [];
+        for (const { active, ...identity } of pending) {
+          const old = before.get(identity.key);
+          if (!active && !old) continue;
+          const notice: Notice = {
+            ...identity,
+            kind: "pending",
+            revision: (old?.revision ?? 0) + 1,
+            closed: !active,
+            event_at: active?.at ?? clock.now().toISOString(),
+            interaction_kind: "plugin_event",
+            event: active?.event,
+          };
+          const change = planDelivery(notice, old, was.get(identity.key) ?? [], routing);
+          if (change) changes.push(change);
+        }
+        await this.#save(tx, changes);
+        return changes;
+      });
+      this.#publish(changes, info);
+    });
+  }
+
   /** A scheduled task's run that tells its own end; again when its answer came late. */
   async taskRun(run: {
     readonly task: string;
@@ -199,7 +266,7 @@ export class PushCoordinator {
     readonly at: string;
   }) {
     await this.#serial(async () => {
-      const { db, domain, clock } = this.deps;
+      const { domain } = this.deps;
       const kind = run.ok ? "done" : "error";
       const location = { domain, session: run.session ?? run.task, request: run.run, occurrence: run.at };
       const notice: Notice = {
@@ -212,18 +279,23 @@ export class PushCoordinator {
         preview: run.preview,
         task: { id: run.task, ...(run.reason !== undefined && { reason: run.reason }) },
       };
-      const told = await db.transaction(async (tx) => {
-        const info = await noticeInfo(tx, notice);
-        if (!info) return undefined;
-        const old = (await noticesByKey(tx, domain, [notice.key])).get(notice.key);
-        if (old) notice.revision = old.revision + 1;
-        const was = old ? ((await recipients(tx, [notice.key])).get(notice.key) ?? []) : [];
-        const change = planDelivery(notice, old, was, { targets: await pushTargets(tx), info, presence: this.presence, now: clock.now().getTime() });
-        await this.#save(tx, change ? [change] : []);
-        return change && { change, info };
-      });
-      if (told) this.#publish([told.change], told.info);
+      await this.#report(notice);
     });
+  }
+
+  async #report(notice: Notice) {
+    const { db, domain, clock } = this.deps;
+    const told = await db.transaction(async (tx) => {
+      const info = await noticeInfo(tx, notice);
+      if (!info) return undefined;
+      const old = (await noticesByKey(tx, domain, [notice.key])).get(notice.key);
+      if (old) notice.revision = old.revision + 1;
+      const was = old ? ((await recipients(tx, [notice.key])).get(notice.key) ?? []) : [];
+      const change = planDelivery(notice, old, was, { targets: await pushTargets(tx), info, presence: this.presence, now: clock.now().getTime() });
+      await this.#save(tx, change ? [change] : []);
+      return change && { change, info };
+    });
+    if (told) this.#publish([told.change], told.info);
   }
 
   /** The user looked at the task. */
@@ -395,7 +467,7 @@ export class PushCoordinator {
       lastAttempt: recipient.attempted,
       delivery: {
         message,
-        body: { title: info.title, device: info.device, agent: info.agent, interaction_kind: n.interaction_kind, background: n.background, task: n.task, preview: n.preview },
+        body: { title: info.title, device: info.device, agent: info.agent, interaction_kind: n.interaction_kind, background: n.background, task: n.task, event: n.event, preview: n.preview },
         sound: registration.prefs.sound,
       },
     };

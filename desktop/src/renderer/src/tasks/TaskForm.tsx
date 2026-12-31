@@ -7,15 +7,18 @@ import { OpsBanner } from "../detail/OpsBanner";
 import { edgeFades } from "../detail/scroll";
 import { useT } from "../i18n";
 import { useModuleDomains } from "../nav/modules";
+import { usePlugins } from "../plugins/api";
+import { PluginIcon } from "../plugins/Parts";
 import { canAttachFiles, connectionOf, deviceTarget, folderAt, forModel, isUsable, type NewAction, type Snapshot, type Task, type TaskAction, writesCommands } from "../shared";
 import type { NewTask } from "../state";
 import { useStore } from "../store";
 import { Button, Switch } from "../ui/Form";
 import { Icon } from "../ui/Icon";
 import { type TaskDraft, taskActions } from "./actions";
+import { AttachedEvent, useEventType } from "./EventFields";
 import { LaunchFields } from "./LaunchFields";
 import { keptModel, startOf, type TaskLaunch } from "./launch";
-import { nameFrom, sessionTo } from "./outcome";
+import { nameFrom } from "./outcome";
 import { Card, Field } from "./RuleFields";
 import { isRule } from "./rule";
 import { leaveNew, openTask } from "./store";
@@ -26,15 +29,35 @@ import { useNextRuns } from "./use-times";
 import { type Draft, draftOf, formKey, useWritten } from "./written";
 
 /** A new session in the domain's first folder: on a device within reach, with the agent new sessions start with. */
-function newAction(snap: Snapshot, domain: string): NewAction {
+function newAction(snap: Snapshot, domain: string, event = false): NewAction {
   const mine = snap.machines.filter((m) => m.domain === domain);
   const machine = (mine.find((m) => connectionOf(snap, m.id) === "online") ?? mine[0])?.id ?? "";
-  return { kind: "new", agent: startAgent(machine, defaultAgent()), ...folderAt(snap, deviceTarget(snap, machine)), own: false, config: {}, prompt: "", attachments: [] };
+  const preferred = defaultAgent();
+  return {
+    kind: "new",
+    agent: startAgent(machine, event && writesCommands(preferred) ? undefined : preferred),
+    ...folderAt(snap, deviceTarget(snap, machine)),
+    own: false,
+    config: {},
+    prompt: "",
+    attachments: [],
+  };
 }
 
-function startWith({ domain, example }: NewTask, snap: Snapshot): Draft {
-  const { name = "", rule = { kind: "weekdays", time: "09:00" }, prompt = "" } = example ?? {};
-  return { name, rule, tz: snap.time_zone, parallel: 1, full: "queue", closes: false, same: false, quiet: false, action: { ...newAction(snap, domain), prompt } };
+function startWith({ domain, example, event }: NewTask, snap: Snapshot): Draft {
+  const { name = event?.name ?? "", rule = { kind: "weekdays", time: "09:00" }, prompt = event?.prompt ?? "" } = example ?? {};
+  return {
+    name,
+    rule,
+    ...(event && { event: { plugin: event.plugin, types: event.types } }),
+    tz: snap.time_zone,
+    parallel: 1,
+    full: "queue",
+    closes: false,
+    same: false,
+    quiet: false,
+    action: { ...newAction(snap, domain, !!event), prompt },
+  };
 }
 
 /**
@@ -54,14 +77,15 @@ export function TaskForm({ task, start, actions, menu, over, children }: { task?
   const steps = useRef<HTMLDivElement>(null);
   useEffect(() => edgeFades(steps.current), []);
   const { action } = draft;
+  const catalog = useEventType(domain, draft.event);
   // A command's terminal closes itself, and a session it only writes to is not its own to close.
   const opens = action.kind === "new" && !writesCommands(action.agent);
   const tells = useTold(domain);
   // Sending to a session keeps what a new one would start with, for going back.
-  const [fresh, setFresh] = useState<NewAction>(() => newAction(snap, domain));
+  const [fresh, setFresh] = useState<NewAction>(() => newAction(snap, domain, true));
   const starts = action.kind === "new" ? action : fresh;
   const launch = keptModel(useTaskLaunch(starts), starts, task?.action);
-  const times = useNextRuns(domain, draft.rule, draft.tz);
+  const times = useNextRuns(domain, draft.event ? undefined : draft.rule, draft.tz);
   const out = useStore((s) => !isUsable(s.snap, domain));
   const still = out || task?.paused === true;
   const act = (next: TaskAction) => {
@@ -69,7 +93,9 @@ export function TaskForm({ task, start, actions, menu, over, children }: { task?
     // A session it writes to is one already: “the same one” is said of those it opens.
     change(next.kind === "send" ? { action: next, same: false } : { action: next });
   };
-  const ready = !out && isRule(draft.rule) && !times.invalid && canRun(action, snap) && (launch.ready || task !== undefined) && !files.some((f) => f.upload !== undefined || f.tooBig);
+  const validTrigger = validWhen(draft, catalog, times.invalid);
+  const validAction = canSave(draft, launch.ready || task !== undefined);
+  const ready = !out && validTrigger && validAction && (!!draft.event || !!action.prompt.trim()) && !files.some((f) => f.upload !== undefined || f.tooBig);
   const save = async () => {
     setSaving(true);
     await taskActions.save({ ...toSave({ draft, was: task, domain, files, launch, unnamed: t("tasks.untitled") }), at: key }, (id) => {
@@ -123,8 +149,8 @@ export function TaskForm({ task, start, actions, menu, over, children }: { task?
       </header>
       <div ref={steps} className="task-scroll tree-scroll min-h-0 flex-1 overflow-y-auto">
         <div className="task-column flex flex-col">
-          <Stage icon={<Icon icon={Clock} />} title={t("tasks.trigger")}>
-            <TriggerFields draft={draft} times={still ? { ...times, at: [] } : times} onChange={change} />
+          <Stage icon={draft.event ? <EventLogo domain={start.domain} id={draft.event.plugin} /> : <Icon icon={Clock} />} title={t("tasks.trigger")}>
+            <TriggerFields creating={!task} domain={domain} catalog={catalog} draft={draft} times={still ? { ...times, at: [] } : times} onChange={change} />
           </Stage>
           <Stage icon={<Icon icon={Play} />} title={t("tasks.what")} last={!opens && !tells && !children}>
             <LaunchFields
@@ -132,7 +158,7 @@ export function TaskForm({ task, start, actions, menu, over, children }: { task?
               domain={domain}
               action={action}
               same={draft.same}
-              written={task?.action}
+              attachment={draft.event && <AttachedEvent domain={domain} catalog={catalog} />}
               launch={launch}
               draftKey={key}
               onChange={act}
@@ -178,10 +204,12 @@ function useTold(domain: string): boolean {
   return domains === null || domains.includes(domain);
 }
 
-/** What it says, and where it goes, is there. */
-function canRun(action: TaskAction, snap: Snapshot): boolean {
-  if (action.prompt.trim() === "") return false;
-  return action.kind === "send" ? sessionTo(snap, action) !== undefined : action.project !== "";
+function validWhen(draft: Draft, catalog: ReturnType<typeof useEventType>, invalid: boolean) {
+  return draft.event ? !!catalog.selected?.length && !catalog.missing : isRule(draft.rule) && !invalid;
+}
+
+function canSave({ action, event }: Draft, ready: boolean) {
+  return action.kind === "send" ? !!action.session : !!action.project && ready && (!event || !writesCommands(action.agent));
 }
 
 interface Saving {
@@ -194,9 +222,9 @@ interface Saving {
 }
 
 function toSave({ draft, was, domain, files, launch, unnamed }: Saving): Omit<TaskDraft, "at"> {
-  const { action, rule, tz, parallel, full, closes, same, quiet } = draft;
+  const { action, rule, event, tz, parallel, full, closes, same, quiet } = draft;
   const name = draft.name.trim() || nameFrom(action.prompt) || unnamed;
-  if (action.kind === "send") return { was, domain, name, rule, tz, parallel: 1, full, closes: false, same: false, quiet, action, files };
+  if (action.kind === "send") return { was, domain, name, rule, event, tz, parallel: 1, full, closes: false, same: false, quiet, action, files };
   const { service: _service, ...rest } = action;
   const set: NewAction = { ...rest, ...startOf(action, launch, was?.action) };
   const command = writesCommands(action.agent);
@@ -205,6 +233,7 @@ function toSave({ draft, was, domain, files, launch, unnamed }: Saving): Omit<Ta
     domain,
     name,
     rule,
+    event,
     tz,
     parallel,
     full,
@@ -214,4 +243,9 @@ function toSave({ draft, was, domain, files, launch, unnamed }: Saving): Omit<Ta
     action: set,
     files: canAttachFiles(action.agent) ? forModel(files, launch.image) : [],
   };
+}
+
+function EventLogo({ domain, id }: { domain: string; id: string }) {
+  const plugin = usePlugins(domain).find((p) => p.id === id);
+  return <PluginIcon domain={domain} icon={plugin?.icon} inline />;
 }

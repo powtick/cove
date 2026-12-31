@@ -88,10 +88,21 @@ const linksIn = (page: RefObject<HTMLElement | null>): FileLinks => ({
 });
 
 /** `session`: the one it was opened in. */
-export function AttachmentPage({ session, file, docked, enlarged = false, room = 0 }: { session: string; file: Attachment; docked: boolean; enlarged?: boolean; room?: number }) {
+export function AttachmentPage({
+  session,
+  file,
+  docked,
+  enlarged = false,
+  room = 0,
+  onClose,
+}: { file: Attachment; enlarged?: boolean; room?: number } & ({ session: string; docked: boolean; onClose?: never } | { session?: never; docked: false; onClose: () => void })) {
   const t = useT();
   const closeReader = useStore((s) => s.closeReader);
-  const close = () => closeReader(session);
+  const close =
+    onClose ??
+    (() => {
+      if (session) closeReader(session);
+    });
   const [attempt, setAttempt] = useState(0);
   const loaded = useAttachment(file, attempt);
   const text = loaded && "text" in loaded ? loaded.text : null;

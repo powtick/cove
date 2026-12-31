@@ -10,7 +10,9 @@ export const libraryUrl = "https://git.example/fixture/plugins";
 export const newLibraryUrl = "https://git.example/fixture/more";
 export const packageRef = "f".repeat(64);
 export const account = { id: "account-1", name: "Fixture account" };
-export const iconPng = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+import { png } from "../png.js";
+export const iconPng = png({ type: 2, photo: true });
 
 export const pluginManifest: PluginManifest = PluginManifestSchema.parse({
   schema: 1,

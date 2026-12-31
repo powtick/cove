@@ -50,7 +50,7 @@ backend/
       node-control.ts   control frames, requests and responses between hub and node
       session.ts worktree.ts fs.ts device.ts domain.ts provider.ts task.ts push.ts request.ts
                     one file per operation group
-      agents.ts model-*.ts provider-examples.ts cli-*.ts   agent aliases and picker order, model profiles, provider examples; the CLI command table and reference text behind `cove --help` and `cove --skill`
+      agents.ts model-*.ts provider-examples.ts cli-*.ts   agent aliases and picker order, model profiles, provider examples; the CLI command table and reference text behind `cove help` and `cove --skill`
       abp-policy.ts the gateway policy table for ABP native methods; connection.ts for methods of the connection itself such as hello and watch; watch.ts for the topic table; link.ts for connection links;
                     notifications.ts for the remaining notifications and /notify events; http.ts for the HTTP entry point
       errors.ts     error name → ABP error class, whether retryable, data fields, CLI exit code
@@ -134,7 +134,7 @@ For a full API cross-check, run `COVE_CONTRACT_TARGET=tools/mock-hub/test/contra
 
 - `tools/mock-hub/` removes `pairing.json` (which also holds `dev_token`) on normal exit, including SIGINT and SIGTERM. It rate-limits `/auth/pair` by source address and stores files in memory. Desktop clients use `/notify` (409 if push is off, `_cove/connection/closing` before close) and `POST /presence` (requires a notification stream). Presence and `mark_seen` withdraw notifications. Mobile push upgrades are outside the simulation.
 - The ABP development aggregator and `echo` adapter serve sessions on `/abp`. For `_cove/*`, the mock validates inputs with the Zod schemas from `ops/`, updates in-memory samples and pushes `_cove/changed`. Replaying an id that returned a one-time credential yields `result_unknown`.
-- `tools/mock-hub/src/export-fixtures.ts` writes validated ABP and `_cove` snapshots to `tools/mock-hub/fixtures/` for both clients' offline tests. Each node's `node.host_id` matches the startup settings and session snapshots. Hosts and sessions share the agents' native model options.
+- `tools/mock-hub/src/export-fixtures.ts` writes validated ABP and `_cove` snapshots to `tools/mock-hub/fixtures/` for both clients' offline tests. Each node's `node.host_id` matches the startup settings and session snapshots. Hosts and sessions share the agents' native model options. The browser and Debug iOS app also share `design/fixtures/plugin-events.en.json` for the event hand-off tests.
 - Use `--scenario offline-node | update-running | update-failed | backup-failed | many-sessions | topics` or switch at runtime with `_cove/_mock/set { scenario }`. Use `_cove/_mock/set { modules }` to disable modules. Pass `latest_client` with the [/auth/info](api.md) shape to simulate offers, or `null` to clear them.
 
 ## Common gate commands

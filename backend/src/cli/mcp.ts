@@ -8,6 +8,7 @@ import type { Scheduler, TimerHandle } from "../platform/clock.js";
 import { MCP_TOOLS_POLL_MS, MCP_TOOLS_WAIT_MS } from "../shared/constants.js";
 import { runDetached } from "../shared/detached.js";
 import type { CliClientResult } from "./client.js";
+import { callWithFiles, pathSchema } from "./tool-files.js";
 
 /** Newest first. A client that asks for one of these gets it; any other gets the newest. */
 const PROTOCOLS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
@@ -17,7 +18,7 @@ export interface McpPorts {
   readonly version: string;
   readonly scheduler: Scheduler;
   readonly newId: () => string;
-  call(op: string, params: JsonObject): Promise<CliClientResult>;
+  call(op: string, params: JsonObject, files?: readonly string[]): Promise<CliClientResult>;
   send(line: string): void;
 }
 
@@ -34,7 +35,7 @@ function describe(tool: PluginToolEntry): JsonObject {
     name: nameOf(tool),
     title: `${tool.plugin_name}: ${tool.title}`,
     description: `${from}: ${tool.description}`,
-    inputSchema: { type: "object", ...tool.input_schema },
+    inputSchema: { type: "object", ...pathSchema(tool.input_schema) },
     annotations: { title: tool.title, readOnlyHint: tool.access === "read" },
   };
 }
@@ -122,7 +123,7 @@ export class McpServer {
     const tool = this.#tools.entries.find((one) => nameOf(one) === params.name);
     if (tool === undefined) return { error: { code: ERROR.invalidParams, message: `there is no tool ${String(params.name)}` } };
     const args = isJsonObject(params.arguments) ? params.arguments : {};
-    const reply = await this.#ports.call("plugin/call_tool", { request_id: this.#ports.newId(), plugin: tool.plugin, tool: tool.name, arguments: args });
+    const reply = await callWithFiles((...args) => this.#ports.call(...args), { request_id: this.#ports.newId(), plugin: tool.plugin, tool: tool.name, arguments: args }, tool);
     if (reply.ok) return { result: reply.result };
     return { result: { content: [{ type: "text", text: failure(reply.error, tool.access !== "read") }], isError: true } };
   }

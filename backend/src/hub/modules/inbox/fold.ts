@@ -80,7 +80,9 @@ function take(now: ReadonlyMap<string, Entry>, step: Step, about: About): Entry[
   if (step.kind === "asked") return asked(now.get(askedKey(about.session, step.item)), step, about);
   if (step.kind === "answered") return gone(now.get(askedKey(about.session, step.item)));
   // Work goes on after an error, whoever sees to it. An end is taken note of by the person's own next message.
-  return [...now.values()].filter((entry) => entry.session === about.session && entry.event_at <= step.at && (entry.kind === "error" || (entry.kind === "done" && step.person))).flatMap(gone);
+  return [...now.values()]
+    .filter((entry) => entry.interaction_kind !== "plugin" && entry.session === about.session && entry.event_at <= step.at && (entry.kind === "error" || (entry.kind === "done" && step.person)))
+    .flatMap(gone);
 }
 
 function gone(entry: Entry | undefined): Entry[] {

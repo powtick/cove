@@ -66,17 +66,26 @@ extension DomainPlugins {
 
     /// “Lark · Send a message” for a call of a plugin's tool; nil for any other tool, and once the plugin is gone.
     public func toolName(for call: MCPToolReference) -> String? {
+        match(call)?.title
+    }
+
+    func match(_ call: MCPToolReference) -> (plugin: Plugin, title: String)? {
         guard call.server == Self.toolServer, let split = call.tool.range(of: "__") else { return nil }
         let key = call.tool[..<split.lowerBound]
         let name = call.tool[split.upperBound...]
         guard let plugin = items.values.first(where: { $0.key == key }),
             let tool = plugin.tools.first(where: { $0.name == name })
         else { return nil }
-        return "\(plugin.name) · \(tool.title)"
+        return (plugin, "\(plugin.name) · \(tool.title)")
     }
 }
 
 extension SessionDetailModel {
+    public func pluginLogo(of step: TimelineToolCall) -> (domain: DomainModel, plugin: Plugin)? {
+        guard let call = step.mcp, let match = domainModel.plugins.match(call) else { return nil }
+        return (domainModel, match.plugin)
+    }
+
     /// A step's line: a plugin's tool by the names people know, every other tool as the agent titled it.
     public func title(of step: TimelineToolCall) -> String {
         step.mcp.flatMap(domainModel.plugins.toolName(for:)) ?? step.title

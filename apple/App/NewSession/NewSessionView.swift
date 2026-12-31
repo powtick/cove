@@ -235,11 +235,14 @@ private struct NewSessionHero: View {
 struct FailureLine: View {
     let sentence: String
     let details: String
+    /// “Retry”, where asking again can help.
+    let again: (() -> Void)?
     @State private var showsDetails = false
 
-    init(sentence: String, details: String) {
+    init(sentence: String, details: String, again: (() -> Void)? = nil) {
         self.sentence = sentence
         self.details = details
+        self.again = again
     }
 
     init(failure: SessionFailure) {
@@ -256,6 +259,9 @@ struct FailureLine: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
                 Spacer(minLength: CoveTheme.Space.s1)
+                if let again {
+                    Button("Retry", action: again).buttonStyle(.cove).foregroundStyle(CoveTheme.Colors.text)
+                }
                 if !details.isEmpty {
                     ErrorDetailsButton(expanded: $showsDetails)
                 }

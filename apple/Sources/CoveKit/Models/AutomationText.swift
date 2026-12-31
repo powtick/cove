@@ -109,6 +109,11 @@ public enum AutomationText {
         case "workspace_gone": NSLocalizedString("The folder is gone", comment: "Why a run failed")
         case "service_removed": NSLocalizedString("The model service was deleted", comment: "Why a run failed")
         case "agent_unavailable": NSLocalizedString("The agent is unavailable", comment: "Why a run failed")
+        case "event_limit":
+            NSLocalizedString("Paused after too many runs for the same key in one hour", comment: "Why a run failed")
+        case "topic_gone": NSLocalizedString("The topic was dissolved", comment: "Why a run failed")
+        case "event_expired": NSLocalizedString("The event expired", comment: "Why a run failed")
+        case "plugin_gone": NSLocalizedString("The plugin is unavailable", comment: "Why a run failed")
         case "session_closed": NSLocalizedString("The session was closed", comment: "Why a run failed")
         case "session_error": NSLocalizedString("The session failed", comment: "Why a run failed")
         case "command_failed": NSLocalizedString("The command failed", comment: "Why a run failed")
