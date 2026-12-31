@@ -53,11 +53,12 @@ struct PluginBlocks: View {
                     ForEach(list.items.indices, id: \.self) { j in
                         if j > 0 { Divider() }
                         let item = list.items[j]
-                        HStack {
+                        // The note is measured first and has up to half the row; the text makes room.
+                        HStack(alignment: .firstTextBaseline, spacing: CoveTheme.Space.s1) {
                             Text(verbatim: item.text).font(
-                                item.format == .code ? CoveTheme.Typography.code : CoveTheme.Typography.body)
-                            Spacer()
-                            if let note = item.note { heading(note) }
+                                item.format == .code ? CoveTheme.Typography.code : CoveTheme.Typography.body
+                            ).frame(maxWidth: .infinity, alignment: .leading)
+                            if let note = item.note { heading(note).multilineTextAlignment(.trailing) }
                         }
                     }
                 }.padding(CoveTheme.Space.s1).overlay(
@@ -79,20 +80,29 @@ struct PluginBlocks: View {
                     selections[c.id] =
                         multi ? (on ? picked.filter { $0 != option.id } : picked + [option.id]) : [option.id]
                 } label: {
-                    HStack {
+                    HStack(alignment: .firstTextBaseline, spacing: CoveTheme.Space.s1) {
                         Image(
                             systemName: multi
                                 ? (on ? "checkmark.square.fill" : "square")
                                 : (on ? "largecircle.fill.circle" : "circle"))
-                        VStack(alignment: .leading) {
-                            Text(verbatim: option.label)
+                        VStack(alignment: .leading, spacing: 0) {
+                            HStack(alignment: .firstTextBaseline, spacing: CoveTheme.Space.tight) {
+                                Text(verbatim: option.label).fixedSize(horizontal: false, vertical: true)
+                                if option.recommended == true {
+                                    PlaceTagView(text: String(localized: "Recommended"))
+                                }
+                            }
                             if let detail = option.detail { heading(detail) }
                         }
                         Spacer(minLength: 0)
-                        if option.recommended == true { Text("Recommended").font(CoveTheme.Typography.footnote) }
-                    }.padding(.horizontal, CoveTheme.Space.s1).frame(minHeight: CoveTheme.Size.hit).background(
-                        on ? CoveTheme.Colors.fill2 : Color.clear,
-                        in: RoundedRectangle(cornerRadius: CoveTheme.Radius.field))
+                    }
+                    .padding(.horizontal, CoveTheme.Space.s1).padding(.vertical, CoveTheme.Space.tight)
+                    .frame(minHeight: CoveTheme.Size.hit).background(
+                        on ? CoveTheme.Colors.sel : Color.clear,
+                        in: RoundedRectangle(cornerRadius: CoveTheme.Radius.row)
+                    )
+                    // The mark stands in line with the title.
+                    .padding(.horizontal, -CoveTheme.Space.s1)
                 }.buttonStyle(.plain).accessibilityIdentifier("approval-option-" + option.id).accessibilityAddTraits(
                     on ? .isSelected : [])
             }
