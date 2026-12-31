@@ -73,6 +73,7 @@ struct SessionDetailView: View {
         .measureSessionPage($pageHeights, chatLine: chatLine)
         // motion rule 8: a message that did not go out.
         .sensoryFeedback(.error, trigger: model.sendFailures)
+        .environment(\.eventDomainID, model.domainID)
         .environment(\.sessionFilesEnabled, model.filesOnline)
         .environment(\.sessionDevicePlatform, model.devicePlatform)
         .backgroundRoutes(background, parent: nil, onOpenSession: openPeer)

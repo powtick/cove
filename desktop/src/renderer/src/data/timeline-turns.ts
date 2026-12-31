@@ -1,3 +1,4 @@
+import { eventDelivery } from "../data/event-delivery";
 // Turn assembly from ABP items for `timeline.ts`: builds chronological entries, receipts, steered user messages,
 // async message annotations, unphased mid-turn narration classification, and terminal turn failure markers.
 
@@ -272,7 +273,8 @@ function receiptsInto(drafts: readonly Draft[], snapshot: SessionSnapshot, ctx: 
 
 /** The turn on screen a message starts: who sent it, what, with which files; a /compact, /clear or /goal is its line. */
 function messageTurn(item: Item, body: Body<"user_message">, ctx: TimelineContext, sessionDevice: { device: string; deviceId?: string }): Turn {
-  const text = letterText(body.text, item.ext);
+  const delivery = eventDelivery(item.ext, ctx.hubId);
+  const text = delivery?.text ?? letterText(body.text, item.ext);
   const from = fromOf(item, body, ctx, sessionDevice);
   const attachments = (body.attachments ?? []).map((a) => ({
     name: a.name ?? "",
@@ -284,7 +286,7 @@ function messageTurn(item: Item, body: Body<"user_message">, ctx: TimelineContex
   return {
     ...(body.input_id ? { key: `input:${body.input_id}` } : {}),
     from,
-    ...(from.kind === "you" && body.delivery !== "steer" ? commandLine(text) : { text }),
+    ...(delivery ?? (from.kind === "you" && body.delivery !== "steer" ? commandLine(text) : { text })),
     ...(attachments.length > 0 ? { attachments } : {}),
   };
 }

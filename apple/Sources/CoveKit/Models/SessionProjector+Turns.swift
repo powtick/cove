@@ -269,7 +269,8 @@ extension SessionProjector {
                 deviceNames: deviceNames,
                 localDeviceID: localDeviceID
             )
-            if let command = commandLine(message, origin: origin, item: item) { return command }
+            let delivery = EventDelivery(item.ext)
+            if delivery == nil, let command = commandLine(message, origin: origin, item: item) { return command }
             let attachments = (message.attachments ?? []).enumerated().map { idx, att in
                 TimelineAttachment(
                     id: "\(item.id)-att-\(idx)",
@@ -282,10 +283,10 @@ extension SessionProjector {
             }
             return .userMessage(
                 id: item.id,
-                text: letterText(message.text, ext: item.ext),
+                text: delivery?.text ?? letterText(message.text, ext: item.ext),
                 origin: origin,
                 attachments: attachments,
-                timestampISO: item.createdAt.rawValue
+                timestampISO: item.createdAt.rawValue, events: delivery?.events ?? []
             )
 
         case .agentMessage(let message):

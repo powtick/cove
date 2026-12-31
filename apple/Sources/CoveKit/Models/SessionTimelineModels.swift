@@ -328,7 +328,8 @@ public enum TimelineItem: Identifiable, Hashable, Sendable {
         text: String,
         origin: TimelineMessageOrigin,
         attachments: [TimelineAttachment],
-        timestampISO: String
+        timestampISO: String,
+        events: [DeliveredEvent] = []
     )
     case commentary(id: String, text: String, isStreaming: Bool)
     case agentMessage(id: String, text: String, isStreaming: Bool)
@@ -344,7 +345,7 @@ public enum TimelineItem: Identifiable, Hashable, Sendable {
 
     public var id: String {
         switch self {
-        case .userMessage(let id, _, _, _, _),
+        case .userMessage(let id, _, _, _, _, _),
             .agentMessage(let id, _, _),
             .commentary(let id, _, _),
             .reasoning(let id, _, _, _, _, _),
