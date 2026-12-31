@@ -27,7 +27,6 @@ struct SessionListView: View {
     @State private var visible = VisibleRows()
     /// The wide window's first row has scrolled away, and its buttons are in the bar.
     @State private var underHead = false
-    @State private var scrolling: Task<Void, Never>?
     /// The one repository the list is narrowed to (components §3), until the app closes.
     @State private var repo: String?
     /// The session opened last counts as on screen once its page is closed too: its row stays where it was.
@@ -198,8 +197,9 @@ struct SessionListView: View {
                 // Another repository's list starts at its top.
                 if let first = rows.first { proxy.scrollTo(first.id, anchor: .top) }
             }
-            .onChange(of: reorder.finger) { _, finger in
-                edgeScroll(finger: finger, rows: rows, proxy: proxy)
+            .onChange(of: reorder.finger) {
+                reorder.edgeScroll(
+                    ids: rows.map(\.id), visible: { [visible] in visible.ids }, proxy: proxy, reduced: reduceMotion)
             }
         }
         .onChange(of: revealed.values, initial: true) { _, values in
@@ -293,7 +293,7 @@ struct SessionListView: View {
                     LiftDragGesture(
                         enabled: search.needle.isEmpty,
                         minimumDuration: CoveTheme.Delay.lift,
-                        onBegan: {
+                        onBegan: { _ in
                             guard search.needle.isEmpty, reorder.lift == nil else { return }
                             _ = reorder.begin(item, rows: navRows, nav: nav, layout: layout)
                         },
@@ -457,35 +457,6 @@ struct SessionListView: View {
         if case .row(let item) = row { navRow(item) }
     }
 
-    /// Near the list's top or bottom edge the finger scrolls it, a row at a time while it stays there.
-    private func edgeScroll(finger: CGFloat?, rows: [HomeListRow], proxy: ScrollViewProxy) {
-        scrolling?.cancel()
-        guard reorder.lift != nil, let finger else { return }
-        let height = reorder.frames.values.map(\.maxY).max() ?? 0
-        let up = finger < ListReorder.edge
-        let down = finger > (visibleHeight ?? height) - ListReorder.edge
-        guard up || down else { return }
-        scrolling = Task {
-            while !Task.isCancelled, reorder.lift != nil {
-                let shown = rows.filter { visible.ids.contains($0.id) }
-                let target =
-                    up
-                    ? shown.first.flatMap { first in rows.firstIndex { $0.id == first.id } }.map { $0 - 1 }
-                    : shown.last.flatMap { last in rows.firstIndex { $0.id == last.id } }.map { $0 + 1 }
-                guard let target, rows.indices.contains(target) else { return }
-                // motion: Reordering the session list (iPhone, iPad)
-                withAnimation(reduceMotion ? nil : .linear(duration: CoveTheme.Motion.fast)) {
-                    proxy.scrollTo(rows[target].id, anchor: up ? .top : .bottom)
-                }
-                try? await Task.sleep(for: .seconds(CoveTheme.Motion.fast))
-                reorder.move(to: finger, reduced: reduceMotion)
-            }
-        }
-    }
-
-    private var visibleHeight: CGFloat? {
-        reorder.frames.filter { visible.ids.contains($0.key) }.values.map(\.maxY).max()
-    }
 }
 
 @MainActor

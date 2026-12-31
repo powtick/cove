@@ -24,8 +24,7 @@ extension TopicsUITests {
 
     func testSendReplacementInPlace() {
         let app = openTopics(["-cove-ui-topic-sample", "success"])
-        swipeCard(app)
-        app.buttons["Replace Main Session"].firstMatch.tap()
+        replaceCardMain(app)
         sendFirstMessage(app, list: "Topics", useDraft: true)
     }
 

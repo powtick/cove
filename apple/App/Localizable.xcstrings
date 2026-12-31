@@ -2371,7 +2371,7 @@
         }
       }
     },
-    "Replace Main": {
+    "Replace": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {

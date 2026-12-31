@@ -72,6 +72,9 @@ struct TopicCard: View {
                     .frame(maxWidth: .infinity, alignment: .topLeading)
             }
         }
+        .padding(.horizontal, CoveTheme.Space.s2)
+        .padding(.vertical, CoveTheme.Space.s1Half)
+        .frame(maxWidth: .infinity, minHeight: CoveTheme.Size.hit, alignment: .leading)
         .opacity(topic.isOver ? CoveTheme.Opacity.subtle : 1)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: topic.name))

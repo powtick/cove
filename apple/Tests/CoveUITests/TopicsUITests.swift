@@ -212,9 +212,21 @@ final class TopicsUITests: XCTestCase {
         let replace = app.buttons["Replace Main Session"].firstMatch
         let more = cardMore(app)
         XCTAssertTrue(dissolve.waitForExistence(timeout: 3))
-        XCTAssertTrue(replace.isHittable && more.isHittable)
-        XCTAssertGreaterThan(dissolve.frame.midX, replace.frame.midX)
-        XCTAssertGreaterThan(replace.frame.midX, more.frame.midX)
+        XCTAssertTrue(more.isHittable)
+        XCTAssertGreaterThan(dissolve.frame.midX, more.frame.midX)
+        if UIDevice.current.userInterfaceIdiom == .phone || replace.exists {
+            XCTAssertTrue(replace.isHittable)
+            XCTAssertGreaterThan(dissolve.frame.midX, replace.frame.midX)
+            XCTAssertGreaterThan(replace.frame.midX, more.frame.midX)
+        }
+    }
+
+    func replaceCardMain(_ app: XCUIApplication) {
+        swipeCard(app)
+        let replace = app.buttons["Replace Main Session"].firstMatch
+        if !replace.exists { cardMore(app).tap() }
+        XCTAssertTrue(replace.waitForExistence(timeout: 5))
+        replace.tap()
     }
 
     func cardOptions(_ app: XCUIApplication, _ title: String = "Billing export") {
@@ -249,7 +261,8 @@ final class TopicsUITests: XCTestCase {
         XCTAssertTrue(card.exists)
     }
 
-    private func checkCardHeights(_ size: UIContentSizeCategory) {
+    private func previewCards(_ size: UIContentSizeCategory = .large) -> XCUIApplication {
+        if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
         let app = XCUIApplication()
         app.launchArguments = [
             "-cove-ui-fixture", "-cove-ui-topics", "-cove-ui-inbox", "-cove-ui-topic-list", UUID().uuidString,
@@ -257,28 +270,73 @@ final class TopicsUITests: XCTestCase {
             "-UIPreferredContentSizeCategoryName", size.rawValue,
         ]
         app.launch()
+        XCTAssertTrue(app.buttons["topic-card"].firstMatch.waitForExistence(timeout: 10))
+        return app
+    }
+
+    private func checkCardHeights(_ size: UIContentSizeCategory) {
+        let app = previewCards(size)
         let cards = app.buttons.matching(identifier: "topic-card")
         let first = cards.element(boundBy: 0)
         XCTAssertTrue(first.waitForExistence(timeout: 10))
         let height = first.frame.height
         if size == .large { XCTAssertTrue((74...86).contains(height), "Card height: \(height)") }
         keep(app, "topics")
-        for index in [1, 2, 3, 4, 5] {
-            let card = cards.element(boundBy: index)
-            if !card.isHittable { app.swipeUp(velocity: .slow) }
-            XCTAssertEqual(card.frame.height, height, accuracy: 1, card.label)
-            if index == 3 {
-                // design-lint: allow H14 CJK topic fixture data
-                XCTAssertTrue(card.label.hasSuffix("提示与恢复方式"))
+        // After a scroll List exposes a different set of elements. Match by the full spoken name.
+        // design-lint: allow H14 CJK topic fixture data
+        let names = ["插件", "主对话提示", "后台任务被打断后重新连接的提示与恢复方式", "Homelab", "设置"]
+        for (index, name) in names.enumerated() {
+            let card = app.buttons[name].firstMatch
+            for _ in 0..<3 where !card.isHittable {
+                let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
+                let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
+                start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.2)
+            }
+            XCTAssertTrue(card.isHittable, name)
+            XCTAssertEqual(card.frame.height, height, accuracy: 1, name)
+            if index == 2 {
                 // design-lint: allow H14 CJK topic fixture data
                 XCTAssertTrue((card.value as? String ?? "").contains("连接中断"))
-                if size != .large { keep(app, "topics-scrolled") }
             }
+            if size != .large, index == 3 { keep(app, "topics-scrolled") }
         }
     }
 
     func testCompactCards() { checkCardHeights(.large) }
     func testCardsAtLargestSize() { checkCardHeights(.accessibilityExtraExtraExtraLarge) }
+
+    func testCardActionsOnThirdTopic() {
+        let app = previewCards()
+        let row = app.buttons.matching(identifier: "topic-card").element(boundBy: 2)
+        let name = row.label
+        let frame = row.frame
+        row.swipeLeft()
+        // design-lint: allow H14 Localized UI assertions
+        let more = app.buttons.matching(NSPredicate(format: "label == %@ AND identifier != 'home-more'", "更多"))
+            .firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 5))
+        XCTAssertGreaterThan(more.frame.minX - frame.minX, 64)
+        keep(app, "swipe")
+        more.tap()
+        // design-lint: allow H14 Localized UI assertions
+        let rename = app.buttons["重命名"].firstMatch
+        XCTAssertTrue(rename.waitForExistence(timeout: 5))
+        keep(app, "options")
+        rename.tap()
+        XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertEqual(app.alerts.textFields.firstMatch.value as? String, name)
+    }
+
+    func testLiftAcrossTopicCards() {
+        let app = previewCards()
+        let cards = app.buttons.matching(identifier: "topic-card")
+        let lifted = cards.element(boundBy: 1)
+        let name = lifted.label
+        let destination = cards.element(boundBy: 3)
+        lifted.press(forDuration: 0.8, thenDragTo: destination, withVelocity: .slow, thenHoldForDuration: 0.4)
+        XCTAssertTrue(waitFor { cards.element(boundBy: 3).label == name })
+        keep(app, "dropped")
+    }
 
     func testCardDragPersists() {
         let args = ["-cove-ui-topic-list", UUID().uuidString]
@@ -310,7 +368,7 @@ final class TopicsUITests: XCTestCase {
         keep(app, "1-topics-scrolled")
         app.swipeDown(velocity: .fast)
         XCTAssertTrue(waitFor { first.isHittable })
-        // Release inside the scrollable area. Dropping onto the tab bar cancels the system drag.
+        // Release inside the scrollable area. The tab bar is outside the list.
         let bottom = app.tabBars.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0))
             .withOffset(CGVector(dx: 0, dy: -12))
         card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))

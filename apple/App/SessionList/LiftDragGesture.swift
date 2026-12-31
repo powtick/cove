@@ -10,7 +10,9 @@ import UIKit
 struct LiftDragGesture: UIGestureRecognizerRepresentable {
     let enabled: Bool
     let minimumDuration: TimeInterval
-    let onBegan: @MainActor () -> Void
+    /// A grouped cell has its own SwiftUI coordinate space. Read its origin once at lift.
+    var sourceTop: (@MainActor () -> CGFloat)? = nil
+    let onBegan: @MainActor (CGFloat) -> Void
     let onChanged: @MainActor (CGFloat) -> Void
     let onEnded: @MainActor () -> Void
     let onCancelled: @MainActor () -> Void
@@ -36,9 +38,22 @@ struct LiftDragGesture: UIGestureRecognizerRepresentable {
     func handleUIGestureRecognizerAction(_ recognizer: UILongPressGestureRecognizer, context: Context) {
         switch recognizer.state {
         case .began:
-            onBegan()
+            if let sourceTop {
+                let y = sourceTop() + context.converter.location(in: .local).y
+                context.coordinator.origin = recognizer.location(in: nil).y - y
+                onBegan(y)
+            } else {
+                context.coordinator.origin = nil
+                onBegan(context.converter.location(in: .named(ListReorder.space)).y)
+            }
         case .changed:
-            onChanged(context.converter.location(in: .named(ListReorder.space)).y)
+            // A list can move the recognizer's own section under the finger. Its presentation
+            // transform must never feed back into the next slot calculation.
+            if let origin = context.coordinator.origin {
+                onChanged(recognizer.location(in: nil).y - origin)
+            } else {
+                onChanged(context.converter.location(in: .named(ListReorder.space)).y)
+            }
         case .ended:
             onEnded()
         case .cancelled:
@@ -50,6 +65,8 @@ struct LiftDragGesture: UIGestureRecognizerRepresentable {
 
     @MainActor
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        var origin: CGFloat?
+
         /// Recognizes simultaneously with the list's pan gesture so holding isn't aborted by
         /// small motion; once lifted, `.scrollDisabled(reorder.lift != nil)` keeps the list still.
         func gestureRecognizer(

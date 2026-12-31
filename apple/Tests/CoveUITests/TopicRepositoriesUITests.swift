@@ -227,10 +227,7 @@ extension TopicsUITests {
 
     private func replacement(_ sample: String) -> XCUIApplication {
         let app = openTopics(["-cove-ui-topic-sample", sample])
-        swipeCard(app)
-        let replace = app.buttons["Replace Main Session"].firstMatch
-        XCTAssertTrue(replace.waitForExistence(timeout: 5))
-        replace.tap()
+        replaceCardMain(app)
         let target = app.buttons["new-target"].firstMatch
         XCTAssertTrue(target.waitForExistence(timeout: 5))
         target.tap()
