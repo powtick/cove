@@ -289,27 +289,33 @@ extension AppCoordinator {
 
     public func sendTestEvent(_ plugin: String, type: String, in domain: DomainModel) async throws(PluginFailure) {
         #if DEBUG
-        if let sample = inbox.sampleEvents { sample.test(in: domain); return }
+            if let sample = inbox.sampleEvents {
+                sample.test(in: domain)
+                return
+            }
         #endif
-        _ = try await pluginCall(CoveOps.pluginSendTest, .init(plugin:plugin,type:type), in:domain)
+        _ = try await pluginCall(CoveOps.pluginSendTest, .init(plugin: plugin, type: type), in: domain)
     }
 
-    public func setEventInbox(_ plugin:String,version:Int,rule:PluginUpdateParams.Inbox,in domain:DomainModel) async throws(PluginFailure) {
+    public func setEventInbox(_ plugin: String, version: Int, rule: PluginUpdateParams.Inbox, in domain: DomainModel)
+        async throws(PluginFailure)
+    {
         #if DEBUG
-        if let sample = inbox.sampleEvents {
-            sample.save(rule, in:domain)
-            return
-        }
+            if let sample = inbox.sampleEvents {
+                sample.save(rule, in: domain)
+                return
+            }
         #endif
-        let params = PluginUpdateParams(plugin:plugin,version:version,inbox:rule)
-        domain.plugins.accept(try await pluginCall(CoveOps.pluginUpdate, params, in:domain).plugin)
+        let params = PluginUpdateParams(plugin: plugin, version: version, inbox: rule)
+        domain.plugins.accept(try await pluginCall(CoveOps.pluginUpdate, params, in: domain).plugin)
     }
 
     fileprivate func pluginEvents(
         _ plugin: String, type: String, after: String?, in domain: DomainModel
     ) async throws(PluginFailure) -> PluginEventsResult {
         do {
-            return try await eventPage(.init(plugin: plugin, type: type, withSources: after == nil, after: after, limit: 10), in: domain)
+            return try await eventPage(
+                .init(plugin: plugin, type: type, withSources: after == nil, after: after, limit: 10), in: domain)
         } catch { throw PluginFailure(error) }
     }
 }

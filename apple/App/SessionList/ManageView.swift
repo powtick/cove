@@ -43,7 +43,7 @@ struct ManageView: View {
                 Label {
                     Text(title)
                 } icon: {
-                    Image(systemName:systemImage)
+                    Image(systemName: systemImage)
                 }.foregroundStyle(CoveTheme.Colors.text)
                 Spacer()
                 if problem != nil { StatusDotView(state: state, size: CoveTheme.Size.dot) }

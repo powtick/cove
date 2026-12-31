@@ -17,7 +17,7 @@ struct InboxMark: View {
                             coordinator: coordinator, domain: domain, icon: item.pluginIcon,
                             size: CoveTheme.Size.pluginRow)
                     } else {
-                        MarkTile(size:side,symbol:"bolt")
+                        MarkTile(size: side, symbol: "bolt")
                     }
                     if let badge {
                         let key = AgentMark.key(for: badge)

@@ -19,24 +19,24 @@ struct PluginIconView: View {
     }
 
     var body: some View {
-        MarkTile(size:size,symbol:"puzzlepiece.extension",picture:picture)
-        // Read again once the domain is back, if it could not be read before.
-        .task(id: Reading(icon: icon, reachable: domain.isReachable)) {
-            guard let icon else {
-                picture = nil
-                return
-            }
-            picture = nil
-            #if DEBUG
-                if ["mail", "memory"].contains(icon) {
-                    picture = UIImage(named: "plugin-" + icon)
+        MarkTile(size: size, symbol: "puzzlepiece.extension", picture: picture)
+            // Read again once the domain is back, if it could not be read before.
+            .task(id: Reading(icon: icon, reachable: domain.isReachable)) {
+                guard let icon else {
+                    picture = nil
                     return
                 }
-            #endif
-            if let png = await coordinator.pluginIcon(icon, in: domain), !Task.isCancelled {
-                picture = UIImage(data: png)
+                picture = nil
+                #if DEBUG
+                    if ["mail", "memory"].contains(icon) {
+                        picture = UIImage(named: "plugin-" + icon)
+                        return
+                    }
+                #endif
+                if let png = await coordinator.pluginIcon(icon, in: domain), !Task.isCancelled {
+                    picture = UIImage(data: png)
+                }
             }
-        }
     }
 
     private struct Reading: Hashable {
@@ -45,11 +45,11 @@ struct PluginIconView: View {
     }
 }
 
-struct MarkTile:View {
-    let size:CGFloat
-    let symbol:String
-    var picture:UIImage?
-    var body:some View{
+struct MarkTile: View {
+    let size: CGFloat
+    let symbol: String
+    var picture: UIImage?
+    var body: some View {
         Group {
             if let picture {
                 Image(uiImage: picture).resizable().scaledToFit()

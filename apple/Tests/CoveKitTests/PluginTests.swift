@@ -63,10 +63,10 @@ struct PluginTests {
     }
 
     @Test func eventFiltersIncludeExpiredSourcesAndUseTheLatestNames() {
-        let saved = [PluginAccount(id:"a",name:"Old"),PluginAccount(id:"b",name:"Kept")]
-        let observed = [PluginAccount(id:"a",name:"New")]
-        let choices = PluginEventSelection.choices(observed:observed,selected:saved)
-        #expect(choices.map(\.name) == ["New","Kept"])
+        let saved = [PluginAccount(id: "a", name: "Old"), PluginAccount(id: "b", name: "Kept")]
+        let observed = [PluginAccount(id: "a", name: "New")]
+        let choices = PluginEventSelection.choices(observed: observed, selected: saved)
+        #expect(choices.map(\.name) == ["New", "Kept"])
     }
 
     @Test func eventsAreReadAPageAtATime() async {

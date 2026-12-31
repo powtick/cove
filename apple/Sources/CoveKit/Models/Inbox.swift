@@ -229,8 +229,13 @@ extension InboxItem {
     /// in. Unlike a notification it names the command or file a permission is for.
     public var subtitle: String {
         guard let event else { return title }
-        let count = event.count > 1 ? String(format:NSLocalizedString("%lld events",comment:"Plugin events in one inbox row"),event.count) : nil
-        let line = [event.test ? NSLocalizedString("Test",comment:"Test event") : nil, event.actor, event.source, count].compactMap(\.self)
+        let count =
+            event.count > 1
+            ? String(format: NSLocalizedString("%lld events", comment: "Plugin events in one inbox row"), event.count)
+            : nil
+        let line = [
+            event.test ? NSLocalizedString("Test", comment: "Test event") : nil, event.actor, event.source, count,
+        ].compactMap(\.self)
             .joined(separator: " · ")
         return line.isEmpty ? (pluginName ?? "") : line
     }
