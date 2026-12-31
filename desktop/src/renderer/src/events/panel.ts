@@ -1,3 +1,4 @@
+import type { OpParams } from "@cove/backend/ops";
 import { create } from "zustand";
 import { unscoped } from "../data/view";
 import { openDecision } from "../inbox/store";
@@ -22,6 +23,12 @@ export interface Source {
   readonly above?: boolean;
 }
 
+/** A hand-over: the session it went to, and the receipt the next one of the same events is asked for with. */
+export interface Given {
+  readonly session: string;
+  readonly receipt?: string;
+}
+
 /** What was written on an event's card, where it goes, and where sending it stands. */
 export interface EventDraft {
   readonly text: string;
@@ -29,10 +36,10 @@ export interface EventDraft {
   readonly to?: Destination;
   readonly busy: boolean;
   readonly error?: unknown;
-  /** What was sent last and under which id: the same sent again keeps it, so the hub hands the events over once. */
-  readonly last?: { readonly what: string; readonly request: string } | undefined;
-  /** The session they went to from here. */
-  readonly sent?: string;
+  /** What was sent last, word for word with its id: the same sent again is that request again, so the hub hands the events over once. */
+  readonly last?: { readonly what: string; readonly params: OpParams<"plugin/deliver"> } | undefined;
+  /** Where they went from here. */
+  readonly sent?: Given;
 }
 
 interface EventPanelState {
@@ -45,6 +52,9 @@ export const useEventPanel = create<EventPanelState>()(() => ({ open: {}, drafts
 
 /** Events that wait together share their card and what is written on it. */
 export const keyOf = ({ domain, plugin, id, entry }: Source): string => [domain, plugin, entry === undefined ? id : (unscoped(entry)?.id ?? entry)].join("/");
+
+/** One card as it was opened: an older event of the same thread is another. */
+export const cardOf = (source: Source): string => keyOf(source) + "/" + source.id;
 
 const put = (module: Module, source: Source | undefined) => useEventPanel.setState((s) => ({ open: { ...s.open, [module]: source } }));
 
@@ -93,10 +103,10 @@ export function updateEvent(key: string, patch: Partial<EventDraft>): void {
   useEventPanel.setState((s) => ({ drafts: { ...s.drafts, [key]: { ...EMPTY, ...s.drafts[key], ...patch } } }));
 }
 
-/** The events are with `session`: said on their card for as long as it is open. */
-export function giveEvent(key: string, session: string, left: Pick<EventDraft, "text">): void {
+/** The events were handed over: said on their card for as long as it is open. */
+export function giveEvent(key: string, sent: Given, left: Pick<EventDraft, "text">): void {
   const { open, drafts } = useEventPanel.getState();
-  if (Object.values(open).some((source) => source && keyOf(source) === key)) return updateEvent(key, { ...left, busy: false, error: undefined, last: undefined, sent: session });
+  if (Object.values(open).some((source) => source && keyOf(source) === key)) return updateEvent(key, { ...left, busy: false, error: undefined, last: undefined, sent });
   const { [key]: _, ...others } = drafts;
   useEventPanel.setState({ drafts: others });
 }

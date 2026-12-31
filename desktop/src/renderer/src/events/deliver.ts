@@ -1,52 +1,37 @@
-import type { OpParams, PluginEvent } from "@cove/backend/ops";
+import type { OpParams, OpResult } from "@cove/backend/ops";
 import { CoveError } from "../data/link";
 import { live } from "../data/live";
 import { ask } from "../plugins/api";
-import type { Matter } from "../shared";
-import type { Destination } from "./destinations";
+import type { EventContent } from "./EventCard";
+import type { Given } from "./panel";
 import { sampleDelivery } from "./sample-delivery";
-import type { Start } from "./start";
+import type { EventStart } from "./start";
 
-interface Delivery {
-  readonly domain: string;
-  readonly plugin: string;
-  readonly current: PluginEvent;
-  /** What waits in the inbox with it: all of that goes, as far as the card showed it. */
-  readonly matter: Matter | undefined;
-  readonly entry: string | undefined;
-  readonly target: OpParams<"plugin/deliver">["target"];
-  readonly text: string;
-  readonly request: string;
-  readonly to: Destination;
-  readonly start: Start;
+type Params = OpParams<"plugin/deliver">;
+
+/**
+ * Which events a card hands over: what it showed and no more. Those that wait go up to the latest it had, whether or not
+ * the earlier ones were opened. Once handed over they go again only on the receipt the person has seen.
+ */
+export function eventsOf({ current, receipt }: Pick<EventContent, "current" | "receipt">, given: Given | undefined): Pick<Params, "entry" | "through" | "again" | "events"> {
+  if (given) return given.receipt === undefined ? { events: [current.id] } : { again: given.receipt };
+  if (current.entry !== undefined) return { entry: current.entry, through: current.id };
+  return { events: [current.id], ...(receipt !== undefined && { again: receipt }) };
 }
 
-/** Those that wait with an event, itself first, without any that came after it. */
-async function waitingWith(domain: string, plugin: string, entry: string, current: PluginEvent): Promise<PluginEvent[]> {
-  const events: PluginEvent[] = [];
-  let after: string | undefined;
-  do {
-    const page = await ask(domain, "plugin/events", { plugin, entry, after });
-    events.push(...page.items);
-    after = page.next;
-  } while (after !== undefined);
-  const from = events.findIndex((event) => event.id === current.id);
-  return from < 0 ? [current] : events.slice(from);
-}
-
-/** Hands an event over, with those that wait with it, and answers with the session they went to. */
-export async function deliver({ domain, plugin, current, matter, entry, target, text, request, to, start }: Delivery): Promise<string> {
-  const events = matter && entry !== undefined ? await waitingWith(domain, plugin, entry, current) : [current];
-  const membership = matter && entry !== undefined ? { entry, version: matter.version } : {};
-  const send = () => ask(domain, "plugin/deliver", { request_id: request, events: events.map((event) => event.id), target, text, ...membership });
+/** Hands events over, and answers with the session they went to and the receipt. */
+export async function deliver(domain: string, plugin: string, params: Params, start: EventStart): Promise<OpResult<"plugin/deliver">> {
   const launches = live?.link(domain)?.launches;
-  const { session } = await (launches ? launches.delivery(request, send) : send());
-  return live ? session : sampleDelivery(domain, to, start, events, text);
+  const send = () => ask(domain, "plugin/deliver", params);
+  const result = await (launches ? launches.delivery(params.request_id, send) : send());
+  return live ? result : sampleDelivery(domain, plugin, params, start.to, start);
 }
 
-/** Another device was first: the session the events are with. */
-export function winnerOf(error: unknown): string | undefined {
-  if (error instanceof CoveError && error.name === "conflict" && typeof error.data.session === "string") return error.data.session;
+/** Another device was first: the session the events are with, and that hand-over's receipt. */
+export function winnerOf(error: unknown): Given | undefined {
+  if (!(error instanceof CoveError) || error.name !== "conflict") return;
+  const { session, input_id: receipt } = error.data;
+  if (typeof session === "string") return { session, ...(typeof receipt === "string" && { receipt }) };
 }
 
 const NO_ANSWER = ["timed_out", "timeout", "connection_lost", "bad_response", "result_unknown"];

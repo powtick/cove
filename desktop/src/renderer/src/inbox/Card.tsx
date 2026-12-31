@@ -19,10 +19,11 @@ import { ResizeHandle } from "../ui/ResizeHandle";
 
 // The parts of a plugin's card in the drawer (inbox §3, §4): a request and an event are read, told and answered alike.
 
-/** Reads what a card shows, and again once its hub is back when it could not be read; what was read stays as it is. */
+/** Reads what a card shows, and again once its hub is back or when asked to when it could not be read; what was read stays as it is. */
 export function useCardRead<T>(domain: string, key: string, read: (() => Promise<T>) | null) {
   const ready = useReady(domain);
   const [result, setResult] = useState<{ readonly card?: T; readonly error?: unknown }>({});
+  const [turn, setTurn] = useState(0);
   // biome-ignore lint/correctness/useExhaustiveDependencies: `key` stands for what is read, and a hub that is back is asked again
   useEffect(() => {
     if (!read || result.card) return;
@@ -40,14 +41,35 @@ export function useCardRead<T>(domain: string, key: string, read: (() => Promise
     return () => {
       open = false;
     };
-  }, [domain, key, ready]);
-  return result;
+  }, [domain, key, ready, turn]);
+  const again = () => {
+    setResult({});
+    setTurn(turn + 1);
+  };
+  return { ...result, again: ready ? again : undefined };
 }
 
-/** What stands for a card's content: nothing while it is read (later its bars), or why it was not. */
-export function Unread({ error }: { error: unknown }) {
+/** What stands for what is not read yet: nothing at first, later its bars, or why it was not. `again`: while its hub can be asked. */
+export function Unread({ error, again }: { error: unknown; again: (() => void) | undefined }) {
   const t = useT();
-  return error === undefined ? <Loading label={t("sidebar.loading")} /> : <InlineError {...failureText(t, error, "inbox.readFailed")} />;
+  if (error === undefined) return <Loading label={t("sidebar.loading")} />;
+  return (
+    <InlineError {...failureText(t, error, "inbox.readFailed")}>
+      {again && (
+        <button
+          type="button"
+          className="shrink-0 rounded-item hover:underline"
+          onClick={(e) => {
+            // It goes with the reason: the keyboard stays in the card.
+            e.currentTarget.closest<HTMLElement>("[data-card-body]")?.focus({ preventScroll: true });
+            again();
+          }}
+        >
+          {t("conn.retry")}
+        </button>
+      )}
+    </InlineError>
+  );
 }
 
 /** The session a card is about: its name opens it there, the button after it leads to its page and leaves the card. */

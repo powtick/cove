@@ -5,7 +5,7 @@ import { create } from "zustand";
 import { runDetached } from "../../../shared/detached";
 import { recordWriteFailure } from "../data/actions";
 import type { HubData } from "../data/hub";
-import { entriesOf, markOp, moveEntryOp } from "../data/inbox";
+import { entriesOf, Marks, markOp } from "../data/inbox";
 import { CoveError } from "../data/link";
 import { live } from "../data/live";
 import { INBOX_OPS, useOpsState } from "../data/ops-state";
@@ -92,39 +92,49 @@ function forget(id: string, moved: Moved): void {
   });
 }
 
-/** The version each entry has after the last mark sent for it. */
-const sent = new Map<string, Promise<number>>();
+const marks = new Marks();
 
 /** Shows the move at once and sends it. One that comes too late (the entry changed, or is over) leaves it as the hub has it. */
-function move(moved: Moved, to: Moved["to"]): void {
+function move(moved: Moved, to: Moved["to"], card?: { readonly of: Matter; readonly through: string }): void {
   const { entry } = moved;
   const { id } = entry;
   useInbox.setState((s) => ({ moves: { ...s.moves, [id]: moved } }));
-  setTimeout(() => forget(id, moved), UNDO_MS);
+  setTimeout(() => {
+    forget(id, moved);
+    if (!useInbox.getState().moves[id]) marks.forget(id);
+  }, UNDO_MS);
   useOpsState.getState().clearError(INBOX_OPS);
-  recordAction({ action: markOp(to), entry: id });
-  if (!live) return moveSample(entry, to);
-  const runtime = live;
-  const before = sent.get(id);
-  const run = Promise.resolve(before)
-    .catch(() => undefined)
-    .then((version) => moveEntryOp(runtime, id, Math.max(entry.version, version ?? 0), to));
-  sent.set(id, run);
-  const settled = run
-    .then(() => undefined)
+  recordAction({ action: markOp(to), entry: card?.of.id ?? id, ...(card && { through: card.through }) });
+  if (!live) return moveSample(card?.of ?? entry, to, card?.through);
+  const settled = marks
+    .send(live, id, card?.of ?? entry, to, card?.through)
+    // What a card showed is back as an entry of its own: that one is the row now.
+    .then((marked) => marked.id !== id && moved.back && forget(id, moved))
     .catch((error: unknown) => {
       forget(id, moved);
       if (error instanceof CoveError && error.name === "conflict") return;
       recordWriteFailure(INBOX_OPS, { hubId: entry.domain, op: `_cove/${markOp(to)}`, error });
-    })
-    .finally(() => {
-      if (sent.get(id) === run) sent.delete(id);
     });
   runDetached("inbox.move", settled);
 }
 
 /** Ticks an entry off, puts it off, or takes one that was put off back among the others. */
 export const moveEntry = (entry: Matter, to: Moved["to"]) => move({ entry, to }, to);
+
+/** What an event's card showed of its entry, from the latest event it had. */
+export interface Glimpse {
+  readonly through: string;
+  readonly title: string;
+  readonly at: string;
+  readonly count: number;
+}
+
+/** From its card, only what that showed: where more came since, that stays on the row, and what was shown leaves as a row of its own. */
+export function moveShown(entry: Matter, to: Moved["to"], { through, title, at, count }: Glimpse): void {
+  if (to === "open") return moveEntry(entry, to);
+  const shown = entry.request === through || !entry.event ? entry : { ...entry, id: `${entry.id}/${through}`, request: through, title, at, event: { ...entry.event, count } };
+  move({ entry: shown, to }, to, { of: entry, through });
+}
 
 /** Takes a move back while its row is still there. */
 export function undo(id: string): void {

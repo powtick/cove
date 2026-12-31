@@ -4,7 +4,7 @@
 import samplesEn from "@design/fixtures/inbox.en.json";
 import samples from "@design/fixtures/inbox.json";
 import { eventDemo, sampleMatter } from "../events/sample";
-import { usePluginSample } from "../plugins/sample";
+import { splitEntry, usePluginSample } from "../plugins/sample";
 import { attentionOf, conversationsOf, type Dataset, domainOfSession, type Matter, type Moved, type Session } from "../shared";
 import { useStore } from "../store";
 import { transcriptOf } from "../transcript";
@@ -82,5 +82,8 @@ function mark(entry: Matter, change: Partial<{ state: Moved["to"]; seen: boolean
   show(sampleEntries());
 }
 
-export const moveSample = (entry: Matter, state: Moved["to"]) => mark(entry, { state });
+export function moveSample(entry: Matter, state: Moved["to"], through?: string): void {
+  const part = through === undefined || through === entry.request ? undefined : { ...entry, id: splitEntry("mail", entry.id, through), request: through };
+  mark(part ?? entry, { state });
+}
 export const seeSample = (entry: Matter) => mark(entry, { seen: true });

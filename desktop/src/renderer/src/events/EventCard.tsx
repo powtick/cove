@@ -11,62 +11,47 @@ import { useInbox } from "../inbox/store";
 import { ask } from "../plugins/api";
 import type { Matter } from "../shared";
 import { useStore } from "../store";
-import { type Destination, type Offers, offersIn, targets } from "./destinations";
+import { type Destination, destinationOf, type Offers } from "./destinations";
 import { Earlier } from "./Earlier";
 import { EventAnswer } from "./EventAnswer";
 import { EventBody } from "./EventBody";
-import { dismissEvent, keyOf, type Source, useEventDraft, useEventPanel } from "./panel";
+import { cardOf, dismissEvent, keyOf, type Source, useEventDraft, useEventPanel } from "./panel";
 
+/** An event as it was when its card opened: whatever comes after it is not on the card, nor in what its buttons do. */
 export interface EventContent {
   readonly info: OpResult<"plugin/get">;
-  /** The latest of those that wait together, as it was when the card opened. */
   readonly current: PluginEvent;
-  /** Those before it, and where the first page of them starts. */
-  readonly earlier: { readonly count: number; readonly after: string | undefined };
+  /** How many wait with it from before. */
+  readonly earlier: number;
   /** Where it goes unless something else is picked. */
   readonly to: Destination;
   readonly offers: Offers;
+  /** Its last hand-over, where a person made one. */
+  readonly receipt: string | undefined;
 }
 
-/** The hub's own id of what waits. */
-export const rawEntry = (entry: string | undefined) => (entry === undefined ? undefined : (unscoped(entry)?.id ?? entry));
-
-async function read({ domain, plugin, id, entry }: Source): Promise<EventContent> {
-  const group = rawEntry(entry);
-  const [info, one, waiting, offers] = await Promise.all([
-    ask(domain, "plugin/get", { plugin }),
-    ask(domain, "plugin/events", { plugin, event: id, limit: 1 }),
-    group === undefined ? undefined : ask(domain, "plugin/events", { plugin, entry: group, limit: 1 }),
-    offersIn(domain),
-  ]);
-  const current = waiting?.items[0] ?? one.items[0];
+async function read({ domain, plugin, id }: Source): Promise<EventContent> {
+  const [info, one] = await Promise.all([ask(domain, "plugin/get", { plugin }), ask(domain, "plugin/events", { plugin, event: id, limit: 1 })]);
+  const [current] = one.items;
   if (!current) throw new CoveError("not_found");
-  const last = one.previous === undefined ? undefined : (await targets(domain, "session", { session: one.previous }).catch(() => undefined))?.items[0];
-  return {
-    info,
-    current,
-    earlier: { count: Math.max(0, (waiting?.total ?? 1) - 1), after: waiting?.next },
-    to: last ? { mode: "session", session: last } : { mode: "new_session" },
-    offers,
-  };
+  const { has_sessions = false, has_topics = false, previous = null } = one.destinations ?? {};
+  return { info, current, earlier: Math.max(0, (one.entry_count ?? 1) - 1), to: destinationOf(previous), offers: { session: has_sessions, topic: has_topics }, receipt: one.delivery_id };
 }
 
-/** What waits in the inbox of a card, as it is now. */
-const matterOf = (source: Source, entries: readonly Matter[]) => {
-  const entry = rawEntry(source.entry);
-  return entry === undefined ? undefined : entries.find((one) => one.event !== undefined && one.domain === source.domain && rawEntry(one.id) === entry);
-};
+/** What waits in the inbox with a card's event, as it is now; `entry` is the hub's own id. */
+const matterOf = (domain: string, entry: string | undefined, entries: readonly Matter[]) =>
+  entry === undefined ? undefined : entries.find((one) => one.event !== undefined && one.domain === domain && (unscoped(one.id)?.id ?? one.id) === entry);
 
 /** An event in the drawer (inbox §3): what it says, those before it, and a box to have an agent deal with it. */
 export function EventCard({ source, covered }: { source: Source; covered: boolean }) {
   const { domain, id } = source;
   const t = useT();
   const body = useRef<HTMLDivElement>(null);
-  const { card, error } = useCardRead(domain, keyOf(source), () => read(source));
+  const { card, error, again } = useCardRead(domain, cardOf(source), () => read(source));
   const draft = useEventDraft(keyOf(source));
-  const matter = useInbox((s) => matterOf(source, s.entries));
-  const { sent = card?.current.session } = draft;
-  const session = sent === undefined ? undefined : live ? scoped(domain, sent) : sent;
+  const matter = useInbox((s) => matterOf(domain, card?.current.entry, s.entries));
+  const given = draft.sent?.session ?? card?.current.session;
+  const session = given === undefined ? undefined : live ? scoped(domain, given) : given;
   useGiven(session);
   const plugin = card?.info.plugin;
   return (
@@ -102,10 +87,10 @@ export function EventCard({ source, covered }: { source: Source; covered: boolea
       {card ? (
         <>
           <EventBody event={card.current} />
-          {card.earlier.count > 0 && <Earlier domain={domain} plugin={source.plugin} entry={rawEntry(source.entry)} {...card.earlier} />}
+          {card.earlier > 0 && <Earlier domain={domain} current={card.current} count={card.earlier} />}
         </>
       ) : (
-        <Unread error={error} />
+        <Unread error={error} again={again} />
       )}
     </Card>
   );

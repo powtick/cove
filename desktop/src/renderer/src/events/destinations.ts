@@ -1,3 +1,4 @@
+import type { OpResult } from "@cove/backend/ops";
 import { ListTree, MessagesSquare } from "lucide-react";
 import { useEffect, useState } from "react";
 import { agentOf } from "../../../shared/agents";
@@ -33,6 +34,17 @@ export interface Page {
 /** Which kinds there are any of: what can be picked is known before a menu opens. */
 export type Offers = Readonly<Record<Kind, boolean>>;
 
+type Previous = NonNullable<OpResult<"plugin/events">["destinations"]>["previous"];
+
+/** Where the last events of a thread went; a new session when nowhere, or where that is over. */
+export function destinationOf(previous: Previous): Destination {
+  if (!previous) return { mode: "new_session" };
+  const { kind, id, title, agent, device = "", repo = "", lead } = previous;
+  return kind === "topic"
+    ? { mode: kind, topic: { id, title, detail: repo, ...(lead !== undefined && { lead }) } }
+    : { mode: kind, session: { id, title, detail: device, ...(agent !== undefined && { agent: agentOf(agent) }) } };
+}
+
 /** What a form can offer, once it is known. */
 export function useOffers(domain: string): Offers {
   const [offers, setOffers] = useState<Offers>(NO_OFFERS);
@@ -52,7 +64,7 @@ export function useOffers(domain: string): Offers {
 }
 const NO_OFFERS: Offers = { session: false, topic: false };
 
-export async function offersIn(domain: string): Promise<Offers> {
+async function offersIn(domain: string): Promise<Offers> {
   const any = (kind: Kind) =>
     targets(domain, kind).then(
       (page) => page.items.length > 0 || page.archivedOnly === true,

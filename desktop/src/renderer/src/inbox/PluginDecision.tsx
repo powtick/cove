@@ -25,7 +25,7 @@ export function PluginDecision({ entry, decision, covered }: { entry: Matter; de
   const body = useRef<HTMLDivElement>(null);
   const out = useStore((s) => s.snap.domains.find((d) => d.id === domain)?.hub !== undefined);
   const { busy } = decision;
-  const { card, error: unread } = useCardRead(domain, request + kind, kind === "pending" ? () => ask(domain, "plugin/approval", { approval: request }) : null);
+  const { card, error: unread, again } = useCardRead(domain, request + kind, kind === "pending" ? () => ask(domain, "plugin/approval", { approval: request }) : null);
   // Only a newer App can show all of what it asks.
   const unknown = unread instanceof CoveError && unread.name === "bad_response";
   const { choices, invalid } = selectedOptions(card, decision);
@@ -81,7 +81,7 @@ export function PluginDecision({ entry, decision, covered }: { entry: Matter; de
       ) : card ? (
         <Blocks blocks={card.blocks} choices={decision.choices} locked={busy} pick={(key, value) => updateDecision(id, { choices: { ...decision.choices, [key]: value } })} />
       ) : kind === "pending" ? (
-        <Unread error={unread} />
+        <Unread error={unread} again={again} />
       ) : (
         entry.preview
       )}

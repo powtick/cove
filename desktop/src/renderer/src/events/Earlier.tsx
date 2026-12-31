@@ -15,12 +15,13 @@ const ROW = "relative flex h-row shrink-0 items-center rounded-row px-1 hover:bg
 /** The rows reach past the text at both sides, also where what unfolds is cut off. */
 const UNFOLDED = "step-detail -mx-1";
 
-/** The events before the latest of those that wait together: behind their number, the newest first, a page at a time. */
-export function Earlier({ domain, plugin, entry, count, after }: { domain: string; plugin: string; entry: string | undefined; count: number; after: string | undefined }) {
+/** The events that wait with a card's from before it: behind their number, the newest first, a page at a time. */
+export function Earlier({ domain, current, count }: { domain: string; current: PluginEvent; count: number }) {
   const t = useT();
   const [open, setOpen] = useState(false);
-  const read = useCallback((to: string | undefined) => ask(domain, "plugin/events", { plugin, entry, limit: PAGE, after: to }), [domain, plugin, entry]);
-  const { page, error, turn } = usePages(read, [after]);
+  const { plugin, entry, id: through } = current;
+  const read = useCallback((after: string | undefined) => ask(domain, "plugin/events", { plugin, entry, through, limit: PAGE, after }), [domain, plugin, entry, through]);
+  const { page, error, turn } = usePages(read, [through]);
   const late = useLate(open && !page);
   const name = t("eventsUI.earlier", { n: count });
   const toggle = () => {

@@ -1,3 +1,4 @@
+import type { OpParams } from "@cove/backend/ops";
 import type { Attachment } from "./conversation";
 import type { Agent, Dataset, Lang, MarkStyle, Fresh as NewWorktree, Phase, Rule, Snapshot, Target, Theme } from "./shared";
 import { BREAKPOINT } from "./shared";
@@ -172,8 +173,11 @@ export interface ActionRecord {
   /** The plugin pages': which plugin. */
   plugin?: string;
   topic?: string;
-  /** The inbox's: which entry. */
+  /** The inbox's: which entry, and up to which of its events a card showed it. */
   entry?: string;
+  through?: string;
+  /** plugin/deliver: all that was asked. */
+  sent?: OpParams<"plugin/deliver">;
   /** topic/dissolve: whether its sessions close too. */
   close_sessions?: boolean;
   model?: string;

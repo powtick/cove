@@ -484,7 +484,12 @@ async def card_waits(browser, base):
         await card.locator("[data-loading] span").first.wait_for()
         early = (await session.bounding_box())["y"]
         assert await card.get_by_role("button", name="Deny").count() == 0 and "Loading" not in await card.inner_text()
-        await pg.evaluate("hub.go('plugin/approval')")
+        # One that could not be read says so, and is read again on demand with the keyboard still in it.
+        await pg.evaluate("hub.go('plugin/approval', 'timed_out')")
+        again = card.get_by_role("button", name="Retry", exact=True)
+        await again.click()
+        await again.wait_for(state="detached")
+        assert await pg.evaluate("document.activeElement.matches('[data-approval] [data-card-body]')")
         await note.wait_for()
         assert (await session.bounding_box())["y"] == early
         # A press that is refused gives everything back, with the reason and what is behind it.
@@ -664,7 +669,7 @@ async def event_waits(browser, base):
     pg, card, note = await event_opened(browser, base, held=True)
     try:
         send = card.get_by_role("button", name="Send", exact=True)
-        requests = f"{ST}.log.filter((r) => r.action === 'plugin/deliver').map((r) => r.request)"
+        requests = f"{ST}.log.filter((r) => r.action === 'plugin/deliver').map((r) => r.sent)"
         await note.click()
         await pg.keyboard.type("Ask for Monday")
         place = await note.bounding_box()
@@ -679,7 +684,50 @@ async def event_waits(browser, base):
         await send.click()
         await pg.locator("[data-beside] [data-event-attachment]").first.wait_for()
         first, second, third = await pg.evaluate(requests)
-        assert first != second == third, (first, second, third)
+        assert first["request_id"] != second["request_id"] and second == third, (first, second, third)
+        assert third["entry"] == "event-mail" and third["through"] == "event-0" and "events" not in third and "version" not in third, third
+        # Back on the card they go to another session on the receipt of the first hand-over.
+        await pg.get_by_role("button", name="Back to card").click()
+        await note.click()
+        await pg.keyboard.type("You too")
+        await send.click()
+        await pg.locator("[data-beside] [data-event-attachment]").nth(1).wait_for()
+        *_, last = await pg.evaluate(requests)
+        assert last["again"] == third["request_id"] != last["request_id"] and not {"entry", "through", "events"} & last.keys(), last
+        assert not pg.errors, pg.errors
+    finally:
+        await pg.close()
+
+
+ARRIVES = """async (key) => { const { usePluginSample } = await import('/src/plugins/sample.ts'); usePluginSample.setState((s) => {
+  const mail = s.kept.mail, like = mail.events.find((e) => e.key === key);
+  return { kept: { ...s.kept, mail: { ...mail, events: [{ ...like, id: 'event-new', title: 'One more thing', body: 'Never mind Friday.', at: '2026-12-05T09:55:00Z' }, ...mail.events] } } };
+}); }"""
+
+
+async def event_arrives(browser, base):
+    """One more of the thread comes while its card is open: the card stays as it is, and Done takes only what it showed."""
+    pg, card, note = await event_opened(browser, base)
+    try:
+        said = card.locator("[data-card-body]")
+        before, row = await said.inner_text(), pg.locator("[data-entry=event-mail]")
+        await pg.evaluate(ARRIVES, "thread-1")
+        await row.get_by_text("One more thing").wait_for()
+        assert await said.inner_text() == before and "3" in await row.inner_text()
+        await card.get_by_role("button", name="Done", exact=True).click()
+        await card.wait_for(state="detached")
+        log = f"{ST}.log.filter((r) => r.action === 'inbox/done').map((r) => [r.entry, r.through])"
+        assert await pg.evaluate(log) == [["event-mail", "event-0"]]
+        # What came later waits on the same row, alone; what was done can be taken back.
+        assert "One more thing" in await row.inner_text() and "3" not in await row.inner_text() and await row.get_attribute("data-moved") is None
+        gone = pg.locator("[data-moved]")
+        assert "Re: Confirm the delivery date" in await gone.inner_text()
+        await gone.get_by_role("button", name="Undo").click()
+        await gone.wait_for(state="detached")
+        assert await pg.locator("[data-entry]", has_text="Re: Confirm the delivery date").count() == 1
+        await row.click()
+        await said.get_by_text("Never mind Friday.").wait_for()
+        assert await card.get_by_role("button", name="earlier").count() == 0
         assert not pg.errors, pg.errors
     finally:
         await pg.close()
@@ -714,6 +762,7 @@ async def event_search(browser, base):
 
 
 CASES = {
+    "D291": ("one more event of a thread while its card is open: the card does not move, Done leaves the new one on the row, and Undo brings the rest back", event_arrives),
     "D286": ("long words in a plugin card's choices and lists: the tag and the note stay whole, the marks line up with the title", card_long),
     "D284": ("a plugin card that is read, sent, refused or unanswered: nothing moves, what was sent is locked, and the reason stands in it", card_waits),
     "D283": ("the keyboard goes along with a plugin card: into it, into its session and back, to its row, and to the next row once it is answered", card_focus),

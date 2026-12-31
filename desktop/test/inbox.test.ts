@@ -6,7 +6,7 @@ import { inboxMark, inboxView, type Matter, type Moves } from "@design/fixtures/
 import cases from "../../design/usecases/inbox.json";
 import { memoryBackend } from "../src/renderer/src/data/cache";
 import { type HubDataRuntime, startHubData } from "../src/renderer/src/data/hub";
-import { entriesOf, moveEntryOp } from "../src/renderer/src/data/inbox";
+import { entriesOf, Marks, moveEntryOp } from "../src/renderer/src/data/inbox";
 import { scoped } from "../src/renderer/src/data/view";
 import { entryText } from "../src/renderer/src/inbox/text";
 import strings from "../src/shared/strings.json";
@@ -72,9 +72,9 @@ test("the hub's entries are the page's, and what another client does to one show
   expect(first.session?.startsWith(scoped(HUB_ID, ""))).toBe(true);
   // One the hub did not change is the same object as before.
   expect(entries()[0]).toBe(entries()[0]);
-  const asked = moveEntryOp(runtime, first.id, first.version, "later");
+  const asked = moveEntryOp(runtime, first.id, { version: first.version }, "later");
   await wire.settle();
-  const version = await asked;
+  const { version } = await asked;
   expect(entries().find((entry) => entry.id === first.id)).toMatchObject({ state: "later", version });
   // Its agent stands still until it is answered.
   expect(await refused(wire, runtime, first.id, version, "done")).toBe("forbidden");
@@ -83,13 +83,26 @@ test("the hub's entries are the page's, and what another client does to one show
 });
 
 async function refused(wire: MockWire, runtime: HubDataRuntime, id: string, version: number, to: "done" | "open"): Promise<string> {
-  const asked = moveEntryOp(runtime, id, version, to).then(
+  const asked = moveEntryOp(runtime, id, { version }, to).then(
     () => "taken",
     (error: Error) => error.name,
   );
   await wire.settle();
   return asked;
 }
+
+test("a move is taken back from where it left the entry, also once the hub has answered", async () => {
+  const { wire, runtime, entries } = await joined();
+  const first = pending(entries());
+  const marks = new Marks();
+  const later = marks.send(runtime, first.id, first, "later");
+  await wire.settle();
+  expect(await later).toEqual({ id: first.id, version: first.version + 1 });
+  // The row still has the entry as it was when it was moved.
+  const back = marks.send(runtime, first.id, first, "open");
+  await wire.settle();
+  expect(await back).toEqual({ id: first.id, version: first.version + 2 });
+});
 
 test("a hub without the module is not asked for it", async () => {
   const { wire, entries } = await joined(["push", "topics"]);

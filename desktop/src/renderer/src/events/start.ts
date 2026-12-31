@@ -51,6 +51,8 @@ function options(runtime: HubDataRuntime) {
 const useOptions = live ? options(live) : () => ({ config: {} });
 
 export type Start = ReturnType<typeof useStart>;
+/** Where events go, and with what a session for them starts. */
+export type EventStart = Pick<Start, "agent" | "target"> & { readonly to: Destination };
 
 /** What the hub is told of a destination; nothing while a session cannot start there. */
 export function targetOf(value: Destination, start: Start): DeliverTo | undefined {

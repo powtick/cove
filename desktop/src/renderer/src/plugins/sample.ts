@@ -6,7 +6,7 @@ import samplesEn from "@design/fixtures/plugins.en.json";
 import samplesZh from "@design/fixtures/plugins.json";
 import { create } from "zustand";
 import { CoveError } from "../data/link";
-import { eventData, eventDemo, sampleHistory } from "../events/sample";
+import { eventData, eventDemo, receiptOf, sampleDestinations, sampleHistory } from "../events/sample";
 import { sampleCard } from "../inbox/sampleCard";
 import { recordAction, useStore } from "../store";
 import type { Ask, PluginOp } from "./api";
@@ -107,6 +107,26 @@ useStore.subscribe((s, prev) => {
   if (s.dataset !== prev.dataset || s.lang !== prev.lang) usePluginSample.setState(fresh());
 });
 
+/** Those received up to an event, itself first: they are kept the newest first. */
+export const since = (events: readonly PluginEvent[], through: string) =>
+  events.slice(
+    Math.max(
+      0,
+      events.findIndex((event) => event.id === through),
+    ),
+  );
+
+/** What a card showed of an entry becomes one of its own; what came later stays. */
+export function splitEntry(plugin: string, entry: string, through: string): string {
+  const part = `${entry}/${through}`;
+  const kept = usePluginSample.getState().kept[plugin];
+  if (kept) {
+    const shown = new Set(since(kept.events, through));
+    usePluginSample.setState((s) => ({ kept: { ...s.kept, [plugin]: { ...kept, events: kept.events.map((e) => (e.entry === entry && shown.has(e) ? { ...e, entry: part } : e)) } } }));
+  }
+  return part;
+}
+
 const form = (): PluginLoginStep => ({ kind: "form", fields: data().login });
 
 /** The folder “Local Folder” picks in the preview. */
@@ -192,14 +212,34 @@ class Domain {
     return added;
   }
 
-  events({ plugin, type, after, event: id, entry, source, key, with_sources, limit = 50 }: OpParams<"plugin/events">): OpResult<"plugin/events"> {
-    const ofType = (usePluginSample.getState().kept[plugin]?.events ?? []).filter((event) => type === undefined || event.type === type);
+  events({ plugin, type, after, event: id, entry, through, source, key, with_sources, limit = 50 }: OpParams<"plugin/events">): OpResult<"plugin/events"> {
+    const received = usePluginSample.getState().kept[plugin]?.events ?? [];
+    const seen = through === undefined ? received : since(received, through);
+    const ofType = seen.filter((event) => type === undefined || event.type === type);
     const all = ofType.filter((e) => (!id || id === e.id) && (!entry || e.entry === entry) && (!key || key === e.key) && (!source || source === e.source?.id));
     const sources = [...new Map(ofType.flatMap((e) => (e.source ? [[e.source.id, e.source] as const] : []))).values()];
     const from = after === undefined ? 0 : all.findIndex((event) => event.id === after) + 1;
     const items = all.slice(from, from + limit);
     const last = items.at(-1);
-    return { items: [...items], total: all.length, ...(with_sources && { sources }), cursor: { epoch: 1, seq: 0 }, ...(last && from + limit < all.length && { next: last.id }) };
+    return {
+      items: [...items],
+      total: all.length,
+      ...(with_sources && { sources }),
+      cursor: { epoch: 1, seq: 0 },
+      ...(last && from + limit < all.length && { next: last.id }),
+      ...(id !== undefined && items[0] && this.#about(items[0], received)),
+    };
+  }
+
+  /** What only a card asks for: where an event can go, how many wait with it, and its last hand-over. */
+  #about(event: PluginEvent, received: readonly PluginEvent[]): Partial<OpResult<"plugin/events">> {
+    const { snap, lang } = useStore.getState();
+    const receipt = receiptOf(event.id);
+    return {
+      destinations: sampleDestinations(snap, lang, event, received),
+      ...(event.entry !== undefined && { entry_count: since(received, event.id).filter((e) => e.entry === event.entry).length }),
+      ...(receipt !== undefined && { delivery_id: receipt }),
+    };
   }
 
   test(ref: string, type: string): PluginEvent {
@@ -219,7 +259,9 @@ class Domain {
       test: true,
     };
     if (rule && (!rule.sources || rule.sources.some((s) => s.id === event.source?.id))) {
-      event.entry = ref + "-pending-" + events?.length;
+      // One of the same thread joins those that wait.
+      const thread = events?.find((e) => e.entry !== undefined && e.key !== undefined && e.key === event.key && e.source?.id === event.source?.id);
+      event.entry = thread?.entry ?? ref + "-pending-" + events?.length;
       event.version = 1;
     }
     this.put(this.find(ref), { events: [event, ...(events ?? [])] });
@@ -288,7 +330,7 @@ const ANSWERS: Answers = {
   "plugin/recent": (domain, { plugin }) => ({ events: domain.events({ plugin, limit: 3 }).items }),
   "plugin/events": (domain, params) => domain.events(params),
   // Who got them is worked out where the sample's sessions are (events/sample-delivery.ts).
-  "plugin/deliver": () => ({ session: "", input_id: "" }),
+  "plugin/deliver": (_, { request_id }) => ({ session: "", input_id: request_id }),
   "plugin/send_test": (domain, { plugin, type }) => ({ event: domain.test(plugin, type) }),
   "plugin/approval": () => {
     const result = PluginApprovalResultSchema.safeParse(sampleCard(useStore.getState().lang));
@@ -315,7 +357,7 @@ export const sampleAsk: Ask = async (domain, op, params) => {
       domain,
       ...("approval" in params && { entry: params.approval }),
       ...("plugin" in params && { plugin: String(params.plugin) }),
-      ...("request_id" in params && op === "plugin/deliver" && { request: params.request_id }),
+      ...(op === "plugin/deliver" && { sent: params as OpParams<"plugin/deliver"> }),
       ...("delete_data" in params && { delete_data: true }),
     });
   const answer = ANSWERS[op];

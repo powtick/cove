@@ -10,8 +10,7 @@ import { madeWith, startAgent } from "../detail/new-session";
 import { WorkingLine } from "../detail/WorkingLine";
 import { useT } from "../i18n";
 import { CardBox, CardFailure } from "../inbox/Card";
-import { moveSample } from "../inbox/sample";
-import { moveEntry } from "../inbox/store";
+import { moveShown } from "../inbox/store";
 import { useModuleDomains } from "../nav/modules";
 import { newRequestId } from "../plugins/api";
 import { failureText } from "../plugins/text";
@@ -19,9 +18,9 @@ import { deviceTarget, type Matter } from "../shared";
 import { useStore } from "../store";
 import { Button } from "../ui/Form";
 import { DestinationPicker } from "./DestinationPicker";
-import { deliver, isUnanswered, winnerOf } from "./deliver";
+import { deliver, eventsOf, isUnanswered, winnerOf } from "./deliver";
 import type { EventContent } from "./EventCard";
-import { dismissEvent, giveEvent, keyOf, type Source, updateEvent, useEventDraft, useEventPanel } from "./panel";
+import { dismissEvent, type Given, giveEvent, keyOf, type Source, updateEvent, useEventDraft, useEventPanel } from "./panel";
 import { rememberStart, targetOf, useStart } from "./start";
 
 /** The box is being written in, until the focus is out of the action area and of every menu it opened with nothing written. */
@@ -94,7 +93,7 @@ export function EventAnswer({
   const start = useStart(domain);
   const enabled = useModuleDomains("topics");
   const out = useStore((s) => s.snap.domains.find((d) => d.id === domain)?.hub !== undefined);
-  const progress = useZustand(live?.link(domain)?.launches.store ?? NO_LAUNCH, (s) => (draft.last ? s.requests.get(draft.last.request) : undefined));
+  const progress = useZustand(live?.link(domain)?.launches.store ?? NO_LAUNCH, (s) => (draft.last ? s.requests.get(draft.last.params.request_id) : undefined));
   const { area, box, field, text, writing, begin, typed, end, held } = useWriting(draft, info.manifest.events.find((one) => one.type === current.type)?.prompt);
   const written = text.trim() !== "";
   const target = targetOf(to, start);
@@ -103,34 +102,33 @@ export function EventAnswer({
     if (busy || out || !target || useEventPanel.getState().drafts[key]?.busy) return;
     // Its buttons lock: the keyboard waits in the box, where a failure needs it.
     field()?.focus({ preventScroll: true });
-    const what = JSON.stringify([target, text]);
-    const request = draft.last?.what === what ? draft.last.request : newRequestId();
-    updateEvent(key, { text, busy: true, error: undefined, last: { what, request } });
+    const chosen = to.mode === "session" || to.mode === "topic" ? to[to.mode]?.id : [start.agent, start.target];
+    const what = JSON.stringify([to.mode, chosen, text]);
+    const params = draft.last?.what === what ? draft.last.params : { request_id: newRequestId(), target, ...(text.trim() && { text }), ...eventsOf(content, draft.sent) };
+    updateEvent(key, { text, busy: true, error: undefined, last: { what, params } });
     end();
-    const given = (session: string, left: string) => {
-      const open = useEventPanel.getState();
-      const shown = Object.values(open.open).includes(source);
-      giveEvent(key, session, { text: left });
-      if (shown) onSent(live ? scoped(domain, session) : session);
+    const given = (sent: Given, left: string) => {
+      const shown = Object.values(useEventPanel.getState().open).includes(source);
+      giveEvent(key, sent, { text: left });
+      if (shown) onSent(live ? scoped(domain, sent.session) : sent.session);
     };
     try {
-      const session = await deliver({ domain, plugin, current, matter, entry: current.entry, target, text, request, to, start });
+      const { session, input_id: receipt } = await deliver(domain, plugin, params, { ...start, to });
       if ("agent" in target) {
         madeWith(start.agent);
         rememberStart(domain, start);
       }
-      if (!live && matter) moveSample(matter, "done");
-      given(session, "");
+      given({ session, receipt }, "");
     } catch (error) {
       const winner = winnerOf(error);
-      if (winner !== undefined) return given(winner, text);
+      if (winner) return given(winner, text);
       updateEvent(key, { busy: false, error, ...(!isUnanswered(error) && { last: undefined }) });
       typed();
       field()?.focus({ preventScroll: true });
     }
   };
   const mark = (as: "later" | "open" | "done") => {
-    if (matter) moveEntry(matter, as);
+    if (matter) moveShown(matter, as, { through: current.id, title: current.title, at: current.at, count: content.earlier + 1 });
     dismissEvent();
   };
   const failure = draft.error === undefined ? null : failureText(t, draft.error, "eventsUI.unsent");

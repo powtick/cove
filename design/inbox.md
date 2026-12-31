@@ -50,8 +50,25 @@ The large image identifies the subject. Sessions use the agent mark alone, appro
 - **iPad with its sidebar**: the segmented control at the sidebar's top has “Topics”, “Sessions” and “Inbox”, and the list is in the sidebar; a session opens in the main area.
 - A hub without the inbox in every domain: no tab, no side.
 
-## Plugin events
+## 6. Plugin events
 
-Events appear in Plugins after Automations. The plugin picture stands alone. The latest title sits over actor, source and group count. Open the event in the right drawer or a sheet. Earlier members expand within it. The same card opens from plugin history or a message receipt.
+Events appear in Plugins after Automations. The plugin picture stands alone. The latest title sits over actor, source and group count.
 
-Focus the message field to choose a destination. The Session and Topic submenus offer New and Existing. Existing opens a second searchable picker with eight visible rows on desktop, or a searchable page on iPhone. Each kind keeps its choice. A blank query shows open conversations. Search also finds archived conversations. New uses the session defaults. The session replaces the card in place on success, with Back and a separate way out to the full conversation. Keep the text when sending fails.
+**An event's card** is a plugin request's: the same frame, focus, keys, footer and loading (§3, §4). It opens in the drawer or a sheet from the inbox, from the plugin's history and from a message that was given the event.
+
+- **What it says**: the title, the actor's name, the source and the time on one line, the content, its link. Then “2 earlier” as one row, folded. It unfolds in place, the newest first, ten at a time; each event unfolds under its own row.
+- **It stays as it was opened.** A newer event of the thread changes only the row in the list. Later, Done and Send take what the card showed: what came since stays on that row, alone.
+- **Could not be read**: the reason with “Retry”, on both kinds of card.
+
+**The footer has two faces.**
+
+- At first the box, Later and Done. It turns to Send with a press in the box, with typing or with Return there. Tab passing through changes nothing. With something written it always says Send. It turns back when the box is empty and the focus has left the footer, its menus and its pages; another window or app does not count.
+- The plugin's suggestion is put into an empty box on that press, selected. Left as it is, it was never written.
+- Send has a line above the box: where it goes, and for something new the agent and the place. The footer grows upward and nothing moves.
+- Return sends what is written; with an empty box only the button sends.
+
+**Where it goes** ([components §11](components.md)): by default where the thread's last events went, else a new session. It is decided as the card opens.
+
+**Sending** locks all of it. Refused, the reason stands over the box and what was written stays. Without an answer it says so, and sending the same again is the same request, so nothing is handed over twice. Where another device was first the card shows that session. On success the session takes the drawer, or is pushed, at once.
+
+**Handed over**, the card stays under its session: Back finds it as it was, with the session's line in place of Later and Done, and the box to hand it to another one. The row has gone from the inbox without Undo.

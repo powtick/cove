@@ -2,7 +2,7 @@ import { ChevronLeft } from "lucide-react";
 import type { RefObject } from "react";
 import { Beside, ToSessions } from "../detail/Beside";
 import { EventCard } from "../events/EventCard";
-import { dismissEvent, keyOf, useEventPanel } from "../events/panel";
+import { cardOf, dismissEvent, useEventPanel } from "../events/panel";
 import { useT } from "../i18n";
 import { besideOf, type Pane } from "../panes";
 import { topicOfSession } from "../shared";
@@ -27,7 +27,7 @@ export function CardDrawer({ page }: { page: RefObject<HTMLElement | null> }) {
   const approval = useInbox((s) => s.approval);
   const decision = useInbox((s) => (s.approval === undefined ? undefined : s.decisions[s.approval]));
   const request = module === "inbox" ? entries.find((entry) => entry.id === approval && entry.card === "plugin") : undefined;
-  const card = event ? keyOf(event) : request?.id;
+  const card = event ? cardOf(event) : request?.id;
   const covered = beside !== undefined && event?.above !== true;
   // A session just made is here a moment after its drawer.
   const found = useStore(({ snap }) => beside !== undefined && [...snap.sessions, ...snap.archived].some((one) => one.id === beside));
