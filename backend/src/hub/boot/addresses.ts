@@ -29,7 +29,7 @@ export async function prepareAddresses(config: HubConfig, machine: Pick<HubMachi
       async function publish(next: string[]) {
         const addrs = addressesOf(bound, next);
         if (addrs[0] === localAddress(bound.listen) && addrs.every((a) => a === addrs[0] || a === bound.relay_addr)) return;
-        if (addrs.length === hub.addrs.length && addrs.every((addr, i) => hub.addrs[i] === addr)) return;
+        if (addrs.length === hub.addrs.length && addrs.every((addr) => hub.addrs.includes(addr))) return;
         hub.addrs = addrs;
         app.registry.broadcast({ type: "addrs_changed", ...hubAddresses(hub), fingerprint: hub.fingerprint });
         if (docker) await writeJsonAtomic(cache, next).catch((error: unknown) => onError("host_address_cache", error));

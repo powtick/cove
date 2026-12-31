@@ -67,6 +67,7 @@ export class DirectRecovery {
   constructor(
     readonly clock: Clock,
     private readonly reconnect: () => void,
+    private readonly runDetached: (task: string, promise: Promise<unknown>) => void,
   ) {}
 
   /** Replacing an advertisement invalidates even an already successful probe. */
@@ -97,10 +98,11 @@ export class DirectRecovery {
       const batch = new AbortController();
       current = batch;
       deadline = this.clock.after(RELAY_DELAY_MS, () => finish(batch, false));
-      void Promise.any(direct.map(async (addr) => probe(addr, batch.signal))).then(
+      const result = Promise.any(direct.map(async (addr) => probe(addr, batch.signal))).then(
         () => finish(batch, true),
         () => finish(batch, false),
       );
+      this.runDetached("direct_probe", result);
     };
     const tick = () => {
       cancel = this.clock.after(DIRECT_RECHECK_MS, tick);
