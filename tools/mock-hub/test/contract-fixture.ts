@@ -247,6 +247,12 @@ export function seedMock(state: MockState, seed: Seed): void {
   seedDevices(state, seed, clients);
   seedSessions(state, seed);
   seedTopics(state, seed);
+  state.inbox.clear();
+  if (!isVariant(seed, "empty")) {
+    const entry = { kind: "done" as const, request: "turn", occurrence: now, waits: false, state: "open" as const, at: now, version };
+    state.inbox.set(ids.inboxEntry, { ...entry, id: ids.inboxEntry, session: ids.secondSession });
+    if (seed.kind === "pagination" && seed.op === "inbox/list") state.inbox.set(ids.secondInboxEntry, { ...entry, id: ids.secondInboxEntry, session: ids.session });
+  }
   seedServicesAndTasks(state, seed);
   seedFiles(state, seed);
   const icon = createHash("sha256").update(iconPng).digest("hex");
