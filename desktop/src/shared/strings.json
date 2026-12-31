@@ -502,6 +502,10 @@
       "fit": "Show all",
       "lead": "Main session of the topic “{name}”"
     },
+    "eventsUI": {
+      "count": "{n} events",
+      "batch": "{n} new events"
+    },
     "inbox": {
       "revision": "Or tell it what to change",
       "returnEdit": "Return for changes",
@@ -1939,6 +1943,10 @@
       "zoomOut": "缩小",
       "fit": "显示全部",
       "lead": "话题「{name}」的主会话"
+    },
+    "eventsUI": {
+      "count": "{n} 条",
+      "batch": "{n} 个新事件"
     },
     "inbox": {
       "revision": "或者告诉它怎么改",

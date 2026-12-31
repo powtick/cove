@@ -10,7 +10,7 @@ import { topicOf, topicOfSession } from "./topics.js";
 /** @typedef {import("./topics.js").Topic} Topic */
 
 /** @typedef {"todo" | "unread" | "later"} Tab */
-/** @typedef {"sessions" | "topics" | "tasks"} MatterType */
+/** @typedef {"sessions" | "topics" | "tasks" | "plugins"} MatterType */
 /** @typedef {"open" | "later"} MatterState */
 
 /**
@@ -18,7 +18,7 @@ import { topicOf, topicOfSession } from "./topics.js";
  * request. `reason`: why a run failed. `preview`: the text that came with it, as written.
  * @typedef {{
  *   id: string, domain: string, kind: "pending" | "error" | "done", state: MatterState, version: number,
- *   session?: string, task?: string, topic?: string, plugin?:string,pluginName?:string,pluginIcon?:string,device?:string, root?: string, request: string, card?: string, waits: boolean,
+ *   session?: string, task?: string, topic?: string, plugin?:string,pluginName?:string,pluginIcon?:string,event?:{count:number,actor?:string | undefined,source?:string | undefined,test:boolean,type:string},device?:string, root?: string, request: string, card?: string, waits: boolean,
  *   reason?: string, preview?: string, title: string, agent?: Session["agent"], at: string, seen: boolean,
  * }} Matter
  */
@@ -33,7 +33,7 @@ import { topicOf, topicOfSession } from "./topics.js";
 /** @type {readonly Tab[]} */
 export const TABS = ["todo", "unread", "later"];
 /** In the order the page has them. @type {readonly MatterType[]} */
-export const MATTER_TYPES = ["sessions", "topics", "tasks"];
+export const MATTER_TYPES = ["sessions", "topics", "tasks", "plugins"];
 /** How long an entry that was ticked off or put off stays where it was, to be taken back. */
 export const UNDO_MS = 5000;
 
@@ -51,6 +51,7 @@ export function matterTopic(snap, entry) {
 
 /** @param {Snapshot} snap @param {Matter} entry @returns {MatterType} */
 export function typeOf(snap, entry) {
+  if (entry.event) return "plugins";
   if (matterTopic(snap, entry)) return "topics";
   return entry.task !== undefined || matterSession(snap, entry)?.task !== undefined ? "tasks" : "sessions";
 }
@@ -124,6 +125,7 @@ export function inboxView(snap, entries, { tab, type, scope }, moves = {}) {
     types: {
       sessions: count((e) => tabOf(e) === tab && typeOf(snap, e) === "sessions"),
       topics: count((e) => tabOf(e) === tab && typeOf(snap, e) === "topics"),
+      plugins: count((e) => tabOf(e) === tab && typeOf(snap, e) === "plugins"),
       tasks: count((e) => tabOf(e) === tab && typeOf(snap, e) === "tasks"),
     },
     elsewhere: tab === "todo" ? now.filter((entry) => !shown(entry) && tabOf(entry) === "todo" && typed(entry)).length : 0,

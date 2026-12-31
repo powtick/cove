@@ -20,6 +20,7 @@ function entryOf(hubId: string, entry: InboxEntry): Matter {
     kind: KINDS.find((known) => known === kind) ?? "done",
     state: state === "later" ? "later" : "open",
     version: entry.version,
+    ...(entry.event && { event: entry.event }),
     ...(entry.plugin && { plugin: entry.plugin }),
     ...(entry.plugin_name && { pluginName: entry.plugin_name }),
     ...(entry.plugin_icon && { pluginIcon: entry.plugin_icon }),

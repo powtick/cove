@@ -14,8 +14,8 @@ import { openDecision } from "./store";
  * no session opens its automation. Looking at it leaves it where it is.
  */
 export function openEntry(entry: Matter): void {
-  openDecision(entry.card === "plugin" ? entry.id : undefined);
-  if (entry.card === "plugin") {
+  openDecision(entry.event || entry.card === "plugin" ? entry.id : undefined);
+  if (entry.event || entry.card === "plugin") {
     useStore.getState().closeBeside();
     if (live && entry.session && !matterSession(useStore.getState().snap, entry)) {
       const session = entry.session;

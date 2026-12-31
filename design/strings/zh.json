@@ -500,6 +500,10 @@
     "fit": "显示全部",
     "lead": "话题「{name}」的主会话"
   },
+  "eventsUI": {
+    "count": "{n} 条",
+    "batch": "{n} 个新事件"
+  },
   "inbox": {
     "revision": "或者告诉它怎么改",
     "returnEdit": "退回修改",

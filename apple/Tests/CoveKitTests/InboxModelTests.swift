@@ -17,6 +17,16 @@ struct InboxModelTests {
             waits: waits, title: id, at: "2026-12-07T01:00:00.000Z", seen: false)
     }
 
+    @Test func pluginEventsHaveTheirOwnGroupAndCount() async throws {
+        var entry=entry("Invoice",.pending)
+        entry.event = .init(type:"mail",actor:"Sender",source:"Inbox",test:false,count:2)
+        let (h,inbox)=try await harness([entry])
+        let value=try item("Invoice",h)
+        #expect(value.text=="Invoice")
+        #expect(value.subtitle.hasPrefix("Sender · Inbox · 2"))
+        #expect(inbox.page.sources[.plugins]==1)
+    }
+
     private func harness(_ entries: [InboxEntry]) async throws -> (h: MenuHarness, inbox: InboxModel) {
         let h = try await MenuHarness.connected()
         var hello = h.server.fixture.hello

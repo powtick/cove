@@ -172,6 +172,7 @@ extension InboxItem.Source {
         switch self {
         case .sessions: "Sessions"
         case .topics: "Topics"
+        case .plugins:"Plugins"
         case .automations: "Automations"
         }
     }
@@ -180,6 +181,7 @@ extension InboxItem.Source {
         switch self {
         case .sessions: String(localized: "Sessions")
         case .topics: String(localized: "Topics")
+        case .plugins:String(localized:"Plugins")
         case .automations: String(localized: "Automations")
         }
     }
@@ -258,6 +260,7 @@ private struct InboxFilters: View {
             switch source {
             case .sessions: true
             case .topics: store.hasTopics
+            case .plugins:store.hasModule(.plugins)
             case .automations: store.hasModule(.automations)
             }
         }

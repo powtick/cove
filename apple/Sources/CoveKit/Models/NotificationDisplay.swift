@@ -14,6 +14,10 @@
                 content.title.isEmpty || content.device.isEmpty
                 ? (content.title.isEmpty ? content.device : content.title)
                 : String(format: NSLocalizedString("%@ · %@", comment: "Notification"), content.title, content.device)
+            if let event=content.event {
+                self = .show(title:event.plugin,body:event.type ?? String(localized:"\(event.count) new events"))
+                return
+            }
             if let task = content.task {
                 let said = content.preview.flatMap { $0.isEmpty ? nil : $0 }
                 self = .show(

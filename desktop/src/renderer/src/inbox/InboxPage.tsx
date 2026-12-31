@@ -22,7 +22,7 @@ import { EntryRow } from "./EntryRow";
 import { PluginDecision } from "./PluginDecision";
 import { foldTopic, showTab, showType, useInbox } from "./store";
 
-const NAMES: Record<MatterType, string> = { sessions: "nav.sessions", topics: "nav.topics", tasks: "nav.tasks" };
+const NAMES: Record<MatterType, string> = { sessions: "nav.sessions", topics: "nav.topics", tasks: "nav.tasks", plugins: "nav.plugins" };
 
 function useView() {
   const snap = useStore((s) => s.snap);
@@ -95,8 +95,9 @@ function TypeFilter({ counts }: { counts: View["types"] }) {
   const t = useT();
   const type = useInbox((s) => s.type);
   const topics = useModuleOn("topics");
+  const plugins = useModuleOn("plugins");
   const tasks = useModuleOn("automations");
-  const types: MatterType[] = ["sessions", ...(topics ? (["topics"] as const) : []), ...(tasks ? (["tasks"] as const) : [])];
+  const types: MatterType[] = ["sessions", ...(topics ? (["topics"] as const) : []), ...(tasks ? (["tasks"] as const) : []), ...(plugins ? (["plugins"] as const) : [])];
   const name = type ? t(NAMES[type]) : t("inbox.allTypes");
   return (
     <span className="flex shrink-0" data-inbox-type={type ?? "all"}>

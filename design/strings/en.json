@@ -500,6 +500,10 @@
     "fit": "Show all",
     "lead": "Main session of the topic “{name}”"
   },
+  "eventsUI": {
+    "count": "{n} events",
+    "batch": "{n} new events"
+  },
   "inbox": {
     "revision": "Or tell it what to change",
     "returnEdit": "Return for changes",

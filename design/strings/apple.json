@@ -3,6 +3,7 @@
   "COVE_PUSH_DONE": { "en": "A turn finished", "zh": "一轮已完成", "manual": true },
   "COVE_PUSH_ERROR": { "en": "A session reported an error", "zh": "有会话出错", "manual": true },
   "Couldn't load the details": "无法加载详情",
+  "%lld new events": { "from": "eventsUI.batch", "args": ["n"] },
   "Plugins": { "from": "plugins.title" },
   "A plugin needs attention": { "from": "nav.pluginAttention" },
   "No plugins yet": { "from": "plugins.empty" },

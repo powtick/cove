@@ -6,7 +6,7 @@ The rules both clients share (tabs, groups, counts, a row that can be taken back
 
 ## 1. Tabs and groups
 
-- **Needs Action**: plugin requests, permissions, plans, questions, forms and screen confirmations that wait, a question an agent asked while it went on, and errors, a failed automation's among them. A row goes when it is dealt with, wherever that was. Errors and questions asked in passing can also be ticked off; one an agent stands still for cannot.
+- **Needs Action**: opted-in plugin events, plugin requests, permissions, plans, questions, forms and screen confirmations that wait, a question an agent asked while it went on, and errors, a failed automation's among them. A row goes when it is dealt with, wherever that was. Errors and questions asked in passing can also be ticked off; one an agent stands still for cannot.
 - **Unread**: a turn the user started that ended, a topic's main session that ended, an automation's run (unless “Put the result in the inbox” is off for it, [modules.md §2](modules.md#2-automations)). What they watched end is not in it. One row for each session: a newer end takes the place of the one before. It goes with ✓, or by writing in that session.
 - **Later**: what the user put there, from either tab. “Move Back” returns it; something new on the same matter brings it back by itself.
 - **Groups** in a fixed order: Sessions, Topics, Automations; the newest first in each. A session in a topic is under its topic, each topic one line with its name and how many it has, folded to begin with, the number red while something in it failed. A session an automation opened is under Automations. A group with nothing is not there.

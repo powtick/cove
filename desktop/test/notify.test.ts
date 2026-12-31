@@ -469,3 +469,10 @@ test("only a synced stream reports computer input, even without a window, until 
   t.hub.setPush(HUB, false);
   expect(t.clock.pending()).toEqual([]);
 });
+
+test("plugin notices use only the kind or count, even with an unexpected preview", () => {
+  const event = { plugin: "Mail", count: 3 };
+  const notice = item("card", { title: "private", preview: "private", event });
+  expect(noticeText(notice, strings.en)).toEqual({ title: "Mail", body: "3 new events" });
+  expect(noticeText({ ...notice, event: { ...event, count: 1, type: "Received", entry: "one" } }, strings.en)).toEqual({ title: "Mail", body: "Received" });
+});
