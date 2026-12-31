@@ -1,8 +1,6 @@
 # Plugins
 
-A plugin connects Cove to one service: it receives events, and it gives agents tools. This page is about the hub's side: how plugins run, where they come from and how agents reach their tools. What a plugin has to do is in [plugin-protocol.md](plugin-protocol.md). The tables are in [tables.md §3.10](tables.md#310-plugins-0005_automations_pluginssql).
-
-The feature is the hub module `plugins` ([extensions.md](extensions.md#1-built-in-hub-modules)), on by default. "Plugin" is the word everywhere: UI, operations, tables, files and commands.
+The [plugins module](extensions.md#1-built-in-hub-modules) is on by default. Each plugin connects one service to Cove through events and agent tools. Use the name “plugin” in the UI, operations, tables, files and commands. See the [protocol](plugin-protocol.md) and [tables](tables.md#310-plugins-0005_automations_pluginssql).
 
 ## 1. What a plugin can do
 
@@ -15,7 +13,7 @@ The feature is the hub module `plugins` ([extensions.md](extensions.md#1-built-i
 | Sign-in | Asks for what it needs in steps; Cove draws them and keeps the credentials |
 | Settings | Declares fields; Cove draws, checks and keeps them |
 
-It has no UI of its own, cannot call Cove's operations, does not run on nodes, and gets no public address: it polls the service or keeps a connection open. Events do not reach the inbox or start scheduled tasks yet.
+It has no UI of its own, cannot call Cove's operations, does not run on nodes, and gets no public address: it polls the service or keeps a connection open. Events remain in the plugin history for 30 days. Each installation can route future events into the [inbox](inbox.md) by type and stable source id. The app edits one rule per `plugin/update` with `inbox: { type, enabled, sources?: [{ id, name }] }` and the installation version. An absent source list means all sources. Changing a rule updates the version without restarting the process. Send it separately from an enable or settings change. `plugin/get.inbox` lists enabled rules. The CLI resolves source ids and display names, rejects ambiguous names and annotates event kinds with their automations. It exposes `plugin/inbox` for the rule and keeps the rest of `plugin/update` App-only. The hub locks the installation, validates declared types, inserts previously unseen events and moves the cursor in one transaction. Self-originated events (`actor.me`) remain in history. For other events the inbox excludes only ids accepted into a run in that transaction. A paused or skipped run has no claim. Test events take the same route and retain their test flag. Each catch-up page publishes one set of event upserts and the affected inbox ids. An event listed with `entry` and `version` belongs to a current inbox group. `session` identifies the most recent successful hand-off.
 
 ## 2. Running
 
@@ -47,11 +45,7 @@ Files are under the data directory's `plugins/`: `installed/` (one folder per in
 
 ## 4. Tools for agents
 
-```
-agent ── MCP over stdin/stdout ── cove mcp ── cli.sock ── node ──── hub ──── plugin
-```
-
-Agents do not connect to the hub themselves: its certificate is self-signed and they hold no credential. The node's connection already is authenticated, so each session's `cove mcp` uses it. Credentials never leave the hub.
+Each session’s `cove mcp` receives MCP calls on standard input and forwards them over `cli.sock` to the node. Its authenticated connection reaches the hub and plugin. Credentials stay on the hub.
 
 - **How it gets there**: `launch_params` tells the node with `tools: true` that some enabled plugin has a tool. Claude Code then starts with `--mcp-config` and Codex with `-c mcp_servers.cove.…`, next to the servers the user configured. Antigravity has no such argument: the node keeps one entry `cove` in `~/.gemini/config/mcp_config.json` and leaves the rest alone. Without such a plugin nothing is added anywhere.
 - **Started by hand**: an agent typed into a terminal has no MCP server (Antigravity does); it uses `cove plugin call`, which the `cove` skill describes.
@@ -70,6 +64,10 @@ The hub validates the arguments and requests a side-effect-free preview. It stor
 
 Only an authenticated app can fetch the complete card and answer it. The hub supplies the plugin name and account. Cards built from arguments without a preview omit `verb` so the app can label the approval button in its own language. It keeps the tool schema with the snapshot, checks any selections against the offered options and revalidates the merged arguments before claiming the request. Invalid choices leave it pending. The agent receives the selections with the result. The installation key and tool identifier stay in the tool protocol. A conditional update claims one pending, unexpired id. The hub serializes execution with changes to the plugin. It checks the installation, enabled state, login, account and tool again and calls it once with the stored arguments and a separate 60-second budget from dispatch. With a note the app returns the request for revision and passes the note verbatim. A claimed request found on startup has an uncertain outcome and is never run again. Recovery logs a failed scan or individual receipt without exposing its contents. Other requests and hub startup continue.
 
+Only an app may deliver a group manually. A target names a session, a topic (resolved to its current main session), or a new session or topic with the usual agent launch settings. Live inputs queue when busy. An archived target must resume successfully. Simultaneous deliveries serialize on overlapping event ids and the later request gets `conflict` with the winning session. A rejected launch frees the reservation. An unknown result keeps it to prevent duplicate work.
+
+The caption precedes chronological event data inside a fresh, escaped boundary with a warning about external content. The input budget is 6 MiB. On overflow the newest stays intact, earlier titles replace earlier bodies and the message counts omissions. If even the newest event and caption cannot fit, delivery fails.
+
 App clients give `plugin/answer` 105 seconds for tool execution and possible delivery of a late result. A client timeout leaves the outcome unknown. The hub returns a late result through `session/prompt` with `when_busy: queue` and the request id as input id. If there is no live destination or the prompt fails, the inbox retains a receipt. Errors and uncertain outcomes stay there even when delivered. Finishing removes the snapshot and withdraws the pending notification.
 
 ### Skills
@@ -87,7 +85,7 @@ The columns are those of [api.md §3](api.md#3-operations), [§4.2](api.md#42-_c
 | Operation | Parameters → return | Errors | Who | Page | Screen |
 |---|---|---|---|---|---|
 | `plugin/list` | `{ after?, limit? }` → `{ items: Plugin[], next?, cursor }` | — | C·CLI | Paginated | Plugins |
-| `plugin/get` | `{ plugin }` → `{ plugin, manifest, settings, has_data? }` | — | C·CLI | — | Plugins (detail) |
+| `plugin/get` | `{ plugin }` → `{ plugin, manifest, settings, inbox?, automations?, has_data? }` | — | C·CLI | — | Plugins (detail) |
 | `plugin/icon` | `{ icon }` → `{ png }` | — | C | — | Plugins |
 | `plugin/library_list` | `{ after?, limit? }` → `{ items: PluginLibrary[], next? }` | — | C·CLI | Paginated | Plugins |
 | `plugin/library_add` | `{ request_id, url }` → `{ library }` | `library_unreachable { reason }`, `plugin_invalid { field, reason }` | C·CLI | — | Plugins (Add, Remote repository) |
@@ -96,7 +94,7 @@ The columns are those of [api.md §3](api.md#3-operations), [§4.2](api.md#42-_c
 | `plugin/preview` | `{ package: ref }` → `{ package, offers: PluginOffer[] }` | `plugin_invalid`, `attachment_too_large` | C·CLI | — | Plugins (Add, Local folder) |
 | `plugin/install` | `{ request_id, source, key? }` → `{ plugin }` | `name_taken`, `plugin_invalid`, `plugin_failed { reason }`, `library_unreachable`, `attachment_too_large` | C·CLI | — | Plugins (install, add an account) |
 | `plugin/upgrade` | `{ request_id, plugin, source? }` → `{ plugin }` | `plugin_invalid`, `plugin_failed`, `library_unreachable`, `attachment_too_large` | C·CLI | — | Plugins (Update) |
-| `plugin/update` | `{ plugin, version, settings?, enabled? }` → `{ plugin }` | `invalid_settings { field }` | C | — | Plugins (settings, turn on or off) |
+| `plugin/update` | `{ plugin, version, settings?, enabled?, inbox? }` → `{ plugin }` | `invalid_settings { field }` | C | — | Plugins (settings, turn on or off) |
 | `plugin/config_options` | `{ plugin, key }` → `{ options: { value, label }[] }` | `plugin_not_running { reason }`, `plugin_timeout` | C | — | Plugins (settings) |
 | `plugin/restart` | `{ plugin }` → `{ plugin }` | — | C·CLI | — | Plugins |
 | `plugin/sign_out` | `{ plugin }` → `{ plugin }` | — | C | — | Plugins |
@@ -105,10 +103,13 @@ The columns are those of [api.md §3](api.md#3-operations), [§4.2](api.md#42-_c
 | `plugin/login_answer` | `{ plugin, login, turn, values: Record<string, string> }` → `{}` | `expired` | C | — | Plugins (sign in) |
 | `plugin/login_cancel` | `{ plugin, login }` → `{}` | — | C | — | Plugins (sign in) |
 | `plugin/recent` | `{ plugin }` → `{ events: PluginEvent[] }` | `plugin_not_running`, `plugin_timeout` | C | — | Plugins (after signing in) |
-| `plugin/events` | `{ plugin, type?, after?, limit? }` → `{ items: PluginEvent[], next?, cursor }` | — | C·CLI | Paginated | Plugins (detail) |
-| `plugin/send_test` | `{ plugin, type }` → `{ event }` | — | C | — | Plugins (detail) |
+| `plugin/events` | `{ plugin, type?, entry?, event?, source?, key?, with_sources?, after?, limit? }` → `{ items: PluginEvent[], next?, cursor, total, sources?, previous? }`. Count before the cursor, filter by source id, return distinct sources on request and the last destination for a single event’s source and key | — | C·CLI | Paginated | Plugins (detail) |
+| `plugin/send_test` | `{ plugin, type, request_id? }` → `{ event }` | — | C·CLI | Keyed with request_id | Plugins (detail), `plugin test` |
+| `plugin/inbox` | `{ plugin, type, enabled, sources?, request_id }` → `{ plugin }`. Change one Inbox rule only | `conflict` | CLI | keyed | `plugin inbox` |
+| `plugin/forward` | `{ request_id, events: {plugin,id}[], target, text?, files? }` → `{ session, input_id }`. Keep the owner’s Inbox entry | delivery errors | CLI | keyed | `create` and `send --event` |
 | `plugin/tools` | `{}` → `{ revision, tools: PluginToolEntry[] }` | — | CLI | — | `cove mcp` |
 | `plugin/approval` | `{ approval }` → `{ plugin, account?, device?, title, verb?, danger?, blocks }` | `expired` | C | — | Inbox |
+| `plugin/deliver` | `{ request_id, events, text?, target, entry?, version? }` → `{ session, input_id }` | `conflict`, `not_found`, launch and resume errors | C | keyed | Send stored events to an agent |
 | `plugin/answer` | `{ approval, allow, reason?, choices? }` → `{}` | `expired`, `invalid_arguments` | C | — | Inbox |
 | `plugin/call_tool` | `{ request_id, plugin, tool, arguments }` → `{ content, isError? }` | `plugin_not_running`, `plugin_timeout`, `invalid_arguments { reason }` | C·CLI | — | Agents; Plugins (try a tool) |
 | `plugin/logs` | `{ plugin }` → `{ lines: { at, text }[] }` | — | C·CLI | — | Plugins (log) |
@@ -125,7 +126,7 @@ Plugin  = { id, kind, key, name, description, icon?, installed_version, update?,
             created_at, version: int }
 PluginLibrary = { id, url, name, single: boolean, offers: PluginOffer[], skipped: { path, reason }[], checked_at }
 PluginOffer   = { path, icon?, manifest }              // plugin-protocol.md §1
-PluginEvent   = { id, plugin, type, at, received_at, source?: { id, name }, key?, title, summary?, body?,
+PluginEvent   = { id, plugin, type, at, received_at, source?: { id, name }, key?, title, summary?, body?, blocks?, entry?, version?, session?,
                   link?: { label, url }, actor?: { id, name, me?, trusted? }, test?: true }
 ```
 

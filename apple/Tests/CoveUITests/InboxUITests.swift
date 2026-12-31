@@ -64,6 +64,165 @@ final class InboxUITests: XCTestCase {
             thenHoldForDuration: 0.1)
     }
 
+    private func reveal(_ target: XCUIElement, in app: XCUIApplication) {
+        for _ in 0..<4 where !target.isHittable { app.swipeUp() }
+    }
+
+    private func pluginEvents(_ app: XCUIApplication) {
+        app.tabBars.buttons["Manage"].tap()
+        let plugins = app.buttons["Plugins"].firstMatch
+        if !plugins.isHittable { app.swipeUp() }
+        plugins.tap()
+        let mail = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Mail")).firstMatch
+        XCTAssertTrue(mail.waitForExistence(timeout: 5))
+        mail.tap()
+        let received = app.buttons["New mail"].firstMatch
+        reveal(received, in: app)
+        XCTAssertTrue(received.waitForExistence(timeout: 5))
+        if !received.isHittable { app.swipeUp() }
+        received.tap()
+    }
+
+    private func selectBilling(_ app: XCUIApplication) {
+        let choice = app.buttons.matching(
+            NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "Billing export", "harbor")
+        ).firstMatch
+        XCTAssertTrue(choice.waitForExistence(timeout: 5))
+        choice.tap()
+        XCTAssertTrue(app.searchFields.firstMatch.waitForNonExistence(timeout: 5))
+        let selected = app.buttons["event-existing"].firstMatch
+        XCTAssertTrue(selected.waitForExistence(timeout: 5))
+        XCTAssertTrue(selected.label.contains("Billing export"))
+    }
+
+    func testEventAutomation() throws {
+        try XCTSkipIf(wide, "Inbox and Manage tabs on iPhone")
+        for style in ["light", "dark", "largest"] {
+            let extra =
+                style == "dark"
+                ? ["-cove-ui-dark"]
+                : style == "largest"
+                    ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] : []
+            let app = launch(["-cove-ui-events"] + extra)
+            pluginEvents(app)
+            let create = app.buttons["New Automation"].firstMatch
+            reveal(create, in: app)
+            XCTAssertTrue(create.waitForExistence(timeout: 6))
+            if !create.isHittable { app.swipeUp() }
+            create.tap()
+            let editor = app.navigationBars["New Automation"].firstMatch
+            XCTAssertTrue(editor.waitForExistence(timeout: 6))
+            XCTAssertTrue(app.buttons["event-sources"].firstMatch.waitForExistence(timeout: 5))
+            let menu = app.buttons["event-destination"].firstMatch
+            for _ in 0..<3 where !menu.isHittable { app.swipeUp() }
+            XCTAssertTrue(menu.waitForExistence(timeout: 5))
+            keep(style + "-automation")
+            menu.tap()
+            app.buttons["Existing Topic"].firstMatch.tap()
+            selectBilling(app)
+            keep(style + "-automation-topic")
+            app.terminate()
+        }
+    }
+
+    func testEventSettings() throws {
+        try XCTSkipIf(wide, "Inbox and Manage tabs on iPhone")
+        for style in ["light", "dark", "largest"] {
+            let extra =
+                style == "dark"
+                ? ["-cove-ui-dark"]
+                : style == "largest"
+                    ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] : []
+            let app = launch(["-cove-ui-events"] + extra)
+            pluginEvents(app)
+            let toggle = app.switches["Put in Inbox"].firstMatch
+            XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+            toggle.switches.firstMatch.tap()
+            XCTAssertTrue(app.buttons["event-sources"].firstMatch.waitForExistence(timeout: 5))
+            if style != "largest" {
+                let rows = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Ari Chen"))
+                let ordinary = rows.element(boundBy: 2)
+                XCTAssertTrue(ordinary.waitForExistence(timeout: 5))
+                XCTAssertTrue(rows.firstMatch.label.contains("Needs Action"))
+                XCTAssertEqual(rows.firstMatch.frame.height, ordinary.frame.height, accuracy: 1)
+            }
+            keep(style + "-events")
+            let test = app.buttons["Send Test Event"].firstMatch
+            reveal(test, in: app)
+            test.tap()
+            open(app)
+            let row = app.buttons.matching(
+                NSPredicate(format: "identifier == 'inbox-row' AND label CONTAINS %@", "Test")
+            ).firstMatch
+            reveal(row, in: app)
+            XCTAssertTrue(row.waitForExistence(timeout: 5))
+            row.tap()
+            let field = app.textFields.firstMatch
+            XCTAssertTrue(field.waitForExistence(timeout: 5))
+            field.tap()
+            app.buttons["event-destination"].firstMatch.tap()
+            app.buttons["Topic"].firstMatch.tap()
+            app.buttons["Existing"].firstMatch.tap()
+            selectBilling(app)
+            app.buttons["Send"].firstMatch.tap()
+            XCTAssertTrue(
+                app.staticTexts["Check the schedule and draft a reply."].firstMatch.waitForExistence(timeout: 6))
+            app.navigationBars.buttons.firstMatch.tap()
+            let recipient = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Sent to")).firstMatch
+            XCTAssertTrue(recipient.waitForExistence(timeout: 5))
+            app.terminate()
+        }
+    }
+
+    func testEventDelivery() throws {
+        try XCTSkipIf(wide, "Inbox and Manage tabs on iPhone")
+        for style in ["light", "dark", "largest"] {
+            let extra =
+                style == "dark"
+                ? ["-cove-ui-dark"]
+                : style == "largest"
+                    ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] : []
+            let app = launch(["-cove-ui-events"] + extra)
+            open(app)
+            let row = row("Re: Confirm", in: app)
+            reveal(row, in: app)
+            XCTAssertTrue(row.waitForExistence(timeout: 8))
+            keep(style + "-inbox")
+            row.tap()
+            let earlier = app.buttons["1 earlier"].firstMatch
+            XCTAssertTrue(earlier.waitForExistence(timeout: 6))
+            keep(style + "-card")
+            earlier.tap()
+            XCTAssertTrue(app.staticTexts["Could we move delivery to Friday?"].firstMatch.waitForExistence(timeout: 5))
+            keep(style + "-merged")
+            earlier.tap()
+            let field = app.textFields.firstMatch
+            XCTAssertTrue(field.waitForExistence(timeout: 4))
+            field.tap()
+            let menu = app.buttons["event-destination"].firstMatch
+            XCTAssertTrue(menu.waitForExistence(timeout: 4))
+            menu.tap()
+            XCTAssertTrue(app.buttons["Topic"].firstMatch.waitForExistence(timeout: 5))
+            keep(style + "-target")
+            app.buttons["Topic"].firstMatch.tap()
+            app.buttons["Existing"].firstMatch.tap()
+            let search = app.searchFields.firstMatch
+            XCTAssertTrue(search.waitForExistence(timeout: 4))
+            keep(style + "-topics")
+            search.tap()
+            search.typeText("Billing")
+            selectBilling(app)
+            XCTAssertTrue(app.buttons["Send"].firstMatch.waitForExistence(timeout: 4))
+            app.buttons["Send"].firstMatch.tap()
+            XCTAssertTrue(
+                app.staticTexts["Check the schedule and draft a reply."].firstMatch.waitForExistence(timeout: 6))
+            keep(style + "-sent")
+            app.navigationBars.buttons.firstMatch.tap()
+            XCTAssertTrue(earlier.waitForExistence(timeout: 4))
+            app.terminate()
+        }
+    }
+
     func testPluginApproval() throws {
         try XCTSkipIf(wide, "Inbox and Manage tabs on iPhone")
         for dark in [false, true] {
@@ -136,7 +295,9 @@ final class InboxUITests: XCTestCase {
                 XCTAssertTrue(approve.waitForNonExistence(timeout: 5))
             }
             app.tabBars.buttons["Manage"].tap()
-            app.buttons["Plugins"].firstMatch.tap()
+            let plugins = app.buttons["Plugins"].firstMatch
+            if !plugins.isHittable { app.swipeUp() }
+            plugins.tap()
             let mail = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Mail")).firstMatch
             XCTAssertTrue(mail.waitForExistence(timeout: 5))
             keep(theme + "list")

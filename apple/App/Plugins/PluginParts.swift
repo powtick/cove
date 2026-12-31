@@ -25,27 +25,13 @@ struct PluginIconView: View {
     }
 
     var body: some View {
-        Group {
-            if let picture {
-                Image(uiImage: picture).resizable().scaledToFit()
-            } else if icon == nil || read?.icon == icon || !domain.isReachable {
-                Image(systemName: "puzzlepiece.extension").resizable().scaledToFit()
-                    .foregroundStyle(CoveTheme.Colors.text2)
-                    .padding(size * 0.18)
-            } else {
-                Color.clear
+        MarkTile(size: size, symbol: reading ? nil : "puzzlepiece.extension", picture: picture)
+            // Read again once the domain is back, if it could not be read before.
+            .task(id: Reading(icon: icon, reachable: domain.isReachable)) {
+                guard let icon, picture == nil else { return }
+                let png = await coordinator.pluginIcon(icon, in: domain)
+                if !Task.isCancelled { read = Read(icon: icon, picture: png.flatMap(UIImage.init(data:))) }
             }
-        }
-        .frame(width: size, height: size)
-        .clipShape(RoundedRectangle(cornerRadius: size / 4))
-        .overlay(RoundedRectangle(cornerRadius: size / 4).strokeBorder(CoveTheme.Colors.hair))
-        .accessibilityHidden(true)
-        // Read again once the domain is back, if it could not be read before.
-        .task(id: Reading(icon: icon, reachable: domain.isReachable)) {
-            guard let icon, picture == nil else { return }
-            let png = await coordinator.pluginIcon(icon, in: domain)
-            if !Task.isCancelled { read = Read(icon: icon, picture: png.flatMap(UIImage.init(data:))) }
-        }
     }
 
     /// One read before is there from the first moment.
@@ -58,9 +44,36 @@ struct PluginIconView: View {
         return coordinator.knownPluginIcon(icon, in: domain).flatMap(UIImage.init(data:))
     }
 
+    private var reading: Bool { icon != nil && read?.icon != icon && domain.isReachable }
+
     private struct Reading: Hashable {
         let icon: String?
         let reachable: Bool
+    }
+}
+
+struct MarkTile: View {
+    let size: CGFloat
+    /// None while the picture is read.
+    let symbol: String?
+    var picture: UIImage?
+    var body: some View {
+        Group {
+            if let picture {
+                Image(uiImage: picture).resizable().scaledToFit()
+            } else if let symbol {
+                Image(systemName: symbol).resizable().scaledToFit()
+                    .foregroundStyle(CoveTheme.Colors.text2)
+                    .padding(size * 0.18)
+            } else {
+                Color.clear
+            }
+        }
+        .frame(width: size, height: size)
+        .background(CoveTheme.Colors.surface)
+        .clipShape(RoundedRectangle(cornerRadius: size / 4))
+        .overlay(RoundedRectangle(cornerRadius: size / 4).strokeBorder(CoveTheme.Colors.hair))
+        .accessibilityHidden(true)
     }
 }
 

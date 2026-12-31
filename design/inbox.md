@@ -6,7 +6,7 @@ The rules both clients share (tabs, groups, counts, a row that can be taken back
 
 ## 1. Tabs and groups
 
-- **Needs Action**: plugin requests, permissions, plans, questions, forms and screen confirmations that wait, a question an agent asked while it went on, and errors, a failed automation's among them. A row goes when it is dealt with, wherever that was. Errors and questions asked in passing can also be ticked off; one an agent stands still for cannot.
+- **Needs Action**: opted-in plugin events, plugin requests, permissions, plans, questions, forms and screen confirmations that wait, a question an agent asked while it went on, and errors, a failed automation's among them. A row goes when it is dealt with, wherever that was. Errors and questions asked in passing can also be ticked off; one an agent stands still for cannot.
 - **Unread**: a turn the user started that ended, a topic's main session that ended, an automation's run (unless “Put the result in the inbox” is off for it, [modules.md §2](modules.md#2-automations)). What they watched end is not in it. One row for each session: a newer end takes the place of the one before. It goes with ✓, or by writing in that session.
 - **Later**: what the user put there, from either tab. “Move Back” returns it; something new on the same matter brings it back by itself.
 - **Groups** in a fixed order: Sessions, Topics, Automations; the newest first in each. A session in a topic is under its topic, each topic one line with its name and how many it has, folded to begin with, the number red while something in it failed. A session an automation opened is under Automations. A group with nothing is not there.
@@ -22,7 +22,7 @@ The icons of Topics and Sessions carry no mark of their own for domains whose hu
 
 ## 3. A row
 
-The large image identifies the subject. Sessions use the agent mark alone, approvals the plugin logo with the requesting agent when there is a session, and automations the shared white calendar on automation grey with the running agent. Use the plugin module symbol after removal. Read both names for accessibility. Fade the whole group when seen.
+The large image identifies the subject. Sessions use the agent mark alone, approvals the plugin logo with the requesting agent when there is a session, and automations the unfilled lightning symbol on a plugin tile with the running agent. Use the plugin module symbol after removal. Read both names for accessibility. Fade the whole group when seen.
 
 - **What it says** comes first, at most two lines, in the words it came in: the question; “Approval requested:” and the command or file; the plan's or form's title; the start of the reply; what went wrong, in red. Nothing is summed up. Unlike a notification it names the command: it is read inside the app.
 - **Whose it is** under it, one line: the session's title, or the automation's name. This second line is needed: the first says nothing about where. Sessions started by an automation use the automation image and agent badge, including when the task is known only from the session.
@@ -49,3 +49,9 @@ The large image identifies the subject. Sessions use the agent mark alone, appro
 - **Swiping a row left** shows “Later” (`text3` ground) and “Done” (`ok`), a full swipe does the one at the edge: “Done”, or “Later” for one an agent stands still for. Under Later the first is “Move Back”. The row then stays faded with “Undo” for five seconds, as in §3. VoiceOver has the same as actions of the row.
 - **iPad with its sidebar**: the segmented control at the sidebar's top has “Topics”, “Sessions” and “Inbox”, and the list is in the sidebar; a session opens in the main area.
 - A hub without the inbox in every domain: no tab, no side.
+
+## Plugin events
+
+Events appear in Plugins after Automations. The plugin picture stands alone. The latest title sits over actor, source and group count. Open the event in the right drawer or a sheet. Earlier members expand within it. The same card opens from plugin history or a message receipt.
+
+Focus the message field to choose a destination. The Session and Topic submenus offer New and Existing. Existing opens a second searchable picker with eight visible rows on desktop, or a searchable page on iPhone. Each kind keeps its choice. A blank query shows open conversations. Search also finds archived conversations. New uses the session defaults. The session replaces the card in place on success, with Back and a separate way out to the full conversation. Keep the text when sending fails.

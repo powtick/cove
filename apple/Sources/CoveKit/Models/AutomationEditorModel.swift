@@ -9,6 +9,17 @@ public final class AutomationEditorModel: Identifiable {
     public let domainID: String
     /// The one being changed, as it was read: a run that starts meanwhile doesn't touch what is being written.
     public let original: CoveTask?
+    public var event: PluginEventSelection? { didSet { failure = nil } }
+    public var destination = EventDestination() {
+        didSet {
+            switch destination.mode {
+            case .topic: sessions = .written(destination.topic?.lead ?? "")
+            case .session: sessions = .written(destination.session?.id ?? "")
+            case .same: sessions = .same
+            default: sessions = .each
+            }
+        }
+    }
     public var name: String
     public var rule: Rule { didSet { failure = nil } }
     public var zone: String { didSet { failure = nil } }
@@ -29,7 +40,7 @@ public final class AutomationEditorModel: Identifiable {
     public private(set) var saving = false
     public var failure: SessionFailure?
 
-    @ObservationIgnored private weak var coordinator: AppCoordinator?
+    @ObservationIgnored public private(set) weak var coordinator: AppCoordinator?
     @ObservationIgnored private let opened: Written
 
     /// What tells whether something was changed.
@@ -69,6 +80,7 @@ public final class AutomationEditorModel: Identifiable {
         self.original = original
         self.box = box
         self.opened = opened
+        event = original?.event
         name = opened.name
         rule = opened.rule
         zone = opened.zone
@@ -77,14 +89,27 @@ public final class AutomationEditorModel: Identifiable {
         ownWorktree = opened.ownWorktree
         closesSession = opened.closesSession
         reports = opened.reports
+        if case .send(let action) = original?.action {
+            if let id = action.topic {
+                destination.select(
+                    .init(id: id, title: domain?.topics[id]?.name ?? id, lead: action.session), for: .topic)
+            } else {
+                destination.select(
+                    domain?.sessions[action.session].map { .init($0, device: "") }
+                        ?? .init(id: action.session, title: action.session), for: .session)
+            }
+        } else if sessions == .same {
+            destination.mode = .same
+        }
     }
 
     public var hasChanges: Bool {
-        opened
-            != Written(
-                name: name, rule: rule, zone: zone, whileRunning: whileRunning,
-                sessions: sessions, ownWorktree: ownWorktree, closesSession: closesSession, reports: reports,
-                box: box.written)
+        original?.event != event || originalTopic != chosenTopic
+            || opened
+                != Written(
+                    name: name, rule: rule, zone: zone, whileRunning: whileRunning,
+                    sessions: sessions, ownWorktree: ownWorktree, closesSession: closesSession, reports: reports,
+                    box: box.written)
     }
 
     public var timeZone: TimeZone { TimeZone(identifier: zone) ?? .current }
@@ -101,7 +126,7 @@ public final class AutomationEditorModel: Identifiable {
     /// Whether its domain has an inbox for a result to go to.
     public var hasInbox: Bool { domain?.hasModule(.inbox) == true }
 
-    private var domain: DomainModel? { coordinator?.appStore.domain(id: domainID) }
+    public var domain: DomainModel? { coordinator?.appStore.domain(id: domainID) }
 
     /// The session the one being changed writes to: `cove task` can name one that is there.
     public var writtenSession: String? {
@@ -129,11 +154,21 @@ public final class AutomationEditorModel: Identifiable {
     /// What it is called when nothing is written.
     public var defaultName: String { AutomationText.name(from: box.draftText) }
 
+    private var originalTopic: String? {
+        if case .send(let action) = original?.action { return action.topic }
+        return nil
+    }
+    private var chosenTopic: String? { writes && destination.mode == .topic ? destination.topic?.id : nil }
+
     public var canSave: Bool {
-        guard !saving, rule.isComplete, !neverRuns, box.attachments.allSatisfy(\.isReadyToSend),
-            !box.draftText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        else { return false }
-        if case .written(let id) = sessions { return openSessionName(id) != nil }
+        guard !saving, box.attachments.allSatisfy(\.isReadyToSend) else { return false }
+        if let event {
+            guard !isCommand, domain?.plugins.valid(event) == true else { return false }
+        } else if !rule.isComplete || neverRuns || box.draftText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        {
+            return false
+        }
+        if case .written(let id) = sessions { return !id.isEmpty }
         return action != nil
     }
 
@@ -141,7 +176,7 @@ public final class AutomationEditorModel: Identifiable {
     public func loadTimes() async {
         let (asked, askedZone) = (rule, zone)
         var next: [Date]?
-        if asked.isComplete, let coordinator {
+        if event == nil, asked.isComplete, let coordinator {
             next = try? await coordinator.nextRuns(of: asked, zone: askedZone, in: domainID)
         }
         guard !Task.isCancelled, asked == rule, askedZone == zone else { return }
@@ -152,7 +187,8 @@ public final class AutomationEditorModel: Identifiable {
 
     private var action: TaskAction? {
         if case .written(let id) = sessions {
-            return .send(.init(session: id, prompt: box.draftText, attachments: box.taskFiles.map(\.sent)))
+            return .send(
+                .init(session: id, topic: chosenTopic, prompt: box.draftText, attachments: box.taskFiles.map(\.sent)))
         }
         let own = ownWorktree && canHaveWorktree
         // How its sessions start is kept word for word until something of it is changed, also where it leaves the model
@@ -175,7 +211,7 @@ public final class AutomationEditorModel: Identifiable {
         let written = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let name =
             [written, defaultName].first { !$0.isEmpty } ?? NSLocalizedString("Untitled", comment: "An automation")
-        let triggers: TaskTriggers = [.schedule(.init(rule: rule, timezone: zone))]
+        let triggers: TaskTriggers = [event?.trigger ?? .schedule(.init(rule: rule, timezone: zone))]
         let closes = closesSession && canCloseSession
         let same = sessions == .same
         // A choice left alone is saved as it was: the picker has no word for skipping next to several at once.
@@ -189,7 +225,8 @@ public final class AutomationEditorModel: Identifiable {
                     whenFull: .init(rawValue: whenFull), closeSession: closes, sameSession: same,
                     report: reports)
                 _ = try await client.call(
-                    CoveOps.taskUpdate, .init(task: original.id, changes: changes, version: original.version))
+                    CoveOps.taskUpdate,
+                    .init(task: original.id, explicitChange: true, changes: changes, version: original.version))
             } else {
                 _ = try await client.call(
                     CoveOps.taskCreate,
@@ -206,8 +243,7 @@ public final class AutomationEditorModel: Identifiable {
     }
 }
 
-/// Which session a run works in: one of its own, or the same one every time, which the first run opens. Only `cove task`
-/// makes an automation that writes to a session that was there before it.
+/// A run starts a session, reuses the first, or writes to a session or topic lead.
 public enum AutomationSessions: Hashable, Sendable {
     case each
     case same

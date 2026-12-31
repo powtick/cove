@@ -57,6 +57,7 @@ export const TASKS = "tasks";
 /** Where a new automation goes, and what it starts from, picked among the examples. */
 export interface NewTask {
   readonly domain: string;
+  readonly event?: { plugin: string; types: string[]; name: string; prompt: string };
   readonly example?: { readonly name: string; readonly rule: Rule; readonly prompt: string };
 }
 

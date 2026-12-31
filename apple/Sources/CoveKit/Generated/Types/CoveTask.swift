@@ -206,9 +206,11 @@ public struct CoveTask: Codable, Hashable, Sendable {
         public static let onceDone = PausedReason(rawValue: "once_done")
         /// `restored`
         public static let restored = PausedReason(rawValue: "restored")
+        /// `event_limit`
+        public static let eventLimit = PausedReason(rawValue: "event_limit")
 
         /// The values this version knows.
-        public static let knownValues: [PausedReason] = [.user, .onceDone, .restored]
+        public static let knownValues: [PausedReason] = [.user, .onceDone, .restored, .eventLimit]
 
         /// Whether this version knows the value.
         public var isKnown: Bool { Self.knownValues.contains(self) }

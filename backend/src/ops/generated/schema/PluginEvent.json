@@ -40,6 +40,27 @@
     "body": {
       "type": "string"
     },
+    "blocks": {
+      "type": "array",
+      "items": {
+        "$ref": "CardBlock.json"
+      }
+    },
+    "entry": {
+      "type": "string",
+      "minLength": 1
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991,
+      "description": "The object's version as last read; a different one gets `conflict`."
+    },
+    "session": {
+      "description": "The latest session which received the event.",
+      "type": "string",
+      "minLength": 1
+    },
     "link": {
       "$ref": "PluginLink.json"
     },

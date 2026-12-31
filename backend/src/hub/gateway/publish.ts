@@ -141,8 +141,9 @@ export class Publisher {
   }
 
   /** An event, to whoever looks at its plugin. */
-  pluginEvent(event: PluginEvent): void {
-    this.#watchers.publish({ topic: "plugin_events", key: event.plugin, upserts: [jsonObject(event)] });
+  pluginEvents(events: readonly PluginEvent[]): void {
+    const plugin = events[0]?.plugin;
+    if (plugin) this.#watchers.publish({ topic: "plugin_events", key: plugin, upserts: events.map(jsonObject) });
   }
 
   /** One after the other: what was read first never goes out last, as a check that is over would still say it runs. */

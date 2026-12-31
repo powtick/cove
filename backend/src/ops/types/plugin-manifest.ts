@@ -1,6 +1,6 @@
 // What a plugin says about itself: `cove-plugin.json`, a library's `cove-library.json`, and the messages of the
 // plugin protocol that carry user-visible data (docs/architecture/plugin-protocol.md). Unknown fields are ignored.
-import { JsonObjectSchema, openEnum } from "@agent-bridge/protocol";
+import { JsonObjectSchema, JsonValueSchema, openEnum } from "@agent-bridge/protocol";
 import * as z from "zod";
 
 import {
@@ -143,6 +143,7 @@ export const PluginEventInputSchema = z.object({
   title: clipped(PLUGIN_EVENT_TITLE_MAX_CHARS).refine((title) => title.trim() !== ""),
   summary: clipped(PLUGIN_EVENT_SUMMARY_MAX_CHARS).optional(),
   body: clipped(PLUGIN_EVENT_BODY_MAX_CHARS).optional(),
+  blocks: JsonValueSchema.optional().describe("Optional read-only blocks. Invalid blocks fall back to the body."),
   link: PluginLinkSchema.optional().catch(undefined),
   actor: PluginActorSchema.optional(),
 });

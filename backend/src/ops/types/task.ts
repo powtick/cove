@@ -5,6 +5,7 @@ import * as z from "zod";
 import { TASK_RUNNING_MAX } from "../../shared/constants.js";
 import { CoveActorSchema } from "./actor.js";
 import { Id } from "./common.js";
+import { PluginAccountSchema } from "./plugin-manifest.js";
 
 /** The zone a schedule's clock times are in. */
 export const Timezone = z.string().min(1).describe("IANA time zone.");
@@ -32,7 +33,14 @@ export const RuleSchema = z
   .describe("When a task runs, in its time zone. Clients word it from shared use cases; the hub only computes times.");
 export type Rule = z.infer<typeof RuleSchema>;
 
-export const KnownTaskTriggerSchema = z.discriminatedUnion("kind", [z.object({ kind: z.literal("schedule"), rule: RuleSchema, timezone: Timezone })]);
+const EventTriggerSchema = z.object({
+  kind: z.literal("event"),
+  plugin: Id,
+  types: z.array(Id).min(1),
+  sources: z.array(PluginAccountSchema).min(1).optional(),
+});
+export type EventTrigger = z.infer<typeof EventTriggerSchema>;
+export const KnownTaskTriggerSchema = z.discriminatedUnion("kind", [z.object({ kind: z.literal("schedule"), rule: RuleSchema, timezone: Timezone }), EventTriggerSchema]);
 export type KnownTaskTrigger = z.infer<typeof KnownTaskTriggerSchema>;
 export type ScheduleTrigger = Extract<KnownTaskTrigger, { kind: "schedule" }>;
 
@@ -41,7 +49,7 @@ export const UnknownTaskTriggerSchema = z.object({ kind: z.string() }).catchall(
 export const TaskTriggerSchema = z.union([KnownTaskTriggerSchema, UnknownTaskTriggerSchema]).describe("What starts a run. Kinds a client does not know are kept.");
 export type TaskTrigger = z.infer<typeof TaskTriggerSchema>;
 
-/** The triggers a task is given: one schedule. */
+/** The triggers a task is given: one schedule or one plugin event filter. */
 export const TaskTriggersSchema = z.array(KnownTaskTriggerSchema).length(1);
 
 /** The schedule among a task's triggers. */
@@ -51,6 +59,11 @@ export function scheduleOf(triggers: readonly TaskTrigger[]): ScheduleTrigger | 
     if (known.success && known.data.kind === "schedule") return known.data;
   }
   return undefined;
+}
+
+export function eventOf(triggers: readonly TaskTrigger[]): EventTrigger | undefined {
+  const parsed = EventTriggerSchema.safeParse(triggers[0]);
+  return parsed.success ? parsed.data : undefined;
 }
 
 const TaskAttachment = z.object({ ref: z.string(), as: z.enum(["image", "attachment"]), name: z.string().optional().describe("The file's name; the hub fills it in.") });
@@ -71,13 +84,17 @@ export const TaskActionSchema = z
       prompt: z.string(),
       attachments: z.array(TaskAttachment),
     }),
-    z.object({ kind: z.literal("send"), session: Id, prompt: z.string(), attachments: z.array(TaskAttachment) }),
+    z.object({ kind: z.literal("send"), session: Id, topic: Id.optional().describe("Resolve its current main session at launch."), prompt: z.string(), attachments: z.array(TaskAttachment) }),
   ])
   .describe("What a task does: open a session, or send to one.");
 export type TaskAction = z.infer<typeof TaskActionSchema>;
 
 /** Why a run did not end well. A launch can also fail with the name of an error (`ops/errors.ts`). */
 export const TASK_RUN_REASONS = [
+  "topic_gone",
+  "event_limit",
+  "event_expired",
+  "plugin_gone",
   "hub_offline",
   "still_running",
   "hub_restarted",
@@ -100,7 +117,8 @@ export const TaskRunSchema = z
     id: Id,
     task: Id,
     planned_at: TimestampSchema,
-    trigger: openEnum(["schedule", "manual"], "What started the run."),
+    event: z.object({ title: z.string(), id: Id, count: z.int().positive() }).optional(),
+    trigger: openEnum(["schedule", "manual", "event"], "What started the run."),
     state: openEnum(
       ["queued", "running", "ok", "failed", "stopped", "skipped"],
       "Where the run is: `queued` until an earlier one has finished, `stopped` when the user interrupted it, `skipped` when it never started.",
@@ -148,7 +166,7 @@ export const CoveTaskSchema = z
     name: z.string(),
     triggers: z.array(TaskTriggerSchema),
     paused: z.boolean(),
-    paused_reason: openEnum(["user", "once_done", "restored"], "Why it is paused.").optional(),
+    paused_reason: openEnum(["user", "once_done", "restored", "event_limit"], "Why it is paused.").optional(),
     action: TaskActionSchema,
     max_running: MaxRunning,
     when_full: openEnum(TASK_WHEN_FULL, "What becomes of a due time while `max_running` runs go on. Absent: `queue`.").optional(),

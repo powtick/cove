@@ -53,15 +53,17 @@ export function Card({
   entry,
   plugin,
   account,
+  dismiss,
   title,
-  covered,
+  covered = false,
   body,
   children,
   footer,
 }: {
-  entry: Matter;
-  covered: boolean;
-  body: RefObject<HTMLDivElement | null>;
+  entry: Pick<Matter, "id" | "domain" | "pluginName" | "pluginIcon" | "request">;
+  covered?: boolean;
+  body?: RefObject<HTMLDivElement | null>;
+  dismiss?: () => void;
   plugin?: string | undefined;
   account?: string | undefined;
   title: string;
@@ -76,8 +78,16 @@ export function Card({
   const { setBesideWidth } = useStore.getState();
   const whose = [plugin ?? entry.pluginName, account].filter(Boolean).join(" · ");
   return (
-    <aside hidden={covered} data-approval={request} data-over={over ? "" : undefined} className="beside flex-col" style={{ width }} aria-label={title}>
-      <TitleBar aside end={<IconButton icon={X} label={t("detail.closeBeside")} onClick={() => close(id)} />}>
+    <aside
+      hidden={covered}
+      data-approval={dismiss ? undefined : request}
+      data-event-card={dismiss ? request : undefined}
+      data-over={over ? "" : undefined}
+      className="beside flex-col"
+      style={{ width }}
+      aria-label={title}
+    >
+      <TitleBar aside end={<IconButton icon={X} label={t("detail.closeBeside")} onClick={dismiss ?? (() => close(id))} />}>
         <PluginIcon domain={domain} icon={entry.pluginIcon} />
         <span className="min-w-0 flex-1 truncate text-small" title={whose}>
           {whose}

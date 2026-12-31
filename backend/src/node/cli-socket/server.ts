@@ -122,7 +122,7 @@ export class CliSocketServer {
       if (!attached.ok) return { id: req.id, ok: false, error: attached.error };
       params = attached.params;
     }
-    const launched = req.op === "session/create" ? params : createdByTask(req.op, params);
+    const launched = req.op === "session/create" ? params : launchTarget(req.op, params);
     if (isJsonObject(launched) && launched.agent === undefined) {
       if (agent === undefined) return { id: req.id, ok: false, error: { name: "invalid_params", retryable: false, message: "create requires --agent outside a recognized session" } };
       launched.agent = agent;
@@ -135,15 +135,21 @@ export class CliSocketServer {
   async #attachFiles(op: string, params: JsonValue, files: readonly string[]): Promise<{ ok: true; params: JsonValue } | { ok: false; error: NodeError }> {
     if (op === "plugin/preview") return this.#attachPackage(params, files);
     const prompt = METHODS["session/prompt"].params.safeParse(params);
-    if (op !== "session/prompt" || !prompt.success) return { ok: false, error: { name: "invalid_params" } };
+    const forwarding = op === "plugin/forward" && isJsonObject(params);
+    if (!forwarding && (op !== "session/prompt" || !prompt.success)) return { ok: false, error: { name: "invalid_params" } };
     if (!this.#uploadFile) return { ok: false, error: { name: "host_unreachable" } };
-    const parts = [...prompt.data.parts];
+    const parts: InputPart[] = [];
     for (const file of files) {
       const uploaded = await this.#uploadFile(file);
       if (!uploaded.ok) return uploaded;
       parts.push(uploaded.part);
     }
-    return { ok: true, params: JsonValueSchema.parse({ ...prompt.data, parts }) };
+    if (forwarding) return { ok: true, params: JsonValueSchema.parse({ ...params, files: parts }) };
+    if (!prompt.success) return { ok: false, error: { name: "invalid_params" } };
+    return {
+      ok: true,
+      params: JsonValueSchema.parse({ ...prompt.data, parts: [...prompt.data.parts, ...parts], ...(isJsonObject(params) && typeof params.topic === "string" && { topic: params.topic }) }),
+    };
   }
 
   async #attachPackage(params: JsonValue, files: readonly string[]): Promise<{ ok: true; params: JsonValue } | { ok: false; error: NodeError }> {
@@ -211,8 +217,9 @@ export class CliSocketServer {
 }
 
 /** The session a scheduled task will open, as `cove task create` and `edit` describe it. */
-function createdByTask(op: string, params: JsonValue): JsonValue | undefined {
+function launchTarget(op: string, params: JsonValue): JsonValue | undefined {
   if (!isJsonObject(params)) return undefined;
+  if (op === "plugin/forward" && isJsonObject(params.target) && params.target.kind === "new_session") return params.target;
   const holder = op === "task/create" ? params : op === "task/update" ? params.changes : undefined;
   const action = isJsonObject(holder) ? holder.action : undefined;
   return isJsonObject(action) && action.kind === "create" ? action : undefined;

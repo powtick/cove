@@ -92,7 +92,7 @@ export const HUB_ADMIN_COMMANDS: readonly CommandGuide[] = [
 export const CLI_SUBCOMMANDS: readonly CommandGuide[] = [
   {
     usage:
-      'cove create "task" [--agent claude|codex|agy] [--on device] [--cwd dir] [--worktree name] [--new-worktree [--branch existing | --new-branch new] [--base ref]] [--name name] [--title title] [--mode mode] [--service provider] [--model model] [--effort level] [--wait]',
+      'cove create "task" [--event plugin:id]... [--agent claude|codex|agy] [--on device] [--cwd dir] [--worktree name] [--new-worktree [--branch existing | --new-branch new] [--base ref]] [--name name] [--title title] [--mode mode] [--service provider] [--model model] [--effort level] [--wait]',
     summary:
       "Start a session on the selected device and send it the task. Use --name for the address and --title for a display title that agent titles cannot replace. The agent defaults to the calling session's agent. Without a session ID, supply --agent. --on selects a node. Use --worktree to select a checkout by name or ID. With --new-worktree, --worktree instead names the checkout to create before launch. Use --branch for an existing local or remote branch, or --new-branch for a new branch from --base. Use --service to select a provider by ID or exact name. Without it, Cove uses the agent's own login on the target device and never inherits the caller's service. If cove device get shows login required or expired, pass --service. --model and --effort select a model and its reasoning level. --terminal requests a plain terminal.",
     output: "Session ID and first-input receipt. --wait adds the first turn's state and any text it produced.",
@@ -135,7 +135,7 @@ export const CLI_SUBCOMMANDS: readonly CommandGuide[] = [
     errors: ["not_found", "no_terminal", "host_unreachable"],
   },
   {
-    usage: 'cove send <session> "message" [--file path]... [--now] [--wait] [--request-id <id>]',
+    usage: 'cove send (<session>|--topic name-or-id) "message" [--event plugin:id]... [--file path]... [--now] [--wait] [--request-id <id>]',
     summary:
       "Queue on the receiving agent when busy. --now steers immediately or sends normally when idle. --wait follows the turn that receives this letter. Repeat --file to attach local files in order.",
     output: "Letter ID and state, queue_reason if queued, now_refused if steering was blocked. Waiting reports the receiving turn and its reply, cancellation or return.",

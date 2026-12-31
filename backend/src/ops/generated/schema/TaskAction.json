@@ -102,6 +102,11 @@
           "type": "string",
           "minLength": 1
         },
+        "topic": {
+          "description": "Resolve its current main session at launch.",
+          "type": "string",
+          "minLength": 1
+        },
         "prompt": {
           "type": "string"
         },

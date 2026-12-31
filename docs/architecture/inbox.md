@@ -12,6 +12,7 @@ It lives on the hub (`hub/modules/inbox/`). Nodes and ABP know nothing of it, an
 | `error` | A turn that failed, a message that did not arrive, a run of an automation that failed | The session works again, the message is sent again, or the person ticks it off |
 | `done` | A turn's regular end that is the person's to know, and an automation's run that went well unless its task has `report` off | The person ticks it off, or writes in that session |
 
+- **Plugin events** use `kind: pending`, `interaction_kind: plugin_event` and `waits: false`. They count as pending and can be put off or ticked off. `request` identifies the latest event, `event` contains its type, actor and source names, test flag and group count. Fetch members with `plugin/events` filtered by `entry`. A manual app delivery verifies the version and membership before dispatch and consumes the submitted events only after success. New arrivals during dispatch remain pending.
 - **Plugin decisions** come from the [hub's tool gate](plugins.md#one-decision-per-call). An entry keyed by `plugin/<id>` has `interaction_kind: plugin` and `request` equal to its id. It counts as pending and cannot be ticked off while awaiting a decision. Outside a session, the row identifies the device when available and the plugin and action by their display names. The entry includes the installation id, name and current icon from the hub. Removal leaves the name and no image. The app fetches the full structured card separately. Choice validation precedes the conditional claim. A revision request sends the person's note to the agent. Pending plugin entries survive switching the inbox off and back on. Both reading a card and claiming it check the expiry time. Completion clears the row on delivery or leaves a receipt for the person. Errors remain until explicitly dismissed. Later session turns do not clear these receipts.
 - **Whose end it is** is the rule of notifications, in one place for both ([push.md](push.md#triggers-and-filtering), `sessions/starter.ts`). One line differs: a topic's main session that a background task woke and that has something to say is in the inbox, and does not ring.
 - **What the person watched happen is not in it**: an end while the session is on screen, or seen by the time the hub reads it. Requests and errors always are.
@@ -23,7 +24,8 @@ An entry is found again by its `key`; `fold.ts` works out what a page of events 
 
 - A card: the request. Its title may arrive late, which changes the entry in place. Shown again (another `occurrence`), it comes back by itself, put off or not.
 - How turns end: one entry for each session. A newer end takes the place of the one before; a reply that comes late fills it in, and does not bring back what is ticked off.
-- An automation's run: one entry, by the run's id. A failed turn of a run is its session's `error`, once.
+- An automation's run: one entry, by the run's id. A failed turn of a run is its session's `error`, once. A failed event run includes its saved event title. The loop limit leaves a failure that opens the paused automation.
+- Plugin events group on installation, source id and key. An absent key always starts a new row. The greatest event time wins, with hub id as the tie-breaker. An arrival wakes a deferred group. After completion the next arrival starts a new group and closes the undo window for the previous row. Narrowing or disabling a rule, removal and 30-day expiry remove affected members and rebuild surviving rows. Widening a rule never imports history.
 - States: `open` and `later` are listed. `done` is ticked off and can be taken back. `gone` was dealt with or overtaken: over for good. Entries that are over are remembered for 90 days, so that reading a session again brings nothing back.
 
 ## 3. Reading the sessions
@@ -72,7 +74,8 @@ InboxEntry = { id, kind: "pending" | "error" | "done", state: "open" | "later" |
 | `id` | `text` | PK |
 | `key` | `text` | not null; unique. The matter (§2) |
 | `kind` | `text` | not null; check `in ('pending', 'error', 'done')` |
-| `session_id`, `task_id` | `text` | FK → `sessions(id)`, `tasks(id)` on delete cascade; at least one unless `interaction_kind` is `plugin` |
+| `session_id`, `task_id` | `text` | FK → `sessions(id)`, `tasks(id)` on delete cascade; at least one unless `interaction_kind` is `plugin` or `plugin_event` |
+| `event_group`, `event_notice`, `event_details` | `text`, `text`, `jsonb` | Nullable grouping and push ids and a compact display summary |
 | `request_id`, `occurrence`, `revision` | `text`, `text`, `bigint` | not null. As in `notifications` |
 | `interaction_kind`, `background`, `reason`, `preview` | `text`, `jsonb`, `text`, `text` | nullable |
 | `waits` | `boolean` | not null. The agent stands still until it is answered |

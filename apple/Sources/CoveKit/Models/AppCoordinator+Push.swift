@@ -51,8 +51,11 @@
             else { return nil }
             let id = ScopedSessionID(domainID: message.domain, sessionID: message.session)
             if appStore.selectedDomainID != message.domain { await selectDomain(message.domain) }
+            if let event = body.event {
+                return .inbox(event.entry.map { ScopedEntryID(domainID: message.domain, entryID: $0) })
+            }
             if body.interactionKind?.rawValue == "plugin" {
-                return .approval(ScopedEntryID(domainID: message.domain, entryID: message.request))
+                return .inbox(ScopedEntryID(domainID: message.domain, entryID: message.request))
             }
             // A run that no turn told of: its automation, whether or not it has a session.
             if let task = body.task, !Task.isCancelled {
@@ -72,6 +75,6 @@
     public enum NotificationDestination: Equatable, Sendable {
         case session(ScopedSessionID)
         case automation(ScopedTaskID)
-        case approval(ScopedEntryID)
+        case inbox(ScopedEntryID?)
     }
 #endif

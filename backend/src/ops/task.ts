@@ -45,7 +45,7 @@ export const TASK_OPS = {
     audit: false,
   }),
   "task/create": defineOp({
-    description: "Makes a task. The target device must be in the domain and the target session open. A task that writes to a session has `max_running` 1 and does not close it.",
+    description: "Makes a task. The target device must be in the domain. Archived destinations resume with the message. A task that writes to a session has `max_running` 1 and does not close it.",
     params: z.object({
       request_id: RequestId,
       name: z.string().min(1),
@@ -59,7 +59,7 @@ export const TASK_OPS = {
       paused: z.boolean().optional(),
     }),
     result: TaskResult,
-    errors: ["invalid_rule", "device_not_usable", "archived", "attachment_unavailable"],
+    errors: ["invalid_rule", "device_not_usable", "attachment_unavailable"],
     ...own,
     audit: true,
   }),
@@ -67,6 +67,8 @@ export const TASK_OPS = {
     description: "Changes a task. Queued runs start with the changed task. A new time for a one-time task that already ran arms it again.",
     params: z.object({
       task: Id,
+      request_id: RequestId.optional(),
+      explicit_change: z.boolean().optional().describe("Explicitly replace an event trigger or remove a topic destination."),
       changes: z
         .object({
           name: z.string().min(1),
@@ -82,7 +84,7 @@ export const TASK_OPS = {
       version: Version,
     }),
     result: TaskResult,
-    errors: ["invalid_rule", "device_not_usable", "archived", "attachment_unavailable"],
+    errors: ["invalid_rule", "device_not_usable", "attachment_unavailable"],
     ...own,
     audit: true,
   }),
@@ -117,8 +119,9 @@ export const TASK_OPS = {
     audit: true,
   }),
   "task/run": defineOp({
-    description: "Runs a task now, paused or not. Over `max_running` it is queued.",
-    params: z.object({ request_id: RequestId, task: Id }),
+    description: "Runs a task now. An event task uses the given matching event or its latest match.",
+    params: z.object({ request_id: RequestId, task: Id, event: Id.optional() }),
+    errors: ["no_matching_event"],
     result: z.object({ run: TaskRunSchema }),
     ...own,
     audit: true,

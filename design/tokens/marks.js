@@ -161,10 +161,3 @@ export const HARDWARE_MARKS = {
     desktop: [{ d: "M4 3h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM8 21h8M12 17v4" }],
   },
 };
-
-/** The automation module and all references to it use the same calendar and hands. */
-export const AUTOMATION_MARK = {
-  rect: { x: 3, y: 4, width: 18, height: 17.5, rx: 3 },
-  path: "M8 2v4M16 2v4M12 9.2v4l2.8 1.7",
-  stroke: 1.75,
-};

@@ -34,8 +34,10 @@ struct InboxRow: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(
                 Text(
-                    verbatim: [item.text, item.pluginName, item.agent.map { AgentDisplay.name(for: $0) }, item.title]
-                        .compactMap { $0 }.joined(separator: ", "))
+                    verbatim: [
+                        item.text, item.pluginName, item.agent.map { AgentDisplay.name(for: $0) }, item.subtitle,
+                    ]
+                    .compactMap { $0 }.joined(separator: ", "))
             )
             .accessibilityValue(Text(verbatim: AutomationText.past(item.date, now: Date())))
             .accessibilityAddTraits(.isButton)
@@ -77,7 +79,7 @@ struct InboxRow: View {
                     }
                     .fixedSize()
                 }
-                Text(verbatim: item.title)
+                Text(verbatim: item.subtitle)
                     .font(CoveTheme.Typography.footnote)
                     .foregroundStyle(CoveTheme.Colors.text2)
                     .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)

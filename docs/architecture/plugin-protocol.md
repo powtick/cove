@@ -31,10 +31,11 @@ The schema is `PluginManifestSchema` in `ops/types/plugin-manifest.ts`.
 
 ### An event
 
-`PluginEventInputSchema`: `id`, `at` and `type` and `title` always; `cursor`, `source { id, name }`, `key`, `summary`, `body` (Markdown), `link`, `actor { id, name, me?, trusted? }` when there is one.
+`PluginEventInputSchema`: `id`, `at` and `type` and `title` always; `cursor`, `source { id, name }`, `key`, `summary`, `body` (Markdown), `blocks` (optional read-only card blocks), `link`, `actor { id, name, me?, trusted? }` when there is one.
 
 - Events of the same kind share four things: the plugin's `kind`, the account's id, `source.id` and `type`. Ids are compared, never names. Without a `source` the whole account is the source.
-- `key` names the thing the event is about (a thread, a pull request).
+- `key` groups updates about the same thing (a thread, a pull request). A stable `source.id` allows a filter to survive display-name changes. Set `actor.me` on your own events to prevent Inbox entries and automation loops. Write a sentence for the title and include the content in `body`. Use a short editable suggestion for `prompt` and a self-contained fictional event for `sample`.
+- Use `fields`, `source`, `text` and `list` blocks under the card limits below. A choice or invalid block discards the block list and leaves the event and its body available.
 - Text that is too long is cut, not refused: title 200 characters, summary 500, body 64 KB. A link that is not `http(s)` is dropped.
 
 ## 2. The protocol
@@ -51,7 +52,8 @@ JSON-RPC 2.0 over standard input and output, one message per line, at most 2 MB.
 | hub | `tools/preview { name, arguments, caller }` | Optional, side-effect free. May await read-only lookups. If a target cannot be identified, fail the preview. Return a structured [approval card](#approval-cards) within 15 seconds. Include every target and the full content to be acted on. Method not found (`-32601`) selects the tool title and formatted arguments. Other failures stop the call |
 | hub | `tools/call { name, arguments, caller }` | An MCP tool result; 60 seconds from dispatch, including approved calls. `caller` is `{ approved?, session?, device?, repo?: { id, name } }`: `device` is a name, `repo.id` the remote address without scheme (`github.com/owner/repo`) or, without a remote, an id of this device's |
 | hub | `ping` | Every 30 seconds; two unanswered in a row restart the plugin |
-| plugin | `event` | One event. **Answered once it is stored**; the plugin sends the next one after that |
+| plugin | `event` | One event. Wait for the hub to acknowledge durable storage before continuing. |
+| plugin | `events/batch` | `{ events }`, a nonempty catch-up page within the same line limit. Wait for acknowledgement before sending the next page. The hub validates the entire page, deduplicates service ids, commits it with its last cursor, and groups client updates. A rejected page does not move the cursor. |
 | plugin | `secrets/update { secrets }` | A refreshed token |
 | plugin | `login/expired` (notification) | The service no longer accepts the credentials |
 | plugin | `problem { message }` (notification) | The service cannot be reached; `null` when it works again |

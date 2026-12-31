@@ -1,11 +1,11 @@
-import { Blocks, Inbox, ListTree, type LucideIcon, MessagesSquare, MonitorSmartphone, Settings } from "lucide-react";
+import { Blocks, Inbox, ListTree, type LucideIcon, MessagesSquare, MonitorSmartphone, Settings, Zap } from "lucide-react";
 import { type ReactNode, useMemo } from "react";
 import { useDevicesInError } from "../devices/model";
 import { useDevices } from "../devices/store";
 import { useT } from "../i18n";
 import { useInbox } from "../inbox/store";
 import { AgentMark } from "../marks/AgentMark";
-import { Automation } from "../marks/automation";
+
 import { isShown } from "../panes";
 import { usePluginsNeedAttention } from "../plugins/api";
 import { sidebarOf } from "../room";
@@ -93,7 +93,7 @@ export function Rail({ onPick }: { onPick?: () => void }) {
         <RailButton icon={MessagesSquare} name={t("nav.sessions")} {...needing(alone)} selected={module === "sessions"} onClick={() => go("sessions")} />
         {inbox && <InboxButton selected={module === "inbox"} onClick={() => go("inbox")} />}
         {automations && (
-          <RailButton icon={Automation} name={t("nav.tasks")} state={failed ? t("nav.taskFailed") : null} dot={failed ? "error" : null} selected={module === "tasks"} onClick={() => go("tasks")} />
+          <RailButton icon={Zap} name={t("nav.tasks")} state={failed ? t("nav.taskFailed") : null} dot={failed ? "error" : null} selected={module === "tasks"} onClick={() => go("tasks")} />
         )}
         {plugins && (
           <RailButton

@@ -121,12 +121,8 @@ async def page(browser, base):
         await domain(p, "studio").get_by_role("button", name="GitHub", exact=True).click()
         await p.get_by_role("button", name="请求我评审", exact=True).click()
         events = p.get_by_role("region", name="事件")
-        await expect(events.locator("time")).to_have_count(5)
-        await events.get_by_role("button", name="下一页").click()
-        await expect(events.locator("time")).to_have_count(1)
-        await expect(events.get_by_role("button", name="下一页")).to_be_disabled()
-        await events.get_by_role("button", name="上一页").click()
-        await expect(events.locator("time")).to_have_count(5)
+        await expect(events.locator("time")).to_have_count(6)
+        await expect(events.get_by_role("button",name="下一页")).to_have_count(0)
         tools = p.get_by_role("region", name="工具")
         for name in ("搜索代码、Issue 和 PR", "发表评论"):
             await tools.get_by_role("button", name=name, exact=True).click()
@@ -229,13 +225,88 @@ async def back(browser, base):
         await p.close()
 
 
+async def event_history(browser,base):
+    p=await open_plugins(browser,base,"&data=topics&lang=en&card=event")
+    try:
+        await domain(p,"studio").get_by_role("button",name="Mail",exact=True).click()
+        await p.get_by_role("button",name="New mail",exact=True).click()
+        region=p.get_by_role("region",name="Events")
+        toggle=region.get_by_role("switch",name="Put in Inbox")
+        await expect(toggle).not_to_be_checked()
+        await toggle.click()
+        await expect(toggle).to_be_checked()
+        await region.get_by_role("button",name="Folder").click()
+        await p.get_by_role("menuitem",name="Inbox",exact=True).click()
+        await p.keyboard.press("Escape")
+        rows=region.locator(".event-history li")
+        await expect(rows).to_have_count(10)
+        await expect(region).to_contain_text("1–10 / 13")
+        more=region.get_by_role("button",name="Next Page")
+        await more.scroll_into_view_if_needed()
+        before=await more.bounding_box()
+        await more.click()
+        await expect(rows).to_have_count(3)
+        await expect(more).to_be_disabled()
+        assert before["y"]==(await more.bounding_box())["y"]
+        titles=await rows.all_text_contents()
+        await region.get_by_role("button",name="Send Test Event").click()
+        await expect(region).to_contain_text("11–13 / 14")
+        assert titles==await rows.all_text_contents()
+        await region.get_by_role("button",name="Previous Page").click()
+        await expect(rows.first).to_contain_text("Needs Action")
+        await p.locator("nav button[aria-label^=Inbox]").first.click()
+        await p.locator("[data-entry=mail-pending-13] [data-row]").click()
+        panel=p.locator("[data-event-card]")
+        await panel.get_by_role("textbox").fill("Review this")
+        await panel.get_by_role("button",name="New Session",exact=True).click()
+        await p.get_by_role("menuitem",name="Topic",exact=True).hover()
+        await p.get_by_role("menuitem",name="Existing",exact=True).click()
+        await p.locator("[data-destination-list=topic]").get_by_role("menuitem").first.click()
+        await panel.get_by_role("button",name="Send",exact=True).click()
+        await p.locator("[data-beside] [data-event-attachment]").first.wait_for()
+        await expect(p.locator("[data-entry=mail-pending-13]")).to_have_count(0)
+        await p.locator("[data-beside] button").first.click()
+        await panel.wait_for()
+        assert not p.errors,p.errors
+    finally:
+        await p.close()
+
+
+async def event_automation(browser,base):
+    p=await open_plugins(browser,base,"&data=topics&lang=en&card=event")
+    try:
+        await domain(p,"studio").get_by_role("button",name="Mail",exact=True).click()
+        await p.get_by_role("button",name="New mail",exact=True).click()
+        await p.get_by_role("button",name="New Automation",exact=True).click()
+        editor=p.get_by_role("main",name="New Automation")
+        await expect(editor.locator("[data-attached-event]")).to_contain_text("New mail")
+        await expect(editor.locator("textarea")).to_have_value("Check the schedule and draft a reply.")
+        await expect(editor).to_contain_text("Mail · New mail")
+        await editor.locator('[aria-label="Agent"]').click()
+        await p.get_by_role("menuitem").first.wait_for()
+        await expect(p.get_by_role("menuitem",name="Terminal",exact=True)).to_have_count(0)
+        await p.keyboard.press("Escape")
+        await editor.get_by_role("button",name="Session",exact=True).click()
+        await p.get_by_role("menuitem",name="Existing Topic",exact=True).click()
+        await p.locator("[data-destination-list=topic]").get_by_role("menuitem").first.click()
+        await editor.get_by_role("button",name="Create",exact=True).click()
+        await expect(p.locator("[data-task-row]").filter(has_text="Mail · New mail")).to_contain_text("Mail · New mail")
+        await expect(p.locator("[data-task-row]").filter(has_text="Mail · New mail").locator("[data-run=next]")).to_have_count(0)
+        await expect(p.get_by_role("button",name="Session",exact=True)).to_contain_text("Existing Topic")
+        assert not p.errors,p.errors
+    finally:
+        await p.close()
+
+
 CASES = {
+    "D279": ("the plugin opens a prefilled event automation, saved to the selected topic",event_automation),
+    "D278": ("a plugin keeps a later page still on arrival and its new test reaches an existing topic through Inbox",event_history),
     "D240": ("installing a plugin says what it may do, signs in, takes a refused answer back to its step, and asks each thing of that domain once", install),
     "D241": ("an expired sign-in shows on its row and the rail until signed in again; Update and Remove go once, Cancel sends nothing", trouble),
-    "D242": ("a plugin's events open in place five a page, a tool that writes asks before running, Esc goes back", page),
+    "D242": ("a plugin's events open a short list, a tool that writes asks before running, Esc goes back", page),
     "D243": ("the plugins' columns follow the window's width without horizontal scrolling", widths),
     "D244": ("the domain filter narrows the plugins, closes a hidden domain's page and leaves the rail's dot", filtered),
-    "D282": ("back from a plugin's page the list is scrolled where it was, with the keyboard on that plugin's row", back),
+    "D285": ("back from a plugin's page the list is scrolled where it was, with the keyboard on that plugin's row", back),
 }
 
 

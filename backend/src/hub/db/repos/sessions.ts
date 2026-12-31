@@ -2,7 +2,7 @@
 // `_cove/session/list`, and how far the user has seen each one. Setup terminals (`purpose`) are never listed.
 import { OperationRequestSchema, type SessionSummary, SessionSummarySchema } from "@agent-bridge/protocol";
 
-import { type CoveActor, CoveActorSchema } from "../../../ops/index.js";
+import { type CoveActor, CoveActorSchema, TERMINAL_AGENT } from "../../../ops/index.js";
 import type { SqlRow, SqlRunner } from "../../../platform/db.js";
 import type { ServiceSelection } from "../../sessions/model.js";
 import { first, IDS, idList, iso, isoOrNull, json, text, textOrNull } from "./row.js";
@@ -45,6 +45,8 @@ export interface SessionListRow {
 
 export interface ListQuery {
   readonly archived: boolean;
+  readonly recent?: boolean | undefined;
+  readonly agentsOnly?: boolean | undefined;
   readonly includeArchived?: boolean | undefined;
   readonly by?: string | undefined;
   readonly session?: string | undefined;
@@ -62,40 +64,16 @@ const LIST_COLUMNS =
 
 /** A page of sessions: active ones by `(opened_at, id)`, archived ones by `(archived_at, id)` newest first. */
 export async function listSessions(db: SqlRunner, q: ListQuery): Promise<SessionListRow[]> {
-  const params: (string | number | boolean)[] = [];
-  const where = ["s.purpose is null"];
-  if (!q.includeArchived) where.push(q.archived ? "s.archived_at is not null" : "s.archived_at is null");
-  if (q.session !== undefined) {
-    params.push(q.session);
-    where.push(`s.id = $${params.length}`);
-  }
-  if (q.by !== undefined) {
-    params.push(q.by);
-    where.push("s.created_by ->> 'kind' = 'agent'", `s.created_by ->> 'session' = $${params.length}`);
-  }
-  if (q.device !== undefined) {
-    params.push(q.device);
-    where.push(`s.node_device_id = $${params.length}`);
-  }
-  if (q.topic !== undefined) {
-    params.push(q.topic);
-    where.push(`s.topic_id = $${params.length}`);
-  }
-  if (q.query !== undefined && q.query.trim() !== "") {
-    params.push(`%${escapeLike(q.query.trim())}%`);
-    const p = `$${params.length}`;
-    where.push(`(s.search_text ilike ${p} or d.name ilike ${p} or (su.summary::jsonb ->> 'title') ilike ${p}
-      or (su.summary::jsonb -> 'workspace' ->> 'name') ilike ${p} or (su.summary::jsonb -> 'workspace' ->> 'branch') ilike ${p}
-      or (su.summary::jsonb -> 'workspace' -> 'repo' ->> 'name') ilike ${p})`);
-  }
-  const column = q.archived ? "s.archived_at" : "s.opened_at";
+  const { params, where } = sessionFilters(q);
+  const desc = q.archived || q.recent;
+  const column = q.recent ? "su.last_activity_at" : q.archived ? "s.archived_at" : "s.opened_at";
   if (q.after !== undefined) {
     params.push(q.after.at, q.after.id);
-    const [at, id] = [`$${params.length - 1}::timestamptz`, `$${params.length}`];
-    where.push(q.archived ? `(${column}, s.id) < (${at}, ${id})` : `(${column}, s.id) > (${at}, ${id})`);
+    const [at, id] = [`$${params.length - 1}::${q.recent ? "text" : "timestamptz"}`, `$${params.length}`];
+    where.push(desc ? `(${column}, s.id) < (${at}, ${id})` : `(${column}, s.id) > (${at}, ${id})`);
   }
   if (q.limit !== undefined) params.push(q.limit);
-  const order = q.archived ? `${column} desc, s.id desc` : `${column}, s.id`;
+  const order = desc ? `${column} desc, s.id desc` : `${column}, s.id`;
   const rows = await db.query(
     `select ${LIST_COLUMNS}
      from sessions s
@@ -167,4 +145,38 @@ export async function markSeen(db: SqlRunner, session: string, seenAt: string, n
   ]);
   const row = first(rows.rows);
   return row === undefined ? undefined : iso(row, "seen_at");
+}
+
+function sessionFilters(q: ListQuery) {
+  const params: (string | number | boolean)[] = [];
+  const where = ["s.purpose is null"];
+  if (q.agentsOnly) {
+    params.push(TERMINAL_AGENT);
+    where.push(`su.summary::jsonb->'agent'->>'id' <> $${params.length}`);
+  }
+  if (!q.includeArchived) where.push(q.archived ? "s.archived_at is not null" : "s.archived_at is null");
+  if (q.session !== undefined) {
+    params.push(q.session);
+    where.push(`s.id = $${params.length}`);
+  }
+  if (q.by !== undefined) {
+    params.push(q.by);
+    where.push("s.created_by ->> 'kind' = 'agent'", `s.created_by ->> 'session' = $${params.length}`);
+  }
+  if (q.device !== undefined) {
+    params.push(q.device);
+    where.push(`s.node_device_id = $${params.length}`);
+  }
+  if (q.topic !== undefined) {
+    params.push(q.topic);
+    where.push(`s.topic_id = $${params.length}`);
+  }
+  if (q.query !== undefined && q.query.trim() !== "") {
+    params.push(`%${escapeLike(q.query.trim())}%`);
+    const p = `$${params.length}`;
+    where.push(`(s.search_text ilike ${p} or d.name ilike ${p} or (su.summary::jsonb ->> 'title') ilike ${p}
+      or (su.summary::jsonb -> 'workspace' ->> 'name') ilike ${p} or (su.summary::jsonb -> 'workspace' ->> 'branch') ilike ${p}
+      or (su.summary::jsonb -> 'workspace' -> 'repo' ->> 'name') ilike ${p})`);
+  }
+  return { params, where };
 }

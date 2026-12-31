@@ -39,10 +39,12 @@
         private static var topics: [SessionTopic] {
             [
                 SessionTopic(
-                    id: "export", name: "Billing export", mainSession: id("204"), open: 4, waiting: 2, closed: 1,
+                    id: "export", name: "Billing export", repo: "harbor", mainSession: id("204"), open: 4, waiting: 2,
+                    closed: 1,
                     version: 1, createdAt: "2026-12-07T01:00:00.000Z", updatedAt: "2026-12-07T01:00:00.000Z"),
                 SessionTopic(
-                    id: "theme", name: "Dark theme", mainSession: id("292"), open: 0, waiting: 0, closed: 1, version: 1,
+                    id: "theme", name: "Dark theme", repo: "lantern", mainSession: id("292"), open: 0, waiting: 0,
+                    closed: 1, version: 1,
                     createdAt: "2026-12-05T01:00:00.000Z", updatedAt: "2026-12-05T01:00:00.000Z"),
             ]
         }
@@ -89,6 +91,22 @@
                     waits: card != nil && name != "asked", reason: task == nil ? nil : "host_unreachable",
                     preview: preview, title: task == nil ? "Session" : "Nightly tests", agent: "claude-code",
                     at: .init(Date(timeIntervalSinceNow: Double(-60 * minute))), seen: seen)
+            }
+            if eventDemo {
+                guard domain == 0 else { return [] }
+                var e = entry("event-mail", .pending, nil, nil, minute: 1, card: "plugin_event")
+                e.plugin = "mail"
+                e.pluginName = "Mail"
+                e.pluginIcon = "mail"
+                e.title = "Re: Confirm the delivery date"
+                e.request = "event-0"
+                e.agent = nil
+                e.waits = false
+                e.event = .init(type: "received", actor: "Ari Chen", source: "Inbox", test: false, count: 2)
+                return [
+                    entry("ask", .pending, "203", "Review the export?", minute: 2, card: "question"),
+                    entry("nightly-failed", .error, nil, nil, minute: 60, task: "nightly"), e,
+                ]
             }
             guard domain == 0 else {
                 return [entry("lab", .pending, "203", "Keep the old name?", minute: 3, card: "question")]
@@ -149,6 +167,10 @@
                 coordinator.inbox.sampleCards = demoCards
             }
             coordinator.inbox.sample = { item, target in
+                if eventDemo, target == .done, let domain = domains.first(where: { $0.id == item.id.domainID }) {
+                    coordinator.inbox.sampleEvents?.remove(item.id.entryID, in: domain)
+                    return
+                }
                 guard let index = entries[item.id.domainID]?.firstIndex(where: { $0.id == item.id.entryID }) else {
                     return
                 }
@@ -210,7 +232,10 @@
                 domain.replaceTasks(tasks, cursor: nil)
                 // Lab's one is signed out.
                 var plugins = fixture.plugins.filter { ($0.state == .loginExpired) == (index == 1) }
-                if ProcessInfo.processInfo.arguments.contains("-cove-ui-approval"), index == 0, !plugins.isEmpty {
+                if ProcessInfo.processInfo.arguments.contains("-cove-ui-approval") || eventDemo, index == 0,
+                    !plugins.isEmpty
+                {
+                    if eventDemo { plugins[0].id = "mail" }
                     plugins[0].kind = "mail"
                     plugins[0].key = "mail"
                     plugins[0].installedVersion = "0.2.1"
@@ -234,6 +259,9 @@
                     .init(appearance: ProcessInfo.processInfo.arguments.contains("-cove-ui-dark") ? .dark : .system)),
                 wsTransport: URLSessionWebSocketTransport()
             )
+            if eventDemo, let plugin = domains.first?.plugins.items["mail"] {
+                coordinator.inbox.sampleEvents = eventFixture(plugin)
+            }
             if hasInbox { keepMarks(coordinator, domains) }
             if hasTopics {
                 // Session pages with their bars, empty: there is no hub to read a conversation from.

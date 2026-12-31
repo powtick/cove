@@ -1,19 +1,21 @@
 // `_cove/task/*` (docs/architecture/api.md §3.7): checking and storing what the user sets. Running it is `service.ts`.
 import { jsonEqual } from "@agent-bridge/protocol";
 
-import { type CoveActor, type OpName, type OpParams, type OpResult, type Rule, scheduleOf, type TaskAction } from "../../ops/index.js";
+import { type CoveActor, eventOf, type OpName, type OpParams, type OpResult, type Rule, scheduleOf, type TaskAction } from "../../ops/index.js";
 import { pageToken, readPageToken } from "../../ops/page-token.js";
 import type { SqlRunner } from "../../platform/db.js";
 import { PAGE_DEFAULT_LIMIT, TASK_PREVIEW_DEFAULT } from "../../shared/constants.js";
 import { downloadName, keepForTask, usableRefs } from "../db/repos/files.js";
 import { getNode } from "../db/repos/nodes.js";
+import { pluginsById } from "../db/repos/plugins.js";
 import { sessionFacts } from "../db/repos/sessions.js";
 import { pageRuns } from "../db/repos/task-runs.js";
 import { defineTask, deleteTask, getTask, insertTask, listTasks, lockTask, markFailuresSeen, setSchedule, type TaskDefinition, type TaskRow } from "../db/repos/tasks.js";
+import { lockTopic } from "../db/repos/topics.js";
 import { findWorktree, workspacePath } from "../db/repos/workspaces.js";
 import { commitTx, type Handled, type HandlerDeps, jsonObject } from "../handlers/context.js";
 import { type Outcome, ok, Refused, refusal, refuse } from "../outcome.js";
-import { opensConversation, startsAlike } from "./launch.js";
+import { allowsEventInput, isCommand, opensConversation, startsAlike } from "./launch.js";
 import { nextRuns, RuleError } from "./rule.js";
 import { type Schedules, upcoming } from "./service.js";
 import { runView, taskViews } from "./view.js";
@@ -55,6 +57,8 @@ export function taskCreate(deps: TaskDeps, by: CoveActor, p: OpParams<"task/crea
       same_session: p.same_session ?? false,
       report: p.report ?? true,
     };
+    if (!(await allowsEventInput(deps.db, definition))) return refuse("invalid_params");
+    await checkTrigger(deps.db, definition);
     const next = checkedNext(definition, now);
     await checkAction(deps, definition, now);
     const id = deps.newId();
@@ -71,17 +75,21 @@ export function taskUpdate(deps: TaskDeps, by: CoveActor, p: OpParams<"task/upda
     const definition = await redefined(deps.db, before, p.changes);
     // Clients send the triggers with every edit. The same ones leave the schedule alone, a time that has just come included.
     const retimed = !jsonEqual(jsonObject(definition).triggers, jsonObject(before).triggers);
+    if (!(await editAllowed(deps.db, before, definition, retimed, p.changes.action))) return refuse("invalid_params");
+    if (!p.explicit_change && losesTarget(before, definition)) return refuse("invalid_params");
+    if (retimed) await checkTrigger(deps.db, definition);
     const next = retimed ? checkedNext(definition, now) : undefined;
     // A new name or time needs nothing of the action: it may have lost its session or folder meanwhile.
-    if (p.changes.action || SHAPES.some((field) => p.changes[field] !== undefined)) await checkAction(deps, definition, now);
+    if (actionChanged(p.changes)) await checkAction(deps, definition, now);
     const stale = await commitTx(deps)(async (tx) => {
+      const resolved = await resolveTarget(tx, definition);
       const task = await lockTask(tx, p.task);
       if (task?.version !== p.version) return true;
-      await defineTask(tx, task.id, { ...definition, by, leaves: !definition.same_session || !startsAlike(task.action, definition.action) }, now);
+      await defineTask(tx, task.id, { ...resolved, by, leaves: !definition.same_session || !startsAlike(task.action, definition.action) }, now);
       if (p.changes.action) await keepForTask(tx, { task: task.id, refs: refsOf(definition.action), newId: deps.newId }, now);
       // A one-time task that is over is armed again by a new time; what the user paused stays paused.
-      const armed = task.paused_reason === null || task.paused_reason === "once_done";
-      if (next && armed) await setNext(deps, tx, task.id, next, now);
+      const armed = armedByEdit(task);
+      if (retimed && armed) await setNext(deps, tx, task.id, next, now);
       return false;
     });
     if (stale) {
@@ -92,6 +100,21 @@ export function taskUpdate(deps: TaskDeps, by: CoveActor, p: OpParams<"task/upda
     deps.schedules.wake();
     return changed(deps, p.task);
   });
+}
+
+async function editAllowed(db: SqlRunner, before: TaskRow, definition: TaskDefinition, retimed: boolean, action: TaskAction | undefined) {
+  if (retimed && isCommand(before.action) && eventOf(definition.triggers)) return false;
+  return (!retimed && !action) || allowsEventInput(db, definition);
+}
+function armedByEdit(task: TaskRow) {
+  return task.paused_reason === null || task.paused_reason === "once_done";
+}
+function actionChanged(changes: OpParams<"task/update">["changes"]) {
+  return !!changes.action || SHAPES.some((field) => changes[field] !== undefined);
+}
+function losesTarget(before: TaskDefinition, after: TaskDefinition) {
+  if (eventOf(before.triggers) && !eventOf(after.triggers)) return true;
+  return before.action.kind === "send" && before.action.topic && (after.action.kind !== "send" || !after.action.topic);
 }
 
 /** What has to fit the action. */
@@ -128,6 +151,7 @@ export async function taskDelete(deps: TaskDeps, p: OpParams<"task/delete">): Re
 export async function taskDuplicate(deps: TaskDeps, by: CoveActor, p: OpParams<"task/duplicate">): Reply<"task/duplicate"> {
   const from = await getTask(deps.db, p.task);
   if (!from) return refuse("not_found");
+  if (!(await allowsEventInput(deps.db, from))) return refuse("invalid_params");
   const id = deps.newId();
   const { name, triggers, action, max_running, when_full, close_session, same_session, report } = from;
   await store(deps, { definition: { name, triggers, action, max_running, when_full, close_session, same_session, report }, id, by, paused: true, next: undefined }, deps.clock.now());
@@ -152,7 +176,7 @@ export async function taskResume(deps: TaskDeps, p: OpParams<"task/resume">): Re
     const task = await lockTask(tx, p.task);
     if (!task) return refuse("not_found");
     const next = upcoming(task, now);
-    if (next === undefined) return refuse("once_done");
+    if (next === undefined && !eventOf(task.triggers)) return refuse("once_done");
     if (task.paused_reason !== null) await setNext(deps, tx, task.id, next, now);
     return ok(undefined);
   });
@@ -163,7 +187,7 @@ export async function taskResume(deps: TaskDeps, p: OpParams<"task/resume">): Re
 }
 
 export async function taskRun(deps: TaskDeps, p: OpParams<"task/run">): Reply<"task/run"> {
-  const run = await deps.schedules.runNow(p.task);
+  const run = await deps.schedules.runNow(p.task, p.event);
   return run.ok ? ok({ result: { run: runView(run.value) }, effects: { tasks: [p.task], task_runs: [run.value.id] } }) : run;
 }
 
@@ -213,7 +237,26 @@ function times(rule: Rule, timezone: string, after: Date, count: number): string
 }
 
 /** The first run of a task being saved. A schedule without one, such as a time that is over, is refused. */
-function checkedNext(task: TaskDefinition, now: Date): Date {
+async function checkTrigger(db: SqlRunner, task: TaskDefinition) {
+  const trigger = eventOf(task.triggers);
+  if (!trigger) return;
+  const [row] = await pluginsById(db, [trigger.plugin]);
+  if (!row?.enabled || !trigger.types.every((type) => row.manifest.events.some((e) => e.type === type))) throw new Refused("invalid_params");
+}
+
+/** Lock the topic before the task, as during a transfer of leadership. */
+async function resolveTarget(tx: SqlRunner, task: TaskDefinition): Promise<TaskDefinition> {
+  const { action } = task;
+  if (action.kind !== "send" || !action.topic) return task;
+  const topic = await lockTopic(tx, action.topic);
+  if (!topic) throw new Refused("not_found");
+  const resolved = { ...task, action: { ...action, session: topic.main_session } };
+  if (!(await allowsEventInput(tx, resolved))) throw new Refused("invalid_params");
+  return resolved;
+}
+
+function checkedNext(task: TaskDefinition, now: Date): Date | undefined {
+  if (eventOf(task.triggers)) return undefined;
   const next = comingRuns(task, now)[0];
   if (next === undefined) throw new Refused("invalid_rule", { reason: "never" });
   return new Date(next);
@@ -228,7 +271,7 @@ async function checkAction(deps: TaskDeps, task: TaskDefinition, now: Date): Pro
   const { db } = deps;
   const { action } = task;
   if (!fits(task)) throw new Refused("invalid_params");
-  const refused = action.kind === "send" ? await closedSession(db, action.session) : await missingPlace(db, action);
+  const refused = action.kind === "send" ? (action.topic || (await sessionFacts(db, action.session)) ? undefined : "not_found") : await missingPlace(db, action);
   if (refused) throw new Refused(refused);
   const refs = refsOf(action);
   const usable = await usableRefs(db, { refs }, now);
@@ -241,12 +284,6 @@ function fits({ action, max_running, close_session, same_session }: TaskDefiniti
   if (max_running !== 1 && (same_session || action.kind === "send")) return false;
   if (action.kind === "send") return true;
   return !action.new_worktree || action.worktree === undefined;
-}
-
-async function closedSession(db: SqlRunner, id: string): Promise<"not_found" | "archived" | undefined> {
-  const session = await sessionFacts(db, id);
-  if (!session) return "not_found";
-  return session.archived ? "archived" : undefined;
 }
 
 async function missingPlace(db: SqlRunner, action: Extract<TaskAction, { kind: "create" }>): Promise<"device_not_usable" | "not_found" | undefined> {
@@ -284,7 +321,7 @@ interface NewTask {
 async function store(deps: TaskDeps, { definition, id, by, paused, next }: NewTask, now: Date): Promise<void> {
   const nextAt = paused ? undefined : next;
   await commitTx(deps)(async (tx) => {
-    await insertTask(tx, { ...definition, id, paused, next_at: nextAt, by }, now);
+    await insertTask(tx, { ...(await resolveTarget(tx, definition)), id, paused, next_at: nextAt, by }, now);
     await keepForTask(tx, { task: id, refs: refsOf(definition.action), newId: deps.newId }, now);
     await deps.schedules.schedule(tx, id, nextAt, now);
   });
@@ -292,7 +329,7 @@ async function store(deps: TaskDeps, { definition, id, by, paused, next }: NewTa
 }
 
 async function setNext(deps: TaskDeps, tx: SqlRunner, task: string, next: Date | undefined, now: Date): Promise<void> {
-  await setSchedule(tx, task, { next_at: next, paused_reason: next === undefined ? "once_done" : null }, now);
+  await setSchedule(tx, task, { next_at: next, paused_reason: null }, now);
   await deps.schedules.schedule(tx, task, next, now);
 }
 

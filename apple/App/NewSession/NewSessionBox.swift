@@ -73,6 +73,7 @@ struct NewSessionBox: View {
     var promptFocused: FocusState<Bool>.Binding
     @Binding var picker: AttachmentPicker?
     var writes = Writes.launch
+    var event: AutomationEventTitle? = nil
     /// Nil in an automation, whose box is saved with it: there the agent is chosen in the box.
     var onSend: (() -> Void)?
 
@@ -94,6 +95,11 @@ struct NewSessionBox: View {
     }
 
     @ViewBuilder private var message: some View {
+        if let event {
+            event
+                .font(CoveTheme.Typography.subheadline)
+                .padding(.horizontal, CoveTheme.Space.s1Half)
+        }
         AttachmentChipStripView(items: model.modelAttachments, composer: model)
             .padding(.horizontal, CoveTheme.Space.s1Half)
 
@@ -170,13 +176,14 @@ private struct NewSessionAgentPill: View {
 /// The device's agents with their marks, the one new sessions start with checked.
 struct NewSessionAgentPicker: View {
     let model: NewSessionModel
+    var chatOnly = false
 
     var body: some View {
         let selection = Binding<String?>(
             get: { model.agent.flatMap { $0.installed ? $0.id : nil } },
             set: { if let id = $0 { model.chooseAgent(id) } })
         Picker("Agent", selection: selection) {
-            ForEach(model.agents) { agent in
+            ForEach(model.agents.filter { !chatOnly || $0.id != AutomationText.terminalAgent }) { agent in
                 Label {
                     Text(agent.name)
                 } icon: {

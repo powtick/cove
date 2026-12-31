@@ -168,6 +168,8 @@ export function TextField({
 }
 
 export function TextArea({
+  onBlur,
+  onFocus,
   value,
   onChange,
   label,
@@ -185,6 +187,8 @@ export function TextArea({
   /** Sent, or not to be changed now: dimmed as a disabled field, but it keeps the focus. */
   readOnly?: boolean;
   onKeyDown?: (e: ReactKeyboardEvent) => void;
+  onBlur?: React.FocusEventHandler<HTMLTextAreaElement>;
+  onFocus?: React.FocusEventHandler<HTMLTextAreaElement>;
   value: string;
   onChange: (v: string) => void;
   label: string;
@@ -194,6 +198,8 @@ export function TextArea({
   const size = grow ? "grow-field block min-h-field max-h-composer-max py-tight text-base" : mono ? "py-tight font-mono text-code whitespace-pre" : "py-1 text-chat";
   return (
     <textarea
+      onBlur={onBlur}
+      onFocus={onFocus}
       value={value}
       aria-label={label}
       rows={rows}

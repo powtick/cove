@@ -26,7 +26,8 @@
       "examples": [
         "user",
         "once_done",
-        "restored"
+        "restored",
+        "event_limit"
       ]
     },
     "action": {

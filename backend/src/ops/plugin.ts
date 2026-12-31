@@ -1,14 +1,17 @@
 // Plugins: installing them, signing in, what they send and what agents call (docs/architecture/plugins.md).
-import { JsonObjectSchema } from "@agent-bridge/protocol";
+import { FirstInputSchema, JsonObjectSchema } from "@agent-bridge/protocol";
 import * as z from "zod";
 
 import { defineOp } from "./define.js";
+import { SESSION_OPS } from "./session.js";
 import {
   cardSelections,
   Empty,
   Id,
+  PluginAccountSchema,
   PluginApprovalResultSchema,
   PluginEventSchema,
+  PluginInboxRuleSchema,
   PluginKey,
   PluginLibrarySchema,
   PluginManifestSchema,
@@ -21,6 +24,7 @@ import {
   page,
   pageParams,
   RequestId,
+  TopicNameSchema,
   Version,
   watchedPage,
 } from "./types/index.js";
@@ -32,6 +36,14 @@ const app = { ...write, callers: ["client"] } as const;
 const Ref = Id.describe("The plugin's id or short name.");
 const PluginResult = z.object({ plugin: PluginSchema });
 const Settings = JsonObjectSchema.describe("By field key: a string (`text`, `select`), a boolean (`switch`) or a list of strings (`list`).");
+
+const launch = SESSION_OPS["session/create"].params.omit({ request_id: true, first_input: true, form: true });
+const destination = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("session"), session: Id }),
+  z.strictObject({ kind: z.literal("topic"), topic: Id }),
+  launch.extend({ kind: z.literal("new_session") }).strict(),
+  launch.extend({ kind: z.literal("new_topic"), topic_name: TopicNameSchema.optional() }).strict(),
+]);
 
 export const PLUGIN_OPS = {
   "plugin/list": defineOp({
@@ -45,7 +57,13 @@ export const PLUGIN_OPS = {
   "plugin/get": defineOp({
     description: "One plugin, its manifest and its settings.",
     params: z.object({ plugin: Ref }),
-    result: PluginResult.extend({ manifest: PluginManifestSchema, settings: Settings, has_data: z.boolean().optional().describe("It has something in its data folder.") }),
+    result: PluginResult.extend({
+      manifest: PluginManifestSchema,
+      settings: Settings,
+      inbox: z.array(PluginInboxRuleSchema).optional(),
+      automations: z.array(z.object({ id: Id, name: z.string(), types: z.array(z.string()) })).optional(),
+      has_data: z.boolean().optional().describe("It has something in its data folder."),
+    }),
     ...read,
   }),
   "plugin/icon": defineOp({
@@ -105,7 +123,7 @@ export const PLUGIN_OPS = {
   }),
   "plugin/update": defineOp({
     description: "Changes a plugin's settings, or turns it off and on. It restarts with the new settings.",
-    params: z.object({ plugin: Ref, version: Version, settings: Settings.optional(), enabled: z.boolean().optional() }),
+    params: z.object({ plugin: Ref, version: Version, settings: Settings.optional(), enabled: z.boolean().optional(), inbox: PluginInboxRuleSchema.extend({ enabled: z.boolean() }).optional() }),
     result: PluginResult,
     errors: ["invalid_settings"],
     ...app,
@@ -151,17 +169,50 @@ export const PLUGIN_OPS = {
   }),
   "plugin/events": defineOp({
     description: "The events a plugin received, newest first.",
-    params: z.object({ plugin: Ref, type: z.string().min(1).optional(), ...pageParams }),
-    result: watchedPage(PluginEventSchema),
+    params: z.object({
+      plugin: Ref,
+      type: z.string().min(1).optional(),
+      entry: Id.optional(),
+      event: Id.optional(),
+      source: z.string().min(1).optional(),
+      key: z.string().min(1).optional(),
+      with_sources: z.boolean().optional(),
+      ...pageParams,
+    }),
+    result: watchedPage(PluginEventSchema).extend({
+      total: z.int().nonnegative().optional().describe("Matching events before pagination."),
+      sources: z.array(PluginAccountSchema).optional().describe("Latest names by source id for this type."),
+      previous: Id.optional().describe("For a single event, the last session used for this source and key."),
+    }),
     ...read,
     paged: true,
     topic: "plugin_events",
   }),
+  "plugin/inbox": defineOp({
+    description: "Set the Inbox rule for one event type on an installed plugin.",
+    params: z.strictObject({ request_id: RequestId, plugin: Ref, type: Id, enabled: z.boolean(), sources: z.array(Id).optional() }),
+    result: PluginResult,
+    ...write,
+    callers: ["cli"],
+  }),
+  "plugin/forward": defineOp({
+    description: "Attach stored events to an agent message without handling any Inbox entry.",
+    params: z.strictObject({
+      request_id: RequestId,
+      events: z.array(z.object({ plugin: Ref, id: Id })).min(1),
+      files: FirstInputSchema.shape.parts.optional(),
+      text: z.string().optional(),
+      target: destination,
+    }),
+    result: z.object({ session: Id, input_id: Id }),
+    ...write,
+    callers: ["cli"],
+  }),
   "plugin/send_test": defineOp({
     description: "Adds one event of a type, marked as a test.",
-    params: z.object({ plugin: Ref, type: z.string().min(1) }),
+    params: z.object({ request_id: RequestId.optional(), plugin: Ref, type: z.string().min(1) }),
     result: z.object({ event: PluginEventSchema }),
-    ...app,
+    ...write,
   }),
   "plugin/tools": defineOp({
     description: "The tools agents can call now. `revision` changes whenever they do.",
@@ -169,6 +220,13 @@ export const PLUGIN_OPS = {
     result: z.object({ revision: z.string(), tools: z.array(PluginToolEntrySchema) }),
     ...read,
     callers: ["cli"],
+  }),
+  "plugin/deliver": defineOp({
+    description: "Send stored plugin events to a session or the current lead of a topic, optionally starting one.",
+    params: z.strictObject({ request_id: RequestId, events: z.array(Id).min(1), text: z.string().optional(), target: destination, entry: Id.optional(), version: Version.optional() }),
+    result: z.object({ session: Id, input_id: Id }),
+    errors: ["conflict", "not_found", "not_resumable", "location_required", "service_removed", "already_live", ...SESSION_OPS["session/create"].errors],
+    ...app,
   }),
   "plugin/approval": defineOp({
     description: "The complete plain text of one outstanding tool request.",

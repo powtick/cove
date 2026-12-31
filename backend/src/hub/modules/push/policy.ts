@@ -40,7 +40,11 @@ export function planDelivery(n: Notice, old: Notice | undefined, was: Recipient[
   if (
     old?.id === n.id &&
     !n.closed &&
-    (old.revision === n.revision || (old.preview === n.preview && old.interaction_kind === n.interaction_kind && JSON.stringify(old.background) === JSON.stringify(n.background)))
+    (old.revision === n.revision ||
+      (old.preview === n.preview &&
+        JSON.stringify(old.event) === JSON.stringify(n.event) &&
+        old.interaction_kind === n.interaction_kind &&
+        JSON.stringify(old.background) === JSON.stringify(n.background)))
   )
     return undefined;
   if (old && n.closed && n.occurrence !== old.occurrence && n.revision <= old.revision) return undefined;

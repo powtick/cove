@@ -7,7 +7,6 @@ import UIKit
 /// fixed font sizes, or literal spacing/corner-radius numbers (lint H5, H12, H16).
 enum CoveTheme {
     enum Colors {
-        static let automation = adaptive(dark: 0x6E7178, light: 0x6E7178)
         static let badgeClaude = adaptive(dark: 0xD97757, light: 0xD97757)
         static let badgeCodex = adaptive(dark: 0xFFFFFF, light: 0x2A2A2A)
         static let badgeAgy = adaptive(dark: 0x4F6BED, light: 0x4F6BED)

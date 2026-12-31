@@ -96,3 +96,16 @@ test("a hub without the module is not asked for it", async () => {
   expect(entries()).toEqual([]);
   expect(JSON.stringify(wire.requests)).not.toContain('"inbox');
 });
+
+test("pending plugin events have their own group after tasks", () => {
+  const fixture = cases.cases[0];
+  if (!fixture) throw new Error("missing inbox fixture");
+  const snap = snapshotOf(fixture.input);
+  const base = matter({ id: "mail", domain: "home", kind: "pending", state: "open", version: 1, at: "", title: "Invoice", event: { count: 3, type: "mail", test: false } });
+  const { event: _, ...rest } = base;
+  const rows = [base, { ...rest, id: "task", task: "nightly" }];
+  const view = inboxView(snap, rows, { tab: "todo", type: null, scope: null });
+  expect(view.groups.map((g) => g.type)).toEqual(["tasks", "plugins"]);
+  expect(view.tabs.todo).toBe(2);
+  expect(entryText(strings.en, base)).toBe("Invoice");
+});

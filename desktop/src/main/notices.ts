@@ -62,6 +62,10 @@ function isBackgroundError(item: Posted): boolean {
 
 /** Both sync and posted use the same text, including silent replacements of a completed turn. */
 export function noticeText(item: Posted, strings: NoticeStrings): { title: string; body: string } {
+  if (item.event) {
+    const { plugin, type, count } = item.event;
+    return { title: plugin, body: type ?? fill(strings.eventsUI.batch, { n: count }) };
+  }
   const title = item.device ? fill(strings.notify.title, { session: item.title, machine: item.device }) : item.title;
   const preview = item.preview?.trim();
   if (item.task) return { title, body: preview || runText(strings, item.kind, item.task.reason) };
@@ -163,13 +167,15 @@ export class NoticeBoard {
   #show(hubId: string, item: Posted, silent: boolean): void {
     const text = noticeText(item, this.#o.strings());
     const mark = knownAgent(item.agent);
-    this.#o.os.show({ id: item.id, group: item.session, ...text, silent, ...(mark && { icon: icons.marks[mark] }) }, this.#opener(hubId, item));
+    const icon = item.task ? icons.automations[mark ?? "plain"] : mark && icons.marks[mark];
+    this.#o.os.show({ id: item.id, group: item.session, ...text, silent, ...(icon && { icon }) }, this.#opener(hubId, item));
   }
 
   #opener(hubId: string, item: Posted): () => void {
     const target: NoticeTarget = {
       hub_id: hubId,
       session: item.session,
+      ...(item.event && { inbox: true, ...(item.event.entry && { approval: item.event.entry }) }),
       ...(item.interaction_kind === "plugin" && item.request && { approval: item.request }),
       ...(item.background?.root_agent ? { root_agent: item.background.root_agent } : {}),
       ...(item.interaction === undefined ? {} : { interaction: item.interaction }),

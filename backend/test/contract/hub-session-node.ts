@@ -138,7 +138,7 @@ interface FixtureOptions {
   readonly seed: Seed;
   readonly time: Clock;
   readonly generateId: () => string;
-  readonly block: "B4" | "B6" | "B9";
+  readonly block: "B4" | "B6" | "B9" | "B10";
 }
 
 export async function connectFixtureNode(app: HubApp, node: FakeNode, { seed, time, generateId, block }: FixtureOptions) {
@@ -216,7 +216,7 @@ export async function connectFixtureNode(app: HubApp, node: FakeNode, { seed, ti
   await Promise.all([bridgeReady.promise, storeReady.promise]);
   await app.idle();
 
-  if (block !== "B9" && (seed.kind !== "variant" || seed.variant !== "empty")) {
+  if (block !== "B9" && block !== "B10" && (seed.kind !== "variant" || seed.variant !== "empty")) {
     await bridge.openSession({
       id: ids.archivedSession,
       agent: bridgeAgent,

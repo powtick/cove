@@ -3,8 +3,9 @@ import { Buffer } from "node:buffer";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { initWasm, Resvg } from "@resvg/resvg-wasm";
-import { AGENT_LOGOS, AUTOMATION_MARK, markSvg } from "../design/tokens/marks.js";
+import { AGENT_LOGOS, markSvg } from "../design/tokens/marks.js";
 import tokens from "../design/tokens/tokens.json" with { type: "json" };
+import { automationSymbol } from "../desktop/notice-symbol.js";
 
 await initWasm(await Bun.file(Bun.resolveSync("@resvg/resvg-wasm/index_bg.wasm", import.meta.dir)).arrayBuffer());
 
@@ -51,18 +52,25 @@ for (const [key, logo] of Object.entries(AGENT_LOGOS)) {
   assets.set(`${dir}/mark.svg`, iosSVG(logo.viewBox, paths));
 }
 
-const { rect, path: hand, stroke } = AUTOMATION_MARK;
-const box = Object.entries(rect)
-  .map(([key, value]) => key + '="' + value + '"')
-  .join(" ");
-assets.set(
-  "automation.imageset/Contents.json",
-  json({ info, images: [{ idiom: "universal", filename: "automation.svg" }], properties: { "preserves-vector-representation": true, "template-rendering-intent": "template" } }),
-);
-assets.set(
-  "automation.imageset/automation.svg",
-  square(24, '<g fill="none" stroke="black" stroke-width="' + stroke + '" stroke-linecap="round" stroke-linejoin="round"><rect ' + box + '/><path d="' + hand + '"/></g>'),
-);
+// Notification attachments have a fixed appearance. Use the light plugin surface and badge palette.
+const { logo: side, "rail-icon": size } = tokens.size.desktop;
+const palette = tokens.color.light;
+const inset = (side - size) / 2;
+const tile = `<rect x="0.5" y="0.5" width="${side - 1}" height="${side - 1}" rx="${side / 4}" fill="${palette.surface}" stroke="${palette.hair}"/><g transform="translate(${inset} ${inset})">${automationSymbol(size, tokens.stroke.icon, palette.text2)}</g>`;
+const automations: Record<string, string> = { plain: desktopPNG(`0 0 ${side} ${side}`, tile) };
+for (const key of Object.keys(AGENT_LOGOS) as (keyof typeof AGENT_LOGOS)[]) {
+  const logo = AGENT_LOGOS[key];
+  const ink = key === "codex" ? palette["badge-codex-ink"] : palette["badge-ink"];
+  const badge = `<circle cx="23" cy="23" r="23" fill="${palette[`badge-${key}`]}"/><svg x="6" y="6" width="34" height="34" viewBox="${logo.viewBox}">${markSvg(logo, "badge", true).replaceAll("currentColor", ink)}</svg>`;
+  const view = "0 0 46 46";
+  automations[key] = desktopPNG(
+    `0 0 ${side * 1.14} ${side * 1.14}`,
+    tile + `<svg x="${side * 0.68}" y="${side * 0.68}" width="${side * 0.46}" height="${side * 0.46}" viewBox="${view}">${badge}</svg>`,
+  );
+  const dir = `badge-${key}.imageset`;
+  assets.set(dir + "/Contents.json", json({ info, images: [{ idiom: "universal", filename: "badge.svg" }] }));
+  assets.set(dir + "/badge.svg", square(46, badge));
+}
 
 async function emit(path: string, text: string) {
   const file = Bun.file(path);
@@ -75,5 +83,5 @@ if (check) {
   if (actual.length !== assets.size) throw new Error("Unexpected notification mark files");
 }
 const COMMENT = "$comment";
-await emit(desktop, json({ [COMMENT]: `${author} from design/tokens/marks.js`, scale, marks }));
+await emit(desktop, json({ [COMMENT]: `${author} from design/tokens/marks.js`, scale, marks, automations }));
 for (const [name, text] of assets) await emit(join(catalog, name), text);

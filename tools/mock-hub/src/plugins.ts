@@ -7,6 +7,7 @@ import {
   type OpParams,
   type Plugin,
   type PluginEvent,
+  type PluginInboxRule,
   type PluginLibrary,
   type PluginLoginStep,
   type PluginManifest,
@@ -16,7 +17,7 @@ import {
   type PluginState,
 } from "@cove/backend/ops";
 
-import { PluginSettingsSchema } from "../../../backend/src/ops/types/plugin-settings.js";
+import { badSetting, PluginSettingsSchema } from "../../../backend/src/ops/types/plugin-settings.js";
 import { compareSemver, isoAt, MockError, paginate, toJson } from "./protocol.js";
 import { type HubListeners, type MockState, nextId, nowIso } from "./state.js";
 
@@ -37,6 +38,7 @@ interface MockPlugin {
   settings: PluginSettings;
   login?: Plugin["login"];
   events: PluginEvent[];
+  inbox?: PluginInboxRule[];
   /** When the last event came, for a sign-in that expired. */
   readonly silent_since?: string;
   version: number;
@@ -285,7 +287,7 @@ export function mockPluginOps(state: MockState, listeners: HubListeners, op: OpN
     }
     case "plugin/get": {
       const plugin = find(raw.plugin);
-      return { plugin: pluginView(state, plugin), manifest: plugin.manifest, settings: plugin.settings };
+      return { plugin: pluginView(state, plugin), manifest: plugin.manifest, settings: plugin.settings, inbox: plugin.inbox ?? [] };
     }
     case "plugin/icon":
       if (typeof raw.icon === "string" && state.plugins.pictures?.has(raw.icon)) return { png: state.plugins.pictures.get(raw.icon) };
@@ -363,7 +365,19 @@ export function mockPluginOps(state: MockState, listeners: HubListeners, op: OpN
       const p = raw as OpParams<typeof op>;
       const plugin = find(p.plugin);
       if (plugin.version !== p.version) throw new MockError("conflict", "the plugin changed", { current: toJson(pluginView(state, plugin)) });
-      if (p.settings) plugin.settings = PluginSettingsSchema.parse(p.settings);
+      if (p.inbox) {
+        const { enabled, ...rule } = p.inbox;
+        if (p.settings || p.enabled !== undefined || !plugin.manifest.events.some((e) => e.type === rule.type)) throw new MockError("invalid_settings", "Invalid inbox rule", { field: "inbox" });
+        plugin.inbox = (plugin.inbox ?? []).filter((r) => r.type !== rule.type);
+        if (enabled) plugin.inbox.push(rule);
+      }
+      if (p.settings) {
+        const settings = PluginSettingsSchema.safeParse(p.settings);
+        if (!settings.success) throw new MockError("invalid_settings", "Invalid setting", { field: String(settings.error.issues[0]?.path[0]) });
+        const field = badSetting(plugin.manifest, settings.data);
+        if (field) throw new MockError("invalid_settings", "Invalid setting", { field });
+        plugin.settings = settings.data;
+      }
       const enabled = p.enabled ?? plugin.state !== "disabled";
       plugin.state = enabled ? settled(plugin) : "disabled";
       plugin.version++;
@@ -427,8 +441,34 @@ export function mockPluginOps(state: MockState, listeners: HubListeners, op: OpN
     case "plugin/events": {
       const p = raw as OpParams<typeof op>;
       const plugin = find(p.plugin);
-      const events = plugin.events.filter((event) => p.type === undefined || event.type === p.type);
-      return { ...paginate(events, p.after, p.limit), cursor: state.topicLog.cursor("plugin_events", plugin.id) };
+      const ofType = plugin.events.filter((e) => !p.type || e.type === p.type);
+      const events = ofType.filter((e) => (!p.entry || e.entry === p.entry) && (!p.event || e.id === p.event) && (!p.source || e.source?.id === p.source) && (!p.key || e.key === p.key));
+      const sources = [...new Map([...ofType].reverse().flatMap((e) => (e.source ? [[e.source.id, e.source] as const] : []))).values()];
+      const one = p.event ? events[0] : undefined;
+      const previous = one?.key ? plugin.events.find((e) => e.key === one.key && e.source?.id === one.source?.id && e.session)?.session : undefined;
+      return {
+        ...paginate(events, p.after, p.limit),
+        cursor: state.topicLog.cursor("plugin_events", plugin.id),
+        total: events.length,
+        ...(p.with_sources && { sources }),
+        ...(previous && { previous }),
+      };
+    }
+    case "plugin/inbox": {
+      const p = raw as OpParams<typeof op>;
+      const plugin = find(p.plugin);
+      if (!plugin.manifest.events.some((e) => e.type === p.type)) throw new MockError("invalid_settings", "No such event type");
+      plugin.inbox = (plugin.inbox ?? []).filter((r) => r.type !== p.type);
+      if (p.enabled) plugin.inbox.push({ type: p.type, ...(p.sources?.length && { sources: p.sources.map((id) => ({ id, name: id })) }) });
+      return { plugin: pluginView(state, plugin) };
+    }
+    case "plugin/forward": {
+      const p = raw as OpParams<typeof op>;
+      const session = p.target.kind === "session" ? p.target.session : p.request_id;
+      const events = p.events.map((ref) => find(ref.plugin).events.find((event) => event.id === ref.id));
+      if (events.some((e) => !e)) throw new MockError("not_found", "No such event");
+      for (const event of events) if (event) event.session = session;
+      return { session, input_id: "event/" + p.request_id };
     }
     case "plugin/send_test": {
       const plugin = find(raw.plugin);
@@ -445,6 +485,14 @@ export function mockPluginOps(state: MockState, listeners: HubListeners, op: OpN
           plugin.manifest.tools.map((tool) => ({ ...tool, plugin: plugin.id, plugin_key: plugin.key, plugin_name: plugin.manifest.name, ...(plugin.account && { account: plugin.account.name }) })),
         );
       return { revision: JSON.stringify(tools), tools };
+    }
+    case "plugin/deliver": {
+      const p = raw as OpParams<typeof op>;
+      const events = [...state.plugins.installed.values()].flatMap((plugin) => plugin.events);
+      if (!p.events.every((id) => events.some((event) => event.id === id))) throw new MockError("not_found", "No such event");
+      const session = p.target.kind === "session" ? p.target.session : p.request_id;
+      for (const event of events) if (p.events.includes(event.id)) event.session = session;
+      return { session, input_id: "event/" + p.request_id };
     }
     case "plugin/approval":
     case "plugin/answer":

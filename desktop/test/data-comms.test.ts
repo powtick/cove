@@ -181,3 +181,21 @@ describe("an archived session opened from a creation row or a letter", () => {
     expect(usePeers.getState().kept[HUB_ID]?.map((s) => s.summary.id)).toEqual([SPIKE]);
   });
 });
+
+test("only a stamped event becomes a card and an empty caption stays empty", async () => {
+  const { open } = await setup();
+  const snap = await open(LEAD);
+  const card = { id: "event", plugin: "mail", name: "Mail", title: "Invoice", at: "2026-12-17T13:00:00Z" };
+  const items = snap.items.map(
+    (i): Item =>
+      i.body.type === "user_message"
+        ? { ...i, body: { type: "user_message", text: "<external>secret</external>", origin: "client" }, ext: { ["_cove"]: { delivery: { text: "", cards: [card] } } } }
+        : i,
+  );
+  const turns = timelineOf({ ...snap, items }, ctx).transcript.turns;
+  const turn = turns.find((t) => t.events?.length);
+  expect(turn?.text).toBe("");
+  expect(turn?.events?.[0]).toMatchObject({ ...card, domain: HUB_ID });
+  const plain = timelineOf({ ...snap, items: items.map((i) => ({ ...i, ext: {} })) }, ctx).transcript.turns;
+  expect(plain.some((t) => t.text.includes("<external>secret") && !t.events)).toBe(true);
+});

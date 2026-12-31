@@ -32,6 +32,19 @@ export class Launches {
   readonly store = launchStore();
   readonly #pending = new Map<string, Request>();
 
+  /** An event hand-off returns a session id, not a session snapshot. */
+  async delivery<T>(requestId: string, send: () => Promise<T>): Promise<T> {
+    this.#pending.set(requestId, {});
+    try {
+      return await send();
+    } finally {
+      this.#pending.delete(requestId);
+      const requests = new Map(this.store.getState().requests);
+      requests.delete(requestId);
+      this.store.setState({ requests });
+    }
+  }
+
   /** Never infer a stage from the request. Its id and, on resume, the conversation to show it in, are all we know. */
   async run<T extends { session: Session }>(requestId: string, session: string | undefined, send: () => Promise<T>): Promise<T> {
     const request: Request = session ? { session } : {};

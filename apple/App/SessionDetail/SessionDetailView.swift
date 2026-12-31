@@ -73,6 +73,7 @@ struct SessionDetailView: View {
         .measureSessionPage($pageHeights, chatLine: chatLine)
         // motion rule 8: a message that did not go out.
         .sensoryFeedback(.error, trigger: model.sendFailures)
+        .environment(\.eventDomainID, model.domainID)
         .environment(\.sessionFilesEnabled, model.filesOnline)
         .environment(\.sessionDevicePlatform, model.devicePlatform)
         .backgroundRoutes(background, parent: nil, onOpenSession: openPeer)
@@ -175,6 +176,10 @@ struct SessionDetailView: View {
             coordinator.appStore.activeSessionID = model.scopedID
             coordinator.withdrawLocalSendNotices(for: model.scopedID)
             #if DEBUG
+                if approvalJump != nil, let fixture = coordinator.inbox.sampleEvents {
+                    coordinator.inbox.showSampleConversation(fixture.turns, in: model)
+                    return
+                }
                 if approvalJump != nil && !coordinator.inbox.sampleCards.isEmpty {
                     coordinator.inbox.showSampleConversation(DebugFixture.approvalConversation, in: model)
                     return

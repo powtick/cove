@@ -3,6 +3,8 @@
 
 import samplesEn from "@design/fixtures/inbox.en.json";
 import samples from "@design/fixtures/inbox.json";
+import { eventDemo, sampleMatter } from "../events/sample";
+import { usePluginSample } from "../plugins/sample";
 import { attentionOf, conversationsOf, type Dataset, domainOfSession, type Matter, type Moved, type Session } from "../shared";
 import { useStore } from "../store";
 import { transcriptOf } from "../transcript";
@@ -36,10 +38,14 @@ export function sampleEntries(): Matter[] {
   const known = new Set([...snap.sessions, ...snap.archived].map((s) => s.id));
   const waiting = conversationsOf(snap).sessions.flatMap((session) => asked(session) ?? []);
   const given = GIVEN[lang][dataset].filter((entry) => entry.session === undefined || known.has(entry.session));
-  return [...waiting, ...given].flatMap((entry) => {
+  const history = eventDemo() ? (usePluginSample.getState().kept.mail?.events ?? []) : [];
+  const events = history.flatMap((e, index) =>
+    e.entry && history.findIndex((x) => x.entry === e.entry) === index ? [sampleMatter(e, sampleCard(lang).plugin, history.filter((x) => x.entry === e.entry).length, "studio")] : [],
+  );
+  return [...waiting, ...given, ...events].flatMap((entry) => {
     const mark = marks.get(markKey(entry));
     if (mark?.state === "done") return [];
-    const domain = (entry.session === undefined ? undefined : domainOfSession(snap, entry.session)) ?? snap.domains[0]?.id ?? "";
+    const domain = entry.card === "plugin_event" ? "studio" : ((entry.session === undefined ? undefined : domainOfSession(snap, entry.session)) ?? snap.domains[0]?.id ?? "");
     return [
       {
         ...entry,
@@ -63,6 +69,7 @@ let show = (_: readonly Matter[]): void => undefined;
 /** Hands over the entries now and whenever the sample changes. */
 export function watchSample(to: (entries: readonly Matter[]) => void): void {
   show = to;
+  usePluginSample.subscribe(() => to(sampleEntries()));
   useStore.subscribe((s, prev) => {
     if (s.dataset !== prev.dataset || s.lang !== prev.lang) marks = new Map();
     if (s.snap !== prev.snap || s.dataset !== prev.dataset) to(sampleEntries());

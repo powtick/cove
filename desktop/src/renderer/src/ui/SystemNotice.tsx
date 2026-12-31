@@ -50,7 +50,7 @@ export function SystemNotice() {
 
   const title = t("notify.title", { session: session.title, machine: machine ?? session.machine });
   const body = previewBody(transcriptOf(session, lang), STRINGS[lang], t);
-  const mark = icons.marks[session.agent];
+  const mark = session.task ? icons.automations[session.agent] : icons.marks[session.agent];
   return (
     <a
       href={`#session-${encodeURIComponent(session.id)}`}

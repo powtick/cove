@@ -54,11 +54,13 @@ struct ChatTurnView: View {
 
             ForEach(turn.items) { item in
                 switch item {
-                case .userMessage(let id, let text, let origin, let attachments, let timestampISO):
+                case .userMessage(let id, let text, let origin, let attachments, let timestampISO, let events):
                     if let change = switches[id] { ModelSwitchBanner(change: change) }
-                    userMessageView(text: text, origin: origin, attachments: attachments, timestampISO: timestampISO)
-                        .padding(
-                            .bottom, item.id == turn.items.last?.id ? 0 : CoveTheme.Size.replyGap - CoveTheme.Space.s2)
+                    userMessageView(
+                        text: text, origin: origin, attachments: attachments, timestampISO: timestampISO, events: events
+                    )
+                    .padding(
+                        .bottom, item.id == turn.items.last?.id ? 0 : CoveTheme.Size.replyGap - CoveTheme.Space.s2)
 
                 case .created, .toolCall, .reasoning, .commentary:
                     if let blocks = steps.blocks[item.id],
@@ -228,7 +230,7 @@ struct ChatTurnView: View {
         text: String,
         origin: TimelineMessageOrigin,
         attachments: [TimelineAttachment],
-        timestampISO: String
+        timestampISO: String, events: [DeliveredEvent]
     ) -> some View {
         let clock = TimeFormatter.clockTime(iso: timestampISO)
         let openSession = onOpenSession
@@ -261,6 +263,7 @@ struct ChatTurnView: View {
                         AttachmentRow(
                             attachments: attachments.filter(\.isImage), onOpen: onOpenAttachment, anchor: .leading)
                     }
+                    EventAttachments(events: events)
                     if !text.isEmpty {
                         Text(verbatim: text)
                             .font(CoveTheme.Typography.chat)
@@ -284,7 +287,7 @@ struct ChatTurnView: View {
                     } label: {
                         Label(
                             String(localized: "Automation “\(name ?? taskID)”"),
-                            image: "automation"
+                            systemImage: "bolt"
                         )
                         .font(CoveTheme.Typography.footnote)
                         .foregroundStyle(CoveTheme.Colors.text3)
@@ -294,7 +297,7 @@ struct ChatTurnView: View {
                 }
                 UserBubbleView(
                     text: text,
-                    attachments: attachments,
+                    attachments: attachments, events: events,
                     deviceLabel: senderLabel(origin),
                     onOpenAttachment: onOpenAttachment
                 )
@@ -306,7 +309,7 @@ struct ChatTurnView: View {
     /// The turn opens with a message drawn as a bubble (`userMessageView`): any origin but another agent's.
     private var startsWithBubble: Bool {
         for item in turn.items {
-            guard case .userMessage(_, _, let origin, _, _) = item else { continue }
+            guard case .userMessage(_, _, let origin, _, _, _) = item else { continue }
             if case .agent = origin { return false }
             return true
         }

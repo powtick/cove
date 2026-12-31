@@ -85,6 +85,21 @@ function parse<T extends z.ZodType>(schema: T, value: unknown): z.output<T> {
 
 export function makeCard(tool: PluginTool, args: JsonObject, raw?: unknown, identity: { plugin: string; account?: string; device?: string } = { plugin: tool.name }) {
   const input: z.infer<typeof fallbackInput> & { verb?: string } = raw === undefined ? parse(fallbackInput, fallback(tool, args)) : parse(previewInput, raw);
+  return normalize(input, args, identity, tool);
+}
+
+export function eventBlocks(blocks: unknown) {
+  if (blocks === undefined) return undefined;
+  try {
+    const input = parse(fallbackInput, { title: "Event", blocks });
+    return normalize(input, {}, { plugin: "Event" }).blocks;
+  } catch {
+    // A bad optional rendering must never reject a service event or stop the cursor.
+    return undefined;
+  }
+}
+
+function normalize(input: z.infer<typeof fallbackInput> & { verb?: string }, args: JsonObject, identity: { plugin: string; account?: string; device?: string }, tool?: PluginTool) {
   const ids = new Set<string>();
   const blocks = input.blocks.map((b, i): CardBlock => {
     const fail = (why: string): never => {
@@ -106,6 +121,7 @@ export function makeCard(tool: PluginTool, args: JsonObject, raw?: unknown, iden
           }),
         };
       case "choice": {
+        if (!tool) return fail("event choice");
         return choiceBlock(b, tool, args, ids, fail);
       }
       default:

@@ -3,6 +3,7 @@ import { letterText } from "@cove/backend/ops";
 import { create } from "zustand";
 import type { UploadedFile } from "../../../shared/bridge";
 import type { Attachment } from "../conversation";
+import { deliveryPreview } from "../data/event-delivery";
 import { scoped, unscoped } from "../data/view";
 import type { Agent, Target } from "../shared";
 
@@ -102,7 +103,7 @@ export const useRestoredDraft = create<Record<string, number>>(() => ({}));
 export function restoreInputs(key: string, rows: readonly PendingInput[]) {
   if (!rows.length) return;
   const text = rows
-    .map((input) => letterText(inputText(input.parts), input.ext))
+    .map((input) => deliveryPreview(input.ext) ?? letterText(inputText(input.parts), input.ext))
     .filter(Boolean)
     .join("\n");
   putBack(

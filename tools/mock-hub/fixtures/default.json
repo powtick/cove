@@ -5406,7 +5406,7 @@
             "description": "An example: one event a minute, and notes to read and add",
             "icon": "icon.png",
             "version": "0.1.0",
-            "cove": "0.1.18",
+            "cove": "0.1.26",
             "server": ["bun", "src/server.ts"],
             "runs_on": "hub",
             "skill": "skill/SKILL.md",
@@ -5457,9 +5457,15 @@
                 "title": "Add a note",
                 "description": "Adds one note.",
                 "access": "write",
+                "choices": ["book"],
+                "confirm": true,
                 "input_schema": {
                   "type": "object",
                   "properties": {
+                    "book": {
+                      "type": "string",
+                      "enum": ["personal", "work"]
+                    },
                     "text": {
                       "type": "string",
                       "description": "The note's text.",

@@ -12,6 +12,7 @@ export const SessionTopicSchema = z
   .object({
     id: Id,
     name: z.string(),
+    repo: z.string().optional().describe("Checkout of the main session, on the destination list."),
     main_session: Id.describe("The session the user talks to. It can be closed while the topic goes on."),
     open: z.int().nonnegative().describe("Its sessions that are not closed, the main one included."),
     waiting: z.int().nonnegative().describe("Those of them that wait for the user."),

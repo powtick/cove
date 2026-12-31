@@ -94,7 +94,7 @@ describe("cove task create", () => {
 });
 
 test("cove task edit changes only what is given", () => {
-  expect(params("edit", "t1", "--version", "3", "--name", "New name")).toEqual({ task: "t1", version: 3, changes: { name: "New name" } });
+  expect(params("edit", "t1", "--version", "3", "--name", "New name")).toEqual({ task: "t1", request_id: "request", explicit_change: true, version: 3, changes: { name: "New name" } });
   expect(params("edit", "t1", "--version", "3", "--every", "10m").changes).toEqual({ triggers: [{ kind: "schedule", rule: { kind: "every", minutes: 10 }, timezone: "Asia/Shanghai" }] });
   expect(parse("edit", "t1", "--name", "New name")).toMatchObject({ kind: "error" });
   expect(parse("edit", "t1", "--version", "3", "--agent", "claude")).toMatchObject({ kind: "error" });

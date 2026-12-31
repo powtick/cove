@@ -76,6 +76,8 @@ export const RECOVERY_SCRYPT = { n: 2 ** 17, r: 8, p: 1 } as const;
 export const BACKUP_DAILY_LOCAL_HOUR = 3;
 
 /** Scheduled tasks keep this many of their latest finished runs. */
+export const TASK_EVENT_LIMIT = 30;
+export const TASK_EVENT_WINDOW_MS = HOUR_MS;
 export const TASK_RUNS_KEPT = 500;
 /** Most runs of one scheduled task at the same time. */
 export const TASK_RUNNING_MAX = 10;
@@ -235,6 +237,7 @@ export const PRESENCE_SESSIONS_MAX = 8;
 /** Interval for coalescing presence reports during continuous activity. */
 export const PRESENCE_REPORT_INTERVAL_MS = 30 * SECOND_MS;
 /** A phone is notified when the desktop alert was not acted on for this long. */
+export const PLUGIN_EVENT_NOTICE_MS = 1000;
 export const PUSH_ESCALATE_MS = 3 * MINUTE_MS;
 export const APNS_JWT_REFRESH_MS = 50 * MINUTE_MS;
 export const APNS_REQUEST_TIMEOUT_MS = 15 * SECOND_MS;
@@ -355,6 +358,8 @@ export const PLUGIN_FIELDS_MAX = 100;
 export const PLUGIN_CLONE_TIMEOUT_MS = 2 * MINUTE_MS;
 export const PLUGIN_ICON_MAX_BYTES = 128 * 1024;
 export const PLUGIN_SKILL_MAX_BYTES = 32 * 1024;
+/** Bound the whole input, including the instruction, envelope and any title-only history. */
+export const PLUGIN_EVENT_INPUT_MAX_BYTES = 6 * MIB;
 export const PLUGIN_EVENT_TITLE_MAX_CHARS = 200;
 export const PLUGIN_EVENT_SUMMARY_MAX_CHARS = 500;
 export const PLUGIN_EVENT_BODY_MAX_CHARS = 64 * 1024;

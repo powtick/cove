@@ -33,6 +33,8 @@ export interface CoveEvent {
   title: string;
   summary?: string;
   body?: string;
+  /** Read-only presentation. Keep body as the fallback for older clients. */
+  blocks?: ContentBlock[];
   link?: { label: string; url: string };
   actor?: Account & { me?: boolean; trusted?: boolean };
 }

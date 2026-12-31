@@ -129,7 +129,10 @@ extension AppCoordinator {
 
     /// What only a plugin's own page needs of it: its manifest and its settings.
     public func pluginDetails(_ plugin: String, in domain: DomainModel) async throws(PluginFailure) -> PluginGetResult {
-        try await pluginCall(CoveOps.pluginGet, PluginGetParams(plugin: plugin), in: domain)
+        #if DEBUG
+            if let sample = inbox.sampleEvents, sample.info.plugin.id == plugin { return sample.info }
+        #endif
+        return try await pluginCall(CoveOps.pluginGet, PluginGetParams(plugin: plugin), in: domain)
     }
 
     /// A plugin's picture (PNG). The id is the picture's hash, so it is read once.
@@ -287,11 +290,36 @@ extension AppCoordinator {
         domain.plugins.accept(try await longPluginCall(CoveOps.pluginUpgrade, params, in: domain).plugin)
     }
 
+    public func sendTestEvent(_ plugin: String, type: String, in domain: DomainModel) async throws(PluginFailure) {
+        #if DEBUG
+            if let sample = inbox.sampleEvents {
+                sample.test(in: domain)
+                return
+            }
+        #endif
+        _ = try await pluginCall(CoveOps.pluginSendTest, .init(plugin: plugin, type: type), in: domain)
+    }
+
+    public func setEventInbox(_ plugin: String, version: Int, rule: PluginUpdateParams.Inbox, in domain: DomainModel)
+        async throws(PluginFailure)
+    {
+        #if DEBUG
+            if let sample = inbox.sampleEvents {
+                sample.save(rule, in: domain)
+                return
+            }
+        #endif
+        let params = PluginUpdateParams(plugin: plugin, version: version, inbox: rule)
+        domain.plugins.accept(try await pluginCall(CoveOps.pluginUpdate, params, in: domain).plugin)
+    }
+
     fileprivate func pluginEvents(
         _ plugin: String, type: String, after: String?, in domain: DomainModel
     ) async throws(PluginFailure) -> PluginEventsResult {
-        try await pluginCall(
-            CoveOps.pluginEvents, PluginEventsParams(plugin: plugin, type: type, after: after, limit: 30), in: domain)
+        do {
+            return try await eventPage(
+                .init(plugin: plugin, type: type, withSources: after == nil, after: after, limit: 10), in: domain)
+        } catch { throw PluginFailure(error) }
     }
 }
 
@@ -299,6 +327,7 @@ extension AppCoordinator {
 @MainActor
 @Observable
 public final class PluginEventFeed {
+    public private(set) var sources: [PluginAccount] = []
     public private(set) var items: [PluginEvent] = []
     public private(set) var isLoaded = false
     public private(set) var failure: PluginFailure?
@@ -332,6 +361,7 @@ public final class PluginEventFeed {
         defer { loading = false }
         do {
             let page = try await read(after)
+            if after == nil { sources = page.sources ?? [] }
             items = after == nil ? page.items : items + page.items
             next = page.next
             failure = nil

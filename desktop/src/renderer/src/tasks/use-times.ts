@@ -19,13 +19,14 @@ export interface Times {
 const UNKNOWN: Times = { at: [], invalid: false };
 const NEVER: Times = { at: [], invalid: true };
 
-type UseTimes = (domain: string, rule: Rule, tz: string) => Times;
+type UseTimes = (domain: string, rule: Rule | undefined, tz: string) => Times;
 
 /** The next runs of a rule. In the App the hub computes them; the last answer stays while the next is on its way. */
 export const useNextRuns: UseTimes = live ? hubTimes(live) : useSampleTimes;
 
-function useSampleTimes(_domain: string, rule: Rule, tz: string): Times {
+function useSampleTimes(_domain: string, rule: Rule | undefined, tz: string): Times {
   const now = useStore((s) => s.snap.now);
+  if (!rule) return UNKNOWN;
   const at = nextRuns(rule, tz, now);
   return { at, invalid: at.length === 0 };
 }
@@ -33,7 +34,7 @@ function useSampleTimes(_domain: string, rule: Rule, tz: string): Times {
 function hubTimes(runtime: HubDataRuntime): UseTimes {
   return (domain, rule, tz) => {
     const [times, setTimes] = useState(UNKNOWN);
-    const reachable = useReachable(domain);
+    const reachable = useReachable(domain) && !!rule;
     const asked = JSON.stringify({ rule, tz });
     // Times pass: what is shown is read again as each of them does.
     const now = useStore((s) => s.snap.now);

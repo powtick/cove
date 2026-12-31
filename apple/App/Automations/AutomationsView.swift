@@ -96,7 +96,8 @@ struct AutomationsView: View {
             Button {
                 onOpen(id)
             } label: {
-                AutomationRow(domain: domain, task: task, failure: coordinator.automationFailure(id))
+                AutomationRow(
+                    coordinator: coordinator, domain: domain, task: task, failure: coordinator.automationFailure(id))
             }
             .buttonStyle(.coveListRow)
             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
@@ -116,6 +117,7 @@ struct AutomationsView: View {
 
 /// One automation: when, what, how its last run went and when that was, its last runs. The whole row opens its page.
 private struct AutomationRow: View {
+    let coordinator: AppCoordinator
     let domain: DomainModel
     let task: CoveTask
     let failure: SessionFailure?
@@ -123,7 +125,7 @@ private struct AutomationRow: View {
     @Environment(\.dynamicTypeSize) private var textSize
 
     private var held: Bool { task.paused || domain.holdsAutomations }
-    private var next: Date? { held ? nil : task.nextAt?.date }
+    private var next: Date? { held || task.event != nil ? nil : task.nextAt?.date }
     private var lines: Int { textSize.isAccessibilitySize ? 2 : 1 }
 
     var body: some View {
@@ -132,10 +134,18 @@ private struct AutomationRow: View {
                 .alignmentGuide(.firstTextBaseline) { $0[.bottom] - $0.height / 6 }
             VStack(alignment: .leading, spacing: CoveTheme.Space.tight) {
                 HStack(alignment: .firstTextBaseline, spacing: CoveTheme.Space.s1) {
-                    Text(verbatim: task.schedule.map { AutomationText.rule($0.rule, zone: $0.timezone) } ?? task.name)
-                        .font(CoveTheme.Typography.bodyMedium)
-                        .foregroundStyle(held ? CoveTheme.Colors.text2 : CoveTheme.Colors.text)
-                        .lineLimit(2)
+                    Group {
+                        if let event = task.event {
+                            AutomationEventTitle(coordinator: coordinator, domain: domain, event: event)
+                        } else {
+                            Text(
+                                verbatim: task.schedule.map { AutomationText.rule($0.rule, zone: $0.timezone) }
+                                    ?? task.name)
+                        }
+                    }
+                    .font(CoveTheme.Typography.bodyMedium)
+                    .foregroundStyle(held ? CoveTheme.Colors.text2 : CoveTheme.Colors.text)
+                    .lineLimit(2)
                     Spacer(minLength: 0)
                     if !textSize.isAccessibilitySize { RunStrip(runs: task.recentRuns, next: next) }
                 }

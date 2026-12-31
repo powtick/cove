@@ -6,11 +6,7 @@
   "images": [
     {
       "idiom": "universal",
-      "filename": "automation.svg"
+      "filename": "badge.svg"
     }
-  ],
-  "properties": {
-    "preserves-vector-representation": true,
-    "template-rendering-intent": "template"
-  }
+  ]
 }

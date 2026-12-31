@@ -1,31 +1,34 @@
-import { Check, GitFork, MessageSquare, MessagesSquare, SquarePen } from "lucide-react";
-import { useMemo, useRef } from "react";
+import { Check, GitFork } from "lucide-react";
+import { type ReactNode, useMemo, useRef, useState } from "react";
 import { agentIdOf } from "../../../shared/agents";
+import { live } from "../data/live";
+import { scoped, unscoped } from "../data/view";
 import { maxAttachmentsFor, useAttachLimit } from "../detail/attach-limit";
 import { AgentPill, ModelPicker } from "../detail/Choices";
 import { ComposerBox } from "../detail/ComposerBox";
-import { Chip, TargetChips } from "../detail/NewSessionTarget";
+import { TargetChips } from "../detail/NewSessionTarget";
 import { startAgent, useAgentsOn } from "../detail/new-session";
 import { Pills } from "../detail/SessionPills";
+import { DestinationPicker } from "../events/DestinationPicker";
+import type { Destination } from "../events/destinations";
 import { useT } from "../i18n";
 import { rememberModel } from "../settings/last-model";
-import { canAttachFiles, connectionOf, deviceTarget, folderAt, hasModel, type NewAction, onlyDomain, projectOf, type Snapshot, type TaskAction, targetOf, writesCommands } from "../shared";
+import { canAttachFiles, connectionOf, deviceTarget, folderAt, hasChat, hasModel, type NewAction, onlyDomain, projectOf, type Snapshot, type TaskAction, targetOf, writesCommands } from "../shared";
 import { useStore } from "../store";
-import { DropMenu, MenuItem, MenuSeparator } from "../ui/ContextMenu";
+
 import { Icon } from "../ui/Icon";
 import type { TaskLaunch } from "./launch";
 import { sessionTo } from "./outcome";
 
 /**
  * What it does: the new-session page's box, saved instead of sent. Over it, whether each run opens a session of its
- * own or all go on in the same one, then the device, the folder, and whether the session gets a worktree. `written`:
- * what it does as it is saved; one made on the command line can write to a session that was there before it.
+ * own or goes on in an existing one. Topics follow the current lead at dispatch.
  */
 export function LaunchFields({
   domain,
   action,
   same,
-  written,
+  attachment,
   launch,
   draftKey,
   onChange,
@@ -34,7 +37,7 @@ export function LaunchFields({
   domain: string;
   action: TaskAction;
   same: boolean;
-  written: TaskAction | undefined;
+  attachment: ReactNode;
   launch: TaskLaunch;
   draftKey: string;
   onChange: (action: TaskAction) => void;
@@ -49,21 +52,24 @@ export function LaunchFields({
   const mine = action.kind === "new" ? action : null;
   const command = mine !== null && writesCommands(mine.agent);
   const { prompt: text, attachments } = action;
+  const [stored, pick] = useState<Destination>(() => initial(snap, action, same));
+  const destination = mine ? { ...stored, mode: same ? ("same" as const) : ("new_session" as const) } : stored;
+  const choose = (next: Destination) => {
+    pick(next);
+    if (next.mode === "same" || next.mode === "new_session") return onSame(next.mode === "same");
+    const scope = (id: string) => (live ? scoped(domain, id) : id);
+    const topic = next.mode === "topic" ? next.topic : undefined;
+    const id = next.mode === "session" ? next.session?.id : topic?.lead;
+    onChange({ kind: "send", session: id ? scope(id) : "", ...(topic && { topic: scope(topic.id) }), prompt: text, attachments });
+  };
   return (
     <div ref={box} className={`flex flex-col gap-1 ${command ? "command-box" : ""}`}>
       <div className="flex min-w-0 flex-wrap items-center gap-x-tight">
-        <SessionChoice
-          snap={snap}
-          action={action}
-          same={same && !command}
-          only={command}
-          written={written?.kind === "send" ? written : undefined}
-          onSame={onSame}
-          onWritten={(to) => onChange({ ...to, prompt: text, attachments })}
-        />
+        {!command && <DestinationPicker domain={domain} value={destination} onChange={choose} automation />}
         {mine && <Where snap={snap} action={mine} prompt={prompt} onChange={onChange} />}
       </div>
       <ComposerBox
+        above={attachment}
         draftKey={draftKey}
         label={t("detail.prompt")}
         tall
@@ -72,68 +78,22 @@ export function LaunchFields({
         placeholder={t(command ? "detail.runCommand" : "newSession.describe")}
         attach={{ limit, maxFiles: maxAttachmentsFor(domain), faded: mine !== null && !canAttachFiles(mine.agent), asFiles: mine !== null && !launch.image }}
         left={mine && <Pills config={launch.left} onSelect={(option, value) => onChange({ ...mine, config: { ...mine.config, [option]: value } })} />}
-        right={mine && <Agent action={mine} launch={launch} onChange={onChange} />}
+        right={mine && <Agent messagesOnly={!!attachment} action={mine} launch={launch} onChange={onChange} />}
         onText={(next) => onChange({ ...action, prompt: next })}
       />
     </div>
   );
 }
 
-type SendAction = Extract<TaskAction, { kind: "send" }>;
-
-/** A new session each time, or the same one: the first run opens it. A command's terminal ends with it, so it has `only` the first. */
-function SessionChoice({
-  snap,
-  action,
-  same,
-  only,
-  written,
-  onSame,
-  onWritten,
-}: {
-  snap: Snapshot;
-  action: TaskAction;
-  same: boolean;
-  only: boolean;
-  written: SendAction | undefined;
-  onSame: (same: boolean) => void;
-  onWritten: (action: SendAction) => void;
-}) {
-  const t = useT();
-  const sends = action.kind === "send";
-  const sentTo = (to: SendAction) => {
-    const target = sessionTo(snap, to);
-    return target ? t("tasks.sendTo", { session: target.title || t("detail.untitled") }) : t("tasks.sessionGone");
-  };
-  return (
-    <DropMenu
-      label={t("tasks.session")}
-      className="min-w-0 rounded-item"
-      trigger={
-        <Chip icon={sends ? MessagesSquare : same ? MessageSquare : SquarePen} text={sends ? sentTo(action) : t(same ? "tasks.same" : "tasks.everyNew")} missing={sends && !sessionTo(snap, action)} />
-      }
-      menu={
-        <>
-          <MenuItem icon={SquarePen} checked={!sends && !same} onClick={() => onSame(false)}>
-            {t("tasks.everyNew")}
-          </MenuItem>
-          {!only && (
-            <MenuItem icon={MessageSquare} checked={!sends && same} onClick={() => onSame(true)}>
-              {t("tasks.same")}
-            </MenuItem>
-          )}
-          {written && (
-            <>
-              <MenuSeparator />
-              <MenuItem icon={MessagesSquare} checked={sends} onClick={() => onWritten(written)}>
-                {sentTo(written)}
-              </MenuItem>
-            </>
-          )}
-        </>
-      }
-    />
-  );
+function initial(snap: Snapshot, action: TaskAction, same: boolean): Destination {
+  if (action.kind === "new") return { mode: same ? "same" : "new_session" };
+  const plain = (key: string) => unscoped(key)?.id ?? key;
+  const s = sessionTo(snap, action);
+  if (action.topic) {
+    const topic = snap.topics?.find((t) => t.id === action.topic);
+    return { mode: "topic", topic: { id: plain(action.topic), lead: plain(action.session), title: topic?.name ?? action.topic, detail: s?.repo ?? "" } };
+  }
+  return { mode: "session", session: { id: plain(action.session), title: s?.title || action.session, detail: "", ...(s && { agent: s.agent }) } };
 }
 
 /** The new-session page's device and project; a git project can give each run a worktree of its own. */
@@ -178,12 +138,12 @@ function Where({ snap, action, prompt, onChange }: { snap: Snapshot; action: New
   );
 }
 
-function Agent({ action, launch, onChange }: { action: NewAction; launch: TaskLaunch; onChange: (action: NewAction) => void }) {
+function Agent({ messagesOnly, action, launch, onChange }: { messagesOnly: boolean; action: NewAction; launch: TaskLaunch; onChange: (action: NewAction) => void }) {
   const agents = useAgentsOn(action.machine);
   const { service: _service, ...rest } = action;
   return (
     <>
-      <AgentPill agent={action.agent} agents={agents} onPick={(agent) => agent !== action.agent && onChange({ ...rest, agent, config: {} })} />
+      <AgentPill agent={action.agent} agents={messagesOnly ? agents.filter(hasChat) : agents} onPick={(agent) => agent !== action.agent && onChange({ ...rest, agent, config: {} })} />
       {hasModel(action.agent) && launch.choice.model !== "" && (
         <ModelPicker
           groups={launch.groups}

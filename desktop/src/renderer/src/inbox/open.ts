@@ -3,6 +3,7 @@ import { markSeenOnHub } from "../data/actions";
 import { live } from "../data/live";
 import { pointAt } from "../data/notice-open";
 import { keep, lookUp } from "../data/peers";
+import { dismissEvent, showEvent } from "../events/panel";
 import { type Matter, matterSession } from "../shared";
 import { useStore } from "../store";
 import { openTask } from "../tasks/store";
@@ -14,6 +15,9 @@ import { openDecision } from "./store";
  * no session opens its automation. Looking at it leaves it where it is.
  */
 export function openEntry(entry: Matter): void {
+  if (entry.event && entry.plugin)
+    return showEvent({ domain: entry.domain, plugin: entry.plugin, id: entry.request, entry: entry.id, title: entry.title, icon: entry.pluginIcon, name: entry.pluginName });
+  dismissEvent();
   openDecision(entry.card === "plugin" ? entry.id : undefined);
   if (entry.card === "plugin") {
     useStore.getState().closeBeside();

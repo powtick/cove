@@ -1,14 +1,15 @@
-import { Check, Clock, Undo2 } from "lucide-react";
+import { Check, Clock, Undo2, Zap } from "lucide-react";
 import { useEffect, useRef } from "react";
+import { useEventPanel } from "../events/panel";
 import { useT } from "../i18n";
 import { AgentMark, Logo } from "../marks/AgentMark";
-import { Automation } from "../marks/automation";
+
 import { besideOf } from "../panes";
-import { PluginIcon } from "../plugins/Parts";
+import { MarkTile, PluginIcon } from "../plugins/Parts";
 import { type Matter, matterSession, pastTime, STRINGS, sessionTitle } from "../shared";
 import { useStore } from "../store";
 import { Button } from "../ui/Form";
-import { Icon } from "../ui/Icon";
+
 import { IconButton } from "../ui/IconButton";
 import { openEntry } from "./open";
 import { moveEntry, undo, useInbox } from "./store";
@@ -23,11 +24,13 @@ export function EntryRow({ entry, moved, inside }: { entry: Matter; moved: boole
   const when = useStore((s) => pastTime(entry.at, s.snap.now, s.snap.time_zone, t));
   const strings = useStore((s) => STRINGS[s.lang]);
   const session = useStore((s) => matterSession(s.snap, entry));
-  const approval = useInbox((s) => s.approval);
+  const selectedEvent = useEventPanel((s) => s.source?.entry);
+  const approval = useInbox((s) => s.approval ?? selectedEvent);
   const onSession = useStore((s) => entry.session !== undefined && besideOf(s)?.id === entry.session);
   const on = approval !== undefined ? approval === entry.id : entry.card !== "plugin" && onSession;
   const text = entryText(strings, entry);
-  const title = entry.task === undefined && session ? sessionTitle(session, t) : entry.title;
+  const e = entry.event;
+  const title = e ? eventSubtitle(e, t, entry.pluginName ?? "") : entry.task === undefined && session ? sessionTitle(session, t) : entry.title;
   const agent = session?.agent ?? entry.agent;
   const task = entry.task ?? session?.task;
   const owner = entry.pluginName ?? (task ? t("nav.tasks") : "");
@@ -104,15 +107,7 @@ function InboxMark({ entry, agent, task, moved }: { entry: Matter; agent: Matter
         <AgentMark agent={agent} attention={entry.seen || moved ? "idle" : "done"} />
       ) : (
         <span className="inbox-owner" data-plugin-mark={entry.plugin} data-automation-mark={entry.plugin ? undefined : task}>
-          <span className="inbox-ground">
-            {entry.plugin ? (
-              <PluginIcon domain={entry.domain} icon={entry.pluginIcon} />
-            ) : (
-              <span className="flex size-full items-center justify-center rounded-row bg-automation text-badge-ink">
-                <Icon icon={Automation} />
-              </span>
-            )}
-          </span>
+          <span className="inbox-ground">{entry.plugin ? <PluginIcon domain={entry.domain} icon={entry.pluginIcon} /> : <MarkTile symbol={Zap} />}</span>
           {badge && (
             <span data-agent-badge={badge}>
               <Logo agent={badge} mono />
@@ -122,4 +117,8 @@ function InboxMark({ entry, agent, task, moved }: { entry: Matter; agent: Matter
       )}
     </span>
   );
+}
+
+function eventSubtitle(e: NonNullable<Matter["event"]>, t: ReturnType<typeof useT>, fallback: string) {
+  return [e.test && t("plugins.test"), e.actor, e.source, e.count > 1 && t("eventsUI.count", { n: e.count })].filter(Boolean).join(" · ") || fallback;
 }

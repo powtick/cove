@@ -1,19 +1,17 @@
 // The module `plugins` put together, for the hub's start and its gateway.
 import { readFile, stat } from "node:fs/promises";
-
-import type { PluginEvent } from "../../../ops/index.js";
 import type { SpawnChild } from "../../../platform/child.js";
 import type { Scheduler } from "../../../platform/clock.js";
 import type { SecretBox } from "../../../platform/crypto.js";
-import type { SqlDatabase } from "../../../platform/db.js";
 import type { CommandRunner } from "../../../platform/process.js";
-import type { Clock } from "../../../shared/clock.js";
 import { PLUGIN_PACKAGE_MAX_BYTES } from "../../../shared/constants.js";
 import type { Logger } from "../../../shared/log.js";
 import { getFile } from "../../db/repos/files.js";
 import type { AttachmentStore } from "../../files/store.js";
 import { type Outcome, ok, refuse } from "../../outcome.js";
 import { type ApprovalPorts, Approvals } from "./approvals.js";
+import { Deliveries } from "./deliver.js";
+import type { EventPorts } from "./events.js";
 import { PluginFiles } from "./files.js";
 import { Libraries } from "./libraries.js";
 import type { RepositoryHttp } from "./repository.js";
@@ -32,6 +30,7 @@ export interface PluginMachine {
 
 export interface PluginModule {
   readonly plugins: Plugins;
+  readonly deliveries: Deliveries;
   readonly approvals: Approvals | undefined;
   readonly libraries: Libraries;
   readonly files: PluginFiles;
@@ -40,18 +39,14 @@ export interface PluginModule {
   readonly changed: (plugins: readonly string[]) => void;
 }
 
-export interface PluginModuleDeps {
-  readonly db: SqlDatabase;
-  readonly clock: Clock;
+export interface PluginModuleDeps extends EventPorts {
   readonly scheduler: Scheduler;
-  readonly newId: () => string;
   readonly secretBox: SecretBox;
   readonly approval?: Pick<ApprovalPorts, "inboxChanged" | "announce" | "tell"> | undefined;
   readonly hubVersion: string;
   readonly attachments: AttachmentStore;
   readonly log: Logger;
   readonly changed: (plugins: readonly string[]) => void;
-  readonly received: (event: PluginEvent) => void;
 }
 
 export function pluginModule(machine: PluginMachine, deps: PluginModuleDeps): PluginModule {
@@ -62,6 +57,7 @@ export function pluginModule(machine: PluginMachine, deps: PluginModuleDeps): Pl
     files,
     changed,
     plugins,
+    deliveries: new Deliveries(deps),
     approvals: deps.approval && new Approvals({ ...deps, ...deps.approval }, plugins),
     libraries: new Libraries({ db, clock, newId, files, hubVersion, http: machine.http }),
     upload: async (ref) => {

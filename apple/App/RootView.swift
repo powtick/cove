@@ -147,6 +147,12 @@ struct RootView: View {
             }
         }
         .environment(\.pluginCoordinator, coordinator)
+        .environment(
+            \.eventRoutes,
+            EventRoutes(
+                conversation: { AnyView(routeDestinationView(.session($0), embedded: true)) },
+                jump: { openRoute(.session($0)) })
+        )
         .modifier(NotificationRouting(notifications: notifications, coordinator: coordinator, open: openNotification))
         #if DEBUG
             .modifier(DebugNotification(coordinator: coordinator, open: openNotification))
@@ -415,7 +421,7 @@ struct RootView: View {
         switch destination {
         case .session(let id): route = .session(id)
         case .automation(let id): route = .automation(id)
-        case .approval(let id):
+        case .inbox(let id):
             path = []
             splitRoute = nil
             splitDetailPath = []

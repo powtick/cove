@@ -25,6 +25,13 @@
     "query": {
       "type": "string"
     },
+    "recent": {
+      "description": "Newest activity first, including across groups.",
+      "type": "boolean"
+    },
+    "agents_only": {
+      "type": "boolean"
+    },
     "device": {
       "type": "string",
       "minLength": 1

@@ -22,7 +22,7 @@ struct HomeMoreMenu: View {
                 Button {
                     onOpenModule(.tasks)
                 } label: {
-                    Label("Automations", image: "automation")
+                    Label("Automations", systemImage: "bolt")
                     if coordinator.hasFailedScheduledTask { Text("An automation failed") }
                 }
             }

@@ -101,6 +101,7 @@ export const ERROR_GUIDE = {
   no_update_available: ["There is no applicable upgrade.", "Read cove domain get for the available and installed versions."],
   version_changed: ["The available release changed since selection.", "Refresh cove domain get and confirm the newly advertised version."],
   invalid_rule: ["The task's schedule rule is invalid.", "Read the reason and correct the schedule or time zone."],
+  no_matching_event: ["No matching event.", "Check the plugin, event type and source with cove plugin events, or send a test event."],
   once_done: ["The one-time task already ran.", "Create a new schedule or run the task explicitly when appropriate."],
   run_started: ["The execution already started.", "Interrupt it in its session instead."],
   device_not_usable: ["The selected device cannot run this task.", "Choose an eligible node from cove device ls."],

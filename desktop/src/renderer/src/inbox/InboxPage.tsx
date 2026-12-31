@@ -1,8 +1,9 @@
 import { ChevronDown, ChevronLeft, ChevronRight, ListTree } from "lucide-react";
-import { type ReactNode, useMemo, useRef } from "react";
+import { type ReactNode, useEffect, useMemo, useRef } from "react";
 import { INBOX_OPS } from "../data/ops-state";
 import { Beside, ToSessions } from "../detail/Beside";
 import { OpsBanner } from "../detail/OpsBanner";
+import { useEventPanel } from "../events/panel";
 import { useT } from "../i18n";
 import { DomainMark } from "../marks/DomainMark";
 import { useModuleOn } from "../nav/modules";
@@ -20,10 +21,11 @@ import { IconButton } from "../ui/IconButton";
 import { walkRows } from "../ui/rows";
 import { useDrawerFocus } from "./drawer-focus";
 import { EntryRow } from "./EntryRow";
+import { openEntry } from "./open";
 import { PluginDecision } from "./PluginDecision";
 import { foldTopic, openDecision, showTab, showType, useInbox } from "./store";
 
-const NAMES: Record<MatterType, string> = { sessions: "nav.sessions", topics: "nav.topics", tasks: "nav.tasks" };
+const NAMES: Record<MatterType, string> = { sessions: "nav.sessions", topics: "nav.topics", tasks: "nav.tasks", plugins: "nav.plugins" };
 
 function useView() {
   const snap = useStore((s) => s.snap);
@@ -42,9 +44,14 @@ export function InboxPage() {
   const t = useT();
   const view = useView();
   const beside = useStore((s) => besideOf(s)?.id);
+  const viewing = useEventPanel((s) => s.source?.viewing);
   const approval = useInbox((s) => s.approval !== undefined && s.entries.find((entry) => entry.id === s.approval && entry.card === "plugin"));
   const decision = useInbox((s) => (s.approval === undefined ? undefined : s.decisions[s.approval]));
+  const notified = useInbox((s) => s.approval !== undefined && s.entries.find((e) => e.id === s.approval && e.event));
   const page = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (notified) openEntry(notified);
+  }, [notified]);
   const list = useRef<HTMLDivElement>(null);
   useDrawerFocus(page, approval ? approval.id : undefined, beside !== undefined);
   const { closeBeside } = useStore.getState();
@@ -77,14 +84,16 @@ export function InboxPage() {
       </main>
       {/* Under the session opened from it the card stays, so Back finds it as it was. */}
       {approval && decision && <PluginDecision key={approval.id + approval.kind} entry={approval} decision={decision} covered={beside !== undefined} />}
-      <Beside
-        start={approval && <IconButton icon={ChevronLeft} label={t("inbox.backCard")} onClick={closeBeside} />}
-        action={(pane) => <Away pane={pane} />}
-        onClose={() => {
-          openDecision(undefined);
-          closeBeside();
-        }}
-      />
+      {!viewing && (
+        <Beside
+          start={approval && <IconButton icon={ChevronLeft} label={t("inbox.backCard")} onClick={closeBeside} />}
+          action={(pane) => <Away pane={pane} />}
+          onClose={() => {
+            openDecision(undefined);
+            closeBeside();
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -104,8 +113,9 @@ function TypeFilter({ counts }: { counts: View["types"] }) {
   const t = useT();
   const type = useInbox((s) => s.type);
   const topics = useModuleOn("topics");
+  const plugins = useModuleOn("plugins");
   const tasks = useModuleOn("automations");
-  const types: MatterType[] = ["sessions", ...(topics ? (["topics"] as const) : []), ...(tasks ? (["tasks"] as const) : [])];
+  const types: MatterType[] = ["sessions", ...(topics ? (["topics"] as const) : []), ...(tasks ? (["tasks"] as const) : []), ...(plugins ? (["plugins"] as const) : [])];
   const name = type ? t(NAMES[type]) : t("inbox.allTypes");
   return (
     <span className="flex shrink-0" data-inbox-type={type ?? "all"}>

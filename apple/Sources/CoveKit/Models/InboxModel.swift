@@ -22,6 +22,7 @@ public struct CardDraft: Hashable, Sendable {
 @MainActor
 @Observable
 public final class InboxModel {
+    var eventLaunch: [String: TaskAction.Create] = [:]
     public var notifiedApproval: ScopedEntryID?
     public var tab = InboxItem.Tab.todo
     /// The one source the page is narrowed to; nil for all.
@@ -50,6 +51,7 @@ public final class InboxModel {
     @ObservationIgnored private var turn = 0
     #if DEBUG
         /// Takes the marks of the sample data, which has no hub.
+        @ObservationIgnored public var sampleEvents: EventFixture?
         @ObservationIgnored public var sampleCards: [String: PluginApprovalResult] = [:]
         @ObservationIgnored public var sample: ((InboxItem, InboxMove.Target) -> Void)?
 

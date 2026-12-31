@@ -131,7 +131,7 @@ async function startTarget(seed: Seed, block: Block | undefined, resources: Asyn
     if (found === undefined) throw new Error(`no fixture node on ${device}`);
     return found;
   };
-  if (block === "B4" || block === "B6") await connectFixtureNode(app, node(ids.personalDevice), { seed, time: clock, generateId: newId, block });
+  if (block === "B4" || block === "B6" || block === "B10") await connectFixtureNode(app, node(ids.personalDevice), { seed, time: clock, generateId: newId, block });
   const emitPending =
     seed.kind === "variant" && seed.variant === "notify_pending" ? await pendingFixture(app, node(ids.personalDevice), { seed, time: clock, generateId: newId, block: "B9" }) : undefined;
   if (seed.kind === "request_recovery") await node(ids.personalDevice).setConnected(true);

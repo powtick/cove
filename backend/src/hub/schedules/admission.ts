@@ -5,7 +5,7 @@ import type { PausedReason, TaskRow } from "../db/repos/tasks.js";
 
 /** Whether a task's scheduled runs in the queue have to wait for the user to resume. A one-time task that is over still finishes its queue. */
 export function isHeld(task: { readonly paused_reason: PausedReason | null }, domainPaused: boolean): boolean {
-  return domainPaused || task.paused_reason === "user" || task.paused_reason === "restored";
+  return domainPaused || task.paused_reason === "event_limit" || task.paused_reason === "user" || task.paused_reason === "restored";
 }
 
 /** The queued runs that may start now, oldest first. One started by hand never waits for a paused schedule. */

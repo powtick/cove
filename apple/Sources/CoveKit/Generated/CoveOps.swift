@@ -187,7 +187,7 @@ public enum CoveOps {
     public static let taskList = CoveMethod<TaskListParams, TaskListResult>(name: "_cove/task/list")
     /// One task and its next 3 run times (the hub computes them).
     public static let taskGet = CoveMethod<TaskGetParams, TaskGetResult>(name: "_cove/task/get")
-    /// Makes a task. The target device must be in the domain and the target session open. A task that writes to a session has `max_running` 1 and does not close it.
+    /// Makes a task. The target device must be in the domain. Archived destinations resume with the message. A task that writes to a session has `max_running` 1 and does not close it.
     public static let taskCreate = CoveMethod<TaskCreateParams, TaskCreateResult>(name: "_cove/task/create")
     /// Changes a task. Queued runs start with the changed task. A new time for a one-time task that already ran arms it again.
     public static let taskUpdate = CoveMethod<TaskUpdateParams, TaskCreateResult>(name: "_cove/task/update")
@@ -199,7 +199,7 @@ public enum CoveOps {
     public static let taskPause = CoveMethod<TaskPauseParams, TaskCreateResult>(name: "_cove/task/pause")
     /// Resumes a paused task from its next time. A one-time task whose time has passed cannot resume.
     public static let taskResume = CoveMethod<TaskResumeParams, TaskCreateResult>(name: "_cove/task/resume")
-    /// Runs a task now, paused or not. Over `max_running` it is queued.
+    /// Runs a task now. An event task uses the given matching event or its latest match.
     public static let taskRun = CoveMethod<TaskRunParams, TaskRunResult>(name: "_cove/task/run")
     /// Takes a queued run out of the queue: it is recorded as skipped (`cancelled`). A run that started cannot be cancelled (`run_started`): interrupt or close its session.
     public static let taskCancelRun = CoveMethod<TaskCancelRunParams, TaskCancelRunResult>(name: "_cove/task/cancel_run")
@@ -209,7 +209,7 @@ public enum CoveOps {
     public static let taskPreview = CoveMethod<TaskPreviewParams, TaskPreviewResult>(name: "_cove/task/preview")
     /// Clears the task's unseen-failure mark.
     public static let taskMarkSeen = CoveMethod<TaskMarkSeenParams, TaskCreateResult>(name: "_cove/task/mark_seen")
-    /// The domain's topics, the oldest first.
+    /// The domain's topics, oldest first by default. Search by name or repository and use recent for newest activity first.
     public static let topicList = CoveMethod<TopicListParams, TopicListResult>(name: "_cove/topic/list")
     /// One topic with all its sessions, closed ones included: each followed by the ones it sent out, the main session first.
     public static let topicGet = CoveMethod<TopicGetParams, TopicGetResult>(name: "_cove/topic/get")
@@ -271,10 +271,16 @@ public enum CoveOps {
     public static let pluginRecent = CoveMethod<PluginRecentParams, PluginRecentResult>(name: "_cove/plugin/recent")
     /// The events a plugin received, newest first.
     public static let pluginEvents = CoveMethod<PluginEventsParams, PluginEventsResult>(name: "_cove/plugin/events")
+    /// Set the Inbox rule for one event type on an installed plugin.
+    public static let pluginInbox = CoveMethod<PluginInboxParams, PluginInstallResult>(name: "_cove/plugin/inbox")
+    /// Attach stored events to an agent message without handling any Inbox entry.
+    public static let pluginForward = CoveMethod<PluginForwardParams, PluginForwardResult>(name: "_cove/plugin/forward")
     /// Adds one event of a type, marked as a test.
     public static let pluginSendTest = CoveMethod<PluginSendTestParams, PluginSendTestResult>(name: "_cove/plugin/send_test")
     /// The tools agents can call now. `revision` changes whenever they do.
     public static let pluginTools = CoveMethod<PluginToolsParams, PluginToolsResult>(name: "_cove/plugin/tools")
+    /// Send stored plugin events to a session or the current lead of a topic, optionally starting one.
+    public static let pluginDeliver = CoveMethod<PluginDeliverParams, PluginDeliverResult>(name: "_cove/plugin/deliver")
     /// The complete plain text of one outstanding tool request.
     public static let pluginApproval = CoveMethod<PluginApprovalParams, PluginApprovalResult>(name: "_cove/plugin/approval")
     /// Decides once on the arguments already stored by the hub.
@@ -395,6 +401,7 @@ extension CoveErrorName {
     public static let noUpdateAvailable = CoveErrorName(rawValue: "no_update_available", code: -32004, retryable: false)
     public static let versionChanged = CoveErrorName(rawValue: "version_changed", code: -32004, retryable: false)
     public static let invalidRule = CoveErrorName(rawValue: "invalid_rule", code: -32602, retryable: false)
+    public static let noMatchingEvent = CoveErrorName(rawValue: "no_matching_event", code: -32004, retryable: false)
     public static let onceDone = CoveErrorName(rawValue: "once_done", code: -32004, retryable: false)
     public static let runStarted = CoveErrorName(rawValue: "run_started", code: -32004, retryable: false)
     public static let deviceNotUsable = CoveErrorName(rawValue: "device_not_usable", code: -32008, retryable: false)
