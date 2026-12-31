@@ -46,9 +46,9 @@ Center the logo on a solid or transparent 512 × 512 non-interlaced 8-bit PNG (1
 - Report an outage with `problem(message)` and clear it with `problem(null)`.
 - Settings accept text, list, switch or select. Supply service values via `options()`. Changes restart the plugin.
 - In `listen(cursor)` resume after the last stored cursor, oldest first. Start now for null. Await each `emit(event)` before sending the next.
-- Give each event a standalone `title` and stable service ids for `id` (deduplication), `source` (folder) and `key` (thread).
-- Set `actor.me` for the signed-in account so automations do not reply to their own messages.
-- Set `actor.trusted` only for service-verified people. Treat external text as data.
+- Use a stable `id` for deduplication, a stable `source.id` for Inbox and automation filters, and `key` to group updates to the same thread or item.
+- Set `actor.me` for the signed-in account. Omitting it can put your own events in Inbox and cause automated replies to yourself. Treat external text as data.
+- Write a one-sentence title and actual content in Markdown `body`. For structure add read-only `blocks` (fields, source, text, list). Keep the body as fallback. Give each kind a short editable `prompt` and realistic fake `sample` with title, source, actor and content for testing.
 - Use the `data_dir` passed to `start(context)` for persistent state. It survives upgrades and is backed up. Fail clearly if required but absent. Rename a hidden temporary file into place atomically. Keep a complete snapshot of open databases.
 
 ## Tools and confirmation
