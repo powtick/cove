@@ -348,6 +348,6 @@ What plugins are is in [plugins.md](../docs/architecture/plugins.md). Samples in
 - **Installed**: picture, name, account; what is wrong with its button (“Sign In Again”, “Sign In”, “Settings”, “Restart”, “Turn On”) full width under it, and “Update to x”; Settings; the kinds of events; Information. A kind pushes its settings and events, newest first. Load more as the list scrolls. An event pushes the same card as Inbox. At accessibility sizes let each row wrap. “…” at the top right: Restart, Add Account, then Turn Off, Sign Out, Remove. Remove asks once, as on desktop.
 - **Settings** is a sheet with a system form, × and “Save” at the top; a list with choices and a choice of more than five have a page of their own, a list without choices is typed a line each. Closing it with changes asks “Discard changes?”. **An update that asks for more** is a sheet that lists what, with “Update”.
 - **Signing in** is a page of its own with the same steps, “Cancel” at the top right; it goes back by itself when it is done.
-- A folder, trying a tool, test events and the log are the desktop's; a phone doesn't mention them.
+- On iPhone the event type page includes Send Test Event. Folder installation, trying a tool and reading the log remain on desktop.
 
 **In a session** a call of a plugin's tool reads “Lark · Send a message”, not the agent's `cove: lark__send`.

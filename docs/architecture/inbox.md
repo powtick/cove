@@ -24,7 +24,7 @@ An entry is found again by its `key`; `fold.ts` works out what a page of events 
 
 - A card: the request. Its title may arrive late, which changes the entry in place. Shown again (another `occurrence`), it comes back by itself, put off or not.
 - How turns end: one entry for each session. A newer end takes the place of the one before; a reply that comes late fills it in, and does not bring back what is ticked off.
-- An automation's run: one entry, by the run's id. A failed turn of a run is its session's `error`, once.
+- An automation's run: one entry, by the run's id. A failed turn of a run is its session's `error`, once. A failed event run includes its saved event title. The loop limit leaves a failure that opens the paused automation.
 - Plugin events group on installation, source id and key. An absent key always starts a new row. The greatest event time wins, with hub id as the tie-breaker. An arrival wakes a deferred group. After completion the next arrival starts a new group and closes the undo window for the previous row. Narrowing or disabling a rule, removal and 30-day expiry remove affected members and rebuild surviving rows. Widening a rule never imports history.
 - States: `open` and `later` are listed. `done` is ticked off and can be taken back. `gone` was dealt with or overtaken: over for good. Entries that are over are remembered for 90 days, so that reading a session again brings nothing back.
 

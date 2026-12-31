@@ -54,6 +54,13 @@ beyond your own network.
   a plugin or replace an existing installation under the same ID. The replacement inherits the saved
   credentials and can omit `confirm` from its manifest, allowing actions without app approval. Trust the
   agents that can install plugins as well as the plugin code and its updates.
+- **An event can start an agent.** An automation passes content from an external service to its agent.
+  Cove filters by event type and source. It does not verify the sender or reduce permissions for unknown
+  senders. A message, issue or other event can contain misleading instructions. Cove marks the content as
+  external data with a fresh boundary. This cannot guarantee the agent will ignore instructions in it.
+  With broad permissions the agent could expose files, run commands or change data without asking.
+  Use a restricted workspace and the least permission the job needs. Plugin tools marked `confirm` still
+  require a fresh decision in the App. An event cannot directly trigger a terminal command.
 - **Backups are not fully encrypted.** Only the key bundle in a backup is encrypted with the recovery key:
   the certificate's private key, `master.key`, the APNs key and the database password. The database dump,
   attachments, `config.json` and the public certificate are stored unencrypted, next to the hub's data by
