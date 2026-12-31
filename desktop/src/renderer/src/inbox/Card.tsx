@@ -1,6 +1,7 @@
 import type { CardBlock } from "@cove/backend/ops";
 import { MessagesSquare, X } from "lucide-react";
 import type { ReactNode, RefObject } from "react";
+import { TitleBar } from "../detail/Detail";
 import { useWhen } from "../devices/model";
 import { useT } from "../i18n";
 import { Logo } from "../marks/AgentMark";
@@ -73,13 +74,15 @@ export function Card({
   const max = useStore((s) => besideRoom(s).max);
   const over = useStore((s) => besideRoom(s).over);
   const { setBesideWidth } = useStore.getState();
+  const whose = [plugin ?? entry.pluginName, account].filter(Boolean).join(" · ");
   return (
     <aside hidden={covered} data-approval={request} data-over={over ? "" : undefined} className="beside flex-col" style={{ width }} aria-label={title}>
-      <div className="flex items-center gap-1 px-2 pt-2">
+      <TitleBar aside end={<IconButton icon={X} label={t("detail.closeBeside")} onClick={() => close(id)} />}>
         <PluginIcon domain={domain} icon={entry.pluginIcon} />
-        <span className="min-w-0 flex-1 text-small wrap-anywhere">{[plugin ?? entry.pluginName, account].filter(Boolean).join(" · ")}</span>
-        <IconButton icon={X} label={t("detail.closeBeside")} onClick={() => close(id)} />
-      </div>
+        <span className="min-w-0 flex-1 truncate text-small" title={whose}>
+          {whose}
+        </span>
+      </TitleBar>
       <div ref={body} tabIndex={-1} data-card-body="" className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2 text-base wrap-anywhere outline-none select-text">
         <h2 className="text-h2 font-semibold">{title}</h2>
         {children}

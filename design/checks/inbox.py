@@ -327,7 +327,7 @@ async def card_draft(browser, base):
 
 
 async def card_covered(browser, base):
-    """The session opened from a card lies over it: Back shows the card as it was, × closes both."""
+    """The session opened from a card lies over it with × where the card has it: Back shows the card as it was, × closes both."""
     pg = await opened(browser, base, "data=demo&module=inbox&lang=en&card=reply", height=420)
     try:
         card = pg.locator("[data-approval]")
@@ -335,13 +335,17 @@ async def card_covered(browser, base):
         await card.get_by_role("textbox").wait_for()
         body = card.locator(".overflow-y-auto")
         await body.evaluate("(e) => { e.scrollTop = 40; e.dataset.same = ''; }")
+        close = pg.locator("[data-approval], [data-beside]").get_by_role("button", name="Close the session at the side")
+        crossed = await close.bounding_box()
+        region = "(e) => getComputedStyle(e).getPropertyValue('app-region')"
+        assert [await e.evaluate(region) for e in (close.locator("xpath=ancestor::header"), close)] == ["drag", "no-drag"]
         await card.get_by_role("button", name="View session here").click()
         await check_session_origin(pg, "plugin-approval")
-        assert not await card.is_visible()
+        assert not await card.is_visible() and await close.bounding_box() == crossed
         await pg.get_by_role("button", name="Back to card").click()
         assert await body.evaluate("(e) => [e.scrollTop, 'same' in e.dataset]") == [40, True]
         await card.get_by_role("button", name="View session here").click()
-        await pg.locator("[data-beside]").get_by_role("button", name="Close the session at the side").click()
+        await close.click()
         await pg.locator("[data-beside]").wait_for(state="detached")
         assert await card.count() == 0
         # Its row has the focus again, but only the keyboard or the pointer puts Later in the time's place.
@@ -512,7 +516,7 @@ CASES = {
     "D281": ("a plugin card that is read, sent, refused or unanswered: nothing moves, what was sent is locked, and the reason stands in it", card_waits),
     "D280": ("the keyboard goes along with a plugin card: into it, into its session and back, to its row, and to the next row once it is answered", card_focus),
     "D279": ("in a plugin card Esc closes the menu, then leaves the box, then closes the card; Return in the box returns the request", card_keys),
-    "D278": ("the session opened from a card lies over it: Back finds it where it was scrolled, × closes both", card_covered),
+    "D278": ("the session opened from a card lies over it: Back finds it where it was scrolled, × stays where it is and closes both", card_covered),
     "D277": ("a plugin request's card opens again as it was left, and only spaces are no revision", card_draft),
     "D276": ("card choices and revisions survive a session visit, unknown blocks cannot be approved",card_choices),
     "D275": ("a plugin request opens with full text and sends one decision to its own hub", plugin_approval),
