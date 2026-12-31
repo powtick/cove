@@ -177,7 +177,11 @@
                 }
                 domain.replaceTasks(tasks, cursor: nil)
                 // Lab's one is signed out.
-                domain.plugins.replace(fixture.plugins.filter { ($0.state == .loginExpired) == (index == 1) })
+                var plugins=fixture.plugins.filter { ($0.state == .loginExpired) == (index == 1) }
+                if ProcessInfo.processInfo.arguments.contains("-cove-ui-approval"),index==0,!plugins.isEmpty {
+                 plugins[0].icon="mail";plugins[0].name="Mail";plugins[0].description="Read, send and organize mail";plugins[0].account = .init(id:"sample",name:"team@example.org")
+                }
+                domain.plugins.replace(plugins)
                 domain.plugins.replace(libraries: index == 0 ? fixture.pluginLibraries : [])
                 return domain
             }

@@ -80,6 +80,10 @@ export const PluginManifestSchema = z.object({
   id: PluginKey,
   name: Text,
   description: Text,
+  icon_ground: z
+    .string()
+    .regex(/^#[a-fA-F0-9]{6}$/)
+    .optional(),
   icon: z.string().min(1).optional().describe("A square PNG in the plugin's folder."),
   version: z.string().regex(/^\d+\.\d+\.\d+$/),
   cove: z

@@ -377,3 +377,8 @@ A `claude` / `codex` / `agy` started by hand in the terminal manager's (herdr-co
 ## 15. Brand mark and app icon
 
 See foundations.md §Brand. The mark is D (the narrow-mouthed bay); the app icon, the in-window empty states, and the lock screen notification all use it; agent marks are unrelated to the brand. Options see `design/brand/cove-logo-options.png`.
+
+
+## 16. Plugin icons
+
+Both clients apply a quarter-side corner radius and a hairline inside the square. Use the same view for tools (16), desktop rows and cards (28), phone rows (36), phone cards (40) and the plugin page header (64). The hub has already centered the art on an opaque ground. A missing image takes the Plugins mark.

@@ -1,6 +1,7 @@
 // What the plugin pages read and ask: every domain's hub in the App, the sample in a browser tab. A failed request
 // rejects with a `CoveError`; `text.ts` puts it in words.
 import type { OpName, OpParams, OpResult, Plugin } from "@cove/backend/ops";
+import sampleMail from "@design/fixtures/plugin-mail.png";
 import { useEffect, useMemo, useState } from "react";
 import { useStore as useZustand } from "zustand";
 import { runDetached } from "../../../shared/detached";
@@ -78,7 +79,7 @@ const icons = new Map<string, Promise<string>>();
 export function useIcon(domain: string, icon: string | undefined): string | undefined {
   const [shown, setShown] = useState<{ readonly icon: string; readonly url: string }>();
   useEffect(() => {
-    if (icon === undefined) return;
+    if (icon === undefined || !live) return;
     let current = true;
     // The id is the picture's hash: the same in every domain, and never another picture.
     let url = icons.get(icon);
@@ -98,6 +99,7 @@ export function useIcon(domain: string, icon: string | undefined): string | unde
       current = false;
     };
   }, [domain, icon]);
+  if (!live && icon === "mail") return sampleMail;
   return shown?.icon === icon ? shown?.url : undefined;
 }
 

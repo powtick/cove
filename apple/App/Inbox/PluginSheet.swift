@@ -27,7 +27,7 @@ struct PluginSheet<BodyContent: View, Footer: View>: View {
                     HStack {
                         if let domain = coordinator.appStore.domain(id: item.id.domainID) {
                             PluginIconView(
-                                coordinator: coordinator, domain: domain, icon: item.pluginIcon, size: CoveTheme.Size.markLarge)
+                                coordinator: coordinator, domain: domain, icon: item.pluginIcon, size: CoveTheme.Size.pluginCard)
                         }
                         VStack(alignment: .leading) {
                             Text(verbatim: plugin ?? item.pluginName ?? item.title).font(CoveTheme.Typography.headline)

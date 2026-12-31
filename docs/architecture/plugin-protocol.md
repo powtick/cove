@@ -13,7 +13,8 @@ The schema is `PluginManifestSchema` in `ops/types/plugin-manifest.ts`.
 | `schema` | `1` |
 | `id` | Lower-case letters, digits and `-`, at most 20 characters. The same for every account of one service |
 | `name`, `description` | Shown in the app; one language |
-| `icon` | A square PNG in the folder, at most 64 KB. PNG because the iPhone cannot draw a downloaded SVG |
+| `icon` | 512 × 512 PNG in the folder, at most 128 KB. Center the mark on transparency or a solid square, without rounding or shadows. The hub accepts square 128–1024 px, non-interlaced 8-bit gray, RGB, indexed, gray-alpha and RGBA. |
+| `icon_ground` | Optional #RRGGBB behind transparency, white by default. |
 | `version` | Three numbers. A higher one in the library is an update |
 | `cove` | The oldest hub it runs on |
 | `server` | The command, run in the plugin's folder. `bun` means the one inside Cove, so TypeScript needs nothing installed. The Docker image has no Python or Node.js: anything else has to be a program for the hub's platform |

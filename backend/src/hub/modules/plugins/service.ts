@@ -20,6 +20,7 @@ import {
   iconsInUse,
   insertPlugin,
   librariesById,
+  listPlugins,
   lockPlugin,
   moveCursor,
   type NewPlugin,
@@ -89,6 +90,18 @@ export class Plugins {
   /** Starts every enabled plugin, without waiting for any of them. */
   async start(): Promise<void> {
     const { db, files } = this.#deps;
+    // Always derive from the original so the same installation follows changes to the framing rules.
+    let after: string | undefined;
+    for (;;) {
+      const rows = await listPlugins(db, after, 64);
+      if (!rows.length) break;
+      for (const row of rows) {
+        after = row.id;
+        if (!row.manifest.icon) continue;
+        const icon = await files.rebuildIcon(row.folder, row.manifest.icon, row.manifest.icon_ground);
+        if (icon !== row.icon) await changePlugin(db, row.id, { icon }, this.#deps.clock.now(), false);
+      }
+    }
     await files.prune(new Set(await pluginFolders(db)), new Set(await iconsInUse(db)));
     for (const { id } of await pluginsToRun(db)) this.#quietly(id, this.restart(id));
   }

@@ -4,7 +4,7 @@ import type { Plugin, PluginManifest } from "@cove/backend/ops";
 import { makeT } from "../../design/strings/format.js";
 import { CoveError } from "../src/renderer/src/data/link";
 import { additions } from "../src/renderer/src/plugins/additions";
-import { failureText, pluginToolName, troubleOf } from "../src/renderer/src/plugins/text";
+import { failureText, pluginTool, troubleOf } from "../src/renderer/src/plugins/text";
 import { argumentsOf, blankArguments, parsedArguments } from "../src/renderer/src/plugins/tool-arguments";
 import strings from "../src/shared/strings.json";
 
@@ -74,9 +74,9 @@ test("an update says what it adds, and nothing when it adds nothing", () => {
 
 test("a session's step names a plugin's tool in the plugin's words", () => {
   const lark = plugin({ key: "lark-2", name: "飞书", tools: [{ name: "send__now", title: "发送消息" }] });
-  expect(pluginToolName([lark], { server: "cove", tool: "lark-2__send__now" })).toBe("飞书 · 发送消息");
+  expect(pluginTool([lark], { server: "cove", tool: "lark-2__send__now" })?.title).toBe("飞书 · 发送消息");
   for (const mcp of [undefined, { server: "docs", tool: "lark-2__send__now" }, { server: "cove", tool: "gone__send" }, { server: "cove", tool: "lark-2__other" }])
-    expect(pluginToolName([lark], mcp)).toBeUndefined();
+    expect(pluginTool([lark], mcp)).toBeUndefined();
 });
 
 test("a tool's arguments start with the required ones and have to be one object", () => {

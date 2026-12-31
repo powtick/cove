@@ -32,7 +32,7 @@ struct InboxRow: View {
             }
             .buttonStyle(.coveLabelRow)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(verbatim: [item.pluginName,item.agent.map { AgentDisplay.name(for:$0) },item.text,item.title].compactMap{$0}.joined(separator:", ")))
+            .accessibilityLabel(Text(verbatim: [item.text,item.pluginName,item.agent.map { AgentDisplay.name(for:$0) },item.title].compactMap{$0}.joined(separator:", ")))
             .accessibilityValue(Text(verbatim: AutomationText.past(item.date, now: Date())))
             .accessibilityAddTraits(.isButton)
             .accessibilityIdentifier("inbox-row")

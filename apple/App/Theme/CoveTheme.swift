@@ -183,6 +183,9 @@ enum CoveTheme {
     }
 
     enum Size {
+        static let pluginInline:CGFloat=16
+        static let pluginCard:CGFloat=40
+        static let pluginHero:CGFloat=64
         static let pluginRow:CGFloat = 36
         static let replyGap: CGFloat = 20
         static let turnGap: CGFloat = 40

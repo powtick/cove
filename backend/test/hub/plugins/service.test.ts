@@ -560,3 +560,18 @@ test("card choices are validated before claim and applied exactly once", async (
   expect(f.fake.last.paramsOf("tools/call")).toMatchObject({ arguments: { slot: "a", tags: ["b"], fixed: "keep" } });
   expect(JSON.stringify(await result)).toContain("Selected");
 });
+
+import { png } from "../../png.js";
+
+test("startup rebuilds icons from installed originals and tolerates damaged files", async () => {
+  const { service, root, db, row } = await fixture();
+  expect((await service.install(await unpacked({ icon: "icon.png" }, { "icon.png": png() }), "chat", null)).ok).toBe(true);
+  const saved = await row();
+  await db.query("update plugins set icon=null,enabled=false");
+  await service.start();
+  expect((await row()).icon).toBe(saved.icon);
+  expect((await readFile(join(root, "icons", saved.icon + ".png"))).readUInt32BE(16)).toBe(100);
+  await writeFile(join(root, "installed", saved.folder, "icon.png"), "bad");
+  await service.start();
+  expect((await row()).icon).toBeNull();
+});

@@ -81,6 +81,20 @@ function fresh(): Sample {
       kept[id] = { manifest, settings, has_data, events: kind === "github" ? events.map((event, n) => eventOf(id, n, event)) : [] };
     }
   }
+  if (typeof location !== "undefined" && new URLSearchParams(location.search).has("card") && plugins.studio && manifests.github) {
+    const manifest = {
+      ...manifests.github,
+      name: useStore.getState().lang === "zh" ? "邮箱" : "Mail",
+      id: "mail",
+      description: useStore.getState().lang === "zh" ? "收发和整理邮件" : "Read, send and organize mail",
+      tools: [],
+      config: [],
+      hosts: [],
+      events: [],
+    };
+    plugins.studio.mail = viewOf("mail", "mail", manifest, { icon: "mail", account: { id: "sample", name: "team@example.org" } });
+    kept.mail = { manifest, settings: {}, events: [], has_data: false };
+  }
   return { plugins, kept, libraries: { [library.domain]: [{ ...from, offers }] } };
 }
 
