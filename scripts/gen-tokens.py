@@ -84,7 +84,7 @@ def layout_lines(t: dict) -> list[str]:
     lines += [f"--font-weight-{k}: {v};" for k, v in public(t["weight"]).items()]
     lines.append(f"--spacing: {px(t['space']['unit'])};")
     lines += [f"--spacing-{k}: {px(v)};" for k, v in public(t["size"]["desktop"]).items()]
-    lines += [f"--radius-{k}: {px(v)};" for k, v in public(t["radius"]).items()]
+    lines += [f"--radius-{k}: {v if isinstance(v, str) else px(v)};" for k, v in public(t["radius"]).items()]
     lines += [f"--opacity-{k}: {v:g};" for k, v in public(t["opacity"]).items()]
     lines += [f"--stroke-{k}: {v:g};" for k, v in public(t["stroke"]).items()]
     lines += [f"--duration-{k}: {v:g}ms;" for k, v in public(t["duration"]).items()]

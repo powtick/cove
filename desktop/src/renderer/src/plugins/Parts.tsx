@@ -13,7 +13,7 @@ export function PluginIcon({ domain, icon, large = false, inline = false }: { do
   return (
     <span
       aria-hidden="true"
-      className={`flex shrink-0 items-center justify-center overflow-hidden relative bg-surface text-text2 after:pointer-events-none after:absolute after:inset-0 after:rounded-[25%] after:border after:border-line rounded-[25%] ${large ? "size-hero" : inline ? "size-plugin-inline" : "size-logo"}`}
+      className={`flex shrink-0 items-center justify-center overflow-hidden relative bg-surface text-text2 after:pointer-events-none after:absolute after:inset-0 after:rounded-plugin after:border after:border-line rounded-plugin ${large ? "size-hero" : inline ? "size-plugin-inline" : "size-logo"}`}
     >
       {url ? <img src={url} alt="" className="size-full object-cover" /> : <Blocks strokeWidth={ICON_STROKE} className={large ? "size-file-icon" : inline ? "size-icon-sm" : "size-rail-icon"} />}
     </span>

@@ -20,23 +20,15 @@ struct InboxMark:View {
  }
  if let badge {
  let key=AgentMark.key(for:badge)
- let ink=key=="codex" ? CoveTheme.Colors.badgeCodexInk:CoveTheme.Colors.badgeInk
- AgentGlyph(agentID:badge,size:side*0.34,tint:ink)
+ let colors=AgentBadge.colors(for:key)
+ AgentGlyph(agentID:badge,size:side*0.34,tint:colors.ink)
  .frame(width:side*0.46,height:side*0.46)
- .background(Circle().fill(ground(key)))
+ .background(Circle().fill(colors.ground))
  .background(Circle().inset(by: -side*0.04).blendMode(.destinationOut))
  .offset(x:side*0.14,y:side*0.14)
  }
  }.compositingGroup()
  }
  }.frame(minWidth:side,minHeight:side).opacity(item.seen ? CoveTheme.Opacity.idle:1).accessibilityHidden(true)
- }
- private func ground(_ key:String?)->Color {
- switch key {
- case "claude":CoveTheme.Colors.badgeClaude
- case "agy":CoveTheme.Colors.badgeAgy
- case "codex":CoveTheme.Colors.badgeCodex
- default:CoveTheme.Colors.badgeShell
- }
  }
 }

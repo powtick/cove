@@ -84,9 +84,9 @@ function fresh(): Sample {
   if (typeof location !== "undefined" && new URLSearchParams(location.search).has("card") && plugins.studio && manifests.github) {
     const manifest = {
       ...manifests.github,
-      name: useStore.getState().lang === "zh" ? "邮箱" : "Mail",
+      name: sampleCard(useStore.getState().lang).plugin,
       id: "mail",
-      description: useStore.getState().lang === "zh" ? "收发和整理邮件" : "Read, send and organize mail",
+      description: sampleCard(useStore.getState().lang).title,
       tools: [],
       config: [],
       hosts: [],
