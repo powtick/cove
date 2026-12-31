@@ -10,6 +10,13 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ## [Unreleased]
 
+### Added
+
+- Every topic has a folder of its own, its main repository, on the main session's device: instructions for the main session and a progress file it keeps, so a new main session can take over. When another device takes over the main session, the folder is copied there.
+- A topic keeps a list of the repositories it works in, each with a note on what it is for. Open it from the topic's menu, on the computer and on iPhone, and import a new folder from there.
+- A session sent out with `cove create` reports back to the session that sent it when it is done, fails or needs an answer. Add `--report off` for work whose result is not needed.
+- The main session of a topic is told which topic it leads and where its repositories are.
+
 ### Changed
 
 - You can set a relay address on the hub. Cove tries direct connections first and automatically returns to them when available, after transfers and pending writes finish. Devices that can still reach the hub keep their pairing.
