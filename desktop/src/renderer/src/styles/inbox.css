@@ -65,7 +65,8 @@
   --color-text3: var(--color-text2);
 }
 
-/* What can be done at once takes the time's place while the row is pointed at or has the focus. */
+/* What can be done at once takes the time's place while the row is pointed at or the keyboard is on it; one only
+   pressed keeps its time. */
 .inbox-row > .inbox-acts {
   position: absolute;
   inset-block: 0;
@@ -74,11 +75,11 @@
   align-items: center;
 }
 
-.inbox-row:not(:hover, :focus-within) > .inbox-acts {
+.inbox-row:not(:hover, :has(:focus-visible)) > .inbox-acts {
   opacity: 0;
 }
 
-.inbox-row:is(:hover, :focus-within) > .inbox-time {
+.inbox-row:is(:hover, :has(:focus-visible)) > .inbox-time {
   visibility: hidden;
 }
 

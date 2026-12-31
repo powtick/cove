@@ -344,6 +344,13 @@ async def card_covered(browser, base):
         await pg.locator("[data-beside]").get_by_role("button", name="Close the session at the side").click()
         await pg.locator("[data-beside]").wait_for(state="detached")
         assert await card.count() == 0
+        # Its row has the focus again, but only the keyboard or the pointer puts Later in the time's place.
+        await pg.mouse.move(4, 4)
+        time = pg.locator("[data-entry=plugin-approval] .inbox-time")
+        assert await time.is_visible()
+        await pg.keyboard.press("ArrowDown")
+        await pg.keyboard.press("ArrowUp")
+        assert not await time.is_visible()
         assert not pg.errors, pg.errors
     finally:
         await pg.close()
