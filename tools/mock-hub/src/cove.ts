@@ -19,6 +19,7 @@ import {
   PAIRING_CODE_TTL_MS,
   SHARED_CONSTANTS,
   sessionName,
+  TERMINAL_AGENT,
   type Topic,
   type Worktree,
   workspacePageAfter,
@@ -325,6 +326,7 @@ function dispatchOp(state: MockState, listeners: HubListeners, ctx: CoveCallCont
       for (const rec of state.sessions.values()) {
         if (params.session !== undefined && params.session !== rec.id) continue;
         if (rec.purpose === "agent_setup") continue;
+        if (params.agents_only && rec.session.agent.id === TERMINAL_AGENT) continue;
         if (!params.include_archived && archived !== Boolean(rec.archived_at)) continue;
         if (by !== undefined && (rec.created_by.kind !== "agent" || rec.created_by.session !== by)) continue;
         if (deviceFilter && rec.device !== deviceFilter) continue;
@@ -338,6 +340,7 @@ function dispatchOp(state: MockState, listeners: HubListeners, ctx: CoveCallCont
         visible.push(view);
       }
       visible.sort((a, b) => {
+        if (params.recent) return b.summary.last_activity_at.localeCompare(a.summary.last_activity_at) || b.summary.id.localeCompare(a.summary.id);
         if (archived) {
           const ta = a.archived_at ?? "";
           const tb = b.archived_at ?? "";

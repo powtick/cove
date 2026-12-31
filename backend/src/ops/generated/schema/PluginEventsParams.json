@@ -17,6 +17,21 @@
       "type": "string",
       "minLength": 1
     },
+    "event": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1
+    },
+    "key": {
+      "type": "string",
+      "minLength": 1
+    },
+    "with_sources": {
+      "type": "boolean"
+    },
     "after": {
       "description": "`next` of the previous page.",
       "type": "string"

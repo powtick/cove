@@ -4,7 +4,7 @@ import { insertDevice } from "../../../src/hub/db/repos/devices.js";
 import { listEntries, markEntry } from "../../../src/hub/db/repos/inbox.js";
 import { insertNode } from "../../../src/hub/db/repos/nodes.js";
 import { desktopSnapshot } from "../../../src/hub/db/repos/notifications.js";
-import { listPluginEvents } from "../../../src/hub/db/repos/plugin-events.js";
+import { eventPage, listPluginEvents } from "../../../src/hub/db/repos/plugin-events.js";
 import { recoverPluginNotices } from "../../../src/hub/db/repos/plugin-notices.js";
 import { decideOp } from "../../../src/hub/gateway/policy/index.js";
 import { Deliveries } from "../../../src/hub/modules/plugins/deliver.js";
@@ -254,4 +254,26 @@ test("catch-up RPC stores 1000 events atomically and rejects unknown types witho
   const members = await listPluginEvents(f.db, f.plugin, { entry: entry?.id, limit: 1000 });
   expect(members).toHaveLength(1000);
   expect(members.every((m) => m.entry === entry?.id && m.version === entry?.version)).toBe(true);
+});
+
+test("event totals ignore the page cursor but respect source, type, id and thread", async () => {
+  const f = await routing();
+  await Promise.all(Array.from({ length: 24 }, (_, i) => f.emit(i < 22 ? "A" : "B", i % 2 ? "one" : "two")));
+  const opts = { type: event.type, source: "A", key: "one", limit: 10 };
+  const page = await eventPage(f.db, f.plugin, { ...opts, with_sources: true });
+  expect(page.total).toBe(11);
+  expect(page.sources).toEqual([
+    { id: "A", name: "A" },
+    { id: "B", name: "B" },
+  ]);
+  expect(page.items).toHaveLength(10);
+  const after = page.items.at(-1)?.id;
+  const last = await eventPage(f.db, f.plugin, { ...opts, after });
+  expect(last.items).toHaveLength(1);
+  await f.emit("A", "one");
+  const refreshed = await eventPage(f.db, f.plugin, { ...opts, after });
+  expect(refreshed.total).toBe(12);
+  expect(refreshed.items).toEqual(last.items);
+  expect((await eventPage(f.db, f.plugin, { ...opts, event: after })).total).toBe(1);
+  expect((await eventPage(f.db, f.plugin, { ...opts, event: after, source: "B" })).total).toBe(0);
 });

@@ -102,6 +102,8 @@ export const SESSION_OPS = {
       session: Id.optional().describe("Only this session. CLI references may be ids or names."),
       by: Id.optional().describe("Only sessions created by this session id. On the CLI, me means the authenticated session."),
       query: z.string().optional(),
+      recent: z.boolean().optional().describe("Newest activity first, including across groups."),
+      agents_only: z.boolean().optional(),
       device: Id.optional(),
       topic: Id.optional().describe("Only the sessions of this topic."),
       ...pageParams,

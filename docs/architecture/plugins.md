@@ -105,7 +105,7 @@ The columns are those of [api.md §3](api.md#3-operations), [§4.2](api.md#42-_c
 | `plugin/login_answer` | `{ plugin, login, turn, values: Record<string, string> }` → `{}` | `expired` | C | — | Plugins (sign in) |
 | `plugin/login_cancel` | `{ plugin, login }` → `{}` | — | C | — | Plugins (sign in) |
 | `plugin/recent` | `{ plugin }` → `{ events: PluginEvent[] }` | `plugin_not_running`, `plugin_timeout` | C | — | Plugins (after signing in) |
-| `plugin/events` | `{ plugin, type?, entry?, after?, limit? }` → `{ items: PluginEvent[], next?, cursor }` | — | C·CLI | Paginated | Plugins (detail) |
+| `plugin/events` | `{ plugin, type?, entry?, event?, source?, key?, with_sources?, after?, limit? }` → `{ items: PluginEvent[], next?, cursor, total, sources?, previous? }`. Count before the cursor, filter by source id, return distinct sources on request and the last destination for a single event’s source and key | — | C·CLI | Paginated | Plugins (detail) |
 | `plugin/send_test` | `{ plugin, type }` → `{ event }` | — | C | — | Plugins (detail) |
 | `plugin/tools` | `{}` → `{ revision, tools: PluginToolEntry[] }` | — | CLI | — | `cove mcp` |
 | `plugin/approval` | `{ approval }` → `{ plugin, account?, device?, title, verb?, danger?, blocks }` | `expired` | C | — | Inbox |

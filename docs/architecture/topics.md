@@ -43,7 +43,7 @@ The columns are those of [api.md §3](api.md#3-operations), [§4.2](api.md#42-_c
 
 | Operation | Parameters → return | Errors | Who | Page | Screen |
 |---|---|---|---|---|---|
-| `topic/list` | `{ after?, limit? }` → `{ items: SessionTopic[], next?, cursor }`, the oldest first | — | C·CLI | Paginated | Topics (list); `cove topic ls` |
+| `topic/list` | `{ query?, recent?, agents_only?, after?, limit? }` → `{ items: SessionTopic[], next?, cursor }`. Oldest first by default. The picker matches names and main repositories, excludes terminal leads and pages by latest member activity then id, newest first | — | C·CLI | Paginated | Topics (list); `cove topic ls` |
 | `topic/get` | `{ topic }` → `{ topic, sessions: TopicMember[] }`: the main one first, each followed by what it sent out, closed ones included. On the CLI `topic` can be a name; one that several have is `conflict` | — | C·CLI | — | `cove topic get` |
 | `topic/start` | `session/create`'s and `{ topic_name }` → its result and `{ topic }` | as `session/create`: `name_taken`, `agent_unavailable`, `service_not_for_agent`, `file_exists`, `branch_exists`, `branch_checked_out`, `not_found`, `not_a_repo`, `conflict`, `git_failed`, `worktree_created_session_failed`, `launch_failed`, `host_unreachable` | C | — | Topics (new topic, new session) |
 | `topic/create` | `{ session, name }` → `{ topic }`. `conflict { current }` when the session is in a topic | — | C | — | Topics (new topic, a session that is there); session menu |

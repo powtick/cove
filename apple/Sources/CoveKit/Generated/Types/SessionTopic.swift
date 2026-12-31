@@ -9,6 +9,8 @@ import Foundation
 public struct SessionTopic: Codable, Hashable, Sendable {
     public var id: String
     public var name: String
+    /// Checkout of the main session, on the destination list.
+    public var repo: String?
     /// The session the user talks to. It can be closed while the topic goes on.
     public var mainSession: String
     /// Its sessions that are not closed, the main one included.
@@ -26,6 +28,7 @@ public struct SessionTopic: Codable, Hashable, Sendable {
     public init(
         id: String,
         name: String,
+        repo: String? = nil,
         mainSession: String,
         `open`: Int,
         waiting: Int,
@@ -36,6 +39,7 @@ public struct SessionTopic: Codable, Hashable, Sendable {
     ) {
         self.id = id
         self.name = name
+        self.repo = repo
         self.mainSession = mainSession
         self.open = `open`
         self.waiting = waiting
@@ -48,6 +52,7 @@ public struct SessionTopic: Codable, Hashable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case id
         case name
+        case repo
         case mainSession = "main_session"
         case `open`
         case waiting
@@ -61,6 +66,7 @@ public struct SessionTopic: Codable, Hashable, Sendable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.id = try c.decode(String.self, forKey: .id)
         self.name = try c.decode(String.self, forKey: .name)
+        self.repo = try c.decodeIfPresent(String.self, forKey: .repo)
         self.mainSession = try c.decode(String.self, forKey: .mainSession)
         self.open = try c.decode(Int.self, forKey: .open)
         self.waiting = try c.decode(Int.self, forKey: .waiting)
@@ -84,6 +90,7 @@ public struct SessionTopic: Codable, Hashable, Sendable {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(self.id, forKey: .id)
         try c.encode(self.name, forKey: .name)
+        try c.encodeIfPresent(self.repo, forKey: .repo)
         try c.encode(self.mainSession, forKey: .mainSession)
         try c.encode(self.open, forKey: .open)
         try c.encode(self.waiting, forKey: .waiting)

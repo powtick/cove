@@ -356,3 +356,33 @@ test("the user writes to a former main session as to any other: while it runs, n
   await until(() => closed(old.id));
   expectError(await rpc(owner)("session/prompt", input("too-late")), "archived");
 });
+
+test("the destination picker pages and searches hundreds of topics and sessions by recent activity", async () => {
+  const db = harness.db;
+  await db.query(
+    `insert into sessions(id,node_device_id,created_by,opened_at,created_at,updated_at)
+   select 'picker-'||n,node_device_id,created_by,opened_at,created_at,updated_at from sessions,generate_series(1,320) n where id=$1`,
+    [ids.session],
+  );
+  await db.query(`insert into session_topics(id,name,main_session,created_at,updated_at)
+   select id,'Search '||id,id,opened_at,opened_at from sessions where id like 'picker-%'`);
+  await db.query("update sessions set topic_id=id where id like 'picker-%'");
+  await db.query(
+    `insert into abp_summaries(session,host,workspace,archived,last_activity_at,summary)
+   select 'picker-'||n,host,workspace,false,last_activity_at,(summary::jsonb||jsonb_build_object('id','picker-'||n,'title','Search picker-'||n))::text
+   from abp_summaries,generate_series(1,320) n where session=$1`,
+    [ids.session],
+  );
+  const params = { query: "SEARCH picker-", recent: true, agents_only: true, limit: 20 };
+  const topics = await call("topic/list", params);
+  const sessions = await call("session/list", params);
+  expect(topics.items).toHaveLength(20);
+  expect(sessions.items.map((s) => s.summary.id)).toEqual(topics.items.map((t) => t.main_session));
+  if (!topics.next || !sessions.next) throw new Error("missing page");
+  const next = await call("topic/list", { ...params, after: topics.next });
+  const more = await call("session/list", { ...params, after: sessions.next });
+  expect(more.items.map((s) => s.summary.id)).toEqual(next.items.map((t) => t.main_session));
+  expect(new Set([...topics.items, ...next.items].map((t) => t.id)).size).toBe(40);
+  expect((await call("topic/list", { ...params, query: "picker-320" })).items.map((t) => t.id)).toEqual(["picker-320"]);
+  expect((await call("session/list", { ...params, query: "picker-320" })).items.map((s) => s.summary.id)).toEqual(["picker-320"]);
+});

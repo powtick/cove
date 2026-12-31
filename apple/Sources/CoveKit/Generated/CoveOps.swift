@@ -209,7 +209,7 @@ public enum CoveOps {
     public static let taskPreview = CoveMethod<TaskPreviewParams, TaskPreviewResult>(name: "_cove/task/preview")
     /// Clears the task's unseen-failure mark.
     public static let taskMarkSeen = CoveMethod<TaskMarkSeenParams, TaskCreateResult>(name: "_cove/task/mark_seen")
-    /// The domain's topics, the oldest first.
+    /// The domain's topics, oldest first by default. Search by name or repository and use recent for newest activity first.
     public static let topicList = CoveMethod<TopicListParams, TopicListResult>(name: "_cove/topic/list")
     /// One topic with all its sessions, closed ones included: each followed by the ones it sent out, the main session first.
     public static let topicGet = CoveMethod<TopicGetParams, TopicGetResult>(name: "_cove/topic/get")

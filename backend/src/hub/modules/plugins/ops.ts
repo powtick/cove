@@ -6,7 +6,7 @@ import type { PLUGIN_OPS } from "../../../ops/plugin.js";
 import { badSetting, PluginSettingsSchema } from "../../../ops/types/plugin-settings.js";
 import { SQL_STATE, sqlStateOf } from "../../../platform/db.js";
 import { PAGE_DEFAULT_LIMIT, PLUGIN_TOOL_TIMEOUT_MS } from "../../../shared/constants.js";
-import { listPluginEvents } from "../../db/repos/plugin-events.js";
+import { eventPage } from "../../db/repos/plugin-events.js";
 import { inboxRules } from "../../db/repos/plugin-inbox.js";
 import { findPlugin, type LibraryRow, listLibraries, listPlugins, type PluginRow } from "../../db/repos/plugins.js";
 import { type Handled, type HandlerDeps, jsonObject } from "../../handlers/context.js";
@@ -227,8 +227,8 @@ export function pluginEvents(deps: PluginOpDeps, p: OpParams<"plugin/events">): 
   return onPlugin(deps, p.plugin, async (row) => {
     const limit = p.limit ?? PAGE_DEFAULT_LIMIT;
     const cursor = deps.cursor("plugin_events", row.id);
-    const rows = await listPluginEvents(deps.db, row.id, { entry: p.entry, type: p.type, after: p.after, limit: limit + 1 });
-    return ok({ result: { ...page(rows, limit), cursor } });
+    const { items, ...info } = await eventPage(deps.db, row.id, { ...p, limit: limit + 1 });
+    return ok({ result: { ...page(items, limit), ...info, cursor } });
   });
 }
 

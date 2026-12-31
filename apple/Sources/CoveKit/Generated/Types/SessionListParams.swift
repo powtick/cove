@@ -14,6 +14,9 @@ public struct SessionListParams: Codable, Hashable, Sendable {
     /// Only sessions created by this session id. On the CLI, me means the authenticated session.
     public var by: String?
     public var query: String?
+    /// Newest activity first, including across groups.
+    public var recent: Bool?
+    public var agentsOnly: Bool?
     public var device: String?
     /// Only the sessions of this topic.
     public var topic: String?
@@ -28,6 +31,8 @@ public struct SessionListParams: Codable, Hashable, Sendable {
         session: String? = nil,
         by: String? = nil,
         query: String? = nil,
+        recent: Bool? = nil,
+        agentsOnly: Bool? = nil,
         device: String? = nil,
         topic: String? = nil,
         after: String? = nil,
@@ -38,6 +43,8 @@ public struct SessionListParams: Codable, Hashable, Sendable {
         self.session = session
         self.by = by
         self.query = query
+        self.recent = recent
+        self.agentsOnly = agentsOnly
         self.device = device
         self.topic = topic
         self.after = after
@@ -50,6 +57,8 @@ public struct SessionListParams: Codable, Hashable, Sendable {
         case session
         case by
         case query
+        case recent
+        case agentsOnly = "agents_only"
         case device
         case topic
         case after
@@ -63,6 +72,8 @@ public struct SessionListParams: Codable, Hashable, Sendable {
         self.session = try c.decodeIfPresent(String.self, forKey: .session)
         self.by = try c.decodeIfPresent(String.self, forKey: .by)
         self.query = try c.decodeIfPresent(String.self, forKey: .query)
+        self.recent = try c.decodeIfPresent(Bool.self, forKey: .recent)
+        self.agentsOnly = try c.decodeIfPresent(Bool.self, forKey: .agentsOnly)
         self.device = try c.decodeIfPresent(String.self, forKey: .device)
         self.topic = try c.decodeIfPresent(String.self, forKey: .topic)
         self.after = try c.decodeIfPresent(String.self, forKey: .after)
@@ -92,6 +103,8 @@ public struct SessionListParams: Codable, Hashable, Sendable {
         try c.encodeIfPresent(self.session, forKey: .session)
         try c.encodeIfPresent(self.by, forKey: .by)
         try c.encodeIfPresent(self.query, forKey: .query)
+        try c.encodeIfPresent(self.recent, forKey: .recent)
+        try c.encodeIfPresent(self.agentsOnly, forKey: .agentsOnly)
         try c.encodeIfPresent(self.device, forKey: .device)
         try c.encodeIfPresent(self.topic, forKey: .topic)
         try c.encodeIfPresent(self.after, forKey: .after)

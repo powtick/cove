@@ -1,7 +1,8 @@
 // `session_topics` and which sessions are in one (docs/architecture/topics.md §5). A session joins its
 // creator's topic as its row is written (session-writes.ts); here a topic is made, changed and read.
+import { type OpParams, TERMINAL_AGENT } from "../../../ops/index.js";
 import type { SqlRow, SqlRunner } from "../../../platform/db.js";
-import { first, IDS, idList, int, iso, text } from "./row.js";
+import { first, IDS, idList, int, iso, text, textOrNull } from "./row.js";
 
 export interface TopicRow {
   readonly id: string;
@@ -46,10 +47,29 @@ export async function topicsById(db: SqlRunner, ids: readonly string[]): Promise
   return (await db.query(`select ${COLUMNS} from session_topics where id in ${IDS} order by id`, [idList(ids)])).rows.map(topicRow);
 }
 
-/** Ids are made in the order of time, so this is the oldest first. */
-export async function listTopics(db: SqlRunner, after: string | undefined, limit: number): Promise<TopicRow[]> {
-  const rows = await db.query(`select ${COLUMNS} from session_topics where id > $1 order by id limit $2`, [after ?? "", limit]);
-  return rows.rows.map(topicRow);
+/** The destination picker pages by activity across all members. Keep the ordinary topic list in creation order. */
+export async function listTopics(db: SqlRunner, p: OpParams<"topic/list">, after: readonly string[], limit: number) {
+  if (!p.recent && !p.query && !p.agents_only) {
+    const rows = await db.query(`select ${COLUMNS} from session_topics where id > $1 order by id limit $2`, [after[0] ?? "", limit]);
+    return rows.rows.map((row) => ({ topic: topicRow(row), token: [text(row, "id")] }));
+  }
+  const rows = await db.query(
+    `with candidates as (
+    select t.*,coalesce(m.summary::jsonb #>> '{workspace,repo,name}',m.summary::jsonb #>> '{workspace,name}') as repo,
+      (select max(a.last_activity_at) from sessions s join abp_summaries a on a.session=s.id where s.topic_id=t.id) as activity
+    from session_topics t join abp_summaries m on m.session=t.main_session
+    where ($1::text is null or m.summary::jsonb->'agent'->>'id' <> $1)
+  )
+  select * from candidates where (strpos(lower(name),lower($2))>0 or strpos(lower(repo),lower($2))>0)
+  and ${p.recent ? "($3::text is null or (activity,id)<($3,$4))" : "($3::text is null or id>$3)"}
+  order by ${p.recent ? "activity desc,id desc" : "id"} limit ${p.recent ? "$5" : "$4"}`,
+    [p.agents_only ? TERMINAL_AGENT : null, p.query?.trim() ?? "", after[0] ?? null, ...(p.recent ? [after[1] ?? null] : []), limit],
+  );
+  return rows.rows.map((row) => {
+    const repo = textOrNull(row, "repo");
+    const topic = { ...topicRow(row), ...(repo && { repo }) };
+    return { topic, token: p.recent ? [text(row, "activity"), topic.id] : [topic.id] };
+  });
 }
 
 /** The topics with this id or name, two at most: enough to know whether the name is somebody's alone. */

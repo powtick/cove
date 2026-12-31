@@ -44,3 +44,7 @@ alter table notifications add constraint notifications_subject
 alter table inbox_entries add column event_group text, add column event_notice text, add column event_details jsonb;
 create index inbox_event_group on inbox_entries(event_group) where event_group is not null;
 create index inbox_event_notice on inbox_entries(event_notice) where event_notice is not null;
+
+-- Source ids and thread keys are external text of unbounded length. Keep the index entries fixed size.
+create index plugin_events_source on plugin_events(plugin_id,hashtext(source->>'id'),type,id desc);
+create index plugin_events_thread on plugin_events(plugin_id,hashtext(key),id desc) where key is not null;
