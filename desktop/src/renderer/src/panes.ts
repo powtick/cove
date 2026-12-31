@@ -81,8 +81,8 @@ export const isShown = (s: View, id: string): boolean => panesOf(s).some((pane) 
 /**
  * Where a session goes that is opened from the page on screen (named in a conversation, resumed or forked there): it is
  * on the topics page already (`main`, `beside`); its place is next to what that page shows (`next`); on its own topic or
- * the sessions page (`called`); or, off the topics page, on the sessions page (`alone`). The inbox and the
- * automations page open every session in their drawer.
+ * the sessions page (`called`); or, off the topics page, on the sessions page (`alone`). The inbox, the automations and
+ * the plugins page open every session in their drawer.
  */
 export function placeFrom(s: Page, id: string): "main" | "beside" | "next" | "called" | "alone" {
   if (listKey(s.module)) return besideOf(s)?.id === id ? "beside" : "next";

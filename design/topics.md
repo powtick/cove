@@ -78,7 +78,7 @@ Every topic that goes on, as dots and lines: each session with a line to the one
 | A notification of another session in a topic | Its topic, the drawer on that session |
 | A notification of a session in no topic | The sessions page |
 | The session list, search, a mail's sender | The sessions page, that session alone |
-| The inbox, an automation's run | It stays on that page, in a drawer like this one ([inbox.md §4](inbox.md#4-desktop), [modules.md §2](modules.md#2-automations)) |
+| The inbox, an automation's run, a plugin's event | It stays on that page, in a drawer like this one ([inbox.md §4](inbox.md#4-desktop), [modules.md §2](modules.md#2-automations), [§6](modules.md#6-plugins)) |
 
 On iPhone and iPad see §8.
 

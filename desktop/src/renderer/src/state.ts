@@ -386,14 +386,14 @@ export interface Actions {
   openTopic(id: string, beside?: string, face?: Face): void;
   /** The topics page on the relation graph. */
   openGraph(): void;
-  /** Opens a session next to what the page on screen shows (topics, the inbox, automations). */
+  /** Opens a session next to what the page on screen shows (topics, the inbox, automations, plugins). */
   openBeside(id: string, face?: Face): void;
   closeBeside(): void;
   /** Where a notification leads: a topic's session on its topic, any other on the sessions page. */
   openCalled(id: string, face?: Face): void;
   /**
    * Opens a session from the page on screen: one named in a conversation, resumed or forked there. On the topics page it
-   * stays there where it can: next to the main session of its own topic, or next to the graph; the inbox and the automations page keep every one.
+   * stays there where it can: next to the main session of its own topic, or next to the graph; the inbox, the automations and the plugins page keep every one.
    */
   openFrom(id: string, face?: Face): void;
   /** The page a topic's next main session is started on. */
