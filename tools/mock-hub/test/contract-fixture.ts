@@ -26,7 +26,7 @@ import {
   type Variant,
   version,
 } from "../../../backend/test/contract/fixtures.js";
-import { account, iconPng, libraryUrl, otherManifest, packageRef, pluginKey, pluginManifest, pluginSettings } from "../../../backend/test/contract/plugin-fixture.js";
+import { account, iconPng, libraryUrl, newLibraryUrl, otherManifest, packageRef, pluginKey, pluginManifest, pluginSettings } from "../../../backend/test/contract/plugin-fixture.js";
 import { firstResources, linuxResources, workspace } from "../../../backend/test/contract/topic-fixtures.js";
 import type { MockState } from "../src/index.js";
 import { nodeHost } from "../src/state.js";
@@ -254,10 +254,15 @@ export function seedMock(state: MockState, seed: Seed): void {
     { path: "plugins/fixture", manifest: pluginManifest, icon },
     { path: "plugins/other", manifest: otherManifest },
   ];
+  const library = { name: "Fixture library", single: false, offers, skipped: [], checked_at: now };
   state.plugins = {
+    repositories: new Map([
+      [libraryUrl, library],
+      [newLibraryUrl, library],
+    ]),
     packages: new Map([[packageRef, offers]]),
     pictures: new Map([[icon, iconPng.toString("base64")]]),
-    libraries: new Map([[ids.pluginLibrary, { id: ids.pluginLibrary, url: libraryUrl, name: "Fixture library", single: false, offers, skipped: [], checked_at: now }]]),
+    libraries: new Map([[ids.pluginLibrary, { id: ids.pluginLibrary, url: libraryUrl, ...library }]]),
     installed: new Map([
       [
         ids.plugin,
@@ -278,7 +283,8 @@ export function seedMock(state: MockState, seed: Seed): void {
     ]),
   };
 
-  if (seed.kind === "pagination" && seed.op === "plugin/list") {
+  if (seed.kind === "pagination") {
+    state.plugins.libraries.set(ids.secondPluginLibrary, { id: ids.secondPluginLibrary, url: newLibraryUrl, ...library });
     const first = state.plugins.installed.get(ids.plugin);
     if (first) state.plugins.installed.set(ids.secondPlugin, { ...first, key: "second", id: ids.secondPlugin });
   }

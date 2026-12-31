@@ -82,6 +82,7 @@ export async function seedPlugins(db: SqlDatabase, seed: Seed, box: SecretBox, m
   for (const [id, key] of [[ids.plugin, pluginKey] as const, ...(more ? [[ids.secondPlugin, "second"] as const] : [])]) {
     const folder = `folder-${key}`;
     await mkdir(join(machine.root, "installed", folder), { recursive: true });
+    await writeFile(join(machine.root, "installed", folder, "icon.png"), iconPng);
     await db.transaction(async (tx) => {
       await insertPlugin(tx, { id, library: { id: ids.pluginLibrary, path: "plugins/fixture" }, key, folder, manifest: pluginManifest, icon }, at);
       await changePlugin(tx, id, { account, settings: pluginSettings, sealed: box.seal(id, JSON.stringify({ token: "fixture-token" })) }, at, false);

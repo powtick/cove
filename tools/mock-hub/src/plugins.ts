@@ -45,6 +45,7 @@ interface MockPlugin {
 export interface MockPlugins {
   readonly installed: Map<string, MockPlugin>;
   readonly pictures?: ReadonlyMap<string, string>;
+  readonly repositories?: ReadonlyMap<string, Pick<PluginLibrary, "name" | "single" | "offers">>;
   readonly packages?: ReadonlyMap<string, PluginOffer[]>;
   readonly libraries: Map<string, PluginLibrary>;
 }
@@ -308,6 +309,7 @@ export function mockPluginOps(state: MockState, listeners: HubListeners, op: OpN
         name: single ? RSS.name : (url.split("/").at(-1) ?? url),
         single,
         offers: single ? [{ path: "", manifest: RSS }] : offers().slice(1, 4),
+        ...state.plugins.repositories?.get(url),
         skipped: [],
         checked_at: nowIso(state),
       };
