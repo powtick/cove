@@ -2641,6 +2641,16 @@
         }
       }
     },
+    "Approve": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "批准"
+          }
+        }
+      }
+    },
     "Update the app to approve": {
       "localizations": {
         "zh-Hans": {

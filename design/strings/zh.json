@@ -503,6 +503,7 @@
   "inbox": {
     "revision": "或者告诉它怎么改",
     "returnEdit": "退回修改",
+    "approveTool": "批准",
     "updateCard": "更新 App 后才能确认",
     "readSession": "在这里查看会话",
     "backCard": "返回卡片",

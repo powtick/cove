@@ -57,7 +57,9 @@ struct PluginDecision: View {
                             Button {
                                 decide(true)
                             } label: {
-                                Text(verbatim: card.verb).foregroundStyle(CoveTheme.Colors.onAccent).frame(
+                                Text(verbatim: card.verb ?? String(localized: "Approve")).foregroundStyle(
+                                    CoveTheme.Colors.onAccent
+                                ).frame(
                                     maxWidth: .infinity)
                             }
                             .buttonStyle(.borderedProminent).tint(

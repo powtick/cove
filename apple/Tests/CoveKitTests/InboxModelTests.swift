@@ -67,6 +67,13 @@ struct InboxModelTests {
         #expect(calls.first?["reason"]?.stringValue == "Later" && calls.first?["arguments"] == nil)
     }
 
+    @Test func aCardWithoutAPreviewLeavesItsActionToTheApp() throws {
+        let card = try JSONDecoder().decode(
+            PluginApprovalResult.self,
+            from: Data(#"{"plugin":"Demo","title":"Book","blocks":[{"kind":"text","text":"Room A"}]}"#.utf8))
+        #expect(card.understood && card.verb == nil)
+    }
+
     @Test func futureCardsCanOnlyBeDeclined() throws {
         let card = try JSONDecoder().decode(
             PluginApprovalResult.self,

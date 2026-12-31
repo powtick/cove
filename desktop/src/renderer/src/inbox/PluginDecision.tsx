@@ -12,14 +12,10 @@ import { Button, TextArea } from "../ui/Form";
 import { Blocks, Card, CardSession, close, selection } from "./Card";
 import { moveSample } from "./sample";
 import { type Decision, updateDecision, useInbox } from "./store";
-export function PluginDecision({ entry, decision }: { entry: Matter; decision: Decision }) {
-  const { id, request, domain, kind } = entry;
-  const t = useT();
-  const out = useStore((s) => s.snap.domains.find((d) => d.id === domain)?.hub !== undefined);
+
+function useApproval({ domain, request, kind }: Matter) {
   const [card, setCard] = useState<OpResult<"plugin/approval">>();
-  const { reason, busy } = decision;
   const [readError, setError] = useState<unknown>();
-  const error = readError ?? decision.error;
 
   useEffect(() => {
     let open = true;
@@ -42,6 +38,16 @@ export function PluginDecision({ entry, decision }: { entry: Matter; decision: D
     };
   }, [domain, request, kind]);
   const unknown = readError instanceof CoveError && readError.name === "bad_response";
+  return { card, readError, unknown };
+}
+
+export function PluginDecision({ entry, decision }: { entry: Matter; decision: Decision }) {
+  const { id, request, domain, kind } = entry;
+  const t = useT();
+  const out = useStore((s) => s.snap.domains.find((d) => d.id === domain)?.hub !== undefined);
+  const { reason, busy } = decision;
+  const { card, readError, unknown } = useApproval(entry);
+  const error = readError ?? decision.error;
   const disabled = out || busy;
   const { choices, invalid } = selectedOptions(card, decision);
   const decide = (allow: boolean) => {
@@ -94,7 +100,7 @@ export function PluginDecision({ entry, decision }: { entry: Matter; decision: D
                   </Button>
                   {card && (
                     <Button tone={card.danger ? "danger" : "primary"} disabled={disabled || !!invalid} onClick={() => decide(true)}>
-                      {card.verb}
+                      {card.verb ?? t("inbox.approveTool")}
                     </Button>
                   )}
                 </>

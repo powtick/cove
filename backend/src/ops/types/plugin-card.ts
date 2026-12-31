@@ -35,6 +35,7 @@ export const PluginApprovalResultSchema = z.object({
   account: z.string().optional(),
   device: z.string().optional(),
   ...heading,
+  verb: heading.verb.optional(),
   blocks: z.array(CardBlockSchema).max(CARD.blocks).min(1),
 });
 export const cardSelections = z.record(id, z.union([id, z.array(id).max(CARD.items)]));

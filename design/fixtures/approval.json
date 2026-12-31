@@ -157,7 +157,6 @@
     "plugin": "知识库",
     "device": "dev01",
     "title": "删除一页",
-    "verb": "批准",
     "blocks": [
       {
         "kind": "fields",

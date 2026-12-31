@@ -157,7 +157,6 @@
     "plugin": "Knowledge",
     "device": "dev01",
     "title": "Delete a page",
-    "verb": "Approve",
     "blocks": [
       {
         "kind": "fields",

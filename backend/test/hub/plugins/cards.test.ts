@@ -63,3 +63,10 @@ test("email preheader padding fits on a card without hiding individual bidi cont
     text: "a‹U+200B ×2›‹U+202E›‹U+2067›‹U+034F ×2› \t👩‍💻‹U+200B›",
   });
 });
+
+test("only cards synthesized without a preview omit the localized action", () => {
+  expect(makeCard(tool, { slot: "x" })).not.toHaveProperty("verb");
+  const preview = { title: "Review", blocks: [choice] };
+  expect(() => makeCard(tool, {}, preview)).toThrow("verb");
+  expect(makeCard(tool, {}, { ...preview, verb: "Reserve" }).verb).toBe("Reserve");
+});

@@ -347,7 +347,9 @@ async function confirmation(session?: string) {
 test("two apps decide on one immutable snapshot, without a session", async () => {
   const { gate, args, id, calls, result } = await confirmation();
   args.text = "changed";
-  expect(await gate.get(id)).toMatchObject({ ok: true, value: { result: { plugin: "Chat", verb: "批准", blocks: [{ kind: "fields", items: [{ label: "text", value: "original" }] }] } } });
+  const snapshot = await gate.get(id);
+  expect(snapshot).not.toHaveProperty("value.result.verb");
+  expect(snapshot).toMatchObject({ ok: true, value: { result: { plugin: "Chat", blocks: [{ kind: "fields", items: [{ label: "text", value: "original" }] }] } } });
   const answer = { approval: id, allow: true };
   expect(OPS["plugin/answer"].params.safeParse({ ...answer, arguments: {} }).success).toBe(false);
   const decisions = await Promise.all([gate.answer(answer), gate.answer(answer)]);

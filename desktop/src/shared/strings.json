@@ -505,6 +505,7 @@
     "inbox": {
       "revision": "Or tell it what to change",
       "returnEdit": "Return for changes",
+      "approveTool": "Approve",
       "updateCard": "Update the app to approve",
       "readSession": "View session here",
       "backCard": "Back to card",
@@ -1942,6 +1943,7 @@
     "inbox": {
       "revision": "或者告诉它怎么改",
       "returnEdit": "退回修改",
+      "approveTool": "批准",
       "updateCard": "更新 App 后才能确认",
       "readSession": "在这里查看会话",
       "backCard": "返回卡片",

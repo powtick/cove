@@ -53,6 +53,8 @@ export function visible(s: string, multiline = false) {
   return parts.join("");
 }
 
+const fallbackInput = previewInput.omit({ verb: true });
+
 function fallback(tool: PluginTool, args: JsonObject) {
   const props = tool.input_schema.properties;
   const blocks: CardBlock[] = [];
@@ -68,7 +70,7 @@ function fallback(tool: PluginTool, args: JsonObject) {
     if (last?.kind === "fields" && last.items.length < CARD.items) last.items.push({ label, value });
     else blocks.push({ kind: "fields", items: [{ label, value }] });
   }
-  return { title: tool.title, verb: "批准", blocks: blocks.length ? blocks : [{ kind: "text", text: tool.description }] };
+  return { title: tool.title, blocks: blocks.length ? blocks : [{ kind: "text", text: tool.description }] };
 }
 
 function parse<T extends z.ZodType>(schema: T, value: unknown): z.output<T> {
@@ -81,8 +83,8 @@ function parse<T extends z.ZodType>(schema: T, value: unknown): z.output<T> {
   return parsed.data;
 }
 
-export function makeCard(tool: PluginTool, args: JsonObject, raw: unknown = fallback(tool, args), identity: { plugin: string; account?: string; device?: string } = { plugin: tool.name }) {
-  const input = parse(previewInput, raw);
+export function makeCard(tool: PluginTool, args: JsonObject, raw?: unknown, identity: { plugin: string; account?: string; device?: string } = { plugin: tool.name }) {
+  const input: z.infer<typeof fallbackInput> & { verb?: string } = raw === undefined ? parse(fallbackInput, fallback(tool, args)) : parse(previewInput, raw);
   const ids = new Set<string>();
   const blocks = input.blocks.map((b, i): CardBlock => {
     const fail = (why: string): never => {
@@ -110,7 +112,7 @@ export function makeCard(tool: PluginTool, args: JsonObject, raw: unknown = fall
         return fail("unknown block");
     }
   });
-  const card = { ...input, ...identity, title: visible(input.title), verb: visible(input.verb), blocks };
+  const card = { ...input, ...identity, title: visible(input.title), ...(input.verb !== undefined && { verb: visible(input.verb) }), blocks };
   parse(PluginApprovalResultSchema, card);
   if (Buffer.byteLength(JSON.stringify(card)) > CARD.bytes) throw new Error("card exceeds " + CARD.bytes + " UTF-8 bytes");
   return card;

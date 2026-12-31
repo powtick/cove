@@ -259,6 +259,7 @@
   "Dark": { "from": "settings.dark" },
   "Or tell it what to change": { "from": "inbox.revision" },
   "Return for changes": { "from": "inbox.returnEdit" },
+  "Approve": { "from": "inbox.approveTool" },
   "Update the app to approve": { "from": "inbox.updateCard" },
   "View session here": { "from": "inbox.readSession" },
   "COVE_INBOX_JUMP": { "from": "detail.toSessions" },

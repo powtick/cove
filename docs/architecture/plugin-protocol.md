@@ -84,7 +84,7 @@ The plugin answers `login/start` and every `login/next` with a step:
 
 ## Approval cards
 
-Return `{title,verb,danger?,blocks}` from a read-only preview. Keep the action verb short. Danger changes only the confirm button's color. The hub supplies identity. Text is literal, with no markup, active links or styling. Look up every existing object yourself using its stable id. For example, fetch the original message and sender from IMAP using the mailbox generation and UID. Never take a description of the original from the agent. If identification fails, throw and do not act.
+Return `{title,verb,danger?,blocks}` from a read-only preview. The action verb is required and appears as supplied on the button. Keep it short. When the plugin has no preview method, the hub builds a card without `verb` and the app supplies its own localized approval label. Danger changes only the confirm button's color. The hub supplies identity. Text is literal, with no markup, active links or styling. Look up every existing object yourself using its stable id. For example, fetch the original message and sender from IMAP using the mailbox generation and UID. Never take a description of the original from the agent. If identification fails, throw and do not act.
 
 | kind | Contents |
 |---|---|

@@ -503,6 +503,7 @@
   "inbox": {
     "revision": "Or tell it what to change",
     "returnEdit": "Return for changes",
+    "approveTool": "Approve",
     "updateCard": "Update the app to approve",
     "readSession": "View session here",
     "backCard": "Back to card",
