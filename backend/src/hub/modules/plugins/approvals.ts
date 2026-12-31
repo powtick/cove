@@ -124,7 +124,7 @@ export class Approvals {
     let result = reply("Declined." + (p.reason ? "\n" + p.reason : ""), true);
     if (p.allow) {
       try {
-        const response = await this.plugins.confirmed(call, PLUGIN_TOOL_TIMEOUT_MS - PLUGIN_APPROVAL_WAIT_MS - PLUGIN_PREVIEW_TIMEOUT_MS);
+        const response = await this.plugins.confirmed(call, PLUGIN_TOOL_TIMEOUT_MS);
         const parsed = toolResult(response);
         result = parsed.ok ? parsed.value : unknown();
       } catch {

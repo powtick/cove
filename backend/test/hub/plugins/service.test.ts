@@ -17,7 +17,7 @@ import { PushCoordinator } from "../../../src/hub/modules/push/coordinator.js";
 import { Presence } from "../../../src/hub/presence.js";
 import type { PluginEvent } from "../../../src/ops/index.js";
 import { OPS } from "../../../src/ops/index.js";
-import { PLUGIN_APPROVAL_TTL_MS, PLUGIN_APPROVAL_WAIT_MS } from "../../../src/shared/constants.js";
+import { PLUGIN_APPROVAL_TTL_MS, PLUGIN_APPROVAL_WAIT_MS, PLUGIN_PREVIEW_TIMEOUT_MS, PLUGIN_TOOL_TIMEOUT_MS } from "../../../src/shared/constants.js";
 import { noopLogger } from "../../../src/shared/log.js";
 import { packed } from "../../contract/hub-plugins.js";
 import { openSchemaDatabase } from "../../db/database.js";
@@ -455,4 +455,46 @@ test("a failed or blank asynchronous preview never offers a decision", async () 
     expect(await listEntries(f.db, undefined, 5)).toHaveLength(0);
   }
   expect(f.fake.last.methods()).not.toContain("tools/call");
+});
+
+test("a slow preview and the quick answer window together fit inside one tool timeout", async () => {
+  expect(PLUGIN_PREVIEW_TIMEOUT_MS).toBe(15_000);
+  expect(PLUGIN_APPROVAL_WAIT_MS).toBe(40_000);
+  expect(PLUGIN_PREVIEW_TIMEOUT_MS + PLUGIN_APPROVAL_WAIT_MS).toBeLessThan(PLUGIN_TOOL_TIMEOUT_MS);
+  const f = await gateFixture();
+  const lookup = Promise.withResolvers<void>();
+  const card = { title: "Move message", body: "Original subject and sender" };
+  f.fake.behaviour = obliging(async () => {
+    await lookup.promise;
+    return answered(card);
+  });
+  const result = f.gate.ask(await f.row(), f.tool, {}, {});
+  f.advance(14_999);
+  expect(await listEntries(f.db, undefined, 10)).toHaveLength(0);
+  lookup.resolve();
+  const id = await f.announced.promise;
+  expect(await f.gate.get(id)).toMatchObject({ ok: true, value: { result: card } });
+  f.advance(39_999);
+  await f.gate.answer({ approval: id, allow: false });
+  expect(JSON.stringify(await result)).toContain("Declined");
+});
+
+test("execution keeps its full minute even after the caller stops waiting", async () => {
+  const f = await confirmation();
+  const started = Promise.withResolvers<void>();
+  const finish = Promise.withResolvers<void>();
+  f.fake.behaviour = obliging(async () => {
+    started.resolve();
+    await finish.promise;
+    return answered({ content: [{ type: "text", text: "finished" }] });
+  });
+  const answer = f.gate.answer({ approval: f.id, allow: true });
+  await started.promise;
+  f.advance(40_000);
+  expect(JSON.stringify(await f.result)).toContain("Do not retry");
+  f.advance(19_999);
+  finish.resolve();
+  await answer;
+  expect((await listEntries(f.db, undefined, 10))[0]).toMatchObject({ kind: "done", preview: "Chat · Send · finished" });
+  expect(f.calls()).toHaveLength(1);
 });
