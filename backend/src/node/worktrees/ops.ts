@@ -1,11 +1,14 @@
 // Node-side repository and worktree operations forwarded by the hub.
-import { stat } from "node:fs/promises";
+import { lstat, mkdir, rmdir, stat } from "node:fs/promises";
+import { join } from "node:path";
 import { type JsonValue, JsonValueSchema } from "@agent-bridge/protocol";
 
 import { CoveWorkspaceSchema, OPS } from "../../ops/index.js";
 import type { CommandRunner } from "../../platform/process.js";
+import { errnoCode, isAccessDeniedErrno, sameFileIdentity } from "../../platform/safe-fs.js";
 import { GIT_WORKTREE_TIMEOUT_MS } from "../../shared/constants.js";
 import { samePathFor } from "../../shared/path-forms.js";
+import { projectLocation } from "../../shared/project-path.js";
 import { RepoDiscoverParamsSchema } from "../../shared/schemas/node.js";
 import type { PathPolicy } from "../fs/policy.js";
 import { paginateSortedItems } from "../fs/policy-rules.js";
@@ -30,6 +33,15 @@ export interface WorktreeOpsOptions {
 
 function fail(name: string, message: string, extra?: Record<string, JsonValue>): OpCallOutcome {
   return { ok: false, error: { name, retryable: false, message, ...(extra ?? {}) } };
+}
+
+function creationFailure(error: unknown): OpCallOutcome {
+  const code = errnoCode(error);
+  if (code === "EEXIST") return fail("file_exists", "file or folder already exists");
+  if (code === "ENOENT" || code === "ENOTDIR") return fail("not_found", "parent directory not found");
+  if (isAccessDeniedErrno(code) || code === "EROFS") return fail("path_denied", "cannot create a folder here");
+  if (code === "EINVAL" || code === "ENAMETOOLONG") return fail("invalid_params", "invalid folder name");
+  throw error;
 }
 
 export class WorktreeOps {
@@ -162,7 +174,47 @@ export class WorktreeOps {
   async addRepo(rawParams: JsonValue): Promise<OpCallOutcome> {
     const parsed = OPS["repo/add"].params.safeParse(rawParams);
     if (!parsed.success) return fail("invalid_params", parsed.error.message);
-    return this.registerDirectory(parsed.data.path);
+    const { path, create } = parsed.data;
+    const expanded = this.#pathPolicy?.projectPath(path) ?? path;
+    if (!create) return this.registerDirectory(expanded);
+    const target = projectLocation(this.#scanner.platform, expanded);
+    if (!target || path === "~") return fail("invalid_params", "expected a parent directory and a single folder name");
+    return this.#withDirectory(target.parent, (parent, verify) => this.#createProject(join(parent, target.name), verify));
+  }
+
+  /** Reserve only the final name. Keep the same access policy and registration as an existing import. */
+  async #createProject(path: string, verifyParent: () => Promise<boolean>): Promise<OpCallOutcome> {
+    const allowed = await this.#pathPolicy?.resolveForRead(path);
+    if (allowed && !allowed.ok) return fail(allowed.error, allowed.message);
+    if (!(await verifyParent())) return fail("path_denied", "parent directory changed before creation");
+    try {
+      await mkdir(path);
+    } catch (error) {
+      return creationFailure(error);
+    }
+
+    const created = await lstat(path);
+    const stillOurs = async () => {
+      const now = await lstat(path).catch(() => undefined);
+      return now?.isDirectory() === true && sameFileIdentity(now, created) && (await verifyParent());
+    };
+    const known = this.#repos.getByPath(path);
+    let registered = false;
+    try {
+      const result = await this.#withDirectory(path, async (resolved, verify) => {
+        if (!samePathFor(this.#scanner.platform, path, resolved)) return fail("path_denied", "new directory changed");
+        return this.#registerVerifiedRepo(resolved, async () => (await verify()) && (await stillOurs()), { source: "added" });
+      });
+      registered = result.ok;
+      return result;
+    } finally {
+      if (!registered && (await stillOurs())) {
+        const entry = this.#repos.getByPath(path);
+        if (!known && entry) await this.#repos.remove(entry.id);
+        // A concurrent writer can make this fail. Never remove its files.
+        if (await stillOurs()) await rmdir(path).catch(() => undefined);
+      }
+    }
   }
 
   /** Local paths have already been routed to this device. Validate their identity just as for repo/add. */

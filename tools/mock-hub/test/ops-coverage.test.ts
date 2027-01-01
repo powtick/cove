@@ -126,6 +126,18 @@ describe("mock-hub complete OPS coverage", () => {
     expect(empty.next).toBeUndefined();
   });
 
+  test("project import creates one folder and exposes it to the browser", () => {
+    const hub = new MockHub({ now: () => FIXED_NOW });
+    const device = MOCK_DEFAULTS.deviceMiniId;
+    const path = "~/code/new-project";
+    const create = () => hub.callOp("repo/add", { device, path, create: true });
+    expect(hub.callOp("fs/browse", { device, path })).toMatchObject({ ok: false, error: { name: "not_found" } });
+    expect(create()).toMatchObject({ ok: true, result: { workspace: { kind: "dir", path: "/home/dev/code/new-project" } } });
+    expect(create()).toMatchObject({ ok: false, error: { name: "file_exists" } });
+    expect(hub.callOp("fs/browse", { device, path })).toMatchObject({ ok: true, result: { items: [], path: "/home/dev/code/new-project" } });
+    expect(hub.callOp("repo/add", { device, path: "~/absent/new", create: true })).toMatchObject({ ok: false, error: { name: "not_found" } });
+  });
+
   test("an archive returns a removed project only on resume and follows the new checkout id", () => {
     const hub = new MockHub({ now: () => FIXED_NOW });
     const device = MOCK_DEFAULTS.deviceMiniId;

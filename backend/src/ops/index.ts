@@ -18,6 +18,7 @@ import { TASK_OPS } from "./task.js";
 import { TOPIC_OPS } from "./topic.js";
 import { WORKTREE_OPS } from "./worktree.js";
 
+export { expandProjectHome, projectLocation, validProjectName } from "../shared/project-path.js";
 export { backgroundSummary, backgroundTask, isTaskGroupKind, monitorText, taskLines } from "./background.js";
 
 export const OPS = {

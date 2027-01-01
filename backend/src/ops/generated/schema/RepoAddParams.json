@@ -11,6 +11,9 @@
     "path": {
       "type": "string",
       "minLength": 1
+    },
+    "create": {
+      "type": "boolean"
     }
   },
   "required": [

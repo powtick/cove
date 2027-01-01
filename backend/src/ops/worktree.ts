@@ -66,10 +66,10 @@ export const WORKTREE_OPS = {
     audit: true,
   }),
   "repo/add": defineOp({
-    description: "Registers a directory on a device as a workspace.",
-    params: z.object({ device: Id, path: z.string().min(1) }),
+    description: "Registers a directory on a device as a workspace. With create, makes only the final folder under an existing parent.",
+    params: z.object({ device: Id, path: z.string().min(1), create: z.boolean().optional() }),
     result: z.object({ workspace: CoveWorkspaceSchema }),
-    errors: ["path_denied", "host_unreachable"],
+    errors: ["file_exists", "path_denied", "host_unreachable"],
     callers: ["client", "cli"],
     milestone: "M7",
     audit: true,
