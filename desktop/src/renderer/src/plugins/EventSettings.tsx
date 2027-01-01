@@ -21,12 +21,14 @@ export function SourcePicker({
   label,
   observed,
   accounts,
+  account,
   selected,
   onChange,
   disabled = false,
 }: {
   label: string | undefined;
   accounts: Plugin["accounts"];
+  account?: string | undefined;
   observed: readonly Source[];
   selected: Source[];
   onChange: (sources: Source[]) => void;
@@ -36,9 +38,10 @@ export function SourcePicker({
   // In one order whatever is picked: no row moves under the pointer.
   const key = (s: Source) => JSON.stringify([s.account, s.id]);
   const options = new Map([...observed, ...selected].sort((a, b) => a.name.localeCompare(b.name)).map((s) => [key(s), s]));
-  if ((!options.size || (options.size === 1 && (accounts?.length ?? 0) <= 1)) && !selected.length) return null;
+  if ((!options.size || (options.size === 1 && (accounts?.length ?? 0) <= 1)) && !selected.length && !account) return null;
   const name = label || t("eventsUI.source");
   const all = t("eventsUI.all");
+  const scope = account && (accounts?.find((a) => a.id === account)?.name ?? account);
   const item = (s: Source) => {
     const active = selected.some((other) => key(other) === key(s));
     return (
@@ -59,13 +62,13 @@ export function SourcePicker({
         className={button}
         trigger={
           <>
-            <span className="truncate">{selected.map(nameOf).join(t("plugins.comma")) || all}</span>
+            <span className="truncate">{selected.map(nameOf).join(t("plugins.comma")) || scope || all}</span>
             <Icon icon={ChevronDown} className="size-icon-sm shrink-0 text-text3" />
           </>
         }
         menu={
           <>
-            <MenuItem closeOnClick={false} checked={!selected.length} disabled={disabled} onClick={() => onChange([])}>
+            <MenuItem closeOnClick={false} checked={!selected.length && !account} disabled={disabled} onClick={() => onChange([])}>
               {all}
             </MenuItem>
             {accounts && accounts.length > 1
@@ -158,6 +161,7 @@ export function EventSettings({ domain, plugin, type, rule, sources }: { domain:
             <div className="empty:hidden">
               <SourcePicker
                 accounts={plugin.accounts}
+                account={(shown ?? now).account}
                 label={type.source_name}
                 selected={(shown ?? now).sources ?? []}
                 observed={sources}

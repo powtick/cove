@@ -52,7 +52,8 @@ export function sampleEntries(): Matter[] {
         ...entry,
         ...(entry.card === "plugin" && {
           plugin: "mail",
-          pluginName: [sampleCard(lang).plugin, "account" in card ? card.account : undefined].filter(Boolean).join(" · "),
+          pluginName: card.plugin,
+          ...("account" in card && card.account && { pluginAccount: card.account }),
           ...(scenario !== "choice" && { pluginIcon: scenario === "fallback" ? "memory" : "mail" }),
           preview: sampleCard(lang).title,
         }),

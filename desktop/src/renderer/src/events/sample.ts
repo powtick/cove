@@ -61,6 +61,7 @@ export function sampleMatter(e: PluginEvent, pluginName: string, count: number, 
     at: e.at,
     plugin: e.plugin,
     pluginName,
+    ...(e.account && { pluginAccount: e.account.name }),
     pluginIcon: "mail",
     event: { count, actor: e.actor?.name, source: e.source?.name, type: e.type, test: e.test === true },
   };

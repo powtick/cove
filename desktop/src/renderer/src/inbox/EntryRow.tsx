@@ -29,11 +29,10 @@ export function EntryRow({ entry, moved, inside }: { entry: Matter; moved: boole
   const onSession = useStore((s) => entry.session !== undefined && besideOf(s)?.id === entry.session);
   const on = approval !== undefined ? approval === entry.id : entry.card !== "plugin" && onSession;
   const text = entryText(strings, entry);
-  const e = entry.event;
-  const title = e ? eventSubtitle(e, t, entry.pluginName ?? "") : entry.task === undefined && session ? sessionTitle(session, t) : entry.title;
+  const title = entrySubtitle(entry, t, entry.task === undefined && session ? sessionTitle(session, t) : entry.title);
   const agent = session?.agent ?? entry.agent;
   const task = entry.task ?? session?.task;
-  const owner = entry.pluginName ?? (task ? t("nav.tasks") : "");
+  const owner = entry.pluginAccount ? undefined : (entry.pluginName ?? (task ? t("nav.tasks") : ""));
   const identity = [owner, agent && t("agent." + agent)].filter(Boolean).join(", ");
 
   return (
@@ -119,6 +118,11 @@ function InboxMark({ entry, agent, task, moved }: { entry: Matter; agent: Matter
   );
 }
 
-function eventSubtitle(e: NonNullable<Matter["event"]>, t: ReturnType<typeof useT>, fallback: string) {
-  return [e.test && t("plugins.test"), e.actor, e.source, e.count > 1 && t("eventsUI.count", { n: e.count })].filter(Boolean).join(" · ") || fallback;
+function entrySubtitle(entry: Matter, t: ReturnType<typeof useT>, title: string) {
+  const detail = entry.event ? eventSubtitle(entry.event, t) : title;
+  return entry.pluginAccount ? [entry.pluginName, entry.pluginAccount, detail].filter(Boolean).join(" · ") : detail || entry.pluginName || "";
+}
+
+function eventSubtitle(e: NonNullable<Matter["event"]>, t: ReturnType<typeof useT>) {
+  return [e.test && t("plugins.test"), e.actor, e.source, e.count > 1 && t("eventsUI.count", { n: e.count })].filter(Boolean).join(" · ");
 }
