@@ -108,9 +108,55 @@ struct PluginTests {
         #expect(choices.map(\.name) == ["Kept", "New"])
     }
 
+    @Test func emptyInstallationStillReportsStartupFailure() {
+        let list = DomainPlugins()
+        var plugin = Self.plugin(.needsLogin)
+        plugin.accounts = []
+        list.replace([plugin])
+        #expect(!list.needsAttention)
+        #expect(plugin.installationTrouble(now: Self.now) == .needsLogin)
+        plugin.state = .failed
+        list.replace([plugin])
+        #expect(list.needsAttention)
+        #expect(plugin.installationTrouble(now: Self.now)?.remedy == .restart)
+    }
+    @Test func logLineUsesTheDeviceClock() {
+        let line = PluginLogsResult.Line(at: "2027-01-01T09:12:33.123Z", text: "started", account: "Work")
+        #expect(line.clock == TimeFormatter.clockTime(iso: line.at))
+        #expect(!line.clock.contains("T09"))
+    }
+    @Test func accountSwitchKeepsTheOldPageAndSourcesUntilSuccess() async {
+        weak var observed: PluginEventFeed?
+        let source = PluginAccount(id: "INBOX", name: "Inbox", account: "A")
+        let feed = PluginEventFeed { (account, after) async throws(PluginFailure) in
+            if account != nil {
+                #expect(observed?.items.map(\.id) == ["e1", "e2"])
+                #expect(observed?.sources == [source])
+                #expect(observed?.account == nil)
+                if account == "missing" { throw PluginFailure(CoveCallError.notConnected) }
+            }
+            return PluginEventsResult(
+                items: [Self.event(account != nil ? 3 : after == nil ? 1 : 2)], next: after == nil ? "more" : nil,
+                cursor: Cursor(epoch: 1, seq: 1), sources: [source])
+        }
+        let list = DomainPlugins()
+        observed = feed
+        _ = list.history(for: "p", type: "mail") { feed }
+        await feed.resume(version: 1, accounts: ["A", "B"])
+        await feed.reached(feed.items[0])
+        let back = list.history(for: "p", type: "mail") { fatalError("Dropped the history") }
+        await back.resume(version: 1, accounts: ["A", "B"])
+        #expect(back.items.count == 2)
+        await feed.filter("missing")
+        #expect(feed.account == nil && feed.failure != nil)
+        #expect(feed.items.count == 2 && feed.sources == [source])
+        await feed.filter("B")
+        await back.resume(version: 1, accounts: ["A", "B"])
+        #expect(feed.account == "B" && feed.items.map(\.id) == ["e3"] && feed.failure == nil)
+    }
     @Test func eventsAreReadAPageAtATime() async {
         var asked: [String?] = []
-        let feed = PluginEventFeed { (after) async throws(PluginFailure) in
+        let feed = PluginEventFeed { (_, after) async throws(PluginFailure) in
             asked.append(after)
             if after == "last" { throw PluginFailure(CoveCallError.notConnected) }
             let ids = after == nil ? [5, 4] : [3, 2]

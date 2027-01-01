@@ -125,7 +125,7 @@ struct PluginLogPage: View {
                 ForEach(lines.indices, id: \.self) { i in
                     let line = lines[i]
                     VStack(alignment: .leading, spacing: CoveTheme.Space.tight) {
-                        Text(verbatim: [line.at, line.account].compactMap { $0 }.joined(separator: " · "))
+                        Text(verbatim: [line.clock, line.account].compactMap { $0 }.joined(separator: " · "))
                             .foregroundStyle(CoveTheme.Colors.text2)
                         Text(verbatim: line.text).textSelection(.enabled)
                     }.font(CoveTheme.Typography.footnote.monospaced())

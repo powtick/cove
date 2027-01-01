@@ -45,6 +45,13 @@ public enum PluginTrouble: Hashable, Sendable {
 }
 
 extension Plugin {
+    /// With accounts, status belongs to each row. A plugin that failed before sign-in still needs a restart.
+    public func installationTrouble(now: Date) -> PluginTrouble? {
+        guard let accounts else { return trouble(now: now) }
+        guard accounts.isEmpty else { return nil }
+        return state == .failed ? .failed : .needsLogin
+    }
+
     /// Nil while it works or is on its way up.
     public func trouble(now: Date) -> PluginTrouble? {
         switch state {

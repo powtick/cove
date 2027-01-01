@@ -178,9 +178,9 @@ private struct PluginRow: View {
                     .font(CoveTheme.Typography.body)
                     .foregroundStyle(CoveTheme.Colors.text)
                 TimelineView(.everyMinute) { context in
-                    if let accounts = plugin.accounts {
+                    if let accounts = plugin.accounts, !accounts.isEmpty {
                         AccountSummary(accounts: accounts)
-                    } else if let trouble = plugin.trouble(now: context.date) {
+                    } else if let trouble = plugin.installationTrouble(now: context.date) {
                         Text(verbatim: trouble.sentence).foregroundStyle(trouble.color)
                     } else if let account = plugin.account {
                         Text(verbatim: account.name).foregroundStyle(CoveTheme.Colors.text2)

@@ -20,6 +20,16 @@ public final class DomainPlugins {
     /// Pictures read so far, by id.
     @ObservationIgnored var icons: [String: Data] = [:]
 
+    /// Keep only the last history while navigating between modules.
+    @ObservationIgnored private var history: (plugin: String, type: String, feed: PluginEventFeed)?
+
+    public func history(for plugin: String, type: String, make: () -> PluginEventFeed) -> PluginEventFeed {
+        if let history, history.plugin == plugin, history.type == type { return history.feed }
+        let feed = make()
+        history = (plugin, type, feed)
+        return feed
+    }
+
     init() {}
 
     /// In the order they were installed, as the desktop lists them.
@@ -30,13 +40,16 @@ public final class DomainPlugins {
     /// Whether one of them needs a person: signing in again, or a look at why it does not start.
     public var needsAttention: Bool {
         items.values.contains { plugin in
-            plugin.accounts?.contains { $0.state == .loginExpired || $0.state == .failed }
-                ?? (plugin.state == .loginExpired || plugin.state == .failed)
+            if let accounts = plugin.accounts, !accounts.isEmpty {
+                return accounts.contains { $0.state == .loginExpired || $0.state == .failed }
+            }
+            return plugin.state == .loginExpired || plugin.state == .failed
         }
     }
 
     /// The whole list, from a fresh `_cove/plugin/list`.
     public func replace(_ plugins: [Plugin]) {
+        if let history, !plugins.contains(where: { $0.id == history.plugin }) { self.history = nil }
         items = Dictionary(plugins.map { ($0.id, $0) }, uniquingKeysWith: { _, latest in latest })
     }
 
@@ -53,7 +66,10 @@ public final class DomainPlugins {
 
     func apply(upserts: [Plugin]?, removes: [String]?) {
         for plugin in upserts ?? [] { items[plugin.id] = plugin }
-        for id in removes ?? [] { items.removeValue(forKey: id) }
+        for id in removes ?? [] {
+            items.removeValue(forKey: id)
+            if history?.plugin == id { history = nil }
+        }
     }
 
     private var events: [String: (version: String, kinds: [PluginEventType])] = [:]
@@ -107,6 +123,7 @@ public final class DomainPlugins {
     }
 
     func clear() {
+        history = nil
         events.removeAll()
         for read in pending.values { read.cancel() }
         pending.removeAll()

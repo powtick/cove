@@ -230,7 +230,7 @@ extension AppCoordinator {
         #if DEBUG
             if let sample = inbox.sampleEvents, sample.info.plugin.id == plugin {
                 return sample.info.plugin.availableAccounts.map {
-                    .init(at: "12:30", text: "started", account: $0.name)
+                    .init(at: "2027-01-01T09:12:33.123Z", text: "started", account: $0.name)
                 }
             }
         #endif
@@ -374,6 +374,10 @@ extension AppCoordinator {
     }
 }
 
+extension PluginLogsResult.Line {
+    public var clock: String { TimeFormatter.clockTime(iso: at) }
+}
+
 /// The events of one kind a plugin received, newest first, read as the list is scrolled. Read only.
 @MainActor
 @Observable
@@ -382,46 +386,69 @@ public final class PluginEventFeed {
     public private(set) var items: [PluginEvent] = []
     public private(set) var isLoaded = false
     public private(set) var failure: PluginFailure?
+    public private(set) var account: String?
     private var next: String?
     private var loading = false
-
-    private let read: (_ after: String?) async throws(PluginFailure) -> PluginEventsResult
+    private var request = 0
+    private var retry: (account: String?, after: String?)?
+    private var version: Int?
+    private let read: (_ account: String?, _ after: String?) async throws(PluginFailure) -> PluginEventsResult
 
     public convenience init(
-        coordinator: AppCoordinator, domain: DomainModel, plugin: String, account: String? = nil, type: String
+        coordinator: AppCoordinator, domain: DomainModel, plugin: String, type: String
     ) {
-        self.init { (after) async throws(PluginFailure) in
-            try await coordinator.pluginEvents(plugin, account: account, type: type, after: after, in: domain)
+        self.init { [weak coordinator, weak domain] (account, after) async throws(PluginFailure) in
+            guard let coordinator, let domain else { throw PluginFailure(CoveCallError.notConnected) }
+            return try await coordinator.pluginEvents(plugin, account: account, type: type, after: after, in: domain)
         }
     }
 
-    init(read: @escaping (_ after: String?) async throws(PluginFailure) -> PluginEventsResult) {
+    init(read: @escaping (_ account: String?, _ after: String?) async throws(PluginFailure) -> PluginEventsResult) {
         self.read = read
     }
 
-    /// Reads the newest page; what was read before stays until it is there.
-    public func reload() async { await load(after: nil) }
-
-    /// What could not be read: the newest page, or the next one.
-    public func again() async { await load(after: isLoaded ? next : nil) }
-
-    /// Reads on when the last event read comes into view.
-    public func reached(_ event: PluginEvent) async {
-        guard event.id == items.last?.id, let next else { return }
-        await load(after: next)
+    public func resume(version: Int?, accounts: [String]) async {
+        if let account, accounts.count < 2 || !accounts.contains(account) {
+            await filter(nil)
+        } else if !isLoaded || self.version != version {
+            await reload()
+        }
+        if failure == nil { self.version = version }
     }
 
-    private func load(after: String?) async {
-        guard !loading else { return }
+    /// A new choice supersedes a pending read. Commit the choice and its first page together.
+    public func filter(_ id: String?) async { await load(account: id, after: nil) }
+
+    public func reload() async { await filter(account) }
+
+    public func again() async {
+        if let retry { await load(account: retry.account, after: retry.after) }
+    }
+
+    public func reached(_ event: PluginEvent) async {
+        guard !loading, failure == nil, event.id == items.last?.id, let next else { return }
+        await load(account: account, after: next)
+    }
+
+    private func load(account: String?, after: String?) async {
+        request += 1
+        let ticket = request
         loading = true
-        defer { loading = false }
+        defer { if ticket == request { loading = false } }
         do {
-            let page = try await read(after)
+            let page = try await read(account, after)
+            guard ticket == request else { return }
             if after == nil { sources = page.sources ?? [] }
             items = after == nil ? page.items : items + page.items
+            self.account = account
             next = page.next
             failure = nil
+            retry = nil
             isLoaded = true
-        } catch { failure = error }
+        } catch {
+            guard ticket == request else { return }
+            retry = (account, after)
+            failure = error
+        }
     }
 }

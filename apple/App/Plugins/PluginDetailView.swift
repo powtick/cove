@@ -47,9 +47,11 @@ struct PluginDetailView: View {
                         coordinator: coordinator, domain: domain, icon: plugin.icon, name: plugin.name,
                         line: plugin.accounts == nil ? plugin.account?.name : nil)
                     // Asked outside too: a timeline with nothing in it would still take a row.
-                    if plugin.accounts == nil, plugin.trouble(now: .now) != nil {
+                    if let status = plugin.installationTrouble(now: .now), plugin.accounts == nil || status == .failed {
                         TimelineView(.everyMinute) { context in
-                            if let trouble = plugin.trouble(now: context.date) { state(trouble, of: plugin) }
+                            if let trouble = plugin.installationTrouble(now: context.date) {
+                                state(trouble, of: plugin)
+                            }
                         }
                     }
                 }
@@ -223,7 +225,8 @@ struct PluginDetailView: View {
     }
 
     @ViewBuilder private func actions(_ plugin: Plugin, in domain: DomainModel) -> some View {
-        let remedy = plugin.accounts == nil ? plugin.trouble(now: .now)?.remedy : nil
+        let status = plugin.installationTrouble(now: .now)
+        let remedy = plugin.accounts == nil || status == .failed ? status?.remedy : nil
         let offered = domain.plugins.update(for: plugin)
         let updating = domain.plugins.isUpgrading(plugin.id)
         if remedy != nil || offered != nil {
@@ -241,7 +244,7 @@ struct PluginDetailView: View {
         }
     }
 
-    private func button(for remedy: PluginTrouble.Remedy, _ plugin: Plugin) -> some View {
+    @ViewBuilder private func button(for remedy: PluginTrouble.Remedy, _ plugin: Plugin) -> some View {
         switch remedy {
         case .signIn:
             WideButton(title: plugin.state == .loginExpired ? "Sign In Again" : "Sign In", prominent: true) {
@@ -249,7 +252,8 @@ struct PluginDetailView: View {
                 signingIn = true
             }
         case .settings: WideButton(title: "Settings", prominent: true) { sheet = .settings(plugin) }
-        case .restart: WideButton(title: "Restart", prominent: true, action: restart)
+        case .restart:
+            WideButton(title: "Restart", prominent: true, action: restart).accessibilityIdentifier("plugin-restart")
         case .turnOn: WideButton(title: "Turn On", prominent: true) { turn(plugin, on: true) }
         }
     }

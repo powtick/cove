@@ -7,7 +7,6 @@ struct PluginEventsView: View {
     let domain: DomainModel
     let plugin: String
     let type: PluginEventType
-    @State private var account: String?
     private var accounts: [Plugin.Account] { domain.plugins.items[plugin]?.availableAccounts ?? [] }
     @State private var feed: PluginEventFeed
     @State private var rule: EventRule
@@ -18,7 +17,9 @@ struct PluginEventsView: View {
     init(coordinator: AppCoordinator, domain: DomainModel, plugin: String, type: PluginEventType) {
         (self.coordinator, self.domain, self.plugin, self.type) = (coordinator, domain, plugin, type)
         _feed = State(
-            initialValue: PluginEventFeed(coordinator: coordinator, domain: domain, plugin: plugin, type: type.type))
+            initialValue: domain.plugins.history(for: plugin, type: type.type) {
+                PluginEventFeed(coordinator: coordinator, domain: domain, plugin: plugin, type: type.type)
+            })
         _rule = State(
             initialValue: EventRule(coordinator: coordinator, domain: domain, plugin: plugin, type: type.type))
     }
@@ -74,7 +75,7 @@ struct PluginEventsView: View {
                             Image(systemName: "plus").foregroundStyle(CoveTheme.Colors.text2)
                         }
                     }
-                    .buttonStyle(.coveLabelRow)
+                    .buttonStyle(.coveLabelRow).accessibilityIdentifier("plugin-automation")
                 }
             }
             if let failure {
@@ -83,14 +84,15 @@ struct PluginEventsView: View {
                     details: failure.details)
             }
             Section {
-                if accounts.count > 1 { PluginAccountMenu(accounts: accounts, value: account, select: filter) }
+                if accounts.count > 1 { PluginAccountMenu(accounts: accounts, value: feed.account, select: filter) }
                 ForEach(feed.items, id: \.id) { event in
                     NavigationLink {
                         EventCardView(
                             coordinator: coordinator, domain: domain, plugin: plugin, id: event.id, entry: event.entry,
                             fallback: event.title)
                     } label: {
-                        PluginEventRow(domain: domain, event: event, showAccount: accounts.count > 1)
+                        PluginEventRow(
+                            domain: domain, event: event, showAccount: accounts.count > 1 && feed.account == nil)
                     }
                     .onAppear { Task { await feed.reached(event) } }
                 }
@@ -117,18 +119,13 @@ struct PluginEventsView: View {
                 Button("Send Test Event", systemImage: "flask") { send(accounts.first?.id) }
             }
         }
-        .onChange(of: accounts.map(\.id)) { _, ids in
-            if let account, !ids.contains(account) || ids.count < 2 { filter(nil) }
-        }
         .sheet(item: $editor) { AutomationEditor(model: $0) }
         .task(id: version) { await load() }
-        .refreshable { await load() }
+        .refreshable { await load(refresh: true) }
     }
 
     private func filter(_ id: String?) {
-        account = id
-        feed = PluginEventFeed(coordinator: coordinator, domain: domain, plugin: plugin, account: id, type: type.type)
-        Task { await feed.reload() }
+        Task { await feed.filter(id) }
     }
     private func send(_ id: String?) {
         Task {
@@ -147,9 +144,9 @@ struct PluginEventsView: View {
         }
     }
 
-    private func load() async {
+    private func load(refresh: Bool = false) async {
         if let detail = try? await coordinator.pluginDetails(plugin, in: domain) { rule.read(detail.inbox) }
-        await feed.reload()
+        if refresh { await feed.reload() } else { await feed.resume(version: version, accounts: accounts.map(\.id)) }
     }
 }
 

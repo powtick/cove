@@ -10,7 +10,7 @@ final class PluginAccountUITests: XCTestCase {
         attachment.lifetime = .keepAlways
         add(attachment)
     }
-    private func launch(_ style: String, one: Bool = false) -> XCUIApplication {
+    private func launch(_ style: String, one: Bool = false, state: String? = nil) -> XCUIApplication {
         continueAfterFailure = false
         if pad { XCUIDevice.shared.orientation = .landscapeLeft }
         let app = XCUIApplication()
@@ -18,6 +18,7 @@ final class PluginAccountUITests: XCTestCase {
             "-cove-ui-fixture", "-cove-ui-topics", "-cove-ui-inbox", "-cove-ui-events", "-cove-ui-accounts",
             "-ApplePersistenceIgnoreState", "YES", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN",
         ]
+        if let state { app.launchArguments.append("-cove-ui-" + state) }
         if one { app.launchArguments.append("-cove-ui-one") }
         if style == "dark" { app.launchArguments.append("-cove-ui-dark") }
         if style == "largest" {
@@ -26,7 +27,12 @@ final class PluginAccountUITests: XCTestCase {
         app.launch()
         let mail = app.buttons["plugin-installed-mail"].firstMatch
         XCTAssertTrue(mail.waitForExistence(timeout: 12))
-        capture(style + (one ? "-list-one" : "-list-three"))
+        if let state {
+            XCTAssertTrue(mail.label.count > 2)
+            capture(style + "-list-" + state)
+        } else {
+            capture(style + (one ? "-list-one" : "-list-three"))
+        }
         mail.tap()
         XCTAssertTrue(app.navigationBars.firstMatch.waitForExistence(timeout: 5))
         return app
@@ -64,8 +70,12 @@ final class PluginAccountUITests: XCTestCase {
         XCTAssertTrue(choice.waitForExistence(timeout: 5))
         choice.tap()
         XCTAssertTrue(choice.waitForNonExistence(timeout: 5))
-        let received = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "team@example.net"))
-        XCTAssertTrue(received.firstMatch.waitForExistence(timeout: 5))
+        // The picker exposes its choice as a value. Filtered rows omit the repeated account.
+        let chosen = NSPredicate(format: "value == %@", "team@example.net")
+        let selection = XCTNSPredicateExpectation(predicate: chosen, object: picker)
+        XCTAssertEqual(XCTWaiter.wait(for: [selection], timeout: 5), .completed)
+        let rows = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "@example."))
+        XCTAssertFalse(rows.firstMatch.exists)
         capture(style + "-filtered")
         app.terminate()
     }
@@ -73,6 +83,38 @@ final class PluginAccountUITests: XCTestCase {
     func testDark() { check("dark") }
     func testLargest() { check("largest") }
 
+    func testEmptyAndFailed() {
+        for style in ["light", "dark"] {
+            for state in ["empty", "failed"] {
+                let app = launch(style, state: state)
+                XCTAssertTrue(app.buttons["plugin-add-account"].firstMatch.waitForExistence(timeout: 6))
+                let error = app.staticTexts["Connection refused"].firstMatch
+                if state == "failed" {
+                    XCTAssertTrue(error.waitForExistence(timeout: 6))
+                    XCTAssertTrue(app.buttons["plugin-restart"].firstMatch.exists)
+                } else {
+                    XCTAssertFalse(error.exists)
+                }
+                capture(style + "-" + state)
+                app.terminate()
+            }
+        }
+    }
+    func testAccountAutomation() {
+        for style in ["light", "dark"] {
+            let app = launch(style)
+            let events = app.buttons["plugin-event-received"].firstMatch
+            reach(events, in: app)
+            events.tap()
+            let create = app.buttons["plugin-automation"].firstMatch
+            XCTAssertTrue(create.waitForExistence(timeout: 6))
+            create.tap()
+            XCTAssertTrue(app.buttons["plugin-account-picker"].firstMatch.waitForExistence(timeout: 6))
+            XCTAssertTrue(app.buttons["event-sources"].firstMatch.waitForExistence(timeout: 6))
+            capture(style + "-automation")
+            app.terminate()
+        }
+    }
     func testRemove() {
         let app = launch("light")
         let more = app.buttons["plugin-more-lin@example.com"].firstMatch
@@ -86,13 +128,17 @@ final class PluginAccountUITests: XCTestCase {
         capture("light-remove")
     }
     func testLogs() {
-        let app = launch("dark")
-        let log = app.buttons["plugin-log"].firstMatch
-        reach(log, in: app)
-        log.tap()
-        let lines = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "team@example.net"))
-        XCTAssertTrue(lines.firstMatch.waitForExistence(timeout: 6))
-        capture("dark-log")
+        for style in ["light", "dark"] {
+            let app = launch(style)
+            let log = app.buttons["plugin-log"].firstMatch
+            reach(log, in: app)
+            log.tap()
+            let lines = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "team@example.net"))
+            XCTAssertTrue(lines.firstMatch.waitForExistence(timeout: 6))
+            XCTAssertFalse(lines.firstMatch.label.contains("T09:"))
+            capture(style + "-log")
+            app.terminate()
+        }
     }
 
     func testTrial() {

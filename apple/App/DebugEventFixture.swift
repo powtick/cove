@@ -36,6 +36,12 @@
             plugin.accounts = mail.names.prefix(one ? 1 : 3).enumerated().map { index, name in
                 .init(id: name, name: name, slot: name, state: index == 1 ? .loginExpired : .running, version: 1)
             }
+            let failed = ProcessInfo.processInfo.arguments.contains("-cove-ui-failed")
+            if failed || ProcessInfo.processInfo.arguments.contains("-cove-ui-empty") {
+                plugin.accounts = []
+                plugin.state = failed ? .failed : .needsLogin
+                plugin.problem = failed ? "Connection refused" : nil
+            }
             plugin.account = plugin.accounts?.first.map { .init(id: $0.id, name: $0.name) }
             plugin.tools = mail.tools.map { .init(name: $0[0], title: $0[1]) }
         }
