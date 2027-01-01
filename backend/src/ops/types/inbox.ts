@@ -17,6 +17,7 @@ export const InboxEntrySchema = z
     request: z.string().describe("The interaction, turn, message or run it is about; with `occurrence`, as in a notification."),
     occurrence: z.string(),
     plugin: Id.optional(),
+    plugin_account: z.string().optional(),
     plugin_name: z.string().optional(),
     plugin_icon: z.string().optional(),
     event: z

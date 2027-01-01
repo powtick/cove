@@ -12,8 +12,33 @@ import { sessionWorkspace } from "../../db/repos/workspaces.js";
 import { type Outcome, ok, refuse } from "../../outcome.js";
 import type { RpcReply } from "./rpc.js";
 
-export function toolEntries(row: PluginRow): PluginToolEntry[] {
-  return row.manifest.tools.map((tool) => ({ ...tool, plugin: row.id, plugin_key: row.key, plugin_name: row.manifest.name, ...(row.account && { account: row.account.name }) }));
+export function selector(tool: PluginTool) {
+  const properties = tool.input_schema.properties;
+  let name = "account";
+  while (properties && typeof properties === "object" && Object.hasOwn(properties, name)) name = "_" + name;
+  return name;
+}
+
+export function toolEntries(row: PluginRow, rows: PluginRow[] = []): PluginToolEntry[] {
+  const accounts = rows.flatMap((r) => r.account ?? []);
+  return row.manifest.tools.map((tool) => {
+    const base = { ...tool, plugin: row.id, plugin_key: row.key, plugin_name: row.manifest.name };
+    const first = accounts[0] ?? row.account;
+    if (accounts.length < 2) return { ...base, ...(first && { account: first.name }) };
+    const schema = tool.input_schema;
+    const name = selector(tool);
+    const values = accounts.flatMap((a) => [a.id, ...(a.name !== a.id && accounts.filter((b) => b.name === a.name).length === 1 ? [a.name] : [])]);
+    const description = accounts.map((a) => a.name + " (" + a.id + ")").join(", ");
+    return {
+      ...base,
+      description: tool.description + " " + name + ": " + description,
+      input_schema: {
+        ...schema,
+        properties: { ...(typeof schema.properties === "object" ? schema.properties : {}), [name]: { type: "string", enum: [...new Set(values)], description } },
+        required: [...(Array.isArray(schema.required) ? schema.required : []), name],
+      },
+    };
+  });
 }
 
 /** Who calls, for the plugin: ids and names, nothing of what the session says. */

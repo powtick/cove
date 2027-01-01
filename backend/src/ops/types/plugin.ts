@@ -31,6 +31,20 @@ export const PluginSchema = z.object({
   update: z.string().optional().describe("A newer version its library has."),
   library: Id.optional().describe("The library it came from; absent when it came from a folder."),
   account: PluginAccountSchema.optional(),
+  accounts: z
+    .array(
+      z.object({
+        id: Id,
+        name: z.string(),
+        slot: Id,
+        state: openEnum(PluginStateValues.options, "This account's state."),
+        version: Version,
+        problem: z.string().optional(),
+        login: PluginLoginSchema.optional(),
+      }),
+    )
+    .optional(),
+  adding: PluginLoginSchema.optional(),
   state: openEnum(PluginStateValues.options, "Whether it works, or what stops it."),
   problem: z.string().optional().describe("What is wrong, in the plugin's words. The plugin may still be running."),
   login: PluginLoginSchema.optional(),
@@ -68,12 +82,13 @@ export const PluginSourceSchema = z.discriminatedUnion("from", [
 ]);
 export type PluginSource = z.infer<typeof PluginSourceSchema>;
 
-export const PluginInboxRuleSchema = z.object({ type: Id, sources: z.array(PluginAccountSchema).min(1).optional().describe("All sources if absent.") });
+export const PluginInboxRuleSchema = z.object({ type: Id, account: Id.optional(), sources: z.array(PluginAccountSchema).min(1).optional().describe("All sources if absent.") });
 export type PluginInboxRule = z.infer<typeof PluginInboxRuleSchema>;
 
 export const PluginEventSchema = z.object({
   id: Id,
   plugin: Id,
+  account: PluginAccountSchema.optional(),
   type: z.string(),
   at: TimestampSchema.describe("When it happened."),
   received_at: TimestampSchema,

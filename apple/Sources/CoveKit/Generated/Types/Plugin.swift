@@ -20,6 +20,8 @@ public struct Plugin: Codable, Hashable, Sendable {
     /// The library it came from; absent when it came from a folder.
     public var library: String?
     public var account: PluginAccount?
+    public var accounts: [Plugin.Account]?
+    public var adding: PluginLogin?
     /// Whether it works, or what stops it. Open enum: unknown values must be accepted and kept.
     /// Values starting with `_` are reserved for extensions.
     public var state: Plugin.State
@@ -50,6 +52,8 @@ public struct Plugin: Codable, Hashable, Sendable {
         update: String? = nil,
         library: String? = nil,
         account: PluginAccount? = nil,
+        accounts: [Plugin.Account]? = nil,
+        adding: PluginLogin? = nil,
         state: Plugin.State,
         problem: String? = nil,
         login: PluginLogin? = nil,
@@ -70,6 +74,8 @@ public struct Plugin: Codable, Hashable, Sendable {
         self.update = update
         self.library = library
         self.account = account
+        self.accounts = accounts
+        self.adding = adding
         self.state = state
         self.problem = problem
         self.login = login
@@ -92,6 +98,8 @@ public struct Plugin: Codable, Hashable, Sendable {
         case update
         case library
         case account
+        case accounts
+        case adding
         case state
         case problem
         case login
@@ -115,6 +123,8 @@ public struct Plugin: Codable, Hashable, Sendable {
         self.update = try c.decodeIfPresent(String.self, forKey: .update)
         self.library = try c.decodeIfPresent(String.self, forKey: .library)
         self.account = try c.decodeIfPresent(PluginAccount.self, forKey: .account)
+        self.accounts = try c.decodeIfPresent([Plugin.Account].self, forKey: .accounts)
+        self.adding = try c.decodeIfPresent(PluginLogin.self, forKey: .adding)
         self.state = try c.decode(Plugin.State.self, forKey: .state)
         self.problem = try c.decodeIfPresent(String.self, forKey: .problem)
         self.login = try c.decodeIfPresent(PluginLogin.self, forKey: .login)
@@ -146,6 +156,8 @@ public struct Plugin: Codable, Hashable, Sendable {
         try c.encodeIfPresent(self.update, forKey: .update)
         try c.encodeIfPresent(self.library, forKey: .library)
         try c.encodeIfPresent(self.account, forKey: .account)
+        try c.encodeIfPresent(self.accounts, forKey: .accounts)
+        try c.encodeIfPresent(self.adding, forKey: .adding)
         try c.encode(self.state, forKey: .state)
         try c.encodeIfPresent(self.problem, forKey: .problem)
         try c.encodeIfPresent(self.login, forKey: .login)
@@ -155,6 +167,119 @@ public struct Plugin: Codable, Hashable, Sendable {
         try c.encode(self.hasSettings, forKey: .hasSettings)
         try c.encode(self.createdAt, forKey: .createdAt)
         try c.encode(self.version, forKey: .version)
+    }
+
+    public struct Account: Codable, Hashable, Sendable {
+        public var id: String
+        public var name: String
+        public var slot: String
+        /// This account's state. Open enum: unknown values must be accepted and kept. Values
+        /// starting with `_` are reserved for extensions.
+        public var state: Plugin.Account.State
+        /// The object's version as last read; a different one gets `conflict`.
+        public var version: Int
+        public var problem: String?
+        public var login: PluginLogin?
+
+        public init(
+            id: String,
+            name: String,
+            slot: String,
+            state: Plugin.Account.State,
+            version: Int,
+            problem: String? = nil,
+            login: PluginLogin? = nil
+        ) {
+            self.id = id
+            self.name = name
+            self.slot = slot
+            self.state = state
+            self.version = version
+            self.problem = problem
+            self.login = login
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case id
+            case name
+            case slot
+            case state
+            case version
+            case problem
+            case login
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            self.id = try c.decode(String.self, forKey: .id)
+            self.name = try c.decode(String.self, forKey: .name)
+            self.slot = try c.decode(String.self, forKey: .slot)
+            self.state = try c.decode(Plugin.Account.State.self, forKey: .state)
+            self.version = try c.decode(Int.self, forKey: .version)
+            self.problem = try c.decodeIfPresent(String.self, forKey: .problem)
+            self.login = try c.decodeIfPresent(PluginLogin.self, forKey: .login)
+            if self.id.utf16.count < 1 { throw schemaViolation("id must have at least 1 characters", at: c.codingPath + [CodingKeys.id]) }
+            if self.slot.utf16.count < 1 { throw schemaViolation("slot must have at least 1 characters", at: c.codingPath + [CodingKeys.slot]) }
+            if self.version < 1 { throw schemaViolation("version must be at least 1", at: c.codingPath + [CodingKeys.version]) }
+            if self.version > 9007199254740991 { throw schemaViolation("version must be at most 9007199254740991", at: c.codingPath + [CodingKeys.version]) }
+        }
+
+        public func encode(to encoder: any Encoder) throws {
+            var c = encoder.container(keyedBy: CodingKeys.self)
+            try c.encode(self.id, forKey: .id)
+            try c.encode(self.name, forKey: .name)
+            try c.encode(self.slot, forKey: .slot)
+            try c.encode(self.state, forKey: .state)
+            try c.encode(self.version, forKey: .version)
+            try c.encodeIfPresent(self.problem, forKey: .problem)
+            try c.encodeIfPresent(self.login, forKey: .login)
+        }
+
+        /// This account's state. Open enum: unknown values must be accepted and kept. Values
+        /// starting with `_` are reserved for extensions.
+        public struct State: RawRepresentable, Codable, Hashable, Sendable, ExpressibleByStringLiteral, CustomStringConvertible {
+            public var rawValue: String
+
+            public init(rawValue: String) {
+                self.rawValue = rawValue
+            }
+
+            public init(stringLiteral value: String) {
+                self.rawValue = value
+            }
+
+            public init(from decoder: any Decoder) throws {
+                self.rawValue = try decoder.singleValueContainer().decode(String.self)
+            }
+
+            public func encode(to encoder: any Encoder) throws {
+                var c = encoder.singleValueContainer()
+                try c.encode(rawValue)
+            }
+
+            public var description: String { rawValue }
+
+            /// `needs_login`
+            public static let needsLogin = State(rawValue: "needs_login")
+            /// `needs_settings`
+            public static let needsSettings = State(rawValue: "needs_settings")
+            /// `starting`
+            public static let starting = State(rawValue: "starting")
+            /// `running`
+            public static let running = State(rawValue: "running")
+            /// `login_expired`
+            public static let loginExpired = State(rawValue: "login_expired")
+            /// `failed`
+            public static let failed = State(rawValue: "failed")
+            /// `disabled`
+            public static let disabled = State(rawValue: "disabled")
+
+            /// The values this version knows.
+            public static let knownValues: [State] = [.needsLogin, .needsSettings, .starting, .running, .loginExpired, .failed, .disabled]
+
+            /// Whether this version knows the value.
+            public var isKnown: Bool { Self.knownValues.contains(self) }
+        }
     }
 
     /// Whether it works, or what stops it. Open enum: unknown values must be accepted and kept.

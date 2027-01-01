@@ -16,6 +16,7 @@ export interface Entry {
   readonly occurrence: string;
   readonly revision: number;
   readonly plugin?: string | undefined;
+  readonly plugin_account?: string | undefined;
   readonly plugin_name?: string | undefined;
   readonly interaction_kind?: string | undefined;
   /** The agent stands still until it is answered. */
@@ -46,6 +47,7 @@ function entryRow(r: SqlRow): Entry {
     occurrence: text(r, "occurrence"),
     revision: int(r, "revision"),
     plugin: textOrNull(r, "plugin_id") ?? undefined,
+    plugin_account: textOrNull(r, "plugin_account") ?? undefined,
     plugin_name: textOrNull(r, "plugin_name") ?? undefined,
     interaction_kind: textOrNull(r, "interaction_kind") ?? undefined,
     waits: flag(r, "waits"),
@@ -57,7 +59,7 @@ function entryRow(r: SqlRow): Entry {
   };
 }
 
-const COLUMNS = "key, kind, session_id, task_id, request_id, occurrence, revision, plugin_id, plugin_name, interaction_kind, waits, background, reason, preview, state, event_at";
+const COLUMNS = "key, kind, session_id, task_id, request_id, occurrence, revision, plugin_id, plugin_name, plugin_account, interaction_kind, waits, background, reason, preview, state, event_at";
 
 /** The entries these keys name, and all that is listed for the session. */
 export async function entriesFor(tx: SqlRunner, keys: readonly string[], session?: string): Promise<Map<string, Entry>> {
@@ -73,11 +75,11 @@ export async function writeEntries(tx: SqlRunner, entries: readonly Entry[], new
   if (entries.length === 0) return [];
   const { rows } = await tx.query(
     `insert into inbox_entries (id, ${COLUMNS}, created_at, updated_at)
-     select e.id, e.key, e.kind, e.session, e.task, e.request, e.occurrence, e.revision,e.plugin,e.plugin_name, e.interaction_kind, e.waits, e.background, e.reason, e.preview, e.state, e.event_at, $2, $2
-     from jsonb_to_recordset($1::text::jsonb) as e(id text, key text, kind text, session text, task text, request text, occurrence text, revision bigint,plugin text,plugin_name text, interaction_kind text, waits boolean,
+     select e.id, e.key, e.kind, e.session, e.task, e.request, e.occurrence, e.revision,e.plugin,e.plugin_name,e.plugin_account, e.interaction_kind, e.waits, e.background, e.reason, e.preview, e.state, e.event_at, $2, $2
+     from jsonb_to_recordset($1::text::jsonb) as e(id text, key text, kind text, session text, task text, request text, occurrence text, revision bigint,plugin text,plugin_name text,plugin_account text, interaction_kind text, waits boolean,
        background jsonb, reason text, preview text, state text, event_at timestamptz)
      order by e.key on conflict (key) do update set kind = excluded.kind, request_id = excluded.request_id, occurrence = excluded.occurrence, revision = excluded.revision,
-       plugin_id=excluded.plugin_id,plugin_name=excluded.plugin_name, interaction_kind = excluded.interaction_kind, waits = excluded.waits, background = excluded.background, reason = excluded.reason, preview = excluded.preview, state = excluded.state,
+       plugin_id=excluded.plugin_id,plugin_name=excluded.plugin_name,plugin_account=excluded.plugin_account, interaction_kind = excluded.interaction_kind, waits = excluded.waits, background = excluded.background, reason = excluded.reason, preview = excluded.preview, state = excluded.state,
        event_at = excluded.event_at, version = inbox_entries.version + 1, updated_at = excluded.updated_at
      returning id`,
     [JSON.stringify(entries.map((entry) => ({ ...entry, id: newId() }))), now.toISOString()],

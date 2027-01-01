@@ -493,9 +493,7 @@ Index `(session_id, id desc)` for paging history. On a successful switch, the ga
 ---
 
 ### 3.10 Plugins (`0005_automations_plugins.sql`)
-
 #### `plugin_libraries`: repositories plugins come from
-
 | Column | Type | Constraint |
 |---|---|---|
 | `id` | `text` | PK |
@@ -507,7 +505,6 @@ Index `(session_id, id desc)` for paging history. On a successful switch, the ga
 | `checked_at`, `created_at`, `updated_at` | `timestamptz` | not null |
 
 #### `plugins`: installed plugins
-
 | Column | Type | Constraint |
 |---|---|---|
 | `id` | `text` | PK |
@@ -527,7 +524,11 @@ Index `(session_id, id desc)` for paging history. On a successful switch, the ga
 
 - Index: `(library_id) where library_id is not null`.
 
+#### `plugin_accounts`
+An installation keeps its original account in `plugins`. Additional runtime rows have an independent `id`, cascading `plugin_id`, account identity, encrypted secret pair, settings, enabled and expiry flags, cursor, version and timestamps. The installation lock serializes sign-in across slots. A unique index protects additional provider IDs and another allows only one unfinished extra sign-in.
+
 #### `plugin_events`: events received
+Nullable `account_id` and `account_name` preserve provider identity. The account/type index supports filtered pagination. Additional account service IDs are qualified internally. Inbox rows retain `plugin_account` independently of the active login.
 
 - Required text columns are `id` (UUIDv7 primary key in receipt order, allocated under the installation lock), `plugin_id` (cascading FK to `plugins`), `event_id` (the service id), `type` and `title`. Also required are `happened_at` and `received_at` (timestamptz) and `test` (boolean).
 - Optional fields are `key`, `summary` and `body` (text), `source`, `link`, `actor` and `blocks` (JSONB), and `inbox_entry` (text FK to `inbox_entries`, set null on deletion and indexed with occurrence time and id).
@@ -542,7 +543,6 @@ Card actions split a group at a receipt id. The older part takes a new entry id 
 **`plugin_approvals`** has a text primary key `id` shared with the inbox, a frozen `snapshot jsonb` (installation, tool, account, arguments, caller, card and optional file metadata including SHA-256 digests and opaque references), `state text` constrained to pending or running, and `expires_at timestamptz` indexed on pending rows. All are required. The snapshot survives plugin removal until the hub records a result. Recovery decodes each row separately so a malformed snapshot cannot block the others.
 
 ## 4. Lock order
-
 When one transaction locks several tables, **follow the order below**, and within a table by primary key ascending (written in `hub/db/lock-order.ts`, referenced by repository code, with tests checking the order of every multi-table transaction):
 
 ```
@@ -580,7 +580,6 @@ ABP hosted tables are written only in `abp-store/`'s own transactions, never in 
 - The database structure is verified with a Postgres advisory lock (key `SCHEMA_ADVISORY_LOCK_KEY`).
 
 ## 5. Migration files
-
 | File | Content |
 |---|---|
 | `0001_abp_store.sql` | All of §2 |
@@ -593,5 +592,6 @@ ABP hosted tables are written only in `abp-store/`'s own transactions, never in 
 | `0008_inbox.sql` | `inbox_entries`, `inbox_epoch`, `inbox_seq` and `inbox_since` of `sessions` ([inbox.md](inbox.md#5-table)), `report` of `tasks` (§3.4) |
 | `0009_topic_homes.sql` | [Topic homes and projects](topics.md) with retained names and one active copy per topic, `sessions.report_default`, `delegations` keyed by session and input with immutable return paths, optional wake epoch and a renewable wait, and `turn_reports` keyed by session, turn, recipient and phase (question occurrence or final), with receipt or stable input ID, destination, body and send status. A `turn_report` job per delegated input retries pending mail in `seq_id` order across restarts. |
 | `0010_plugins.sql` | `plugin_approvals`, a plugin's requests and events in `notifications` and `inbox_entries` with its id and display name, event blocks, delivery receipts and inbox routing (§3.10), and events as triggers of tasks |
+| `0011_plugin_accounts.sql` | Additional plugin accounts, event ownership and inbox identity (§3.10) |
 
 - Change tables in a new migration; shipped files are append-only, see [database.md §4](database.md#4-migrations-on-upgrade). `schema_migrations` is maintained by the migration program, with `version integer` as the positive integer primary key, and required `checksum text` and `applied_at timestamptz`.

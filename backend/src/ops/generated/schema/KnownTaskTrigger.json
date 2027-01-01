@@ -44,6 +44,13 @@
             "minLength": 1
           }
         },
+        "account": {
+          "type": "string",
+          "minLength": 1
+        },
+        "unavailable": {
+          "type": "boolean"
+        },
         "sources": {
           "minItems": 1,
           "type": "array",

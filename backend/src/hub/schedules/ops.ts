@@ -1,12 +1,12 @@
 // `_cove/task/*` (docs/architecture/api.md §3.7): checking and storing what the user sets. Running it is `service.ts`.
 import { jsonEqual } from "@agent-bridge/protocol";
-
 import { type CoveActor, eventOf, type OpName, type OpParams, type OpResult, type Rule, scheduleOf, type TaskAction } from "../../ops/index.js";
 import { pageToken, readPageToken } from "../../ops/page-token.js";
 import type { SqlRunner } from "../../platform/db.js";
 import { PAGE_DEFAULT_LIMIT, TASK_PREVIEW_DEFAULT } from "../../shared/constants.js";
 import { downloadName, keepForTask, usableRefs } from "../db/repos/files.js";
 import { getNode } from "../db/repos/nodes.js";
+import { identities } from "../db/repos/plugin-accounts.js";
 import { pluginsById } from "../db/repos/plugins.js";
 import { sessionFacts } from "../db/repos/sessions.js";
 import { pageRuns } from "../db/repos/task-runs.js";
@@ -241,7 +241,12 @@ async function checkTrigger(db: SqlRunner, task: TaskDefinition) {
   const trigger = eventOf(task.triggers);
   if (!trigger) return;
   const [row] = await pluginsById(db, [trigger.plugin]);
-  if (!row?.enabled || !trigger.types.every((type) => row.manifest.events.some((e) => e.type === type))) throw new Refused("invalid_params");
+  if (!row) throw new Refused("invalid_params");
+  const slots = await identities(db, row);
+  if (trigger.account && !slots.some((s) => s.account?.id === trigger.account)) throw new Refused("invalid_params");
+  if (trigger.sources?.some((s) => s.account && (!slots.some((slot) => slot.account?.id === s.account) || (trigger.account && s.account !== trigger.account)))) throw new Refused("invalid_params");
+  if (trigger.sources && slots.length > 1 && !trigger.account && trigger.sources.some((s) => !s.account)) throw new Refused("invalid_params");
+  if ((!row.enabled && !slots.some((s) => s.enabled)) || !trigger.types.every((type) => row.manifest.events.some((e) => e.type === type))) throw new Refused("invalid_params");
 }
 
 /** Lock the topic before the task, as during a transfer of leadership. */

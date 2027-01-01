@@ -76,7 +76,7 @@ export const PLUGIN_OPS = {
   }),
   "plugin/get": defineOp({
     description: "One plugin, its manifest and its settings.",
-    params: z.object({ plugin: Ref }),
+    params: z.object({ plugin: Ref, account: Id.optional() }),
     result: PluginResult.extend({
       manifest: PluginManifestSchema,
       settings: Settings,
@@ -143,21 +143,33 @@ export const PLUGIN_OPS = {
   }),
   "plugin/update": defineOp({
     description: "Changes a plugin's settings, or turns it off and on. It restarts with the new settings.",
-    params: z.object({ plugin: Ref, version: Version, settings: Settings.optional(), enabled: z.boolean().optional(), inbox: PluginInboxRuleSchema.extend({ enabled: z.boolean() }).optional() }),
+    params: z.object({
+      plugin: Ref,
+      account: Id.optional(),
+      version: Version,
+      settings: Settings.optional(),
+      enabled: z.boolean().optional(),
+      inbox: PluginInboxRuleSchema.extend({ enabled: z.boolean() }).optional(),
+    }),
     result: PluginResult,
     errors: ["invalid_settings"],
     ...app,
   }),
   "plugin/config_options": defineOp({
     description: "The choices of one setting, asked of the plugin. Empty when it has none to offer.",
-    params: z.object({ plugin: Ref, key: z.string().min(1) }),
+    params: z.object({ plugin: Ref, account: Id.optional(), key: z.string().min(1) }),
     result: z.object({ options: z.array(PluginOptionSchema) }),
     errors: ["plugin_not_running", "plugin_timeout"],
     ...read,
     callers: ["client"],
   }),
-  "plugin/restart": defineOp({ description: "Stops a plugin and starts it again.", params: z.object({ plugin: Ref }), result: PluginResult, ...write }),
-  "plugin/sign_out": defineOp({ description: "Forgets a plugin's credentials.", params: z.object({ plugin: Ref }), result: PluginResult, ...app }),
+  "plugin/restart": defineOp({ description: "Stops a plugin and starts it again.", params: z.object({ plugin: Ref, account: Id.optional() }), result: PluginResult, ...write }),
+  "plugin/sign_out": defineOp({
+    description: "Forgets a plugin's credentials.",
+    params: z.object({ plugin: Ref, account: Id.optional(), delete_data: z.boolean().optional() }),
+    result: PluginResult,
+    ...app,
+  }),
   "plugin/remove": defineOp({
     description: "Removes a plugin with its credentials, settings and events.",
     params: z.object({ plugin: Ref, delete_data: z.boolean().optional().describe("Its data folder too. By default that stays for the next time a plugin has this short name.") }),
@@ -166,7 +178,7 @@ export const PLUGIN_OPS = {
   }),
   "plugin/login_start": defineOp({
     description: "Starts signing in; the steps come with the plugin (`Plugin.login`). A sign-in already under way starts over.",
-    params: z.object({ plugin: Ref }),
+    params: z.object({ plugin: Ref, account: Id.optional(), add: z.boolean().optional() }),
     result: PluginResult,
     errors: ["plugin_not_running"],
     ...app,
@@ -181,7 +193,7 @@ export const PLUGIN_OPS = {
   "plugin/login_cancel": defineOp({ description: "Gives up a sign-in.", params: z.object({ plugin: Ref, login: Id }), result: Empty, ...app }),
   "plugin/recent": defineOp({
     description: "The latest events, read from the service and not kept: shown after signing in, to see that it works.",
-    params: z.object({ plugin: Ref }),
+    params: z.object({ plugin: Ref, account: Id.optional() }),
     result: z.object({ events: z.array(PluginEventSchema) }),
     errors: ["plugin_not_running", "plugin_timeout"],
     ...read,
@@ -191,6 +203,7 @@ export const PLUGIN_OPS = {
     description: "The events a plugin received, newest first.",
     params: z.object({
       plugin: Ref,
+      account: Id.optional(),
       type: z.string().min(1).optional(),
       entry: Id.optional(),
       through: Id.optional().describe("Include only events through this card snapshot, before paging."),
@@ -214,7 +227,7 @@ export const PLUGIN_OPS = {
   }),
   "plugin/inbox": defineOp({
     description: "Set the Inbox rule for one event type on an installed plugin.",
-    params: z.strictObject({ request_id: RequestId, plugin: Ref, type: Id, enabled: z.boolean(), sources: z.array(Id).optional() }),
+    params: z.strictObject({ request_id: RequestId, plugin: Ref, account: Id.optional(), type: Id, enabled: z.boolean(), sources: z.array(Id).optional() }),
     result: PluginResult,
     ...write,
     callers: ["cli"],
@@ -236,7 +249,7 @@ export const PLUGIN_OPS = {
   }),
   "plugin/send_test": defineOp({
     description: "Adds one event of a type, marked as a test.",
-    params: z.object({ request_id: RequestId.optional(), plugin: Ref, type: z.string().min(1) }),
+    params: z.object({ request_id: RequestId.optional(), plugin: Ref, account: Id.optional(), type: z.string().min(1) }),
     result: z.object({ event: PluginEventSchema }),
     ...write,
   }),
@@ -289,6 +302,7 @@ export const PLUGIN_OPS = {
     params: z.object({
       request_id: RequestId,
       plugin: Ref,
+      account: Id.optional(),
       tool: z.string().min(1),
       arguments: JsonObjectSchema,
       transfer: Id.optional().describe("Single-use upload batch staged by the authenticated node for this call."),
@@ -300,8 +314,8 @@ export const PLUGIN_OPS = {
   }),
   "plugin/logs": defineOp({
     description: "What a plugin wrote since the hub started, oldest first: the last 500 lines.",
-    params: z.object({ plugin: Ref }),
-    result: z.object({ lines: z.array(z.object({ at: z.string(), text: z.string() })) }),
+    params: z.object({ plugin: Ref, account: Id.optional() }),
+    result: z.object({ lines: z.array(z.object({ at: z.string(), text: z.string(), account: z.string().optional() })) }),
     ...read,
   }),
 } as const;

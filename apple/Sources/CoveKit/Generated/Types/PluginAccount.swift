@@ -7,21 +7,26 @@ import Foundation
 public struct PluginAccount: Codable, Hashable, Sendable {
     public var id: String
     public var name: String
+    /// Provider account ID on a source selector.
+    public var account: String?
 
-    public init(id: String, name: String) {
+    public init(id: String, name: String, account: String? = nil) {
         self.id = id
         self.name = name
+        self.account = account
     }
 
     private enum CodingKeys: String, CodingKey {
         case id
         case name
+        case account
     }
 
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.id = try c.decode(String.self, forKey: .id)
         self.name = try c.decode(String.self, forKey: .name)
+        self.account = try c.decodeIfPresent(String.self, forKey: .account)
         if self.id.utf16.count < 1 { throw schemaViolation("id must have at least 1 characters", at: c.codingPath + [CodingKeys.id]) }
         if self.name.utf16.count < 1 { throw schemaViolation("name must have at least 1 characters", at: c.codingPath + [CodingKeys.name]) }
     }
@@ -30,5 +35,6 @@ public struct PluginAccount: Codable, Hashable, Sendable {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(self.id, forKey: .id)
         try c.encode(self.name, forKey: .name)
+        try c.encodeIfPresent(self.account, forKey: .account)
     }
 }

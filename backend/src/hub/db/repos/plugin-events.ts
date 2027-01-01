@@ -1,15 +1,16 @@
 // `plugin_events` (docs/architecture/tables.md §3.10): what plugins received, by the order the hub kept it.
-import { type OpParams, type OpResult, type PluginEvent, type PluginEventInput, PluginEventSchema, TERMINAL_AGENT } from "../../../ops/index.js";
+import { type OpParams, type OpResult, type PluginAccount, type PluginEvent, type PluginEventInput, PluginEventSchema, TERMINAL_AGENT } from "../../../ops/index.js";
 import type { SqlRow, SqlRunner } from "../../../platform/db.js";
 import { flag, int, intOrNull, iso, json, text, textOrNull } from "./row.js";
 
-export const EVENT_COLUMNS = "id, plugin_id, type, happened_at, received_at, source, key, title, summary, body, link, actor, test, blocks";
+export const EVENT_COLUMNS = "id, plugin_id, type, happened_at, received_at, source, key, title, summary, body, link, actor, test, blocks, account_id, account_name";
 
 export function eventRow(row: SqlRow): PluginEvent {
   const optional = (name: string, value: unknown) => (value === null || value === undefined ? {} : { [name]: value });
   return PluginEventSchema.parse({
     id: text(row, "id"),
     plugin: text(row, "plugin_id"),
+    ...(row.account_id != null && { account: { id: text(row, "account_id"), name: text(row, "account_name") } }),
     type: text(row, "type"),
     at: iso(row, "happened_at"),
     received_at: iso(row, "received_at"),
@@ -35,14 +36,14 @@ export interface NewEvent {
 }
 
 /** Insert in input order so the first copy wins even inside a catch-up page. */
-export async function insertPluginEvents(tx: SqlRunner, plugin: string, items: readonly NewEvent[], now: Date) {
+export async function insertPluginEvents(tx: SqlRunner, plugin: string, items: readonly NewEvent[], now: Date, { account, extra = false }: { account?: PluginAccount | null; extra?: boolean } = {}) {
   if (!items.length) return [];
   const { rows } = await tx.query(
     `insert into plugin_events (${EVENT_COLUMNS},event_id)
- select id,$2,event->>'type',(event->>'at')::timestamptz,$3,event->'source',event->>'key',event->>'title',event->>'summary',event->>'body',event->'link',event->'actor',test,event->'blocks',event->>'id'
+ select id,$2,event->>'type',(event->>'at')::timestamptz,$3,event->'source',event->>'key',event->>'title',event->>'summary',event->>'body',event->'link',event->'actor',test,event->'blocks',$4,$5,case when $6 then 'cove:account:'||jsonb_build_array($4::text,event->>'id')::text else event->>'id' end
  from jsonb_to_recordset($1::text::jsonb) as v(id text,event jsonb,test boolean)
  on conflict(plugin_id,event_id) do nothing returning ${EVENT_COLUMNS}`,
-    [JSON.stringify(items), plugin, now.toISOString()],
+    [JSON.stringify(items), plugin, now.toISOString(), account?.id ?? null, account?.name ?? null, extra],
   );
   return rows.map(eventRow);
 }
@@ -54,6 +55,7 @@ function selection(plugin: string, p: Options) {
   const params = [plugin];
   const bind = (v: string) => "$" + params.push(v);
   const filters = ["plugin_id=$1"];
+  if (p.account) filters.push("account_id=" + bind(p.account));
   if (p.type) filters.push("type=" + bind(p.type));
   if (p.through) filters.push("id<=" + bind(p.through));
   if (p.event) filters.push("id=" + bind(p.event));
@@ -112,7 +114,7 @@ async function cardDestinations(db: SqlRunner, plugin: string, e: PluginEvent | 
     where s.purpose is null and a.summary::jsonb->'agent'->>'id' <> $4
   ), prior as (
     select m.session_id, m.topic_id from plugin_events e join plugin_event_links l on l.event_id=e.id join plugin_event_messages m using(input_id)
-    where e.plugin_id=$1 and e.key is not null and hashtext(e.key)=hashtext($2) and e.key=$2 and e.source->>'id' is not distinct from $3 and m.session_id is not null
+    where e.plugin_id=$1 and e.account_id is not distinct from $8 and e.key is not null and hashtext(e.key)=hashtext($2) and e.key=$2 and e.source->>'id' is not distinct from $3 and m.session_id is not null
     order by m.created_at desc,m.input_id desc limit 1
   )
   select exists(select from eligible) as has_sessions,
@@ -126,7 +128,7 @@ async function cardDestinations(db: SqlRunner, plugin: string, e: PluginEvent | 
   from (values (1)) seed(x) left join prior p on true
   left join session_topics t on $5 and t.id=p.topic_id
   left join eligible s on s.id=case when p.topic_id is null then p.session_id else t.main_session end`,
-      [plugin, e?.key ?? null, e?.source?.id ?? null, TERMINAL_AGENT, topics, e?.entry ?? null, e?.id ?? null],
+      [plugin, e?.key ?? null, e?.source?.id ?? null, TERMINAL_AGENT, topics, e?.entry ?? null, e?.id ?? null, e?.account?.id ?? null],
     )
   ).rows;
   if (!r) throw new Error("Missing destination availability");
@@ -152,9 +154,9 @@ export async function lastPluginEvents(db: SqlRunner, plugins: readonly string[]
 
 export async function eventSources(db: SqlRunner, plugin: string, types: string[]) {
   const { rows } = await db.query(
-    `select distinct on (source->>'id') source->>'id' as source_id,source->>'name' as source_name from plugin_events
-   where plugin_id=$1 and ($2::text is null or type in (select jsonb_array_elements_text($2::text::jsonb))) and source is not null order by source->>'id',id desc`,
+    `select distinct on (account_id,source->>'id') account_id,source->>'id' as source_id,source->>'name' as source_name from plugin_events
+   where plugin_id=$1 and ($2::text is null or type in (select jsonb_array_elements_text($2::text::jsonb))) and source is not null order by account_id,source->>'id',id desc`,
     [plugin, types.length ? JSON.stringify(types) : null],
   );
-  return rows.map((r) => ({ id: text(r, "source_id"), name: text(r, "source_name") }));
+  return rows.map((r) => ({ ...(r.account_id != null && { account: text(r, "account_id") }), id: text(r, "source_id"), name: text(r, "source_name") }));
 }

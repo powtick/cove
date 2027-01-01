@@ -1,9 +1,9 @@
 // `tasks` (docs/architecture/tables.md §3.4): the scheduled tasks as stored. Their runs are in `task-runs.ts`.
 import * as z from "zod";
-
-import { CoveActorSchema, TASK_WHEN_FULL, type TaskAction, TaskActionSchema, type TaskTrigger, TaskTriggerSchema, type TaskWhenFull } from "../../../ops/index.js";
+import { CoveActorSchema, eventOf, TASK_WHEN_FULL, type TaskAction, TaskActionSchema, type TaskTrigger, TaskTriggerSchema, type TaskWhenFull } from "../../../ops/index.js";
 import type { CoveActor } from "../../../ops/types/actor.js";
 import type { SqlRow, SqlRunner } from "../../../platform/db.js";
+import { readRoute, storeRoute } from "./plugin-accounts.js";
 import { first, IDS, idList, int, iso, isoOrNull, json, text, textOrNull } from "./row.js";
 
 /** Why a task does not run by itself; `null` while it does. */
@@ -46,7 +46,10 @@ function taskRow(row: SqlRow): TaskRow {
   return {
     id: text(row, "id"),
     name: text(row, "name"),
-    triggers: Triggers.parse(json(row, "triggers")),
+    triggers: Triggers.parse(json(row, "triggers")).map((t) => {
+      const event = eventOf([t]);
+      return event ? readRoute(event) : t;
+    }),
     action: TaskActionSchema.parse(json(row, "action")),
     max_running: int(row, "max_running"),
     when_full: WhenFullSchema.parse(text(row, "when_full")),
@@ -95,7 +98,12 @@ export async function insertTask(
     [
       task.id,
       task.name,
-      JSON.stringify(task.triggers),
+      JSON.stringify(
+        task.triggers.map((t) => {
+          const event = eventOf([t]);
+          return event ? storeRoute(event) : t;
+        }),
+      ),
       JSON.stringify(task.action),
       task.max_running,
       task.when_full,
@@ -118,7 +126,12 @@ export async function defineTask(tx: SqlRunner, id: string, task: TaskDefinition
     [
       id,
       task.name,
-      JSON.stringify(task.triggers),
+      JSON.stringify(
+        task.triggers.map((t) => {
+          const event = eventOf([t]);
+          return event ? storeRoute(event) : t;
+        }),
+      ),
       JSON.stringify(task.action),
       task.max_running,
       task.when_full,

@@ -7,6 +7,7 @@ import Foundation
 public struct PluginEventsParams: Codable, Hashable, Sendable {
     /// The plugin's id or short name.
     public var plugin: String
+    public var account: String?
     public var type: String?
     public var entry: String?
     /// Include only events through this card snapshot, before paging.
@@ -22,6 +23,7 @@ public struct PluginEventsParams: Codable, Hashable, Sendable {
 
     public init(
         plugin: String,
+        account: String? = nil,
         type: String? = nil,
         entry: String? = nil,
         through: String? = nil,
@@ -33,6 +35,7 @@ public struct PluginEventsParams: Codable, Hashable, Sendable {
         limit: Int? = nil
     ) {
         self.plugin = plugin
+        self.account = account
         self.type = type
         self.entry = entry
         self.through = through
@@ -46,6 +49,7 @@ public struct PluginEventsParams: Codable, Hashable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case plugin
+        case account
         case type
         case entry
         case through
@@ -60,6 +64,7 @@ public struct PluginEventsParams: Codable, Hashable, Sendable {
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.plugin = try c.decode(String.self, forKey: .plugin)
+        self.account = try c.decodeIfPresent(String.self, forKey: .account)
         self.type = try c.decodeIfPresent(String.self, forKey: .type)
         self.entry = try c.decodeIfPresent(String.self, forKey: .entry)
         self.through = try c.decodeIfPresent(String.self, forKey: .through)
@@ -70,6 +75,9 @@ public struct PluginEventsParams: Codable, Hashable, Sendable {
         self.after = try c.decodeIfPresent(String.self, forKey: .after)
         self.limit = try c.decodeIfPresent(Int.self, forKey: .limit)
         if self.plugin.utf16.count < 1 { throw schemaViolation("plugin must have at least 1 characters", at: c.codingPath + [CodingKeys.plugin]) }
+        if let v = self.account {
+            if v.utf16.count < 1 { throw schemaViolation("account must have at least 1 characters", at: c.codingPath + [CodingKeys.account]) }
+        }
         if let v = self.type {
             if v.utf16.count < 1 { throw schemaViolation("type must have at least 1 characters", at: c.codingPath + [CodingKeys.type]) }
         }
@@ -97,6 +105,7 @@ public struct PluginEventsParams: Codable, Hashable, Sendable {
     public func encode(to encoder: any Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(self.plugin, forKey: .plugin)
+        try c.encodeIfPresent(self.account, forKey: .account)
         try c.encodeIfPresent(self.type, forKey: .type)
         try c.encodeIfPresent(self.entry, forKey: .entry)
         try c.encodeIfPresent(self.through, forKey: .through)

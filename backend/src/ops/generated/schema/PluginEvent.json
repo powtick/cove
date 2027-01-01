@@ -12,6 +12,9 @@
       "type": "string",
       "minLength": 1
     },
+    "account": {
+      "$ref": "PluginAccount.json"
+    },
     "type": {
       "type": "string"
     },

@@ -30,6 +30,7 @@ function words(b: CardBlock): string {
 function describe({ event: e, name, account, prefix, kind, external }: EventSource) {
   return [
     "Plugin: " + [name, account].filter(Boolean).join(" · "),
+    e.account && "Account ID for tool calls: " + e.account.id,
     "Event: " + kind + " (" + e.type + ")" + (e.test ? " [test]" : ""),
     "ID: " + external + " (Cove: " + e.id + ")",
     "Time: " + e.at,

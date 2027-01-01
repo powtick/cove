@@ -3,7 +3,7 @@ import type { SqlDatabase } from "../../../platform/db.js";
 import type { Clock } from "../../../shared/clock.js";
 import { insertPluginEvents } from "../../db/repos/plugin-events.js";
 import { expireEvents, groupEvents, setInboxRule } from "../../db/repos/plugin-inbox.js";
-import { changePlugin, lockPlugin, moveCursor } from "../../db/repos/plugins.js";
+import { accountRows, changePlugin, installation, lockPlugin, moveCursor } from "../../db/repos/plugins.js";
 import type { Schedules } from "../../schedules/service.js";
 import { eventBlocks } from "./cards.js";
 
@@ -39,7 +39,11 @@ export class PluginEvents {
       if (!row) return "gone" as const;
       if (row.version !== version) return "stale" as const;
       if (!row.manifest.events.some((e) => e.type === rule.type)) return "invalid" as const;
-      const ids = await setInboxRule(tx, plugin, rule, clock.now());
+      const accounts = [row, ...(await accountRows(tx, [plugin]))].flatMap((s) => s.account?.id ?? []);
+      if (rule.account && !accounts.includes(rule.account)) return "invalid" as const;
+      if (rule.sources?.some((s) => (s.account ? !accounts.includes(s.account) : accounts.length > 1 && !rule.account))) return "invalid" as const;
+      const sources = rule.sources?.map((s) => ({ ...s, account: s.account ?? rule.account ?? accounts[0] }));
+      const ids = await setInboxRule(tx, plugin, { ...rule, sources }, clock.now());
       await changePlugin(tx, plugin, {}, clock.now());
       return ids;
     });
@@ -107,20 +111,21 @@ export class PluginEvents {
       const idsByItem = new Map<Input, string>();
       const events = await insertPluginEvents(
         tx,
-        plugin,
+        installation(row),
         valid.map((item) => {
           const id = newId();
           idsByItem.set(item, id);
           return { id, test: item.test, event: { ...item.event, blocks: eventBlocks(item.event.blocks) } };
         }),
         now,
+        { account: row.account, extra: !!row.installation },
       );
       const eligible = events.filter((e) => !e.actor?.me);
       const admissions = eligible.length && row.enabled ? await this.deps.schedules?.admit(tx, eligible) : undefined;
       const ids = eventInbox
         ? await groupEvents(
             tx,
-            row,
+            { ...row, id: installation(row) },
             eligible.filter((e) => !admissions?.accepted.has(e.id)),
             newId,
             now,

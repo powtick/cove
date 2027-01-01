@@ -11,6 +11,10 @@
     "name": {
       "type": "string",
       "minLength": 1
+    },
+    "account": {
+      "description": "Provider account ID on a source selector.",
+      "type": "string"
     }
   },
   "required": [

@@ -7,6 +7,7 @@ import Foundation
 public struct PluginEvent: Codable, Hashable, Sendable {
     public var id: String
     public var plugin: String
+    public var account: PluginAccount?
     public var type: String
     /// When it happened.
     public var at: Timestamp
@@ -30,6 +31,7 @@ public struct PluginEvent: Codable, Hashable, Sendable {
     public init(
         id: String,
         plugin: String,
+        account: PluginAccount? = nil,
         type: String,
         at: Timestamp,
         receivedAt: Timestamp,
@@ -48,6 +50,7 @@ public struct PluginEvent: Codable, Hashable, Sendable {
     ) {
         self.id = id
         self.plugin = plugin
+        self.account = account
         self.type = type
         self.at = at
         self.receivedAt = receivedAt
@@ -68,6 +71,7 @@ public struct PluginEvent: Codable, Hashable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case id
         case plugin
+        case account
         case type
         case at
         case receivedAt = "received_at"
@@ -89,6 +93,7 @@ public struct PluginEvent: Codable, Hashable, Sendable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.id = try c.decode(String.self, forKey: .id)
         self.plugin = try c.decode(String.self, forKey: .plugin)
+        self.account = try c.decodeIfPresent(PluginAccount.self, forKey: .account)
         self.type = try c.decode(String.self, forKey: .type)
         self.at = try c.decode(Timestamp.self, forKey: .at)
         self.receivedAt = try c.decode(Timestamp.self, forKey: .receivedAt)
@@ -122,6 +127,7 @@ public struct PluginEvent: Codable, Hashable, Sendable {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(self.id, forKey: .id)
         try c.encode(self.plugin, forKey: .plugin)
+        try c.encodeIfPresent(self.account, forKey: .account)
         try c.encode(self.type, forKey: .type)
         try c.encode(self.at, forKey: .at)
         try c.encode(self.receivedAt, forKey: .receivedAt)

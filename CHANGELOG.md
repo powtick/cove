@@ -10,6 +10,10 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ## [Unreleased]
 
+### Added
+
+- Sign in to multiple accounts in one plugin. Manage each account separately, filter events and automations by account, and see which account a request uses. iPhone and iPad can also try tools and read plugin logs.
+
 ### Changed
 
 - A finished result leaves Unread in the inbox once you have looked at its session, on any device and from any page. Before, it stayed until you ticked it off or wrote there. What needs action and what you put off for later stays.

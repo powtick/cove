@@ -18,6 +18,8 @@ import type { SqlRow, SqlRunner } from "../../../platform/db.js";
 import { first, flag, IDS, idList, int, iso, json, text, textOrNull } from "./row.js";
 
 export interface PluginRow {
+  /** Extra runtimes have their own id internally and share the installation on the wire. */
+  readonly installation?: string;
   readonly id: string;
   readonly library: { readonly id: string; readonly path: string } | null;
   readonly key: string;
@@ -46,6 +48,7 @@ function pluginRow(row: SqlRow): PluginRow {
   const account = json(row, "account");
   return {
     id: text(row, "id"),
+    ...(row.plugin_id != null && { installation: text(row, "plugin_id") }),
     library: library === null ? null : { id: library, path: textOrNull(row, "library_path") ?? "" },
     key: text(row, "key"),
     folder: text(row, "folder"),
@@ -72,13 +75,50 @@ export async function findPlugin(db: SqlRunner, ref: string): Promise<PluginRow 
   return row && pluginRow(row);
 }
 
+const EXTRA = "a.id,a.plugin_id,p.library_id,p.library_path,p.key,p.folder,p.manifest,p.icon,a.account,a.settings,a.login_expired,a.enabled,a.cursor,a.version,a.created_at";
+const JOIN = "plugin_accounts a join plugins p on p.id=a.plugin_id";
+const extra = (id: string) => id.startsWith("account:");
+export function installation(row: PluginRow) {
+  return row.installation ?? row.id;
+}
+export function dataKey(row: PluginRow) {
+  return row.installation ? row.id : row.key;
+}
+
+export async function accountRows(db: SqlRunner, plugins: readonly string[]): Promise<PluginRow[]> {
+  if (!plugins.length) return [];
+  return (await db.query("select " + EXTRA + " from " + JOIN + " where a.plugin_id = any($1::text[]) order by a.id", [[...plugins]])).rows.map(pluginRow);
+}
+export async function runtime(db: SqlRunner, id: string): Promise<PluginRow | undefined> {
+  if (!extra(id)) return findPlugin(db, id);
+  const row = first((await db.query("select " + EXTRA + " from " + JOIN + " where a.id=$1", [id])).rows);
+  return row && pluginRow(row);
+}
+export async function addSlot(tx: SqlRunner, plugin: string, uuid: string, now: Date) {
+  const id = "account:" + uuid;
+  await tx.query("insert into plugin_accounts(id,plugin_id,created_at,updated_at) values ($1,$2,$3,$3)", [id, plugin, now.toISOString()]);
+  return id;
+}
+export async function deleteSlot(tx: SqlRunner, id: string) {
+  await tx.query("delete from plugin_accounts where id=$1", [id]);
+}
 export async function lockPlugin(tx: SqlRunner, id: string): Promise<PrivatePluginRow | undefined> {
+  if (extra(id)) {
+    const row = first((await tx.query("select " + EXTRA + ",a.secrets_ciphertext,a.secrets_nonce from " + JOIN + " where a.id=$1 for update of p,a", [id])).rows);
+    return row && privateRow(row);
+  }
   const row = first((await tx.query(`select ${PRIVATE} from plugins where id = $1 for update`, [id])).rows);
   return row && privateRow(row);
 }
 
 export async function pluginsToRun(db: SqlRunner): Promise<PrivatePluginRow[]> {
-  return (await db.query(`select ${PRIVATE} from plugins where enabled order by id`)).rows.map(privateRow);
+  const first = (await db.query(`select ${PRIVATE} from plugins where enabled order by id`)).rows.map(privateRow);
+  const rest = (
+    await db.query(
+      "select " + EXTRA + ",a.secrets_ciphertext,a.secrets_nonce from " + JOIN + " where a.enabled and a.account is not null and a.account->>'id' is distinct from p.account->>'id' order by a.id",
+    )
+  ).rows.map(privateRow);
+  return [...first, ...rest];
 }
 
 export async function pluginsById(db: SqlRunner, ids: readonly string[]): Promise<PluginRow[]> {
@@ -138,12 +178,12 @@ export async function changePlugin(tx: SqlRunner, id: string, to: PluginChange, 
   if (to.login_expired !== undefined) set("login_expired", to.login_expired);
   if (to.enabled !== undefined) set("enabled", to.enabled);
   if (to.cursor !== undefined) set("cursor", to.cursor);
-  await tx.query(`update plugins set ${sets.join(", ")} where id = $1`, values);
+  await tx.query(`update ${extra(id) ? "plugin_accounts" : "plugins"} set ${sets.join(", ")} where id = $1`, values);
 }
 
 /** Receiving moves on without a new `version`: it is no edit. */
 export async function moveCursor(tx: SqlRunner, id: string, cursor: string): Promise<void> {
-  await tx.query("update plugins set cursor = $2 where id = $1", [id, cursor]);
+  await tx.query(extra(id) ? "update plugin_accounts set cursor = $2 where id = $1" : "update plugins set cursor = $2 where id = $1", [id, cursor]);
 }
 
 export async function deletePlugin(tx: SqlRunner, id: string): Promise<boolean> {

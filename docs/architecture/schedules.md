@@ -83,3 +83,7 @@ Reasons (`TASK_RUN_REASONS`): `topic_gone`, `event_limit`, `event_expired`, `plu
 - **Code location**, `hub/schedules/`: `rule.ts` (times), `admission.ts` (what may start, since when the hub is awake) and `outcome.ts` (how a run ended) are pure; `service.ts` starts and follows runs; `launch.ts` turns a task into the calls; `closing.ts` closes sessions afterwards; `ops.ts` answers the operations.
 
 A message run can join an existing turn. On recovery the scheduler also resolves the delivered item to its turn, and a recalled message stops its run.
+
+### Account restrictions
+
+A plugin event trigger optionally names a provider `account`. Omission includes every account. Source selections carry their account ID. Queue grouping, rate limits, replay and manual runs use the same identity. A removed last selection leaves an unavailable trigger matching nothing. Persist account restrictions as qualified `sources`, including a nonmatching selection for unrestricted folders within one account, so a rolled-back hub cannot widen them.

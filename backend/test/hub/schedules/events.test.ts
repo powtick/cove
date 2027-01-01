@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { listEntries } from "../../../src/hub/db/repos/inbox.js";
+import { bindRoutes } from "../../../src/hub/db/repos/plugin-accounts.js";
 import { deletePlugin, insertPlugin } from "../../../src/hub/db/repos/plugins.js";
 import { deleteTopic, insertTopic, setMainSession } from "../../../src/hub/db/repos/topics.js";
 import { PluginEvents } from "../../../src/hub/modules/plugins/events.js";
@@ -26,6 +27,7 @@ async function setup(action: TaskAction = inWorkspace, skip = false, filter: Eve
   const hub = await installed();
   if (action.kind === "send" && action.topic) await insertTopic(hub.db, { id: topic, name: "Billing", main_session: ids.secondSession }, hub.clock.now());
   const task = await hub.create(every(10), action, { when_full: skip ? "skip" : "queue" });
+  if (filter.account) await hub.db.query(`update plugins set account='{"id":"u1","name":"Alice"}'::jsonb`);
   const update = await hub.update(task.id, { triggers: [filter] });
   expect(update).toMatchObject({ ok: true });
   const receive = (h: TaskHub) => new PluginEvents({ db: h.db, newId: h.newId, clock: h.clock, schedules: h.schedules, received: () => undefined, eventInbox: { changed: async () => undefined } });
@@ -153,4 +155,17 @@ test("even with a valid installation, events cannot start commands", async () =>
   expect(await hub.update(task.id, { triggers: [trigger] })).toMatchObject({ ok: false, error: "invalid_params" });
   expect(await hub.view(task.id)).toEqual(before);
   expect(await taskCreate(hub.deps, hub.by, { name: "Forbidden", request_id: hub.newId(), action: command, triggers: [trigger] })).toMatchObject({ ok: false, error: "invalid_params" });
+});
+
+test("account-only triggers fail closed after the first slot is reused", async () => {
+  const { hub, emit, task, runs } = await setup(inWorkspace, false, { ...trigger, account: "u1" });
+  await hub.db.query(`update plugins set account='{"id":"u2","name":"Bob"}'::jsonb`);
+  await emit("other");
+  expect(await runs()).toHaveLength(0);
+  await hub.db.transaction((tx) => bindRoutes(tx, plugin, "u1", "u1"));
+  const stored = await hub.db.query("select triggers from tasks where id=$1", [task]);
+  expect(JSON.stringify(stored.rows)).toContain("unavailable");
+  await hub.db.query(`update plugins set account='{"id":"u3","name":"Carla"}'::jsonb`);
+  await emit("new");
+  expect(await runs()).toHaveLength(0);
 });

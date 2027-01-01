@@ -48,7 +48,7 @@ interface Prepared {
 }
 
 function card({ event: e, name, icon }: EventSource): JsonObject {
-  return jsonObject({ id: e.id, plugin: e.plugin, name, icon, title: e.title, at: e.at, actor: e.actor?.name, source: e.source?.name, test: e.test });
+  return jsonObject({ id: e.id, plugin: e.plugin, name: e.account ? name + " · " + e.account.name : name, icon, title: e.title, at: e.at, actor: e.actor?.name, source: e.source?.name, test: e.test });
 }
 
 async function sources(tx: SqlRunner, rows: Awaited<ReturnType<typeof deliveryEvents>>) {
@@ -59,7 +59,7 @@ async function sources(tx: SqlRunner, rows: Awaited<ReturnType<typeof deliveryEv
     const row = plugins.get(event.plugin);
     if (!row) return undefined;
     const kind = row.manifest.events.find((t) => t.type === event.type)?.name ?? event.type;
-    events.push({ event, external, name: row.manifest.name, prefix: row.key, kind, ...(row.account && { account: row.account.name }), ...(row.icon && { icon: row.icon }) });
+    events.push({ event, external, name: row.manifest.name, prefix: row.key, kind, ...(event.account && { account: event.account.name }), ...(row.icon && { icon: row.icon }) });
   }
   events.sort(chronological);
   return events;

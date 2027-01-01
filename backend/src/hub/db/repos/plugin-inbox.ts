@@ -4,12 +4,13 @@ import { type PluginEvent, type PluginInboxRule, PluginInboxRuleSchema } from ".
 import { sha256Hex } from "../../../platform/crypto.js";
 import type { SqlRow, SqlRunner } from "../../../platform/db.js";
 import { markEntry } from "./inbox.js";
+import { matchesRoute, readRoute, storeRoute } from "./plugin-accounts.js";
 import type { PluginRow } from "./plugins.js";
 import { IDS, idList, int, json, text, textOrNull } from "./row.js";
 
 export async function inboxRules(db: SqlRunner, plugin: string): Promise<PluginInboxRule[]> {
   const { rows } = await db.query("select type,sources from plugin_inbox_types where plugin_id=$1 order by type", [plugin]);
-  return rows.map((row) => PluginInboxRuleSchema.parse({ type: text(row, "type"), sources: json(row, "sources") ?? undefined }));
+  return rows.map((row) => readRoute(PluginInboxRuleSchema.parse({ type: text(row, "type"), sources: json(row, "sources") ?? undefined })));
 }
 
 function memberships(rows: readonly SqlRow[]) {
@@ -22,22 +23,23 @@ export async function setInboxRule(tx: SqlRunner, plugin: string, rule: PluginIn
     await tx.query(
       `insert into plugin_inbox_types(plugin_id,type,sources) values($1,$2,$3::text::jsonb)
  on conflict(plugin_id,type) do update set sources=excluded.sources`,
-      [plugin, type, sources ? JSON.stringify(sources) : null],
+      [plugin, type, storeRoute(rule).sources ? JSON.stringify(storeRoute(rule).sources) : null],
     );
   else await tx.query("delete from plugin_inbox_types where plugin_id=$1 and type=$2", [plugin, type]);
-  if (enabled && !sources) return [];
+  if (enabled && !sources && !rule.account) return [];
   const { rows } = await tx.query(
     `with removed as (select id,inbox_entry from plugin_events
-   where plugin_id=$2 and type=$3 and inbox_entry is not null and coalesce(source->>'id','') not in ${IDS} order by id for update)
+   where plugin_id=$2 and type=$3 and inbox_entry is not null and not ($4::boolean and ($5::text is null or account_id is not distinct from $5) and
+   ($1::text is null or exists(select 1 from jsonb_array_elements($1::text::jsonb) s where source->>'id'=s->>'id' and (s->>'account' is null or s->>'account'=account_id)))) order by id for update)
    update plugin_events e set inbox_entry=null from removed r where e.id=r.id returning r.inbox_entry`,
-    [idList(enabled && sources ? sources.map((s) => s.id) : []), plugin, type],
+    [sources ? JSON.stringify(sources) : null, plugin, type, enabled, rule.account ?? null],
   );
   return refresh(tx, memberships(rows), now);
 }
 
 /** The grouping key is independent of event type. Hash to bound the size of the index key. */
 function group(e: PluginEvent) {
-  return sha256Hex(JSON.stringify([e.plugin, e.source?.id, e.key, e.key === undefined ? e.id : null]));
+  return sha256Hex(JSON.stringify([e.plugin, ...(e.account ? [e.account.id] : []), e.source?.id, e.key, e.key === undefined ? e.id : null]));
 }
 
 async function openGroups(tx: SqlRunner, row: PluginRow, keys: string[], newId: () => string, now: Date) {
@@ -65,7 +67,7 @@ export async function groupEvents(tx: SqlRunner, row: PluginRow, events: PluginE
   const matching = events
     .filter((e) => {
       const rule = rules.get(e.type);
-      return rule && (!rule.sources || rule.sources.some((s) => s.id === e.source?.id));
+      return rule && matchesRoute(rule, e);
     })
     .map((event) => ({ event, key: group(event) }));
   if (!matching.length) return [];
@@ -91,15 +93,15 @@ async function refreshGroups(tx: SqlRunner, entries: string[], now: Date, wake: 
   await tx.query(`select id from inbox_entries where id in ${IDS} order by id for update`, [ids]);
   const { rows } = await tx.query(
     `with latest as (
-   select distinct on (inbox_entry) inbox_entry,id,title,happened_at,
+   select distinct on (inbox_entry) inbox_entry,id,title,happened_at,account_name,
     jsonb_strip_nulls(jsonb_build_object('type',type,'actor',actor->>'name','source',source->>'name','test',test,
         'count',count(*) over(partition by inbox_entry))) as details
    from plugin_events where inbox_entry in ${IDS} order by inbox_entry,id desc
  ), affected as (
-   select k.entry,l.id,l.title,l.happened_at,l.details from jsonb_array_elements_text($1::text::jsonb) k(entry) left join latest l on l.inbox_entry=k.entry
+   select k.entry,l.id,l.title,l.happened_at,l.account_name,l.details from jsonb_array_elements_text($1::text::jsonb) k(entry) left join latest l on l.inbox_entry=k.entry
  )
  update inbox_entries i set request_id=coalesce(a.id,i.request_id),reason=a.title,event_at=coalesce(a.happened_at,i.event_at),
-   event_details=a.details, version=i.version+case when i.event_details is null then 0 else 1 end,
+   plugin_account=a.account_name,event_details=a.details, version=i.version+case when i.event_details is null then 0 else 1 end,
    state=case when a.id is null then 'gone' when $3 and i.state='later' then 'open' else i.state end,
    updated_at=$2 from affected a where i.id=a.entry and i.state<>'gone' returning i.id,i.version`,
     [ids, now.toISOString(), wake],

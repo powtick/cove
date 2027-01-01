@@ -1,3 +1,10 @@
+import { bindLegacy, identify, readRoute, storeRoute } from "../../../src/hub/db/repos/plugin-accounts.js";
+import { deliveryEvents } from "../../../src/hub/db/repos/plugin-deliveries.js";
+import { eventPage } from "../../../src/hub/db/repos/plugin-events.js";
+import { inboxRules } from "../../../src/hub/db/repos/plugin-inbox.js";
+import { accountRows } from "../../../src/hub/db/repos/plugins.js";
+import { pluginCallTool } from "../../../src/hub/modules/plugins/ops.js";
+import { ToolUploads } from "../../../src/hub/modules/plugins/uploads.js";
 // Plugins against a real database, with their processes in memory: what is stored, what survives a failure.
 
 import { afterEach, expect, test } from "bun:test";
@@ -505,4 +512,135 @@ test("a library refresh rebuilds artwork from its cached commit and installs can
   expect((await libraries.unpack(id, "")).ok).toBe(true);
   expect((await readFile(path)).readUInt32BE(16)).toBe(100);
   expect(downloads).toBe(1);
+});
+
+const bob = { id: "u2", name: "Bob" };
+async function pair() {
+  const f = await fixture();
+  const id = await f.installed();
+  await f.signIn(id);
+  const root = await f.row();
+  const first = f.fake.last;
+  const slot = await f.service.begin(root);
+  if (!slot) throw Error("no second slot");
+  await f.signIn(slot, bob);
+  return { ...f, id, rootRow: root, slot, first, second: f.fake.last };
+}
+test("account runtimes have independent data, cursors, state and one schema; stale calls never guess", async () => {
+  const f = await pair();
+  const { first, second, db, id, service, slot, view } = f;
+  f.fake.behaviour = obliging(() => answered({ content: [] }));
+  expect(first.paramsOf("initialize")?.data_dir).not.toBe(second.paramsOf("initialize")?.data_dir);
+  expect((await view(id)).accounts?.map((a) => a.id)).toEqual(["u1", "u2"]);
+  const tools = (await service.tools()).tools;
+  expect(tools).toHaveLength(1);
+  expect(tools[0]?.input_schema.required).toContain("account");
+  expect(tools[0]?.description).toContain("Bob (u2)");
+  const deps = { db, module: { plugins: service, inputs: new ToolUploads(f.root, { ...f, log: noopLogger }, false), approvals: undefined } };
+  const call = (args: Record<string, string>) => pluginCallTool(deps, { plugin: id, request_id: "r", tool: "send", arguments: args }, { kind: "device", device: "dev" });
+  for (const args of [{}, { account: "wrong" }]) {
+    const result = await call(args);
+    expect(result).toMatchObject({ ok: false, error: "invalid_arguments" });
+    expect(JSON.stringify(result)).toContain("Ada (u1), Bob (u2)");
+  }
+  expect(first.methods()).not.toContain("tools/call");
+  expect(second.methods()).not.toContain("tools/call");
+  await call({ account: "Bob", message: "yes" });
+  expect(first.methods()).not.toContain("tools/call");
+  expect(second.paramsOf("tools/call")).toMatchObject({ arguments: { message: "yes" } });
+  expect(JSON.stringify(second.paramsOf("tools/call"))).not.toContain("account");
+  await second.request("event", { ...event, cursor: "bob" });
+  expect((await accountRows(db, [id]))[0]?.cursor).toBe("bob");
+  expect((await f.row()).cursor).toBeNull();
+  second.notify("login/expired", {});
+  await settled();
+  expect((await view(id)).accounts?.map((a) => a.state)).toEqual(["running", "login_expired"]);
+  expect(service.live(slot)).toBeDefined();
+  await call({ account: "u1" });
+  expect(first.methods()).toContain("tools/call");
+});
+test("a duplicate is refused both at sign-in and on restart after a rollback", async () => {
+  const { service, signIn, id, rootRow, view, slot, db } = await pair();
+  const pending = await service.begin(rootRow);
+  if (!pending) throw Error();
+  await signIn(pending, bob, true);
+  expect((await view(id)).adding?.failure).toBe("other_account");
+  expect((await view(id)).accounts).toHaveLength(2);
+  await db.query("update plugins set account=$2::text::jsonb where id=$1", [id, JSON.stringify(bob)]);
+  await service.restart(slot);
+  expect((await view(id)).accounts?.[1]?.problem).toBe("duplicate_account");
+  expect(service.live(slot)?.phase).not.toBe("ready");
+});
+test("identical ids, folders and threads never mix; account filtering precedes count and cursor", async () => {
+  const { first, second, service, db, id, rootRow, signIn, fake, view } = await pair();
+  const source = { id: "INBOX", name: "Inbox" };
+  await service.events.configure(id, { type: "message", enabled: true }, rootRow.version);
+  for (const child of [first, second]) {
+    for (const n of [1, 2, 3]) await child.request("event", { ...event, id: "same-" + n, key: "thread", source });
+  }
+  const all = await eventPage(db, id, { limit: 10, with_sources: true });
+  expect(all.total).toBe(6);
+  expect(all.sources?.map((s) => s.account)).toEqual(["u1", "u2"]);
+  expect(new Set(all.items.map((e) => e.entry)).size).toBe(2);
+  const page = await eventPage(db, id, { limit: 1, account: "u2" });
+  expect(page.total).toBe(3);
+  expect(page.items[0]?.account).toEqual(bob);
+  expect((await eventPage(db, id, { account: "u2", limit: 10, after: page.items[0]?.id })).items).toHaveLength(2);
+  expect((await deliveryEvents(db, [page.items[0]!.id]))[0]?.external).toBe("same-3");
+  await service.events.configure(id, { type: "message", enabled: true, sources: [{ ...source, account: "u1" }] }, (await findPlugin(db, id))!.version);
+  const current = await eventPage(db, id, { limit: 10 });
+  expect(current.items.filter((e) => e.entry).map((e) => e.account?.id)).toEqual(["u1", "u1", "u1"]);
+  await service.removeAccount(rootRow, rootRow, true);
+  expect(await inboxRules(db, id)).toEqual([]);
+  expect((await eventPage(db, id, { limit: 10 })).total).toBe(3);
+  expect((await view(id)).accounts?.map((s) => s.id)).toEqual(["u2"]);
+  expect((await listEntries(db, undefined, 100)).filter((e) => e.plugin === id)).toHaveLength(0);
+  await signIn(id, { id: "u3", name: "Carla" });
+  await fake.last.request("event", { ...event, id: "same-1", key: "thread", source });
+  const fresh = await eventPage(db, id, { limit: 10, account: "u3" });
+  expect(fresh.total).toBe(1);
+  expect(fresh.items[0]?.entry).toBeUndefined();
+});
+test("a stored account-only route has a rollback-safe source restriction", async () => {
+  const route = storeRoute<import("../../../src/hub/db/repos/plugin-accounts.js").Route>({ account: "u2" });
+  expect(route.sources?.[0]?.id).not.toEqual("INBOX");
+  expect(readRoute(route)).toEqual({ account: "u2" });
+  const base = await pair();
+  const rows = [base.rootRow, ...(await accountRows(base.db, [base.id]))];
+  expect(identify(rows, "Bob")?.id).toBe(base.slot);
+  expect(
+    identify(
+      rows.map((r) => ({ ...r, account: { id: r.id, name: "same" } })),
+      "same",
+    ),
+  ).toBeUndefined();
+});
+
+test("account removal fails the waiting request without sending through its replacement", async () => {
+  const f = await confirmation();
+  const root = await f.row();
+  await f.service.removeAccount(root, root, false);
+  await f.gate.removed(root.id, ada.id);
+  expect((await f.result).isError).toBeTrue();
+  expect((await f.gate.answer({ approval: f.id, allow: true })).ok).toBeFalse();
+  expect(f.calls()).toHaveLength(0);
+});
+
+test("legacy credentials, saved routes, inbox and a pending approval survive the first account binding", async () => {
+  const f = await confirmation();
+  const row = await f.row();
+  const source = { id: "INBOX", name: "Inbox" };
+  await f.service.events.configure(row.id, { type: "message", enabled: true }, row.version);
+  await f.fake.last.request("event", { ...event, source });
+  await f.db.query("update plugin_events set account_id=null,account_name=null");
+  await f.db.query("update inbox_entries set plugin_account=null");
+  await f.db.query("update plugin_inbox_types set sources=$1::text::jsonb", [JSON.stringify([source])]);
+  for (let i = 0; i < 2; i++) await f.db.transaction((tx) => bindLegacy(tx, row));
+  expect((await f.row()).account).toEqual(ada);
+  expect((await f.row()).settings).toEqual(row.settings);
+  expect((await eventPage(f.db, row.id, { account: ada.id, limit: 10 })).total).toBe(1);
+  expect((await inboxRules(f.db, row.id))[0]?.sources).toEqual([{ ...source, account: ada.id }]);
+  expect((await listEntries(f.db, undefined, 100)).filter((e) => e.plugin_account === ada.name)).toHaveLength(2);
+  await f.gate.answer({ approval: f.id, allow: true });
+  expect(f.calls()).toHaveLength(1);
 });

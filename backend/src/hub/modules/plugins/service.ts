@@ -1,34 +1,28 @@
-// The plugins of the domain while the hub runs: one process each, their events stored, their sign-ins and calls
+// The plugins of the domain while the hub runs: one process per account, their events stored, their sign-ins and calls
 // (docs/architecture/plugins.md). Rows say what should run; this makes it so.
 import type { JsonObject, JsonValue } from "@agent-bridge/protocol";
 import * as z from "zod";
 
-import {
-  type Plugin,
-  type PluginAccount,
-  type PluginEvent,
-  type PluginEventInput,
-  PluginEventInputSchema,
-  type PluginOption,
-  PluginOptionSchema,
-  type PluginSkill,
-  type PluginToolEntry,
-} from "../../../ops/index.js";
+import { type PluginAccount, type PluginEventInput, PluginEventInputSchema } from "../../../ops/index.js";
 import type { SpawnChild } from "../../../platform/child.js";
 import type { Scheduler } from "../../../platform/clock.js";
-import { type SecretBox, sha256Hex } from "../../../platform/crypto.js";
+import type { SecretBox } from "../../../platform/crypto.js";
 import { PLUGIN_PROTOCOL_VERSION } from "../../../shared/constants.js";
 import type { Logger } from "../../../shared/log.js";
+import { bindLegacy, identities, removeHistory } from "../../db/repos/plugin-accounts.js";
 import type { FrozenCall } from "../../db/repos/plugin-approvals.js";
-import { lastPluginEvents } from "../../db/repos/plugin-events.js";
 import { removeEventGroups } from "../../db/repos/plugin-inbox.js";
 import {
+  accountRows,
+  addSlot,
   changePlugin,
+  dataKey,
   deletePlugin,
+  deleteSlot,
   findPlugin,
   iconsInUse,
   insertPlugin,
-  librariesById,
+  installation,
   listPlugins,
   lockPlugin,
   type NewPlugin,
@@ -36,12 +30,10 @@ import {
   type PluginRow,
   type PrivatePluginRow,
   pluginFolders,
-  pluginsById,
-  pluginsFrom,
   pluginsToRun,
+  runtime,
 } from "../../db/repos/plugins.js";
 import { type Outcome, ok, refuse } from "../../outcome.js";
-import { eventBlocks } from "./cards.js";
 import { type EventPorts, PluginEvents } from "./events.js";
 import type { PluginFiles } from "./files.js";
 import type { Unpacked } from "./libraries.js";
@@ -49,8 +41,7 @@ import { PluginLog } from "./log.js";
 import { Logins } from "./login.js";
 import { RPC_ERROR, type RpcAnswer, type RpcReply } from "./rpc.js";
 import { PluginRunner, type RunSpec, type Started } from "./runner.js";
-import { toolEntries } from "./tools.js";
-import { canWork, type PluginLive, pluginState, pluginView } from "./view.js";
+import { canWork, type PluginLive, pluginState } from "./view.js";
 
 export interface PluginsDeps extends EventPorts {
   readonly scheduler: Scheduler;
@@ -70,11 +61,12 @@ interface Entry {
 const DONE: RpcAnswer = { ok: true, result: {} };
 const Secrets = z.record(z.string(), z.string());
 type Secrets = z.infer<typeof Secrets>;
-const Options = z.object({ options: z.array(PluginOptionSchema) });
-const Recent = z.object({ events: z.array(PluginEventInputSchema) });
 
-export class Plugins {
+import { PluginCatalog, Recent } from "./catalog.js";
+
+export class Plugins extends PluginCatalog {
   readonly #deps: PluginsDeps;
+  readonly #owners = new Map<string, string>();
   readonly #entries = new Map<string, Entry>();
   /** Installing, upgrading, changing and removing one plugin happen one after the other. */
   readonly #turns = new Map<string, Promise<unknown>>();
@@ -83,6 +75,7 @@ export class Plugins {
   #stopped = false;
 
   constructor(deps: PluginsDeps) {
+    super(deps);
     this.#deps = deps;
     this.events = new PluginEvents(deps);
     this.logins = new Logins({
@@ -104,6 +97,11 @@ export class Plugins {
       if (!rows.length) break;
       for (const row of rows) {
         after = row.id;
+        if (row.account)
+          await db.transaction(async (tx) => {
+            const root = await lockPlugin(tx, row.id);
+            if (root) await bindLegacy(tx, root);
+          });
         if (!row.manifest.icon) continue;
         const icon = await files.rebuildIcon(row.folder, row.manifest.icon, row.manifest.icon_ground);
         if (icon !== row.icon) await changePlugin(db, row.id, { icon }, this.#deps.clock.now(), false);
@@ -117,22 +115,6 @@ export class Plugins {
     this.#stopped = true;
     await Promise.all([...this.#entries.values()].map((entry) => entry.runner.stop()));
     await Promise.allSettled(this.#turns.values());
-  }
-
-  async views(ids: readonly string[]): Promise<Plugin[]> {
-    return this.viewsOf(await pluginsById(this.#deps.db, ids));
-  }
-
-  async viewsOf(rows: readonly PluginRow[]): Promise<Plugin[]> {
-    const libraries = await librariesById(
-      this.#deps.db,
-      rows.flatMap((row) => row.library?.id ?? []),
-    );
-    const silent = await lastPluginEvents(
-      this.#deps.db,
-      rows.flatMap((row) => (row.login_expired ? [row.id] : [])),
-    );
-    return rows.map((row) => pluginView(row, this.live(row.id), row.library === null ? undefined : libraries.get(row.library.id), silent.get(row.id)));
   }
 
   live(id: string): PluginLive | undefined {
@@ -152,68 +134,19 @@ export class Plugins {
 
   /** Recheck and dispatch in the same queue as account changes, removal and upgrades. */
   confirmed(call: FrozenCall, timeout: number): Promise<RpcReply> {
-    return this.#inTurn(call.plugin, async () => {
+    const id = call.runtime ?? call.plugin;
+    return this.#inTurn(id, async () => {
       const failed = (message: string): RpcReply => ({ ok: false, reason: "refused", message });
-      const row = await findPlugin(this.#deps.db, call.plugin);
-      if (!row || row.id !== call.plugin) return failed("The plugin was removed.");
+      const row = await runtime(this.#deps.db, id);
+      if (!row || installation(row) !== call.plugin) return failed("The plugin was removed.");
       const state = pluginState(row, this.live(row.id));
-      if (state !== "running") return failed("The plugin cannot run (" + state + ").");
+      if (state !== "running") return failed(`The plugin cannot run (${state}).`);
       if ((row.account?.id ?? null) !== call.account) return failed("The signed-in account changed.");
       if (!row.manifest.tools.some((tool) => tool.name === call.name && tool.confirm)) return failed("The tool is no longer available for approval.");
       if (row.folder !== call.folder) return failed("The installed plugin changed.");
       const { name, arguments: args, caller } = call;
       return this.call(row.id, "tools/call", { name, arguments: args, caller: { ...caller, approved: true } }, timeout);
     });
-  }
-
-  /**
-   * The tools of every plugin that is on, signed in and set up; `revision` changes when any of them does. One that is
-   * just starting again keeps its tools: a call says why it cannot answer, and the agent's list stays as it is.
-   */
-  async tools(): Promise<{ readonly revision: string; readonly tools: PluginToolEntry[] }> {
-    const tools = (await pluginsToRun(this.#deps.db)).filter(canWork).flatMap(toolEntries);
-    return { revision: sha256Hex(JSON.stringify(tools)), tools };
-  }
-
-  fromLibrary(library: string): Promise<string[]> {
-    return pluginsFrom(this.#deps.db, library);
-  }
-
-  /** The choices of a setting; none when the plugin has no say in it. */
-  async options(id: string, key: string): Promise<Outcome<{ readonly result: { options: PluginOption[] } }>> {
-    const reply = await this.call(id, "config/options", { key });
-    if (reply.ok) return ok({ result: Options.safeParse(reply.result).data ?? { options: [] } });
-    if (reply.reason === "timeout") return refuse("plugin_timeout");
-    return reply.reason === "closed" ? refuse("plugin_not_running", { reason: "stopped" }) : ok({ result: { options: [] } });
-  }
-
-  /** The service's latest events, read and not kept. */
-  async recent(id: string): Promise<Outcome<{ readonly result: { events: PluginEvent[] } }>> {
-    const reply = await this.call(id, "events/recent", {});
-    if (!reply.ok && reply.reason === "timeout") return refuse("plugin_timeout");
-    const receivedAt = this.#deps.clock.now().toISOString();
-    const events = (reply.ok ? (Recent.safeParse(reply.result).data?.events ?? []) : []).map(({ cursor: _, blocks, ...event }) => ({
-      ...event,
-      blocks: eventBlocks(blocks),
-      plugin: id,
-      received_at: receivedAt,
-    }));
-    return ok({ result: { events } });
-  }
-
-  /**
-   * What a session starts with: the tool server when some enabled plugin has a tool, if only once it is signed in to,
-   * and the skills of those that can work now.
-   */
-  async launchParams(): Promise<{ readonly tools?: true; readonly skills: PluginSkill[] }> {
-    const rows = await pluginsToRun(this.#deps.db);
-    const skills = await Promise.all(
-      rows.filter(canWork).map(async ({ key, folder, manifest }) => {
-        const text = manifest.skill === undefined ? undefined : await this.#deps.files.skill(folder, manifest.skill);
-        return text === undefined ? [] : [{ plugin: key, text }];
-      }),
-    );
-    return { ...(rows.some((row) => row.manifest.tools.length > 0) && { tools: true }), skills: skills.flat() };
   }
 
   // ------------------------------------------------------------------ changing them
@@ -251,6 +184,7 @@ export class Plugins {
       }
       const started = await (await this.#order(row.id)).started;
       if (started.ok) {
+        for (const slot of await accountRows(this.#deps.db, [row.id])) await this.restart(slot.id);
         await files.remove(before.folder);
         return ok(row.id);
       }
@@ -278,7 +212,60 @@ export class Plugins {
   }
 
   async remove(row: PluginRow, withData: boolean): Promise<void> {
-    await this.#inTurn(row.id, () => this.#delete(row, withData));
+    await this.#inTurn(row.id, async () => {
+      for (const slot of await accountRows(this.#deps.db, [row.id])) await this.#inTurn(slot.id, () => this.#dropSlot(slot, withData));
+      await this.#delete(row, withData);
+    });
+  }
+
+  /** An unfinished additional sign-in has no identity and never appears in the list. */
+  async begin(root: PluginRow) {
+    const { db, clock, newId } = this.#deps;
+    return this.#inTurn(root.id, async () => {
+      const id = await db.transaction(async (tx) => {
+        const current = await lockPlugin(tx, root.id);
+        if (!current?.manifest.login) return;
+        if (!current.account) return current.id;
+        const pending = (await accountRows(tx, [root.id])).find((s) => !s.account);
+        return pending?.id ?? addSlot(tx, root.id, newId(), clock.now());
+      });
+      if (!id) return;
+      if (this.live(id)?.phase !== "ready" && !(await (await this.#order(id)).started).ok) return;
+      return id;
+    });
+  }
+
+  async loginSlot(root: PluginRow, login: string) {
+    const rows = [root, ...(await accountRows(this.#deps.db, [root.id]))];
+    return rows.find((s) => this.logins.view(s.id)?.id === login);
+  }
+
+  async removeAccount(root: PluginRow, row: PluginRow, withData: boolean) {
+    return this.#inTurn(row.id, async () => {
+      const latest = await runtime(this.#deps.db, row.id);
+      if (!latest?.account || latest.account.id !== row.account?.id) return;
+      await this.#dropSlot(row, withData);
+      if (!row.installation && !withData) await this.#deps.files.retireData(dataKey(row));
+      const { db, clock } = this.#deps;
+      const ids = await db.transaction(async (tx) => {
+        const current = await lockPlugin(tx, root.id);
+        if (!current) return [];
+        const ids = await removeHistory(tx, current, row, clock.now());
+        if (row.installation) await deleteSlot(tx, row.id);
+        else await changePlugin(tx, root.id, { account: null, settings: {}, sealed: null, login_expired: false, enabled: true, cursor: null }, clock.now());
+        return ids;
+      });
+      if (ids.length) await this.#deps.eventInbox?.changed(ids);
+      if (!row.installation) await this.#rerun(row.id);
+      this.#changed(root.id);
+    });
+  }
+  async #dropSlot(row: PluginRow, withData: boolean) {
+    this.logins.drop(row.id);
+    await this.#entries.get(row.id)?.runner.stop();
+    this.#entries.delete(row.id);
+    this.#owners.delete(row.id);
+    await this.#deps.files.closeData(dataKey(row), withData);
   }
 
   async #delete({ id, key, folder }: Pick<PluginRow, "id" | "key" | "folder">, withData: boolean): Promise<void> {
@@ -328,7 +315,12 @@ export class Plugins {
   async #order(id: string): Promise<{ readonly started: Promise<Started> }> {
     const row = await this.#deps.db.transaction((tx) => lockPlugin(tx, id));
     if (row === undefined) return { started: Promise.resolve({ ok: false, reason: "the plugin was removed" }) };
-    if (row.enabled) await this.#deps.files.openData(row.key);
+    if (row.installation) {
+      this.#owners.set(id, row.installation);
+      const root = await findPlugin(this.#deps.db, row.installation);
+      if (row.account && root?.account?.id === row.account.id) return { started: this.#halt(id) };
+    }
+    if (row.enabled) await this.#deps.files.openData(dataKey(row));
     return { started: row.enabled ? this.#run(row) : this.#halt(id) };
   }
 
@@ -361,7 +353,14 @@ export class Plugins {
   #spec(row: PrivatePluginRow, secrets: Secrets): RunSpec {
     return {
       child: this.#deps.files.child(row.folder, row.manifest),
-      initialize: { protocol: PLUGIN_PROTOCOL_VERSION, key: row.key, account: row.account, secrets, settings: row.settings, data_dir: this.#deps.files.dataOf(row.key) },
+      initialize: {
+        protocol: PLUGIN_PROTOCOL_VERSION,
+        key: row.key,
+        account: row.account ? { id: row.account.id, name: row.account.name } : null,
+        secrets,
+        settings: row.settings,
+        data_dir: this.#deps.files.dataOf(dataKey(row)),
+      },
       ...(canWork(row) && row.manifest.events.length > 0 && { events: { cursor: row.cursor } }),
     };
   }
@@ -382,7 +381,7 @@ export class Plugins {
   }
 
   #changed(id: string): void {
-    if (!this.#stopped) this.#deps.changed([id]);
+    if (!this.#stopped) this.#deps.changed([this.#owners.get(id) ?? id]);
   }
 
   /** The runner tells a failed start by itself; what is left is a failure of the hub. */
@@ -446,7 +445,10 @@ export class Plugins {
       const kept = await db.transaction(async (tx) => {
         const row = await lockPlugin(tx, id);
         if (row === undefined || (row.account !== null && row.account.id !== account.id)) return false;
-        await changePlugin(tx, id, { account, sealed: secretBox.seal(id, JSON.stringify(secrets)), login_expired: false }, clock.now());
+        const root = await lockPlugin(tx, installation(row));
+        if (!root || (await identities(tx, root)).some((s) => s.id !== id && s.account?.id === account.id)) return false;
+        if (row.installation) await bindLegacy(tx, root);
+        await changePlugin(tx, id, { account: { id: account.id, name: account.name }, sealed: secretBox.seal(id, JSON.stringify(secrets)), login_expired: false }, clock.now());
         return true;
       });
       if (kept) await this.#rerun(id);

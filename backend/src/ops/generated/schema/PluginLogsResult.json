@@ -14,6 +14,9 @@
           },
           "text": {
             "type": "string"
+          },
+          "account": {
+            "type": "string"
           }
         },
         "required": [

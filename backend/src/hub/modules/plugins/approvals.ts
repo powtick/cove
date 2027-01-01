@@ -7,8 +7,9 @@ import type { Clock } from "../../../shared/clock.js";
 import { PLUGIN_APPROVAL_SWEEP_MS, PLUGIN_APPROVAL_TTL_MS, PLUGIN_APPROVAL_WAIT_MS, PLUGIN_PREVIEW_TIMEOUT_MS, PLUGIN_TOOL_TIMEOUT_MS } from "../../../shared/constants.js";
 import type { Logger } from "../../../shared/log.js";
 import { type Entry, writeEntries } from "../../db/repos/inbox.js";
-import { closedFileApprovals, type FileSnapshot, type FrozenCall, finishApproval, pendingApproval, saveApproval, staleApprovals } from "../../db/repos/plugin-approvals.js";
+import { closedFileApprovals, type FileSnapshot, type FrozenCall, finishApproval, pendingApproval, saveApproval, staleApprovals, withdrawn } from "../../db/repos/plugin-approvals.js";
 import type { PluginRow } from "../../db/repos/plugins.js";
+import { lockPlugin } from "../../db/repos/plugins.js";
 import { ok, refuse } from "../../outcome.js";
 import { preview } from "../../sessions/reply.js";
 import { choose, makeCard, visible } from "./cards.js";
@@ -44,6 +45,7 @@ function entry(id: string, call: FrozenCall, at: string): Entry {
     interaction_kind: "plugin",
     plugin: call.plugin,
     plugin_name: call.card.plugin,
+    plugin_account: call.card.account,
     session: sessionOf(call),
     reason: typeof call.caller.device === "string" ? visible(call.caller.device) + " · " + action(call) : action(call),
     waits: true,
@@ -71,6 +73,10 @@ export class Approvals {
   stop() {
     this.#timer?.cancel();
     for (const resolve of this.#waiting.values()) resolve(reply("Hub stopping. Check the inbox. Do not retry."));
+  }
+  async removed(plugin: string, account?: string) {
+    const { db, clock } = this.deps;
+    for (const { id, call } of await withdrawn(db, plugin, account, clock.now())) await this.#finish(id, call, reply("The account was removed. The tool did not run.", true), true);
   }
   async closed() {
     if (!this.deps.inputs) return;
@@ -124,7 +130,8 @@ export class Approvals {
     const call: FrozenCall = {
       ...params,
       ...(batch && { files: batch.files }),
-      plugin: row.id,
+      plugin: row.installation ?? row.id,
+      ...(row.installation && { runtime: row.id }),
       folder: row.folder,
       account: row.account?.id ?? null,
       tool,
@@ -134,9 +141,12 @@ export class Approvals {
     const now = clock.now();
     const at = now.toISOString();
     const ids = await db.transaction(async (tx) => {
+      const current = await lockPlugin(tx, row.id);
+      if (!current || (current.account?.id ?? null) !== call.account || current.folder !== call.folder) return;
       await saveApproval(tx, id, call, now, new Date(now.getTime() + PLUGIN_APPROVAL_TTL_MS));
       return writeEntries(tx, [entry(id, call, at)], () => id, now);
     });
+    if (!ids) return reply("The plugin or account changed. The tool did not run.", true);
     batch?.keep();
     const answer = new Promise<PluginToolResult>((resolve) => {
       const timer = scheduler.scheduleOnce(() => {

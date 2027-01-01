@@ -127,7 +127,7 @@ function clipped(max: number) {
   return z.string().transform((text) => (text.length > max ? `${text.slice(0, max - 1).replace(/[\uD800-\uDBFF]$/, "")}…` : text));
 }
 
-export const PluginAccountSchema = z.object({ id: z.string().min(1), name: z.string().min(1) });
+export const PluginAccountSchema = z.object({ id: z.string().min(1), name: z.string().min(1), account: z.string().optional().describe("Provider account ID on a source selector.") });
 export type PluginAccount = z.infer<typeof PluginAccountSchema>;
 
 export const PluginLinkSchema = z.object({ label: z.string().min(1), url: z.string().regex(/^https?:\/\//) });

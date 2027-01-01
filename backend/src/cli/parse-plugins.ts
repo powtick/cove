@@ -43,7 +43,7 @@ function parseList(args: readonly string[], meta: CliGlobalMeta): CliAction {
 }
 
 function parsePluginEvents(args: readonly string[], meta: CliGlobalMeta): CliAction {
-  const f = parseFlags(args, { valueFlags: ["--type", "--key", "--source", "--event", "--limit", "--after"] });
+  const f = parseFlags(args, { valueFlags: ["--account", "--type", "--key", "--source", "--event", "--limit", "--after"] });
   if (!f.ok) return errorAction(f.message);
   const limit = parsePositiveInt("--limit", f.values["--limit"]);
   if (!limit.ok) return errorAction(limit.message);
@@ -53,6 +53,7 @@ function parsePluginEvents(args: readonly string[], meta: CliGlobalMeta): CliAct
     "plugin/events",
     {
       plugin: f.positionals[0],
+      ...(f.values["--account"] && { account: f.values["--account"] }),
       ...(source && { source }),
       ...(key && { key }),
       ...(event && { event }),
@@ -65,7 +66,7 @@ function parsePluginEvents(args: readonly string[], meta: CliGlobalMeta): CliAct
 }
 
 function parseCall(args: readonly string[], meta: CliGlobalMeta, opts: ParseCliOptions): CliAction {
-  const f = parseFlags(args, { valueFlags: ["--request-id"] });
+  const f = parseFlags(args, { valueFlags: ["--account", "--request-id"] });
   if (!f.ok) return errorAction(f.message);
   const [plugin, tool, given = "{}", ...extra] = f.positionals;
   if (!plugin || !tool || extra.length > 0) return usage(PLUGIN_CALL_USAGE);
@@ -75,14 +76,18 @@ function parseCall(args: readonly string[], meta: CliGlobalMeta, opts: ParseCliO
   } catch {
     return errorAction(`the arguments must be one JSON object, for example '{"text":"hi"}'`);
   }
-  return validatedOpCall("plugin/call_tool", { request_id: f.values["--request-id"] ?? opts.generateRequestId(), plugin, tool, arguments: json }, meta);
+  return validatedOpCall(
+    "plugin/call_tool",
+    { request_id: f.values["--request-id"] ?? opts.generateRequestId(), plugin, tool, ...(f.values["--account"] && { account: f.values["--account"] }), arguments: json },
+    meta,
+  );
 }
 
 function eventChange(sub: "inbox" | "test", args: readonly string[], meta: CliGlobalMeta, opts: ParseCliOptions): CliAction {
-  const f = parseFlags(args, { valueFlags: sub === "test" ? ["--request-id"] : ["--source", "--request-id"] });
+  const f = parseFlags(args, { valueFlags: sub === "test" ? ["--account", "--request-id"] : ["--account", "--source", "--request-id"] });
   if (!f.ok) return errorAction(f.message);
   const [plugin, type, mode, ...extra] = f.positionals;
-  const params = { plugin, type, request_id: f.values["--request-id"] ?? opts.generateRequestId() };
+  const params = { plugin, type, ...(f.values["--account"] && { account: f.values["--account"] }), request_id: f.values["--request-id"] ?? opts.generateRequestId() };
   if (sub === "test") return !plugin || !type || mode ? usage("cove plugin test <plugin> <type>") : validatedOpCall("plugin/send_test", params, meta);
   const sources = f.repeated["--source"];
   if (!plugin || !type || extra.length || (mode !== "on" && mode !== "off")) return usage("cove plugin inbox <plugin> <type> on|off [--source name-or-id]...");
@@ -105,8 +110,10 @@ export function parsePlugin(args: readonly string[], meta: CliGlobalMeta, opts: 
     case "events":
       return parsePluginEvents(rest, meta);
     case "logs": {
-      const [plugin, ...extra] = rest;
-      return !plugin || extra.length > 0 ? usage("cove plugin logs <plugin>") : validatedOpCall("plugin/logs", { plugin }, meta);
+      const f = parseFlags(rest, { valueFlags: ["--account"] });
+      if (!f.ok) return errorAction(f.message);
+      const [plugin, ...extra] = f.positionals;
+      return !plugin || extra.length > 0 ? usage("cove plugin logs <plugin>") : validatedOpCall("plugin/logs", { plugin, ...(f.values["--account"] && { account: f.values["--account"] }) }, meta);
     }
     case "call":
       return parseCall(rest, meta, opts);

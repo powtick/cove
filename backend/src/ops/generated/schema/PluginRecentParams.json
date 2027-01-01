@@ -8,6 +8,10 @@
       "type": "string",
       "minLength": 1,
       "description": "The plugin's id or short name."
+    },
+    "account": {
+      "type": "string",
+      "minLength": 1
     }
   },
   "required": [

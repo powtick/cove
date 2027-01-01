@@ -29,6 +29,7 @@ const RULES: Readonly<Record<string, (value: string) => Rule | undefined>> = {
 const TASK_VALUES = [
   ...Object.keys(RULES),
   "--event",
+  "--account",
   "--source",
   "--topic",
   "--tz",
@@ -64,8 +65,9 @@ function triggersOf(f: ParsedFlags, opts: ParseCliOptions, create: boolean): Par
     if (!plugin || !types?.every(Boolean) || extra !== undefined || f.repeated["--event"]?.length !== 1)
       return { ok: false, message: "Use one --event plugin:type[,type] from cove plugin list <plugin>." };
     const sources = f.repeated["--source"]?.map((id) => ({ id, name: id }));
-    return { ok: true, value: [{ kind: "event", plugin, types: [...new Set(types)], ...(sources && { sources }) }] };
+    return { ok: true, value: [{ kind: "event", plugin, ...(values["--account"] && { account: values["--account"] }), types: [...new Set(types)], ...(sources && { sources }) }] };
   }
+  if (values["--account"] !== undefined) return { ok: false, message: "Specify --event with --account." };
   if (values["--source"] !== undefined && (create || Object.keys(RULES).some((flag) => values[flag] !== undefined))) return { ok: false, message: "Specify --event plugin:type with --source." };
   return timedTrigger(values, opts);
 }

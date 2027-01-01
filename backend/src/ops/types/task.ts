@@ -37,6 +37,8 @@ const EventTriggerSchema = z.object({
   kind: z.literal("event"),
   plugin: Id,
   types: z.array(Id).min(1),
+  account: Id.optional(),
+  unavailable: z.boolean().optional(),
   sources: z.array(PluginAccountSchema).min(1).optional(),
 });
 export type EventTrigger = z.infer<typeof EventTriggerSchema>;

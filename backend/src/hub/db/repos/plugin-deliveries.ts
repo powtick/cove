@@ -7,7 +7,7 @@ import { first, flag, IDS, idList, int, iso, json, text, textOrNull } from "./ro
 
 export async function deliveryEvents(tx: SqlRunner, ids: string[]) {
   const read = await tx.query(`select ${EVENT_COLUMNS},event_id,inbox_entry from plugin_events where id in ${IDS} order by id for update`, [idList(ids)]);
-  return read.rows.map((row) => ({ event: eventRow(row), external: text(row, "event_id"), entry: textOrNull(row, "inbox_entry") }));
+  return read.rows.map((row) => ({ event: eventRow(row), external: externalId(text(row, "event_id"), textOrNull(row, "account_id")), entry: textOrNull(row, "inbox_entry") }));
 }
 
 /** Resolve the ids before waiting on overlapping sends. Recheck the entire prefix under
@@ -156,4 +156,19 @@ export async function eventStamp(db: SqlRunner, input: string, scope: string, bo
   const cards = json(row, "cards");
   if (!Array.isArray(cards) || !cards.every(isJsonObject)) throw new Error("Invalid event receipt.");
   return { text: text(row, "caption"), cards };
+}
+
+function externalId(value: string, account: string | null) {
+  const prefix = "cove:account:";
+  if (account && value.startsWith(prefix)) {
+    try {
+      const decoded: unknown = JSON.parse(value.slice(prefix.length));
+      if (!Array.isArray(decoded)) return value;
+      const [who, id] = decoded;
+      if (who === account && typeof id === "string") return id;
+    } catch {
+      /* A provider may use the same prefix. */
+    }
+  }
+  return value;
 }

@@ -8,6 +8,10 @@
       "type": "string",
       "minLength": 1
     },
+    "account": {
+      "type": "string",
+      "minLength": 1
+    },
     "sources": {
       "description": "All sources if absent.",
       "minItems": 1,

@@ -91,3 +91,11 @@ test("event output and generated references show the trigger, receipts, confirma
     for (const part of ["--event mail:received", "cove plugin test", "cove plugin inbox", "--topic", "--source"]) expect(doc).toContain(part);
   }
 });
+
+test("account selectors are consistent on plugin calls, history, log, tests, routes and triggers", () => {
+  for (const flags of [["events"], ["logs"], ["test", "received"], ["inbox", "received", "on"], ["call", "send", "{}"]]) {
+    const [verb, ...rest] = flags;
+    expect(cli("plugin", verb!, "mail", ...rest, "--account", "Work")).toMatchObject({ params: { account: "Work" } });
+  }
+  expect(cli("task", "create", "Check", "--name", "Mail", "--event", "mail:received", "--account", "Work", "--topic", "Invoices")).toMatchObject({ params: { triggers: [{ account: "Work" }] } });
+});

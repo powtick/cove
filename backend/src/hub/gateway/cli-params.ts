@@ -92,7 +92,7 @@ async function eventParameters(deps: NodeDeps & { db: SqlRunner }, principal: Pr
     return resolved.ok ? ok(addressCliSession(method, letter, resolved.value.main_session)) : resolved;
   }
   if (method === "plugin/events" && typeof params.plugin === "string" && typeof params.source === "string") {
-    const resolved = await eventSourceId(db, params.plugin, stringOf(params, "type"), params.source);
+    const resolved = await eventSourceId(db, params.plugin, stringOf(params, "type"), params.source, stringOf(params, "account"));
     return resolved.ok ? ok({ ...params, source: resolved.value }) : resolved;
   }
   if (method === "plugin/forward" && isJsonObject(params.target) && params.target.kind === "new_session") {

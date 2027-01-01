@@ -45,6 +45,60 @@
     "account": {
       "$ref": "PluginAccount.json"
     },
+    "accounts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string"
+          },
+          "slot": {
+            "type": "string",
+            "minLength": 1
+          },
+          "state": {
+            "type": "string",
+            "description": "This account's state. Open enum: unknown values must be accepted and kept. Values starting with `_` are reserved for extensions.",
+            "examples": [
+              "needs_login",
+              "needs_settings",
+              "starting",
+              "running",
+              "login_expired",
+              "failed",
+              "disabled"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "The object's version as last read; a different one gets `conflict`."
+          },
+          "problem": {
+            "type": "string"
+          },
+          "login": {
+            "$ref": "PluginLogin.json"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "slot",
+          "state",
+          "version"
+        ]
+      }
+    },
+    "adding": {
+      "$ref": "PluginLogin.json"
+    },
     "state": {
       "type": "string",
       "description": "Whether it works, or what stops it. Open enum: unknown values must be accepted and kept. Values starting with `_` are reserved for extensions.",

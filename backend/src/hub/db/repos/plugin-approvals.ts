@@ -13,6 +13,7 @@ const Frozen = z.object({
   plugin: z.string(),
   folder: z.string(),
   account: z.string().nullable(),
+  runtime: z.string().optional(),
   name: z.string(),
   arguments: JsonObjectSchema,
   caller: JsonObjectSchema,
@@ -77,4 +78,12 @@ export async function approvalFiles(db: SqlRunner, now: Date, ref?: string) {
     const files = z.array(FileSnapshot).safeParse(json(row, "files"));
     return files.success ? files.data : [];
   });
+}
+
+export async function withdrawn(tx: SqlRunner, plugin: string, account: string | undefined, now: Date) {
+  const { rows } = await tx.query(
+    "update plugin_approvals set state='running',updated_at=$3 where state='pending' and snapshot->>'plugin'=$1 and ($2::text is null or snapshot->>'account'=$2) returning id,snapshot",
+    [plugin, account ?? null, now.toISOString()],
+  );
+  return rows.map((r) => ({ id: text(r, "id"), call: Frozen.parse(json(r, "snapshot")) }));
 }

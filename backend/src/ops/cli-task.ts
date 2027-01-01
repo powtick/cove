@@ -28,7 +28,7 @@ export const CliTaskUpdateParamsSchema = update.extend({
 });
 
 const WHEN =
-  '(--daily HH:MM | --weekdays HH:MM | --weekly mon,fri@HH:MM | --every 30m|2h | --once YYYY-MM-DDTHH:MM | --cron "m h dom mon dow") [--tz zone] | --event plugin:type[,type] [--source name-or-id]...';
+  '(--daily HH:MM | --weekdays HH:MM | --weekly mon,fri@HH:MM | --every 30m|2h | --once YYYY-MM-DDTHH:MM | --cron "m h dom mon dow") [--tz zone] | --event plugin:type[,type] [--account name-or-id] [--source name-or-id]...';
 const WHERE = "[--agent claude|codex|agy] [--on device] [--cwd dir] [--worktree name] [--new-worktree] [--mode mode] [--service provider] [--model model] [--effort level]";
 export const TASK_CREATE_USAGE = `cove task create "task" --name name ${WHEN} (${WHERE} | --terminal | --session session | --topic name-or-id) [--max-running N] [--when-full queue|skip] [--close-session on|off] [--same-session on|off] [--report on|off] [--paused] [--request-id id]`;
 export const TASK_EDIT_USAGE = `cove task edit <task> --version N [--name name] [${WHEN}] ["task" with the flags of cove task create] [--max-running N] [--when-full queue|skip] [--close-session on|off] [--same-session on|off] [--report on|off] [--request-id id]`;

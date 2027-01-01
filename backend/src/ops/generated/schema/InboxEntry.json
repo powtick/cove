@@ -58,6 +58,9 @@
       "type": "string",
       "minLength": 1
     },
+    "plugin_account": {
+      "type": "string"
+    },
     "plugin_name": {
       "type": "string"
     },

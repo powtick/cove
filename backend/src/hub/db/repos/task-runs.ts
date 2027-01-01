@@ -7,7 +7,7 @@ import { first, IDS, idList, int, intOrNull, iso, isoOrNull, json, text, textOrN
 
 export type RunState = "queued" | "running" | "ok" | "failed" | "stopped" | "skipped";
 export type RunTrigger = "schedule" | "manual" | "event";
-export const EventRunSchema = z.object({ ids: z.array(z.string()), plugin: z.string(), key: z.string().optional(), source: z.string().optional(), title: z.string() });
+export const EventRunSchema = z.object({ ids: z.array(z.string()), account: z.string().optional(), plugin: z.string(), key: z.string().optional(), source: z.string().optional(), title: z.string() });
 export type EventRun = z.infer<typeof EventRunSchema>;
 
 export interface RunRow {

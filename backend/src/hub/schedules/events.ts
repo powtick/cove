@@ -2,6 +2,7 @@
 import { type EventTrigger, eventOf, type PluginEvent } from "../../ops/index.js";
 import type { SqlRunner } from "../../platform/db.js";
 import { TASK_EVENT_LIMIT, TASK_EVENT_WINDOW_MS } from "../../shared/constants.js";
+import { identities, matchesRoute } from "../db/repos/plugin-accounts.js";
 import { pluginsById } from "../db/repos/plugins.js";
 import { readSettings } from "../db/repos/settings.js";
 import { type ArrivalRun, freezeInput, frozenInput, queuedGroups, recentKeys, storeArrivals } from "../db/repos/task-events.js";
@@ -22,10 +23,10 @@ export interface Admissions {
 }
 
 function matches(trigger: EventTrigger, e: PluginEvent) {
-  return e.plugin === trigger.plugin && !e.actor?.me && trigger.types.includes(e.type) && (!trigger.sources || trigger.sources.some((s) => s.id === e.source?.id));
+  return e.plugin === trigger.plugin && !e.actor?.me && trigger.types.includes(e.type) && matchesRoute(trigger, e);
 }
 function group(data: EventRun) {
-  return JSON.stringify([data.plugin, data.source, data.key]);
+  return JSON.stringify([data.plugin, data.account, data.source, data.key]);
 }
 
 export async function admitEvents(tx: SqlRunner, events: readonly PluginEvent[], deps: SchedulesDeps): Promise<Admissions> {
@@ -64,7 +65,7 @@ export async function actionForRun(deps: SchedulesDeps, task: TaskRow, run: RunR
 }
 async function prepareRun(deps: SchedulesDeps, tx: SqlRunner, task: TaskRow, { id, event, action }: { id: string; event: EventRun; action: TaskRow["action"] }) {
   const [plugin] = await pluginsById(tx, [event.plugin]);
-  if (!plugin?.enabled) return { error: "plugin_gone" };
+  if (!plugin || (event.account ? !(await identities(tx, plugin)).some((s) => s.account?.id === event.account && s.enabled) : !plugin.enabled)) return { error: "plugin_gone" };
   if (!(await acceptsMessages(tx, action, task.same_session ? (task.session_id ?? undefined) : undefined))) return { error: "invalid_params" };
   const prepared = await prepareMessage(
     tx,
@@ -88,6 +89,9 @@ function overLimit(prior: Map<string, number>, key: string | undefined) {
   prior.set(key, count + 1);
   return false;
 }
+function rateKey(e: PluginEvent) {
+  return e.account && e.key ? JSON.stringify([e.account.id, e.key]) : e.key;
+}
 async function admitTask(tx: SqlRunner, task: TaskRow, matched: PluginEvent[], result: Admissions, { deps, now }: { deps: SchedulesDeps; now: Date }) {
   const open = await openRuns(tx, task.id);
   let slots = open.queued.length ? 0 : task.max_running - open.running;
@@ -97,7 +101,7 @@ async function admitTask(tx: SqlRunner, task: TaskRow, matched: PluginEvent[], r
   const created: ArrivalRun[] = [];
   const fresh = new Set<string>();
   for (const e of matched) {
-    const event: EventRun = { plugin: e.plugin, source: e.source?.id, key: e.key, ids: [e.id], title: e.title };
+    const event: EventRun = { plugin: e.plugin, account: e.account?.id, source: e.source?.id, key: e.key, ids: [e.id], title: e.title };
     const same = e.key ? queued.get(group(event)) : undefined;
     const full = slots <= 0;
     if (full && task.when_full === "skip") {
@@ -112,7 +116,7 @@ async function admitTask(tx: SqlRunner, task: TaskRow, matched: PluginEvent[], r
       continue;
     }
     const id = deps.newId();
-    if (overLimit(prior, e.key)) {
+    if (overLimit(prior, rateKey(e))) {
       await setSchedule(tx, task.id, { next_at: undefined, paused_reason: "event_limit" }, now);
       created.push({ id, event, state: "failed", reason: "event_limit" });
       result.accepted.add(e.id);

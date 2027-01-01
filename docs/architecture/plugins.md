@@ -1,9 +1,7 @@
 # Plugins
-
 The [plugins module](extensions.md#1-built-in-hub-modules) is on by default. Each plugin connects one service to Cove through events and agent tools. Use the name “plugin” in the UI, operations, tables, files and commands. See the [protocol](plugin-protocol.md) and [tables](tables.md#310-plugins-0005_automations_pluginssql).
 
 ## 1. What a plugin can do
-
 | | |
 |---|---|
 | Events | Hands over what happened in the service. The hub keeps each event once, for 30 days |
@@ -16,7 +14,6 @@ The [plugins module](extensions.md#1-built-in-hub-modules) is on by default. Eac
 It has no UI of its own, cannot call Cove's operations, does not run on nodes, and gets no public address: it polls the service or keeps a connection open. Events remain in the plugin history for 30 days. Each installation can route future events into the [inbox](inbox.md) by type and stable source id. The app edits one rule per `plugin/update` with `inbox: { type, enabled, sources?: [{ id, name }] }` and the installation version. An absent source list means all sources. Changing a rule updates the version without restarting the process. Send it separately from an enable or settings change. `plugin/get.inbox` lists enabled rules. The CLI resolves source ids and display names, rejects ambiguous names and annotates event kinds with their automations. It exposes `plugin/inbox` for the rule and keeps the rest of `plugin/update` App-only. The hub locks the installation, validates declared types, inserts previously unseen events and moves the cursor in one transaction. Self-originated events (`actor.me`) remain in history. For other events the inbox excludes only ids accepted into a run in that transaction. A paused or skipped run has no claim. Test events take the same route and retain their test flag. Each catch-up page publishes one set of event upserts and the affected inbox ids. An event listed with `entry` and `version` belongs to a current inbox group. `session` identifies the most recent successful hand-off.
 
 ## 2. Running
-
 - **One process each**, a child of the hub, started after the hub is healthy (an update on trial starts none, so the old hub's plugins are never doubled) and stopped with it.
 - **As the hub's own user, without isolation**: root in Docker. Installing a plugin is running a program that can read the hub's files, `master.key` included. The install screen and [SECURITY.md](../../SECURITY.md) say so; updates therefore are always confirmed by a person.
 - **Environment**: `PATH`, `HOME`, language, time zone, temporary directory and proxies. Not the database URL. Credentials come in `initialize`, never in arguments or the environment.
@@ -28,13 +25,12 @@ It has no UI of its own, cannot call Cove's operations, does not run on nodes, a
 - **Log**: the last 500 lines, in memory. Values given as secrets are masked, those of at least six characters: shorter ones could be any word.
 
 ## 3. Libraries and installing
-
 A **plugin library** is a folder or public repository with `cove-library.json` (`{ "schema": 1, "name": "…" }`) and one folder per plugin under `plugins/`. A repository or folder with `cove-plugin.json` at its root is a **single plugin**.
 
 - **From a repository**: the hub asks `<address>.git/info/refs` for the default branch's commit and downloads that commit's archive. It needs no git. This works with GitHub, GitLab and Forgejo sites (Codeberg); Gitee serves no archive without signing in. Only `https`, only public repositories, at most 50 MB.
 - **From a private repository**: the hub holds no git credentials. When it cannot read an address, `cove plugin install` clones it with git and the sign-in of the device it runs on, then goes on as with a folder. Addresses git alone knows (`git@host:path`, `ssh://`) are cloned at once. The hub sees no newer version of such a plugin; the same command updates it.
 - **From a folder**: the desktop and `cove plugin install` pack it (without `.git`, `node_modules` and `.env`) and upload it like an attachment, at most 50 MB packed.
-- **Short name** (`Plugin.key`): by default the manifest's `id`. A second account of the same service gets another one, such as `lark-2`. It is part of the tools' names and never changes.
+- **Short name** (`Plugin.key`): by default the manifest's `id`. Use `--as` for two plugins with conflicting names. Existing aliases remain independent. It is part of the tools' names and never changes.
 - **Updates**: raising `version` on the default branch is all. The hub looks once a day, clients when they open the page. An update never installs itself.
 - **Upgrading** runs the new version in place of the old one; if it does not start within 30 seconds, the old one goes on. Credentials, settings and the cursor stay.
 - **Removing** deletes the credentials, settings, events and files. The data folder stays, for the next plugin installed under this short name, unless the person removes it too (`delete_data`); an empty one goes. Removing a library keeps its plugins, without updates.
@@ -44,12 +40,11 @@ On install, library refresh and each startup for installed plugins, the hub deri
 Files are under the data directory's `plugins/`: `installed/` (one folder per installed version), `data/` (one folder per plugin), `libraries/` (archives) and `icons/`.
 
 ## 4. Tools for agents
-
 Each session’s `cove mcp` receives MCP calls on standard input and forwards them over `cli.sock` to the node. Its authenticated connection reaches the hub and plugin. Credentials stay on the hub.
 
 - **How it gets there**: `launch_params` tells the node with `tools: true` that some enabled plugin has a tool. Claude Code then starts with `--mcp-config` and Codex with `-c mcp_servers.cove.…`, next to the servers the user configured. Antigravity has no such argument: the node keeps one entry `cove` in `~/.gemini/config/mcp_config.json` and leaves the rest alone. Without such a plugin nothing is added anywhere.
 - **Started by hand**: an agent typed into a terminal has no MCP server (Antigravity does); it uses `cove plugin call`, which the `cove` skill describes.
-- **Names**: `<key>__<tool>`, in Claude Code `mcp__cove__<key>__<tool>`: at most 63 characters. The description starts with the plugin's name and account, which tells two accounts apart.
+- **Names**: `<key>__<tool>`, in Claude Code `mcp__cove__<key>__<tool>`: at most 63 characters. A single tool set serves all the accounts.
 - **Approval** for a tool with `confirm: true` requires an app decision on every agent and CLI invocation, in every agent mode. Trying a tool directly in the app is itself the decision. The [plugin protocol](plugin-protocol.md) requires the plugin to check `caller.approved` before acting.
 - **Files** follow the [file argument contract](plugin-protocol.md#file-arguments). MCP and the CLI replace paths with zero-based string slots in field-name order, then array order. The node uploads through the same route and limits as `cove send --file`. A one-use `transfer` ties the batch to its device. A retry compares names and digests. The manual form omits optional files and is unavailable for tools requiring them.
 - **Results**: MCP content (text and images), at most 1 MB. A tool's own failure is a result with `isError`. Arguments are checked against `input_schema` first. After a timeout, a read may be repeated; for a write the agent is told to check first.
@@ -60,7 +55,6 @@ Each session’s `cove mcp` receives MCP calls on standard input and forwards th
 - **Audit**: the session, the plugin and the outcome; neither arguments nor results.
 
 ### One decision per call
-
 The hub validates the arguments and requests a side-effect-free preview. It stores the arguments, caller, installed plugin, account id and complete card together with an inbox entry. Without the inbox module the request fails closed. The hub allows 15 seconds for preview and waits up to 40 seconds for a result. That 55-second maximum for the originating call includes time spent executing while the caller waits. After that the caller gets a pending result with the request id and instructions to avoid repeating the call. A request expires after 24 hours.
 
 An approval freezes metadata and SHA-256 digests. Only a pending request with a live owner permits file access. The hub checks the stored bytes before viewing or execution. Completion, rejection, expiration, session closure and uninstall release the files. A sweep reclaims abandoned uploads and startup retains only pending files. No local path or bytes enter the request ledger or audit log.
@@ -75,14 +69,12 @@ The caption precedes chronological event data inside a fresh, escaped boundary w
 App clients give `plugin/answer` 105 seconds for tool execution and possible delivery of a late result. A client timeout leaves the outcome unknown. The hub returns a late result through `session/prompt` with `when_busy: queue` and the request id as input id. If there is no live destination or the prompt fails, the inbox retains a receipt. Errors and uncertain outcomes stay there even when delivered. Finishing removes the snapshot and withdraws the pending notification.
 
 ### Skills
-
 A plugin that can work now and has a `skill` gives it to every session. `launch_params` carries the skills (`skills: { plugin, text }[]`), and before the agent starts the node writes each to `skills/cove-<short name>/SKILL.md` beside the agent's hooks, with its `name` set to the folder's and a marker line. The list is complete: a folder with that marker whose plugin is no longer in it is deleted. A folder without the marker is the person's and is left alone, and so are all of them when the hub sends no list. An agent started by hand finds the skills of the last start by Cove. A skill reaches agents only as a skill: nothing of it goes into the instructions of `cove mcp` or into the tools. With many skills Codex lists their names without the `description`; whoever needs more there says so in their own `AGENTS.md`. Uninstalling the node's agent files takes them along. Hooks would run code on every device and are excluded.
 
 ## 5. Operations, topics and errors
 The columns are those of [api.md §3](api.md#3-operations), [§4.2](api.md#42-_covewatch-the-remaining-topics) and [§7](api.md#7-error-names-and-cli-exit-codes). `plugin` takes the id or the short name (`Plugin.key`).
 
 ### 5.1 Operations (`_cove/plugin/*`, M5)
-
 | Operation | Parameters → return | Errors | Who | Page | Screen |
 |---|---|---|---|---|---|
 | `plugin/list` | `{ after?, limit? }` → `{ items: Plugin[], next?, cursor }` | — | C·CLI | Paginated | Plugins |
@@ -93,7 +85,7 @@ The columns are those of [api.md §3](api.md#3-operations), [§4.2](api.md#42-_c
 | `plugin/library_refresh` | `{ library }` → `{ library }` | `library_unreachable`, `plugin_invalid` | C | — | Plugins (Check for updates, opening the page) |
 | `plugin/library_remove` | `{ library }` → `{}` | — | C | — | Plugins |
 | `plugin/preview` | `{ package: ref }` → `{ package, offers: PluginOffer[] }` | `plugin_invalid`, `attachment_too_large` | C·CLI | — | Plugins (Add, Local folder) |
-| `plugin/install` | `{ request_id, source, key? }` → `{ plugin }` | `name_taken`, `plugin_invalid`, `plugin_failed { reason }`, `library_unreachable`, `attachment_too_large` | C·CLI | — | Plugins (install, add an account) |
+| `plugin/install` | `{ request_id, source, key? }` → `{ plugin }` | `name_taken`, `plugin_invalid`, `plugin_failed { reason }`, `library_unreachable`, `attachment_too_large` | C·CLI | — | Plugins (install) |
 | `plugin/upgrade` | `{ request_id, plugin, source? }` → `{ plugin }` | `plugin_invalid`, `plugin_failed`, `library_unreachable`, `attachment_too_large` | C·CLI | — | Plugins (Update) |
 | `plugin/update` | `{ plugin, version, settings?, enabled?, inbox? }` → `{ plugin }` | `invalid_settings { field }` | C | — | Plugins (settings, turn on or off) |
 | `plugin/config_options` | `{ plugin, key }` → `{ options: { value, label }[] }` | `plugin_not_running { reason }`, `plugin_timeout` | C | — | Plugins (settings) |
@@ -132,14 +124,12 @@ PluginEvent   = { id, plugin, type, at, received_at, source?: { id, name }, key?
 ```
 
 ### 5.2 Topics
-
 | topic | key | Where the initial value comes from | What is pushed | When pushed | M |
 |---|---|---|---|---|---|
 | `plugins` | — | `plugin/list` | The whole `Plugin` / removed ids | Installing, changes, every change of state, each step of a sign-in, a new version in its library | M5 |
 | `plugin_events` | plugin id | `plugin/events` | The whole `PluginEvent` | An event arrived | M5 |
 
 ### 5.3 Errors
-
 | name | code | retryable | Fields | Where it occurs |
 |---|---|---|---|---|
 | `library_unreachable` | -32009 | Yes | `reason` | Adding and refreshing plugin libraries |
@@ -148,3 +138,7 @@ PluginEvent   = { id, plugin, type, at, received_at, source?: { id, name }, key?
 | `plugin_not_running` | -32006 | No | `reason` | Asking a plugin that cannot answer now |
 | `plugin_timeout` | -32009 | No | — | The plugin did not answer; a write may have happened |
 | `invalid_arguments` | -32602 | No | `reason` | Tool arguments against their schema |
+## Multiple accounts (0.1.29)
+A login-capable installation exposes optional `accounts` (provider ID, name, runtime slot, version, state, problem and login) and `adding` for an unfinished new login. Clients keep the original fields for older peers and offer account creation only when `accounts` exists. Each account gets its own process, log, sealed credentials, restart queue, data directory, settings and cursor. A duplicate left by rollback stays stopped. An installation upgrade changes the package for every runtime.
+`plugin/login_start` takes `add: true` or an existing `account`. Answer and cancel identify the login. Get, update, config options, restart, sign out, recent events, event history, test, call, logs and CLI inbox rules accept `account`. Sign out removes the selected account and accepts `delete_data`. Removing an installation includes every account. Each pending approval freezes the provider ID and the extra runtime ID separately. Removing its account fails the request.
+`cove plugin list mail` lists the accounts. Use `--account` with `call`, `events`, `test`, `inbox` and `logs`. IDs and unique names work. Multi-account tools require `account`, checked against current accounts even with an old schema. See [protocol](plugin-protocol.md#multiple-accounts-cove-0129) for collisions. History applies the account filter before counting and paging. Sources and event threads belong to provider accounts. The single Inbox switch per type starts off. A removed last source turns off the rule.

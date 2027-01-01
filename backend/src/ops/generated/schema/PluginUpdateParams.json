@@ -9,6 +9,10 @@
       "minLength": 1,
       "description": "The plugin's id or short name."
     },
+    "account": {
+      "type": "string",
+      "minLength": 1
+    },
     "version": {
       "type": "integer",
       "minimum": 1,
@@ -26,6 +30,10 @@
       "type": "object",
       "properties": {
         "type": {
+          "type": "string",
+          "minLength": 1
+        },
+        "account": {
           "type": "string",
           "minLength": 1
         },

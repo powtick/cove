@@ -6,15 +6,16 @@ import type { PLUGIN_OPS } from "../../../ops/plugin.js";
 import { badSetting, PluginSettingsSchema } from "../../../ops/types/plugin-settings.js";
 import { SQL_STATE, sqlStateOf } from "../../../platform/db.js";
 import { PAGE_DEFAULT_LIMIT, PLUGIN_TOOL_TIMEOUT_MS } from "../../../shared/constants.js";
+import { choices, identify, identities } from "../../db/repos/plugin-accounts.js";
 import { eventPage } from "../../db/repos/plugin-events.js";
 import { inboxRules } from "../../db/repos/plugin-inbox.js";
-import { findPlugin, type LibraryRow, listLibraries, listPlugins, type PluginRow } from "../../db/repos/plugins.js";
+import { accountRows, dataKey, findPlugin, installation, type LibraryRow, listLibraries, listPlugins, type PluginRow } from "../../db/repos/plugins.js";
 import { eventTasks } from "../../db/repos/tasks.js";
 import { type Handled, type HandlerDeps, jsonObject } from "../../handlers/context.js";
 import { type Outcome, ok, refuse } from "../../outcome.js";
 import { openPackage, pick, type Unpacked } from "./libraries.js";
 import type { PluginModule } from "./module.js";
-import { argumentProblem, toolCaller, toolResult } from "./tools.js";
+import { argumentProblem, selector, toolCaller, toolResult } from "./tools.js";
 import { pluginState } from "./view.js";
 
 export type PluginOpDeps = Pick<HandlerDeps, "db" | "clock" | "newId" | "cursor" | "hub"> & { readonly module: PluginModule };
@@ -30,18 +31,25 @@ function libraryView({ commit: _, ...library }: LibraryRow) {
   return library;
 }
 
-async function onPlugin<R>(deps: PluginOpDeps, ref: string, run: (row: PluginRow) => Promise<Outcome<Handled<R>>>): Promise<Outcome<Handled<R>>> {
+type CallDeps = Pick<PluginOpDeps, "db"> & { module: Pick<PluginModule, "plugins" | "inputs" | "approvals"> };
+async function onPlugin<R>(deps: Pick<PluginOpDeps, "db">, ref: string, run: (row: PluginRow) => Promise<Outcome<Handled<R>>>): Promise<Outcome<Handled<R>>> {
   const row = await findPlugin(deps.db, ref);
   return row === undefined ? refuse("not_found") : run(row);
 }
 
+async function onAccount<R>(deps: PluginOpDeps, p: { plugin: string; account?: string | undefined }, run: (row: PluginRow) => Promise<Outcome<Handled<R>>>): Promise<Outcome<Handled<R>>> {
+  return onPlugin(deps, p.plugin, async (root) => {
+    const row = p.account ? identify(await identities(deps.db, root), p.account) : root;
+    return row ? run(row) : refuse("not_found", { message: "Choose account: " + choices(await identities(deps.db, root)) });
+  });
+}
 async function pluginResult(deps: PluginOpDeps, id: string, effects = true): Promise<Outcome<Handled<OpResult<"plugin/restart">>>> {
   const [plugin] = await deps.module.plugins.views([id]);
   return plugin === undefined ? refuse("not_found") : ok({ result: { plugin }, ...(effects && { effects: { plugins: [id] } }) });
 }
 
 /** Why a plugin cannot be asked anything now; `undefined` when it can. */
-function notRunning(deps: PluginOpDeps, row: PluginRow): ReturnType<typeof refuse> | undefined {
+function notRunning(deps: CallDeps, row: PluginRow): ReturnType<typeof refuse> | undefined {
   const state = pluginState(row, deps.module.plugins.live(row.id));
   return state === "running" ? undefined : refuse("plugin_not_running", { reason: state });
 }
@@ -54,11 +62,15 @@ export async function pluginList(deps: PluginOpDeps, p: OpParams<"plugin/list">)
 }
 
 export function pluginGet(deps: PluginOpDeps, p: OpParams<"plugin/get">): Reply<"plugin/get"> {
-  return onPlugin(deps, p.plugin, async (row) => {
-    const [plugin] = await deps.module.plugins.viewsOf([row]);
+  return onAccount(deps, p, async (row) => {
+    const [plugin] = await deps.module.plugins.views([installation(row)]);
     if (plugin === undefined) return refuse("not_found");
-    const automations = (await eventTasks(deps.db, row.id)).map((t) => ({ id: t.id, name: t.name, types: eventOf(t.triggers)?.types ?? [] }));
-    return ok({ result: { plugin, automations, manifest: row.manifest, settings: row.settings, inbox: await inboxRules(deps.db, row.id), has_data: await deps.module.files.hasData(row.key) } });
+    const slots = !p.account && plugin.accounts ? await accountRows(deps.db, [row.id]) : [];
+    const hasData = (await Promise.all([row, ...slots].map((s) => deps.module.files.hasData(dataKey(s))))).some(Boolean);
+    const automations = (await eventTasks(deps.db, installation(row))).map((t) => ({ id: t.id, name: t.name, types: eventOf(t.triggers)?.types ?? [] }));
+    return ok({
+      result: { plugin, automations, manifest: row.manifest, settings: row.settings, inbox: await inboxRules(deps.db, installation(row)), has_data: hasData },
+    });
   });
 }
 
@@ -151,7 +163,7 @@ export function pluginUpgrade(deps: PluginOpDeps, p: OpParams<"plugin/upgrade">)
 
 export function pluginUpdate(deps: PluginOpDeps, p: OpParams<"plugin/update">): Reply<"plugin/update"> {
   if (p.inbox && (p.settings !== undefined || p.enabled !== undefined)) return Promise.resolve(refuse("invalid_settings", { field: "inbox" }));
-  return onPlugin(deps, p.plugin, async (row) => {
+  return onAccount(deps, p, async (row) => {
     const settings = p.settings === undefined ? undefined : PluginSettingsSchema.safeParse(p.settings);
     const bad = settings && (settings.success ? badSetting(row.manifest, settings.data) : String(settings.error.issues[0]?.path[0]));
     if (bad !== undefined) return refuse("invalid_settings", { field: bad });
@@ -160,13 +172,13 @@ export function pluginUpdate(deps: PluginOpDeps, p: OpParams<"plugin/update">): 
       : await deps.module.plugins.apply(row.id, { ...(settings?.success && { settings: settings.data }), ...(p.enabled !== undefined && { enabled: p.enabled }) }, p.version);
     if (done === "invalid") return refuse("invalid_settings", { field: "inbox.type" });
     if (done === "gone") return refuse("not_found");
-    const result = await pluginResult(deps, row.id);
+    const result = await pluginResult(deps, installation(row));
     return done === "stale" && result.ok ? refuse("conflict", { current: jsonObject(result.value.result.plugin) }) : result;
   });
 }
 
 export function pluginConfigOptions(deps: PluginOpDeps, p: OpParams<"plugin/config_options">): Reply<"plugin/config_options"> {
-  return onPlugin(deps, p.plugin, async (row) => {
+  return onAccount(deps, p, async (row) => {
     const field = row.manifest.config.find((one) => one.key === p.key);
     if (field === undefined) return refuse("not_found");
     if (field.options !== undefined) return ok({ result: { options: field.options } });
@@ -175,15 +187,18 @@ export function pluginConfigOptions(deps: PluginOpDeps, p: OpParams<"plugin/conf
 }
 
 export function pluginRestart(deps: PluginOpDeps, p: OpParams<"plugin/restart">): Reply<"plugin/restart"> {
-  return onPlugin(deps, p.plugin, async (row) => {
+  return onAccount(deps, p, async (row) => {
     await deps.module.plugins.restart(row.id);
-    return pluginResult(deps, row.id);
+    return pluginResult(deps, installation(row));
   });
 }
 
 export function pluginSignOut(deps: PluginOpDeps, p: OpParams<"plugin/sign_out">): Reply<"plugin/sign_out"> {
   return onPlugin(deps, p.plugin, async (row) => {
-    await deps.module.plugins.apply(row.id, { account: null, sealed: null, login_expired: false, cursor: null });
+    const slot = p.account ? identify(await identities(deps.db, row), p.account) : row;
+    if (!slot?.account) return refuse("not_found");
+    await deps.module.plugins.removeAccount(row, slot, p.delete_data === true);
+    await deps.module.approvals?.removed(row.id, slot.account.id);
     return pluginResult(deps, row.id);
   });
 }
@@ -191,22 +206,26 @@ export function pluginSignOut(deps: PluginOpDeps, p: OpParams<"plugin/sign_out">
 export function pluginRemove(deps: PluginOpDeps, p: OpParams<"plugin/remove">): Reply<"plugin/remove"> {
   return onPlugin(deps, p.plugin, async (row) => {
     await deps.module.plugins.remove(row, p.delete_data === true);
-    await deps.module.approvals?.closed();
+    await deps.module.approvals?.removed(row.id);
     return ok({ result: {}, effects: { plugins: [row.id] } });
   });
 }
 
 export function pluginLoginStart(deps: PluginOpDeps, p: OpParams<"plugin/login_start">): Reply<"plugin/login_start"> {
   return onPlugin(deps, p.plugin, async (row) => {
-    if (deps.module.plugins.live(row.id)?.phase !== "ready") return refuse("plugin_not_running", { reason: pluginState(row, deps.module.plugins.live(row.id)) });
-    await deps.module.plugins.logins.start(row.id);
+    const slot = p.add ? await deps.module.plugins.begin(row) : p.account ? identify(await identities(deps.db, row), p.account)?.id : row.id;
+    if (!slot) return refuse("not_found");
+    if (deps.module.plugins.live(slot)?.phase !== "ready") return refuse("plugin_not_running", { reason: pluginState(row, deps.module.plugins.live(row.id)) });
+    await deps.module.plugins.logins.start(slot);
     return pluginResult(deps, row.id, false);
   });
 }
 
 export function pluginLoginAnswer(deps: PluginOpDeps, p: OpParams<"plugin/login_answer">): Reply<"plugin/login_answer"> {
   return onPlugin(deps, p.plugin, async (row) => {
-    const taken = deps.module.plugins.logins.answer(row.id, p.login, p.turn, p.values);
+    const slot = await deps.module.plugins.loginSlot(row, p.login);
+    if (!slot) return refuse("expired");
+    const taken = deps.module.plugins.logins.answer(slot.id, p.login, p.turn, p.values);
     if (!taken.ok) return taken;
     await taken.value;
     return ok({ result: {} });
@@ -215,7 +234,8 @@ export function pluginLoginAnswer(deps: PluginOpDeps, p: OpParams<"plugin/login_
 
 export function pluginLoginCancel(deps: PluginOpDeps, p: OpParams<"plugin/login_cancel">): Reply<"plugin/login_cancel"> {
   return onPlugin(deps, p.plugin, async (row) => {
-    deps.module.plugins.logins.cancel(row.id, p.login);
+    const slot = await deps.module.plugins.loginSlot(row, p.login);
+    if (slot) deps.module.plugins.logins.cancel(slot.id, p.login);
     return ok({ result: {} });
   });
 }
@@ -223,20 +243,22 @@ export function pluginLoginCancel(deps: PluginOpDeps, p: OpParams<"plugin/login_
 // -------------------------------------------------------------------- events, tools, logs
 
 export function pluginRecent(deps: PluginOpDeps, p: OpParams<"plugin/recent">): Reply<"plugin/recent"> {
-  return onPlugin(deps, p.plugin, async (row) => notRunning(deps, row) ?? deps.module.plugins.recent(row.id));
+  return onAccount(deps, p, async (row) => notRunning(deps, row) ?? deps.module.plugins.recent(row.id));
 }
 
 export function pluginEvents(deps: PluginOpDeps, p: OpParams<"plugin/events">, topics = true): Reply<"plugin/events"> {
   return onPlugin(deps, p.plugin, async (row) => {
     const limit = p.limit ?? PAGE_DEFAULT_LIMIT;
     const cursor = deps.cursor("plugin_events", row.id);
-    const { items, ...info } = await eventPage(deps.db, row.id, { ...p, limit: limit + 1 }, topics);
+    const account = p.account ? identify(await identities(deps.db, row), p.account)?.account?.id : undefined;
+    if (p.account && !account) return refuse("not_found", { message: "Choose account: " + choices(await identities(deps.db, row)) });
+    const { items, ...info } = await eventPage(deps.db, row.id, { ...p, account, limit: limit + 1 }, topics);
     return ok({ result: { ...page(items, limit), ...info, cursor } });
   });
 }
 
 export function pluginSendTest(deps: PluginOpDeps, p: OpParams<"plugin/send_test">): Reply<"plugin/send_test"> {
-  return onPlugin(deps, p.plugin, async (row) => {
+  return onAccount(deps, p, async (row) => {
     const type = row.manifest.events.find((one) => one.type === p.type);
     if (type === undefined) return refuse("not_found");
     const { cursor: _, ...sample } = type.sample ?? {};
@@ -251,20 +273,35 @@ export async function pluginTools(deps: PluginOpDeps): Reply<"plugin/tools"> {
   return ok({ result: await deps.module.plugins.tools() });
 }
 
-export function pluginCallTool(deps: PluginOpDeps, p: z.output<(typeof PLUGIN_OPS)["plugin/call_tool"]["params"]>, actor: CoveActor, device?: string): Reply<"plugin/call_tool"> {
+function selectAccount(rows: PluginRow[], ref: unknown) {
+  if (ref === undefined && rows.length <= 1) return rows[0];
+  return typeof ref === "string" ? identify(rows, ref) : undefined;
+}
+export function pluginCallTool(deps: CallDeps, p: z.output<(typeof PLUGIN_OPS)["plugin/call_tool"]["params"]>, actor: CoveActor, device?: string): Reply<"plugin/call_tool"> {
   return onPlugin(deps, p.plugin, async (row) => {
     const tool = row.manifest.tools.find((one) => one.name === p.tool);
     if (tool === undefined) return refuse("not_found");
-    const stopped = notRunning(deps, row);
+    const rows = row.manifest.login ? await identities(deps.db, row) : [];
+    const name = selector(tool);
+    const args = { ...p.arguments };
+    const ref = p.account ?? args[name];
+    let target = row;
+    if (row.manifest.login) {
+      delete args[name];
+      const selected = !rows.length && ref === undefined ? row : selectAccount(rows, ref);
+      if (!selected || (p.account && p.arguments[name] !== undefined && p.arguments[name] !== p.account)) return refuse("invalid_arguments", { reason: "Choose " + name + ": " + choices(rows) });
+      target = selected;
+    }
+    const stopped = notRunning(deps, target);
     if (stopped !== undefined) return stopped;
-    const problem = argumentProblem(tool, p.arguments);
+    const problem = argumentProblem(tool, args);
     if (problem !== undefined) return refuse("invalid_arguments", { reason: problem });
-    return invoke(deps, row, tool, p, { actor, device });
+    return invoke(deps, target, tool, { ...p, arguments: args }, { actor, device });
   });
 }
 
 async function invoke(
-  deps: PluginOpDeps,
+  deps: CallDeps,
   row: PluginRow,
   tool: PluginTool,
   p: z.output<(typeof PLUGIN_OPS)["plugin/call_tool"]["params"]>,
@@ -306,5 +343,14 @@ async function invoke(
   }
 }
 export function pluginLogs(deps: PluginOpDeps, p: OpParams<"plugin/logs">): Reply<"plugin/logs"> {
-  return onPlugin(deps, p.plugin, async (row) => ok({ result: { lines: [...deps.module.plugins.logs(row.id)] } }));
+  return onPlugin(deps, p.plugin, async (row) => {
+    const all = [row, ...(await accountRows(deps.db, [row.id]))];
+    const slots = p.account ? [identify(all, p.account)] : all;
+    if (!slots[0]) return refuse("not_found", { message: "Choose account: " + choices(all.filter((s) => s.account)) });
+    const lines = slots
+      .flatMap((slot) => (slot ? deps.module.plugins.logs(slot.id).map((line) => ({ ...line, ...(slot.account && { account: slot.account.name }) })) : []))
+      .sort((a, b) => a.at.localeCompare(b.at))
+      .slice(-500);
+    return ok({ result: { lines } });
+  });
 }

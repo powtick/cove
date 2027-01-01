@@ -5,29 +5,37 @@ import { first, IDS, idList, int, json, text } from "./row.js";
 import { type EventRun, EventRunSchema } from "./task-runs.js";
 
 export async function latestMatch(db: SqlRunner, trigger: EventTrigger, id?: string) {
+  if (trigger.unavailable) return;
   const row = first(
     (
       await db.query(
-        `select id,plugin_id,type,title,source->>'id' as folder,key from plugin_events
+        `select id,plugin_id,type,title,account_id,source->>'id' as folder,key from plugin_events
  where plugin_id=$1 and type in ${IDS.replace("$1", "$2")} and ($3::text is null or id=$3)
- and ($4::text is null or source->>'id' in ${IDS.replace("$1", "$4")}) and (actor->>'me') is distinct from 'true'
+ and ($4::text is null or exists(select 1 from jsonb_array_elements($4::text::jsonb) s where source->>'id'=s->>'id' and (s->>'account' is null or s->>'account'=account_id))) and ($5::text is null or account_id=$5) and (actor->>'me') is distinct from 'true'
  order by id desc limit 1`,
-        [trigger.plugin, idList(trigger.types), id ?? null, trigger.sources ? idList(trigger.sources.map((s) => s.id)) : null],
+        [trigger.plugin, idList(trigger.types), id ?? null, trigger.sources ? JSON.stringify(trigger.sources) : null, trigger.account ?? null],
       )
     ).rows,
   );
   return (
-    row && { plugin: trigger.plugin, ids: [text(row, "id")], title: text(row, "title"), ...(row.folder != null && { source: text(row, "folder") }), ...(row.key != null && { key: text(row, "key") }) }
+    row && {
+      plugin: trigger.plugin,
+      ...(row.account_id != null && { account: text(row, "account_id") }),
+      ids: [text(row, "id")],
+      title: text(row, "title"),
+      ...(row.folder != null && { source: text(row, "folder") }),
+      ...(row.key != null && { key: text(row, "key") }),
+    }
   );
 }
 
 export async function recentKeys(tx: SqlRunner, task: string, since: Date) {
   const { rows } = await tx.query(
-    `select event_data->>'key' as key,count(*) as n from task_runs where task_id=$1 and trigger='event'
- and created_at>=$2 and state not in ('skipped') and event_data->>'key' is not null group by event_data->>'key'`,
+    `select event_data->>'account' as account,event_data->>'key' as key,count(*) as n from task_runs where task_id=$1 and trigger='event'
+ and created_at>=$2 and state not in ('skipped') and event_data->>'key' is not null group by event_data->>'account',event_data->>'key'`,
     [task, since.toISOString()],
   );
-  return new Map(rows.map((r) => [text(r, "key"), int(r, "n")]));
+  return new Map(rows.map((r) => [r.account ? JSON.stringify([r.account, text(r, "key")]) : text(r, "key"), int(r, "n")]));
 }
 
 export async function queuedGroups(tx: SqlRunner, task: string) {

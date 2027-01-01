@@ -26,6 +26,7 @@ public struct InboxEntry: Codable, Hashable, Sendable {
     public var request: String
     public var occurrence: String
     public var plugin: String?
+    public var pluginAccount: String?
     public var pluginName: String?
     public var pluginIcon: String?
     /// The latest event in this group, identified by request.
@@ -62,6 +63,7 @@ public struct InboxEntry: Codable, Hashable, Sendable {
         request: String,
         occurrence: String,
         plugin: String? = nil,
+        pluginAccount: String? = nil,
         pluginName: String? = nil,
         pluginIcon: String? = nil,
         event: InboxEntry.EventEntry? = nil,
@@ -86,6 +88,7 @@ public struct InboxEntry: Codable, Hashable, Sendable {
         self.request = request
         self.occurrence = occurrence
         self.plugin = plugin
+        self.pluginAccount = pluginAccount
         self.pluginName = pluginName
         self.pluginIcon = pluginIcon
         self.event = event
@@ -112,6 +115,7 @@ public struct InboxEntry: Codable, Hashable, Sendable {
         case request
         case occurrence
         case plugin
+        case pluginAccount = "plugin_account"
         case pluginName = "plugin_name"
         case pluginIcon = "plugin_icon"
         case event
@@ -139,6 +143,7 @@ public struct InboxEntry: Codable, Hashable, Sendable {
         self.request = try c.decode(String.self, forKey: .request)
         self.occurrence = try c.decode(String.self, forKey: .occurrence)
         self.plugin = try c.decodeIfPresent(String.self, forKey: .plugin)
+        self.pluginAccount = try c.decodeIfPresent(String.self, forKey: .pluginAccount)
         self.pluginName = try c.decodeIfPresent(String.self, forKey: .pluginName)
         self.pluginIcon = try c.decodeIfPresent(String.self, forKey: .pluginIcon)
         self.event = try c.decodeIfPresent(InboxEntry.EventEntry.self, forKey: .event)
@@ -181,6 +186,7 @@ public struct InboxEntry: Codable, Hashable, Sendable {
         try c.encode(self.request, forKey: .request)
         try c.encode(self.occurrence, forKey: .occurrence)
         try c.encodeIfPresent(self.plugin, forKey: .plugin)
+        try c.encodeIfPresent(self.pluginAccount, forKey: .pluginAccount)
         try c.encodeIfPresent(self.pluginName, forKey: .pluginName)
         try c.encodeIfPresent(self.pluginIcon, forKey: .pluginIcon)
         try c.encodeIfPresent(self.event, forKey: .event)

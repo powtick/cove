@@ -165,6 +165,10 @@ export class PluginFiles {
     return (await readdir(this.dataOf(key)).catch(() => [])).length > 0;
   }
 
+  /** A replacement for the original account must start with a fresh directory. */
+  async retireData(key: string) {
+    if (await this.hasData(key)) await rename(this.dataOf(key), this.dataOf(`${key}.removed-${this.#options.newId()}`));
+  }
   /** After a plugin is gone. What it kept stays for the next time it is installed, unless `all`. */
   async closeData(key: string, all: boolean): Promise<void> {
     if (all) await rm(this.dataOf(key), { recursive: true, force: true });
