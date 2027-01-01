@@ -16,6 +16,7 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ### Fixed
 
+- On iPhone and iPad, sending a message to a sub-agent closes the keyboard, as in the main conversation.
 - When a session temporarily refuses a message or an answer and says to try again, the desktop, iPhone and iPad keep sending for up to five minutes. If the session is still recovering, the message or answer stays with an explanation. An uncertain delivery is never resent automatically.
 - Closing or deferring a question you can answer later now keeps it closed across devices. You can still answer from the conversation or open the row in Later. Answering one question keeps the others available. A message queued before a question leaves it open. Once you send an ordinary message in a session, earlier questions the agent asked while continuing to work leave the inbox, including those put off for later.
 - On a device's first use of agy, its second startup page (terms and data use) stays as a card to answer. It was cancelled as soon as the first was answered, and your message waited for good.
