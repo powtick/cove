@@ -24,7 +24,7 @@ export async function setInboxRule(tx: SqlRunner, plugin: string, rule: PluginIn
     await tx.query(
       `insert into plugin_inbox_types(plugin_id,type,sources,account_id) values($1,$2,$3::text::jsonb,$4)
  on conflict(plugin_id,type) do update set sources=excluded.sources,account_id=excluded.account_id`,
-      [plugin, type, stored.sources ? JSON.stringify(stored.sources) : null, stored.sources ? null : (rule.account ?? null)],
+      [plugin, type, stored.sources ? JSON.stringify(stored.sources) : null, rule.account === first ? (first ?? null) : null],
     );
   else await tx.query("delete from plugin_inbox_types where plugin_id=$1 and type=$2", [plugin, type]);
   if (enabled && !sources && !rule.account) return [];

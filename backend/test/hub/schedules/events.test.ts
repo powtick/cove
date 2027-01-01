@@ -187,9 +187,15 @@ test("removing an account skips its queued group even when a new account takes i
 
 test("old app edits cannot widen account-only or unavailable triggers even with explicit_change", async () => {
   const { hub, task } = await setup(inWorkspace, false, { ...trigger, account: "u1" });
+  await hub.db.query(
+    `insert into plugin_accounts(id,plugin_id,account,created_at,updated_at)
+    values('second',$1,'{"id":"u2","name":"Bob"}'::jsonb,$2,$2)`,
+    [plugin, hub.clock.now().toISOString()],
+  );
+  expect(await hub.update(task, { triggers: [{ ...trigger, account: "u2" }] })).toMatchObject({ ok: true });
   const edit = async () => taskUpdate(hub.deps, hub.by, { task, version: (await hub.view(task)).task.version, explicit_change: true, changes: { name: "Changed", triggers: [trigger] } });
   expect(await edit()).toMatchObject({ ok: false, error: "invalid_params" });
-  await hub.db.transaction((tx) => bindRoutes(tx, plugin, "u1", "u1"));
+  await hub.db.transaction((tx) => bindRoutes(tx, plugin, "u1", "u2"));
   expect(await edit()).toMatchObject({ ok: false, error: "invalid_params" });
   expect(await taskUpdate(hub.deps, hub.by, { task, version: (await hub.view(task)).task.version, account_selection: true, changes: { triggers: [trigger] } })).toMatchObject({ ok: true });
 });

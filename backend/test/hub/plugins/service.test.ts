@@ -676,6 +676,15 @@ test("legacy folders stay literal for the original account, even in a mixed rule
   expect((await inboxRules(db, id))[0]?.sources).toEqual([{ id: "Work", name: "Invoices", account: "u1" }]);
 });
 
+test("the first account and its selected folders both survive a restart", async () => {
+  const { db, id, service, rootRow } = await pair();
+  const rule = { type: "message", account: "u1", sources: [{ id: "INBOX", name: "Inbox", account: "u1" }] };
+  expect(await service.events.configure(id, { ...rule, enabled: true }, rootRow.version)).toBe("ok");
+  expect(await inboxRules(db, id)).toEqual([rule]);
+  await db.transaction((tx) => bindLegacy(tx, rootRow));
+  expect(await inboxRules(db, id)).toEqual([rule]);
+});
+
 test("a CLI test event never uses an empty slot and an older app keeps the original account", async () => {
   const f = await pair();
   const send = (client?: string) => pluginSendTest({ db: f.db, newId: f.newId, clock: f.clock, module: { plugins: f.service }, client }, { plugin: f.id, type: "message", request_id: f.newId() });

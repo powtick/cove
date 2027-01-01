@@ -27,8 +27,8 @@ export interface Route {
   unavailable?: boolean | undefined;
   sources?: PluginAccount[] | undefined;
 }
-// Older hubs compare source ids literally. Use an opaque nonempty list even for
-// an account with unrestricted folders, and for a route that has lost its last account.
+// Older hubs compare source ids literally. Keep first-account folders intact. An additional
+// account or a removed selection needs an opaque list even when no folders were selected.
 const prefix = "cove:account:";
 export function storeRoute<T extends Route>(rule: T, first?: string) {
   if (!rule.unavailable && !rule.sources && (!rule.account || rule.account === first)) return rule;
@@ -79,7 +79,7 @@ function boundRoute(input: Route, first?: string, remove?: string): Route | unde
   return storeRoute({ ...route, sources }, first);
 }
 
-async function bindInbox(tx: SqlRunner, plugin: string, bind: (r: Route) => Route | undefined) {
+async function bindInbox(tx: SqlRunner, plugin: string, first: string | undefined, bind: (r: Route) => Route | undefined) {
   const rules = await tx.query("select type,sources,account_id from plugin_inbox_types where plugin_id=$1 and (sources is not null or account_id is not null) for update", [plugin]);
   for (const r of rules.rows) {
     const v = bind({ account: textOrNull(r, "account_id") ?? undefined, sources: z.array(PluginAccountSchema).nullish().parse(json(r, "sources")) ?? undefined });
@@ -89,7 +89,7 @@ async function bindInbox(tx: SqlRunner, plugin: string, bind: (r: Route) => Rout
         plugin,
         text(r, "type"),
         v.sources ? JSON.stringify(v.sources) : null,
-        v.sources ? null : (v.account ?? null),
+        v.account === first ? (first ?? null) : null,
       ]);
   }
 }
@@ -98,7 +98,7 @@ async function bindInbox(tx: SqlRunner, plugin: string, bind: (r: Route) => Rout
  * Removing the last selected account never broadens a route. */
 export async function bindRoutes(tx: SqlRunner, plugin: string, first: string | undefined, remove?: string) {
   const bind = (r: Route) => boundRoute(r, first, remove);
-  await bindInbox(tx, plugin, bind);
+  await bindInbox(tx, plugin, first, bind);
   const tasks = await tx.query("select id,triggers from tasks where triggers->0->>'kind'='event' and triggers->0->>'plugin'=$1 order by id for update", [plugin]);
   for (const r of tasks.rows) {
     const t = eventOf(z.array(TaskTriggerSchema).parse(json(r, "triggers")));
