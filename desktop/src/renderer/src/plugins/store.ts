@@ -22,11 +22,10 @@ export type OpenPage = { readonly kind: "plugin"; readonly domain: string; reado
 export type PluginDialog =
   | { readonly kind: "repository"; readonly domain: string }
   | { readonly kind: "choose"; readonly domain: string; readonly offers: readonly Offered[] }
-  /** `account`: only another account next to the ones installed, not an update of one. */
-  | { readonly kind: "install"; readonly offered: Offered; readonly account?: true }
+  | { readonly kind: "install"; readonly offered: Offered }
   /** A version that asks for more than the one installed. */
   | { readonly kind: "update"; readonly domain: string; readonly id: string; readonly version: string; readonly added: Additions; readonly offered: Offered }
-  | { readonly kind: "login" | "settings" | "logs"; readonly domain: string; readonly id: string };
+  | { readonly kind: "login" | "settings" | "logs"; readonly owner?: string | undefined; readonly before?: string[]; readonly domain: string; readonly id: string };
 
 /** What did not work, and on which row it is told. */
 export interface Failure {

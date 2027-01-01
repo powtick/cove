@@ -409,7 +409,50 @@ async def event_automation(browser, base):
         await p.close()
 
 
+async def accounts(browser, base):
+    """A private install has the same account actions and server-side pagination."""
+    for mode in ("one", "three"):
+        p = await open_plugins(browser, base, "&data=topics&lang=zh&card=event&accounts=" + mode)
+        try:
+            studio = domain(p, "studio")
+            await expect(studio).to_contain_text("lin@example.com" if mode == "one" else "3 个账号，1 个登录已失效")
+            await studio.get_by_role("button", name="邮箱", exact=True).click()
+            rows = p.locator("[data-account]")
+            await expect(rows).to_have_count(1 if mode == "one" else 3)
+            if mode == "one":
+                await p.get_by_role("button", name="添加账号").click()
+                form = p.locator("[data-form=login]")
+                await form.locator("input").first.fill("another@example.net")
+                await form.locator("input[type=password]").fill("sample")
+                await form.get_by_role("button", name="登录", exact=True).click()
+                await expect(rows).to_have_count(2)
+                await expect(rows.last).to_contain_text("another@example.net")
+                assert "plugin/install" not in str(await p.evaluate(LOG))
+                continue
+            await expect(rows.nth(1)).to_contain_text("重新登录")
+            await p.get_by_role("button", name="收到新邮件", exact=True).click()
+            await p.locator("[data-filter] button").click()
+            await p.get_by_role("menuitem", name="team@example.net").last.click()
+            history = p.locator(".event-history")
+            await expect(history.locator("li")).to_have_count(10)
+            await expect(history).not_to_contain_text("lin@example.com")
+            await expect(p.get_by_text("1–10 / 12", exact=True)).to_be_visible()
+            await p.get_by_role("button", name="文件夹", exact=True).click()
+            for name in ("lin@example.com", "sales@example.org", "team@example.net"):
+                await expect(p.get_by_role("menu").last).to_contain_text(name)
+            await p.keyboard.press("Escape")
+            await rows.first.get_by_role("button", name="更多").click()
+            await p.get_by_role("menuitem", name="退出并移除").click()
+            await p.get_by_role("button", name="退出并移除", exact=True).click()
+            await expect(rows).to_have_count(2)
+            await expect(rows.first).to_contain_text("sales@example.org")
+            assert not p.errors, p.errors
+        finally:
+            await p.close()
+
+
 CASES = {
+    "D310": ("one installation manages sign-in, removal, grouped sources and filtered event counts across accounts", accounts),
     "D294": ("the plugin opens a prefilled event automation: its events in one two-level row, saved to the topic that was picked", event_automation),
     "D307": ("Put in Inbox moves at once, the last press counts, and the sources row waits for the hub", event_rule),
     "D306": ("the next page of a plugin's events: the old one stands until it is there or could not be read, with the keyboard still on ›", event_pages),

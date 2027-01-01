@@ -1,4 +1,24 @@
 {
+  "mail": {
+    "name": "邮箱",
+    "names": ["lin@example.com", "sales@example.org", "team@example.net"],
+    "description": "查阅邮件、存草稿、标记邮件，经你逐次同意后发信或移动",
+    "fields": ["邮箱地址", "授权码或应用专用密码", "IMAP 服务器，默认端口 993", "SMTP 服务器，默认端口 465"],
+    "inbox": "收件箱",
+    "project": "项目",
+    "tools": [
+      ["folders", "列出文件夹"],
+      ["search", "搜索邮件"],
+      ["read", "读邮件"],
+      ["thread", "查看同主题往来"],
+      ["drafts", "看草稿"],
+      ["draft", "存草稿"],
+      ["send", "发送邮件"],
+      ["move", "移动邮件"],
+      ["flag", "标记邮件"],
+      ["attachment", "保存附件"]
+    ]
+  },
   "manifests": {
     "github": {
       "schema": 1,

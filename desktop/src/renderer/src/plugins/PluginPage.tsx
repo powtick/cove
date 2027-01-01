@@ -11,7 +11,7 @@ import { Icon } from "../ui/Icon";
 import { ask, useListed, usePluginDomains, usePlugins, useReady } from "./api";
 import { EventTypes } from "./Events";
 import { Part, Permissions, PluginIcon, RowFailure } from "./Parts";
-import { applyRemedy, PluginMenu } from "./PluginMenu";
+import { Accounts, applyRemedy, PluginMenu } from "./PluginMenu";
 import { attempt, folderOf, install, leaveAt, type Offered, type OpenPage, startUpgrade, usePluginPages } from "./store";
 import { Tools } from "./Tools";
 import { remedyLabel, troubleOf } from "./text";
@@ -132,9 +132,9 @@ function Installed({ domain, id }: { domain: string; id: string }) {
   if (!plugin) return null;
   return (
     <Page name={plugin.name}>
-      <Head domain={domain} icon={plugin.icon} name={plugin.name} text={[domainName, plugin.account?.name].filter(Boolean).join(" · ")}>
+      <Head domain={domain} icon={plugin.icon} name={plugin.name} text={[domainName, !plugin.accounts && plugin.account?.name].filter(Boolean).join(" · ")}>
         <PluginMenu domain={domain} plugin={plugin} out={out} />
-        {plugin.has_settings && (
+        {!plugin.accounts && plugin.has_settings && (
           <Button icon={Settings} disabled={out} onClick={() => usePluginPages.getState().ask({ kind: "settings", domain, id })}>
             {t("plugins.settings")}
           </Button>
@@ -142,8 +142,9 @@ function Installed({ domain, id }: { domain: string; id: string }) {
         {plugin.update !== undefined && <Upgrade domain={domain} plugin={plugin} version={plugin.update} out={out} />}
       </Head>
       <RowFailure at={`plugin:${id}`} />
-      <TroubleBar domain={domain} plugin={plugin} out={out} />
+      {!plugin.accounts && <TroubleBar domain={domain} plugin={plugin} out={out} />}
       <p className="m-0 text-base text-text">{plugin.description}</p>
+      {plugin.accounts && <Accounts domain={domain} plugin={plugin} out={out} />}
       {detail ? (
         <>
           <EventTypes domain={domain} plugin={plugin} detail={detail} />

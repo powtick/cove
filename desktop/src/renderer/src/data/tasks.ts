@@ -56,7 +56,7 @@ function taskOf(hubId: string, task: CoveTask): Task {
     id: scoped(hubId, task.id),
     domain: hubId,
     name: task.name,
-    ...(event && { event: { plugin: event.plugin, types: event.types, sources: event.sources } }),
+    ...(event && { event: { plugin: event.plugin, types: event.types, account: event.account, unavailable: event.unavailable, sources: event.sources } }),
     rule: schedule?.rule ?? UNKNOWN_RULE,
     tz: schedule?.timezone ?? "UTC",
     paused: task.paused,

@@ -1,4 +1,24 @@
 {
+  "mail": {
+    "name": "Mail",
+    "names": ["lin@example.com", "sales@example.org", "team@example.net"],
+    "description": "Read mail, save drafts and mark messages. Sending and moving require approval.",
+    "fields": ["Email address", "App password", "IMAP server, default port 993", "SMTP server, default port 465"],
+    "inbox": "Inbox",
+    "project": "Projects",
+    "tools": [
+      ["folders", "List folders"],
+      ["search", "Search mail"],
+      ["read", "Read mail"],
+      ["thread", "View thread"],
+      ["drafts", "List drafts"],
+      ["draft", "Save draft"],
+      ["send", "Send mail"],
+      ["move", "Move mail"],
+      ["flag", "Flag mail"],
+      ["attachment", "Save attachment"]
+    ]
+  },
   "manifests": {
     "github": {
       "schema": 1,

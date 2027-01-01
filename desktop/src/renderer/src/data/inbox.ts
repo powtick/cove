@@ -22,7 +22,7 @@ function entryOf(hubId: string, entry: InboxEntry): Matter {
     version: entry.version,
     ...(entry.event && { event: entry.event }),
     ...(entry.plugin && { plugin: entry.plugin }),
-    ...(entry.plugin_name && { pluginName: entry.plugin_name }),
+    ...(entry.plugin_name && { pluginName: [entry.plugin_name, entry.plugin_account].filter(Boolean).join(" · ") }),
     ...(entry.plugin_icon && { pluginIcon: entry.plugin_icon }),
     ...(entry.device && { device: entry.device }),
     ...(session !== undefined && { session: scoped(hubId, session) }),

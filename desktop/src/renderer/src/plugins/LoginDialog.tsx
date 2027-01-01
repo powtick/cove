@@ -8,13 +8,14 @@ import { Button, Field, TextField } from "../ui/Form";
 import { IconButton } from "../ui/IconButton";
 import { Qr } from "../ui/Qr";
 import { useCopied } from "../ui/useCopied";
-import { ask } from "./api";
+import { ask, ownerOf } from "./api";
 import { PluginIcon, RowFailure } from "./Parts";
 import { attempt, usePluginPages } from "./store";
 
 interface Props {
   readonly domain: string;
   readonly plugin: Plugin;
+  readonly add?: boolean;
   readonly onClose: () => void;
 }
 
@@ -22,7 +23,7 @@ interface Props {
  * Signing in to a plugin's service: its steps come with the plugin and are the same on every client, so one started here
  * can go on on the phone. Cancel gives the sign-in up; closing the dialog leaves it to go on with.
  */
-export function LoginBody({ domain, plugin, onClose }: Props) {
+export function LoginBody({ domain, plugin, add, onClose }: Props) {
   const t = useT();
   const at = `login:${plugin.id}`;
   const { login } = plugin;
@@ -34,7 +35,7 @@ export function LoginBody({ domain, plugin, onClose }: Props) {
   const start = () =>
     runDetached(
       "plugins.login",
-      attempt(at, () => ask(domain, "plugin/login_start", { plugin: plugin.id })),
+      attempt(at, () => ask(domain, "plugin/login_start", { plugin: plugin.id, ...(add ? { add: true } : { account: ownerOf(plugin) }) })),
     );
   const begun = useRef(false);
   // biome-ignore lint/correctness/useExhaustiveDependencies: once, as the dialog opens.
@@ -57,7 +58,7 @@ export function LoginBody({ domain, plugin, onClose }: Props) {
   const step = login?.failure ? undefined : login?.step;
   return (
     <div className="flex flex-col gap-2 p-2" data-form="login">
-      <Title domain={domain} plugin={plugin} text={t("plugins.loginTo", { name: plugin.name })} />
+      <Title domain={domain} plugin={plugin} text={t(add ? "plugins.addAccountTo" : "plugins.loginTo", { name: plugin.name })} />
       <RowFailure at={at} fallback="plugins.errors.login" />
       {login?.failure && <p className="m-0 text-base text-err">{t(`plugins.loginFailure.${login.failure}`)}</p>}
       {!login?.failure && login?.error && (
@@ -207,14 +208,15 @@ function SignedIn({ domain, plugin, onClose }: Props) {
   const t = useT();
   const when = useWhen();
   const [events, setEvents] = useState<readonly PluginEvent[]>([]);
+  const account = ownerOf(plugin);
   const running = plugin.state === "running";
   useEffect(() => {
     if (!running) return;
     // Only to show: a plugin that cannot tell leaves the list out.
-    ask(domain, "plugin/recent", { plugin: plugin.id })
+    ask(domain, "plugin/recent", { plugin: plugin.id, account })
       .then((result) => setEvents(result.events.slice(0, 3)))
       .catch(() => undefined);
-  }, [domain, plugin.id, running]);
+  }, [domain, plugin.id, account, running]);
   const more = plugin.state === "needs_settings";
   return (
     <div className="flex flex-col gap-2 p-2" data-form="signed-in">
@@ -233,7 +235,7 @@ function SignedIn({ domain, plugin, onClose }: Props) {
         </ul>
       )}
       <div className="flex justify-end">
-        <Button tone="primary" onClick={() => (more ? usePluginPages.getState().ask({ kind: "settings", domain, id: plugin.id }) : onClose())}>
+        <Button tone="primary" onClick={() => (more ? usePluginPages.getState().ask({ kind: "settings", domain, id: plugin.id, owner: account }) : onClose())}>
           {t(more ? "plugins.settings" : "plugins.done")}
         </Button>
       </div>

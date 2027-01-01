@@ -6,7 +6,7 @@ import { useT } from "../i18n";
 import { DropMenu, MenuItem } from "../ui/ContextMenu";
 import { Block, Field, FormFoot, FormHead, Select, Switch, TextArea, TextField } from "../ui/Form";
 import { Icon } from "../ui/Icon";
-import { ask } from "./api";
+import { ask, ownerOf } from "./api";
 import { RowFailure } from "./Parts";
 import { attempt, usePluginPages } from "./store";
 
@@ -20,18 +20,19 @@ interface Loaded {
 /** A plugin's settings: the plugin says which there are, Cove draws them and hands them back. Saving restarts it. */
 export function SettingsBody({ domain, plugin, onClose }: { domain: string; plugin: Plugin; onClose: () => void }) {
   const t = useT();
+  const account = ownerOf(plugin);
   const at = `settings:${plugin.id}`;
   const busy = usePluginPages((s) => s.busy[at] === true);
   const [loaded, setLoaded] = useState<Loaded>();
   const [values, setValues] = useState<PluginSettings>({});
   useEffect(() => {
     const read = async () => {
-      const { manifest, settings, plugin: now } = await ask(domain, "plugin/get", { plugin: plugin.id });
+      const { manifest, settings, plugin: now } = await ask(domain, "plugin/get", { plugin: plugin.id, account });
       setValues(settings as PluginSettings);
-      setLoaded({ version: now.version, fields: manifest.config });
+      setLoaded({ version: now.accounts?.find((a) => a.id === account)?.version ?? now.version, fields: manifest.config });
     };
     runDetached("plugins.settings", attempt(at, read));
-  }, [at, domain, plugin.id]);
+  }, [at, domain, plugin.id, account]);
   const ready = loaded !== undefined && !busy && loaded.fields.every((field) => !field.required || isSet(values[field.key]));
   const save = () =>
     loaded &&
@@ -39,20 +40,21 @@ export function SettingsBody({ domain, plugin, onClose }: { domain: string; plug
     runDetached(
       "plugins.settings",
       attempt(at, async () => {
-        await ask(domain, "plugin/update", { plugin: plugin.id, version: loaded.version, settings: cleaned(values) });
+        await ask(domain, "plugin/update", { plugin: plugin.id, account, version: loaded.version, settings: cleaned(values) });
         onClose();
       }),
     );
   return (
     <div className="flex min-h-0 flex-col p-2" data-form="settings">
       <div className="form-fields max-h-dialog-browse-h overflow-y-auto">
-        <FormHead title={t("plugins.settingsOf", { name: plugin.name })} />
+        <FormHead title={t("plugins.settingsOf", { name: account ? (plugin.account?.name ?? plugin.name) : plugin.name })} />
         <fieldset disabled={busy} className="contents">
           {loaded?.fields.map((field, i) => (
             <Setting
               key={field.key}
               domain={domain}
               plugin={plugin.id}
+              account={account}
               field={field}
               value={values[field.key]}
               last={i === loaded.fields.length - 1}
@@ -75,6 +77,7 @@ const cleaned = (values: PluginSettings): PluginSettings => Object.fromEntries(O
 interface SettingProps {
   readonly domain: string;
   readonly plugin: string;
+  readonly account: string | undefined;
   readonly field: PluginConfigField;
   readonly value: Value | undefined;
   readonly last: boolean;
@@ -82,26 +85,26 @@ interface SettingProps {
 }
 
 /** The choices of a setting: fixed ones from the manifest, or asked of the plugin. None: the person types. */
-function useOptions(domain: string, plugin: string, field: PluginConfigField): readonly PluginOption[] {
+function useOptions(domain: string, plugin: string, account: string | undefined, field: PluginConfigField): readonly PluginOption[] {
   const { key, type, options: fixed } = field;
   const [asked, setAsked] = useState<readonly PluginOption[]>([]);
   const wanted = fixed === undefined && (type === "list" || type === "select");
   useEffect(() => {
     if (!wanted) return;
     let current = true;
-    ask(domain, "plugin/config_options", { plugin, key })
+    ask(domain, "plugin/config_options", { plugin, account, key })
       .then(({ options }) => current && setAsked(options))
       // Not running, or no answer: typing still works.
       .catch(() => undefined);
     return () => {
       current = false;
     };
-  }, [domain, plugin, key, wanted]);
+  }, [domain, plugin, account, key, wanted]);
   return fixed ?? asked;
 }
 
-function Setting({ domain, plugin, field, value, last, onChange }: SettingProps) {
-  const options = useOptions(domain, plugin, field);
+function Setting({ domain, plugin, account, field, value, last, onChange }: SettingProps) {
+  const options = useOptions(domain, plugin, account, field);
   const { label } = field;
   if (field.type === "switch") {
     return (

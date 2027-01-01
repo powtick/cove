@@ -61,7 +61,7 @@ export function EventCard({ source, covered }: { source: Source; covered: boolea
       domain={domain}
       icon={plugin?.icon ?? source.icon}
       plugin={plugin?.name ?? source.name}
-      account={plugin?.account?.name}
+      account={card?.current.account?.name ?? (!plugin?.accounts ? plugin?.account?.name : undefined)}
       title={card?.current.title ?? source.title}
       covered={covered}
       above={source.above === true}

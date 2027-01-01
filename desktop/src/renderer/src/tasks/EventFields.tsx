@@ -6,6 +6,7 @@ import { useT } from "../i18n";
 import { ask, usePlugins } from "../plugins/api";
 import { SourcePicker } from "../plugins/EventSettings";
 import { PluginIcon } from "../plugins/Parts";
+import { AccountPicker } from "../plugins/PluginMenu";
 import type { Task } from "../shared";
 import { DropMenu, MenuItem, SubMenu } from "../ui/ContextMenu";
 import { Icon } from "../ui/Icon";
@@ -23,7 +24,7 @@ function typesOf(domain: string, id: string, version: string) {
   types.catch(() => manifests.delete(key));
   return types;
 }
-const on = (plugins: readonly Plugin[]) => plugins.filter((p) => p.state !== "disabled");
+const on = (plugins: readonly Plugin[]) => plugins.filter((p) => (p.accounts?.length ? p.accounts.some((a) => a.state !== "disabled") : p.state !== "disabled"));
 
 /** A plugin that sends events, and which. */
 export interface Sender {
@@ -81,7 +82,7 @@ export function useEventType(domain: string, event: Filter | undefined) {
   const missing = !!event && (!plugin || (!!types && (!selected?.length || event.types.length !== selected.length)));
   const comma = t("plugins.comma");
   const label = selected?.map((k) => k.name).join(comma) || event?.types.join(comma) || "";
-  const title = missing ? t("eventsUI.missing") : [plugin?.name, label].filter(Boolean).join(" · ");
+  const title = event?.unavailable ? t("plugins.removedAccount") : missing ? t("eventsUI.missing") : [plugin?.name, label].filter(Boolean).join(" · ");
   return { plugin, selected, label, missing, title };
 }
 
@@ -153,7 +154,7 @@ export function EventFields({
                 key={id}
                 mark={<PluginIcon domain={domain} icon={icon} inline />}
                 checked={mine}
-                label={[name, account?.name].filter(Boolean).join(" · ")}
+                label={[name, sender.plugin.accounts?.length ? (sender.plugin.accounts.length === 1 ? sender.plugin.accounts[0]?.name : undefined) : account?.name].filter(Boolean).join(" · ")}
                 menu={sender.types.map((type) => (
                   <MenuItem key={type.type} checked={mine && event.types.includes(type.type)} closeOnClick={false} onClick={() => pick(sender, type)}>
                     {type.name}
@@ -164,15 +165,26 @@ export function EventFields({
           })}
         />
       </Field>
-      <SourcePicker
-        label={catalog.selected?.[0]?.source_name}
-        selected={event.sources ?? []}
-        observed={observed}
-        onChange={(list) => {
-          const { sources: _, ...all } = event;
-          change(list.length ? { ...event, sources: list } : all);
-        }}
-      />
+      {catalog.plugin && (
+        <AccountPicker
+          plugin={catalog.plugin}
+          value={event.account}
+          unavailable={!!event.unavailable}
+          choose={(account) => change({ plugin: event.plugin, types: event.types, ...(account && { account }) })}
+        />
+      )}
+      {!event.unavailable && (
+        <SourcePicker
+          accounts={catalog.plugin?.accounts?.filter((a) => !event.account || a.id === event.account)}
+          label={catalog.selected?.[0]?.source_name}
+          selected={event.sources ?? []}
+          observed={observed.filter((s) => !event.account || s.account === event.account)}
+          onChange={(list) => {
+            const { sources: _, ...all } = event;
+            change(list.length ? { ...event, sources: list } : all);
+          }}
+        />
+      )}
     </>
   );
 }

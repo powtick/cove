@@ -49,7 +49,13 @@ export function usePlugins(domain: string): readonly Plugin[] {
 const inOrder = (plugins: Readonly<Record<string, Plugin>>) => Object.values(plugins).sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
 
 /** One of them needs a person: signing in again, or a look at why it does not start. */
-export const needsAttention = (plugin: Plugin) => plugin.state === "login_expired" || plugin.state === "failed";
+const needsHelp = (p: Pick<Plugin, "state">) => p.state === "login_expired" || p.state === "failed";
+export const needsAttention = (plugin: Plugin) => plugin.accounts?.some(needsHelp) ?? needsHelp(plugin);
+export type Account = NonNullable<Plugin["accounts"]>[number];
+export function forAccount(plugin: Plugin, a: Account): Plugin {
+  return { ...plugin, account: { id: a.id, name: a.name }, state: a.state, login: a.login, version: a.version, problem: a.problem, last_event_at: undefined };
+}
+export const ownerOf = (plugin: Plugin) => (plugin.accounts ? plugin.account?.id : undefined);
 
 /** The domains the plugin pages show: those listed whose hub has the module on. */
 export const usePluginDomains = () => useDomainsOn("plugins");

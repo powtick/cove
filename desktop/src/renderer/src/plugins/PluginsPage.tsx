@@ -267,12 +267,29 @@ function Row(props: { page: OpenPage; icon: string | undefined; name: string; te
   );
 }
 
+function useAccountSummary(accounts: Plugin["accounts"]) {
+  const t = useT();
+  const expired = accounts?.filter((s) => s.state === "login_expired").length ?? 0;
+  const failed = accounts?.filter((s) => s.state === "failed").length ?? 0;
+  const single = accounts?.[0];
+  const summary =
+    accounts && accounts.length > 1
+      ? expired || failed
+        ? t(failed ? "plugins.problemCount" : "plugins.expiredCount", { n: accounts.length, bad: expired + failed })
+        : t("plugins.accountCount", { n: accounts.length })
+      : single
+        ? [single.name, expired ? t("plugins.expiredAccount") : failed ? t("plugins.state.failed") : null].filter(Boolean).join(t("plugins.comma"))
+        : undefined;
+  return { summary, wrong: !!expired || !!failed };
+}
 function InstalledRow({ domain, plugin, out }: { domain: string; plugin: Plugin; out: boolean }) {
   const t = useT();
   const now = useStore((s) => s.snap.now);
   const at = `plugin:${plugin.id}`;
   const busy = usePluginPages((s) => s.busy[at] === true);
-  const trouble = troubleOf(t, plugin, now);
+  const accounts = plugin.accounts;
+  const { summary, wrong } = useAccountSummary(accounts);
+  const trouble = accounts ? null : troubleOf(t, plugin, now);
   const remedy = trouble?.remedy;
   const action = remedy
     ? { label: remedyLabel(t, plugin, remedy), run: () => applyRemedy(domain, plugin, remedy) }
@@ -291,9 +308,9 @@ function InstalledRow({ domain, plugin, out }: { domain: string; plugin: Plugin;
       page={{ kind: "plugin", domain, id: plugin.id }}
       icon={plugin.icon}
       name={plugin.name}
-      text={trouble?.text ?? plugin.account?.name ?? plugin.description}
-      wrong={trouble !== null && !trouble.quiet}
-      faded={out || plugin.state === "disabled"}
+      text={summary ?? trouble?.text ?? plugin.account?.name ?? plugin.description}
+      wrong={wrong || (trouble !== null && !trouble.quiet)}
+      faded={out || (accounts?.length ? accounts.every((a) => a.state === "disabled") : plugin.state === "disabled")}
       below={<RowFailure at={at} />}
     >
       {action ? (

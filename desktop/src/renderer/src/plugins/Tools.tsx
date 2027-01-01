@@ -8,6 +8,7 @@ import { Button, TextArea } from "../ui/Form";
 import { ask, newRequestId } from "./api";
 import { Chevron, DisclosureButton } from "./Disclosure";
 import { Part, RowFailure } from "./Parts";
+import { AccountPicker } from "./PluginMenu";
 import { attempt, usePluginPages } from "./store";
 import { argumentsOf, blankArguments, canTry, parsedArguments } from "./tool-arguments";
 
@@ -41,6 +42,8 @@ function TryTool({ domain, plugin, tool }: { domain: string; plugin: Plugin; too
   const t = useT();
   const at = `tool:${plugin.id}:${tool.name}`;
   const busy = usePluginPages((s) => s.busy[at] === true);
+  const [owner, choose] = useState<string>();
+  const account = plugin.accounts?.length === 1 ? plugin.accounts[0] : plugin.accounts?.find((a) => a.id === owner);
   const [text, setText] = useState(() => blankArguments(tool.input_schema));
   const [result, setResult] = useState<PluginToolResult | null>(null);
   const input = parsedArguments(text);
@@ -50,7 +53,7 @@ function TryTool({ domain, plugin, tool }: { domain: string; plugin: Plugin; too
     setResult(null);
     runDetached(
       "plugins.tool",
-      attempt(at, async () => setResult(await ask(domain, "plugin/call_tool", { request_id: newRequestId(), plugin: plugin.id, tool: tool.name, arguments: input }))),
+      attempt(at, async () => setResult(await ask(domain, "plugin/call_tool", { request_id: newRequestId(), plugin: plugin.id, account: account?.id, tool: tool.name, arguments: input }))),
     );
   };
   // Trying a tool that writes does it for real.
@@ -58,6 +61,16 @@ function TryTool({ domain, plugin, tool }: { domain: string; plugin: Plugin; too
     tool.access === "read" ? run() : useConfirm.getState().open({ title: t("plugins.tryAsk", { name: tool.title }), body: t("plugins.tryBody"), action: t("plugins.try"), safe: true, run });
   return (
     <div className="flex flex-col gap-1 pt-tight pb-2 pl-2">
+      <p className="m-0 text-small text-text2">{tool.description}</p>
+      <AccountPicker
+        plugin={plugin}
+        value={owner}
+        choose={(id) => {
+          choose(id);
+          setResult(null);
+        }}
+        required
+      />
       {list.length > 0 && (
         <dl className="props m-0 gap-x-2 gap-y-tight text-small">
           {list.map((argument) => (
@@ -70,7 +83,7 @@ function TryTool({ domain, plugin, tool }: { domain: string; plugin: Plugin; too
       )}
       <TextArea mono label={t("plugins.arguments")} value={text} rows={Math.min(8, text.split("\n").length)} invalid={input === undefined} onChange={setText} />
       <div className="flex justify-end">
-        <Button icon={Play} disabled={busy || input === undefined || plugin.state !== "running"} onClick={start}>
+        <Button icon={Play} disabled={busy || input === undefined || (plugin.accounts ? account?.state : plugin.state) !== "running"} onClick={start}>
           {t(busy ? "plugins.trying" : "plugins.try")}
         </Button>
       </div>

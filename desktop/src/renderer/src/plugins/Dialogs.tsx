@@ -5,7 +5,7 @@ import { useWhen } from "../devices/model";
 import { useT } from "../i18n";
 import { Button, Field, FormFoot, FormHead, TextField } from "../ui/Form";
 import { Modal } from "../ui/Modal";
-import { ask, useListed, usePluginDomains, usePlugins } from "./api";
+import { ask, forAccount, useListed, usePluginDomains, usePlugins } from "./api";
 import { LoginBody } from "./LoginDialog";
 import { Permissions, PluginIcon, RowFailure } from "./Parts";
 import { SettingsBody } from "./SettingsDialog";
@@ -16,12 +16,21 @@ const EXAMPLE = "https://github.com/you/my-plugins";
 
 const close = () => usePluginPages.getState().ask(null);
 
+function useDialogPlugin(dialog: PluginDialog | null) {
+  const plugins = usePlugins(dialog && "domain" in dialog ? dialog.domain : "");
+  const root = dialog && "id" in dialog ? plugins.find((one) => one.id === dialog.id) : undefined;
+  const owner = dialog && "owner" in dialog ? dialog.owner : undefined;
+  const before = dialog && "before" in dialog ? dialog.before : undefined;
+  const account = root?.accounts?.find((a) => (before ? !before.includes(a.id) : a.id === owner));
+  const plugin = root && (account ? forAccount(root, account) : owner ? undefined : before ? { ...root, login: root.adding, account: undefined } : root);
+  return { plugin, before };
+}
+
 /** The plugin pages' one dialog at a time (states.md §5). */
 export function PluginDialogs() {
   const t = useT();
   const dialog = usePluginPages((s) => s.dialog);
-  const plugins = usePlugins(dialog && "domain" in dialog ? dialog.domain : "");
-  const plugin = dialog && "id" in dialog ? plugins.find((one) => one.id === dialog.id) : undefined;
+  const { plugin, before } = useDialogPlugin(dialog);
   // Keep what a closing dialog showed until it has faded out.
   const [shown, setShown] = useState<PluginDialog | null>(null);
   if (dialog && dialog !== shown) setShown(dialog);
@@ -34,8 +43,8 @@ export function PluginDialogs() {
     <Modal open={dialog !== null} onClose={close} label={t(dialog ? `plugins.dialog.${dialog.kind}` : "plugins.title")} className="h-fit max-h-full w-dialog-browse max-w-full">
       {dialog?.kind === "repository" && <Repository domain={dialog.domain} />}
       {dialog?.kind === "choose" && <Choose offers={dialog.offers} />}
-      {dialog?.kind === "install" && <Install offered={dialog.offered} account={dialog.account === true} />}
-      {dialog?.kind === "login" && plugin && <LoginBody key={plugin.id} domain={dialog.domain} plugin={plugin} onClose={close} />}
+      {dialog?.kind === "install" && <Install offered={dialog.offered} />}
+      {dialog?.kind === "login" && plugin && <LoginBody add={!!before} key={plugin.id} domain={dialog.domain} plugin={plugin} onClose={close} />}
       {dialog?.kind === "settings" && plugin && <SettingsBody key={plugin.id} domain={dialog.domain} plugin={plugin} onClose={close} />}
       {dialog?.kind === "update" && plugin && <Update dialog={dialog} name={plugin.name} />}
       {dialog?.kind === "logs" && plugin && <Logs domain={dialog.domain} id={plugin.id} />}
@@ -114,9 +123,9 @@ function Choose({ offers }: { offers: readonly Offered[] }) {
 
 /**
  * What the plugin may do, then Install. With one like it installed already, the same version is that one's update, or
- * another account under a short name of its own.
+ * a different plugin with the same name.
  */
-function Install({ offered, account }: { offered: Offered; account: boolean }) {
+function Install({ offered }: { offered: Offered }) {
   const t = useT();
   const { domain, offer } = offered;
   const { manifest } = offer;
@@ -131,12 +140,7 @@ function Install({ offered, account }: { offered: Offered; account: boolean }) {
   const busy = usePluginPages((s) => s.busy[at] === true);
   const run = (work: () => Promise<unknown>) => runDetached("plugins.install", attempt(at, work));
   const nameError = !PluginKey.safeParse(key).success ? t("plugins.errors.short_name") : taken.has(key) ? t("plugins.errors.name_taken") : null;
-  const title =
-    same.length > 0
-      ? t("plugins.addAccountTo", { name: manifest.name })
-      : domainName === undefined
-        ? t("plugins.installNamed", { name: manifest.name })
-        : t("plugins.installNamedIn", { name: manifest.name, domain: domainName });
+  const title = domainName === undefined ? t("plugins.installNamed", { name: manifest.name }) : t("plugins.installNamedIn", { name: manifest.name, domain: domainName });
   return (
     <div className="flex flex-col gap-2 p-2" data-form="install">
       <div className="flex items-center gap-1">
@@ -157,7 +161,7 @@ function Install({ offered, account }: { offered: Offered; account: boolean }) {
         <Button tone="ghost" onClick={close}>
           {t("tasks.cancel")}
         </Button>
-        {!account && only && same.length === 1 && (
+        {only && same.length === 1 && (
           <Button
             disabled={busy}
             onClick={() => {
@@ -173,7 +177,7 @@ function Install({ offered, account }: { offered: Offered; account: boolean }) {
           </Button>
         )}
         <Button tone="primary" disabled={busy || (same.length > 0 && nameError !== null)} onClick={() => run(() => install(offered, same.length > 0 ? key : undefined))}>
-          {t(busy ? "plugins.installing" : same.length > 0 ? "plugins.addAccount" : "plugins.install")}
+          {t(busy ? "plugins.installing" : "plugins.install")}
         </Button>
       </div>
     </div>
@@ -230,7 +234,7 @@ function Logs({ domain, id }: { domain: string; id: string }) {
   const t = useT();
   const when = useWhen();
   const at = `logs:${id}`;
-  const [lines, setLines] = useState<readonly { at: string; text: string }[]>();
+  const [lines, setLines] = useState<readonly { at: string; account?: string | undefined; text: string }[]>();
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => {
     runDetached(
@@ -254,6 +258,11 @@ function Logs({ domain, id }: { domain: string; id: string }) {
               <time dateTime={line.at} className="shrink-0 text-text3">
                 {when(line.at)}
               </time>
+              {line.account && (
+                <span className="w-source shrink-0 truncate text-text2" title={line.account}>
+                  {line.account}
+                </span>
+              )}
               <span className="min-w-0 whitespace-pre-wrap wrap-anywhere">{line.text}</span>
             </div>
           ))}

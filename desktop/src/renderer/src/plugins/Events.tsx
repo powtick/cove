@@ -12,12 +12,15 @@ import { useT } from "../i18n";
 import { Unread } from "../inbox/Card";
 import { Logo } from "../marks/AgentMark";
 import { useStore } from "../store";
+import { DropMenu, MenuItem } from "../ui/ContextMenu";
+import { Icon } from "../ui/Icon";
 import { IconButton } from "../ui/IconButton";
 import { ask, useEventsChanged, useReady } from "./api";
 import { Chevron, DisclosureButton } from "./Disclosure";
 import { EventSettings, type RuleRead } from "./EventSettings";
 import { PAGE, Pager, paged, usePages } from "./Pager";
 import { Part, RowFailure } from "./Parts";
+import { AccountPicker } from "./PluginMenu";
 import { attempt, leaveAt, usePluginPages } from "./store";
 
 /** The kinds of events a plugin receives; one opens in place to the latest of its kind, a page at a time. */
@@ -48,8 +51,8 @@ export function EventTypes({ domain, plugin, detail }: { domain: string; plugin:
 function EventTypeRow({ domain, plugin, type, rule, open, onToggle }: { domain: string; plugin: Plugin; type: PluginEventType; rule: RuleRead; open: boolean; onToggle: () => void }) {
   const t = useT();
   const at = `event:${plugin.id}:${type.type}`;
-  const test = async () => {
-    if (await attempt(at, () => ask(domain, "plugin/send_test", { plugin: plugin.id, type: type.type }))) if (!open) onToggle();
+  const test = async (account?: string) => {
+    if (await attempt(at, () => ask(domain, "plugin/send_test", { plugin: plugin.id, type: type.type, account }))) if (!open) onToggle();
   };
   return (
     <li className="flex flex-col">
@@ -57,7 +60,20 @@ function EventTypeRow({ domain, plugin, type, rule, open, onToggle }: { domain: 
         <DisclosureButton label={type.name} open={open} onClick={onToggle} />
         <span className="pointer-events-none min-w-0 flex-1 truncate text-base text-text">{type.name}</span>
         <span className="relative opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100">
-          <IconButton icon={FlaskConical} label={t("plugins.sendTest")} onClick={() => runDetached("plugins.test", test())} />
+          {plugin.accounts && plugin.accounts.length > 1 ? (
+            <DropMenu
+              label={t("plugins.sendTest")}
+              trigger={<Icon icon={FlaskConical} />}
+              className="flex size-hit items-center justify-center rounded-item text-text2 hover:bg-fill"
+              menu={plugin.accounts.map((a) => (
+                <MenuItem key={a.slot} onClick={() => runDetached("plugins.test", test(a.id))}>
+                  {a.name}
+                </MenuItem>
+              ))}
+            />
+          ) : (
+            <IconButton icon={FlaskConical} label={t("plugins.sendTest")} onClick={() => runDetached("plugins.test", test(plugin.accounts?.[0]?.id))} />
+          )}
         </span>
         <Chevron open={open} />
       </div>
@@ -68,13 +84,13 @@ function EventTypeRow({ domain, plugin, type, rule, open, onToggle }: { domain: 
 }
 
 /** The latest of a kind. What arrives has the page on screen read again by its cursor, so an older one stays where it is. */
-function useReceived(domain: string, plugin: string, type: string, version: number) {
+function useReceived(domain: string, plugin: string, type: string, version: number, account: string | undefined) {
   const ready = useReady(domain);
-  const read = useCallback((after: string | undefined) => ask(domain, "plugin/events", { plugin, type, limit: PAGE, with_sources: true, after }), [domain, plugin, type]);
-  const { page, error, turn } = usePages(read, [undefined], usePluginPages.getState().place.events);
+  const read = useCallback((after: string | undefined) => ask(domain, "plugin/events", { plugin, type, account, limit: PAGE, with_sources: true, after }), [domain, plugin, type, account]);
+  const { page, error, turn } = usePages(read, [undefined], account ? undefined : usePluginPages.getState().place.events);
   useEffect(() => {
-    if (page) leaveAt({ events: page });
-  }, [page]);
+    if (page && !account) leaveAt({ events: page });
+  }, [page, account]);
   const refresh = useCallback(() => {
     if (ready) turn();
   }, [ready, turn]);
@@ -86,11 +102,35 @@ function useReceived(domain: string, plugin: string, type: string, version: numb
 }
 
 function Received({ domain, plugin, type, rule }: { domain: string; plugin: Plugin; type: PluginEventType; rule: RuleRead }) {
+  const [selected, choose] = useState<string>();
+  const account = plugin.accounts && plugin.accounts.length > 1 ? plugin.accounts.find((a) => a.id === selected)?.id : undefined;
+  return <History key={JSON.stringify(account ?? null)} domain={domain} plugin={plugin} type={type} rule={rule} account={account} choose={choose} />;
+}
+function History({
+  domain,
+  plugin,
+  type,
+  rule,
+  account,
+  choose,
+}: {
+  domain: string;
+  plugin: Plugin;
+  type: PluginEventType;
+  rule: RuleRead;
+  account: string | undefined;
+  choose: (id?: string) => void;
+}) {
   const t = useT();
-  const { page, error, turn, again } = useReceived(domain, plugin.id, type.type, plugin.version);
+  const { page, error, turn, again } = useReceived(domain, plugin.id, type.type, plugin.version, account);
   return (
     <div className="flex flex-col pb-1">
       <EventSettings domain={domain} plugin={plugin} type={type} rule={rule} sources={page?.sources ?? []} />
+      {plugin.accounts && plugin.accounts.length > 1 && (
+        <div data-filter="">
+          <AccountPicker plugin={plugin} value={account} choose={choose} />
+        </div>
+      )}
       {!page && <Unread error={error} again={again} />}
       {page?.items.length === 0 && <p className="m-0 py-1 text-base text-text3">{t("plugins.noEvents")}</p>}
       {page && (
@@ -130,6 +170,11 @@ function EventRow({ event, domain, plugin }: { event: PluginEvent; domain: strin
         <span className="max-w-time shrink-0 truncate text-text2">{actor?.name}</span>
       </span>
       <span className="event-state pointer-events-none flex w-label shrink-0 text-small text-text2">{session === undefined ? pending : <Handled domain={domain} id={session} />}</span>
+      {plugin.accounts && plugin.accounts.length > 1 && (
+        <span className="pointer-events-none w-label shrink-0 truncate text-small text-text2" title={event.account?.name}>
+          {event.account?.name}
+        </span>
+      )}
       <span className="event-origin pointer-events-none w-source shrink-0 truncate text-small text-text2">{source?.name}</span>
       <time dateTime={at} className="pointer-events-none w-time shrink-0 truncate text-right text-small text-text3 tabular-nums">
         {when(at)}

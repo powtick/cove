@@ -5,7 +5,7 @@ import { runDetached } from "../../../shared/detached";
 import { useT } from "../i18n";
 import { useModuleDomains } from "../nav/modules";
 import { openTask, startTask, useTasks } from "../tasks/store";
-import { DropMenu, MenuItem } from "../ui/ContextMenu";
+import { DropMenu, MenuGroup, MenuItem } from "../ui/ContextMenu";
 import { Switch } from "../ui/Form";
 import { Icon } from "../ui/Icon";
 import { ask, useReady } from "./api";
@@ -20,11 +20,13 @@ const button = "flex min-w-0 items-center gap-1 rounded-item text-base outline-n
 export function SourcePicker({
   label,
   observed,
+  accounts,
   selected,
   onChange,
   disabled = false,
 }: {
   label: string | undefined;
+  accounts: Plugin["accounts"];
   observed: readonly Source[];
   selected: Source[];
   onChange: (sources: Source[]) => void;
@@ -32,10 +34,21 @@ export function SourcePicker({
 }) {
   const t = useT();
   // In one order whatever is picked: no row moves under the pointer.
-  const options = new Map([...observed, ...selected].sort((a, b) => a.name.localeCompare(b.name)).map((s) => [s.id, s]));
-  if (options.size <= 1 && !selected.length) return null;
+  const key = (s: Source) => JSON.stringify([s.account, s.id]);
+  const options = new Map([...observed, ...selected].sort((a, b) => a.name.localeCompare(b.name)).map((s) => [key(s), s]));
+  if ((!options.size || (options.size === 1 && (accounts?.length ?? 0) <= 1)) && !selected.length) return null;
   const name = label || t("eventsUI.source");
   const all = t("eventsUI.all");
+  const item = (s: Source) => {
+    const active = selected.some((other) => key(other) === key(s));
+    return (
+      <MenuItem key={key(s)} closeOnClick={false} checked={active} disabled={disabled} onClick={() => onChange(active ? selected.filter((other) => key(other) !== key(s)) : [...selected, s])}>
+        {s.name}
+      </MenuItem>
+    );
+  };
+  const list = [...options.values()];
+  const nameOf = (s: Source) => [accounts && accounts.length > 1 && accounts.find((a) => a.id === s.account)?.name, s.name].filter(Boolean).join(" · ");
   return (
     <div className={row}>
       <span className="shrink-0">{name}</span>
@@ -46,7 +59,7 @@ export function SourcePicker({
         className={button}
         trigger={
           <>
-            <span className="truncate">{selected.map((s) => options.get(s.id)?.name).join(t("plugins.comma")) || all}</span>
+            <span className="truncate">{selected.map(nameOf).join(t("plugins.comma")) || all}</span>
             <Icon icon={ChevronDown} className="size-icon-sm shrink-0 text-text3" />
           </>
         }
@@ -55,14 +68,16 @@ export function SourcePicker({
             <MenuItem closeOnClick={false} checked={!selected.length} disabled={disabled} onClick={() => onChange([])}>
               {all}
             </MenuItem>
-            {[...options.values()].map((s) => {
-              const active = selected.some((other) => other.id === s.id);
-              return (
-                <MenuItem key={s.id} closeOnClick={false} checked={active} disabled={disabled} onClick={() => onChange(active ? selected.filter((other) => other.id !== s.id) : [...selected, s])}>
-                  {s.name}
-                </MenuItem>
-              );
-            })}
+            {accounts && accounts.length > 1
+              ? accounts.map((a) => {
+                  const group = list.filter((s) => s.account === a.id);
+                  return group.length ? (
+                    <MenuGroup key={a.slot} label={a.name}>
+                      {group.map(item)}
+                    </MenuGroup>
+                  ) : null;
+                })
+              : list.map(item)}
           </>
         }
       />
@@ -141,7 +156,14 @@ export function EventSettings({ domain, plugin, type, rule, sources }: { domain:
           {/* Only once the hub has it: refused, it was never there. */}
           {now && (
             <div className="empty:hidden">
-              <SourcePicker label={type.source_name} selected={(shown ?? now).sources ?? []} observed={sources} disabled={!ready} onChange={(list) => set(save(list), at + ":sources")} />
+              <SourcePicker
+                accounts={plugin.accounts}
+                label={type.source_name}
+                selected={(shown ?? now).sources ?? []}
+                observed={sources}
+                disabled={!ready}
+                onChange={(list) => set(save(list), at + ":sources")}
+              />
               <Told at={at + ":sources"} />
             </div>
           )}

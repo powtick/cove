@@ -65,6 +65,45 @@ function eventOf(plugin: string, i: number, { source, ...event }: Event): Plugin
   return { ...event, id: `${plugin}-${i}`, plugin, received_at: event.at, source: { id: source, name: source } };
 }
 
+function accountSample(plugins: Record<string, Record<string, Plugin>>, kept: Record<string, Kept>, manifests: Data["manifests"]) {
+  if (typeof location !== "undefined" && plugins.studio?.mail && kept.mail && manifests.github) {
+    const mode = new URLSearchParams(location.search).get("accounts");
+    if (mode) {
+      const { lang } = useStore.getState();
+      const fixture = lang === "zh" ? samplesZh.mail : samplesEn.mail;
+      const accounts = (mode === "one" ? fixture.names.slice(0, 1) : fixture.names).map((name, i) => ({
+        id: name,
+        name,
+        state: i === 1 ? ("login_expired" as const) : ("running" as const),
+        version: 1,
+        slot: name,
+      }));
+      const manifest = {
+        ...kept.mail.manifest,
+        login: true,
+        description: fixture.description,
+        config: manifests.github.config,
+        tools: fixture.tools.map(([name, title]) => ({
+          name: name ?? "",
+          title: title ?? "",
+          description: title ?? "",
+          input_schema: { type: "object" as const, properties: {} },
+          access: "read" as const,
+        })),
+      };
+      plugins.studio.mail = viewOf("mail", "mail", manifest, { accounts, account: accounts[0], icon: "mail" });
+      const input = kept.mail.events;
+      const events = Array.from({ length: 36 }, (_, i) => {
+        const base = input[i % input.length];
+        if (!base) throw new Error("Missing sample history");
+        const account = accounts[(i + 2) % accounts.length];
+        const project = i % 6 === 0;
+        return { ...base, id: "account-event-" + i, account, source: { id: project ? "project" : "INBOX", name: project ? fixture.project : fixture.inbox } };
+      });
+      kept.mail = { ...kept.mail, manifest, events };
+    }
+  }
+}
 function fresh(): Sample {
   const { dataset } = useStore.getState();
   const { manifests, installed, events, library, newer } = data();
@@ -98,6 +137,7 @@ function fresh(): Sample {
     plugins.studio.mail = viewOf("mail", "mail", manifest, { icon: "mail", account: { id: "sample", name: "team@example.org" } });
     kept.mail = { manifest, settings: {}, inbox: manifest.events.map(({ type }) => ({ type })), events: eventDemo() ? sampleHistory(useStore.getState().lang) : [], has_data: false };
   }
+  accountSample(plugins, kept, manifests);
   return { plugins, kept, libraries: { [library.domain]: [{ ...from, offers }] } };
 }
 
@@ -181,6 +221,14 @@ class Domain {
 
   answer({ plugin: ref, turn, values }: OpParams<"plugin/login_answer">): void {
     const plugin = this.find(ref);
+    if (plugin.accounts) {
+      const name = values.name ?? "";
+      const accounts = plugin.adding
+        ? [...plugin.accounts, { name, id: name, slot: name, version: 1, state: "running" as const }]
+        : plugin.accounts.map((a) => (a.login ? { ...a, login: undefined, state: "running" as const } : a));
+      this.put({ ...plugin, adding: undefined, accounts });
+      return;
+    }
     const login = plugin.login;
     if (!login) throw new CoveError("expired");
     if (Object.values(values).includes("wrong")) this.put({ ...plugin, login: { ...login, turn: turn + 1, error: "It does not accept this." } });
@@ -212,12 +260,14 @@ class Domain {
     return added;
   }
 
-  events({ plugin, type, after, event: id, entry, through, source, key, with_sources, limit = 50 }: OpParams<"plugin/events">): OpResult<"plugin/events"> {
+  events({ plugin, account, type, after, event: id, entry, through, source, key, with_sources, limit = 50 }: OpParams<"plugin/events">): OpResult<"plugin/events"> {
     const received = usePluginSample.getState().kept[plugin]?.events ?? [];
     const seen = through === undefined ? received : since(received, through);
     const ofType = seen.filter((event) => type === undefined || event.type === type);
-    const all = ofType.filter((e) => (!id || id === e.id) && (!entry || e.entry === entry) && (!key || key === e.key) && (!source || source === e.source?.id));
-    const sources = [...new Map(ofType.flatMap((e) => (e.source ? [[e.source.id, e.source] as const] : []))).values()];
+    const all = ofType.filter(
+      (e) => (!account || e.account?.id === account) && (!id || id === e.id) && (!entry || e.entry === entry) && (!key || key === e.key) && (!source || source === e.source?.id),
+    );
+    const sources = [...new Map(ofType.flatMap((e) => (e.source ? [[JSON.stringify([e.account?.id, e.source.id]), { ...e.source, account: e.account?.id }] as const] : []))).values()];
     const from = after === undefined ? 0 : all.findIndex((event) => event.id === after) + 1;
     const items = all.slice(from, from + limit);
     const last = items.at(-1);
@@ -295,7 +345,7 @@ const ANSWERS: Answers = {
     const manifest = data().newer[found.kind] ?? (data().manifests[found.kind] as PluginManifest);
     return domain.put({ ...found, installed_version: update ?? found.installed_version }, { manifest });
   },
-  "plugin/update": (domain, { plugin, settings, enabled, inbox }) => {
+  "plugin/update": (domain, { plugin, settings, enabled, inbox, account }) => {
     const found = domain.find(plugin);
     if (inbox) {
       const kept = usePluginSample.getState().kept[plugin];
@@ -304,12 +354,22 @@ const ANSWERS: Answers = {
       const events = kept?.events.map((e) => (e.type !== rule.type || (on && (!rule.sources || rule.sources.some((s) => s.id === e.source?.id))) ? e : { ...e, entry: undefined })) ?? [];
       return domain.put(found, { inbox: on ? [...rest, rule] : rest, events });
     }
+    if (account && found.accounts)
+      return domain.put({
+        ...found,
+        accounts: found.accounts.map((a) => (a.id === account ? { ...a, version: a.version + 1, state: enabled === undefined ? a.state : enabled ? "running" : "disabled" } : a)),
+      });
     if (settings) domain.put(found, { settings: settings as PluginSettings });
     return domain.put({ ...found, state: enabled === false ? "disabled" : domain.settled(found) });
   },
   "plugin/config_options": (_, { key }) => ({ options: key === "repositories" ? ["harbor", "lantern", "tidepool"].map((value) => ({ value, label: value })) : [] }),
   "plugin/restart": (domain, { plugin }) => domain.put({ ...domain.find(plugin), state: domain.settled(domain.find(plugin)) }),
-  "plugin/sign_out": (domain, { plugin }) => {
+  "plugin/sign_out": (domain, { plugin, account }) => {
+    const root = domain.find(plugin);
+    if (account && root.accounts) {
+      const accounts = root.accounts.filter((a) => a.id !== account);
+      return domain.put({ ...root, accounts, account: accounts[0] }, { events: usePluginSample.getState().kept[plugin]?.events.filter((e) => e.account?.id !== account) ?? [] });
+    }
     const { account: _, ...found } = domain.find(plugin);
     return domain.put({ ...found, state: "needs_login" });
   },
@@ -317,14 +377,24 @@ const ANSWERS: Answers = {
     domain.remove(plugin);
     return {};
   },
-  "plugin/login_start": (domain, { plugin }) => domain.put({ ...domain.find(plugin), login: { id: "sign-in", turn: 1, step: form() } }),
+  "plugin/login_start": (domain, { plugin, add, account }) => {
+    const root = domain.find(plugin);
+    if (!root.accounts) return domain.put({ ...root, login: { id: "sign-in", turn: 1, step: form() } });
+    const fixture = useStore.getState().lang === "zh" ? samplesZh.mail : samplesEn.mail;
+    const step: PluginLoginStep = {
+      kind: "form",
+      fields: fixture.fields.map((label, i) => ({ key: ["name", "token", "imap", "smtp"][i] ?? label, label, required: i < 2, ...(i === 1 && { type: "password" as const }) })),
+    };
+    const login = { id: "sign-in", turn: 1, step };
+    return domain.put(add ? { ...root, adding: login } : { ...root, accounts: root.accounts.map((a) => (a.id === account ? { ...a, login } : a)) });
+  },
   "plugin/login_answer": (domain, params) => {
     domain.answer(params);
     return {};
   },
   "plugin/login_cancel": (domain, { plugin }) => {
     const { login: _, ...found } = domain.find(plugin);
-    domain.put(found);
+    domain.put({ ...found, adding: undefined });
     return {};
   },
   "plugin/recent": (domain, { plugin }) => ({ events: domain.events({ plugin, limit: 3 }).items }),
