@@ -316,9 +316,108 @@ async def stream_v9(browser, base):
         await still(pg)
         assert await pg.locator("[data-async-reply-card] textarea").input_value() == "sounds good"
         assert await pg.evaluate("import('/src/data/async-replies.ts').then(m => m.useAsyncState.getState().nextInputId('h-err/s-v9', 'async-plain'))") == "async-retry:1:async-plain"
+        await inbox_questions(pg)
         assert pg.errors == [], pg.errors
     finally:
         await ctx.close()
+
+
+async def inbox_questions(pg):
+    """The same question in the conversation and a versioned inbox, including a second client's changes."""
+    await pg.evaluate("""async () => {
+        const { live } = await import('/src/data/live.ts');
+        const { useAsyncState } = await import('/src/data/async-replies.ts');
+        const feed = (await import('/src/data/live.ts')).feeds.of('h-err/s-v9');
+        feed.store.setState({snapshot:{...feed.store.getState().snapshot,inputs:[]}});
+        const { CoveError } = await import('/src/data/link.ts');
+        useAsyncState.getState().resetForTests();
+        const at = '2026-12-17T10:01:10Z';
+        const row = { id:'entry', kind:'pending', session:'s-v9', request:'async-ask', occurrence:at, at,
+          interaction_kind:'question', waits:false, seen:true, title:'Stream V9 check', version:1 };
+        window.questionInbox = (state, version, phase='live') => {
+          live.store.setState(s => {
+            const d = s.domains['h-err'];
+            return {domains:{...s.domains, 'h-err':{...d,
+              hello:{...d.hello, modules:['inbox'], constants:{}, client:{device:'d-1',id:'c1'}},
+              synced:{...d.synced,inbox:phase},
+              data:{...d.data,inbox:state ? {entry:{...row,state,version}} : {}}
+            }}};
+          });
+        };
+        window.questionWrites = [];
+        const link = live.link('h-err');
+        Object.defineProperty(link, 'ready', {value:true, configurable:true});
+        const request = link.request.bind(link);
+        link.request = async (op, p) => {
+          if (!op.startsWith('_cove/inbox/')) return request(op,p);
+          window.questionWrites.push([op,p]);
+          return new Promise((resolve,reject) => {
+            window.finishMark = state => {
+              if (!state) return reject(new CoveError('forbidden'));
+              window.questionInbox(state === 'done' ? null : state,p.version+1);
+              resolve({entry:{...row,state,version:p.version+1}});
+            };
+          });
+        };
+        window.questionInbox('open',1,'listing');
+    }""")
+    card = pg.locator('[data-async-question]')
+    reopen = pg.locator('[data-async-reopen="async-ask"]')
+    await still(pg)
+    assert await card.count() == 0
+    await pg.evaluate("questionInbox(null,1)")
+    await still(pg)
+    assert await card.count() == 0 and await reopen.count() == 1
+    await pg.evaluate("questionInbox('open',1)")
+    await card.wait_for()
+    await card.locator("textarea").fill("keep this")
+    await card.locator("textarea").press("Escape")
+    await click(pg, "[data-async-question-folded]")
+    assert await pg.evaluate("questionWrites") == []
+    await card.get_by_role("button", name="跳过").click()
+    assert await card.count() == 0
+    await pg.evaluate("finishMark(null)")
+    await card.wait_for()
+    assert await pg.locator('[data-ops-error="h-err/s-v9"]').count() == 1
+    await card.get_by_role("button", name="跳过").click()
+    await pg.evaluate("finishMark('done')")
+    await still(pg)
+    assert await card.count() == 0
+    # A fresh page has no local dismissals or pending moves to remember the close.
+    await pg.evaluate("""async () => {
+        const { useInbox } = await import('/src/inbox/store.ts');
+        useInbox.setState({moves:{}});
+        const { useAsyncState } = await import('/src/data/async-replies.ts');
+        useAsyncState.setState({dismissed:{}});
+    }""")
+    await still(pg)
+    assert await card.count() == 0
+    await reopen.click()
+    assert await card.locator("textarea").input_value() == "keep this"
+    await pg.evaluate("questionInbox('open',3)")
+    await card.locator('button[aria-label="稍后"]').click()
+    assert await card.count() == 0
+    await pg.evaluate("finishMark('later')")
+    await still(pg)
+    assert await card.count() == 0
+    await pg.evaluate("""async () => {
+      const { useInbox } = await import('/src/inbox/store.ts');
+      const { openEntry } = await import('/src/inbox/open.ts');
+      openEntry(useInbox.getState().entries.find(e => e.request === 'async-ask'));
+    }""")
+    await card.first.wait_for()
+    assert await card.first.locator("textarea").input_value() == "keep this"
+    await pg.evaluate("questionInbox('open',5)")
+    await still(pg)
+    assert await card.count() > 0
+    await pg.evaluate("questionInbox(null,6)")
+    await still(pg)
+    assert await card.count() == 0
+    assert await pg.evaluate("questionWrites") == [
+        ["_cove/inbox/done", {"entry":"entry","version":1}],
+        ["_cove/inbox/done", {"entry":"entry","version":1}],
+        ["_cove/inbox/later", {"entry":"entry","version":3}],
+    ]
 
 
 CASES = {

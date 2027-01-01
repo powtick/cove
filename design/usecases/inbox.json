@@ -2,6 +2,14 @@
   "version": 1,
   "topic": "inbox",
   "description": "What the inbox page shows (design/inbox.md): the tab each entry is under, the groups and their order, the counts, and the row of an entry just ticked off or put off while it can be undone. A group is [type, rows]; a row is [entry id, just moved]; a topic is [topic id, entry ids, count]. `mark`: the number on the icon, and whether there is something to read.",
+  "questions": [
+    { "id": "no-inbox", "enabled": false, "live": false, "dismissed": false, "show": true },
+    { "id": "local-close", "enabled": false, "live": false, "dismissed": true, "show": false },
+    { "id": "cached", "enabled": true, "live": false, "state": "open", "dismissed": false, "show": false },
+    { "id": "missing-or-closed", "enabled": true, "live": true, "dismissed": false, "show": false },
+    { "id": "deferred", "enabled": true, "live": true, "state": "later", "dismissed": false, "show": false },
+    { "id": "arrived-or-restored", "enabled": true, "live": true, "state": "open", "dismissed": true, "show": true }
+  ],
   "cases": [
     {
       "id": "by-type-newest-first",

@@ -40,6 +40,15 @@ export const UNDO_MS = 5000;
 /** @param {Matter} entry @returns {Tab} */
 export const tabOf = (entry) => (entry.state === "later" ? "later" : entry.kind === "done" ? "unread" : "todo");
 
+/**
+ * Only a live inbox can make a question appear automatically. A user can always reopen it explicitly.
+ * @param {boolean} enabled @param {boolean} live @param {string|undefined} state @param {boolean} dismissed
+ */
+export const showQuestion = (enabled, live, state, dismissed) => (enabled ? live && state === "open" : !dismissed);
+
+/** @param {Matter} entry */
+export const asyncQuestion = (entry) => entry.kind === "pending" && entry.card === "question" && !entry.waits;
+
 /** @param {Snapshot} snap @param {Matter} entry @returns {Session | undefined} */
 export const matterSession = (snap, entry) => snap.sessions.find((s) => s.id === entry.session) ?? snap.archived.find((s) => s.id === entry.session);
 

@@ -1,5 +1,5 @@
 import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CircleHelp, PenLine, Reply, X } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useContext, useEffect, useRef } from "react";
 import { runDetached } from "../../../shared/detached";
 import type { AsyncMessageInfo, AsyncQuestionItem } from "../conversation";
 import { asyncAllowsReply, asyncKey, EMPTY_ANSWER, formatAsyncAnswer, useAsyncState } from "../data/async-replies";
@@ -9,6 +9,8 @@ import { useT } from "../i18n";
 import type { Session } from "../shared";
 import { Icon } from "../ui/Icon";
 import { Button, HeadButton } from "./CardParts";
+
+import { Questions } from "./QuestionScope";
 
 interface AsyncDockProps {
   session: Session;
@@ -26,7 +28,7 @@ interface AsyncDockProps {
  */
 export function AsyncDock({ session, questions, hasBlockingCard, canCompose, working, caps }: AsyncDockProps) {
   const replyTarget = useAsyncState((s) => s.replyTarget[session.id]);
-  const dismissed = useAsyncState((s) => s.dismissed);
+  const scope = useContext(Questions);
   const localReceipts = useAsyncState((s) => s.localReceipts);
 
   if (hasBlockingCard || !canCompose) return null;
@@ -45,10 +47,11 @@ export function AsyncDock({ session, questions, hasBlockingCard, canCompose, wor
     );
   }
 
-  const active = [...(questions ?? [])].reverse().find((q) => {
+  const available = questions?.filter((q) => {
     const k = asyncKey(session.id, q.itemId);
-    return asyncAllowsReply(q.replyState ?? localReceipts[k]) && !dismissed[k];
+    return asyncAllowsReply(q.replyState ?? localReceipts[k]) && scope.visible(q.itemId);
   });
+  const active = available?.find((q) => q.itemId === scope.target) ?? available?.at(-1);
 
   if (!active?.questions?.length) return null;
 
@@ -150,7 +153,7 @@ function AsyncQuestionCard({
   const submitting = useAsyncState((s) => s.submitting[k] === true);
   const error = useAsyncState((s) => s.errors[k]);
   const updateQuestion = useAsyncState((s) => s.updateQuestion);
-  const dismissQuestion = useAsyncState((s) => s.dismissQuestion);
+  const scope = useContext(Questions);
 
   const index = Math.min(draft?.index ?? 0, questions.length - 1);
   const folded = draft?.folded === true;
@@ -166,6 +169,7 @@ function AsyncQuestionCard({
   const isLast = index === questions.length - 1;
 
   const setFolded = (next: boolean) => updateQuestion(session.id, itemId, questions.length, (d) => ({ ...d, folded: next }));
+  const later = () => (scope.enabled ? scope.close(itemId, "later") : setFolded(true));
   const setIndex = (next: number) => updateQuestion(session.id, itemId, questions.length, (d) => ({ ...d, index: next }));
   const toggleOption = (optIndex: number) =>
     updateQuestion(session.id, itemId, questions.length, (d) => ({
@@ -211,8 +215,8 @@ function AsyncQuestionCard({
             <HeadButton icon={ChevronRight} label={t("card.next")} disabled={isLast} onClick={() => setIndex(index + 1)} />
           </>
         )}
-        <HeadButton icon={X} label={t("detail.skip")} onClick={() => dismissQuestion(session.id, itemId)} />
-        <HeadButton icon={ChevronDown} label={t("async.later")} onClick={() => setFolded(true)} />
+        <HeadButton icon={X} label={t("detail.skip")} onClick={() => scope.close(itemId, "done")} />
+        <HeadButton icon={ChevronDown} label={t("async.later")} onClick={later} />
       </div>
       <div className="text-small font-semibold text-text select-text">{q.title}</div>
       {q.options && q.options.length > 0 && (
@@ -265,7 +269,7 @@ function AsyncQuestionCard({
           }}
           className="min-w-0 flex-1 resize-none bg-transparent text-small text-text outline-none placeholder:text-text3"
         />
-        <Button onClick={() => setFolded(true)}>{t("async.later")}</Button>
+        <Button onClick={later}>{t("async.later")}</Button>
         {several && !isLast && !canSubmit ? (
           <Button onClick={() => setIndex(index + 1)}>{t("detail.next")}</Button>
         ) : (

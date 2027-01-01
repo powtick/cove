@@ -52,6 +52,7 @@ The columns are those of [api.md §3](api.md#3-operations) and [§4.2](api.md#42
 
 - A plugin card sends `through` instead of `version` for Done and Later. It must identify a member of this live group. Only receipts up to and including that id change state. If newer events arrived, `entry` is the handled part with its own undo version and `remaining` is the original row with the newer events and their count. Both changes publish together. A fresh arrival wakes parts put off for the same thread together.
 - For list actions, an entry that changed since the person saw it stays as it is: `conflict { current }`, or without `current` when it is over. So nobody ticks off what they have not seen. Ticking off one that `waits` is `forbidden`.
+- With the module enabled the clients use only open entries in the synchronized list for automatic question cards. A missing entry can be over or still on its way. Either way the message can open the question manually. × calls `inbox/done` and Later calls `inbox/later`, each with the entry id and version.
 - Answering and replying are no operations of the inbox: `interaction/respond` and `session/prompt` do it, and the entry goes by itself.
 
 ```ts

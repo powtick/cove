@@ -21,7 +21,7 @@ export function useNoticePanel(session: string, timeline: Timeline | undefined, 
 
   // Opened from a notification about a card settled since: the conversation goes to that card's receipt
   // (components §13). Looked for once, when the turns are in; a card still waiting has none and is in the bottom area.
-  const noticeCard = useNoticeCard((s) => (s.card?.session === session ? s.card.interaction : null));
+  const noticeCard = useNoticeCard((s) => (s.card?.session === session && !s.card.question ? s.card.interaction : null));
   const turnsIn = timeline !== undefined;
   useEffect(() => {
     if (!noticeCard || !turnsIn) return;

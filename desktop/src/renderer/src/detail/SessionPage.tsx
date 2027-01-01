@@ -30,6 +30,7 @@ import { type Preview, useExtras, useTranscript } from "./extras";
 import { Loading } from "./Loading";
 import { OpsBanner } from "./OpsBanner";
 import { PageSession } from "./page-session";
+import { QuestionScope } from "./QuestionScope";
 import { Reader } from "./Reader";
 import { fullPage, usePanels } from "./SessionPanels";
 import { StepChecklist } from "./StepChecklist";
@@ -61,7 +62,9 @@ export function SessionPage(props: PageProps) {
   return (
     <PageSession value={props.found.session.id}>
       <CurrentWork value={timeline?.work ?? sample}>
-        <SessionBody {...props} problem={problem} timeline={timeline} />
+        <QuestionScope session={props.found.session}>
+          <SessionBody {...props} problem={problem} timeline={timeline} />
+        </QuestionScope>
       </CurrentWork>
     </PageSession>
   );

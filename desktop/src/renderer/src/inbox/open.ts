@@ -4,7 +4,7 @@ import { live } from "../data/live";
 import { pointAt } from "../data/notice-open";
 import { keep, lookUp } from "../data/peers";
 import { dismissEvent, showEvent } from "../events/panel";
-import { type Matter, matterSession } from "../shared";
+import { asyncQuestion, type Matter, matterSession } from "../shared";
 import { useStore } from "../store";
 import { openTask } from "../tasks/store";
 import { seeSample } from "./sample";
@@ -36,7 +36,7 @@ export function openEntry(entry: Matter): void {
     return;
   }
   if (!entry.seen) look(entry, session);
-  pointAt(session, entry.root, entry.kind === "pending" ? entry.request : undefined);
+  pointAt(session, entry.root, entry.kind === "pending" ? entry.request : undefined, asyncQuestion(entry));
   const { snap, openBeside } = useStore.getState();
   if (!live || matterSession(snap, entry)) return openBeside(session);
   // One closed long ago is not in the lists: it is read by its id first.

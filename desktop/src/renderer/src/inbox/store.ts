@@ -97,31 +97,44 @@ function forget(id: string, moved: Moved): void {
 const marks = new Marks();
 
 /** Shows the move at once and sends it. One that comes too late (the entry changed, or is over) leaves it as the hub has it. */
-function move(moved: Moved, to: Moved["to"], card?: { readonly of: Matter; readonly through: string }): void {
+function move(moved: Moved, to: Moved["to"], card?: { readonly of: Matter; readonly through: string }, question?: { session: string; refused: () => void }): void {
   const { entry } = moved;
   const { id } = entry;
   useInbox.setState((s) => ({ moves: { ...s.moves, [id]: moved } }));
-  setTimeout(() => {
-    forget(id, moved);
-    if (!useInbox.getState().moves[id]) marks.forget(id);
-  }, UNDO_MS);
-  useOpsState.getState().clearError(INBOX_OPS);
+  const expire = () =>
+    setTimeout(() => {
+      forget(id, moved);
+      if (!useInbox.getState().moves[id]) marks.forget(id);
+    }, UNDO_MS);
+  if (!question || !live) expire();
+  const errorKey = question?.session ?? INBOX_OPS;
+  useOpsState.getState().clearError(errorKey);
   recordAction({ action: markOp(to), entry: card?.of.id ?? id, ...(card && { through: card.through }) });
   if (!live) return moveSample(card?.of ?? entry, to, card?.through);
   const settled = marks
     .send(live, id, card?.of ?? entry, to, card?.through)
     // What a card showed is back as an entry of its own: that one is the row now.
-    .then((marked) => marked.id !== id && moved.back && forget(id, moved))
+    .then((marked) => {
+      if (marked.id !== id && moved.back) forget(id, moved);
+      if (question) expire();
+    })
     .catch((error: unknown) => {
+      if (question && useInbox.getState().moves[id] === moved) question.refused();
       forget(id, moved);
+      if (question) marks.forget(id);
       if (error instanceof CoveError && error.name === "conflict") return;
-      recordWriteFailure(INBOX_OPS, { hubId: entry.domain, op: `_cove/${markOp(to)}`, error });
+      recordWriteFailure(errorKey, { hubId: entry.domain, op: `_cove/${markOp(to)}`, error });
     });
   runDetached("inbox.move", settled);
 }
 
 /** Ticks an entry off, puts it off, or takes one that was put off back among the others. */
 export const moveEntry = (entry: Matter, to: Moved["to"]) => move({ entry, to }, to);
+
+/** Same optimistic move as the list, with failure shown in the conversation that initiated it. */
+export function moveQuestion(entry: Matter, to: "done" | "later", refused: () => void) {
+  if (entry.session) move({ entry, to }, to, undefined, { session: entry.session, refused });
+}
 
 /** What an event's card showed of its entry, from the latest event it had. */
 export interface Glimpse {
