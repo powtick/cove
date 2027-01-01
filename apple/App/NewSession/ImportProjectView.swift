@@ -8,8 +8,17 @@ struct ImportProjectView: View {
     let onChosen: (NewSessionProject) -> Void
     let onBack: () -> Void
 
+    private struct ImportRequest: Equatable {
+        let path: String
+        var create = false
+    }
+
     @State private var failure: SessionFailure?
-    @State private var importing: String?
+    @State private var importing: ImportRequest?
+    @State private var editedPath: String?
+    @State private var naming = false
+    @State private var projectName = ""
+    @FocusState private var editingPath: Bool
     @State private var loading = false
 
     private var page: ImportFolderPage? { browser.page }
@@ -24,17 +33,28 @@ struct ImportProjectView: View {
         List {
             if let page {
                 Section {
+                    pathField(page)
+                }
+                Section {
                     Button {
-                        importing = page.path
+                        restorePath()
+                        importing = ImportRequest(path: page.path)
                     } label: {
                         Label("Use this folder", systemImage: "folder.badge.plus")
                             .foregroundStyle(page.imported ? CoveTheme.Colors.text3 : CoveTheme.Colors.text)
                     }
-                    .buttonStyle(.coveLabelRow)
                     .disabled(page.imported)
-                    .frame(minHeight: CoveTheme.Size.hit)
-                    .listRowInsets(.vertical, 0)
+
+                    Button {
+                        restorePath()
+                        naming = true
+                    } label: {
+                        Label("New Project…", systemImage: "plus")
+                            .foregroundStyle(CoveTheme.Colors.text)
+                    }
+                    .accessibilityIdentifier("import-new-project")
                 }
+                .buttonStyle(.coveLabelRow)
             }
             if let failure {
                 Section {
@@ -60,10 +80,6 @@ struct ImportProjectView: View {
                         .buttonStyle(.coveLabelRow)
                         .foregroundStyle(CoveTheme.Colors.text)
                     }
-                } header: {
-                    Text(verbatim: page.path)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
                 }
             } else if showingDrives {
                 Section { folderRows }
@@ -87,10 +103,21 @@ struct ImportProjectView: View {
                 }
             }
         }
+        .alert("New Project", isPresented: $naming) {
+            TextField("", text: $projectName).accessibilityLabel("Name")
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+            Button("Create") {
+                guard let path = page?.projectPath(named: projectName) else { return }
+                importing = ImportRequest(path: path, create: true)
+            }
+            .disabled(page?.projectPath(named: projectName) == nil)
+            Button("Cancel", role: .cancel) { projectName = "" }
+        }
         .task(id: importing) {
             guard let importing else { return }
             let selectedDevice = deviceID
-            let result = await model.importProject(path: importing, onChosen: onChosen)
+            let result = await model.importProject(path: importing.path, create: importing.create, onChosen: onChosen)
             guard !Task.isCancelled, deviceID == selectedDevice else { return }
             failure = result
             self.importing = nil
@@ -103,6 +130,29 @@ struct ImportProjectView: View {
 
     private var deviceID: String? { model.target?.deviceID }
 
+    private func pathField(_ page: ImportFolderPage) -> some View {
+        TextField("", text: Binding(get: { editedPath ?? page.path }, set: { editedPath = $0 }))
+            .accessibilityLabel("Folder path")
+            .focused($editingPath)
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            .submitLabel(.go)
+            .onSubmit {
+                guard let path = editedPath, !path.isEmpty else {
+                    restorePath()
+                    return
+                }
+                Task { await load(after: nil, submitted: path) }
+            }
+            .accessibilityIdentifier("import-path")
+    }
+
+    private func restorePath() {
+        editingPath = false
+        editedPath = nil
+        failure = nil
+    }
+
     private var folderRows: some View {
         ForEach(browser.rows) { folder in
             folderRow(folder)
@@ -111,8 +161,9 @@ struct ImportProjectView: View {
 
     private func folderRow(_ folder: DirectoryEntryItem) -> some View {
         Button {
+            restorePath()
             if folder.isGitRepo {
-                importing = folder.path
+                importing = ImportRequest(path: folder.path)
             } else {
                 browser.enter(folder)
             }
@@ -146,15 +197,20 @@ struct ImportProjectView: View {
         .accessibilityValue(folder.isGitRepo ? String(localized: "Git repository") : "")
     }
 
-    private func load(after: String?) async {
+    private func load(after: String?, submitted: String? = nil) async {
         guard !loading, !showingDrives, let deviceID else { return }
         let location = browser.location
         loading = true
         defer { loading = false }
         do {
-            let loaded = try await model.folders(deviceID: deviceID, path: browser.path, after: after)
+            let loaded = try await model.folders(deviceID: deviceID, path: submitted ?? browser.path, after: after)
             guard !Task.isCancelled, browser.location == location, self.deviceID == deviceID else { return }
-            browser.receive(loaded, appending: after != nil)
+            if submitted != nil {
+                editedPath = nil
+                browser.open(loaded)
+            } else {
+                browser.receive(loaded, appending: after != nil)
+            }
             failure = nil
         } catch {
             guard !Task.isCancelled, browser.location == location, self.deviceID == deviceID else { return }

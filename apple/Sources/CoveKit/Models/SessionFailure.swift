@@ -98,7 +98,12 @@ public struct SessionFailure: Hashable, Sendable {
     /// A failed call: the reason comes from the stable error name only, never from the hub's wording.
     public init(action: Action, error: any Error, machine: String) {
         let kind = SessionWorkspaceService.classifyError(error)
-        let reason = action == .send ? Self.sendReason(Self.rpcError(error)?.name) : nil
+        let reason: Reason? =
+            switch action {
+            case .send: Self.sendReason(Self.rpcError(error)?.name)
+            case .importProject where Self.rpcError(error)?.matches(.fileExists) == true: .folderExists
+            default: nil
+            }
         self.init(
             action: action, reason: reason ?? Self.reason(for: kind, machine: machine), details: Self.details(of: error)
         )
@@ -219,6 +224,13 @@ public struct SessionFailure: Hashable, Sendable {
     /// The sentence on screen (no full stop, no error code).
     public var sentence: String {
         guard let reason else { return Self.actionText(action) }
+        if action == .openFolder && reason == .gone {
+            return NSLocalizedString("Couldn't open the folder: it doesn't exist", comment: "")
+        }
+        if action == .importProject && reason == .folderExists {
+            return NSLocalizedString(
+                "Couldn't create the project: a file or folder with that name already exists", comment: "")
+        }
         switch reason {
         case .unknownSubagent, .invalidTarget, .agentNotIdle, .unknownTask, .notStoppable, .stopInvalidTarget,
             .stopAllUnavailable,

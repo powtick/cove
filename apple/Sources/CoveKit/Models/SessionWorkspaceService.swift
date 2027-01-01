@@ -226,11 +226,12 @@ public enum SessionWorkspaceService {
     public static func registerRepository(
         client: DomainClient,
         deviceID: String,
-        path: String
+        path: String,
+        create: Bool = false
     ) async throws -> CoveWorkspace {
         let result = try await client.call(
             CoveOps.repoAdd,
-            RepoAddParams(device: deviceID, path: path)
+            RepoAddParams(device: deviceID, path: path, create: create ? true : nil)
         )
         return result.workspace
     }

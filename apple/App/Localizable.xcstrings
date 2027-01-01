@@ -7071,6 +7071,56 @@
         }
       }
     },
+    "New Project…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新建项目…"
+          }
+        }
+      }
+    },
+    "New Project": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新建项目"
+          }
+        }
+      }
+    },
+    "Couldn't create the project: a file or folder with that name already exists": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法新建项目：已有同名文件或文件夹"
+          }
+        }
+      }
+    },
+    "Folder path": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "目录路径"
+          }
+        }
+      }
+    },
+    "Couldn't open the folder: it doesn't exist": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法打开文件夹：文件夹不存在"
+          }
+        }
+      }
+    },
     "Use this folder": {
       "localizations": {
         "zh-Hans": {

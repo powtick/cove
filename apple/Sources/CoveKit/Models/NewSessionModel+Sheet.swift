@@ -6,6 +6,7 @@ public struct ImportFolderPage: Hashable, Sendable {
     public let path: String
     public let platform: Device.Platform
     public var title: String { SessionPath.name(path, platform: platform) }
+
     /// The folder itself is already a project.
     public let imported: Bool
     public let folders: [DirectoryEntryItem]
@@ -26,6 +27,20 @@ public struct ImportFolderPage: Hashable, Sendable {
         self.folders = folders
         self.next = next
         self.drives = platform == .windows ? drives : []
+    }
+
+    /// Validate the single name before joining. A slash must never silently choose another parent.
+    public func projectPath(named name: String) -> String? {
+        guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, name != ".", name != "..",
+            !name.contains("/"), !name.contains("\\"), !name.contains("\0")
+        else { return nil }
+        if platform == .windows {
+            guard name.rangeOfCharacter(from: CharacterSet(charactersIn: "<>:\"|?*")) == nil,
+                !name.hasSuffix("."), !name.hasSuffix(" "),
+                name.range(of: #"(?i)^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)"#, options: .regularExpression) == nil
+            else { return nil }
+        }
+        return DevicePath.join(path, name, platform: platform)
     }
 }
 
@@ -66,11 +81,13 @@ extension NewSessionModel {
 
     /// Imports a folder on the target's device (`repo/add`) and makes it the target: a repository at its main
     /// checkout, a plain folder as itself. Returns what went wrong, for the import page to say.
-    public func importProject(path: String, onChosen: ((NewSessionProject) -> Void)? = nil) async -> SessionFailure? {
+    public func importProject(path: String, create: Bool = false, onChosen: ((NewSessionProject) -> Void)? = nil) async
+        -> SessionFailure?
+    {
         guard !Task.isCancelled, let coordinator, let target else { return nil }
         do {
             let workspace = try await coordinator.addRepository(
-                domainID: target.domainID, deviceID: target.deviceID, path: path)
+                domainID: target.domainID, deviceID: target.deviceID, path: path, create: create)
             guard !Task.isCancelled, self.target?.domainID == target.domainID,
                 self.target?.deviceID == target.deviceID
             else { return nil }

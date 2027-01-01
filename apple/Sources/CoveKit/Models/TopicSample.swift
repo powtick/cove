@@ -26,13 +26,32 @@
             switch method {
             case CoveOps.fsBrowse.name:
                 let request = try params.decode(as: FsBrowseParams.self)
-                let folders: [FsBrowseResult.ItemResult] =
-                    request.path == nil ? [.init(name: "docs", isRepo: false)] : []
-                return try JSONValue(encoding: FsBrowseResult(items: folders, path: request.path ?? "/home/dev/code"))
+                let home = "/home/dev/code"
+                var path = request.path ?? home
+                if path == "~" || path.hasPrefix("~/") { path = home + path.dropFirst() }
+                let folders: [FsBrowseResult.ItemResult]
+                switch path {
+                case home:
+                    folders = [
+                        .init(name: "docs", isRepo: false), .init(name: "ledger", isRepo: true),
+                        .init(name: "projects", isRepo: false), .init(name: "tools", isRepo: false),
+                    ]
+                case home + "/projects":
+                    folders = [.init(name: "archive", isRepo: false)]
+                case home + "/docs", home + "/projects/archive", home + "/tools", home + "/ledger":
+                    folders = []
+                default:
+                    throw CoveCallError.rpc(.init(code: -32004, message: "not_found", data: .init(name: "not_found")))
+                }
+                return try JSONValue(encoding: FsBrowseResult(items: folders, path: path))
             case CoveOps.repoAdd.name:
                 let request = try params.decode(as: RepoAddParams.self)
+                if request.create == true, request.path == "/home/dev/code/projects/archive" {
+                    throw CoveCallError.rpc(
+                        .init(code: -32004, message: "file_exists", data: .init(name: "file_exists")))
+                }
                 let workspace = CoveWorkspace(
-                    id: "docs", device: request.device, kind: .dir,
+                    id: request.create == true ? "created" : "docs", device: request.device, kind: .dir,
                     name: SessionPath.name(request.path), path: request.path, worktrees: [])
                 return try JSONValue(encoding: RepoAddResult(workspace: workspace))
             case CoveOps.topicRepos.name:

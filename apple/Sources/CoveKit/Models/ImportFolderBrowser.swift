@@ -29,6 +29,19 @@ public struct ImportFolderBrowser: Sendable {
         rows = appending ? rows + page.folders : page.folders
     }
 
+    /// A typed path replaces the trail only when its page has loaded. Keep the initial drive list.
+    public mutating func open(_ page: ImportFolderPage) {
+        trail.removeAll()
+        location = destination(page.path, platform: page.platform)
+        self.page = page
+        rows = page.folders
+    }
+
+    private func destination(_ path: String, platform: Device.Platform) -> Location {
+        if let home, DevicePath.samePath(path, home, platform: platform) { return .home }
+        return .directory(path)
+    }
+
     public mutating func enter(_ folder: DirectoryEntryItem) {
         trail.append(location)
         show(.directory(folder.path))
@@ -49,8 +62,15 @@ public struct ImportFolderBrowser: Sendable {
             show(.thisPC)
             return true
         }
-        guard let parent = trail.popLast() else { return false }
-        show(parent)
+        if let previous = trail.popLast() {
+            show(previous)
+            return true
+        }
+        // A jump may have landed several levels down or entirely outside home.
+        guard !atHomeOrRoot, let page, let parent = DevicePath.parent(page.path, platform: page.platform) else {
+            return false
+        }
+        show(destination(parent, platform: page.platform))
         return true
     }
 

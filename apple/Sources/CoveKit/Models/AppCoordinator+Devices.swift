@@ -190,14 +190,17 @@ extension AppCoordinator {
 
     /// Registers a browsed folder or repository on a node via `_cove/repo/add` and refreshes worktrees.
     @discardableResult
-    public func addRepository(domainID: String, deviceID: String, path: String) async throws -> CoveWorkspace {
+    public func addRepository(domainID: String, deviceID: String, path: String, create: Bool = false) async throws
+        -> CoveWorkspace
+    {
         guard let runtime = runtimes[domainID] else {
             throw CoveCallError.notConnected
         }
         let workspace = try await SessionWorkspaceService.registerRepository(
             client: runtime.client,
             deviceID: deviceID,
-            path: path
+            path: path,
+            create: create
         )
         runtime.model.upsertWorkspace(workspace)
         runtime.startRefetch(for: TopicKey(topic: .worktrees))
