@@ -45,7 +45,7 @@ interface Place {
   readonly detail?: OpResult<"plugin/get">;
   /** The kind of events that is open, and its page. */
   readonly type?: string | undefined;
-  readonly events?: Shown<OpResult<"plugin/events">> | undefined;
+  readonly events?: Shown<OpResult<"plugin/events"> & { filter: string | undefined }> | undefined;
 }
 
 interface PluginsState {

@@ -61,3 +61,6 @@ export function Permissions({ hosts, tools }: { hosts: readonly string[]; tools:
     </ul>
   );
 }
+
+export const eventRow = "flex min-h-option min-w-0 items-center justify-between gap-2 px-2 text-base";
+export const eventButton = "flex min-w-0 items-center gap-1 rounded-item text-base outline-none hover:text-text focus-visible:inset-ring focus-visible:inset-ring-ring";

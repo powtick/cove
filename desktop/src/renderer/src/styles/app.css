@@ -1818,14 +1818,30 @@ input {
 [data-paged] {
   min-height: calc(10 * var(--spacing-row));
 }
-/* The title keeps `label` of its row: the source gives way first, then how far it is. */
-@container event-history (max-width: 567px) {
+/* Leave a label for the title. An account takes one extra label and a gap (168 + 16). */
+@container event-history (width < 752px) {
+  .event-history[data-accounts] .event-origin {
+    display: none;
+  }
+}
+@container event-history (width < 632px) {
+  .event-history[data-accounts] .event-state {
+    display: none;
+  }
+}
+@container event-history (width < 568px) {
   .event-origin {
     display: none;
   }
 }
-@container event-history (max-width: 447px) {
+@container event-history (width < 448px) {
+  .event-account,
   .event-state {
+    display: none;
+  }
+}
+@container event-history (width < 264px) {
+  .event-history time {
     display: none;
   }
 }

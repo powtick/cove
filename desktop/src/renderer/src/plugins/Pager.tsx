@@ -28,13 +28,13 @@ export function usePages<T extends Read>(read: (after: string | undefined) => Pr
   const wanted = useRef(first?.trail ?? start);
   const asked = useRef(0);
   const turn = useCallback(
-    (to?: Trail) => {
+    (to?: Trail, fetchPage = read) => {
       const ticket = ++asked.current;
       if (to) wanted.current = to;
       const trail = wanted.current;
       runDetached(
         "plugins.events",
-        read(trail.at(-1)).then(
+        fetchPage(trail.at(-1)).then(
           (result) => {
             if (ticket !== asked.current) return;
             setError(undefined);
@@ -66,7 +66,7 @@ export const paged = (page: Shown<Read>) => ({ "data-paged": single(page) ? unde
 export function Pager<T extends Read>({ page, total, error, turn }: { page: Shown<T>; total: number | undefined; error: unknown; turn: (to: Trail) => void }) {
   const t = useT();
   const { trail, items, next } = page;
-  if (single(page)) return null;
+  if (single(page)) return error === undefined ? null : <InlineError {...failureText(t, error, "inbox.readFailed")} />;
   const offset = (trail.length - 1) * PAGE;
   return (
     <div className="-mr-1 flex items-center gap-1 text-small text-text3 tabular-nums">

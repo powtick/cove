@@ -409,8 +409,140 @@ async def event_automation(browser, base):
         await p.close()
 
 
+async def account_status(browser, base, failed):
+    mode = "failed" if failed else "empty"
+    p = await open_plugins(browser, base, "&data=topics&lang=zh&card=event&accounts=" + mode)
+    try:
+        studio = domain(p, "studio")
+        mail = studio.get_by_role("button", name="邮箱", exact=True)
+        row = studio.locator("li").filter(has=p.get_by_role("button", name="邮箱", exact=True))
+        await expect(row.locator(".text-err" if failed else ".text-text2").filter(
+            has_text="停止运行" if failed else "未登录")).to_be_visible()
+        await mail.click()
+        await expect(p.locator("[data-account]")).to_have_count(0)
+        await expect(p.get_by_role("button", name="添加账号")).to_be_visible()
+        if failed:
+            await expect(p.get_by_role("status")).to_contain_text("Connection refused")
+            await expect(p.get_by_role("button", name="重启", exact=True)).to_be_visible()
+        else:
+            await expect(p.get_by_role("button", name="登录", exact=True)).to_have_count(0)
+        assert not p.errors, p.errors
+    finally:
+        await p.close()
+
+
+async def account_columns(p, filtered):
+    await still(p)
+    history = p.locator(".event-history")
+    cells = await history.locator("li").evaluate_all("""rows => rows.map(row => [...row.children]
+        .filter(c => c.tagName !== "BUTTON" && c.offsetWidth)
+        .map(c => { const r = c.getBoundingClientRect(); return [r.left, r.right, r.width, c.title] }))""")
+    assert cells
+    for columns in cells:
+        assert columns[0][2] >= 168, columns
+        assert all(a[1] <= b[0] for a, b in zip(columns, columns[1:])), columns
+        if filtered:
+            assert not any("@" in col[3] for col in columns), columns
+    if not filtered and (await history.bounding_box())["width"] > 752:
+        assert any("@" in col[3] for col in cells[0]), cells[0]
+
+
+async def open_accounts(browser, base):
+    p = await open_plugins(browser, base, "&data=topics&lang=zh&card=event&accounts=three", 1400)
+    await hold_hub(p)
+    await domain(p, "studio").get_by_role("button", name="邮箱", exact=True).click()
+    await p.get_by_role("button", name="收到新邮件", exact=True).click()
+    await expect(p.locator(".event-history li")).to_have_count(10)
+    return p
+
+
+async def account_layout(browser, base):
+    p = await open_accounts(browser, base)
+    try:
+        await account_columns(p, False)
+        await p.locator(".event-history [data-row]").first.click(position={"x": 16, "y": 10})
+        await p.locator("[data-event-card]").wait_for()
+        for width in (1320, 1120, 900):
+            await p.set_viewport_size({"width": width, "height": 820})
+            await account_columns(p, False)
+        await p.keyboard.press("Escape")
+        await p.locator("[data-event-card]").wait_for(state="detached")
+        await account_columns(p, False)
+        assert not p.errors, p.errors
+    finally:
+        await p.close()
+
+
+async def account_form(browser, base):
+    p = await open_accounts(browser, base)
+    try:
+        await p.get_by_role("button", name="新建自动化", exact=True).click()
+        editor = p.get_by_role("main", name="新建自动化")
+        await editor.get_by_role("button", name="文件夹", exact=True).wait_for()
+        await still(p)
+        async def position(name):
+            return await editor.get_by_role("button", name=name, exact=True).evaluate("""el => {
+                const label = el.parentElement.firstElementChild
+                return [label.getBoundingClientRect().left, el.getBoundingClientRect().right,
+                        getComputedStyle(label).fontSize, getComputedStyle(label).color]
+            }""")
+        account, folder = await position("账号"), await position("文件夹")
+        assert account == folder, (account, folder)
+        assert not p.errors, p.errors
+    finally:
+        await p.close()
+
+
+async def account_filter(browser, base):
+    p = await open_accounts(browser, base)
+    try:
+        history = p.locator(".event-history")
+        rows = history.locator("li")
+        before = await rows.all_text_contents()
+        choose = p.locator("[data-filter] button")
+        folder = p.get_by_role("button", name="文件夹", exact=True)
+        for error in ("timed_out", None):
+            await p.evaluate("hub.hold('plugin/events')")
+            await choose.click()
+            await p.get_by_role("menuitem", name="team@example.net").last.click()
+            await p.wait_for_function("hub.held['plugin/events'].asked")
+            await still(p)
+            assert before == await rows.all_text_contents()
+            await expect(folder).to_be_visible()
+            await expect(choose).to_contain_text("全部")
+            await p.evaluate("(error) => hub.go('plugin/events', error)", error)
+            if error:
+                await p.get_by_role("status").first.wait_for()
+                await expect(choose).to_contain_text("全部")
+                assert await rows.all_text_contents() == before
+        await expect(choose).to_contain_text("team@example.net")
+        await expect(p.get_by_text("1–10 / 12", exact=True)).to_be_visible()
+        await account_columns(p, True)
+        await history.locator("[data-row]").first.click(position={"x": 16, "y": 10})
+        await p.locator("[data-event-card]").wait_for()
+        await p.set_viewport_size({"width": 1120, "height": 820})
+        await account_columns(p, True)
+        await p.keyboard.press("Escape")
+        await p.locator("[data-event-card]").wait_for(state="detached")
+        await p.get_by_role("button", name="下一页").click()
+        await expect(rows).to_have_count(2)
+        await p.locator("nav button[aria-label^=收件箱]").first.click()
+        await p.locator("nav button[aria-label^=插件]").first.click()
+        await expect(choose).to_contain_text("team@example.net")
+        await expect(p.get_by_text("11–12 / 12", exact=True)).to_be_visible()
+        await account_columns(p, True)
+        assert not p.errors, p.errors
+    finally:
+        await p.close()
+
+
 async def accounts(browser, base):
-    """A private install has the same account actions and server-side pagination."""
+    """An installation keeps its status, account controls and filtered history at every width."""
+    await account_layout(browser, base)
+    await account_form(browser, base)
+    await account_filter(browser, base)
+    for failed in (True, False):
+        await account_status(browser, base, failed)
     for mode in ("one", "three"):
         p = await open_plugins(browser, base, "&data=topics&lang=zh&card=event&accounts=" + mode)
         try:

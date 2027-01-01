@@ -66,43 +66,47 @@ function eventOf(plugin: string, i: number, { source, ...event }: Event): Plugin
 }
 
 function accountSample(plugins: Record<string, Record<string, Plugin>>, kept: Record<string, Kept>, manifests: Data["manifests"]) {
-  if (typeof location !== "undefined" && plugins.studio?.mail && kept.mail && manifests.github) {
-    const mode = new URLSearchParams(location.search).get("accounts");
-    if (mode) {
-      const { lang } = useStore.getState();
-      const fixture = lang === "zh" ? samplesZh.mail : samplesEn.mail;
-      const accounts = (mode === "one" ? fixture.names.slice(0, 1) : fixture.names).map((name, i) => ({
-        id: name,
-        name,
-        state: i === 1 ? ("login_expired" as const) : ("running" as const),
-        version: 1,
-        slot: name,
-      }));
-      const manifest = {
-        ...kept.mail.manifest,
-        login: true,
-        description: fixture.description,
-        config: manifests.github.config,
-        tools: fixture.tools.map(([name, title]) => ({
-          name: name ?? "",
-          title: title ?? "",
-          description: title ?? "",
-          input_schema: { type: "object" as const, properties: {} },
-          access: "read" as const,
-        })),
-      };
-      plugins.studio.mail = viewOf("mail", "mail", manifest, { accounts, account: accounts[0], icon: "mail" });
-      const input = kept.mail.events;
-      const events = Array.from({ length: 36 }, (_, i) => {
-        const base = input[i % input.length];
-        if (!base) throw new Error("Missing sample history");
-        const account = accounts[(i + 2) % accounts.length];
-        const project = i % 6 === 0;
-        return { ...base, id: "account-event-" + i, account, source: { id: project ? "project" : "INBOX", name: project ? fixture.project : fixture.inbox } };
-      });
-      kept.mail = { ...kept.mail, manifest, events };
-    }
-  }
+  if (typeof location === "undefined" || !plugins.studio?.mail || !kept.mail || !manifests.github) return;
+  const mode = new URLSearchParams(location.search).get("accounts");
+  if (!mode) return;
+  const { lang } = useStore.getState();
+  const fixture = lang === "zh" ? samplesZh.mail : samplesEn.mail;
+  const empty = mode === "empty" || mode === "failed";
+  const accounts = (empty ? [] : mode === "one" ? fixture.names.slice(0, 1) : fixture.names).map((name, i) => ({
+    id: name,
+    name,
+    state: i === 1 ? ("login_expired" as const) : ("running" as const),
+    version: 1,
+    slot: name,
+  }));
+  const manifest = {
+    ...kept.mail.manifest,
+    login: true,
+    description: fixture.description,
+    config: manifests.github.config,
+    tools: fixture.tools.map(([name, title]) => ({
+      name: name ?? "",
+      title: title ?? "",
+      description: title ?? "",
+      input_schema: { type: "object" as const, properties: {} },
+      access: "read" as const,
+    })),
+  };
+  plugins.studio.mail = viewOf("mail", "mail", manifest, {
+    accounts,
+    account: accounts[0],
+    icon: "mail",
+    ...(mode === "failed" ? { state: "failed", problem: "Connection refused" } : empty ? { state: "needs_login" } : {}),
+  });
+  const input = kept.mail.events;
+  const events = Array.from({ length: empty ? 0 : 36 }, (_, i) => {
+    const base = input[i % input.length];
+    if (!base) throw new Error("Missing sample history");
+    const account = accounts[(i + 2) % accounts.length];
+    const project = i % 6 === 0;
+    return { ...base, id: "account-event-" + i, account, source: { id: project ? "project" : "INBOX", name: project ? fixture.project : fixture.inbox } };
+  });
+  kept.mail = { ...kept.mail, manifest, events };
 }
 function fresh(): Sample {
   const { dataset } = useStore.getState();

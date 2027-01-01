@@ -9,13 +9,10 @@ import { DropMenu, MenuGroup, MenuItem } from "../ui/ContextMenu";
 import { Switch } from "../ui/Form";
 import { Icon } from "../ui/Icon";
 import { ask, useReady } from "./api";
-import { RowFailure } from "./Parts";
+import { eventButton as button, RowFailure, eventRow as row } from "./Parts";
 import { usePluginPages } from "./store";
 
 type Source = NonNullable<PluginEvent["source"]>;
-const row = "flex min-h-option min-w-0 items-center justify-between gap-2 px-2 text-base";
-const button = "flex min-w-0 items-center gap-1 rounded-item text-base outline-none hover:text-text focus-visible:inset-ring focus-visible:inset-ring-ring";
-
 /** Keep filters editable even after their last event has expired. */
 export function SourcePicker({
   label,

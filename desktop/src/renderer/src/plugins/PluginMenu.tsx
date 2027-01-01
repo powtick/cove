@@ -8,7 +8,7 @@ import { DropMenu, MenuItem, MenuSeparator } from "../ui/ContextMenu";
 import { Button } from "../ui/Form";
 import { Icon } from "../ui/Icon";
 import { type Account, ask, forAccount, ownerOf } from "./api";
-import { Part } from "./Parts";
+import { eventButton, eventRow, Part } from "./Parts";
 import { attempt, folderOf, upgradeFromFolder, usePluginPages } from "./store";
 import { type Remedy, remedyLabel, troubleOf } from "./text";
 
@@ -165,12 +165,14 @@ export function AccountPicker({
   plugin,
   value,
   choose,
+  form = false,
   required = false,
   unavailable = false,
 }: {
   plugin: Plugin;
   value: string | undefined;
   choose: (id?: string) => void;
+  form?: boolean;
   required?: boolean;
   unavailable?: boolean;
 }) {
@@ -179,11 +181,12 @@ export function AccountPicker({
   if (rows.length < 2 && !unavailable && !value) return null;
   const title = unavailable ? t("plugins.removedAccount") : (rows.find((a) => a.id === value)?.name ?? (required ? t("plugins.pickAccount") : t("eventsUI.all")));
   return (
-    <div className="flex min-h-option min-w-0 items-center gap-1 text-small text-text2">
-      <span>{t("plugins.account")}</span>
+    <div className={form ? eventRow : "flex min-h-option min-w-0 items-center gap-1 text-small text-text2"}>
+      <span className="shrink-0">{t("plugins.account")}</span>
       <DropMenu
         label={t("plugins.account")}
-        className="flex min-w-0 items-center gap-tight rounded-item px-1 text-text hover:bg-fill"
+        align={form ? "end" : "start"}
+        className={form ? eventButton : "flex min-w-0 items-center gap-tight rounded-item px-1 text-text hover:bg-fill"}
         trigger={
           <>
             <span className="truncate">{title}</span>

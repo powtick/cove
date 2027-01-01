@@ -142,7 +142,7 @@ function Installed({ domain, id }: { domain: string; id: string }) {
         {plugin.update !== undefined && <Upgrade domain={domain} plugin={plugin} version={plugin.update} out={out} />}
       </Head>
       <RowFailure at={`plugin:${id}`} />
-      {!plugin.accounts && <TroubleBar domain={domain} plugin={plugin} out={out} />}
+      {(!plugin.accounts || (!plugin.accounts.length && plugin.state === "failed")) && <TroubleBar domain={domain} plugin={plugin} out={out} />}
       <p className="m-0 text-base text-text">{plugin.description}</p>
       {plugin.accounts && <Accounts domain={domain} plugin={plugin} out={out} />}
       {detail ? (

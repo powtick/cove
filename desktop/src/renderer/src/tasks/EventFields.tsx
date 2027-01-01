@@ -167,6 +167,7 @@ export function EventFields({
       </Field>
       {catalog.plugin && (
         <AccountPicker
+          form
           plugin={catalog.plugin}
           value={event.account}
           unavailable={!!event.unavailable}

@@ -84,60 +84,55 @@ function EventTypeRow({ domain, plugin, type, rule, open, onToggle }: { domain: 
 }
 
 /** The latest of a kind. What arrives has the page on screen read again by its cursor, so an older one stays where it is. */
-function useReceived(domain: string, plugin: string, type: string, version: number, account: string | undefined) {
+function useReceived(domain: string, plugin: Plugin, type: string) {
   const ready = useReady(domain);
-  const read = useCallback((after: string | undefined) => ask(domain, "plugin/events", { plugin, type, account, limit: PAGE, with_sources: true, after }), [domain, plugin, type, account]);
-  const { page, error, turn } = usePages(read, [undefined], account ? undefined : usePluginPages.getState().place.events);
+  const { id, accounts, version } = plugin;
+  const fetchPage = useCallback(
+    async (after: string | undefined, filter: string | undefined) => ({
+      ...(await ask(domain, "plugin/events", { plugin: id, type, account: filter, limit: PAGE, with_sources: true, after })),
+      filter,
+    }),
+    [domain, id, type],
+  );
+  const read = useCallback((after: string | undefined) => fetchPage(after, usePluginPages.getState().place.events?.filter), [fetchPage]);
+  const { page, error, turn } = usePages(read, [undefined], usePluginPages.getState().place.events);
   useEffect(() => {
-    if (page && !account) leaveAt({ events: page });
-  }, [page, account]);
+    if (page) leaveAt({ events: page });
+  }, [page]);
+  const choose = useCallback((account?: string) => turn([undefined], (after) => fetchPage(after, account)), [turn, fetchPage]);
   const refresh = useCallback(() => {
-    if (ready) turn();
-  }, [ready, turn]);
+    if (!ready) return;
+    const selected = usePluginPages.getState().place.events?.filter;
+    if (selected && (!accounts || accounts.length < 2 || !accounts.some((a) => a.id === selected))) choose();
+    else turn();
+  }, [ready, turn, accounts, choose]);
   // A changed filter may also have removed the pending labels.
   // biome-ignore lint/correctness/useExhaustiveDependencies: reread after each settings change.
   useEffect(refresh, [refresh, version]);
-  useEventsChanged(domain, plugin, refresh);
-  return { page, error, turn, again: ready ? turn : undefined };
+  useEventsChanged(domain, id, refresh);
+  return { page, error, turn, choose, again: ready ? turn : undefined };
 }
 
 function Received({ domain, plugin, type, rule }: { domain: string; plugin: Plugin; type: PluginEventType; rule: RuleRead }) {
-  const [selected, choose] = useState<string>();
-  const account = plugin.accounts && plugin.accounts.length > 1 ? plugin.accounts.find((a) => a.id === selected)?.id : undefined;
-  return <History key={JSON.stringify(account ?? null)} domain={domain} plugin={plugin} type={type} rule={rule} account={account} choose={choose} />;
-}
-function History({
-  domain,
-  plugin,
-  type,
-  rule,
-  account,
-  choose,
-}: {
-  domain: string;
-  plugin: Plugin;
-  type: PluginEventType;
-  rule: RuleRead;
-  account: string | undefined;
-  choose: (id?: string) => void;
-}) {
   const t = useT();
-  const { page, error, turn, again } = useReceived(domain, plugin.id, type.type, plugin.version, account);
+  const { page, error, turn, choose, again } = useReceived(domain, plugin, type.type);
+  const multiple = (plugin.accounts?.length ?? 0) > 1;
+  const showAccount = multiple && !page?.filter;
   return (
     <div className="flex flex-col pb-1">
       <EventSettings domain={domain} plugin={plugin} type={type} rule={rule} sources={page?.sources ?? []} />
-      {plugin.accounts && plugin.accounts.length > 1 && (
+      {multiple && (
         <div data-filter="">
-          <AccountPicker plugin={plugin} value={account} choose={choose} />
+          <AccountPicker plugin={plugin} value={page?.filter} choose={choose} />
         </div>
       )}
       {!page && <Unread error={error} again={again} />}
       {page?.items.length === 0 && <p className="m-0 py-1 text-base text-text3">{t("plugins.noEvents")}</p>}
       {page && (
         <>
-          <ul className="event-history m-0 list-none p-0" {...paged(page)}>
+          <ul data-accounts={showAccount ? "" : undefined} className="event-history m-0 list-none p-0" {...paged(page)}>
             {page.items.map((event) => (
-              <EventRow key={event.id} domain={domain} plugin={plugin} event={event} />
+              <EventRow key={event.id} domain={domain} plugin={plugin} event={event} showAccount={showAccount} />
             ))}
           </ul>
           <Pager page={page} total={page.total} error={error} turn={turn} />
@@ -148,7 +143,7 @@ function History({
 }
 
 /** What it says and who, how far it is, where it came from and when, each in its column: a page turned moves none of them. */
-function EventRow({ event, domain, plugin }: { event: PluginEvent; domain: string; plugin: Plugin }) {
+function EventRow({ event, domain, plugin, showAccount }: { event: PluginEvent; domain: string; plugin: Plugin; showAccount: boolean }) {
   const t = useT();
   const when = useWhen();
   const on = useEventPanel((s) => s.open.plugins?.row === event.id);
@@ -169,9 +164,9 @@ function EventRow({ event, domain, plugin }: { event: PluginEvent; domain: strin
         {event.test && <span className="shrink-0 rounded-tag bg-fill2 px-1 text-caption text-text2">{t("plugins.test")}</span>}
         <span className="max-w-time shrink-0 truncate text-text2">{actor?.name}</span>
       </span>
-      <span className="event-state pointer-events-none flex w-label shrink-0 text-small text-text2">{session === undefined ? pending : <Handled domain={domain} id={session} />}</span>
-      {plugin.accounts && plugin.accounts.length > 1 && (
-        <span className="pointer-events-none w-label shrink-0 truncate text-small text-text2" title={event.account?.name}>
+      <span className="event-state pointer-events-none flex w-label shrink-0 overflow-hidden text-small text-text2">{session === undefined ? pending : <Handled domain={domain} id={session} />}</span>
+      {showAccount && (
+        <span className="event-account pointer-events-none w-label shrink-0 truncate text-small text-text2" title={event.account?.name}>
           {event.account?.name}
         </span>
       )}

@@ -289,8 +289,8 @@ function InstalledRow({ domain, plugin, out }: { domain: string; plugin: Plugin;
   const busy = usePluginPages((s) => s.busy[at] === true);
   const accounts = plugin.accounts;
   const { summary, wrong } = useAccountSummary(accounts);
-  const trouble = accounts ? null : troubleOf(t, plugin, now);
-  const remedy = trouble?.remedy;
+  const trouble = accounts?.length ? null : troubleOf(t, plugin, now);
+  const remedy = accounts ? undefined : trouble?.remedy;
   const action = remedy
     ? { label: remedyLabel(t, plugin, remedy), run: () => applyRemedy(domain, plugin, remedy) }
     : plugin.update
@@ -308,7 +308,7 @@ function InstalledRow({ domain, plugin, out }: { domain: string; plugin: Plugin;
       page={{ kind: "plugin", domain, id: plugin.id }}
       icon={plugin.icon}
       name={plugin.name}
-      text={summary ?? trouble?.text ?? plugin.account?.name ?? plugin.description}
+      text={summary ?? trouble?.text ?? (accounts ? t("plugins.state.needs_login") : plugin.account?.name) ?? plugin.description}
       wrong={wrong || (trouble !== null && !trouble.quiet)}
       faded={out || (accounts?.length ? accounts.every((a) => a.state === "disabled") : plugin.state === "disabled")}
       below={<RowFailure at={at} />}
