@@ -10,6 +10,10 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ## [Unreleased]
 
+## [0.1.28] - 2027-01-01
+
+Version 0.1.27 was a test build and was not published.
+
 ### Added
 
 - A plugin's tool can ask before it acts. The request is a card under Needs Action in Inbox, with the plugin's icon, and shows what is about to happen, such as the recipients, subject and text of a mail. Approve it, reject it or say what to change, on the computer, iPhone or iPad. A request in the plugin's own words can also offer choices.
@@ -535,7 +539,8 @@ This first public release has no Mac app. [Build it from source](README.md#build
   password are encrypted with a recovery key; the database dump and attachments are not. Restoring is not
   available yet.
 
-[Unreleased]: https://github.com/powtick/cove/compare/v0.1.26...HEAD
+[Unreleased]: https://github.com/powtick/cove/compare/v0.1.28...HEAD
+[0.1.28]: https://github.com/powtick/cove/compare/v0.1.26...v0.1.28
 [0.1.26]: https://github.com/powtick/cove/compare/v0.1.25...v0.1.26
 [0.1.25]: https://github.com/powtick/cove/compare/v0.1.24...v0.1.25
 [0.1.24]: https://github.com/powtick/cove/compare/v0.1.23...v0.1.24
