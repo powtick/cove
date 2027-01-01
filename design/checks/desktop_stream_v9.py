@@ -419,6 +419,36 @@ async def inbox_questions(pg):
         ["_cove/inbox/later", {"entry":"entry","version":3}],
     ]
 
+    # Answer from the original message after its entry is gone. Advance just the write's clock.
+    await reopen.click()
+    await card.wait_for()
+    await pg.evaluate("""async () => {
+        const {live, clock} = await import('/src/data/live.ts');
+        const {CoveError} = await import('/src/data/link.ts');
+        window.attempts = [];
+        live.link('h-err').command = async (...args) => {
+            window.attempts.push(args);
+            throw new CoveError('store_failed', {}, true);
+        };
+        let time = Date.now();
+        clock.now = () => time;
+        clock.after = (ms, fn) => {
+            window.advanceRetry = elapsed => { time += elapsed; fn() };
+            return () => {};
+        };
+    }""")
+    await card.get_by_role("button", name="回答", exact=True).click()
+    await still(pg)
+    assert await card.get_by_role("button", name="正在发送回答").is_disabled()
+    await pg.evaluate("advanceRetry(1000)")
+    await still(pg)
+    calls = await pg.evaluate("attempts")
+    assert len(calls) == 2 and calls[0] == calls[1]
+    await pg.evaluate("advanceRetry(299000)")
+    await still(pg)
+    assert await card.locator('[data-async-error]').inner_text() == "Cove 正在恢复这个会话，稍后再试"
+    assert await card.locator("textarea").input_value() == "keep this"
+
 
 CASES = {
     "D198": (

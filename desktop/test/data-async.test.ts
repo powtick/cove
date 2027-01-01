@@ -528,6 +528,120 @@ describe("Codex delivery=async messages and non-blocking async questions", () =>
     expect(useAsyncState.getState().nextInputId("s1", "q-mf")).toBe("async-retry:1:q-mf");
   });
 
+  test("only an explicit retryable refusal resends an answer, even after falling back from steering", async () => {
+    const itemId = "q-temp";
+    const key = asyncKey("s1", itemId);
+    const ids: string[] = [];
+    let delivered = 0;
+    const clock = new StepClock();
+    useAsyncState.getState().setReplyDraft("s1", itemId, "keep");
+    const ok = await submitAsyncReply({
+      sessionId: "s1",
+      itemId,
+      text: "keep",
+      canSteer: true,
+      canQueue: true,
+      working: true,
+      retryClock: {
+        now: clock.now,
+        after: (ms, fn) => {
+          const s = useAsyncState.getState();
+          expect(s.submitting[key]).toBe(true);
+          expect(s.replyDrafts[key]).toBe("keep");
+          expect(s.errors[key]).toBeUndefined();
+          expect(s.beginSubmit("s1", itemId)).toBe(false);
+          clock.advance(ms);
+          fn();
+          return () => undefined;
+        },
+      },
+      send: async ({ inputId, steer }) => {
+        ids.push(inputId);
+        if (steer) throw new CoveError("not_working");
+        if (ids.length === 2) throw new CoveError("store_failed", {}, true);
+        delivered++;
+        return makeReceipt(inputId, "delivered", itemId);
+      },
+    });
+    expect(ok).toBe(true);
+    expect(ids).toEqual(Array(3).fill(asyncInputId(itemId)));
+    expect(delivered).toBe(1);
+    expect(useAsyncState.getState().replyDrafts[key]).toBeUndefined();
+  });
+
+  test("five minutes of explicit rejections keep the draft and last reason, other failures never retry", async () => {
+    for (const [name, retryable] of [
+      ["store_failed", true],
+      ["forbidden", false],
+      ["timed_out", true],
+      ["connection_lost", true],
+    ] as const) {
+      const key = asyncKey("s1", name);
+      useAsyncState.getState().setReplyDraft("s1", name, "keep");
+      let ms = 0;
+      let sent = 0;
+      expect(
+        await submitAsyncReply({
+          sessionId: "s1",
+          itemId: name,
+          text: "keep",
+          canSteer: false,
+          canQueue: true,
+          working: false,
+          retryClock: {
+            now: () => ms,
+            after: (delay, fn) => {
+              ms += delay;
+              fn();
+              return () => undefined;
+            },
+          },
+          send: async () => {
+            sent++;
+            throw new CoveError(name, {}, retryable);
+          },
+        }),
+      ).toBe(false);
+      const s = useAsyncState.getState();
+      expect(s.errors[key]).toBe(name === "store_failed" || name === "forbidden" ? name : "unconfirmed");
+      expect(s.replyDrafts[key]).toBe("keep");
+      expect(s.submitting[key]).toBeUndefined();
+      if (name === "store_failed") {
+        expect(ms).toBe(300_000);
+        expect(sent).toBeGreaterThan(1);
+      } else expect(sent).toBe(1);
+    }
+  });
+
+  test("a receipt arriving on another client ends the retry", async () => {
+    const itemId = "q-remote";
+    const key = asyncKey("s1", itemId);
+    let sent = 0;
+    await submitAsyncReply({
+      sessionId: "s1",
+      itemId,
+      text: "ok",
+      canSteer: false,
+      canQueue: true,
+      working: false,
+      retryClock: {
+        now: () => 0,
+        after: (_ms, fn) => {
+          useAsyncState.getState().receiveReceipt("s1", itemId, makeReceipt(asyncInputId(itemId), "delivered", itemId));
+          fn();
+          return () => undefined;
+        },
+      },
+      send: async () => {
+        sent++;
+        throw new CoveError("store_failed", {}, true);
+      },
+    });
+    expect(sent).toBe(1);
+    expect(useAsyncState.getState().errors[key]).toBeUndefined();
+    expect(useAsyncState.getState().localReceipts[key]).toBe("answered");
+  });
+
   test("two devices answering one asynchronous item use the same ABP input ID across steering and queuing", async () => {
     const ids: string[] = [];
     for (const sessionId of ["phone/session", "mac/session"]) {

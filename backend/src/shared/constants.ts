@@ -232,6 +232,11 @@ export const LIMITER_PRUNE_INTERVAL_MS = MINUTE_MS;
 export const HUB_TICK_INTERVAL_MS = 250;
 /** Recheck advertised interfaces even when no application traffic crosses the hub. */
 export const HUB_ADDRESS_INTERVAL_MS = 15 * SECOND_MS;
+/** Only for client input writes explicitly refused as retryable. Never replay an uncertain delivery. */
+export const INPUT_RETRY_WINDOW_MS = 5 * MINUTE_MS;
+export const INPUT_RETRY_FIRST_MS = SECOND_MS;
+export const INPUT_RETRY_MAX_MS = 15 * SECOND_MS;
+
 /** A configured relay waits for direct connections. While on relay, check for a return home. */
 export const RELAY_DELAY_MS = 2 * SECOND_MS;
 export const DIRECT_RECHECK_MS = 30 * SECOND_MS;

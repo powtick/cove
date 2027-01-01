@@ -7,23 +7,14 @@ import { bridge } from "../platform/electron";
 import { uploadAttachmentsOnHub } from "./attachments-web";
 import { BackgroundActions } from "./background-actions";
 import { cacheName, idbBackend } from "./cache-idb";
+import { clock } from "./clock";
 import { SessionFeeds } from "./feeds";
 import { type HubDataRuntime, startHubData } from "./hub";
 import { clearAnswers } from "./interaction-send";
 import { type OutboxDeps, watchOutgoing } from "./outbox";
 import { PresenceReporter, usePresence } from "./presence";
 
-export const clock = {
-  now: () => Date.now(),
-  every: (ms: number, fn: () => void) => {
-    const timer = setInterval(fn, ms);
-    return () => clearInterval(timer);
-  },
-  after: (ms: number, fn: () => void) => {
-    const timer = setTimeout(fn, ms);
-    return () => clearTimeout(timer);
-  },
-};
+export { clock };
 
 /** The hub data of the App; null in a plain browser tab (the dev preview), which shows the samples. */
 export const live: HubDataRuntime | null = (() => {

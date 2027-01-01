@@ -811,6 +811,7 @@
   "Answer": { "from": "async.answer" },
   "Answer queued": { "from": "async.queued" },
   "Answered": { "from": "async.answered" },
+  "Cove is restoring this session. Try again later": { "from": "sendFailure.recovering" },
   "Sending answer": { "from": "async.sending" },
   "Couldn't send answer": { "from": "async.sendFailed" },
   "Delivery unconfirmed": { "from": "async.unconfirmed" },

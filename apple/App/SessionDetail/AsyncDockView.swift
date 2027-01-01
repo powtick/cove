@@ -1,6 +1,14 @@
 import CoveKit
 import SwiftUI
 
+private func answerFailure(_ error: String) -> String {
+    switch error {
+    case "unconfirmed": String(localized: "Delivery unconfirmed")
+    case "failed": String(localized: "Couldn't send answer")
+    default: error
+    }
+}
+
 /// Non-blocking async reply & question dock above the composer (`delivery == "async"`).
 /// - Blocking interaction cards always take priority; selections and custom text stay preserved in `model`.
 /// - Never touches `model.draftText` or disables the normal composer.
@@ -69,12 +77,9 @@ private struct AsyncReplyCardView: View {
                 .lineLimit(2)
 
             if let error = model.asyncErrors[target.itemID] {
-                Text(
-                    error == "unconfirmed"
-                        ? String(localized: "Delivery unconfirmed") : String(localized: "Couldn't send answer")
-                )
-                .font(CoveTheme.Typography.footnote)
-                .foregroundStyle(CoveTheme.Colors.err)
+                Text(answerFailure(error))
+                    .font(CoveTheme.Typography.footnote)
+                    .foregroundStyle(CoveTheme.Colors.err)
             }
 
             Divider().overlay(CoveTheme.Colors.hair)
@@ -82,13 +87,14 @@ private struct AsyncReplyCardView: View {
             HStack(spacing: CoveTheme.Space.s1) {
                 // design-lint: allow H13 (non-blocking async reply field, states.md §4)
                 TextField("Write a reply", text: draftBinding, axis: .vertical)
+                    .disabled(isSubmitting)
                     .font(CoveTheme.Typography.subheadline)
                     .foregroundStyle(CoveTheme.Colors.text)
                     .lineLimit(1...4)
                     .submitLabel(.send)
                     .onSubmit(submit)
                 Button(action: submit) {
-                    Text("Send")
+                    Text(isSubmitting ? String(localized: "Sending answer") : String(localized: "Send"))
                         .font(CoveTheme.Typography.subheadlineMedium)
                         .foregroundStyle(CoveTheme.Colors.onAccent)
                         .padding(.horizontal, CoveTheme.Space.s2)
@@ -290,23 +296,22 @@ private struct AsyncQuestionCardView: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.cove)
+                        .disabled(isSubmitting)
                         .accessibilityAddTraits(picked ? .isSelected : [])
                     }
                 }
             }
 
             if let error = model.asyncErrors[message.itemID] {
-                Text(
-                    error == "unconfirmed"
-                        ? String(localized: "Delivery unconfirmed") : String(localized: "Couldn't send answer")
-                )
-                .font(CoveTheme.Typography.footnote)
-                .foregroundStyle(CoveTheme.Colors.err)
+                Text(answerFailure(error))
+                    .font(CoveTheme.Typography.footnote)
+                    .foregroundStyle(CoveTheme.Colors.err)
             }
 
             HStack(spacing: CoveTheme.Space.s1) {
                 // design-lint: allow H13 (non-blocking async question custom field, states.md §4)
                 TextField("Or write your own", text: customTextBinding, axis: .vertical)
+                    .disabled(isSubmitting)
                     .font(CoveTheme.Typography.subheadline)
                     .foregroundStyle(CoveTheme.Colors.text)
                     .lineLimit(1...3)
@@ -330,7 +335,7 @@ private struct AsyncQuestionCardView: View {
                 }
                 .buttonStyle(.covePill)
 
-                if several && !isLast && !canSubmit {
+                if several && !isLast && !canSubmit && !isSubmitting {
                     Button {
                         mutate { $0.index = index + 1 }
                     } label: {
@@ -344,7 +349,7 @@ private struct AsyncQuestionCardView: View {
                     .buttonStyle(.covePill)
                 } else {
                     Button(action: submit) {
-                        Text("Answer")
+                        Text(isSubmitting ? String(localized: "Sending answer") : String(localized: "Answer"))
                             .font(CoveTheme.Typography.subheadlineMedium)
                             .foregroundStyle(CoveTheme.Colors.onAccent)
                             .padding(.horizontal, CoveTheme.Space.s2)

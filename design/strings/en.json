@@ -140,6 +140,7 @@
     "runStarted": "Couldn't remove it: the run has started"
   },
   "sendFailure": {
+    "recovering": "Cove is restoring this session. Try again later",
     "service": "Couldn't send: the model provider could not be switched",
     "timeout": "Couldn't send: the hub didn't respond",
     "offline": "Couldn't send: {machine} is offline",

@@ -61,6 +61,7 @@ public struct SessionFailure: Hashable, Sendable {
         case deviceOffline(machine: String)
         case dialogGone
         case attachmentExpired
+        case recovering
         case queueFull
         case commandInteractive
         case commandUnknown
@@ -120,6 +121,7 @@ public struct SessionFailure: Hashable, Sendable {
     private static func sendReason(_ name: String?) -> Reason? {
         switch name {
         case CoveErrorName.attachmentUnavailable.rawValue: .attachmentExpired
+        case "store_failed": .recovering
         case InputErrorName.queueFull: .queueFull
         case InputErrorName.commandInteractive: .commandInteractive
         case InputErrorName.commandUnknown: .commandUnknown
@@ -220,7 +222,7 @@ public struct SessionFailure: Hashable, Sendable {
         switch reason {
         case .unknownSubagent, .invalidTarget, .agentNotIdle, .unknownTask, .notStoppable, .stopInvalidTarget,
             .stopAllUnavailable,
-            .switchRefused, .dialogGone, .commandInteractive, .commandUnknown, .unconfirmed:
+            .switchRefused, .dialogGone, .commandInteractive, .commandUnknown, .unconfirmed, .recovering:
             return Self.reasonText(reason)
         default: break
         }
@@ -379,6 +381,7 @@ public struct SessionFailure: Hashable, Sendable {
         case .attachmentExpired: NSLocalizedString("the attachment has expired", comment: "")
         case .commandInteractive: NSLocalizedString("Couldn't run the command: it needs the terminal", comment: "")
         case .commandUnknown: NSLocalizedString("Couldn't run the command: the agent doesn't know it", comment: "")
+        case .recovering: NSLocalizedString("Cove is restoring this session. Try again later", comment: "")
         case .queueFull: NSLocalizedString("the queue is full", comment: "")
         case .switchRefused(let target, let previous, let cause):
             if let previous {

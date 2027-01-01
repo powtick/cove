@@ -422,6 +422,9 @@ extension CoveErrorName {
 }
 
 extension SharedConstants {
+    public static let inputRetryWindowMs = 300000
+    public static let inputRetryFirstMs = 1000
+    public static let inputRetryMaxMs = 15000
     public static let relayDelayMs = 2000
     public static let directRecheckMs = 30000
     public static let directStableMs = 120000

@@ -42,6 +42,12 @@ const SESSION_PAGE = [
   "config_busy",
 ] as const;
 
+test("session recovery explains why an answer or ordinary message could not be sent", () => {
+  const vars = { machine: "Mac", agent: "Codex" };
+  expect(sendFailure(makeT(zh), "store_failed", vars)).toBe("Cove 正在恢复这个会话，稍后再试");
+  expect(sendFailure(makeT(en), "store_failed", vars)).toBe("Cove is restoring this session. Try again later");
+});
+
 describe("the hub's refusals on the session page are said in words", () => {
   for (const [lang, strings] of [
     ["zh", zh],

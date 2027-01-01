@@ -4,13 +4,23 @@ import { runDetached } from "../../../shared/detached";
 import type { AsyncMessageInfo, AsyncQuestionItem } from "../conversation";
 import { asyncAllowsReply, asyncKey, EMPTY_ANSWER, formatAsyncAnswer, useAsyncState } from "../data/async-replies";
 import { sendAsyncReply } from "../data/async-send";
+import { sendFailure } from "../data/messages";
 import type { SessionCaps } from "../data/timeline";
 import { useT } from "../i18n";
 import type { Session } from "../shared";
+import { useStore } from "../store";
 import { Icon } from "../ui/Icon";
 import { Button, HeadButton } from "./CardParts";
 
 import { Questions } from "./QuestionScope";
+
+function AnswerError({ session, error }: { session: Session; error: string }) {
+  const t = useT();
+  const machine = useStore((s) => s.snap.machines.find((m) => m.id === session.machine)?.name ?? session.machine);
+  if (error === "unconfirmed") return t("async.unconfirmed");
+  if (error === "failed" || error === "send_failed") return t("async.sendFailed");
+  return sendFailure(t, error, { machine, agent: t(`agent.${session.agent}`) });
+}
 
 interface AsyncDockProps {
   session: Session;
@@ -100,7 +110,7 @@ function AsyncReplyCard({ session, itemId, preview, working, canSteer, canQueue 
       <div className="truncate text-caption text-text2">{preview}</div>
       {error && (
         <div className="text-caption text-err" data-async-error={error === "unconfirmed" ? "unconfirmed" : "failed"}>
-          {t(error === "unconfirmed" ? "async.unconfirmed" : "async.sendFailed")}
+          <AnswerError session={session} error={error} />
         </div>
       )}
       <div className="flex items-center gap-1 border-t border-hair pt-1">
@@ -108,6 +118,7 @@ function AsyncReplyCard({ session, itemId, preview, working, canSteer, canQueue 
         <textarea
           ref={fieldRef}
           rows={1}
+          disabled={submitting}
           value={draft}
           aria-label={t("async.replyPlaceholder")}
           // design-lint: allow H13 (non-blocking async reply field, states.md §4)
@@ -125,7 +136,7 @@ function AsyncReplyCard({ session, itemId, preview, working, canSteer, canQueue 
           className="min-w-0 flex-1 resize-none bg-transparent text-small text-text outline-none placeholder:text-text3"
         />
         <Button primary disabled={!draft.trim() || submitting} onClick={send}>
-          {t("detail.send")}
+          {t(submitting ? "async.sending" : "detail.send")}
         </Button>
       </div>
     </section>
@@ -227,6 +238,7 @@ function AsyncQuestionCard({
               <button
                 key={key}
                 type="button"
+                disabled={submitting}
                 aria-pressed={picked}
                 data-async-choice={order}
                 onClick={() => toggleOption(order)}
@@ -246,13 +258,14 @@ function AsyncQuestionCard({
       )}
       {error && (
         <div className="text-caption text-err" data-async-error={error === "unconfirmed" ? "unconfirmed" : "failed"}>
-          {t(error === "unconfirmed" ? "async.unconfirmed" : "async.sendFailed")}
+          <AnswerError session={session} error={error} />
         </div>
       )}
       <div className="flex items-center gap-1 pt-tight">
         <Icon icon={PenLine} className="size-icon-sm shrink-0 text-text3" />
         <textarea
           rows={1}
+          disabled={submitting}
           value={currentAnswer.text}
           aria-label={t("card.writeOwn")}
           // design-lint: allow H13 (non-blocking async question custom input, states.md §4)
@@ -270,11 +283,11 @@ function AsyncQuestionCard({
           className="min-w-0 flex-1 resize-none bg-transparent text-small text-text outline-none placeholder:text-text3"
         />
         <Button onClick={later}>{t("async.later")}</Button>
-        {several && !isLast && !canSubmit ? (
+        {several && !isLast && !canSubmit && !submitting ? (
           <Button onClick={() => setIndex(index + 1)}>{t("detail.next")}</Button>
         ) : (
           <Button primary disabled={!canSubmit} onClick={submit}>
-            {t("async.answer")}
+            {t(submitting ? "async.sending" : "async.answer")}
           </Button>
         )}
       </div>

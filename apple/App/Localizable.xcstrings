@@ -8203,6 +8203,16 @@
         }
       }
     },
+    "Cove is restoring this session. Try again later": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cove 正在恢复这个会话，稍后再试"
+          }
+        }
+      }
+    },
     "Sending answer": {
       "localizations": {
         "zh-Hans": {

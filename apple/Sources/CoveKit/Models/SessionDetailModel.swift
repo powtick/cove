@@ -132,6 +132,7 @@ public final class SessionDetailModel: AttachmentComposer {
     @ObservationIgnored var onLocalSendFailed: ((String, String) -> Void)?
     @ObservationIgnored var onLocalSendCleared: ((String) -> Void)?
 
+    @ObservationIgnored var inputTime = InputRetryClock()
     @ObservationIgnored weak var questionInbox: InboxModel?
     var pickedQuestion: QuestionSelection?
     var hiddenQuestions: Set<String> = []

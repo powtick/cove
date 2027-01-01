@@ -142,6 +142,7 @@ export function operationError(t: Translate, reason: OpError): string {
 
 /** A message's own delivery problem. Only the details disclose the wire code. */
 const SEND_REASONS: Readonly<Record<string, string>> = {
+  store_failed: "recovering",
   delivery_unknown: "unknown",
   delivery_unconfirmed: "unknown",
   result_unknown: "unknown",
