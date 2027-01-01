@@ -8,7 +8,20 @@ import type { SqlDatabase, SqlRunner } from "../../../platform/db.js";
 import type { Clock } from "../../../shared/clock.js";
 import { CLEANUP_BATCH, CLEANUP_INTERVAL_MS, INBOX_KEEP_DAYS, PAGE_DEFAULT_LIMIT } from "../../../shared/constants.js";
 import { priorToPage } from "../../db/abp-store/background.js";
-import { advance, deleteOldEntries, type EntryState, entriesFor, entryViews, listEntries, listedOf, markEntry, type ReadSession, writeEntries } from "../../db/repos/inbox.js";
+import {
+  advance,
+  closeSeenEnds,
+  closeShownEnds,
+  deleteOldEntries,
+  type EntryState,
+  entriesFor,
+  entryViews,
+  listEntries,
+  listedOf,
+  markEntry,
+  type ReadSession,
+  writeEntries,
+} from "../../db/repos/inbox.js";
 import type { Notice } from "../../db/repos/notification-model.js";
 import { markEventCard } from "../../db/repos/plugin-inbox.js";
 import type { Handled } from "../../handlers/context.js";
@@ -102,9 +115,18 @@ export class Inbox {
     if (changed.length > 0) await this.deps.changed(changed);
   }
 
-  /** The person looked at it: its entries stay, and look like it. */
+  /** The person looked at it: how it ended is read, and goes. Its other entries stay, and look like it. */
   async looked(of: { readonly session: string } | { readonly task: string }): Promise<void> {
-    const ids = await listedOf(this.deps.db, of);
+    const { db, clock, changed } = this.deps;
+    const ids = await listedOf(db, of);
+    if (ids.length === 0) return;
+    if ("session" in of) await closeSeenEnds(db, clock.now(), of.session);
+    await changed(ids);
+  }
+
+  /** These sessions are in front of the person, whichever way they came there. */
+  async attended(sessions: readonly string[]): Promise<void> {
+    const ids = sessions.length === 0 ? [] : await closeShownEnds(this.deps.db, this.deps.clock.now(), sessions);
     if (ids.length > 0) await this.deps.changed(ids);
   }
 

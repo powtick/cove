@@ -5,7 +5,7 @@ import samplesEn from "@design/fixtures/inbox.en.json";
 import samples from "@design/fixtures/inbox.json";
 import { eventDemo, sampleMatter } from "../events/sample";
 import { splitEntry, usePluginSample } from "../plugins/sample";
-import { attentionOf, conversationsOf, type Dataset, domainOfSession, type Matter, type Moved, type Session } from "../shared";
+import { attentionOf, conversationsOf, type Dataset, domainOfSession, type Matter, type Moved, type Session, tabOf } from "../shared";
 import { useStore } from "../store";
 import { transcriptOf } from "../transcript";
 import { sampleCard } from "./sampleCard";
@@ -86,4 +86,5 @@ export function moveSample(entry: Matter, state: Moved["to"], through?: string):
   const part = through === undefined || through === entry.request ? undefined : { ...entry, id: splitEntry("mail", entry.id, through), request: through };
   mark(part ?? entry, { state });
 }
-export const seeSample = (entry: Matter) => mark(entry, { seen: true });
+/** Once looked at, what ended leaves Unread; the rest stays and looks like it. */
+export const seeSample = (entry: Matter) => mark(entry, { seen: true, ...(tabOf(entry) === "unread" && { state: "done" }) });

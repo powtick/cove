@@ -725,4 +725,26 @@ describe("mock hub /notify (api.md §4.3, §4.4, §5.1)", () => {
     expect(await stream.next()).toEqual({ event: "withdrawn", data: { ids: ["n3"] } });
     expect(hub.state.notifications).toEqual([]);
   });
+
+  test("seeing a session takes how it ended out of the inbox, and nothing else", () => {
+    const hub = new MockHub({ now: () => NOW });
+    const [a, b] = [...hub.state.sessions.keys()];
+    if (!a || !b) throw new Error("two sessions expected");
+    const at = "2026-12-01T00:00:00Z";
+    const entry = (id: string, session: string, over: object) =>
+      hub.state.inbox.set(id, { id, session, kind: "done", state: "open", version: 1, request: id, occurrence: "", waits: false, at, ...over });
+    hub.state.inbox.clear();
+    entry("marked", a, {});
+    entry("shown", b, {});
+    entry("later", b, { state: "later" });
+    entry("failed", b, { kind: "error" });
+    const open = () => [...hub.state.inbox.values()].filter((e) => e.state !== "gone").map((e) => e.id);
+    hub.callOp("presence/report", { active: false, foreground_session: b });
+    expect(open()).toEqual(["marked", "shown", "later", "failed"]);
+    hub.callOp("session/mark_seen", { session: a, seen_at: "2030-01-01T00:00:00Z" });
+    expect(open()).not.toContain("marked");
+    hub.callOp("presence/report", { active: true, foreground_sessions: [a, b] });
+    expect(open()).toEqual(expect.arrayContaining(["later", "failed"]));
+    expect(open()).not.toContain("shown");
+  });
 });

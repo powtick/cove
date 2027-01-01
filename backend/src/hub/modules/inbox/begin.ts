@@ -3,6 +3,7 @@ import type { EventEnvelope, Interaction, Item } from "@agent-bridge/protocol";
 
 import type { SqlDatabase, SqlRunner } from "../../../platform/db.js";
 import { priorBackground } from "../../db/abp-store/background.js";
+import { closeSeenEnds } from "../../db/repos/inbox.js";
 import { int, text } from "../../db/repos/row.js";
 import { noticesInOrder } from "../../notices/page.js";
 import { answerTo, type Step, stepsOf } from "./fold.js";
@@ -22,6 +23,8 @@ export async function beginInbox(db: SqlDatabase, inbox: Inbox, domain: string, 
     });
   }
   await toEnd(db, now);
+  // Ends that were looked at before they left the inbox for it.
+  await closeSeenEnds(db, now);
 }
 
 /** One session, or all that are left. */

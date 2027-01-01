@@ -93,6 +93,16 @@ export function syncInbox(state: MockState, listeners: HubListeners | undefined,
   }
 }
 
+/** What a session ended with leaves the inbox once the person has seen it; `through`: up to then. */
+export function readEnd(state: MockState, listeners: HubListeners, session: string, through?: string): void {
+  for (const entry of state.inbox.values()) {
+    if (entry.session !== session || entry.kind !== "done" || entry.state !== "open" || (through !== undefined && through < entry.at)) continue;
+    entry.state = "gone";
+    entry.version += 1;
+    push(state, listeners, entry);
+  }
+}
+
 type InboxOp = Extract<OpName, `inbox/${string}`>;
 const MARKS = { "inbox/done": "done", "inbox/later": "later", "inbox/restore": "open" } as const;
 

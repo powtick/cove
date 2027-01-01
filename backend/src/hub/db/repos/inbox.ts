@@ -152,6 +152,24 @@ export async function listedOf(db: SqlRunner, of: { readonly session: string } |
   return (await db.query(`select id from inbox_entries where ${column} = $1 and state in ('open', 'later') order by id`, [id])).rows.map((r) => text(r, "id"));
 }
 
+/** Ends the person has looked at are over; what waits, failed or was put off stays. Returns the ids. In `session`, or in all, up to where it was seen. */
+export async function closeSeenEnds(db: SqlRunner, now: Date, session?: string): Promise<string[]> {
+  return closeEnds(db, now, "s.seen_at >= e.event_at and ($2::text is null or s.id = $2)", session ?? null);
+}
+
+/** The ends of sessions the person has in front of them, whenever they were. */
+export async function closeShownEnds(db: SqlRunner, now: Date, sessions: readonly string[]): Promise<string[]> {
+  return closeEnds(db, now, "s.id in (select jsonb_array_elements_text($2::text::jsonb))", idList(sessions));
+}
+
+async function closeEnds(db: SqlRunner, now: Date, which: string, of: string | null): Promise<string[]> {
+  const { rows } = await db.query(
+    `update inbox_entries e set state = 'gone', version = e.version + 1, updated_at = $1 from sessions s where s.id = e.session_id and e.kind = 'done' and e.state = 'open' and ${which} returning e.id`,
+    [now.toISOString(), of],
+  );
+  return rows.map((r) => text(r, "id"));
+}
+
 /** Forgets entries that have been over since before `before`. */
 export async function deleteOldEntries(db: SqlRunner, before: Date, limit: number): Promise<number> {
   const { count } = await db.query("delete from inbox_entries where id in (select id from inbox_entries where state in ('done', 'gone') and updated_at < $1 order by updated_at, id limit $2)", [

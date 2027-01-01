@@ -197,7 +197,10 @@ async function presenceReport(ctx: OpContext, p: OpParams<"presence/report">): P
   if (caller.client === undefined || !connection?.isOpen()) return refuse("forbidden");
   const sessions = [...new Set([...(p.foreground_session ? [p.foreground_session] : []), ...(p.foreground_sessions ?? [])])];
   deps.presence.report(connection.id, caller.client, { active: p.active, sessions }, deps.clock.now().getTime());
-  if (p.active) await deps.push?.attended(caller.client, sessions);
+  if (p.active) {
+    await deps.push?.attended(caller.client, sessions);
+    await deps.inbox?.attended(sessions);
+  }
   return ok({ result: {} });
 }
 

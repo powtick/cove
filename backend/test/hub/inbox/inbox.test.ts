@@ -72,8 +72,13 @@ async function start(cleanup: AsyncDisposableStack) {
       },
       read,
     );
-  const call = async (op: OpName, params: JsonValue = {}) =>
-    (await app.gateway.calls.call({ kind: "client", client: ids.ownerClient, device: ids.personalDevice }, op, params, { connection: { id: "window", isOpen: () => true } })).outcome;
+  const call = async (op: OpName, params: JsonValue = {}) => {
+    const { outcome, effects } = await app.gateway.calls.call({ kind: "client", client: ids.ownerClient, device: ids.personalDevice }, op, params, {
+      connection: { id: "window", isOpen: () => true },
+    });
+    await app.gateway.applyEffects(effects);
+    return outcome;
+  };
   async function list(): Promise<InboxEntry[]> {
     const outcome = await call("inbox/list");
     if (!outcome.ok) throw new Error(outcome.error);
@@ -189,7 +194,7 @@ test("put off, ticked off and taken back; what changed meanwhile is never ticked
   expect(await hub.call("inbox/done", { entry: "nobody", version: 1 })).toMatchObject({ ok: false, error: "not_found" });
 });
 
-test("what the person has in front of them is nothing new to them; looking at an entry leaves it there", async () => {
+test("what the person has in front of them is nothing new to them; what ended goes once they have seen it", async () => {
   await using cleanup = new AsyncDisposableStack();
   const hub = await start(cleanup);
   await hub.call("presence/report", { active: true, foreground_sessions: [ids.secondSession, session] });
@@ -201,7 +206,50 @@ test("what the person has in front of them is nothing new to them; looking at an
   await hub.turn("away", "completed", by("device"));
   expect(await hub.list()).toMatchObject([{ request: "away", seen: false }]);
   await hub.call("session/mark_seen", { session, seen_at: hub.at() });
-  expect(await hub.list()).toMatchObject([{ request: "away", seen: true }]);
+  expect(await hub.shown()).toEqual([]);
+});
+
+test("looking at a session takes only its end out of Unread: what waits, failed or was put off stays", async () => {
+  await using cleanup = new AsyncDisposableStack();
+  const hub = await start(cleanup);
+  const look = (...sessions: string[]) => hub.call("presence/report", { active: true, foreground_sessions: sessions });
+  const mark = () => hub.call("session/mark_seen", { session, seen_at: new Date(Date.parse(hub.at()) - 1).toISOString() });
+  await hub.turn("first", "completed", by("device"));
+  const [end] = await hub.list();
+  await hub.call("inbox/later", { entry: end!.id, version: end!.version });
+  await hub.turn("broken", "failed", by("agent"), { error: { name: "api", message: "Rate limited" } });
+  await hub.card("card");
+  await look(session);
+  await mark();
+  expect(await hub.shown()).toEqual(["pending:card:open", "error:broken:open", "done:first:later"]);
+  expect((await hub.list()).map((entry) => entry.seen)).toEqual([true, true, true]);
+
+  // A newer end wakes it. Away, or with another session in front, it waits; a mark from before it does not reach it.
+  await look(ids.secondSession);
+  const ended = hub.at();
+  await hub.turn("second", "completed", by("device"));
+  await hub.call("session/mark_seen", { session, seen_at: new Date(Date.parse(ended) - 1).toISOString() });
+  await hub.call("presence/report", { active: false, foreground_sessions: [session] });
+  expect(await hub.shown()).toContain("done:second:open");
+  await look(session);
+  expect(await hub.shown()).toEqual(["pending:card:open", "error:broken:open"]);
+  // Read, it is over: a second reading of the session does not bring it back, the next end does.
+  await hub.call("presence/report", { active: false });
+  await hub.newEpoch();
+  await hub.turn("second", "completed", by("device"), { ended_at: ended });
+  expect(await hub.shown()).not.toContain("done:second:open");
+  await hub.turn("third", "completed", by("device"));
+  expect(await hub.shown()).toContain("done:third:open");
+});
+
+test("a hub that starts clears ends that were seen before they left for it, closed sessions' too", async () => {
+  await using cleanup = new AsyncDisposableStack();
+  const hub = await start(cleanup);
+  await hub.turn("old", "completed", by("device"));
+  await hub.db.query("update sessions set seen_at = $2, archived_at = $2 where id = $1", [session, hub.at()]);
+  expect(await hub.shown()).toEqual(["done:old:open"]);
+  await hub.restart();
+  expect(await hub.shown()).toEqual([]);
 });
 
 test("a restart loses nothing and repeats nothing, a second reading of the session neither", async () => {

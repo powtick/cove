@@ -477,6 +477,9 @@ describe("mock-hub complete OPS coverage", () => {
 
     // Inbox (list, later, restore, done): what waits can be put off, but not ticked off
     type Entry = { id: string; version: number; state: string; waits: boolean };
+    // The ends so far went as their sessions were seen: one is back for this.
+    const end = [...hub.state.inbox.values()].find((e) => e.kind === "done");
+    if (end) end.state = "open";
     const entries = callOk<{ items: Entry[] }>("inbox/list", {}).items;
     const over = entries.find((e) => !e.waits);
     expect(callOk<{ entry: Entry }>("inbox/done", { entry: over!.id, version: over!.version }).entry.state).toBe("done");

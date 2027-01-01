@@ -10,6 +10,10 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ## [Unreleased]
 
+### Changed
+
+- A finished result leaves Unread in the inbox once you have looked at its session, on any device and from any page. Before, it stayed until you ticked it off or wrote there. What needs action and what you put off for later stays.
+
 ### Fixed
 
 - Writing your own reply to a Claude Code question that has waited a while, choosing several answers or skipping it works again. The question no longer stays open and blocks the session, and long replies go through too.

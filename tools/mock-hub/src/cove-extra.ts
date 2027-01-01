@@ -7,6 +7,7 @@ import { type Cursor, knownItemBody, type Session, utf8Decode, utf8Encode } from
 import { agentFileCheck, backgroundTask, type Device, isTaskGroupKind, monitorText, type OpName, READ_TURNS_DEFAULT, SHARED_CONSTANTS, taskLines } from "@cove/backend/ops";
 
 import type { CoveCallContext } from "./cove.js";
+import { readEnd } from "./inbox.js";
 import { isoAt, MockError, paginate, toJson } from "./protocol.js";
 import { MOCK_ADDRESS } from "./seed.js";
 import {
@@ -547,9 +548,15 @@ export function dispatchExtendedOp(
       return { handled: true, result: {} };
 
     case "presence/report": {
-      // A client in front with a session on screen has seen it: its notifications go everywhere (push.md “By presence: which client it goes to”).
+      // A client in front with a session on screen has seen it: its notifications and its end in the inbox go everywhere (push.md “By presence: which client it goes to”).
       const sessions = [params.foreground_session, ...(Array.isArray(params.foreground_sessions) ? params.foreground_sessions : [])];
-      if (params.active === true) for (const session of sessions) if (typeof session === "string" && state.sessions.has(session)) withdrawSeen(state, listeners, session);
+      if (params.active === true) {
+        for (const session of sessions) {
+          if (typeof session !== "string" || !state.sessions.has(session)) continue;
+          withdrawSeen(state, listeners, session);
+          readEnd(state, listeners, session);
+        }
+      }
       return { handled: true, result: {} };
     }
 

@@ -130,7 +130,7 @@
                 } + [
                     entry("nightly-failed", .error, nil, nil, minute: 60, task: "nightly"),
                     entry("review", .done, "206", "The review is ready.", minute: 9),
-                    entry("read", .done, "203", "The toolchain is upgraded.", minute: 40, seen: true),
+                    entry("read", .done, "203", "The toolchain is upgraded.", minute: 40),
                     entry("nightly-report", .done, "203", "All tests passed.", minute: 45, task: "nightly"),
                 ]
             }
@@ -145,7 +145,7 @@
                 entry(
                     "ended", .done, "206", "Paging uses a cursor now, and ten thousand rows export in one go.",
                     minute: 9),
-                entry("read", .done, "203", "The toolchain is upgraded.", minute: 40, seen: true),
+                entry("read", .done, "203", "The toolchain is upgraded.", minute: 40),
                 entry("main", .done, "204", "The interface is settled.", minute: 16),
                 entry("put-off", .done, "206", "Chapter two is written.", minute: 2_000, later: true, seen: true),
             ]

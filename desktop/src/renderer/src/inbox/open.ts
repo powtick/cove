@@ -12,7 +12,7 @@ import { openDecision } from "./store";
 
 /**
  * Opens an entry (inbox §4): its session in the drawer, at the card or the background agent it is about. A run that has
- * no session opens its automation. Looking at it leaves it where it is.
+ * no session opens its automation. What ended leaves Unread once it is looked at; the rest stays.
  */
 export function openEntry(entry: Matter): void {
   if (entry.event && entry.plugin)
