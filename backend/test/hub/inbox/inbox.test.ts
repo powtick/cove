@@ -166,6 +166,30 @@ test("a question the agent did not stop for can be ticked off, one it waits for 
   expect(await hub.shown()).toEqual(["pending:card:open"]);
 });
 
+test("a person's message clears the async question across pages and on upgrade, never the waiting card", async () => {
+  await using cleanup = new AsyncDisposableStack();
+  const hub = await start(cleanup);
+  const question: Item["body"] = { type: "agent_message", text: "", delivery: "async", questions: [{ title: "Which colour?" }] };
+  await hub.says("ask", question);
+  await hub.card("blocking");
+  await hub.turn("next", "running", by("agent"));
+  await hub.says("letter", { type: "user_message", text: "Checking", origin: "client" }, by("agent"));
+  await hub.says("more", { type: "agent_message", text: "Continuing" });
+  expect(await hub.shown()).toEqual(["pending:blocking:open", "pending:ask:open"]);
+  await hub.says("typed", { type: "user_message", text: "Blue", origin: "client" }, by("device"));
+  expect(await hub.shown()).toEqual(["pending:blocking:open"]);
+  // A previous hub has already read the message without clearing this entry.
+  await hub.db.query("update inbox_entries set state = 'later' where request_id = 'ask'");
+  await hub.restart();
+  expect(await hub.shown()).toEqual(["pending:blocking:open"]);
+  await hub.restart(DEFAULT_MODULES.filter((module) => module !== "inbox"));
+  await hub.says("terminal-ask", question);
+  await hub.says("terminal-reply", { type: "user_message", text: "Red", origin: "terminal" });
+  await hub.says("new", question);
+  await hub.restart(DEFAULT_MODULES);
+  expect(await hub.shown()).toEqual(["pending:new:open", "pending:blocking:open"]);
+});
+
 test("put off, ticked off and taken back; what changed meanwhile is never ticked off unseen", async () => {
   await using cleanup = new AsyncDisposableStack();
   const hub = await start(cleanup);

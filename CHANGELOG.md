@@ -16,6 +16,7 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ### Fixed
 
+- Once you write in a session, earlier questions the agent asked while continuing to work leave the inbox, including those put off for later.
 - On a device's first use of agy, its second startup page (terms and data use) stays as a card to answer. It was cancelled as soon as the first was answered, and your message waited for good.
 - Writing your own reply to a Claude Code question that has waited a while, choosing several answers or skipping it works again. The question no longer stays open and blocks the session, and long replies go through too.
 

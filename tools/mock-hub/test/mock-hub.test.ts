@@ -16,6 +16,7 @@ import {
   parseConnectLink,
   UploadDoneSchema,
 } from "@cove/backend/ops";
+import { syncInbox } from "../src/inbox.js";
 import { MOCK_DEFAULTS, MockHub, startMockHub } from "../src/index.js";
 import { hostInfoOf } from "../src/state.js";
 
@@ -724,6 +725,21 @@ describe("mock hub /notify (api.md §4.3, §4.4, §5.1)", () => {
     expect(hub.callOp("presence/report", { active: true, foreground_session: b })).toMatchObject({ ok: true });
     expect(await stream.next()).toEqual({ event: "withdrawn", data: { ids: ["n3"] } });
     expect(hub.state.notifications).toEqual([]);
+  });
+
+  test("the mock inbox keeps async questions through other sessions' letters until the person replies", () => {
+    const { state } = new MockHub({ now: () => NOW });
+    const rec = [...state.sessions.values()].find((s) => !s.purpose && !s.archived_at && s.items.length)!;
+    const base = { ...rec.items[0]!, final: true, id: "async-ask", created_at: "2030-01-01T00:00:00Z" };
+    rec.items.push({ ...base, body: { type: "agent_message", delivery: "async", text: "", questions: [{ title: "Ship?" }] } });
+    syncInbox(state, undefined, rec);
+    const entry = [...state.inbox.values()].find((e) => e.request === base.id)!;
+    expect(entry).toMatchObject({ state: "open", interaction_kind: "question", waits: false });
+    for (const kind of ["agent", "device"]) {
+      rec.items.push({ ...base, id: kind, created_at: "2030-01-01T00:01:00Z", body: { type: "user_message", text: "Yes", origin: "client" }, ext: { _cove: { from: { kind } } } });
+      syncInbox(state, undefined, rec);
+      expect(entry.state).toBe(kind === "agent" ? "open" : "gone");
+    }
   });
 
   test("seeing a session takes how it ended out of the inbox, and nothing else", () => {

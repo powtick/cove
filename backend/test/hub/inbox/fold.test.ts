@@ -78,6 +78,18 @@ describe("what waits for the person", () => {
     expect(listed()).toEqual([]);
   });
 
+  test("only the person's later message settles async questions, including those put off", () => {
+    const { read, mark, listed, entries } = inbox();
+    const ask = (item: string, minute: number): Step => ({ kind: "asked", item, at: at(minute), title: "Keep it?" });
+    read(ask("one", 1), ask("two", 2), ask("newer", 5), told(notice("pending", "blocking", 1, { interaction_kind: "question" })));
+    mark(askedKey(session, "two"), "later");
+    expect(read(moved(0), moved(3, false))).toBe(0);
+    expect(read(moved(4))).toBe(2);
+    expect(listed()).toEqual(["pending:newer:open", "pending:blocking:open"]);
+    expect(entries.get(askedKey(session, "two"))?.state).toBe("gone");
+    expect(read(ask("two", 2))).toBe(0);
+  });
+
   test("an error goes once the session works again, whoever set it to work", () => {
     const { read, listed } = inbox();
     read(told(notice("error", "turn", 1)));

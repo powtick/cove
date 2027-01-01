@@ -25,6 +25,7 @@ export async function beginInbox(db: SqlDatabase, inbox: Inbox, domain: string, 
   await toEnd(db, now);
   // Ends that were looked at before they left the inbox for it.
   await closeSeenEnds(db, now);
+  await closeRepliedQuestions(db, now);
 }
 
 /** One session, or all that are left. */
@@ -57,4 +58,29 @@ async function askedStill(db: SqlRunner, session: string, epoch: number): Promis
   const items = rows.map((row): Item => JSON.parse(text(row, "item")));
   const answered = new Set(items.map(answerTo));
   return items.flatMap((item) => stepsOf({ session, epoch, seq: 0, event: { type: "item_added", item } })).filter((step) => step.kind === "asked" && !answered.has(step.item));
+}
+
+/** A previous hub may have read past a person's reply. Check only sessions with outstanding async questions,
+ * including the ones just seeded from history. Use the same authorship test as live event folding. */
+async function closeRepliedQuestions(db: SqlRunner, now: Date): Promise<void> {
+  const { rows } = await db.query(
+    `select i.session, i.item from abp_items i join abp_sessions a on a.session = i.session and a.epoch = i.epoch
+     join (select distinct session_id from inbox_entries where state in ('open','later') and kind = 'pending' and interaction_kind = 'question' and not waits) q
+       on q.session_id = i.session where strpos(i.item, '"type":"user_message"') > 0`,
+  );
+  const latest = new Map<string, string>();
+  for (const row of rows) {
+    const session = text(row, "session");
+    const item: Item = JSON.parse(text(row, "item"));
+    for (const step of stepsOf({ session, epoch: 0, seq: 0, event: { type: "item_added", item } })) {
+      if (step.kind === "moved" && step.person && step.at > (latest.get(session) ?? "")) latest.set(session, step.at);
+    }
+  }
+  if (!latest.size) return;
+  await db.query(
+    `update inbox_entries e set state = 'gone', version = e.version + 1, updated_at = $1
+     from jsonb_each_text($2::text::jsonb) m where e.session_id = m.key and e.event_at <= m.value::timestamptz
+       and e.state in ('open','later') and e.kind = 'pending' and e.interaction_kind = 'question' and not e.waits`,
+    [now.toISOString(), JSON.stringify(Object.fromEntries(latest))],
+  );
 }
