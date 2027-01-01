@@ -254,6 +254,19 @@ describe("“Import Project…” on a hub", () => {
     expect((await h.run(folders.browse("/home/dev/code"))).items.find((i) => i.name === "compass")?.imported).toBe(true);
   });
 
+  test("an optional home path opens the parent and creation imports exactly one plain folder", async () => {
+    const h = await setup();
+    const folders = hubFolders(h.runtime, HUB_ID, MINI_ID);
+    const code = await h.run(folders.browse("~/code"));
+    expect(code.path).toBe("/home/dev/code");
+    const target = await h.run(folders.add(`${code.path}/ledger`, true));
+    expect(target).toEqual(at(h.snap(), MINI, "ledger", ""));
+    expect(placeOf(h.snap(), target)).toEqual({ name: "ledger", path: "/home/dev/code/ledger" });
+    const collision = await h.run(folders.add(`${code.path}/ledger`, true)).catch((e: unknown) => e);
+    expect(collision).toMatchObject({ name: "file_exists" });
+    expect((await h.run(folders.browse("~/code"))).items.find((item) => item.name === "ledger")).toMatchObject({ isRepo: false, imported: true });
+  });
+
   test("a device that is off says so", async () => {
     const h = await setup(["offline-node"]);
     const off = h.snap().machines.find((m) => m.status === "offline");

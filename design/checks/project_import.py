@@ -9,7 +9,7 @@ async def folders(browser, base):
     await pg.get_by_role("menuitem", name="导入项目…").click()
     await still(pg)
     dialog = pg.locator("[data-folder-browser]")
-    action = dialog.locator("footer button")
+    action = dialog.locator("footer button").last
     code = dialog.locator("[data-browse-entry='~/code']")
     assert await action.count() == 1 and await action.inner_text() == "使用当前目录" and await action.is_disabled()
     await code.click()
@@ -75,3 +75,62 @@ async def folders(browser, base):
     assert await pg.get_by_role("menuitem").all_text_contents() == ["harbor", "code", "homelab", "导入项目…"]
     assert not pg.errors, pg.errors
     await pg.close()
+
+
+async def create_project(browser, base):
+    pg = await new_page(browser, base)
+    try:
+        await pg.get_by_role("menuitem", name="导入项目…").click()
+        dialog = pg.locator("[data-folder-browser]")
+        path = dialog.get_by_role("textbox", name="目录路径")
+        await dialog.locator("[data-browse-entry='~/code']").wait_for()
+        await path.fill("~/code")
+        await path.press("ArrowLeft")
+        assert await path.input_value() == "~/code"
+        await path.press("Escape")
+        assert await path.input_value() == "~"
+        assert await dialog.get_by_role("listbox").evaluate("e => e === document.activeElement")
+        await pg.keyboard.press("Escape")
+        await dialog.wait_for(state="detached")
+
+        await pg.click('main [aria-label="项目"]')
+        await pg.get_by_role("menuitem", name="导入项目…").click()
+        await path.fill("~/code")
+        await path.press("Enter")
+        child = dialog.locator("[data-browse-entry='~/code/homelab']")
+        await child.wait_for()
+        await path.fill("~/code/missing")
+        await path.press("Enter")
+        error = dialog.get_by_role("alert")
+        assert "文件夹不存在" in await error.inner_text()
+        assert await path.input_value() == "~/code/missing" and await child.is_visible()
+        await child.click()
+        create = dialog.get_by_role("button", name="新建项目…")
+        await create.click()
+        form = pg.get_by_role("dialog", name="新建项目", exact=True)
+        name = form.get_by_role("textbox")
+        submit = form.get_by_role("button", name="创建", exact=True)
+        await name.wait_for()
+        assert await dialog.locator("input").input_value() == "~/code"
+        for invalid in ["", " ", ".", "..", "a/b", "a\\b"]:
+            await name.fill(invalid)
+            assert await submit.is_disabled()
+        await name.press("Escape")
+        await form.wait_for(state="detached")
+        assert await child.get_attribute("aria-selected") == "true"
+        await create.click()
+        await name.fill("homelab")
+        await name.press("Enter")
+        await form.wait_for(state="detached")
+        assert "已有同名文件或文件夹" in await error.inner_text()
+        assert await pg.evaluate("window.coveDebug.log().filter(x=>x.action==='import_project').length") == 0
+        await create.click()
+        assert await name.input_value() == "homelab"
+        await name.fill("ledger")
+        await name.press("Enter")
+        await dialog.wait_for(state="detached")
+        assert await pg.evaluate("window.coveDebug.log().filter(x=>x.action==='import_project').map(x=>x.path)") == ["~/code/ledger"]
+        assert await pg.locator("main [data-target-row] button").all_text_contents() == ["Mac mini", "ledger"]
+        assert not pg.errors, pg.errors
+    finally:
+        await pg.close()
