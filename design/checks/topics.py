@@ -596,7 +596,7 @@ async def topic_order(browser, base):
 
 
 CASES = {
-    "D290": ("a live topic reorders by keyboard and drag without opening it, cancels on Esc and keeps its place on reload", topic_order),
+    "D310": ("a live topic reorders by keyboard and drag without opening it, cancels on Esc and keeps its place on reload", topic_order),
     "D250": ("a topic's list, its dispatch tree and two sessions side by side: files stay in their pane, the drawer stays with its topic, Back and Esc close it", side_by_side),
     "D251": ("two sessions share the window from 1116 on, below that the sidebar gives way, and where two do not fit the drawer covers the main one", widths),
     "D252": ("New Topic asks what leads it: a new session, on any domain's device, named by hand or by its first words; or one that is there, chosen from a menu or on its own", making),

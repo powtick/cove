@@ -138,7 +138,7 @@ struct ImportProjectView: View {
             .autocorrectionDisabled()
             .submitLabel(.go)
             .onSubmit {
-                guard let path = editedPath, !path.isEmpty else {
+                guard let path = editedPath?.trimmingCharacters(in: .whitespacesAndNewlines), !path.isEmpty else {
                     restorePath()
                     return
                 }
@@ -169,14 +169,18 @@ struct ImportProjectView: View {
             }
         } label: {
             HStack(spacing: CoveTheme.Space.s1Half) {
-                Image(
-                    systemName: showingDrives ? "externaldrive" : folder.isGitRepo ? "arrow.triangle.branch" : "folder"
-                )
-                .foregroundStyle(CoveTheme.Colors.text2)
-                Text(folder.name)
-                    .foregroundStyle(folder.imported ? CoveTheme.Colors.text3 : CoveTheme.Colors.text)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
+                Label {
+                    Text(folder.name)
+                        .foregroundStyle(folder.imported ? CoveTheme.Colors.text3 : CoveTheme.Colors.text)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                } icon: {
+                    Image(
+                        systemName: showingDrives
+                            ? "externaldrive" : folder.isGitRepo ? "arrow.triangle.branch" : "folder"
+                    )
+                    .foregroundStyle(CoveTheme.Colors.text2)
+                }
                 Spacer(minLength: CoveTheme.Space.s1)
                 if folder.imported {
                     Text("Imported")

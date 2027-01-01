@@ -146,7 +146,7 @@ struct EnvironmentSheetTests {
         let page = ImportFolderPage(path: "/src/projects", imported: false, folders: [], next: nil)
         browser.open(page)
         #expect(browser.page == page)
-        #expect(page.projectPath(named: "My files") == "/src/projects/My files")
+        #expect(page.projectPath(named: " My files ") == "/src/projects/My files")
         for bad in ["", " ", ".", "..", "a/b", "a\\b"] { #expect(page.projectPath(named: bad) == nil) }
         let up = browser.goUp()
         #expect(up && browser.path == "/src")

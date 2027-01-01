@@ -29,14 +29,16 @@ public struct ImportFolderPage: Hashable, Sendable {
         self.drives = platform == .windows ? drives : []
     }
 
-    /// Validate the single name before joining. A slash must never silently choose another parent.
-    public func projectPath(named name: String) -> String? {
-        guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, name != ".", name != "..",
+    /// Validate the single name before joining. A slash must never silently choose another parent. A keyboard can leave a
+    /// space at either end.
+    public func projectPath(named typed: String) -> String? {
+        let name = typed.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, name != ".", name != "..",
             !name.contains("/"), !name.contains("\\"), !name.contains("\0")
         else { return nil }
         if platform == .windows {
             guard name.rangeOfCharacter(from: CharacterSet(charactersIn: "<>:\"|?*")) == nil,
-                !name.hasSuffix("."), !name.hasSuffix(" "),
+                !name.hasSuffix("."),
                 name.range(of: #"(?i)^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)"#, options: .regularExpression) == nil
             else { return nil }
         }

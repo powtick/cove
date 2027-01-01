@@ -107,4 +107,15 @@ extension DomainModel {
             hubID: id
         )
     }
+
+    func decodeItems<T: Decodable>(_ items: [CachedTopicItem]) -> [String: T] {
+        var result: [String: T] = [:]
+        result.reserveCapacity(items.count)
+        for item in items {
+            if let decoded = try? item.payload.decode(as: T.self) {
+                result[item.itemID] = decoded
+            }
+        }
+        return result
+    }
 }

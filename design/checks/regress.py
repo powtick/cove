@@ -3103,7 +3103,7 @@ LOCAL_CASES = {
     "D274": ("whatever can be pressed on a module's page, wide and in one column, also with a session next to it, is out of the area that moves the window", navigation.pressable),
     "D113": ("the project menu searches as you type, selects with the keyboard, handles Backspace and two Esc, returning to the prompt", projects.desktop_search),
     "D110": ("a new worktree's invalid name, duplicate name and branch conflict each report only the first in turn, recovering once corrected", projects.desktop_form),
-    "D291": ("Return opens a typed path, Escape restores it, and a new project is created in the open folder", project_import.create_project),
+    "D311": ("Return opens a typed path, Escape restores it, and a new project is created in the open folder", project_import.create_project),
     "D81": ("after import a plain folder can still be selected, entered and have a sub-repository imported; an imported repository has no arrow and isn't imported twice", project_import.folders),
     "D56": ("first launch and Join Domain show the pairing question, the link placeholder and the hub-creation command always copyable", pairing.desktop),
 }

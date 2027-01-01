@@ -10,12 +10,22 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ## [Unreleased]
 
+### Added
+
+- Import Project takes a path: type one at the top to open that folder, on the computer, iPhone and iPad. “New Project…” makes a new folder where you are and selects it.
+- Topics can be put in order: hold and drag a card on iPhone and iPad, drag or press ⌥↑ and ⌥↓ on the computer. New topics come first.
+- On iPhone and iPad, Add Repository has a “Done” button that returns to the page you came from.
+
 ### Changed
 
+- Topic cards on iPhone and iPad are all the same height and show the main conversation: its last words and when they came. Swipe a card left to replace its main session or dissolve the topic.
 - A finished result leaves Unread in the inbox once you have looked at its session, on any device and from any page. Before, it stayed until you ticked it off or wrote there. What needs action and what you put off for later stays.
 
 ### Fixed
 
+- The iPhone and iPad app no longer freezes, and is no longer closed by the system, when a message field or the file editor takes or gives up the keyboard.
+- On iPhone and iPad, the first message of a new session or topic is sent from the page you wrote it on. Before, another page was pushed over it.
+- On iPhone and iPad, pressing a card or a row in a group lights all of it, up to its rounded edge.
 - On iPhone and iPad, sending a message to a sub-agent closes the keyboard, as in the main conversation.
 - When a session temporarily refuses a message or an answer and says to try again, the desktop, iPhone and iPad keep sending for up to five minutes. If the session is still recovering, the message or answer stays with an explanation. An uncertain delivery is never resent automatically.
 - Closing or deferring a question you can answer later now keeps it closed across devices. You can still answer from the conversation or open the row in Later. Answering one question keeps the others available. A message queued before a question leaves it open. Once you send an ordinary message in a session, earlier questions the agent asked while continuing to work leave the inbox, including those put off for later.

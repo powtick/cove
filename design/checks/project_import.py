@@ -126,7 +126,7 @@ async def create_project(browser, base):
         assert await pg.evaluate("window.coveDebug.log().filter(x=>x.action==='import_project').length") == 0
         await create.click()
         assert await name.input_value() == "homelab"
-        await name.fill("ledger")
+        await name.fill(" ledger ")
         await name.press("Enter")
         await dialog.wait_for(state="detached")
         assert await pg.evaluate("window.coveDebug.log().filter(x=>x.action==='import_project').map(x=>x.path)") == ["~/code/ledger"]

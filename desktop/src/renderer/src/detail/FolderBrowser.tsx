@@ -149,7 +149,8 @@ function Browser<T>({ source, onSelect, onClose }: { source: FolderSource<T>; on
                 list.current?.focus();
               } else if (event.key === "Enter") {
                 event.preventDefault();
-                if (!busy && (draft ?? path)) runDetached("fs.browse", load(draft ?? path));
+                const typed = (draft ?? path).trim();
+                if (!busy && typed) runDetached("fs.browse", load(typed));
               }
             }}
           />
@@ -221,7 +222,8 @@ function NewProject({ path, platform, disabled, onOpen, onCreate }: { path: stri
   const t = useT();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
-  const valid = validProjectName(platform ?? "", name);
+  const folder = name.trim();
+  const valid = validProjectName(platform ?? "", folder);
   const cancel = () => {
     setOpen(false);
     setName("");
@@ -229,7 +231,7 @@ function NewProject({ path, platform, disabled, onOpen, onCreate }: { path: stri
   const create = () => {
     if (!valid || disabled) return;
     setOpen(false);
-    onCreate(joinNodePath(path, name, platform));
+    onCreate(joinNodePath(path, folder, platform));
   };
   return (
     <>
