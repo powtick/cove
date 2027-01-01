@@ -435,7 +435,7 @@ async def account_columns(p, filtered):
     await still(p)
     history = p.locator(".event-history")
     cells = await history.locator("li").evaluate_all("""rows => rows.map(row => [...row.children]
-        .filter(c => c.tagName !== "BUTTON" && c.offsetWidth)
+        .filter(c => c.tagName !== "BUTTON" && getComputedStyle(c).display !== "none")
         .map(c => { const r = c.getBoundingClientRect(); return [r.left, r.right, r.width, c.title] }))""")
     assert cells
     for columns in cells:
@@ -456,10 +456,32 @@ async def open_accounts(browser, base):
     return p
 
 
+async def account_breakpoints(p, filtered):
+    """Check both sides of each breakpoint, including a title that shrank all the way to zero."""
+    sizes = await p.locator(".event-history").evaluate("""list => {
+        const saved = list.style.width, row = list.querySelector("li")
+        const title = row.querySelector(":scope > span")
+        const near = [264, 448, 568, 632, 752].flatMap(w => [w - 0.5, w])
+        const widths = [168, ...near].map(w => {
+            list.style.width = w + "px"
+            const shown = [".event-origin", ".event-state", ".event-account", "time"]
+                .map(sel => !!row.querySelector(sel)?.offsetWidth)
+            return [w, title.getBoundingClientRect().width, shown]
+        })
+        list.style.width = saved
+        return widths
+    }""")
+    for width, title, visible in sizes:
+        assert title >= 168, (width, title, visible)
+        assert visible == [width >= (568 if filtered else 752), width >= (448 if filtered else 632),
+                           not filtered and width >= 448, width >= 264], (width, visible)
+
+
 async def account_layout(browser, base):
     p = await open_accounts(browser, base)
     try:
         await account_columns(p, False)
+        await account_breakpoints(p, False)
         await p.locator(".event-history [data-row]").first.click(position={"x": 16, "y": 10})
         await p.locator("[data-event-card]").wait_for()
         for width in (1320, 1120, 900):
@@ -518,6 +540,7 @@ async def account_filter(browser, base):
         await expect(choose).to_contain_text("team@example.net")
         await expect(p.get_by_text("1–10 / 12", exact=True)).to_be_visible()
         await account_columns(p, True)
+        await account_breakpoints(p, True)
         await history.locator("[data-row]").first.click(position={"x": 16, "y": 10})
         await p.locator("[data-event-card]").wait_for()
         await p.set_viewport_size({"width": 1120, "height": 820})
