@@ -60,7 +60,7 @@ export class Approvals {
   #timer?: TimerHandle;
   constructor(
     private readonly deps: ApprovalPorts,
-    private readonly plugins: Pick<Plugins, "call" | "confirmed">,
+    private readonly plugins: Pick<Plugins, "dispatch" | "confirmed">,
   ) {}
 
   async start() {
@@ -109,7 +109,7 @@ export class Approvals {
   async ask(row: PluginRow, tool: PluginTool, args: JsonObject, caller: JsonObject, batch?: { files: FileSnapshot[]; arguments: JsonObject; keep: () => void }): Promise<PluginToolResult> {
     const { db, newId, clock, scheduler } = this.deps;
     const params = { name: tool.name, arguments: args, caller };
-    const preview = await this.plugins.call(row.id, "tools/preview", batch ? { ...params, arguments: batch.arguments } : params, PLUGIN_PREVIEW_TIMEOUT_MS);
+    const preview = await this.plugins.dispatch(row, "tools/preview", batch ? { ...params, arguments: batch.arguments } : params, PLUGIN_PREVIEW_TIMEOUT_MS);
     if (!preview.ok && preview.reason !== "unsupported") return reply(preview.message, true);
     let card: ReturnType<typeof makeCard>;
     try {

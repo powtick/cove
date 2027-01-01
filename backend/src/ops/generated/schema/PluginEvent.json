@@ -8,6 +8,11 @@
       "type": "string",
       "minLength": 1
     },
+    "event_id": {
+      "description": "Original event ID for the plugin’s tools. Use id for Cove operations.",
+      "type": "string",
+      "minLength": 1
+    },
     "plugin": {
       "type": "string",
       "minLength": 1

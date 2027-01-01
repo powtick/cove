@@ -87,6 +87,7 @@ export type PluginInboxRule = z.infer<typeof PluginInboxRuleSchema>;
 
 export const PluginEventSchema = z.object({
   id: Id,
+  event_id: Id.optional().describe("Original event ID for the plugin’s tools. Use id for Cove operations."),
   plugin: Id,
   account: PluginAccountSchema.optional(),
   type: z.string(),

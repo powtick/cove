@@ -6,6 +6,8 @@ import Foundation
 
 public struct PluginEvent: Codable, Hashable, Sendable {
     public var id: String
+    /// Original event ID for the plugin’s tools. Use id for Cove operations.
+    public var eventID: String?
     public var plugin: String
     public var account: PluginAccount?
     public var type: String
@@ -30,6 +32,7 @@ public struct PluginEvent: Codable, Hashable, Sendable {
 
     public init(
         id: String,
+        eventID: String? = nil,
         plugin: String,
         account: PluginAccount? = nil,
         type: String,
@@ -49,6 +52,7 @@ public struct PluginEvent: Codable, Hashable, Sendable {
         test: Bool? = nil
     ) {
         self.id = id
+        self.eventID = eventID
         self.plugin = plugin
         self.account = account
         self.type = type
@@ -70,6 +74,7 @@ public struct PluginEvent: Codable, Hashable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case id
+        case eventID = "event_id"
         case plugin
         case account
         case type
@@ -92,6 +97,7 @@ public struct PluginEvent: Codable, Hashable, Sendable {
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.id = try c.decode(String.self, forKey: .id)
+        self.eventID = try c.decodeIfPresent(String.self, forKey: .eventID)
         self.plugin = try c.decode(String.self, forKey: .plugin)
         self.account = try c.decodeIfPresent(PluginAccount.self, forKey: .account)
         self.type = try c.decode(String.self, forKey: .type)
@@ -110,6 +116,9 @@ public struct PluginEvent: Codable, Hashable, Sendable {
         self.actor = try c.decodeIfPresent(PluginActor.self, forKey: .actor)
         self.test = try c.decodeIfPresent(Bool.self, forKey: .test)
         if self.id.utf16.count < 1 { throw schemaViolation("id must have at least 1 characters", at: c.codingPath + [CodingKeys.id]) }
+        if let v = self.eventID {
+            if v.utf16.count < 1 { throw schemaViolation("event_id must have at least 1 characters", at: c.codingPath + [CodingKeys.eventID]) }
+        }
         if self.plugin.utf16.count < 1 { throw schemaViolation("plugin must have at least 1 characters", at: c.codingPath + [CodingKeys.plugin]) }
         if let v = self.entry {
             if v.utf16.count < 1 { throw schemaViolation("entry must have at least 1 characters", at: c.codingPath + [CodingKeys.entry]) }
@@ -126,6 +135,7 @@ public struct PluginEvent: Codable, Hashable, Sendable {
     public func encode(to encoder: any Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(self.id, forKey: .id)
+        try c.encodeIfPresent(self.eventID, forKey: .eventID)
         try c.encode(self.plugin, forKey: .plugin)
         try c.encodeIfPresent(self.account, forKey: .account)
         try c.encode(self.type, forKey: .type)

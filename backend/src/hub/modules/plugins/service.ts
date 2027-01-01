@@ -132,6 +132,17 @@ export class Plugins extends PluginCatalog {
     return runner.call(method, params, timeoutMs);
   }
 
+  /** A file check or caller lookup may have outlived the account. Pin the
+   * runner at dispatch, then release its queue while the RPC is in flight. */
+  async dispatch(row: PluginRow, method: string, params: JsonObject, timeout: number): Promise<RpcReply> {
+    const started = await this.#inTurn(row.id, async () => {
+      const live = await runtime(this.#deps.db, row.id);
+      if (!live || live.folder !== row.folder || live.account?.id !== row.account?.id || pluginState(live, this.live(row.id)) !== "running") return;
+      return { reply: this.call(row.id, method, params, timeout) };
+    });
+    return started?.reply ?? { ok: false, reason: "refused", message: "The plugin or the signed-in account changed." };
+  }
+
   /** Recheck and dispatch in the same queue as account changes, removal and upgrades. */
   confirmed(call: FrozenCall, timeout: number): Promise<RpcReply> {
     const id = call.runtime ?? call.plugin;
@@ -251,8 +262,10 @@ export class Plugins extends PluginCatalog {
         const current = await lockPlugin(tx, root.id);
         if (!current) return [];
         const ids = await removeHistory(tx, current, row, clock.now());
-        if (row.installation) await deleteSlot(tx, row.id);
-        else await changePlugin(tx, root.id, { account: null, settings: {}, sealed: null, login_expired: false, enabled: true, cursor: null }, clock.now());
+        if (row.installation) {
+          await deleteSlot(tx, row.id);
+          await changePlugin(tx, root.id, {}, clock.now());
+        } else await changePlugin(tx, root.id, { account: null, settings: {}, sealed: null, login_expired: false, enabled: true, cursor: null }, clock.now());
         return ids;
       });
       if (ids.length) await this.#deps.eventInbox?.changed(ids);
@@ -447,7 +460,10 @@ export class Plugins extends PluginCatalog {
         if (row === undefined || (row.account !== null && row.account.id !== account.id)) return false;
         const root = await lockPlugin(tx, installation(row));
         if (!root || (await identities(tx, root)).some((s) => s.id !== id && s.account?.id === account.id)) return false;
-        if (row.installation) await bindLegacy(tx, root);
+        if (row.installation && !row.account) {
+          await bindLegacy(tx, root);
+          await changePlugin(tx, root.id, {}, clock.now());
+        }
         await changePlugin(tx, id, { account: { id: account.id, name: account.name }, sealed: secretBox.seal(id, JSON.stringify(secrets)), login_expired: false }, clock.now());
         return true;
       });

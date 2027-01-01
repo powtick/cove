@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { listEntries } from "../../../src/hub/db/repos/inbox.js";
-import { bindRoutes } from "../../../src/hub/db/repos/plugin-accounts.js";
-import { deletePlugin, insertPlugin } from "../../../src/hub/db/repos/plugins.js";
+import { bindRoutes, removeHistory } from "../../../src/hub/db/repos/plugin-accounts.js";
+import { deletePlugin, findPlugin, insertPlugin } from "../../../src/hub/db/repos/plugins.js";
 import { deleteTopic, insertTopic, setMainSession } from "../../../src/hub/db/repos/topics.js";
 import { PluginEvents } from "../../../src/hub/modules/plugins/events.js";
 import { taskCreate, taskUpdate } from "../../../src/hub/schedules/ops.js";
@@ -168,4 +168,19 @@ test("account-only triggers fail closed after the first slot is reused", async (
   await hub.db.query(`update plugins set account='{"id":"u3","name":"Carla"}'::jsonb`);
   await emit("new");
   expect(await runs()).toHaveLength(0);
+});
+
+test("removing an account skips its queued group even when a new account takes its slot", async () => {
+  const { hub, emit, runs } = await setup(inWorkspace, false, { ...trigger, account: "u1" });
+  const root = (await findPlugin(hub.db, plugin))!;
+  await emit("one");
+  await emit("two");
+  await emit("three");
+  const [running, waiting] = await runs();
+  expect(waiting?.event?.ids).toHaveLength(2);
+  await hub.db.transaction((tx) => removeHistory(tx, root, root, hub.clock.now()));
+  await hub.db.query(`update plugins set account='{"id":"u3","name":"Carla"}'::jsonb`);
+  await hub.turn(running!.session_id!, running!.id);
+  expect((await runs())[1]).toMatchObject({ state: "skipped", reason: "account_removed" });
+  expect(hub.launched).toHaveLength(1);
 });

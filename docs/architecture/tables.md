@@ -528,7 +528,7 @@ Index `(session_id, id desc)` for paging history. On a successful switch, the ga
 An installation keeps its original account in `plugins`. Additional runtime rows have an independent `id`, cascading `plugin_id`, account identity, encrypted secret pair, settings, enabled and expiry flags, cursor, version and timestamps. The installation lock serializes sign-in across slots. A unique index protects additional provider IDs and another allows only one unfinished extra sign-in.
 
 #### `plugin_events`: events received
-Nullable `account_id` and `account_name` preserve provider identity. The account/type index supports filtered pagination. Additional account service IDs are qualified internally. Inbox rows retain `plugin_account` independently of the active login.
+Nullable `account_id` and `account_name` preserve provider identity. The account/type index supports filtered pagination. Additional account event IDs are qualified internally. Nullable `provider_event_id` preserves the exact external ID for those rows. Other rows use `event_id` verbatim. Inbox rows retain `plugin_account` independently of the active login.
 
 - Required text columns are `id` (UUIDv7 primary key in receipt order, allocated under the installation lock), `plugin_id` (cascading FK to `plugins`), `event_id` (the service id), `type` and `title`. Also required are `happened_at` and `received_at` (timestamptz) and `test` (boolean).
 - Optional fields are `key`, `summary` and `body` (text), `source`, `link`, `actor` and `blocks` (JSONB), and `inbox_entry` (text FK to `inbox_entries`, set null on deletion and indexed with occurrence time and id).

@@ -18,6 +18,7 @@ import { findPlugin } from "../../../src/hub/db/repos/plugins.js";
 import { decideOp } from "../../../src/hub/gateway/policy/index.js";
 import { Approvals } from "../../../src/hub/modules/plugins/approvals.js";
 import { Libraries } from "../../../src/hub/modules/plugins/libraries.js";
+import { toolEntries } from "../../../src/hub/modules/plugins/tools.js";
 import { PushCoordinator } from "../../../src/hub/modules/push/coordinator.js";
 import { Presence } from "../../../src/hub/presence.js";
 import { OPS } from "../../../src/ops/index.js";
@@ -524,7 +525,7 @@ async function pair() {
   const slot = await f.service.begin(root);
   if (!slot) throw Error("no second slot");
   await f.signIn(slot, bob);
-  return { ...f, id, rootRow: root, slot, first, second: f.fake.last };
+  return { ...f, id, rootRow: await f.row(), slot, first, second: f.fake.last };
 }
 test("account runtimes have independent data, cursors, state and one schema; stale calls never guess", async () => {
   const f = await pair();
@@ -536,6 +537,13 @@ test("account runtimes have independent data, cursors, state and one schema; sta
   expect(tools).toHaveLength(1);
   expect(tools[0]?.input_schema.required).toContain("account");
   expect(tools[0]?.description).toContain("Bob (u2)");
+  const reserved = { type: "string" };
+  const both = { account: reserved, ["_account"]: reserved };
+  const tool = { ...f.rootRow.manifest.tools[0]!, input_schema: { type: "object", properties: both } };
+  const colliding = { ...f.rootRow, manifest: { ...f.rootRow.manifest, tools: [tool] } };
+  const entries = toolEntries(colliding, [colliding, ...(await accountRows(db, [id]))]);
+  expect(entries[0]?.input_schema.properties).toMatchObject({ ...both, ["__account"]: { type: "string" } });
+  expect(entries[0]?.input_schema.required).toContain("__account");
   const deps = { db, module: { plugins: service, inputs: new ToolUploads(f.root, { ...f, log: noopLogger }, false), approvals: undefined } };
   const call = (args: Record<string, string>) => pluginCallTool(deps, { plugin: id, request_id: "r", tool: "send", arguments: args }, { kind: "device", device: "dev" });
   for (const args of [{}, { account: "wrong" }]) {
@@ -585,6 +593,7 @@ test("identical ids, folders and threads never mix; account filtering precedes c
   const page = await eventPage(db, id, { limit: 1, account: "u2" });
   expect(page.total).toBe(3);
   expect(page.items[0]?.account).toEqual(bob);
+  expect(page.items[0]?.event_id).toBe("same-3");
   expect((await eventPage(db, id, { account: "u2", limit: 10, after: page.items[0]?.id })).items).toHaveLength(2);
   expect((await deliveryEvents(db, [page.items[0]!.id]))[0]?.external).toBe("same-3");
   await service.events.configure(id, { type: "message", enabled: true, sources: [{ ...source, account: "u1" }] }, (await findPlugin(db, id))!.version);
@@ -597,6 +606,8 @@ test("identical ids, folders and threads never mix; account filtering precedes c
   expect((await listEntries(db, undefined, 100)).filter((e) => e.plugin === id)).toHaveLength(0);
   await signIn(id, { id: "u3", name: "Carla" });
   await fake.last.request("event", { ...event, id: "same-1", key: "thread", source });
+  expect(await service.dispatch(rootRow, "tools/call", {}, 1000)).toMatchObject({ ok: false, reason: "refused" });
+  expect(fake.last.methods()).not.toContain("tools/call");
   const fresh = await eventPage(db, id, { limit: 10, account: "u3" });
   expect(fresh.total).toBe(1);
   expect(fresh.items[0]?.entry).toBeUndefined();

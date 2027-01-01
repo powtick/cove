@@ -65,6 +65,9 @@ export function pluginGet(deps: PluginOpDeps, p: OpParams<"plugin/get">): Reply<
   return onAccount(deps, p, async (row) => {
     const [plugin] = await deps.module.plugins.views([installation(row)]);
     if (plugin === undefined) return refuse("not_found");
+    // Older event cards use this installation-wide field for every event.
+    // A mixed history has no single account label.
+    if (!p.account && plugin.accounts && plugin.accounts.length > 1) delete plugin.account;
     const slots = !p.account && plugin.accounts ? await accountRows(deps.db, [row.id]) : [];
     const hasData = (await Promise.all([row, ...slots].map((s) => deps.module.files.hasData(dataKey(s))))).some(Boolean);
     const automations = (await eventTasks(deps.db, installation(row))).map((t) => ({ id: t.id, name: t.name, types: eventOf(t.triggers)?.types ?? [] }));
@@ -336,7 +339,7 @@ async function invoke(
         return ok({ result: await approvals.ask(row, tool, p.arguments, caller, batch) });
       }
     }
-    const result = toolResult(await plugins.call(row.id, "tools/call", { name: tool.name, arguments: args, caller }, PLUGIN_TOOL_TIMEOUT_MS));
+    const result = toolResult(await plugins.dispatch(row, "tools/call", { name: tool.name, arguments: args, caller }, PLUGIN_TOOL_TIMEOUT_MS));
     return result.ok ? ok({ result: result.value }) : result;
   } finally {
     if (!kept) await inputs.remove(files);

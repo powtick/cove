@@ -3,13 +3,14 @@ import { type OpParams, type OpResult, type PluginAccount, type PluginEvent, typ
 import type { SqlRow, SqlRunner } from "../../../platform/db.js";
 import { flag, int, intOrNull, iso, json, text, textOrNull } from "./row.js";
 
-export const EVENT_COLUMNS = "id, plugin_id, type, happened_at, received_at, source, key, title, summary, body, link, actor, test, blocks, account_id, account_name";
+export const EVENT_COLUMNS = "id, plugin_id, type, happened_at, received_at, source, key, title, summary, body, link, actor, test, blocks, account_id, account_name, event_id, provider_event_id";
 
 export function eventRow(row: SqlRow): PluginEvent {
   const optional = (name: string, value: unknown) => (value === null || value === undefined ? {} : { [name]: value });
   return PluginEventSchema.parse({
     id: text(row, "id"),
     plugin: text(row, "plugin_id"),
+    event_id: textOrNull(row, "provider_event_id") ?? text(row, "event_id"),
     ...(row.account_id != null && { account: { id: text(row, "account_id"), name: text(row, "account_name") } }),
     type: text(row, "type"),
     at: iso(row, "happened_at"),
@@ -39,8 +40,8 @@ export interface NewEvent {
 export async function insertPluginEvents(tx: SqlRunner, plugin: string, items: readonly NewEvent[], now: Date, { account, extra = false }: { account?: PluginAccount | null; extra?: boolean } = {}) {
   if (!items.length) return [];
   const { rows } = await tx.query(
-    `insert into plugin_events (${EVENT_COLUMNS},event_id)
- select id,$2,event->>'type',(event->>'at')::timestamptz,$3,event->'source',event->>'key',event->>'title',event->>'summary',event->>'body',event->'link',event->'actor',test,event->'blocks',$4,$5,case when $6 then 'cove:account:'||jsonb_build_array($4::text,event->>'id')::text else event->>'id' end
+    `insert into plugin_events (${EVENT_COLUMNS})
+ select id,$2,event->>'type',(event->>'at')::timestamptz,$3,event->'source',event->>'key',event->>'title',event->>'summary',event->>'body',event->'link',event->'actor',test,event->'blocks',$4,$5,case when $6 then 'cove:account:'||jsonb_build_array($4::text,event->>'id')::text else event->>'id' end,case when $6 then event->>'id' end
  from jsonb_to_recordset($1::text::jsonb) as v(id text,event jsonb,test boolean)
  on conflict(plugin_id,event_id) do nothing returning ${EVENT_COLUMNS}`,
     [JSON.stringify(items), plugin, now.toISOString(), account?.id ?? null, account?.name ?? null, extra],

@@ -17,6 +17,6 @@ create table plugin_accounts (
 create unique index plugin_accounts_identity on plugin_accounts(plugin_id,(account->>'id'));
 create unique index plugin_accounts_signing_in on plugin_accounts(plugin_id) where account is null;
 
-alter table plugin_events add column account_id text, add column account_name text;
+alter table plugin_events add column account_id text, add column account_name text, add column provider_event_id text;
 create index plugin_events_account on plugin_events(plugin_id,account_id,type,id desc);
 alter table inbox_entries add column plugin_account text;
