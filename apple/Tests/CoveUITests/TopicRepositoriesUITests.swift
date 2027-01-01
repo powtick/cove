@@ -72,8 +72,13 @@ extension TopicsUITests {
         }
         XCTAssertFalse(choice(app, "020", "130").exists)
         keep(app, "choose")
-        app.navigationBars["Add Repository"].buttons.firstMatch.tap()
+        let done = app.navigationBars["Add Repository"].buttons["topic-repositories-done"]
+        XCTAssertEqual(done.label, "Done")
+        done.tap()
         XCTAssertTrue(app.navigationBars["New Topic"].waitForExistence(timeout: 5))
+        let selected = app.descendants(matching: .any)["topic-selected-\(id("020"))::\(id("100"))"].firstMatch
+        XCTAssertTrue(selected.waitForExistence(timeout: 5))
+        XCTAssertTrue(selected.label.contains("harbor"))
         if !add.exists || !add.isHittable { app.buttons["topic-new-session"].firstMatch.swipeUp() }
         XCTAssertTrue(add.waitForExistence(timeout: 5))
         keep(app, "form")
@@ -164,6 +169,8 @@ extension TopicsUITests {
         XCTAssertTrue(add.waitForExistence(timeout: 5))
         XCTAssertFalse(add.isEnabled)
         keep(app, "offline-picker")
+        app.buttons["topic-repositories-done"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Repositories"].waitForExistence(timeout: 5))
     }
 
     private func saveNote(in app: XCUIApplication) -> XCUIElement {
@@ -214,6 +221,7 @@ extension TopicsUITests {
         start.tap()
         let docs = button("docs", in: app)
         XCTAssertTrue(docs.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["topic-repositories-done"].firstMatch.exists)
         keep(app, "import")
         docs.tap()
         let use = app.buttons["Use this folder"].firstMatch
