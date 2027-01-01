@@ -187,6 +187,28 @@ test("an answer retires only its own async question, also after restart or initi
   expect(await hub.shown()).toEqual(["pending:three:open"]);
 });
 
+test("an input queued between two questions settles only the earlier one, including on restart", async () => {
+  await using cleanup = new AsyncDisposableStack();
+  const hub = await start(cleanup);
+  const question: Item["body"] = { type: "agent_message", text: "", delivery: "async", questions: [{ title: "Which colour?" }] };
+  await hub.says("earlier", question);
+  const input = { id: "queued", kind: "prompt", state: "queued", rev: 1, parts: [{ type: "text", text: "Blue" }], created_at: hub.at(), updated_at: hub.at() };
+  await hub.append({ type: "input_updated", input });
+  await hub.says("later", question);
+  await hub.append({ type: "input_updated", input: { ...input, rev: 2, updated_at: hub.at(), state: "sending" } });
+  await hub.says("delivered", { type: "user_message", text: "Blue", origin: "client", delivery: "queued", input_id: input.id }, by("device"));
+  expect(await hub.shown()).toEqual(["pending:later:open"]);
+  await hub.append({ type: "input_updated", input: { ...input, rev: 3, updated_at: hub.at(), state: "delivered", item: "delivered" } });
+  await hub.restart();
+  expect(await hub.shown()).toEqual(["pending:later:open"]);
+  // Reconstruct both from the same history on first enable.
+  await hub.restart(DEFAULT_MODULES.filter((module) => module !== "inbox"));
+  await hub.restart(DEFAULT_MODULES);
+  expect(await hub.shown()).toEqual(["pending:later:open"]);
+  await hub.says("ordinary", { type: "user_message", text: "Yes", origin: "client", input_id: "unmatched" }, by("device"));
+  expect(await hub.shown()).toEqual([]);
+});
+
 test("a person's message clears the async question across pages and on upgrade, never the waiting card", async () => {
   await using cleanup = new AsyncDisposableStack();
   const hub = await start(cleanup);

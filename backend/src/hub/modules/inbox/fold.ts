@@ -13,7 +13,7 @@ export type Step =
   | { readonly kind: "asked"; readonly item: string; readonly at: string; readonly title: string }
   | { readonly kind: "answered"; readonly item: string }
   /** The session went on: a new turn, or a message, from the person or somebody else. */
-  | { readonly kind: "moved"; readonly at: string; readonly person: boolean; readonly targeted?: true };
+  | { readonly kind: "moved"; readonly at: string; readonly person: boolean; readonly targeted?: true; readonly input?: string; readonly sentAt?: string };
 
 export interface About {
   readonly session: string;
@@ -48,7 +48,7 @@ export function stepsOf(env: EventEnvelope): Step[] {
   const answered = answerTo(item);
   return [
     ...(answered === undefined ? [] : [{ kind: "answered" as const, item: answered }]),
-    { kind: "moved", at: item.created_at, person: byPerson(item, body.origin), ...(answered !== undefined && { targeted: true as const }) },
+    { kind: "moved", at: item.created_at, person: byPerson(item, body.origin), ...(answered !== undefined && { targeted: true as const }), ...(body.input_id && { input: body.input_id }) },
   ];
 }
 
@@ -87,7 +87,8 @@ function take(now: ReadonlyMap<string, Entry>, step: Step, about: About): Entry[
     .filter((entry) => {
       if (entry.session !== about.session || entry.event_at > step.at || entry.interaction_kind === "plugin") return false;
       const question = entry.kind === "pending" && entry.interaction_kind === "question" && !entry.waits;
-      return entry.kind === "error" || (step.person && (entry.kind === "done" || (question && !step.targeted)));
+      if (question) return step.person && !step.targeted && entry.event_at <= (step.sentAt ?? step.at);
+      return entry.kind === "error" || (step.person && entry.kind === "done");
     })
     .flatMap(gone);
 }

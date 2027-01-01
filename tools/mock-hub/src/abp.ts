@@ -26,6 +26,7 @@ import {
 } from "@agent-bridge/protocol";
 import { ABP_POLICY, type AbpMethod, type CoveActor, CoveActorSchema } from "@cove/backend/ops";
 import { finishAgentSetup } from "./cove-extra.js";
+import { syncInbox } from "./inbox.js";
 import { assertValid, assertValidJson, compareSemver, MockError, toJson } from "./protocol.js";
 import { consumeSwitchForPrompt } from "./providers.js";
 import {
@@ -1004,6 +1005,7 @@ function steerInput(state: MockState, listeners: HubListeners, rec: MockSessionR
   };
   rec.items.push(item);
   appendEvent(listeners, rec, { type: "item_added", item });
+  if (state.modules.includes("inbox")) syncInbox(state, listeners, rec);
   return item;
 }
 

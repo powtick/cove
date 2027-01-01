@@ -22,6 +22,7 @@ import {
   type ReadSession,
   writeEntries,
 } from "../../db/repos/inbox.js";
+import { letterDelivery } from "../../db/repos/letter.js";
 import type { Notice } from "../../db/repos/notification-model.js";
 import { markEventCard } from "../../db/repos/plugin-inbox.js";
 import type { Handled } from "../../handlers/context.js";
@@ -85,13 +86,22 @@ export class Inbox {
     if (changed.length > 0) await this.deps.changed(changed);
   }
 
-  async #take(tx: SqlRunner, session: string, steps: readonly Step[], { about, turns }: { readonly about: ReadSession; readonly turns: PageTurns }): Promise<string[]> {
+  async #take(tx: SqlRunner, session: string, steps: Step[], { about, turns }: { readonly about: ReadSession; readonly turns: PageTurns }): Promise<string[]> {
     const { clock, newId, presence } = this.deps;
     const ends = steps.flatMap((step) => (step.kind === "notice" && step.notice.kind === "done" ? [step.notice] : []));
     await turns.quoteReplies(tx, ends, new Map());
     const told = new Map([...(await turns.tellings(tx, ends, about.main))].map(([key, telling]) => [key, telling.inbox]));
     const seen = (at: string) => presence.viewing(session) || (about.seen_at !== undefined && about.seen_at >= at);
-    const entries = fold(await entriesFor(tx, keysOf(session, steps), session), steps, { session, told, seen, since: about.since });
+    const before = await entriesFor(tx, keysOf(session, steps), session);
+    // A page can introduce a question and deliver an earlier queued input together.
+    if (steps.some((step) => step.kind === "asked") || [...before.values()].some((e) => isListed(e) && e.interaction_kind === "question" && !e.waits)) {
+      for (const [i, step] of steps.entries()) {
+        if (step.kind === "moved" && step.person && !step.targeted && step.input) {
+          steps[i] = { ...step, sentAt: await messageSentAt(tx, session, step) };
+        }
+      }
+    }
+    const entries = fold(before, steps, { session, told, seen, since: about.since });
     return writeEntries(tx, entries, newId, clock.now());
   }
 
@@ -170,6 +180,12 @@ export class Inbox {
     const deleted = await deleteOldEntries(db, new Date(now - INBOX_KEEP_DAYS * DAY_MS), CLEANUP_BATCH);
     return { kind: "again", at: new Date(now + (deleted >= CLEANUP_BATCH ? 0 : CLEANUP_INTERVAL_MS)) };
   }
+}
+
+/** The transcript records when the agent took the message. Only questions care when the person sent it. */
+export async function messageSentAt(db: SqlRunner, session: string, step: Extract<Step, { kind: "moved" }>): Promise<string> {
+  if (!step.input) return step.at;
+  return (await letterDelivery(db, session, step.input))?.input.created_at ?? step.at;
 }
 
 /** Each event's notice first: what else it says is about what was there before it. */

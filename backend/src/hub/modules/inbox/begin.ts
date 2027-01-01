@@ -4,10 +4,10 @@ import type { EventEnvelope, Interaction, Item } from "@agent-bridge/protocol";
 import type { SqlDatabase, SqlRunner } from "../../../platform/db.js";
 import { priorBackground } from "../../db/abp-store/background.js";
 import { closeSeenEnds } from "../../db/repos/inbox.js";
-import { int, text } from "../../db/repos/row.js";
+import { int, iso, text } from "../../db/repos/row.js";
 import { noticesInOrder } from "../../notices/page.js";
 import { answerTo, type Step, stepsOf } from "./fold.js";
-import type { Inbox } from "./service.js";
+import { type Inbox, messageSentAt } from "./service.js";
 
 /** Before the hub takes anything new: fills in the sessions the inbox has not read yet, and puts its cursor at their end. */
 export async function beginInbox(db: SqlDatabase, inbox: Inbox, domain: string, now: Date): Promise<void> {
@@ -64,16 +64,20 @@ async function askedStill(db: SqlRunner, session: string, epoch: number): Promis
  * including the ones just seeded from history. Use the same authorship test as live event folding. */
 async function closeRepliedQuestions(db: SqlRunner, now: Date): Promise<void> {
   const { rows } = await db.query(
-    `select i.session, i.item from abp_items i join abp_sessions a on a.session = i.session and a.epoch = i.epoch
-     join (select distinct session_id from inbox_entries where state in ('open','later') and kind = 'pending' and interaction_kind = 'question' and not waits) q
-       on q.session_id = i.session where strpos(i.item, '"type":"user_message"') > 0`,
+    `select i.session, i.item, q.earliest from abp_items i join abp_sessions a on a.session = i.session and a.epoch = i.epoch
+     join (select session_id, min(event_at) as earliest from inbox_entries where state in ('open','later') and kind = 'pending' and interaction_kind = 'question' and not waits group by session_id) q
+       on q.session_id = i.session where strpos(i.item, '"type":"user_message"') > 0 order by i.session, i.pos desc, i.seq_id desc`,
   );
   const latest = new Map<string, string>();
   for (const row of rows) {
     const session = text(row, "session");
     const item: Item = JSON.parse(text(row, "item"));
+    // Work backwards. An earlier delivery cannot have been sent after the latest known send.
+    if (item.created_at < iso(row, "earliest") || item.created_at <= (latest.get(session) ?? "")) continue;
     for (const step of stepsOf({ session, epoch: 0, seq: 0, event: { type: "item_added", item } })) {
-      if (step.kind === "moved" && step.person && !step.targeted && step.at > (latest.get(session) ?? "")) latest.set(session, step.at);
+      if (step.kind !== "moved" || !step.person || step.targeted) continue;
+      const sent = await messageSentAt(db, session, step);
+      if (sent > (latest.get(session) ?? "")) latest.set(session, sent);
     }
   }
   if (!latest.size) return;

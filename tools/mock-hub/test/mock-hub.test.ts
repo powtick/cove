@@ -742,10 +742,10 @@ describe("mock hub /notify (api.md §4.3, §4.4, §5.1)", () => {
     }
   });
 
-  test("the mock inbox keeps the other question until an ordinary message follows a targeted reply", async () => {
+  test.each(["session/prompt", "session/steer"])("the mock inbox keeps the other question after a targeted %s until an ordinary message follows", async (method) => {
     const hub = new MockHub({ now: () => NOW });
     const client = await initClient(hub);
-    const session = "0190a8f0-0000-7000-8000-000000000204";
+    const session = method === "session/steer" ? "0190a8f0-0000-7000-8000-000000000203" : "0190a8f0-0000-7000-8000-000000000204";
     const rec = hub.state.sessions.get(session)!;
     for (const id of ["one", "two"]) {
       rec.items.push({ ...rec.items[0]!, id, created_at: new Date(NOW - 1000).toISOString(), final: true, body: { type: "agent_message", delivery: "async", text: "", questions: [{ title: id }] } });
@@ -755,10 +755,33 @@ describe("mock hub /notify (api.md §4.3, §4.4, §5.1)", () => {
     expect(shown()).toEqual(["one", "two"]);
     const parts = [{ type: "text", text: "Yes" }];
     const ext = { _cove_async: { reply_to: "two" } };
-    expect(await client.request("session/prompt", { session, input_id: "reply", parts, ext })).toMatchObject({ ok: true });
+    expect(await client.request(method, { session, input_id: "reply", parts, ext })).toMatchObject({ ok: true });
     expect(shown()).toEqual(["one"]);
-    expect(await client.request("session/prompt", { session, input_id: "ordinary", parts })).toMatchObject({ ok: true });
+    expect(await client.request(method, { session, input_id: "ordinary", parts })).toMatchObject({ ok: true });
     expect(shown()).toEqual([]);
+  });
+
+  test("the mock inbox compares the queued input time, not the time of delivery", async () => {
+    let time = NOW;
+    const hub = new MockHub({ now: () => time });
+    const client = await initClient(hub);
+    const session = "0190a8f0-0000-7000-8000-000000000203";
+    const rec = hub.state.sessions.get(session)!;
+    const ask = (id: string) => {
+      rec.items.push({ ...rec.items[0]!, id, final: true, created_at: new Date(time).toISOString(), body: { type: "agent_message", delivery: "async", text: "", questions: [{ title: id }] } });
+      syncInbox(hub.state, undefined, rec);
+    };
+    ask("earlier");
+    time += 1000;
+    expect(await client.request("session/prompt", { session, input_id: "queued", parts: [{ type: "text", text: "Blue" }], when_busy: "queue" })).toMatchObject({
+      ok: true,
+      value: { state: "queued" },
+    });
+    time += 1000;
+    ask("later");
+    time += 1000;
+    expect(await client.request("input/send_now", { session, input_id: "queued" })).toMatchObject({ ok: true });
+    expect([...hub.state.inbox.values()].filter((e) => e.session === session && e.interaction_kind === "question" && e.state === "open").map((e) => e.request)).toEqual(["later"]);
   });
 
   test("seeing a session takes how it ended out of the inbox, and nothing else", () => {
