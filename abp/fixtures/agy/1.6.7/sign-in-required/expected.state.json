@@ -504,7 +504,7 @@
       },
       "source": {
         "decoder": "agy/terminal",
-        "decoder_version": "1.1.9",
+        "decoder_version": "1.1.10",
         "channel": "screen",
         "records": [
           2
@@ -538,7 +538,7 @@
       "created_at": "2026-12-31T20:25:44.949Z",
       "source": {
         "decoder": "agy/terminal",
-        "decoder_version": "1.1.9",
+        "decoder_version": "1.1.10",
         "channel": "screen",
         "records": [
           2

@@ -92,7 +92,7 @@ import {
 } from "./records.js";
 
 /** Version of the terminal decoder, stamped into item sources. */
-export const DECODER_VERSION = "1.1.9";
+export const DECODER_VERSION = "1.1.10";
 
 /** What `ask_question` records for a question skipped with Escape (`A1: User Skipped`). */
 const SKIPPED_ANSWER = "User Skipped";
@@ -1495,7 +1495,9 @@ class AgyDecoder implements Decoder {
       current?.id === interaction.turn &&
       (interaction.kind === "plan_approval" || interaction.kind === "dialog" || interaction.kind === "auth") &&
       current.initiator.kind === "system" &&
-      this.#turns.get(current.id)?.users === 0
+      this.#turns.get(current.id)?.users === 0 &&
+      // One startup page can follow another before the answer to the first is confirmed.
+      !this.#core.openInteractions().some((open) => open.turn === current.id)
     )
       this.#endTurn(resolution.at, "completed", "screen");
     else this.#refreshState(interaction.source.channel);

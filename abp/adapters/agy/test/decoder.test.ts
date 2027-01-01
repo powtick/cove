@@ -167,6 +167,28 @@ describe("a client's answer to a screen dialog", () => {
   });
 });
 
+test("the next startup page keeps the startup turn open, and its card with it", () => {
+  const page = (rule: string, option: string) => ({
+    dialog: { id: rule, rule: `${rule}@3`, kind: "dialog", title: rule, prompt: rule, options: [{ id: option, label: option, keys: ["enter"], kind: "other" }] },
+    input: { ready: false },
+    blocker: { kind: "onboarding", text: rule },
+  });
+  const log = new Log().screen(page("color_scheme", "terminal"));
+  const first = decode(log.records).interactions[0]!.id;
+  // The terms page is on screen before the answer to the color scheme is confirmed.
+  log.input("respond", { interaction: first, action: "keys:enter" }).screen(page("terms", "accept"));
+  const resolution = { outcome: "answered", option: "terminal", by: { route: "client" }, at: log.records.at(-1)!.observed_at };
+  const waiting = decode(log.input("respond", { interaction: first, action: "answered", resolution }).records);
+  expect(waiting.interactions.map((i) => i.state)).toEqual(["resolved", "pending"]);
+  expect(waiting.turns.map((t) => t.status)).toEqual(["running"]);
+  expect(waiting.session.state).toMatchObject({ activity: "waiting" });
+  // The last page closes it.
+  const done = decode(log.screen({ input: { ready: true, empty: true } }).records);
+  expect(done.interactions.map((i) => i.state)).toEqual(["resolved", "resolved"]);
+  expect(done.turns.map((t) => t.status)).toEqual(["completed"]);
+  expect(done.session.state.activity).toBe("idle");
+});
+
 test.each(["neon", "carbon"])("a short Gemini %s label retains its launch id when restarting with another effort", (family) => {
   const log = new Log().screen({ input: { ready: true }, observed: { model: `gemini-${family}-low` } });
   const model = (version: string) => decode(log.records, version).session.config?.find((option) => option.id === "model")?.value;

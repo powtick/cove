@@ -559,7 +559,7 @@
       },
       "source": {
         "decoder": "agy/terminal",
-        "decoder_version": "1.1.9",
+        "decoder_version": "1.1.10",
         "channel": "screen",
         "records": [
           2
@@ -585,7 +585,7 @@
       },
       "source": {
         "decoder": "agy/terminal",
-        "decoder_version": "1.1.9",
+        "decoder_version": "1.1.10",
         "channel": "transcript",
         "records": [
           11
@@ -609,7 +609,7 @@
       },
       "source": {
         "decoder": "agy/terminal",
-        "decoder_version": "1.1.9",
+        "decoder_version": "1.1.10",
         "channel": "transcript",
         "records": [
           14
@@ -655,7 +655,7 @@
       "created_at": "2026-12-31T20:09:13.834Z",
       "source": {
         "decoder": "agy/terminal",
-        "decoder_version": "1.1.9",
+        "decoder_version": "1.1.10",
         "channel": "screen",
         "records": [
           2

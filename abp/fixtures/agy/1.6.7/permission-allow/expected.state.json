@@ -568,7 +568,7 @@
       },
       "source": {
         "decoder": "agy/terminal",
-        "decoder_version": "1.1.9",
+        "decoder_version": "1.1.10",
         "channel": "transcript",
         "records": [
           11
@@ -611,7 +611,7 @@
       },
       "source": {
         "decoder": "agy/terminal",
-        "decoder_version": "1.1.9",
+        "decoder_version": "1.1.10",
         "channel": "transcript",
         "records": [
           15,
@@ -638,7 +638,7 @@
       },
       "source": {
         "decoder": "agy/terminal",
-        "decoder_version": "1.1.9",
+        "decoder_version": "1.1.10",
         "channel": "osc",
         "records": [
           16
@@ -662,7 +662,7 @@
       },
       "source": {
         "decoder": "agy/terminal",
-        "decoder_version": "1.1.9",
+        "decoder_version": "1.1.10",
         "channel": "transcript",
         "records": [
           25
@@ -688,7 +688,7 @@
       },
       "source": {
         "decoder": "agy/terminal",
-        "decoder_version": "1.1.9",
+        "decoder_version": "1.1.10",
         "channel": "transcript",
         "records": [
           34
@@ -731,7 +731,7 @@
       },
       "source": {
         "decoder": "agy/terminal",
-        "decoder_version": "1.1.9",
+        "decoder_version": "1.1.10",
         "channel": "transcript",
         "records": [
           37,
@@ -758,7 +758,7 @@
       },
       "source": {
         "decoder": "agy/terminal",
-        "decoder_version": "1.1.9",
+        "decoder_version": "1.1.10",
         "channel": "osc",
         "records": [
           38
@@ -782,7 +782,7 @@
       },
       "source": {
         "decoder": "agy/terminal",
-        "decoder_version": "1.1.9",
+        "decoder_version": "1.1.10",
         "channel": "transcript",
         "records": [
           47
@@ -849,7 +849,7 @@
       "created_at": "2026-12-31T20:02:45.730Z",
       "source": {
         "decoder": "agy/terminal",
-        "decoder_version": "1.1.9",
+        "decoder_version": "1.1.10",
         "channel": "osc",
         "records": [
           16
@@ -914,7 +914,7 @@
       "created_at": "2026-12-31T20:02:58.359Z",
       "source": {
         "decoder": "agy/terminal",
-        "decoder_version": "1.1.9",
+        "decoder_version": "1.1.10",
         "channel": "osc",
         "records": [
           38
