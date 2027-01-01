@@ -18,10 +18,12 @@ public final class PluginSettingsForm {
     private var version = 0
 
     @ObservationIgnored private let domain: DomainModel
+    @ObservationIgnored private let account: String?
     @ObservationIgnored private let plugin: String
     @ObservationIgnored private weak var coordinator: AppCoordinator?
 
-    public init(coordinator: AppCoordinator, domain: DomainModel, plugin: String) {
+    public init(coordinator: AppCoordinator, domain: DomainModel, plugin: String, account: String? = nil) {
+        self.account = account
         self.coordinator = coordinator
         self.domain = domain
         self.plugin = plugin
@@ -37,14 +39,14 @@ public final class PluginSettingsForm {
     public func load() async {
         guard let coordinator, !isLoaded else { return }
         do throws(PluginFailure) {
-            show(try await coordinator.pluginDetails(plugin, in: domain))
+            show(try await coordinator.pluginDetails(plugin, account: account, in: domain))
         } catch {
             failure = error
             return
         }
         for field in fields where field.options == nil && (field.type == .list || field.type == .select) {
             // Not running, or no answer: typing still works.
-            let asked = try? await coordinator.pluginOptions(plugin, key: field.key, in: domain)
+            let asked = try? await coordinator.pluginOptions(plugin, account: account, key: field.key, in: domain)
             if let asked, !asked.isEmpty { options[field.key] = asked }
         }
     }
@@ -54,7 +56,7 @@ public final class PluginSettingsForm {
         options = Dictionary(uniqueKeysWithValues: fields.compactMap { field in field.options.map { (field.key, $0) } })
         values = details.settings
         saved = details.settings
-        version = details.plugin.version
+        version = details.plugin.accounts?.first { $0.id == account }?.version ?? details.plugin.version
         failure = nil
         isLoaded = true
     }
@@ -67,7 +69,7 @@ public final class PluginSettingsForm {
         defer { isSaving = false }
         do throws(PluginFailure) {
             try await coordinator.updatePlugin(
-                plugin, version: version, settings: Self.cleaned(values), in: domain)
+                plugin, account: account, version: version, settings: Self.cleaned(values), in: domain)
             return true
         } catch {
             failure = error

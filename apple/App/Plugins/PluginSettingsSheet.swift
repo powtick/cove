@@ -10,12 +10,15 @@ struct PluginSettingsSheet: View {
 
     init(coordinator: AppCoordinator, domain: DomainModel, plugin: Plugin) {
         self.plugin = plugin
-        _form = State(initialValue: PluginSettingsForm(coordinator: coordinator, domain: domain, plugin: plugin.id))
+        _form = State(
+            initialValue: PluginSettingsForm(
+                coordinator: coordinator, domain: domain, plugin: plugin.id, account: plugin.owner))
     }
 
     var body: some View {
         PluginSheet(
-            title: Text("\(plugin.name) Settings"), action: "Save", ready: form.canSave, busy: form.isSaving,
+            title: Text("\(plugin.owner == nil ? plugin.name : plugin.account?.name ?? plugin.name) Settings"),
+            action: "Save", ready: form.canSave, busy: form.isSaving,
             changed: form.hasChanges, submit: { Task { if await form.save() { dismiss() } } }
         ) {
             ForEach(form.fields, id: \.key) { PluginSettingField(form: form, field: $0) }.disabled(form.isSaving)

@@ -30,6 +30,7 @@ public struct InboxItem: Identifiable, Hashable, Sendable {
     public let plugin: String?
     public let pluginIcon: String?
     public let pluginName: String?
+    public let pluginAccount: String?
     public let device: String?
     public let task: ScopedTaskID?
     /// The topic its session is in, while there is such a topic.
@@ -69,6 +70,7 @@ public struct InboxItem: Identifiable, Hashable, Sendable {
         plugin = entry.plugin
         pluginIcon = entry.pluginIcon
         pluginName = entry.pluginName
+        pluginAccount = entry.pluginAccount
         device = entry.device
         task = entry.task.map { ScopedTaskID(domainID: domainID, taskID: $0) }
         let inside = (known == nil ? entry.topic : known?.topic).flatMap { topics.contains($0) ? $0 : nil }
@@ -237,13 +239,17 @@ extension InboxItem {
     /// What it says: the question, what is asked for, the start of the reply or what went wrong, in the words it came
     /// in. Unlike a notification it names the command or file a permission is for.
     public var subtitle: String {
-        guard let event else { return title }
+        let identity = pluginAccount.map { [pluginName, $0].compactMap { $0 }.joined(separator: " · ") }
+        guard let event else {
+            return [identity, title].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+        }
         let count =
             event.count > 1
             ? String(format: NSLocalizedString("%lld events", comment: "Plugin events in one inbox row"), event.count)
             : nil
         let line = [
-            event.test ? NSLocalizedString("Test", comment: "Test event") : nil, event.actor, event.source, count,
+            identity, event.test ? NSLocalizedString("Test", comment: "Test event") : nil, event.actor, event.source,
+            count,
         ].compactMap(\.self)
             .joined(separator: " · ")
         return line.isEmpty ? (pluginName ?? "") : line

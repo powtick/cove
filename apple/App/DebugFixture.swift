@@ -104,6 +104,7 @@
                 InboxEntry(
                     id: name, kind: kind, state: later ? .later : .open, version: 1, session: session.map(id),
                     task: task, request: name, occurrence: "", plugin: card == "plugin" ? "mail" : nil,
+                    pluginAccount: card == "plugin" ? demoCards[name]?.account : nil,
                     pluginName: card == "plugin" ? demoCards[name]?.plugin : nil,
                     pluginIcon: card == "plugin" && name != "choice" ? (name == "fallback" ? "memory" : "mail") : nil,
                     interactionKind: card,
@@ -283,6 +284,7 @@
                     plugins[0].name = "Mail"
                     plugins[0].description = "Read, send and organize mail"
                     plugins[0].account = .init(id: "sample", name: "team@example.org")
+                    if accountsDemo { populate(&plugins[0]) }
                 }
                 domain.plugins.replace(plugins)
                 domain.plugins.replace(libraries: index == 0 ? fixture.pluginLibraries : [])

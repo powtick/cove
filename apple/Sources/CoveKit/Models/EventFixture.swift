@@ -49,6 +49,31 @@
                 plugin: plugin, manifest: manifest, settings: [:], inbox: [.init(type: fixture.type.type)])
         }
 
+        var loginFields: [PluginLoginField] = []
+
+        public func configure(fields: [String]) {
+            let plugin = info.plugin
+            let accounts = plugin.availableAccounts
+            guard !accounts.isEmpty else { return }
+            for i in events.indices {
+                let member = accounts[(i + 2) % accounts.count]
+                events[i].account = .init(id: member.id, name: member.name)
+            }
+            info.manifest.tools = plugin.tools.map {
+                .init(
+                    name: $0.name, title: $0.title, description: $0.title, access: $0.name == "send" ? .write : .read,
+                    inputSchema: [:])
+            }
+            loginFields = fields.enumerated().map { index, label in
+                .init(key: "field-\(index)", label: label, type: index == 1 ? .password : nil, required: index < 2)
+            }
+        }
+
+        func add(in domain: DomainModel) {
+            info.plugin.adding = .init(id: "demo-login", turn: 1, step: .form(.init(fields: loginFields)))
+            domain.plugins.accept(info.plugin)
+        }
+
         private nonisolated static func date(_ event: JSONObject) -> Date? {
             event["at"]?.stringValue.flatMap { try? Date($0, strategy: .iso8601) }
         }
@@ -61,12 +86,17 @@
         func list(_ p: PluginEventsParams, in domain: DomainModel) -> PluginEventsResult {
             let all = upTo(p.through).filter { e in
                 (p.event == nil || e.id == p.event) && (p.entry == nil || e.entry == p.entry)
-                    && (p.type == nil || e.type == p.type)
+                    && (p.type == nil || e.type == p.type) && (p.account == nil || p.account == e.account?.id)
             }
             let start = p.after.flatMap { after in all.firstIndex { $0.id == after } }.map { $0 + 1 } ?? 0
             let items = Array(all.dropFirst(start).prefix(p.limit ?? 50))
             var sources: [PluginAccount] = []
-            for e in events { if let source = e.source, !sources.contains(source) { sources.append(source) } }
+            for e in events {
+                if var source = e.source {
+                    source.account = e.account?.id
+                    if !sources.contains(source) { sources.append(source) }
+                }
+            }
             var page = PluginEventsResult(
                 items: items, next: start + items.count < all.count ? items.last?.id : nil,
                 cursor: .init(epoch: 1, seq: 1), total: all.count, sources: sources)
@@ -88,6 +118,7 @@
                     id: entry, kind: .pending, state: states[entry] ?? .open, version: versions[entry] ?? 1,
                     request: e.id, occurrence: e.id, waits: false, title: e.title, at: e.at, seen: false)
                 row.interactionKind = "plugin_event"
+                row.pluginAccount = e.account?.name
                 (row.plugin, row.pluginName, row.pluginIcon) = (e.plugin, info.plugin.name, "mail")
                 row.event = .init(
                     type: e.type, actor: e.actor?.name, source: e.source?.name, test: e.test == true,

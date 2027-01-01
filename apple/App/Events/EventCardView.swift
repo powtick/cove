@@ -43,7 +43,8 @@ struct EventCardView: View {
     var body: some View {
         PluginCardContents(
             domainID: model.domain.id, icon: plugin?.icon, coordinator: coordinator, plugin: plugin?.name ?? "",
-            account: plugin?.account?.name, title: model.content?.event.title ?? fallback, opened: $opened,
+            account: model.content?.event.account?.name ?? (plugin?.accounts == nil ? plugin?.account?.name : nil),
+            title: model.content?.event.title ?? fallback, opened: $opened,
             conversation: { routes?.conversation($0) ?? AnyView(EmptyView()) }, jump: jump
         ) {
             if let content = model.content {

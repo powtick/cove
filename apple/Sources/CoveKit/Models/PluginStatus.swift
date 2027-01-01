@@ -91,3 +91,22 @@ extension SessionDetailModel {
         step.mcp.flatMap(domainModel.plugins.toolName(for:)) ?? step.title
     }
 }
+
+extension Plugin {
+    public var owner: String? { accounts == nil ? nil : account?.id }
+    public var availableAccounts: [Account] { (accounts ?? []).filter { $0.problem != "duplicate_account" } }
+    public var allDisabled: Bool {
+        guard let accounts, !accounts.isEmpty else { return state == .disabled }
+        return accounts.allSatisfy { $0.state == .disabled }
+    }
+    public func showing(_ member: Account) -> Plugin {
+        var copy = self
+        copy.account = PluginAccount(id: member.id, name: member.name)
+        copy.state = .init(rawValue: member.state.rawValue)
+        copy.login = member.login
+        copy.version = member.version
+        copy.problem = member.problem
+        copy.lastEventAt = nil
+        return copy
+    }
+}

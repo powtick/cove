@@ -10,12 +10,14 @@ struct AutomationEventTitle: View {
     var body: some View {
         let plugin = domain.plugins.items[event.plugin]
         let types = domain.plugins.kinds(event.plugin)
-        let missing = plugin == nil || plugin?.state == .disabled || (types != nil && !domain.plugins.valid(event))
+        let missing = plugin == nil || plugin?.allDisabled == true || (types != nil && !domain.plugins.valid(event))
         let names = types?.filter { event.types.contains($0.type) }.map(\.name) ?? event.types
         HStack(spacing: CoveTheme.Space.tight) {
             PluginIconView(
                 coordinator: coordinator, domain: domain, icon: plugin?.icon, size: CoveTheme.Size.pluginInline)
-            if missing {
+            if event.unavailable == true {
+                Text("Account removed").foregroundStyle(CoveTheme.Colors.err)
+            } else if missing {
                 Text("Plugin or event unavailable").foregroundStyle(CoveTheme.Colors.err)
             } else {
                 let kinds = names.joined(separator: String(localized: "plugin.comma"))
@@ -64,8 +66,22 @@ struct AutomationEventFields: View {
             }
             if !Task.isCancelled { observed = found }
         }
-        EventSourceMenu(name: selected.first?.sourceName, observed: observed, selected: selection.sources) {
-            model.event?.sources = $0
+        let accounts = domain.plugins.items[selection.plugin]?.availableAccounts ?? []
+        if accounts.count > 1 || selection.account != nil || selection.unavailable == true {
+            PluginAccountMenu(accounts: accounts, value: selection.account, unavailable: selection.unavailable == true)
+            { id in
+                var next = PluginEventSelection(plugin: selection.plugin, types: selection.types)
+                next.account = id
+                model.event = next
+            }
+        }
+        if selection.unavailable != true {
+            EventSourceMenu(
+                name: selected.first?.sourceName,
+                accounts: accounts.filter { selection.account == nil || $0.id == selection.account },
+                observed: observed.filter { selection.account == nil || $0.account == selection.account },
+                selected: selection.sources
+            ) { model.event?.sources = $0 }
         }
     }
 }
@@ -88,7 +104,9 @@ private struct AutomationEventPage: View {
                             coordinator: coordinator, domain: domain, icon: sender.plugin.icon,
                             size: CoveTheme.Size.pluginInline)
                         Text(
-                            verbatim: [sender.plugin.name, sender.plugin.account?.name].compactMap(\.self)
+                            verbatim: [
+                                sender.plugin.name, sender.plugin.accounts == nil ? sender.plugin.account?.name : nil,
+                            ].compactMap(\.self)
                                 .joined(separator: " · "))
                     }
                 }

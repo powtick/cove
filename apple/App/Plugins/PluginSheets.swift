@@ -53,15 +53,15 @@ struct PluginSheet<Fields: View>: View {
 /// The dialogs over a plugin's page.
 enum PluginSheetKind: Identifiable {
     case settings(Plugin)
-    /// Another account of the same service.
-    case account(OfferedPlugin)
+    /// An installation with a conflicting short name.
+    case alias(OfferedPlugin)
     /// A version that asks for more than the one installed.
     case update(Plugin, OfferedPlugin, PluginAdditions)
 
     var id: String {
         switch self {
         case .settings: "settings"
-        case .account: "account"
+        case .alias: "account"
         case .update: "update"
         }
     }
@@ -79,8 +79,8 @@ struct PluginSheets: ViewModifier {
                 switch sheet {
                 case .settings(let plugin):
                     PluginSettingsSheet(coordinator: coordinator, domain: domain, plugin: plugin)
-                case .account(let offered):
-                    PluginAccountSheet(coordinator: coordinator, domain: domain, offered: offered) {
+                case .alias(let offered):
+                    PluginAliasSheet(coordinator: coordinator, domain: domain, offered: offered) {
                         open($0, domain, new: true)
                     }
                 case .update(let plugin, let offered, let added):
@@ -160,8 +160,8 @@ struct PluginRepositorySheet: View {
     }
 }
 
-/// Another account of a plugin that is installed: it only needs a short name of its own.
-private struct PluginAccountSheet: View {
+/// Install a different plugin under a unique short name.
+private struct PluginAliasSheet: View {
     let coordinator: AppCoordinator
     let domain: DomainModel
     let offered: OfferedPlugin
@@ -193,7 +193,7 @@ private struct PluginAccountSheet: View {
 
     var body: some View {
         PluginSheet(
-            title: Text("Add a \(offered.offer.manifest.name) Account"), action: "Add",
+            title: Text("Install"), action: "Install",
             ready: problem == nil && domain.isReachable, busy: busy, submit: add
         ) {
             Section {

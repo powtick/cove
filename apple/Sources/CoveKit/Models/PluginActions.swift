@@ -128,11 +128,13 @@ extension AppCoordinator {
     }
 
     /// What only a plugin's own page needs of it: its manifest and its settings.
-    public func pluginDetails(_ plugin: String, in domain: DomainModel) async throws(PluginFailure) -> PluginGetResult {
+    public func pluginDetails(_ plugin: String, account: String? = nil, in domain: DomainModel)
+        async throws(PluginFailure) -> PluginGetResult
+    {
         #if DEBUG
             if let sample = inbox.sampleEvents, sample.info.plugin.id == plugin { return sample.info }
         #endif
-        return try await pluginCall(CoveOps.pluginGet, PluginGetParams(plugin: plugin), in: domain)
+        return try await pluginCall(CoveOps.pluginGet, PluginGetParams(plugin: plugin, account: account), in: domain)
     }
 
     /// A plugin's picture (PNG). The id is the picture's hash, so it is read once.
@@ -147,29 +149,39 @@ extension AppCoordinator {
     /// The picture if it was read before, to be drawn at once.
     public func knownPluginIcon(_ icon: String, in domain: DomainModel) -> Data? { domain.plugins.icons[icon] }
 
-    public func restartPlugin(_ plugin: String, in domain: DomainModel) async throws(PluginFailure) {
-        let result = try await pluginCall(CoveOps.pluginRestart, PluginRestartParams(plugin: plugin), in: domain)
+    public func restartPlugin(_ plugin: String, account: String? = nil, in domain: DomainModel)
+        async throws(PluginFailure)
+    {
+        let result = try await pluginCall(
+            CoveOps.pluginRestart, PluginRestartParams(plugin: plugin, account: account), in: domain)
         domain.plugins.accept(result.plugin)
     }
 
     /// Turns a plugin off or on, or gives it other settings. `version`: the plugin's as it was shown.
     public func updatePlugin(
-        _ plugin: String, version: Int, settings: JSONObject? = nil, enabled: Bool? = nil, in domain: DomainModel
+        _ plugin: String, account: String? = nil, version: Int, settings: JSONObject? = nil, enabled: Bool? = nil,
+        in domain: DomainModel
     ) async throws(PluginFailure) {
-        let params = PluginUpdateParams(plugin: plugin, version: version, settings: settings, enabled: enabled)
+        let params = PluginUpdateParams(
+            plugin: plugin, account: account, version: version, settings: settings, enabled: enabled)
         domain.plugins.accept(try await pluginCall(CoveOps.pluginUpdate, params, in: domain).plugin)
     }
 
     /// The choices of one setting, asked of the plugin.
-    func pluginOptions(_ plugin: String, key: String, in domain: DomainModel) async throws(PluginFailure)
+    func pluginOptions(_ plugin: String, account: String? = nil, key: String, in domain: DomainModel)
+        async throws(PluginFailure)
         -> [PluginOption]
     {
-        let params = PluginConfigOptionsParams(plugin: plugin, key: key)
+        let params = PluginConfigOptionsParams(plugin: plugin, account: account, key: key)
         return try await pluginCall(CoveOps.pluginConfigOptions, params, in: domain).options
     }
 
-    public func signOutOfPlugin(_ plugin: String, in domain: DomainModel) async throws(PluginFailure) {
-        let result = try await pluginCall(CoveOps.pluginSignOut, PluginSignOutParams(plugin: plugin), in: domain)
+    public func signOutOfPlugin(
+        _ plugin: String, account: String? = nil, withData: Bool = false, in domain: DomainModel
+    ) async throws(PluginFailure) {
+        let result = try await pluginCall(
+            CoveOps.pluginSignOut,
+            PluginSignOutParams(plugin: plugin, account: account, deleteData: withData ? true : nil), in: domain)
         domain.plugins.accept(result.plugin)
     }
 
@@ -183,8 +195,18 @@ extension AppCoordinator {
     }
 
     /// Starts signing in. The steps come with the plugin and are the same on every client.
-    public func startPluginLogin(_ plugin: String, in domain: DomainModel) async throws(PluginFailure) {
-        let result = try await pluginCall(CoveOps.pluginLoginStart, PluginLoginStartParams(plugin: plugin), in: domain)
+    public func startPluginLogin(_ plugin: String, account: String? = nil, add: Bool = false, in domain: DomainModel)
+        async throws(PluginFailure)
+    {
+        #if DEBUG
+            if add, let sample = inbox.sampleEvents, sample.info.plugin.id == plugin {
+                sample.add(in: domain)
+                return
+            }
+        #endif
+        let result = try await pluginCall(
+            CoveOps.pluginLoginStart, PluginLoginStartParams(plugin: plugin, account: account, add: add ? true : nil),
+            in: domain)
         domain.plugins.accept(result.plugin)
     }
 
@@ -200,6 +222,31 @@ extension AppCoordinator {
     ) async throws(PluginFailure) {
         let params = PluginLoginCancelParams(plugin: plugin, login: login.id)
         _ = try await pluginCall(CoveOps.pluginLoginCancel, params, in: domain)
+    }
+
+    public func pluginLogs(_ plugin: String, in domain: DomainModel) async throws(PluginFailure) -> [PluginLogsResult
+        .Line]
+    {
+        #if DEBUG
+            if let sample = inbox.sampleEvents, sample.info.plugin.id == plugin {
+                return sample.info.plugin.availableAccounts.map {
+                    .init(at: "12:30", text: "started", account: $0.name)
+                }
+            }
+        #endif
+        return try await pluginCall(CoveOps.pluginLogs, .init(plugin: plugin), in: domain).lines
+    }
+    public func tryPluginTool(
+        _ plugin: String, account: String?, tool: String, arguments: JSONObject, in domain: DomainModel
+    ) async throws(PluginFailure) -> PluginToolResult {
+        #if DEBUG
+            if let sample = inbox.sampleEvents, sample.info.plugin.id == plugin {
+                return .init(content: [.text(account ?? plugin)])
+            }
+        #endif
+        let params = PluginCallToolParams(
+            requestID: UUIDv7.generate(), plugin: plugin, account: account, tool: tool, arguments: arguments)
+        return try await pluginCall(CoveOps.pluginCallTool, params, in: domain)
     }
 
     // MARK: Libraries and installing
@@ -290,14 +337,17 @@ extension AppCoordinator {
         domain.plugins.accept(try await longPluginCall(CoveOps.pluginUpgrade, params, in: domain).plugin)
     }
 
-    public func sendTestEvent(_ plugin: String, type: String, in domain: DomainModel) async throws(PluginFailure) {
+    public func sendTestEvent(_ plugin: String, account: String? = nil, type: String, in domain: DomainModel)
+        async throws(PluginFailure)
+    {
         #if DEBUG
             if let sample = inbox.sampleEvents {
                 sample.test(in: domain)
                 return
             }
         #endif
-        _ = try await pluginCall(CoveOps.pluginSendTest, .init(plugin: plugin, type: type), in: domain)
+        _ = try await pluginCall(
+            CoveOps.pluginSendTest, .init(plugin: plugin, account: account, type: type), in: domain)
     }
 
     public func setEventInbox(_ plugin: String, version: Int, rule: PluginUpdateParams.Inbox, in domain: DomainModel)
@@ -314,11 +364,12 @@ extension AppCoordinator {
     }
 
     fileprivate func pluginEvents(
-        _ plugin: String, type: String, after: String?, in domain: DomainModel
+        _ plugin: String, account: String?, type: String, after: String?, in domain: DomainModel
     ) async throws(PluginFailure) -> PluginEventsResult {
         do {
             return try await eventPage(
-                .init(plugin: plugin, type: type, withSources: after == nil, after: after, limit: 10), in: domain)
+                .init(plugin: plugin, account: account, type: type, withSources: after == nil, after: after, limit: 10),
+                in: domain)
         } catch { throw PluginFailure(error) }
     }
 }
@@ -336,9 +387,11 @@ public final class PluginEventFeed {
 
     private let read: (_ after: String?) async throws(PluginFailure) -> PluginEventsResult
 
-    public convenience init(coordinator: AppCoordinator, domain: DomainModel, plugin: String, type: String) {
+    public convenience init(
+        coordinator: AppCoordinator, domain: DomainModel, plugin: String, account: String? = nil, type: String
+    ) {
         self.init { (after) async throws(PluginFailure) in
-            try await coordinator.pluginEvents(plugin, type: type, after: after, in: domain)
+            try await coordinator.pluginEvents(plugin, account: account, type: type, after: after, in: domain)
         }
     }
 

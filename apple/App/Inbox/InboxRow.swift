@@ -35,7 +35,8 @@ struct InboxRow: View {
             .accessibilityLabel(
                 Text(
                     verbatim: [
-                        item.text, item.pluginName, item.agent.map { AgentDisplay.name(for: $0) }, item.subtitle,
+                        item.text, item.pluginAccount == nil ? item.pluginName : nil,
+                        item.agent.map { AgentDisplay.name(for: $0) }, item.subtitle,
                     ]
                     .compactMap { $0 }.joined(separator: ", "))
             )

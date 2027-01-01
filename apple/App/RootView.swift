@@ -156,6 +156,11 @@ struct RootView: View {
         .modifier(NotificationRouting(notifications: notifications, coordinator: coordinator, open: openNotification))
         #if DEBUG
             .modifier(DebugNotification(coordinator: coordinator, open: openNotification))
+            .task {
+                if DebugFixture.accountsDemo, coordinator.inbox.sampleEvents != nil {
+                    if sizeClass == .regular { openRoute(.module(.plugins)) } else { showManage([.module(.plugins)]) }
+                }
+            }
         #endif
         .onOpenURL(perform: handleOpenURL)
         .sheet(item: $topicForm) { topicSheet($0) }

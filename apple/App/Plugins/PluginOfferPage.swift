@@ -78,7 +78,7 @@ struct PluginOfferPage: View {
             } else if same.isEmpty {
                 WideButton(title: "Install", prominent: true) { install(offered, in: domain) }
             } else {
-                WideButton(title: "Add Account", prominent: true) { sheet = .account(offered) }
+                WideButton(title: "Install", prominent: true) { sheet = .alias(offered) }
                     .disabled(updating)
                 if let only {
                     WideButton(title: updating ? "Updating" : "Update Installed", prominent: false) {

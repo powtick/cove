@@ -7,6 +7,8 @@ struct PluginEventsView: View {
     let domain: DomainModel
     let plugin: String
     let type: PluginEventType
+    @State private var account: String?
+    private var accounts: [Plugin.Account] { domain.plugins.items[plugin]?.availableAccounts ?? [] }
     @State private var feed: PluginEventFeed
     @State private var rule: EventRule
     @State private var failure: PluginFailure?
@@ -40,7 +42,9 @@ struct PluginEventsView: View {
                     // Only once the hub has it: refused, it was never there.
                     if let now = rule.now {
                         EventSourceMenu(
-                            name: type.sourceName, observed: feed.sources, selected: (rule.shown ?? now).sources ?? []
+                            name: type.sourceName, accounts: accounts, account: (rule.shown ?? now).account,
+                            observed: feed.sources,
+                            selected: (rule.shown ?? now).sources ?? []
                         ) { rule.take($0) }
                         if rule.failedOnSources { refused }
                     }
@@ -79,13 +83,14 @@ struct PluginEventsView: View {
                     details: failure.details)
             }
             Section {
+                if accounts.count > 1 { PluginAccountMenu(accounts: accounts, value: account, select: filter) }
                 ForEach(feed.items, id: \.id) { event in
                     NavigationLink {
                         EventCardView(
                             coordinator: coordinator, domain: domain, plugin: plugin, id: event.id, entry: event.entry,
                             fallback: event.title)
                     } label: {
-                        PluginEventRow(domain: domain, event: event)
+                        PluginEventRow(domain: domain, event: event, showAccount: accounts.count > 1)
                     }
                     .onAppear { Task { await feed.reached(event) } }
                 }
@@ -104,21 +109,36 @@ struct PluginEventsView: View {
         .navigationTitle(type.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            Button("Send Test Event", systemImage: "flask") {
-                Task {
-                    failure = nil
-                    do throws(PluginFailure) {
-                        try await coordinator.sendTestEvent(plugin, type: type.type, in: domain)
-                        await feed.reload()
-                    } catch { failure = error }
+            if accounts.count > 1 {
+                Menu("Send Test Event", systemImage: "flask") {
+                    ForEach(accounts, id: \.slot) { member in Button(member.name) { send(member.id) } }
                 }
+            } else {
+                Button("Send Test Event", systemImage: "flask") { send(accounts.first?.id) }
             }
+        }
+        .onChange(of: accounts.map(\.id)) { _, ids in
+            if let account, !ids.contains(account) || ids.count < 2 { filter(nil) }
         }
         .sheet(item: $editor) { AutomationEditor(model: $0) }
         .task(id: version) { await load() }
         .refreshable { await load() }
     }
 
+    private func filter(_ id: String?) {
+        account = id
+        feed = PluginEventFeed(coordinator: coordinator, domain: domain, plugin: plugin, account: id, type: type.type)
+        Task { await feed.reload() }
+    }
+    private func send(_ id: String?) {
+        Task {
+            failure = nil
+            do throws(PluginFailure) {
+                try await coordinator.sendTestEvent(plugin, account: id, type: type.type, in: domain)
+                await feed.reload()
+            } catch { failure = error }
+        }
+    }
     /// The press was refused: said under what was pressed.
     @ViewBuilder private var refused: some View {
         if let failure = rule.failure {
@@ -135,34 +155,41 @@ struct PluginEventsView: View {
 
 struct EventSourceMenu: View {
     let name: String?
+    var accounts: [Plugin.Account] = []
+    var account: String?
     let observed: [PluginAccount]
     let selected: [PluginAccount]
     let change: ([PluginAccount]) -> Void
     var body: some View {
         let choices = PluginEventSelection.choices(observed: observed, selected: selected)
-        if choices.count > 1 || !selected.isEmpty {
-            let picked = selected.map(\.name).joined(separator: String(localized: "plugin.comma"))
+        if account != nil || choices.count > 1 || !selected.isEmpty || (accounts.count > 1 && !choices.isEmpty) {
+            let scope = account.flatMap { id in accounts.first { $0.id == id }?.name ?? id }
+            let picked = selected.map { source in
+                [accounts.count > 1 ? accounts.first { $0.id == source.account }?.name : nil, source.name].compactMap {
+                    $0
+                }.joined(separator: " · ")
+            }.joined(separator: String(localized: "plugin.comma"))
             MenuRow(
                 title: name ?? String(localized: "plugin.source"),
-                value: selected.isEmpty ? String(localized: "All") : picked, truncation: .tail
+                value: selected.isEmpty ? (scope ?? String(localized: "All")) : picked, truncation: .tail
             ) {
                 Group {
                     Button {
                         change([])
                     } label: {
-                        if selected.isEmpty { Label("All", systemImage: "checkmark") } else { Text("All") }
-                    }
-                    ForEach(choices, id: \.id) { source in
-                        let current = selected.contains { $0.id == source.id }
-                        Button {
-                            change(current ? selected.filter { $0.id != source.id } : selected + [source])
-                        } label: {
-                            if current {
-                                Label(source.name, systemImage: "checkmark")
-                            } else {
-                                Text(verbatim: source.name)
-                            }
+                        if selected.isEmpty && account == nil {
+                            Label("All", systemImage: "checkmark")
+                        } else {
+                            Text("All")
                         }
+                    }
+                    if accounts.count > 1 {
+                        ForEach(accounts, id: \.slot) { member in
+                            let group = choices.filter { $0.account == member.id }
+                            if !group.isEmpty { Section(member.name) { items(group) } }
+                        }
+                    } else {
+                        items(choices)
                     }
                 }
                 // Several can be picked in one go.
@@ -171,12 +198,25 @@ struct EventSourceMenu: View {
             .accessibilityIdentifier("event-sources")
         }
     }
+    private func items(_ values: [PluginAccount]) -> some View {
+        ForEach(values, id: \.self) { source in
+            let current = selected.contains { $0.id == source.id && $0.account == source.account }
+            Button {
+                change(
+                    current
+                        ? selected.filter { $0.id != source.id || $0.account != source.account } : selected + [source])
+            } label: {
+                if current { Label(source.name, systemImage: "checkmark") } else { Text(verbatim: source.name) }
+            }
+        }
+    }
 }
 
 /// What it says and when, and under it how far it is, who it is from and where it came from.
 private struct PluginEventRow: View {
     let domain: DomainModel
     let event: PluginEvent
+    var showAccount = false
     @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
@@ -186,7 +226,8 @@ private struct PluginEventRow: View {
             session.map { $0.title ?? String(localized: "Untitled") }
             ?? (event.session == nil && event.entry != nil ? String(localized: "Needs Action") : nil)
         let test = event.test == true ? String(localized: "Test") : nil
-        let about = [test, state, event.actor?.name, event.source?.name].compactMap(\.self).joined(separator: " · ")
+        let about = [showAccount ? event.account?.name : nil, test, state, event.actor?.name, event.source?.name]
+            .compactMap(\.self).joined(separator: " · ")
         let head =
             large
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: CoveTheme.Space.tight))

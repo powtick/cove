@@ -27,6 +27,45 @@ struct PluginTests {
         return PluginEvent(id: "e\(id)", plugin: "p", type: "mail", at: at, receivedAt: at, title: "Mail \(id)")
     }
 
+    @Test func accountProjectionAndTriggersKeepProviderIdentity() {
+        var plugin = Self.plugin(.needsLogin)
+        let member = Plugin.Account(id: "work", name: "Team", slot: "slot", state: .running, version: 4)
+        plugin.accounts = [member]
+        let selected = plugin.showing(member)
+        #expect(selected.owner == "work")
+        #expect(selected.state == .running)
+        #expect(selected.version == 4)
+        let sources = ["work", "home"].map { PluginAccount(id: "INBOX", name: "Inbox", account: $0) }
+        #expect(PluginEventSelection.choices(observed: sources, selected: sources).count == 2)
+        var filter = PluginEventSelection(plugin: plugin.id, types: ["mail"], sources: [sources[0]])
+        filter.account = member.id
+        #expect(PluginEventSelection(filter.trigger) == filter)
+        filter.account = nil
+        filter.sources = []
+        filter.unavailable = true
+        #expect(PluginEventSelection(filter.trigger) == filter)
+    }
+
+    @Test func mobileTrialsRequireAnObjectAndRespectFileArguments() {
+        var tool = PluginTool(
+            name: "example", title: "Example", description: "Example",
+            inputSchema: [
+                "properties": .object([
+                    "to": .object(["type": .string("string")]),
+                    "file": .object(["type": .string("string"), "format": .string("file")]),
+                ]),
+                "required": .array([.string("to")]),
+            ])
+        var form = PluginTrialForm(tool: tool)
+        #expect(form.canTry)
+        #expect(form.fields.map(\.name) == ["to"])
+        #expect(form.parsed?["to"] == .string(""))
+        form.arguments = "[]"
+        #expect(form.parsed == nil)
+        tool.inputSchema["required"] = .array([.string("file")])
+        #expect(!PluginTrialForm(tool: tool).canTry)
+    }
+
     @Test func onlyWhatStopsAPluginIsSaid() {
         for state in [Plugin.State.running, .starting] { #expect(Self.plugin(state).trouble(now: Self.now) == nil) }
         #expect(Self.plugin(problem: "Offline").trouble(now: Self.now) == .problem("Offline"))

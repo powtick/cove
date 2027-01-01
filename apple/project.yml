@@ -41,6 +41,12 @@ targets:
         buildPhase: resources
       - path: ../design/fixtures/plugin-mail.png
         buildPhase: resources
+      - path: ../design/fixtures/plugins.json
+        buildPhase: resources
+      - path: ../design/fixtures/plugins.en.json
+        buildPhase: resources
+      - path: ../design/fixtures/plugin-events.json
+        buildPhase: resources
       - path: ../design/fixtures/plugin-events.en.json
         buildPhase: resources
       - path: ../design/fixtures/approval.en.json

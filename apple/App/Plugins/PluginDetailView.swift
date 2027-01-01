@@ -6,10 +6,15 @@ import SwiftUI
 struct PluginDetailView: View {
     let coordinator: AppCoordinator
     let id: ScopedPluginID
-    /// Another account of it was added: that one's page takes this one's place.
+    /// A distinct installation selected after a name conflict.
     let onInstalled: (_ plugin: ScopedPluginID, _ new: Bool) -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @State private var tools: [PluginTool] = []
+    @State private var owner: String?
+    @State private var adding = false
+    @State private var existing = Set<String>()
+    @State private var removingAccount: Plugin.Account?
     @State private var types: [PluginEventType] = []
     @State private var failure: String?
     @State private var details = ""
@@ -40,9 +45,9 @@ struct PluginDetailView: View {
                 Section {
                     PluginHead(
                         coordinator: coordinator, domain: domain, icon: plugin.icon, name: plugin.name,
-                        line: plugin.account?.name)
+                        line: plugin.accounts == nil ? plugin.account?.name : nil)
                     // Asked outside too: a timeline with nothing in it would still take a row.
-                    if plugin.trouble(now: .now) != nil {
+                    if plugin.accounts == nil, plugin.trouble(now: .now) != nil {
                         TimelineView(.everyMinute) { context in
                             if let trouble = plugin.trouble(now: context.date) { state(trouble, of: plugin) }
                         }
@@ -50,7 +55,23 @@ struct PluginDetailView: View {
                 }
                 actions(plugin, in: domain)
                 if let failure { Section { FailureLine(sentence: failure, details: details) } }
-                if plugin.hasSettings, plugin.state != .needsSettings {
+                if let accounts = plugin.accounts {
+                    Section("Accounts") {
+                        ForEach(accounts, id: \.slot) { member in
+                            PluginAccountRow(root: plugin, member: member) { action in
+                                handle(action, plugin: plugin.showing(member), member: member)
+                            }
+                        }
+                        Button("Add Account", systemImage: "plus") {
+                            owner = nil
+                            existing = Set(accounts.map(\.id))
+                            adding = true
+                            signingIn = true
+                        }
+                        .buttonStyle(.coveLabelRow)
+                        .accessibilityIdentifier("plugin-add-account")
+                    }.disabled(busy || !domain.isReachable)
+                } else if plugin.hasSettings, plugin.state != .needsSettings {
                     Section {
                         Button("Settings", systemImage: "gearshape") { sheet = .settings(plugin) }
                             .buttonStyle(.coveLabelRow)
@@ -64,9 +85,29 @@ struct PluginDetailView: View {
                             NavigationLink(type.name) {
                                 PluginEventsView(
                                     coordinator: coordinator, domain: domain, plugin: plugin.id, type: type)
-                            }
+                            }.accessibilityIdentifier("plugin-event-" + type.type)
                         }
                     }
+                }
+                if !tools.isEmpty {
+                    Section("Tools") {
+                        ForEach(tools, id: \.name) { tool in
+                            NavigationLink {
+                                PluginTrial(coordinator: coordinator, domain: domain, id: plugin.id, tool: tool)
+                            } label: {
+                                VStack(alignment: .leading, spacing: CoveTheme.Space.tight) {
+                                    Text(verbatim: tool.title)
+                                    Text(verbatim: plugin.key + "__" + tool.name).font(
+                                        CoveTheme.Typography.footnote.monospaced()
+                                    ).foregroundStyle(CoveTheme.Colors.text2)
+                                }
+                            }.accessibilityIdentifier("plugin-tool-" + tool.name)
+                        }
+                    }
+                }
+                Section {
+                    NavigationLink("Log") { PluginLogPage(coordinator: coordinator, domain: domain, id: plugin.id) }
+                        .accessibilityIdentifier("plugin-log")
                 }
                 PluginInformation(
                     version: plugin.installedVersion,
@@ -83,7 +124,8 @@ struct PluginDetailView: View {
         }
         .navigationDestination(isPresented: $signingIn) {
             if let domain {
-                PluginSignInPage(coordinator: coordinator, domain: domain, pluginID: id.pluginID)
+                PluginSignInPage(
+                    coordinator: coordinator, domain: domain, pluginID: id.pluginID, account: owner, adding: adding)
             }
         }
         .modifier(PluginSheets(coordinator: coordinator, domain: domain, sheet: $sheet, onOpen: opened))
@@ -100,6 +142,17 @@ struct PluginDetailView: View {
                 Text("Its sign-in, settings and received events are deleted too")
             }
         }
+        .alert(
+            "Sign out and remove \(removingAccount?.name ?? "")?",
+            isPresented: Binding(get: { removingAccount != nil }, set: { if !$0 { removingAccount = nil } }),
+            presenting: removingAccount
+        ) { member in
+            Button("Sign out and remove", role: .destructive) { remove(member, withData: false) }
+            if hasData { Button("Remove with Data", role: .destructive) { remove(member, withData: true) } }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            if hasData { Text("plugin.removeAccountKeep") } else { Text("plugin.removeAccountBody") }
+        }
         .onChange(of: plugin == nil) { _, gone in
             // Removed, here or on another client.
             if gone { dismiss() }
@@ -107,6 +160,14 @@ struct PluginDetailView: View {
         .onChange(of: plugin?.state, initial: true) { goOn() }
         .onChange(of: signingIn) { _, still in
             guard !still else { return }
+            if adding || owner != nil {
+                let member = plugin?.accounts?.first { adding ? !existing.contains($0.id) : $0.id == owner }
+                if let member, member.state == .needsSettings, let plugin { sheet = .settings(plugin.showing(member)) }
+                adding = false
+                owner = nil
+                settingUp = false
+                return
+            }
             // Left without signing in: it stays for later.
             if plugin?.trouble(now: .now)?.remedy == .signIn { settingUp = false }
             goOn()
@@ -114,10 +175,12 @@ struct PluginDetailView: View {
         .task(id: Reading(version: plugin?.installedVersion, reachable: domain?.isReachable == true)) {
             guard let domain, domain.isReachable, plugin != nil else { return }
             #if DEBUG
-                if !coordinator.inbox.sampleCards.isEmpty { return }
+                if !coordinator.inbox.sampleCards.isEmpty && coordinator.inbox.sampleEvents == nil { return }
             #endif
             do throws(PluginFailure) {
-                types = try await coordinator.pluginDetails(id.pluginID, in: domain).manifest.events
+                let manifest = try await coordinator.pluginDetails(id.pluginID, in: domain).manifest
+                types = manifest.events
+                tools = manifest.tools
             } catch {
                 show(error, String(localized: "Couldn't load the plugin"))
             }
@@ -141,7 +204,7 @@ struct PluginDetailView: View {
         }
     }
 
-    /// An update ends on this page; another account has one of its own.
+    /// An update ends on this page.
     private func opened(_ other: ScopedPluginID, _ new: Bool) {
         if other != id { onInstalled(other, new) }
     }
@@ -160,7 +223,7 @@ struct PluginDetailView: View {
     }
 
     @ViewBuilder private func actions(_ plugin: Plugin, in domain: DomainModel) -> some View {
-        let remedy = plugin.trouble(now: .now)?.remedy
+        let remedy = plugin.accounts == nil ? plugin.trouble(now: .now)?.remedy : nil
         let offered = domain.plugins.update(for: plugin)
         let updating = domain.plugins.isUpgrading(plugin.id)
         if remedy != nil || offered != nil {
@@ -194,16 +257,15 @@ struct PluginDetailView: View {
     private func menu(_ plugin: Plugin, in domain: DomainModel) -> some View {
         Menu {
             let off = plugin.state == .disabled
-            if !off { Button("Restart", systemImage: "arrow.clockwise", action: restart) }
-            if plugin.hasLogin, let offered = domain.plugins.offered(for: plugin) {
-                Button("Add Account", systemImage: "person.badge.plus") { sheet = .account(offered) }
-            }
-            Divider()
-            Button(off ? "Turn On" : "Turn Off", systemImage: "power") { turn(plugin, on: off) }
-            if plugin.account != nil {
-                Button("Sign Out", systemImage: "rectangle.portrait.and.arrow.right") {
-                    run { domain throws(PluginFailure) in
-                        try await coordinator.signOutOfPlugin(plugin.id, in: domain)
+            if plugin.accounts == nil {
+                if !off { Button("Restart", systemImage: "arrow.clockwise", action: restart) }
+                Divider()
+                Button(off ? "Turn On" : "Turn Off", systemImage: "power") { turn(plugin, on: off) }
+                if plugin.account != nil {
+                    Button("Sign Out", systemImage: "rectangle.portrait.and.arrow.right") {
+                        run { domain throws(PluginFailure) in
+                            try await coordinator.signOutOfPlugin(plugin.id, in: domain)
+                        }
                     }
                 }
             }
@@ -229,13 +291,39 @@ struct PluginDetailView: View {
         }
     }
 
+    private func handle(_ action: PluginAccountRow.Action, plugin: Plugin, member: Plugin.Account) {
+        switch action {
+        case .login:
+            owner = member.id
+            adding = false
+            signingIn = true
+        case .settings: sheet = .settings(plugin)
+        case .toggle: turn(plugin, on: member.state == .disabled)
+        case .restart:
+            run { domain throws(PluginFailure) in
+                try await coordinator.restartPlugin(plugin.id, account: member.id, in: domain)
+            }
+        case .remove:
+            run { domain in
+                hasData =
+                    (try? await coordinator.pluginDetails(plugin.id, account: member.id, in: domain))?.hasData == true
+                removingAccount = member
+            }
+        }
+    }
+    private func remove(_ member: Plugin.Account, withData: Bool) {
+        run { domain throws(PluginFailure) in
+            try await coordinator.signOutOfPlugin(id.pluginID, account: member.id, withData: withData, in: domain)
+        }
+    }
     private func restart() {
         run { domain throws(PluginFailure) in try await coordinator.restartPlugin(id.pluginID, in: domain) }
     }
 
     private func turn(_ plugin: Plugin, on: Bool) {
         run { domain throws(PluginFailure) in
-            try await coordinator.updatePlugin(plugin.id, version: plugin.version, enabled: on, in: domain)
+            try await coordinator.updatePlugin(
+                plugin.id, account: plugin.owner, version: plugin.version, enabled: on, in: domain)
         }
     }
 

@@ -40,6 +40,21 @@ struct InboxModelTests {
         #expect(inbox.page.sources[.plugins] == 1)
     }
 
+    @Test func pluginAccountStaysVisibleBeforeSessionAndEventDetails() async throws {
+        var approval = entry("Approval", .pending)
+        approval.pluginName = "Mail"
+        approval.pluginAccount = "Work"
+        var event = entry("Invoice", .pending)
+        event.pluginName = "Mail"
+        event.pluginAccount = "Personal"
+        event.event = .init(type: "mail", actor: "Sender", source: "Inbox", test: false, count: 1)
+        let (h, _) = try await harness([approval, event])
+        let pending = try item("Approval", h)
+        let received = try item("Invoice", h)
+        #expect(pending.subtitle == "Mail · Work · Approval")
+        #expect(received.subtitle == "Mail · Personal · Sender · Inbox")
+    }
+
     private func harness(_ entries: [InboxEntry]) async throws -> (h: MenuHarness, inbox: InboxModel) {
         let h = try await MenuHarness.connected()
         var hello = h.server.fixture.hello

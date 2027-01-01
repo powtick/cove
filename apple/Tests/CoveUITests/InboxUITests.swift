@@ -35,11 +35,11 @@ final class InboxUITests: XCTestCase {
     }
 
     /// Opens the page, from the tab or from the sidebar's side.
-    private func open(_ app: XCUIApplication) {
+    private func open(_ app: XCUIApplication, expectedInbox: String = "Inbox 6") {
         if wide {
             let side = app.segmentedControls["home-sides"].buttons.element(boundBy: 2)
             XCTAssertTrue(side.waitForExistence(timeout: 10))
-            XCTAssertEqual(side.label, "Inbox 6")
+            XCTAssertEqual(side.label, expectedInbox)
             side.tap()
         } else {
             let tab = app.tabBars.buttons["Inbox"]
@@ -365,6 +365,18 @@ final class InboxUITests: XCTestCase {
             XCTAssertTrue(file.isHittable)
             XCTAssertEqual(file.frame.minY, before, accuracy: 5)
             keep("returned-" + style)
+            app.terminate()
+        }
+    }
+
+    func testPluginAccountSubtitle() throws {
+        for style in ["light", "dark"] {
+            let app = launch(["-cove-ui-approval"] + (style == "dark" ? ["-cove-ui-dark"] : []))
+            open(app, expectedInbox: "Inbox 8")
+            let pending = row("Send project notes", in: app)
+            XCTAssertTrue(pending.waitForExistence(timeout: 10))
+            XCTAssertTrue(pending.label.contains("Mail · team@example.net"))
+            keep((wide ? "ipad-" : "iphone-") + style + "-pending")
             app.terminate()
         }
     }

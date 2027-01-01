@@ -53,7 +53,7 @@ public final class EventRule {
         while let (rule, sources) = next {
             next = nil
             do throws(PluginFailure) {
-                try await write(.init(type: type, sources: rule?.sources, enabled: rule != nil))
+                try await write(.init(type: type, account: rule?.account, sources: rule?.sources, enabled: rule != nil))
                 now = rule
             } catch {
                 // What was pressed since goes on; else it is told where it was pressed.

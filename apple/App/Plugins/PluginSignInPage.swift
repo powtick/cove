@@ -8,6 +8,8 @@ struct PluginSignInPage: View {
     let coordinator: AppCoordinator
     let domain: DomainModel
     let pluginID: String
+    var account: String? = nil
+    var adding = false
 
     @Environment(\.dismiss) private var dismiss
     @State private var busy = false
@@ -15,7 +17,15 @@ struct PluginSignInPage: View {
     /// A sign-in was there: once it is gone, it is done or was given up elsewhere.
     @State private var begun = false
 
-    private var plugin: Plugin? { domain.plugins.items[pluginID] }
+    private var plugin: Plugin? {
+        guard var root = domain.plugins.items[pluginID] else { return nil }
+        if adding {
+            root.login = root.adding
+            return root
+        }
+        if let account { return root.availableAccounts.first { $0.id == account }.map(root.showing) }
+        return root
+    }
 
     var body: some View {
         let login = plugin?.login
@@ -49,7 +59,7 @@ struct PluginSignInPage: View {
                 waiting
             }
         }
-        .navigationTitle("Sign In to \(plugin?.name ?? "")")
+        .navigationTitle(adding ? Text("Add Account") : Text("Sign In to \(plugin?.name ?? "")"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if let login {
@@ -87,7 +97,9 @@ struct PluginSignInPage: View {
     }
 
     private func start() {
-        run { () async throws(PluginFailure) in try await coordinator.startPluginLogin(pluginID, in: domain) }
+        run { () async throws(PluginFailure) in
+            try await coordinator.startPluginLogin(pluginID, account: account, add: adding, in: domain)
+        }
     }
 
     private func cancel(_ login: PluginLogin) {

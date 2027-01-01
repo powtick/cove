@@ -88,7 +88,7 @@ struct PluginsView: View {
         ForEach(domain.plugins.sorted, id: \.id) { plugin in
             NavigationLink(value: AppRoute.plugin(ScopedPluginID(domainID: domain.id, pluginID: plugin.id))) {
                 PluginRow(coordinator: coordinator, domain: domain, plugin: plugin)
-            }
+            }.accessibilityIdentifier("plugin-installed-" + plugin.id)
         }
         if domain.plugins.items.isEmpty, nothingElse {
             Button("Add Plugin", systemImage: "plus") { adding = domain }
@@ -178,7 +178,9 @@ private struct PluginRow: View {
                     .font(CoveTheme.Typography.body)
                     .foregroundStyle(CoveTheme.Colors.text)
                 TimelineView(.everyMinute) { context in
-                    if let trouble = plugin.trouble(now: context.date) {
+                    if let accounts = plugin.accounts {
+                        AccountSummary(accounts: accounts)
+                    } else if let trouble = plugin.trouble(now: context.date) {
                         Text(verbatim: trouble.sentence).foregroundStyle(trouble.color)
                     } else if let account = plugin.account {
                         Text(verbatim: account.name).foregroundStyle(CoveTheme.Colors.text2)
@@ -193,7 +195,7 @@ private struct PluginRow: View {
             }
         }
         .frame(minHeight: CoveTheme.Size.row)
-        .opacity(plugin.state == .disabled ? CoveTheme.Opacity.idle : 1)
+        .opacity(plugin.allDisabled ? CoveTheme.Opacity.idle : 1)
         .accessibilityElement(children: .combine)
     }
 

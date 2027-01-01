@@ -29,7 +29,10 @@ public final class DomainPlugins {
 
     /// Whether one of them needs a person: signing in again, or a look at why it does not start.
     public var needsAttention: Bool {
-        items.values.contains { $0.state == .loginExpired || $0.state == .failed }
+        items.values.contains { plugin in
+            plugin.accounts?.contains { $0.state == .loginExpired || $0.state == .failed }
+                ?? (plugin.state == .loginExpired || plugin.state == .failed)
+        }
     }
 
     /// The whole list, from a fresh `_cove/plugin/list`.
@@ -57,7 +60,7 @@ public final class DomainPlugins {
     @ObservationIgnored private var pending: [String: Task<[PluginEventType]?, Never>] = [:]
 
     public func kinds(_ id: String) -> [PluginEventType]? {
-        guard let p = items[id], p.state != .disabled, let read = events[id], read.version == p.installedVersion else {
+        guard let p = items[id], !p.allDisabled, let read = events[id], read.version == p.installedVersion else {
             return nil
         }
         return read.kinds
@@ -89,7 +92,7 @@ public final class DomainPlugins {
 
     /// Rows and editors share one read for each installed version.
     public func loadKinds(_ id: String, in domain: DomainModel, using coordinator: AppCoordinator) async {
-        guard let plugin = items[id], plugin.state != .disabled, kinds(id) == nil else { return }
+        guard let plugin = items[id], !plugin.allDisabled, kinds(id) == nil else { return }
         let key = id + ":" + plugin.installedVersion
         if let read = pending[key] {
             _ = await read.value
