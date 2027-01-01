@@ -133,7 +133,10 @@ function RunRow({ run, onCancel }: { run: Run; onCancel: (() => void) | undefine
       )}
       <span className="text-text2">{near(run.at)}</span>
       <span className="flex min-w-0 items-center gap-1">
-        <Outcome run={run} wrap={run.state === "failed"} />
+        <span className="flex min-w-0 flex-col">
+          {run.event && <span className="truncate text-text">{run.event.title}</span>}
+          <Outcome run={run} wrap={run.state === "failed"} />
+        </span>
       </span>
       <span className="run-more flex justify-end gap-2 text-text3">
         {run.by === "manual" && <span>{t("tasks.manual")}</span>}

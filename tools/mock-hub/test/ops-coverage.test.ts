@@ -525,7 +525,14 @@ describe("mock-hub complete OPS coverage", () => {
     expect(callOk<InstalledPlugin>("plugin/restart", { plugin }).plugin.state).toBe("running");
     callOk("plugin/config_options", { plugin, key: "books" });
     callOk("plugin/recent", { plugin });
-    callOk("plugin/send_test", { plugin, type: "tick" });
+    callOk("plugin/inbox", { request_id: "inbox-tick", plugin, type: "tick", enabled: true }, MOCK_DEFAULTS.defaultToken, cli);
+    const { event } = callOk<{ event: { id: string } }>("plugin/send_test", { plugin, type: "tick" });
+    const destination = { kind: "session", ...target };
+    expect(callOk("plugin/forward", { request_id: "forward-tick", events: [{ plugin, id: event.id }], target: destination }, MOCK_DEFAULTS.defaultToken, cli)).toMatchObject(target);
+    expect(callOk("plugin/deliver", { request_id: "deliver-tick", events: [event.id], target: destination })).toMatchObject(target);
+    const approval = { approval: "fixture-approval" };
+    expect(callOk("plugin/approval", approval)).toMatchObject({ title: "Review message" });
+    callOk("plugin/answer", { ...approval, allow: false });
     expect(callOk<{ items: unknown[] }>("plugin/events", { plugin, type: "tick" }).items).toHaveLength(1);
     expect(callOk<{ tools: unknown[] }>("plugin/tools", {}, MOCK_DEFAULTS.defaultToken, cli).tools.length).toBeGreaterThan(0);
     callOk("plugin/call_tool", { request_id: "plugins-5", plugin, tool: "list", arguments: {} });

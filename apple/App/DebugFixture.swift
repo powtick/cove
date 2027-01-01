@@ -44,7 +44,7 @@
         private static var topics: [SessionTopic] {
             [
                 SessionTopic(
-                    id: "export", name: "Billing export",
+                    id: "export", name: "Billing export", repo: "harbor",
                     home: .init(
                         device: id("020"), deviceName: "Mac mini", ready: true,
                         workspace: exportHome.id, path: exportPath, files: "files-export"),
@@ -61,7 +61,7 @@
                     ], mainSession: id("204"), open: 4, waiting: 2, closed: 1,
                     version: 1, createdAt: "2026-12-07T01:00:00.000Z", updatedAt: "2026-12-07T01:00:00.000Z"),
                 SessionTopic(
-                    id: "theme", name: "Dark theme",
+                    id: "theme", name: "Dark theme", repo: "lantern",
                     home: .init(device: id("021"), deviceName: "MacBook Pro", ready: false), repos: [],
                     mainSession: id("292"), open: 0, waiting: 0, closed: 1, version: 1,
                     createdAt: "2026-12-05T01:00:00.000Z", updatedAt: "2026-12-05T01:00:00.000Z"),
@@ -71,6 +71,31 @@
         static let sentOutTwice = id("201")
 
         /// What waits in Workshop, and one thing in Lab.
+        static var approvalConversation: [TimelineTurn] {
+            let start = "2026-12-30T10:00:00Z"
+            return [
+                TimelineTurn(
+                    id: "review", status: .completed, startedAtISO: start, endedAtISO: "2026-12-30T10:01:00Z",
+                    items: [
+                        .userMessage(
+                            id: "plan", text: "The export is ready. Can you find a time to review it with Lee?",
+                            origin: .you(deviceName: nil), attachments: [], timestampISO: start),
+                        .agentMessage(
+                            id: "invite",
+                            text:
+                                "You are both free on Friday at 14:00 or 16:30. I prepared an invitation for you to review.",
+                            isStreaming: false),
+                    ], hasUserMessage: true, startsWithPrompt: true)
+            ]
+        }
+
+        static var demoCards: [String: PluginApprovalResult] {
+            guard let url = Bundle.main.url(forResource: "approval.en", withExtension: "json"),
+                let data = try? Data(contentsOf: url),
+                let cards = try? JSONDecoder().decode([String: PluginApprovalResult].self, from: data)
+            else { return [:] }
+            return cards
+        }
         private static func inbox(_ domain: Int) -> [InboxEntry] {
             func entry(
                 _ name: String, _ kind: InboxEntry.Kind, _ session: String?, _ preview: String?, minute: Int,
@@ -78,13 +103,36 @@
             ) -> InboxEntry {
                 InboxEntry(
                     id: name, kind: kind, state: later ? .later : .open, version: 1, session: session.map(id),
-                    task: task, request: name, occurrence: "", interactionKind: card,
+                    task: task, request: name, occurrence: "", plugin: card == "plugin" ? "mail" : nil,
+                    pluginName: card == "plugin" ? demoCards[name]?.plugin : nil,
+                    pluginIcon: card == "plugin" && name != "choice" ? (name == "fallback" ? "memory" : "mail") : nil,
+                    interactionKind: card,
                     waits: card != nil && name != "asked", reason: task == nil ? nil : "host_unreachable",
                     preview: preview, title: task == nil ? "Session" : "Nightly tests", agent: "claude-code",
                     at: .init(Date(timeIntervalSinceNow: Double(-60 * minute))), seen: seen)
             }
+            if eventDemo {
+                guard domain == 0 else { return [] }
+                return [
+                    entry("ask", .pending, "203", "Review the export?", minute: 2, card: "question"),
+                    entry("nightly-failed", .error, nil, nil, minute: 60, task: "nightly"),
+                ]
+            }
             guard domain == 0 else {
                 return [entry("lab", .pending, "203", "Keep the old name?", minute: 3, card: "question")]
+            }
+            if ProcessInfo.processInfo.arguments.contains("-cove-ui-approval") {
+                return ["trash", "send", "reply", "choice", "fallback", "unknown"].enumerated().compactMap { i, key in
+                    guard let card = demoCards[key] else { return nil }
+                    return entry(
+                        key, .pending, "203", key == "unknown" ? "Future message" : card.title, minute: i + 1,
+                        card: "plugin")
+                } + [
+                    entry("nightly-failed", .error, nil, nil, minute: 60, task: "nightly"),
+                    entry("review", .done, "206", "The review is ready.", minute: 9),
+                    entry("read", .done, "203", "The toolchain is upgraded.", minute: 40, seen: true),
+                    entry("nightly-report", .done, "203", "All tests passed.", minute: 45, task: "nightly"),
+                ]
             }
             return [
                 entry("push", .pending, "203", "git push -u origin fix/retry-backoff", minute: 5, card: "permission"),
@@ -135,18 +183,28 @@
         /// What a hub would do with a mark: the entry changes its place, and one that is done is no longer listed.
         private static func keepMarks(_ coordinator: AppCoordinator, _ domains: [DomainModel]) {
             var entries = Dictionary(uniqueKeysWithValues: domains.enumerated().map { ($1.id, inbox($0)) })
-            coordinator.inbox.sample = { item, target in
-                guard let index = entries[item.id.domainID]?.firstIndex(where: { $0.id == item.id.entryID }) else {
-                    return
-                }
-                entries[item.id.domainID]?[index].state =
+            if ProcessInfo.processInfo.arguments.contains("-cove-ui-approval") {
+                coordinator.inbox.sampleCards = demoCards
+            }
+            let events = coordinator.inbox.sampleEvents
+            if let events, let domain = domains.first {
+                domain.replaceInbox((entries[domain.id] ?? []) + events.rows(), cursor: nil)
+            }
+            coordinator.inbox.sample = { item, target, through in
+                let id = item.id.entryID
+                let state: InboxEntry.State =
                     switch target {
                     case .open: .open
                     case .later: .later
                     case .done: .done
                     }
-                domains.first { $0.id == item.id.domainID }?
-                    .replaceInbox((entries[item.id.domainID] ?? []).filter { $0.state != .done }, cursor: nil)
+                guard let domain = domains.first(where: { $0.id == item.id.domainID }) else { return id }
+                if item.event != nil { return events?.mark(id, state, through: through, in: domain) ?? id }
+                guard let index = entries[domain.id]?.firstIndex(where: { $0.id == id }) else { return id }
+                entries[domain.id]?[index].state = state
+                let rows = domain === domains.first ? events?.rows() ?? [] : []
+                domain.replaceInbox((entries[domain.id] ?? []).filter { $0.state != .done } + rows, cursor: nil)
+                return id
             }
         }
 
@@ -191,7 +249,13 @@
                     index == 0
                     ? fixture.sessions
                     : fixture.sessions.filter { $0.device == primaryDevice && $0.archivedAt == nil }
-                let placed = index == 0 && hasTopics ? inTopics(sessions) : sessions
+                var placed = index == 0 && hasTopics ? inTopics(sessions) : sessions
+                if ProcessInfo.processInfo.arguments.contains("-cove-ui-approval"),
+                    let origin = placed.firstIndex(where: { $0.summary.id == id("203") })
+                {
+                    placed[origin].summary.title = "Review the export"
+                    placed[origin].summary.state.activity = .idle
+                }
                 let onlyTopics = ProcessInfo.processInfo.arguments.contains(allInTopicsFlag)
                 domain.replaceSessions(onlyTopics ? placed.filter { $0.topic != nil } : placed, cursor: nil)
                 domain.replaceTopics(index == 0 && hasTopics ? topics : [], cursor: nil)
@@ -204,7 +268,23 @@
                 }
                 domain.replaceTasks(tasks, cursor: nil)
                 // Lab's one is signed out.
-                domain.plugins.replace(fixture.plugins.filter { ($0.state == .loginExpired) == (index == 1) })
+                var plugins = fixture.plugins.filter { ($0.state == .loginExpired) == (index == 1) }
+                if ProcessInfo.processInfo.arguments.contains("-cove-ui-approval") || eventDemo, index == 0,
+                    !plugins.isEmpty
+                {
+                    if eventDemo { plugins[0].id = "mail" }
+                    plugins[0].kind = "mail"
+                    plugins[0].key = "mail"
+                    plugins[0].installedVersion = "0.2.1"
+                    plugins[0].tools = []
+                    plugins[0].hasSettings = false
+                    plugins[0].update = nil
+                    plugins[0].icon = "mail"
+                    plugins[0].name = "Mail"
+                    plugins[0].description = "Read, send and organize mail"
+                    plugins[0].account = .init(id: "sample", name: "team@example.org")
+                }
+                domain.plugins.replace(plugins)
                 domain.plugins.replace(libraries: index == 0 ? fixture.pluginLibraries : [])
                 return domain
             }
@@ -212,9 +292,15 @@
             let coordinator = AppCoordinator(
                 appStore: AppStore(domains: domains),
                 credentialStore: InMemoryCredentialStore(),
-                configStore: .inMemory(),
+                configStore: .inMemory(
+                    .init(appearance: ProcessInfo.processInfo.arguments.contains("-cove-ui-dark") ? .dark : .system)),
                 wsTransport: URLSessionWebSocketTransport()
             )
+            if eventDemo, let plugin = domains.first?.plugins.items["mail"] {
+                let sessions = domains[0].sessions.values.filter { $0.summary.agent.id != "terminal" }
+                    .sorted { $0.summary.id < $1.summary.id }
+                coordinator.inbox.sampleEvents = eventFixture(plugin, sessions: sessions.map(\.summary.id))
+            }
             if hasInbox { keepMarks(coordinator, domains) }
             if hasTopics {
                 // Session pages with their bars, empty: there is no hub to read a conversation from.

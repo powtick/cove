@@ -61,7 +61,7 @@ export class LocalAttachmentStore implements AttachmentStore {
     this.#root = root;
   }
 
-  #partial(upload: string): string {
+  partialPath(upload: string): string {
     if (!ID.test(upload)) throw new Error("not an upload id");
     return join(this.#root, PARTIALS, upload);
   }
@@ -72,7 +72,7 @@ export class LocalAttachmentStore implements AttachmentStore {
   }
 
   async append(upload: string, offset: number, body: AsyncIterable<Uint8Array>, limit: number): Promise<Appended> {
-    const path = this.#partial(upload);
+    const path = this.partialPath(upload);
     await mkdir(join(this.#root, PARTIALS), { recursive: true, mode: 0o700 });
     // Read-write, made if missing, not truncated on open: the offset decides what stays.
     const file = await open(path, constants.O_RDWR | constants.O_CREAT, 0o600);
@@ -115,7 +115,7 @@ export class LocalAttachmentStore implements AttachmentStore {
     const hash = createHash("sha256");
     let head = new Uint8Array(0);
     let size = 0;
-    for await (const piece of createReadStream(this.#partial(upload))) {
+    for await (const piece of createReadStream(this.partialPath(upload))) {
       if (!(piece instanceof Uint8Array)) throw new Error("expected bytes");
       if (head.length < SNIFF_BYTES) head = new Uint8Array([...head, ...piece.subarray(0, SNIFF_BYTES - head.length)]);
       hash.update(piece);
@@ -125,7 +125,7 @@ export class LocalAttachmentStore implements AttachmentStore {
   }
 
   async place(upload: string, ref: string): Promise<void> {
-    const path = this.#partial(upload);
+    const path = this.partialPath(upload);
     const target = this.pathOf(ref);
     await mkdir(join(this.#root, ref.slice(0, 2)), { recursive: true, mode: 0o700 });
     // A link, never a rename over: content already in place stays as it is.
@@ -134,7 +134,7 @@ export class LocalAttachmentStore implements AttachmentStore {
   }
 
   async discard(upload: string): Promise<void> {
-    await rm(this.#partial(upload), { force: true });
+    await rm(this.partialPath(upload), { force: true });
   }
 
   async partials(): Promise<string[]> {

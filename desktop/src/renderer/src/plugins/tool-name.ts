@@ -1,7 +1,9 @@
 // A step that called a plugin's tool, in the plugin's words.
 import { useStore } from "../store";
 import { usePlugins } from "./api";
-import { pluginToolName } from "./text";
-
-/** The name to show for a step; undefined when the agent's own title stays. */
-export const usePluginToolName = (mcp: Parameters<typeof pluginToolName>[1]) => pluginToolName(usePlugins(useStore((s) => s.domain) ?? ""), mcp);
+import { pluginTool } from "./text";
+export function usePluginTool(mcp: Parameters<typeof pluginTool>[1]) {
+  const domain = useStore((s) => s.domain) ?? "";
+  const match = pluginTool(usePlugins(domain), mcp);
+  return match && { ...match, domain };
+}

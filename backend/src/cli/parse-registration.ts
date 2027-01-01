@@ -56,7 +56,7 @@ export function parseRegistration(kind: Resource, args: readonly string[], meta:
   const [sub, ...rest] = args;
   const { fields, parent } = resources[kind];
   if (sub === "ls" || sub === "list") return parsePagedList(`${kind}/list`, rest, meta, [parent]);
-  const invalid = () => errorAction(`usage: cove ${kind} <add|ls|edit|rm> (see cove --help)`);
+  const invalid = () => errorAction(`usage: cove ${kind} <add|ls|edit|rm> (see cove help ${kind})`);
   if (sub === "rm") return removeRegistration(kind, rest, meta);
   if (sub !== "add" && sub !== "edit") return invalid();
   const create = sub === "add";

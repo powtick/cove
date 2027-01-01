@@ -6,9 +6,11 @@ import { problemOf } from "./detail/connection";
 import { useExtras } from "./detail/extras";
 import { findInTerminal } from "./detail/TerminalFind";
 import { drawerBack } from "./devices/navigation";
+import { leaveEvent, useEventPanel } from "./events/panel";
 import { isEnlarged, restoreEnlarged } from "./files/enlarge";
 import { panelKey } from "./files/home";
 import { canCheckOrSave, panelOf, saveFile, togglePanel } from "./files/store";
+import { backFromFile, openDecision } from "./inbox/store";
 import { moduleOn } from "./nav/modules";
 import { canGoBack, forward, watchNavigation } from "./navigation";
 import { activeJump } from "./opening";
@@ -118,15 +120,22 @@ function save(s: Store): boolean {
 }
 
 /**
- * Back: the device module's drawer goes back a layer (the first closes it), an automation's page to the list; back to the session a letter or a
+ * Back: the device module's drawer goes back a layer (the first closes it), the inbox's from a session to the card it was
+ * opened from, an automation's page to the list; back to the session a letter or a
  * creation row was followed from (flows §10); in the narrow tier the session page gives way to the list, a
  * settings group to the groups. Modules have no back between them.
  */
 function back(s: Store): boolean {
   if (!canGoBack(s)) return false;
   if (s.module === "devices") return drawerBack();
-  if (s.module === "plugins") {
+  if (leaveEvent()) return true;
+  if (s.module === "plugins" && !hasBeside(s)) {
     usePluginPages.getState().show(null);
+    return true;
+  }
+  if (s.module === "inbox" && !hasBeside(s)) {
+    if (backFromFile()) return true;
+    openDecision(undefined);
     return true;
   }
   const toList = s.module === "sessions" && !activeJump(s);
@@ -216,7 +225,7 @@ function onEscape(): boolean {
     s.setRailOpen(false);
     return true;
   }
-  if (s.module === "settings" || !hasSidebar(s.module) || hasBeside(s) || (s.tier === "narrow" && s.page === "detail")) return run("back");
+  if (s.module === "settings" || !hasSidebar(s.module) || hasBeside(s) || useEventPanel.getState().open[s.module] || (s.tier === "narrow" && s.page === "detail")) return run("back");
   return false;
 }
 
@@ -227,9 +236,10 @@ function onWindowKey(e: KeyboardEvent): boolean {
   if (e.key !== "Escape" || e.isComposing) return false;
   const target = e.target as HTMLElement | null;
   // A text box's Esc is its own; the terminal's goes to the PTY (flows “Key handling”).
-  if (target?.closest("input, textarea, .xterm")) return false;
+  if (target?.closest("input:not([type=radio], [type=checkbox]), textarea, .xterm")) return false;
   // An enlarged file panel or attachment goes back beside the conversation, from its tree or editor too.
   if (restoreEnlarged()) return true;
+  if (useStore.getState().module === "inbox" && !hasBeside(useStore.getState()) && backFromFile()) return true;
   // Otherwise the file panel's tree and editor keep theirs.
   if (target?.closest(".cm-editor, [data-file-tree]")) return false;
   return onEscape();

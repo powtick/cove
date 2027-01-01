@@ -69,6 +69,7 @@ const ERROR_KEYS: Readonly<Record<string, string>> = {
   picture_unreadable: "errors.picture",
   pg_dump_failed: "errors.backup",
   read_only: "detail.readOnly",
+  no_matching_event: "eventsUI.none",
   run_started: "errors.runStarted",
   send_failed: "errors.sendFailed",
   adapter_failed: "errors.sendFailed",

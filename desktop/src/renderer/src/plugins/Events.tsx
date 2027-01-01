@@ -1,35 +1,51 @@
-import type { Plugin, PluginEvent, PluginEventType } from "@cove/backend/ops";
-import { ChevronLeft, ChevronRight, FlaskConical } from "lucide-react";
+import type { OpResult, Plugin, PluginEvent, PluginEventType } from "@cove/backend/ops";
+import { FlaskConical } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { runDetached } from "../../../shared/detached";
+import { live } from "../data/live";
+import { keep, lookUp } from "../data/peers";
+import { scoped } from "../data/view";
 import { useWhen } from "../devices/model";
+import { type Choice, targets } from "../events/destinations";
+import { dismissEvent, showEvent, useEventPanel } from "../events/panel";
 import { useT } from "../i18n";
-import { Markdown } from "../md/Markdown";
-import { Icon } from "../ui/Icon";
+import { Unread } from "../inbox/Card";
+import { Logo } from "../marks/AgentMark";
+import { useStore } from "../store";
 import { IconButton } from "../ui/IconButton";
 import { ask, useEventsChanged, useReady } from "./api";
+import { Chevron, DisclosureButton } from "./Disclosure";
+import { EventSettings, type RuleRead } from "./EventSettings";
+import { PAGE, Pager, paged, usePages } from "./Pager";
 import { Part, RowFailure } from "./Parts";
-import { attempt } from "./store";
-
-const PAGE = 5;
+import { attempt, leaveAt, usePluginPages } from "./store";
 
 /** The kinds of events a plugin receives; one opens in place to the latest of its kind, a page at a time. */
-export function EventTypes({ domain, plugin, types }: { domain: string; plugin: Plugin; types: readonly PluginEventType[] }) {
+export function EventTypes({ domain, plugin, detail }: { domain: string; plugin: Plugin; detail: OpResult<"plugin/get"> }) {
   const t = useT();
-  const [open, setOpen] = useState<string | null>(null);
+  const open = usePluginPages((s) => s.place.type);
+  const types = detail.manifest.events;
   if (types.length === 0) return null;
   return (
     <Part title={t("plugins.events")} count={types.length}>
       <ul className="m-0 flex list-none flex-col p-0">
         {types.map((type) => (
-          <EventTypeRow key={type.type} domain={domain} plugin={plugin} type={type} open={open === type.type} onToggle={() => setOpen(open === type.type ? null : type.type)} />
+          <EventTypeRow
+            key={type.type}
+            rule={{ rule: detail.inbox?.find((r) => r.type === type.type), version: detail.plugin.version }}
+            domain={domain}
+            plugin={plugin}
+            type={type}
+            open={open === type.type}
+            onToggle={() => leaveAt({ type: open === type.type ? undefined : type.type, events: undefined })}
+          />
         ))}
       </ul>
     </Part>
   );
 }
 
-function EventTypeRow({ domain, plugin, type, open, onToggle }: { domain: string; plugin: Plugin; type: PluginEventType; open: boolean; onToggle: () => void }) {
+function EventTypeRow({ domain, plugin, type, rule, open, onToggle }: { domain: string; plugin: Plugin; type: PluginEventType; rule: RuleRead; open: boolean; onToggle: () => void }) {
   const t = useT();
   const at = `event:${plugin.id}:${type.type}`;
   const test = async () => {
@@ -46,111 +62,122 @@ function EventTypeRow({ domain, plugin, type, open, onToggle }: { domain: string
         <Chevron open={open} />
       </div>
       <RowFailure at={at} fallback="plugins.errors.test" />
-      {open && <Received domain={domain} plugin={plugin} type={type.type} />}
+      {open && <Received domain={domain} plugin={plugin} type={type} rule={rule} />}
     </li>
   );
 }
 
-/** The whole row presses; what else is on it sits above. */
-export function DisclosureButton({ label, open, onClick }: { label: string; open: boolean; onClick: () => void }) {
-  return (
-    <button type="button" aria-label={label} aria-expanded={open} onClick={onClick} className="absolute inset-0 rounded-row outline-none focus-visible:inset-ring focus-visible:inset-ring-ring" />
-  );
-}
-
-export function Chevron({ open }: { open: boolean }) {
-  return <Icon icon={ChevronRight} className={`pointer-events-none size-icon-sm shrink-0 text-text3 ${open ? "rotate-90" : ""}`} />;
-}
-
-interface PageOf {
-  /** The cursors that led here, the last one this page's own. */
-  readonly trail: readonly (string | undefined)[];
-  readonly items: readonly PluginEvent[];
-  readonly next?: string | undefined;
-}
-
-/** The events of one kind, newest first. The first page follows what arrives while it is open. */
-function useReceived(domain: string, plugin: string, type: string) {
-  const [page, setPage] = useState<PageOf>();
+/** The latest of a kind. What arrives has the page on screen read again by its cursor, so an older one stays where it is. */
+function useReceived(domain: string, plugin: string, type: string, version: number) {
   const ready = useReady(domain);
-  const read = useCallback(
-    async (trail: PageOf["trail"]) => {
-      const after = trail.at(-1);
-      const { items, next } = await ask(domain, "plugin/events", { plugin, type, limit: PAGE, ...(after !== undefined && { after }) });
-      setPage({ trail, items, next });
-    },
-    [domain, plugin, type],
-  );
+  const read = useCallback((after: string | undefined) => ask(domain, "plugin/events", { plugin, type, limit: PAGE, with_sources: true, after }), [domain, plugin, type]);
+  const { page, error, turn } = usePages(read, [undefined], usePluginPages.getState().place.events);
   useEffect(() => {
-    if (ready) runDetached("plugins.events", read([undefined]));
-  }, [ready, read]);
-  const first = page === undefined || page.trail.length === 1;
-  useEventsChanged(
-    domain,
-    plugin,
-    useCallback(() => {
-      if (first) runDetached("plugins.events", read([undefined]));
-    }, [first, read]),
-  );
-  return { page, read };
+    if (page) leaveAt({ events: page });
+  }, [page]);
+  const refresh = useCallback(() => {
+    if (ready) turn();
+  }, [ready, turn]);
+  // A changed filter may also have removed the pending labels.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reread after each settings change.
+  useEffect(refresh, [refresh, version]);
+  useEventsChanged(domain, plugin, refresh);
+  return { page, error, turn, again: ready ? turn : undefined };
 }
 
-function Received({ domain, plugin, type }: { domain: string; plugin: Plugin; type: string }) {
+function Received({ domain, plugin, type, rule }: { domain: string; plugin: Plugin; type: PluginEventType; rule: RuleRead }) {
   const t = useT();
-  const { page, read } = useReceived(domain, plugin.id, type);
-  const [open, setOpen] = useState<string | null>(null);
-  if (!page) return null;
-  const { trail, items, next } = page;
-  const go = (to: PageOf["trail"]) => {
-    setOpen(null);
-    runDetached("plugins.events", read(to));
-  };
-  if (items.length === 0) return <p className="m-0 py-1 pl-2 text-base text-text3">{t("plugins.noEvents")}</p>;
+  const { page, error, turn, again } = useReceived(domain, plugin.id, type.type, plugin.version);
   return (
-    <div className="flex flex-col pb-1 pl-2">
-      <ul className="m-0 flex list-none flex-col p-0">
-        {items.map((event) => (
-          <EventRow key={event.id} event={event} open={open === event.id} onToggle={() => setOpen(open === event.id ? null : event.id)} />
-        ))}
-      </ul>
-      {(trail.length > 1 || next !== undefined) && (
-        <div className="-mr-1 flex justify-end">
-          <IconButton icon={ChevronLeft} label={t("plugins.previous")} disabled={trail.length === 1} onClick={() => go(trail.slice(0, -1))} />
-          <IconButton icon={ChevronRight} label={t("plugins.next")} disabled={next === undefined} onClick={() => go([...trail, next])} />
-        </div>
+    <div className="flex flex-col pb-1">
+      <EventSettings domain={domain} plugin={plugin} type={type} rule={rule} sources={page?.sources ?? []} />
+      {!page && <Unread error={error} again={again} />}
+      {page?.items.length === 0 && <p className="m-0 py-1 text-base text-text3">{t("plugins.noEvents")}</p>}
+      {page && (
+        <>
+          <ul className="event-history m-0 list-none p-0" {...paged(page)}>
+            {page.items.map((event) => (
+              <EventRow key={event.id} domain={domain} plugin={plugin} event={event} />
+            ))}
+          </ul>
+          <Pager page={page} total={page.total} error={error} turn={turn} />
+        </>
       )}
     </div>
   );
 }
 
-/** One event: what happened, where, when. Open, its text and link. */
-export function EventRow({ event, open, onToggle }: { event: PluginEvent; open: boolean; onToggle: () => void }) {
+/** What it says and who, how far it is, where it came from and when, each in its column: a page turned moves none of them. */
+function EventRow({ event, domain, plugin }: { event: PluginEvent; domain: string; plugin: Plugin }) {
   const t = useT();
   const when = useWhen();
+  const on = useEventPanel((s) => s.open.plugins?.row === event.id);
+  const { id, title, entry, session, actor, source, at } = event;
+  const pending = session === undefined && entry !== undefined && t("inbox.todo");
   return (
-    <li className="flex flex-col">
-      <div className="relative -mx-1 flex min-h-row items-center gap-2 rounded-row px-1 hover:bg-fill">
-        <DisclosureButton label={event.title} open={open} onClick={onToggle} />
-        <span className="pointer-events-none flex min-w-0 flex-1 items-center gap-1">
-          <span className="min-w-0 truncate text-base text-text">{event.title}</span>
-          {event.test && <span className="flex h-tag shrink-0 items-center rounded-tag bg-fill2 px-1 text-caption text-text2">{t("plugins.test")}</span>}
-          {event.summary && <span className="min-w-0 flex-1 truncate text-base text-text2">{event.summary}</span>}
-        </span>
-        {event.source && <span className="pointer-events-none max-w-label shrink-0 truncate text-small text-text2">{event.source.name}</span>}
-        <time dateTime={event.at} className="pointer-events-none shrink-0 text-small text-text3 tabular-nums">
-          {when(event.at)}
-        </time>
-      </div>
-      {open && (event.body || event.link) && (
-        <div className="my-tight flex flex-col gap-1 rounded-row bg-fill px-2 py-1 text-base text-text select-text">
-          {event.body && <Markdown text={event.body} />}
-          {event.link && (
-            <a href={event.link.url} target="_blank" rel="noreferrer" className="self-start text-link no-underline hover:underline">
-              {event.link.label}
-            </a>
-          )}
-        </div>
-      )}
+    <li data-entry={id} className={`relative -mx-1 flex h-row items-center gap-2 rounded-row px-1 text-base ${on ? "bg-sel" : "hover:bg-fill"}`}>
+      <button
+        type="button"
+        data-row=""
+        aria-label={[title, actor?.name, pending].filter(Boolean).join(", ")}
+        aria-current={on ? "true" : undefined}
+        onClick={() => showEvent({ domain, plugin: plugin.id, id, icon: plugin.icon, name: plugin.name, title, entry, row: id })}
+        className="absolute inset-0 rounded-row outline-none focus-visible:inset-ring focus-visible:inset-ring-ring"
+      />
+      <span className="pointer-events-none flex min-w-0 flex-1 items-center gap-1">
+        <span className="min-w-0 truncate text-text">{title}</span>
+        {event.test && <span className="shrink-0 rounded-tag bg-fill2 px-1 text-caption text-text2">{t("plugins.test")}</span>}
+        <span className="max-w-time shrink-0 truncate text-text2">{actor?.name}</span>
+      </span>
+      <span className="event-state pointer-events-none flex w-label shrink-0 text-small text-text2">{session === undefined ? pending : <Handled domain={domain} id={session} />}</span>
+      <span className="event-origin pointer-events-none w-source shrink-0 truncate text-small text-text2">{source?.name}</span>
+      <time dateTime={at} className="pointer-events-none w-time shrink-0 truncate text-right text-small text-text3 tabular-nums">
+        {when(at)}
+      </time>
     </li>
+  );
+}
+
+/** The session it went to; it opens in the drawer. */
+function Handled({ domain, id }: { domain: string; id: string }) {
+  const t = useT();
+  const key = live ? scoped(domain, id) : id;
+  const session = useStore((s) => s.snap.sessions.find((one) => one.id === key) ?? s.snap.archived.find((one) => one.id === key));
+  const [other, setOther] = useState<Choice>();
+  useEffect(() => {
+    if (session) return;
+    let active = true;
+    runDetached(
+      "plugins.recipient",
+      targets(domain, "session", { session: id }).then((page) => {
+        if (active) setOther(page.items[0]);
+      }),
+    );
+    return () => {
+      active = false;
+    };
+  }, [domain, id, session]);
+  const agent = session?.agent ?? other?.agent;
+  const visit = async () => {
+    if (live && !session) {
+      await lookUp(live, key);
+      keep(key);
+    }
+    dismissEvent();
+    useStore.getState().openBeside(key);
+  };
+  return (
+    <button
+      type="button"
+      className="pointer-events-auto relative flex min-w-0 items-center gap-tight rounded-item outline-none hover:text-text focus-visible:inset-ring focus-visible:inset-ring-ring"
+      onClick={() => runDetached("plugins.session", visit())}
+    >
+      {agent && (
+        <span className="size-icon-sm shrink-0">
+          <Logo agent={agent} />
+        </span>
+      )}
+      <span className="truncate">{session?.title || other?.title || t("detail.untitled")}</span>
+    </button>
   );
 }

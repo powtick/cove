@@ -12,6 +12,7 @@ import { resolveProviderRef } from "../services/repo.js";
 import { sessionSummary } from "../sessions/model.js";
 import { isOpName } from "./calls.js";
 import { cliAnswer } from "./cli-answer.js";
+import { eventSourceId, namedTopic } from "./cli-events.js";
 import { cliCreateParams, cliDevice, cliRepoBranchesParams, cliTaskParams, cliWorktreeCreateParams, cliWorktreeRemoveParams } from "./cli-places.js";
 import { stringOf } from "./frames.js";
 import type { Principal } from "./policy/index.js";
@@ -24,6 +25,8 @@ export async function cliParams(deps: NodeDeps & { db: SqlRunner }, principal: P
   const { db } = deps;
   if (method === "session/create") return jsonParams(await cliCreateParams(deps, principal, params));
   if (!isJsonObject(params)) return ok(params);
+  const event = await eventParameters(deps, principal, method, params);
+  if (event) return event;
   const resolved = await projectParams(db, principal, method, params);
   if (resolved) return resolved;
   if (method === "task/create" || method === "task/update") return jsonParams(await cliTaskParams(deps, principal, method, params));
@@ -79,6 +82,25 @@ async function cliResumeParams(db: SqlRunner, session: string, params: JsonObjec
     ...(service !== undefined && { service: await resolveProviderRef(db, agent, service) }),
     ...(mapBypass && { config: { ...config, mode: cliLaunchMode(agent, mode) ?? mode } }),
   };
+}
+
+async function eventParameters(deps: NodeDeps & { db: SqlRunner }, principal: Principal, method: string, params: JsonObject): Promise<Outcome<JsonValue> | undefined> {
+  const { db } = deps;
+  if (method === "session/prompt" && typeof params.topic === "string") {
+    const { topic, ...letter } = params;
+    const resolved = await namedTopic(db, topic);
+    return resolved.ok ? ok(addressCliSession(method, letter, resolved.value.main_session)) : resolved;
+  }
+  if (method === "plugin/events" && typeof params.plugin === "string" && typeof params.source === "string") {
+    const resolved = await eventSourceId(db, params.plugin, stringOf(params, "type"), params.source);
+    return resolved.ok ? ok({ ...params, source: resolved.value }) : resolved;
+  }
+  if (method === "plugin/forward" && isJsonObject(params.target) && params.target.kind === "new_session") {
+    const created = await cliCreateParams(deps, principal, { ...params.target, request_id: params.request_id ?? "" });
+    if (!created.ok) return created;
+    const { request_id: _request, form: _form, first_input: _first, ...target } = created.value;
+    return ok({ ...params, target: jsonObject({ ...target, kind: "new_session" }) });
+  }
 }
 
 async function projectParams(db: SqlRunner, principal: Principal, method: string, params: JsonObject) {

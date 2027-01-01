@@ -37,11 +37,13 @@ export function isOpName(name: string): name is OpName {
 }
 
 /** Operations whose `request_id` is the caller's idempotency key (`RequestId` in `ops/`), not a field they read. */
-const KEYED: ReadonlySet<string> = new Set(
-  Object.entries(OPS)
+const KEYED: ReadonlySet<string> = new Set([
+  "plugin/send_test",
+  "task/update",
+  ...Object.entries(OPS)
     .filter(([, spec]) => spec.params instanceof z.ZodObject && Reflect.get(spec.params.shape, "request_id") === RequestId)
     .map(([name]) => name),
-);
+]);
 
 /** Operations that answer with the session they opened. */
 const OPENS: ReadonlySet<OpName> = new Set<OpName>(["session/create", "topic/start", "topic/replace"]);
@@ -83,6 +85,9 @@ export class OpCalls {
       // Validation and driver messages can contain credentials or user input.
       logFailure(errorCodeForLog(error));
       return { outcome: refuse("internal") };
+    } finally {
+      // Replays and refusals never reach the handler that normally consumes the batch.
+      if (op === "plugin/call_tool" && isJsonObject(params) && typeof params.transfer === "string") await this.#deps.plugins?.inputs.cancel(deviceOf(principal), params.transfer);
     }
   }
 
@@ -133,9 +138,18 @@ export class OpCalls {
     return { outcome, effects: out.ok ? out.value.effects : undefined };
   }
 
-  #claim(request: CallRequest, op: OpName, params: JsonValue | undefined) {
+  async #claim(request: CallRequest, op: OpName, params: JsonValue | undefined) {
+    if (op === "plugin/call_tool" && isJsonObject(params) && typeof params.transfer === "string") {
+      const transfer = this.#deps.plugins?.inputs.fingerprint(params.transfer);
+      if (transfer) params = { ...params, transfer };
+    }
     const hash = op === "provider/create" || op === "model/create" ? this.#deps.secretBox.requestFingerprint(op, canonicalJson(params ?? null)) : paramsHash(params);
-    return claim(this.#deps.db, this.#deps.clock, request, { op: opMethod(op), hash, secretResult: OPS[op].secret_result });
+    const claimed = await claim(this.#deps.db, this.#deps.clock, request, { op: opMethod(op), hash, secretResult: OPS[op].secret_result });
+    // Only after checking caller, method and fingerprint. Matching card submissions join the
+    // active delivery or resume its durable child request using the original input id.
+    if (op === "plugin/deliver" && claimed.kind === "answer" && !claimed.outcome.ok && (claimed.outcome.error === "request_in_progress" || claimed.outcome.error === "result_unknown"))
+      return { kind: "new" } as const;
+    return claimed;
   }
 
   async #audit(entry: OpAudit): Promise<void> {

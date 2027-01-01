@@ -14,6 +14,11 @@ struct InboxView: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    let conversation: (ScopedSessionID) -> AnyView
+    @State private var jump: InboxItem?
+    @State private var request: InboxItem?
+    @State private var eventJump: ScopedSessionID?
+
     private var inbox: InboxModel { coordinator.inbox }
 
     var body: some View {
@@ -66,13 +71,71 @@ struct InboxView: View {
             .background(wide ? CoveTheme.Colors.win : Color(.systemGroupedBackground))
         }
         .modifier(InboxBars(coordinator: coordinator, wide: wide))
+        .sheet(
+            item: $request,
+            onDismiss: {
+                if let eventJump {
+                    self.eventJump = nil
+                    onOpenSession(eventJump)
+                }
+                if let item = jump {
+                    jump = nil
+                    onOpen(item)
+                }
+            }
+        ) { item in
+            if item.event != nil, let plugin = item.plugin,
+                let domain = coordinator.appStore.domain(id: item.id.domainID)
+            {
+                NavigationStack {
+                    EventCardView(
+                        coordinator: coordinator, domain: domain, plugin: plugin, id: item.request,
+                        entry: item.id.entryID, fallback: item.title,
+                        onJump: { id in
+                            eventJump = id
+                            request = nil
+                        })
+                }
+            } else {
+                PluginDecision(
+                    item: item, coordinator: coordinator, conversation: conversation,
+                    onJump: {
+                        jump = item
+                        request = nil
+                    })
+            }
+        }
+        .onChange(of: inbox.notifiedApproval, initial: true) { _, _ in
+            openNotified(coordinator.appStore.inboxItems)
+        }
+        .onChange(of: coordinator.appStore.inboxItems) { _, items in
+            openNotified(items)
+            if let request, request.event == nil,
+                !items.contains(where: {
+                    $0.id == request.id && $0.kind == request.kind && $0.request == request.request
+                })
+            {
+                self.request = nil
+            }
+        }
+    }
+
+    private func openNotified(_ items: [InboxItem]) {
+        guard let id = inbox.notifiedApproval,
+            let item = items.first(where: { $0.id == id && ($0.pluginRequest || $0.event != nil) })
+        else { return }
+        inbox.notifiedApproval = nil
+        request = item
     }
 
     private func rows(_ rows: [InboxPage.Row], inside: Bool) -> some View {
         ForEach(rows) { row in
             InboxRow(
-                item: row.item, moved: row.moved, reachable: reachable(row.item), inside: inside, inbox: inbox
-            ) { onOpen(row.item) }
+                item: row.item, coordinator: coordinator, moved: row.moved, reachable: reachable(row.item),
+                inside: inside, inbox: inbox
+            ) {
+                if row.item.pluginRequest || row.item.event != nil { request = row.item } else { onOpen(row.item) }
+            }
             .listRowBackground(
                 row.item.session != nil && row.item.session == selected ? CoveTheme.Colors.sel : nil)
         }
@@ -128,6 +191,7 @@ extension InboxItem.Source {
         switch self {
         case .sessions: "Sessions"
         case .topics: "Topics"
+        case .plugins: "Plugins"
         case .automations: "Automations"
         }
     }
@@ -136,6 +200,7 @@ extension InboxItem.Source {
         switch self {
         case .sessions: String(localized: "Sessions")
         case .topics: String(localized: "Topics")
+        case .plugins: String(localized: "Plugins")
         case .automations: String(localized: "Automations")
         }
     }
@@ -214,6 +279,7 @@ private struct InboxFilters: View {
             switch source {
             case .sessions: true
             case .topics: store.hasTopics
+            case .plugins: store.hasModule(.plugins)
             case .automations: store.hasModule(.automations)
             }
         }

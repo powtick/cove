@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, posix } from "node:path";
 import { isJsonObject } from "@agent-bridge/protocol";
-import { CLI_OPS, type CliAction, type CliError, formatCliSuccess, parseCliArgs, renderHelpText, renderSkillDoc, runThinCli } from "../../src/cli/index.js";
+import { CLI_OPS, type CliAction, type CliError, formatCliSuccess, parseCliArgs, renderCommandHelp, renderHelpText, renderSkillDoc, runThinCli } from "../../src/cli/index.js";
 import { formatCliError, formatCreateWait, formatSendWait, replyOfNewestTurn } from "../../src/cli/output.js";
 import { CliSocketServer } from "../../src/node/cli-socket/server.js";
 import { ControlRequestError } from "../../src/node/hub-link/control.js";
@@ -43,25 +43,24 @@ describe("CLI catalog and agent aliases", () => {
     expect(resolveAgentAlias("custom-agent")).toBe("custom-agent");
   });
 
-  test("--skill derives every CLI-callable operation, agent alias, and exit code from ops/", () => {
-    const doc = renderSkillDoc();
+  test("the references derive every CLI-callable operation, agent alias and exit code from ops/", () => {
     const expectedOps = Object.entries(OPS)
       .filter(([, spec]) => spec.callers.includes("cli"))
       .map(([name]) => name);
     expect(CLI_OPS.map((o) => o.name).sort()).toEqual(expectedOps.sort());
-    for (const op of expectedOps) {
-      expect(doc).toContain(`\`${op}\``);
+    const operations = renderCommandHelp(["call"]);
+    for (const op of expectedOps) expect(operations).toContain(`| \`${op}\` |`);
+    for (const doc of [renderSkillDoc(), renderHelpText()]) {
+      for (const entry of AGENT_ALIASES) {
+        expect(doc).toContain(`\`${entry.id}\``);
+        for (const alias of entry.aliases) expect(doc).toContain(`\`${alias}\``);
+      }
+      expect(doc).toContain("`cove send` uses it as the letter id");
     }
-    for (const entry of AGENT_ALIASES) {
-      expect(doc).toContain(`\`${entry.id}\``);
-      for (const alias of entry.aliases) expect(doc).toContain(`\`${alias}\``);
-    }
-    for (const code of [0, 1, 2, 3, 4, 5, 6, 7]) {
-      expect(doc).toContain(`| \`${code}\` |`);
-    }
-    expect(doc).toContain("`cove send` uses it as the letter id");
-    expect(doc).toContain("never inherits the caller's service");
-    expect(doc).toContain("cove provider ls --agent <id>");
+    const errors = renderCommandHelp(["errors"]);
+    for (const code of [0, 1, 2, 3, 4, 5, 6, 7]) expect(errors).toContain(`| \`${code}\` |`);
+    expect(renderSkillDoc()).toContain("never inherits the caller's service");
+    expect(renderCommandHelp(["create"])).toContain("cove provider ls --agent <id>");
   });
 
   test("help and skill print the documented session command syntax", () => {
@@ -75,7 +74,8 @@ describe("CLI catalog and agent aliases", () => {
     const skill = renderSkillDoc();
     for (const usage of commands) {
       expect(help).toContain(`  ${usage}`);
-      expect(skill).toContain(`\`${usage}\``);
+      // Reordering projects is setup, which the skill only names.
+      expect(skill).toContain(usage.startsWith("cove repo move ") ? "`cove repo move`" : `\`${usage}\``);
     }
   });
 

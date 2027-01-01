@@ -4,6 +4,15 @@
   "$id": "TopicListParams.json",
   "type": "object",
   "properties": {
+    "query": {
+      "type": "string"
+    },
+    "recent": {
+      "type": "boolean"
+    },
+    "agents_only": {
+      "type": "boolean"
+    },
     "after": {
       "description": "`next` of the previous page.",
       "type": "string"

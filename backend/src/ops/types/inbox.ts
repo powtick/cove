@@ -16,6 +16,13 @@ export const InboxEntrySchema = z
     topic: Id.optional().describe("The topic its session is in."),
     request: z.string().describe("The interaction, turn, message or run it is about; with `occurrence`, as in a notification."),
     occurrence: z.string(),
+    plugin: Id.optional(),
+    plugin_name: z.string().optional(),
+    plugin_icon: z.string().optional(),
+    event: z
+      .object({ type: Id, actor: z.string().optional(), source: z.string().optional(), test: z.boolean(), count: z.int().positive() })
+      .optional()
+      .describe("The latest event in this group, identified by request."),
     interaction_kind: z.string().optional().describe("Of a request: the kind of card."),
     waits: z.boolean().describe("The agent stands still until it is answered, so it cannot be ticked off."),
     background: PushBodySchema.shape.background,

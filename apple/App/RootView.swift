@@ -146,6 +146,13 @@ struct RootView: View {
                 releaseWhenOffStack(id)
             }
         }
+        .environment(\.pluginCoordinator, coordinator)
+        .environment(
+            \.eventRoutes,
+            EventRoutes(
+                conversation: { AnyView(routeDestinationView(.session($0), embedded: true)) },
+                jump: { openRoute(.session($0)) })
+        )
         .modifier(NotificationRouting(notifications: notifications, coordinator: coordinator, open: openNotification))
         #if DEBUG
             .modifier(DebugNotification(coordinator: coordinator, open: openNotification))
@@ -244,7 +251,7 @@ struct RootView: View {
     }
 
     @ViewBuilder
-    private func routeDestinationView(_ route: AppRoute) -> some View {
+    func routeDestinationView(_ route: AppRoute, embedded: Bool = false) -> some View {
         switch route {
         case .session(let scopedID):
             if let model = coordinator.detailModel(for: scopedID) {
@@ -252,7 +259,7 @@ struct RootView: View {
                     coordinator: coordinator,
                     model: model,
                     background: BackgroundModel(session: model),
-                    isSelected: selectedSessionID == scopedID,
+                    isSelected: embedded || selectedSessionID == scopedID,
                     onOpenSession: { nextID in openRoute(.session(nextID)) },
                     onNewSessionHere: { openNewSession(from: .session(scopedID)) },
                     onOpenTask: { task in
@@ -413,11 +420,21 @@ struct RootView: View {
     private func openNotification(_ destination: NotificationDestination) {
         connectLink = nil
         coordinator.wantsPairing = false
-        let route: AppRoute =
-            switch destination {
-            case .session(let id): .session(id)
-            case .automation(let id): .automation(id)
-            }
+        let route: AppRoute
+        switch destination {
+        case .session(let id): route = .session(id)
+        case .automation(let id): route = .automation(id)
+        case .inbox(let id):
+            path = []
+            splitRoute = nil
+            splitDetailPath = []
+            columnVisibility = .all
+            tab = .inbox
+            coordinator.inbox.tab = .todo
+            coordinator.inbox.source = nil
+            coordinator.inbox.notifiedApproval = id
+            return
+        }
         if sizeClass == .regular {
             if case .session(let id) = route { tab = coordinator.appStore.topic(of: id) == nil ? .sessions : .topics }
             openRoute(route)

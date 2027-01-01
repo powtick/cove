@@ -17,6 +17,8 @@ public struct PluginEventInput: Codable, Hashable, Sendable {
     public var title: String
     public var summary: String?
     public var body: String?
+    /// Optional read-only blocks. Invalid blocks fall back to the body.
+    public var blocks: JSONValue?
     public var link: PluginLink?
     public var actor: PluginActor?
 
@@ -30,6 +32,7 @@ public struct PluginEventInput: Codable, Hashable, Sendable {
         title: String,
         summary: String? = nil,
         body: String? = nil,
+        blocks: JSONValue? = nil,
         link: PluginLink? = nil,
         actor: PluginActor? = nil
     ) {
@@ -42,6 +45,7 @@ public struct PluginEventInput: Codable, Hashable, Sendable {
         self.title = title
         self.summary = summary
         self.body = body
+        self.blocks = blocks
         self.link = link
         self.actor = actor
     }
@@ -56,6 +60,7 @@ public struct PluginEventInput: Codable, Hashable, Sendable {
         case title
         case summary
         case body
+        case blocks
         case link
         case actor
     }
@@ -71,6 +76,7 @@ public struct PluginEventInput: Codable, Hashable, Sendable {
         self.title = try c.decode(String.self, forKey: .title)
         self.summary = try c.decodeIfPresent(String.self, forKey: .summary)
         self.body = try c.decodeIfPresent(String.self, forKey: .body)
+        self.blocks = try c.decodeJSONIfPresent(forKey: .blocks)
         self.link = try c.decodeIfPresent(PluginLink.self, forKey: .link)
         self.actor = try c.decodeIfPresent(PluginActor.self, forKey: .actor)
         if self.id.utf16.count < 1 { throw schemaViolation("id must have at least 1 characters", at: c.codingPath + [CodingKeys.id]) }
@@ -91,6 +97,7 @@ public struct PluginEventInput: Codable, Hashable, Sendable {
         try c.encode(self.title, forKey: .title)
         try c.encodeIfPresent(self.summary, forKey: .summary)
         try c.encodeIfPresent(self.body, forKey: .body)
+        try c.encodeIfPresent(self.blocks, forKey: .blocks)
         try c.encodeIfPresent(self.link, forKey: .link)
         try c.encodeIfPresent(self.actor, forKey: .actor)
     }

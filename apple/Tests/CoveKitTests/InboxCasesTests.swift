@@ -68,7 +68,7 @@ struct InboxCasesTests {
 
     private static let tabs: [String: InboxItem.Tab] = ["todo": .todo, "unread": .unread, "later": .later]
     private static let sources: [(String, InboxItem.Source)] = [
-        ("sessions", .sessions), ("topics", .topics), ("tasks", .automations),
+        ("sessions", .sessions), ("topics", .topics), ("tasks", .automations), ("plugins", .plugins),
     ]
     private static let targets: [String: InboxMove.Target] = ["done": .done, "open": .open, "later": .later]
 

@@ -6,7 +6,7 @@ Run alone: python3 design/checks/plugins.py (it starts the server itself, see ha
 import asyncio
 import json
 
-from harness import ST, desktop_server, open_desktop, still
+from harness import ST, desktop_server, hold_hub, open_desktop, still
 from playwright.async_api import async_playwright, expect
 
 LOG = f"{ST}.log.map((r) => [r.action, r.domain ?? null, r.plugin ?? null])"
@@ -121,12 +121,8 @@ async def page(browser, base):
         await domain(p, "studio").get_by_role("button", name="GitHub", exact=True).click()
         await p.get_by_role("button", name="请求我评审", exact=True).click()
         events = p.get_by_role("region", name="事件")
-        await expect(events.locator("time")).to_have_count(5)
-        await events.get_by_role("button", name="下一页").click()
-        await expect(events.locator("time")).to_have_count(1)
-        await expect(events.get_by_role("button", name="下一页")).to_be_disabled()
-        await events.get_by_role("button", name="上一页").click()
-        await expect(events.locator("time")).to_have_count(5)
+        await expect(events.locator("time")).to_have_count(6)
+        await expect(events.get_by_role("button",name="下一页")).to_have_count(0)
         tools = p.get_by_role("region", name="工具")
         for name in ("搜索代码、Issue 和 PR", "发表评论"):
             await tools.get_by_role("button", name=name, exact=True).click()
@@ -190,12 +186,240 @@ async def filtered(browser, base):
         await p.close()
 
 
+async def back(browser, base):
+    """Back from a plugin the list is where it was left, with the keyboard on that row; pressed with the mouse it shows nothing it did not before."""
+    p = await open_plugins(browser, base)
+    try:
+        await p.set_viewport_size({"width": 1280, "height": 320})
+        rows = p.locator("[data-plugin-row]")
+        listed = "[...document.querySelectorAll('[data-plugin-row]')].map((row) => row.getBoundingClientRect().top)"
+        held = "document.activeElement.closest('[data-plugin-row]')?.dataset.pluginRow ?? null"
+        last = rows.last.get_by_role("button").first
+        await last.scroll_into_view_if_needed()
+        before, name = await p.evaluate(listed), await rows.last.get_attribute("data-plugin-row")
+        assert before[0] < 0, "the list has to scroll for this"
+        for leave in ("Escape", None):
+            await last.click()
+            await expect(rows).to_have_count(0)
+            if leave:
+                await p.keyboard.press(leave)
+            else:
+                await p.get_by_role("navigation", name="插件").get_by_role("button", name="插件", exact=True).click()
+            await expect(rows.last).to_be_visible()
+            assert await p.evaluate(listed) == before and await p.evaluate(held) == name
+        # The row before is right there for the keyboard, past its menu, and an installed one's menu does not stay when the pointer left.
+        await p.keyboard.press("Shift+Tab")
+        await p.keyboard.press("Shift+Tab")
+        await p.keyboard.press("Enter")
+        await expect(rows).to_have_count(0)
+        await p.keyboard.press("Escape")
+        await expect(rows.last).to_be_visible()
+        mail = domain(p, "studio").locator("[data-plugin-row^='plugin:']").filter(has=p.get_by_role("button", name="更多"))
+        await mail.first.get_by_role("button").first.click()
+        await expect(rows).to_have_count(0)
+        await p.get_by_role("navigation", name="插件").get_by_role("button", name="插件", exact=True).click()
+        await p.mouse.move(700, 5)
+        await expect(mail.first.get_by_role("button", name="更多").locator("xpath=ancestor::span[1]")).to_have_css("opacity", "0")
+        assert not p.errors, p.errors
+    finally:
+        await p.close()
+
+
+async def open_events(browser, base, held=False):
+    """The mail's page with its one kind of events open. `held`: the sample hub answers when the check says."""
+    p = await open_plugins(browser, base, "&data=topics&lang=en&card=event", 1400)
+    if held:
+        await hold_hub(p)
+    await domain(p, "studio").get_by_role("button", name="Mail", exact=True).click()
+    region = p.get_by_role("region", name="Events")
+    await region.get_by_role("button", name="New mail", exact=True).click()
+    await expect(region.locator("[data-entry]")).to_have_count(10)
+    return p, region
+
+
+async def event_history(browser, base):
+    """The events a page at a time: the columns and the pager stay, the keyboard stays on ›, and what arrives moves no older page."""
+    p, region = await open_events(browser, base)
+    try:
+        rows, more = region.locator("[data-entry]"), region.get_by_role("button", name="Next Page")
+        columns = "[...document.querySelectorAll('[data-entry]')].map((e) => [...e.children].slice(2).map((c) => Math.round(c.getBoundingClientRect().left)).join())"
+        first = set(await p.evaluate(columns))
+        place = await more.bounding_box()
+        await more.click()
+        await more.click()
+        await expect(region).to_contain_text("21–27 / 27")
+        await expect(rows).to_have_count(7)
+        assert first == set(await p.evaluate(columns)) and len(first) == 1, first
+        assert await more.bounding_box() == place
+        assert await more.get_attribute("aria-disabled") == "true" and await more.evaluate("(e) => e === document.activeElement")
+        await p.keyboard.press("Enter")
+        titles = await rows.all_text_contents()
+        await region.get_by_role("button", name="Send Test Event").click()
+        await expect(region).to_contain_text("21–27 / 28")
+        assert titles == await rows.all_text_contents()
+        # Its card and its session open next to it; another module and back leaves it as it was.
+        await rows.nth(3).locator("[data-row]").click(position={"x": 20, "y": 10})
+        await p.locator("[data-event-card]").wait_for()
+        await p.keyboard.press("Escape")
+        assert await rows.nth(3).locator("[data-row]").evaluate("(e) => e === document.activeElement")
+        await rows.nth(3).locator(".event-state button").click()
+        await p.locator("[data-beside]").wait_for()
+        await p.get_by_role("button", name="Close the session at the side").click()
+        await p.locator("nav button[aria-label^=Inbox]").first.click()
+        # The test is one more of the thread that waits already.
+        await expect(p.locator("[data-entry=event-mail]")).to_contain_text("3")
+        await p.locator("nav button[aria-label^=Plugins]").first.click()
+        await expect(region).to_contain_text("21–27 / 28")
+        assert titles == await rows.all_text_contents()
+        assert not p.errors, p.errors
+    finally:
+        await p.close()
+
+
+async def event_pages(browser, base):
+    """While the next page is on its way the old one stands, and it stands where that page could not be read."""
+    p, region = await open_events(browser, base, held=True)
+    try:
+        rows, more = region.locator("[data-entry]"), region.get_by_role("button", name="Next Page")
+        titles, place = await rows.all_text_contents(), await more.bounding_box()
+        for error in ("timed_out", None):
+            await p.evaluate("hub.hold('plugin/events')")
+            await more.click()
+            await p.wait_for_function("hub.held['plugin/events'].asked")
+            await still(p)
+            assert await rows.all_text_contents() == titles and await more.bounding_box() == place
+            await expect(region).to_contain_text("1–10 / 27")
+            await p.evaluate("(error) => hub.go('plugin/events', error)", error)
+            if error:
+                await region.get_by_role("status").wait_for()
+                assert await rows.all_text_contents() == titles and await more.bounding_box() == place
+        await expect(region).to_contain_text("11–20 / 27")
+        await expect(region.get_by_role("status")).to_have_count(0)
+        assert await more.evaluate("(e) => e === document.activeElement") and await more.bounding_box() == place
+        assert not p.errors, p.errors
+    finally:
+        await p.close()
+
+
+async def event_rule(browser, base):
+    """Put in Inbox moves at once and locks nothing, the last press counts, and the sources come and go only with the hub's answer."""
+    p, region = await open_events(browser, base, held=True)
+    try:
+        toggle, folder = region.get_by_role("switch", name="Put in Inbox"), region.get_by_role("button", name="Folder")
+        await folder.click()
+        await p.get_by_role("menuitem", name="Billing", exact=True).click()
+        await p.get_by_role("menuitem", name="Inbox", exact=True).click()
+        await p.keyboard.press("Escape")
+        await expect(folder).to_contain_text("Billing, Inbox")
+        sent = f"{ST}.log.filter((r) => r.action === 'plugin/update').length"
+        before = await p.evaluate(sent)
+        # Off and refused: it is on again, and says why under its row.
+        await p.evaluate("hub.hold('plugin/update')")
+        await toggle.click()
+        await expect(toggle).not_to_be_checked()
+        await expect(folder).to_be_visible()
+        await p.evaluate("hub.go('plugin/update', 'timed_out')")
+        await expect(toggle).to_be_checked()
+        await region.get_by_text("Couldn't").wait_for()
+        # Off for good.
+        await toggle.click()
+        await expect(folder).to_have_count(0)
+        await expect(region.get_by_text("Couldn't")).to_have_count(0)
+        # On and refused: the sources never showed.
+        await p.evaluate("""() => { window.shown = false; new MutationObserver(() => { if (document.querySelector('[aria-label=Folder]')) window.shown = true; }).observe(document.body, { childList: true, subtree: true }); }""")
+        await p.evaluate("hub.hold('plugin/update')")
+        await toggle.click()
+        await expect(toggle).to_be_checked()
+        await p.evaluate("hub.go('plugin/update', 'timed_out')")
+        await expect(toggle).not_to_be_checked()
+        assert not await p.evaluate("window.shown")
+        # Three presses while the first is on its way: only the last one follows it.
+        now = await p.evaluate(sent)
+        assert now == before + 3, (before, now)
+        await p.evaluate("hub.hold('plugin/update')")
+        for _ in range(3):
+            await toggle.click()
+        await expect(toggle).to_be_checked()
+        await p.evaluate("hub.go('plugin/update')")
+        await folder.wait_for()
+        await expect(toggle).to_be_checked()
+        assert await p.evaluate(sent) == now + 2
+        assert not p.errors, p.errors
+    finally:
+        await p.close()
+
+
+async def event_automation(browser, base):
+    """An automation from a plugin's page: its event in one row with two levels, and a topic picked straight from the list of them."""
+    p = await open_plugins(browser, base, "&data=topics&lang=en&card=event")
+    try:
+        await domain(p, "studio").get_by_role("button", name="Mail", exact=True).click()
+        await p.get_by_role("button", name="New mail", exact=True).click()
+        await p.get_by_role("button", name="New Automation", exact=True).click()
+        editor = p.get_by_role("main", name="New Automation")
+        await expect(editor.locator("[data-attached-event]")).to_contain_text("New mail")
+        await expect(editor.locator("textarea")).to_have_value("Check the schedule and draft a reply.")
+        await expect(editor).to_contain_text("Mail · New mail")
+        await editor.locator('[aria-label="Agent"]').click()
+        await p.get_by_role("menuitem").first.wait_for()
+        await expect(p.get_by_role("menuitem", name="Terminal", exact=True)).to_have_count(0)
+        await p.keyboard.press("Escape")
+        # Another plugin's event takes the place of this one; more of the same plugin join it, and one always stays.
+        event = editor.get_by_role("button", name="Event", exact=True)
+        await event.click()
+        await p.get_by_role("menuitem", name="GitHub").hover()
+        await p.get_by_role("menuitem", name="CI failed", exact=True).wait_for()
+        kinds = p.get_by_role("menu").last.get_by_role("menuitem")
+        names = await kinds.all_inner_texts()
+        for kind in (0, 1, 0, 1):
+            await kinds.nth(kind).click()
+        await p.keyboard.press("Escape")
+        await p.keyboard.press("Escape")
+        await expect(event).to_have_text(names[1])
+        # What the first one suggested went with it.
+        await expect(editor.locator("textarea")).to_have_value("")
+        await event.click()
+        await p.get_by_role("menuitem", name="Mail").hover()
+        await p.get_by_role("menuitem", name="New mail", exact=True).click()
+        await p.keyboard.press("Escape")
+        await p.keyboard.press("Escape")
+        await expect(event).to_have_text("New mail")
+        await expect(editor.locator("textarea")).to_have_value("Check the schedule and draft a reply.")
+        where = editor.locator("[data-destination] > button")
+        await where.click()
+        await p.get_by_role("menuitem", name="Topic", exact=True).click()
+        found = p.locator("[data-destination-list=topic]")
+        await found.get_by_role("menuitem").first.wait_for()
+        await p.keyboard.press("Escape")
+        await found.wait_for(state="detached")
+        await expect(where).to_have_text("A new session each time")
+        await where.click()
+        await p.get_by_role("menuitem", name="Topic", exact=True).click()
+        await found.get_by_role("menuitem").first.click()
+        await expect(where.first).to_have_text("Existing Topic")
+        await still(p)
+        assert await where.first.evaluate("(e) => e === document.activeElement")
+        await editor.get_by_role("button", name="Create", exact=True).click()
+        row = p.locator("[data-task-row]").filter(has_text="Mail · New mail")
+        await expect(row).to_contain_text("Mail · New mail")
+        await expect(row.locator("[data-run=next]")).to_have_count(0)
+        await expect(p.get_by_role("button", name="Session", exact=True)).to_contain_text("Existing Topic")
+        assert not p.errors, p.errors
+    finally:
+        await p.close()
+
+
 CASES = {
+    "D294": ("the plugin opens a prefilled event automation: its events in one two-level row, saved to the topic that was picked", event_automation),
+    "D307": ("Put in Inbox moves at once, the last press counts, and the sources row waits for the hub", event_rule),
+    "D306": ("the next page of a plugin's events: the old one stands until it is there or could not be read, with the keyboard still on ›", event_pages),
+    "D293": ("a plugin's events keep their columns, page and place: on arrival, from page to page, and from another module", event_history),
     "D240": ("installing a plugin says what it may do, signs in, takes a refused answer back to its step, and asks each thing of that domain once", install),
     "D241": ("an expired sign-in shows on its row and the rail until signed in again; Update and Remove go once, Cancel sends nothing", trouble),
-    "D242": ("a plugin's events open in place five a page, a tool that writes asks before running, Esc goes back", page),
+    "D242": ("a plugin's events open a short list, a tool that writes asks before running, Esc goes back", page),
     "D243": ("the plugins' columns follow the window's width without horizontal scrolling", widths),
     "D244": ("the domain filter narrows the plugins, closes a hidden domain's page and leaves the rail's dot", filtered),
+    "D300": ("back from a plugin's page the list is scrolled where it was, with the keyboard on that plugin's row", back),
 }
 
 

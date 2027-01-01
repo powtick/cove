@@ -70,9 +70,12 @@ actor CoordinatorMockServer {
         replies[key, default: []].append(.success(try JSONValue(encoding: value)))
     }
 
-    func reject(_ method: String, for provider: String? = nil, name: String, reason: String? = nil) {
+    func reject(
+        _ method: String, for provider: String? = nil, name: String, reason: String? = nil, more: JSONObject = [:]
+    ) {
         let key = ReplyKey(method: method, provider: provider)
-        var data: JSONObject = ["name": .string(name)]
+        var data = more
+        data["name"] = .string(name)
         data["reason"] = reason.map(JSONValue.string)
         replies[key, default: []].append(
             .failure(RPCError(code: -32004, message: "private", data: .object(data))))

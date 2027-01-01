@@ -6,6 +6,10 @@
   "properties": {
     "entry": {
       "$ref": "InboxEntry.json"
+    },
+    "remaining": {
+      "description": "Newer arrivals still listed under the original id.",
+      "$ref": "InboxEntry.json"
     }
   },
   "required": [

@@ -62,6 +62,11 @@ function sessionView(row: SessionListRow, workspaces: readonly ReportedWorkspace
   return view;
 }
 
+function pageTime(row: SessionListRow, recent: boolean | undefined, archived: boolean) {
+  if (recent) return row.summary.last_activity_at;
+  return archived ? (row.archived_at ?? row.opened_at) : row.opened_at;
+}
+
 export async function sessionList(deps: HandlerDeps, params: OpParams<"session/list">, actor: CoveActor): Promise<Outcome<Handled<OpResult<"session/list">>>> {
   let by = params.by;
   if (by === "me") {
@@ -79,6 +84,8 @@ export async function sessionList(deps: HandlerDeps, params: OpParams<"session/l
     archived,
     session: params.session,
     includeArchived: params.include_archived,
+    recent: params.recent,
+    agentsOnly: params.agents_only,
     by,
     query: params.query,
     device: params.device,
@@ -89,7 +96,7 @@ export async function sessionList(deps: HandlerDeps, params: OpParams<"session/l
   const page = rows.slice(0, limit);
   const items = await sessionViews(deps.db, page);
   const last = page.at(-1);
-  const next = rows.length > limit && last !== undefined ? pageToken([archived ? (last.archived_at ?? last.opened_at) : last.opened_at, last.id]) : undefined;
+  const next = rows.length > limit && last !== undefined ? pageToken([pageTime(last, params.recent, archived), last.id]) : undefined;
   return ok({ result: { items, ...(next === undefined ? {} : { next }), ...(cursor === undefined ? {} : { cursor }) } });
 }
 

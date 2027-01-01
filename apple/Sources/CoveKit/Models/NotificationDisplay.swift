@@ -3,7 +3,7 @@
     import Foundation
 
     public enum NotificationDisplay: Equatable, Sendable {
-        case show(title: String, body: String, agent: String? = nil)
+        case show(title: String, body: String, agent: String? = nil, automation: Bool = false)
         case remove
 
         init?(kind: PushKind, content: PushBody, request: String? = nil) {
@@ -14,11 +14,20 @@
                 content.title.isEmpty || content.device.isEmpty
                 ? (content.title.isEmpty ? content.device : content.title)
                 : String(format: NSLocalizedString("%@ · %@", comment: "Notification"), content.title, content.device)
+            if let event = content.event {
+                self = .show(
+                    title: event.plugin,
+                    body: event.type
+                        ?? String(
+                            format: NSLocalizedString("%lld new events", comment: "Notification for a batch"),
+                            event.count))
+                return
+            }
             if let task = content.task {
                 let said = content.preview.flatMap { $0.isEmpty ? nil : $0 }
                 self = .show(
                     title: title, body: said ?? AutomationText.notification(kind, reason: task.reason),
-                    agent: content.agent)
+                    agent: content.agent, automation: true)
                 return
             }
             self = .show(

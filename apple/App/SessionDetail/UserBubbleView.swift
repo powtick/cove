@@ -7,6 +7,7 @@ import UIKit
 struct UserBubbleView: View {
     let text: String
     let attachments: [TimelineAttachment]
+    var events: [DeliveredEvent] = []
     /// The other device it was sent from, or nil when it was this one.
     var deviceLabel: String?
     var failure: SessionFailure?
@@ -26,7 +27,7 @@ struct UserBubbleView: View {
             if attachments.contains(where: \.isImage) {
                 AttachmentRow(attachments: attachments.filter(\.isImage), onOpen: onOpenAttachment)
             }
-            if !text.isEmpty {
+            if !text.isEmpty || !events.isEmpty {
                 bubble
                     .containerRelativeFrame(.horizontal, alignment: .trailing) { width, _ in
                         width * BubbleWidth.fraction
@@ -48,12 +49,15 @@ struct UserBubbleView: View {
     /// components §6 “Actions on your message”: a sent message's text is held to select it in place, and its
     /// rewind and fork sit below the turn. An unsent one is held for Delete.
     @ViewBuilder private var bubble: some View {
-        let body = Text(text)
-            .font(CoveTheme.Typography.chat)
-            .foregroundStyle(CoveTheme.Colors.prose)
-            .padding(.horizontal, CoveTheme.Space.s2)
-            .padding(.vertical, CoveTheme.Space.s1)
-            .background(CoveTheme.Colors.fill2, in: RoundedRectangle(cornerRadius: CoveTheme.Radius.bubble))
+        let body = VStack(alignment: .leading, spacing: CoveTheme.Space.s1) {
+            EventAttachments(events: events)
+            if !text.isEmpty { Text(text) }
+        }
+        .font(CoveTheme.Typography.chat)
+        .foregroundStyle(CoveTheme.Colors.prose)
+        .padding(.horizontal, CoveTheme.Space.s2)
+        .padding(.vertical, CoveTheme.Space.s1)
+        .background(CoveTheme.Colors.fill2, in: RoundedRectangle(cornerRadius: CoveTheme.Radius.bubble))
         if failure == nil {
             body.textSelection(.enabled)
         } else {

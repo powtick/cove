@@ -11,7 +11,7 @@ struct ManageView: View {
             Section {
                 if coordinator.appStore.hasModule(.automations) {
                     row(
-                        .tasks, "Automations", systemImage: "calendar.badge.clock",
+                        .tasks, "Automations", systemImage: "bolt",
                         problem: coordinator.hasFailedScheduledTask ? "An automation failed" : nil)
                 }
                 if coordinator.appStore.hasModule(.plugins) {
@@ -40,7 +40,11 @@ struct ManageView: View {
     ) -> some View {
         NavigationLink(value: AppRoute.module(module)) {
             HStack(spacing: CoveTheme.Space.s1) {
-                Label(title, systemImage: systemImage).foregroundStyle(CoveTheme.Colors.text)
+                Label {
+                    Text(title)
+                } icon: {
+                    Image(systemName: systemImage)
+                }.foregroundStyle(CoveTheme.Colors.text)
                 Spacer()
                 if problem != nil { StatusDotView(state: state, size: CoveTheme.Size.dot) }
             }

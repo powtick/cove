@@ -393,3 +393,29 @@ describe("after a restart", () => {
     expect((await hub.runs(task.id))[0]).toMatchObject({ state: "running", session_id: ids.missing });
   });
 });
+
+describe("event action validation", () => {
+  const triggers = [{ kind: "event", plugin: ids.plugin, types: ["message"] }];
+  test("the effective trigger also guards action-only edits, including an existing shell session", async () => {
+    const hub = await start();
+    const task = await hub.create(every(10));
+    // Restored triggers are open-ended. Exercise the hub independently of the client's input schema.
+    await hub.db.query("update tasks set triggers=$2::text::jsonb,next_at=null where id=$1", [task.id, JSON.stringify(triggers)]);
+    const before = await hub.view(task.id);
+    for (const action of [command, { ...inWorkspace, form: "terminal" as const, config: { command: "npm test" } }]) {
+      expect(await hub.update(task.id, { action })).toMatchObject({ ok: false, error: "invalid_params" });
+    }
+    await hub.summary(ids.secondSession, { agent: { id: "shell", name: "Shell", support: "supported" } });
+    expect(await hub.update(task.id, { action: toSession })).toMatchObject({ ok: false, error: "invalid_params" });
+    expect(await hub.view(task.id)).toEqual(before);
+    expect(await hub.update(task.id, { action: { ...inWorkspace, prompt: "Review the event" } })).toMatchObject({ ok: true });
+  });
+  test("a restored event command never reaches the launcher", async () => {
+    const hub = await start();
+    const task = await hub.create(every(10), command);
+    await hub.db.query("update tasks set triggers=$2::text::jsonb,next_at=null where id=$1", [task.id, JSON.stringify(triggers)]);
+    expect(await hub.schedules.runNow(task.id)).toMatchObject({ ok: false, error: "invalid_params" });
+    expect(hub.launched).toEqual([]);
+    expect(await hub.runs(task.id)).toEqual([]);
+  });
+});

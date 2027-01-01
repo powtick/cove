@@ -130,7 +130,8 @@
         "types": {
           "sessions": 2,
           "topics": 3,
-          "tasks": 1
+          "tasks": 1,
+          "plugins": 0
         },
         "elsewhere": 0,
         "mark": {
@@ -266,7 +267,8 @@
         "types": {
           "sessions": 1,
           "topics": 0,
-          "tasks": 1
+          "tasks": 1,
+          "plugins": 0
         },
         "elsewhere": 0,
         "mark": {
@@ -402,7 +404,8 @@
         "types": {
           "sessions": 2,
           "topics": 3,
-          "tasks": 1
+          "tasks": 1,
+          "plugins": 0
         },
         "elsewhere": 0,
         "mark": {
@@ -538,7 +541,8 @@
         "types": {
           "sessions": 1,
           "topics": 3,
-          "tasks": 1
+          "tasks": 1,
+          "plugins": 0
         },
         "elsewhere": 1,
         "mark": {
@@ -674,7 +678,8 @@
         "types": {
           "sessions": 0,
           "topics": 0,
-          "tasks": 0
+          "tasks": 0,
+          "plugins": 0
         },
         "elsewhere": 0,
         "mark": {
@@ -814,7 +819,8 @@
         "types": {
           "sessions": 1,
           "topics": 3,
-          "tasks": 1
+          "tasks": 1,
+          "plugins": 0
         },
         "elsewhere": 0,
         "mark": {
@@ -900,7 +906,8 @@
         "types": {
           "sessions": 0,
           "topics": 1,
-          "tasks": 0
+          "tasks": 0,
+          "plugins": 0
         },
         "elsewhere": 0,
         "mark": {
@@ -977,7 +984,8 @@
         "types": {
           "sessions": 0,
           "topics": 0,
-          "tasks": 0
+          "tasks": 0,
+          "plugins": 0
         },
         "elsewhere": 0,
         "mark": {
@@ -1054,7 +1062,8 @@
         "types": {
           "sessions": 1,
           "topics": 0,
-          "tasks": 0
+          "tasks": 0,
+          "plugins": 0
         },
         "elsewhere": 0,
         "mark": {
@@ -1122,7 +1131,8 @@
         "types": {
           "sessions": 1,
           "topics": 0,
-          "tasks": 0
+          "tasks": 0,
+          "plugins": 0
         },
         "elsewhere": 0,
         "mark": {
@@ -1200,7 +1210,8 @@
         "types": {
           "sessions": 1,
           "topics": 0,
-          "tasks": 0
+          "tasks": 0,
+          "plugins": 0
         },
         "elsewhere": 0,
         "mark": {
@@ -1277,7 +1288,8 @@
         "types": {
           "sessions": 0,
           "topics": 1,
-          "tasks": 0
+          "tasks": 0,
+          "plugins": 0
         },
         "elsewhere": 0,
         "mark": {

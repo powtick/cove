@@ -9,6 +9,8 @@ import Foundation
 public struct SessionTopic: Codable, Hashable, Sendable {
     public var id: String
     public var name: String
+    /// Checkout of the main session, on the destination list.
+    public var repo: String?
     public var home: TopicHome?
     public var repos: [TopicRepo]?
     /// The session the user talks to. It can be closed while the topic goes on.
@@ -28,6 +30,7 @@ public struct SessionTopic: Codable, Hashable, Sendable {
     public init(
         id: String,
         name: String,
+        repo: String? = nil,
         home: TopicHome? = nil,
         repos: [TopicRepo]? = nil,
         mainSession: String,
@@ -40,6 +43,7 @@ public struct SessionTopic: Codable, Hashable, Sendable {
     ) {
         self.id = id
         self.name = name
+        self.repo = repo
         self.home = home
         self.repos = repos
         self.mainSession = mainSession
@@ -54,6 +58,7 @@ public struct SessionTopic: Codable, Hashable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case id
         case name
+        case repo
         case home
         case repos
         case mainSession = "main_session"
@@ -69,6 +74,7 @@ public struct SessionTopic: Codable, Hashable, Sendable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.id = try c.decode(String.self, forKey: .id)
         self.name = try c.decode(String.self, forKey: .name)
+        self.repo = try c.decodeIfPresent(String.self, forKey: .repo)
         self.home = try c.decodeIfPresent(TopicHome.self, forKey: .home)
         self.repos = try c.decodeIfPresent([TopicRepo].self, forKey: .repos)
         self.mainSession = try c.decode(String.self, forKey: .mainSession)
@@ -94,6 +100,7 @@ public struct SessionTopic: Codable, Hashable, Sendable {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(self.id, forKey: .id)
         try c.encode(self.name, forKey: .name)
+        try c.encodeIfPresent(self.repo, forKey: .repo)
         try c.encodeIfPresent(self.home, forKey: .home)
         try c.encodeIfPresent(self.repos, forKey: .repos)
         try c.encode(self.mainSession, forKey: .mainSession)

@@ -13,6 +13,8 @@ export interface CommandGuide {
   readonly output: string;
   readonly errors: readonly GuideError[];
   readonly diagnostic?: string;
+  /** Sets up or runs Cove itself. The skill only names it, and `cove help` has the rest. */
+  readonly setup?: true;
 }
 
 export const PROVIDER_FLOW = [
@@ -92,7 +94,7 @@ export const HUB_ADMIN_COMMANDS: readonly CommandGuide[] = [
 export const CLI_SUBCOMMANDS: readonly CommandGuide[] = [
   {
     usage:
-      'cove create "task" [--agent claude|codex|agy] [--on device] [--cwd dir] [--worktree name] [--new-worktree [--branch existing | --new-branch new] [--base ref]] [--name name] [--title title] [--mode mode] [--service provider] [--model model] [--effort level] [--report on|off] [--wait]',
+      'cove create "task" [--event plugin:id]... [--agent claude|codex|agy] [--on device] [--cwd dir] [--worktree name] [--new-worktree [--branch existing | --new-branch new] [--base ref]] [--name name] [--title title] [--mode mode] [--service provider] [--model model] [--effort level] [--report on|off] [--wait]',
     summary:
       "Start a session on the selected device and send it the task. In a session, --report defaults to on. Cove sends a letter on completion, failure or a pause for input. Each report starts another turn and consumes usage. A result collected by wait is acknowledged automatically. Use --name for the address and --title for a display title that agent titles cannot replace. The agent defaults to the calling session's agent. Without a session ID, supply --agent. --on selects a node. In a topic home, pass --cwd to choose a project or --cwd . to use that home. Use --worktree to select a checkout by name or ID. With --new-worktree, --worktree instead names the checkout to create before launch. Use --branch for an existing local or remote branch, or --new-branch for a new branch from --base. Use --service to select a provider by ID or exact name. Without it, Cove uses the agent's own login on the target device and never inherits the caller's service. If cove device get shows login required or expired, pass --service. --model and --effort select a model and its reasoning level. --terminal requests a plain terminal.",
     output: "Session ID and first-input receipt. --wait adds the first turn's state and any text it produced.",
@@ -135,7 +137,7 @@ export const CLI_SUBCOMMANDS: readonly CommandGuide[] = [
     errors: ["not_found", "no_terminal", "host_unreachable"],
   },
   {
-    usage: 'cove send <session> "message" [--file path]... [--now] [--report on|off] [--wait] [--request-id <id>]',
+    usage: 'cove send (<session>|--topic name-or-id) "message" [--event plugin:id]... [--file path]... [--now] [--report on|off] [--wait] [--request-id <id>]',
     summary:
       "Queue on the receiving agent when busy. --report defaults to the setting you chose when creating this session, or off for other sessions. Override it for this letter only. A terminal without a calling session never receives reports. JSON includes report. --now steers immediately or sends normally when idle. --wait follows the turn that receives this letter. Repeat --file to attach local files in order.",
     output: "Letter ID and state, queue_reason if queued, now_refused if steering was blocked. Waiting reports the receiving turn and its reply, cancellation or return.",
@@ -234,6 +236,7 @@ export const CLI_SUBCOMMANDS: readonly CommandGuide[] = [
     summary: "Move a project before another on the same device. Omit --before to put it last.",
     output: "Reorder acknowledgement. The first project is the default on that device.",
     errors: ["not_found", "host_unreachable"],
+    setup: true,
   },
   {
     usage: "cove repo remove <workspace>",
@@ -268,6 +271,7 @@ export const CLI_SUBCOMMANDS: readonly CommandGuide[] = [
       "Register a provider for the domain and store its credentials encrypted on the hub. Claude Code reads credentials from --env. Codex accepts --api-key for the env_key in its TOML. Use - to read the configuration or key from stdin.",
     output: "Public provider.",
     errors: ["invalid_params", ...PROVIDER_OPS["provider/create"].errors],
+    setup: true,
   },
   {
     usage: "cove provider edit ID --version N [--name NAME] [--env TEXT|- or --toml TEXT|-] [--api-key KEY|-]",
@@ -275,12 +279,14 @@ export const CLI_SUBCOMMANDS: readonly CommandGuide[] = [
       "Change the provider settings used by future launches across the domain. Omit credentials to keep them. Update Claude Code credentials in --env. For Codex, paste the TOML or update its env_key with --api-key.",
     output: "Public provider.",
     errors: ["invalid_params", "not_found", "conflict", ...PROVIDER_OPS["provider/update"].errors],
+    setup: true,
   },
   {
     usage: "cove provider rm ID",
     summary: "Removing a provider immediately erases its encrypted credentials from the hub, hides its models and makes resumes using it fail with service_removed.",
     output: "Empty result.",
     errors: ["invalid_params", "not_found"],
+    setup: true,
   },
   {
     usage: "cove model ls [--provider ID] [--limit N] [--after cursor]",
@@ -293,26 +299,30 @@ export const CLI_SUBCOMMANDS: readonly CommandGuide[] = [
     summary: "Add a model to the provider's menu for launches across the domain.",
     output: "Registered model.",
     errors: ["invalid_params", "not_found", ...PROVIDER_OPS["model/create"].errors],
+    setup: true,
   },
   {
     usage: "cove model edit ID --version N [--name MODEL] [--context-window N] [--efforts LIST] [--default-effort LEVEL] [--image-input true|false] [--other TEXT]",
     summary: "Change the model settings used by future launches. Pass empty efforts and default effort to clear both.",
     output: "Updated model.",
     errors: ["invalid_params", "not_found", "conflict", ...PROVIDER_OPS["model/update"].errors],
+    setup: true,
   },
   {
     usage: "cove model rm ID",
     summary: "Removing a model invalidates saved launch selections that reference it, so resumes using it fail with service_removed.",
     output: "Empty result.",
     errors: ["invalid_params", "not_found"],
+    setup: true,
   },
   { usage: "cove domain get", summary: "Inspect current settings, backups and upgrade progress.", output: "Domain object and watch cursor.", errors: ["host_unreachable"] },
-  { usage: "cove domain rename <name>", summary: "Change the domain name shown on every device and in every paired App.", output: "Updated domain.", errors: ["invalid_params"] },
+  { usage: "cove domain rename <name>", summary: "Change the domain name shown on every device and in every paired App.", output: "Updated domain.", errors: ["invalid_params"], setup: true },
   {
     usage: "cove backup run [--request-id id]",
     summary: "Start a background backup that occupies the hub's only backup slot until it finishes. Check progress with cove domain get.",
     output: "Accepted backup run.",
     errors: DOMAIN_OPS["backup/run"].errors,
+    setup: true,
   },
   {
     usage: "cove hub upgrade <version> [--request-id id]",
@@ -320,12 +330,14 @@ export const CLI_SUBCOMMANDS: readonly CommandGuide[] = [
       "Start an upgrade to the advertised version. Services on older versions restart as they update, first the hub and then online nodes. Also spelled cove update start or cove update upgrade.",
     output: UPDATE_ROUND_OUTPUT,
     errors: DOMAIN_OPS["update/start"].errors,
+    setup: true,
   },
   {
     usage: "cove update retry [--request-id id]",
     summary: "Start a new round that updates and restarts only the hub and online nodes still below the target version.",
     output: UPDATE_ROUND_OUTPUT,
     errors: DOMAIN_OPS["update/retry"].errors,
+    setup: true,
   },
   {
     usage: "cove request get <request-id>",
@@ -347,8 +359,8 @@ export const CLI_SUBCOMMANDS: readonly CommandGuide[] = [
   },
   {
     usage: "cove call <op> [json-params]",
-    summary: "Invoke a CLI-callable operation directly when no shorthand exists. Pass a single quoted JSON object following the operation table.",
-    output: "JSON result described in the operation's row.",
+    summary: "Invoke a CLI-callable operation directly when no shorthand exists. Pass a single quoted JSON object. cove help call lists the operations and their fields.",
+    output: "JSON result of the operation.",
     errors: ["invalid_params", "forbidden", "method_not_found"],
   },
   {
@@ -363,12 +375,14 @@ export const CLI_SUBCOMMANDS: readonly CommandGuide[] = [
     summary: "Enroll this node in the domain and store its credentials locally. Use the printed address, TLS fingerprint and one-time token on stdin. COVE_JOIN_TOKEN also works.",
     output: "Enrollment status or a diagnostic on stderr.",
     errors: ["token_used", "token_expired", "invalid_credentials"],
+    setup: true,
   },
   {
     usage: "cove node run [--node-dir dir] [--home dir] [--hub-data-dir dir] [--worktrees-dir dir]",
     summary: "Start the node service, update managed hooks and skills, reconnect terminals and open the local endpoints.",
     output: "Long-running process with JSON log lines. Missing hc registration or an inaccessible hc pipe is reported in the logs and in cove doctor.",
     errors: ["invalid_params", "host_unreachable", "hc_service_not_registered"],
+    setup: true,
   },
   {
     usage: "cove node service install [--node-dir dir] [--no-start]",
@@ -376,18 +390,21 @@ export const CLI_SUBCOMMANDS: readonly CommandGuide[] = [
       "Install managed hooks and skills and register the node and hc with launchd on macOS or the node with systemd on Linux. --node-dir overrides COVE_NODE_DIR. --no-start writes files without starting services.",
     output: "Installer output and per-agent file status rows.",
     errors: ["invalid_params"],
+    setup: true,
   },
   {
     usage: "cove node service uninstall [--node-dir dir]",
     summary: "Stop and unregister Cove services and remove managed hooks and skills, keeping node data and other hc installations. --node-dir overrides COVE_NODE_DIR.",
     output: "Uninstaller output and per-agent file status rows.",
     errors: ["invalid_params"],
+    setup: true,
   },
   {
     usage: "cove node agent-files install|uninstall [--home dir] [--bin path]",
     summary: "Install or remove Cove's managed hooks and skills in the selected home directory.",
     output: "JSON rows with agent, kind, state and optional reason. Conflicting files and invalid JSON stay unchanged.",
     errors: ["invalid_params"],
+    setup: true,
   },
   {
     usage: "cove hook <agent>",
@@ -395,6 +412,7 @@ export const CLI_SUBCOMMANDS: readonly CommandGuide[] = [
     output: "Silent exit 0 for observations and errors. Only a successful decision writes a body.",
     errors: [],
     diagnostic: "Missing session and terminal IDs, an offline node or invalid input produce empty output. Check integrations with cove doctor.",
+    setup: true,
   },
   {
     usage: "cove exec --env-file path -- program [args...]",
@@ -402,20 +420,23 @@ export const CLI_SUBCOMMANDS: readonly CommandGuide[] = [
     output: "The program takes over the terminal. Launch errors are printed on stderr.",
     errors: [],
     diagnostic: "A missing env file or program prints a local launch diagnostic. Inspect node logs for this session.",
+    setup: true,
   },
   {
     usage: "cove hub run [--data dir] [--listen addr] [--addr addr] [--database-url url]",
     summary: "Start the hub service and open its network endpoints and local admin socket.",
     output: "Long-running process with JSON log lines.",
     errors: ["invalid_params", "db_busy"],
+    setup: true,
   },
-  ...HUB_ADMIN_COMMANDS,
+  ...HUB_ADMIN_COMMANDS.map((cmd) => ({ ...cmd, setup: true as const })),
   {
     usage: "cove hub --help",
     summary: "Show daemon startup and local administration syntax when setting up a hub.",
     output: "Local usage text.",
     errors: [],
     diagnostic: "This local command works even when the hub is stopped.",
+    setup: true,
   },
   {
     usage: "cove version",
@@ -423,6 +444,7 @@ export const CLI_SUBCOMMANDS: readonly CommandGuide[] = [
     output: "One version string.",
     errors: [],
     diagnostic: "If the shell cannot locate cove, use the installed absolute path.",
+    setup: true,
   },
   {
     usage: "cove notices",
@@ -430,20 +452,23 @@ export const CLI_SUBCOMMANDS: readonly CommandGuide[] = [
     output: "License notices in Markdown.",
     errors: [],
     diagnostic: "This local command works without a running hub or node.",
+    setup: true,
   },
   {
     usage: "cove --help",
-    summary: "Show command syntax, operation inputs and results, and troubleshooting. Also accepts -h.",
+    summary: "List every command with one sentence and what the commands have in common. cove help <command> prints everything about one command. Also accepts -h.",
     output: "Text reference on stdout.",
     errors: [],
     diagnostic: "This local reference works even when the node is stopped.",
+    setup: true,
   },
   {
     usage: "cove --skill",
     summary: "Print the agent reference used for Cove's installed skill.",
-    output: "Markdown with skill frontmatter and the complete command reference.",
+    output: "Markdown with skill frontmatter and the commands most sessions need.",
     errors: [],
     diagnostic: "Use the installed absolute path if the shell cannot find cove.",
+    setup: true,
   },
   ...PLUGIN_COMMANDS,
 ];

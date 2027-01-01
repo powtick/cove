@@ -16,6 +16,8 @@ export interface NoticeTarget {
   readonly hub_id: string;
   readonly session: string;
   readonly interaction?: string;
+  readonly inbox?: boolean;
+  readonly approval?: string;
   readonly root_agent?: string;
   /** About an automation's run that no turn told of: its page opens. */
   readonly task?: string;

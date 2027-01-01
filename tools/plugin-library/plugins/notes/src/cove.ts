@@ -1,9 +1,30 @@
 // The Cove plugin protocol: JSON-RPC 2.0, one message per line on standard input and output. Copy this file into a new
 // plugin as it is; what the plugin does goes into server.ts. Write to standard error (console.error) for the log.
 
+/** A format:file argument. Read only during preview or the tool call. Never persist or log the path. */
+export interface ToolFile {
+  name: string;
+  size: number;
+  type: string;
+  path: string;
+}
+
 export interface Account {
   id: string;
   name: string;
+}
+
+export type ContentBlock =
+  | { kind: "fields"; items: { label: string; value: string; before?: string; format?: "text" | "code" | "time" }[] }
+  | { kind: "source"; label: string; text: string; from?: string; at?: string }
+  | { kind: "text"; label?: string; text: string }
+  | { kind: "list"; label?: string; items: { text: string; note?: string; format?: "text" | "code"; file?: ToolFile["path"] }[] };
+export type Block = ContentBlock | { kind: "choice"; id: string; label: string; multi?: boolean; options: { id: string; label: string; detail?: string; recommended?: boolean }[] };
+export interface Preview {
+  title: string;
+  verb: string;
+  danger?: boolean;
+  blocks: Block[];
 }
 
 export interface CoveEvent {
@@ -20,6 +41,8 @@ export interface CoveEvent {
   title: string;
   summary?: string;
   body?: string;
+  /** Read-only presentation. Keep body as the fallback for older clients. */
+  blocks?: ContentBlock[];
   link?: { label: string; url: string };
   actor?: Account & { me?: boolean; trusted?: boolean };
 }
@@ -48,6 +71,8 @@ export interface Context {
 
 /** Who calls a tool, as far as Cove knows. */
 export interface Caller {
+  /** Set only for a confirmed invocation or a tool explicitly tried in the app. */
+  approved?: boolean;
   /** The session, when an agent in one calls. */
   session?: string;
   /** The name of the device it runs on, or of the one a person calls from. */
@@ -64,6 +89,8 @@ export interface Plugin {
   recent?(): CoveEvent[] | Promise<CoveEvent[]>;
   login?: { start(): Step | Promise<Step>; next(values: Record<string, string>): Step | Promise<Step>; cancel?(): void };
   options?(setting: string): { value: string; label: string }[] | Promise<{ value: string; label: string }[]>;
+  /** A side-effect-free, complete plain-text description of one proposed call. */
+  preview?(name: string, args: Record<string, unknown>): Preview | Promise<Preview>;
   tools?: Record<string, (args: Record<string, unknown>, caller: Caller) => ToolResult | string | Promise<ToolResult | string>>;
 }
 
@@ -123,6 +150,9 @@ async function handle(plugin: Plugin, method: string, params: Json): Promise<unk
     case "config/options":
       if (!plugin.options) throw missing();
       return { options: await plugin.options(params.key as string) };
+    case "tools/preview":
+      if (!plugin.preview) throw missing();
+      return plugin.preview(params.name as string, (params.arguments ?? {}) as Record<string, unknown>);
     case "tools/call": {
       const tool = plugin.tools?.[params.name as string];
       if (!tool) throw missing();

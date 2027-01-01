@@ -181,6 +181,7 @@ export const ERRORS = {
   version_changed: cove(C.PreconditionFailed, false, "available"),
   // Scheduled tasks.
   invalid_rule: cove(C.InvalidParams, false, "reason"),
+  no_matching_event: cove(C.PreconditionFailed, false),
   once_done: cove(C.PreconditionFailed, false),
   run_started: cove(C.PreconditionFailed, false),
   device_not_usable: cove(C.Forbidden, false),

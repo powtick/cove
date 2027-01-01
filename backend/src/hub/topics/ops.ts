@@ -4,6 +4,7 @@ import type { OPS, OpName, OpParams, OpResult, SessionTopic } from "../../ops/in
 import { pageToken, readPageToken } from "../../ops/page-token.js";
 import { PAGE_DEFAULT_LIMIT } from "../../shared/constants.js";
 import { getNode } from "../db/repos/nodes.js";
+import { tasksForTopic } from "../db/repos/tasks.js";
 import { deleteTopic, gatherTopic, getTopic, insertTopic, listTopics, lockTopic, openMembers, setTopicName, type TopicRow } from "../db/repos/topics.js";
 import { type CallRequest, commitTx, type Handled, type HandlerDeps, jsonObject } from "../handlers/context.js";
 import { type Outcome, ok, Refused, refusal, refuse } from "../outcome.js";
@@ -31,12 +32,21 @@ async function changed(deps: Read, topic: string): Promise<ReturnType<typeof ref
 export async function topicList(deps: HandlerDeps, p: OpParams<"topic/list">): Reply<"topic/list"> {
   const limit = p.limit ?? PAGE_DEFAULT_LIMIT;
   const cursor = deps.cursor("session_topics");
-  const after = p.after === undefined ? undefined : readPageToken(p.after, 1)?.[0];
-  if (p.after !== undefined && after === undefined) return refuse("invalid_params");
-  const rows = await listTopics(deps.db, after, limit + 1);
+  const after = p.after === undefined ? [] : readPageToken(p.after, p.recent ? 2 : 1);
+  if (!after) return refuse("invalid_params");
+  const rows = await listTopics(deps.db, p, after, limit + 1);
   const shown = rows.slice(0, limit);
   const last = shown.at(-1);
-  return ok({ result: { items: await topicViews(deps.db, shown), ...(rows.length > limit && last && { next: pageToken([last.id]) }), cursor } });
+  return ok({
+    result: {
+      items: await topicViews(
+        deps.db,
+        shown.map((row) => row.topic),
+      ),
+      ...(rows.length > limit && last && { next: pageToken(last.token) }),
+      cursor,
+    },
+  });
 }
 
 export async function topicGet(deps: HandlerDeps, p: OpParams<"topic/get">): Reply<"topic/get"> {
@@ -56,7 +66,10 @@ async function opened(deps: SessionDeps, caller: SessionCaller, params: Create, 
   const answer = await topicOutcome(deps.db, intent, result);
   if (!answer.ok) return answer;
   const changes = topicEffects(intent);
-  return ok({ result: answer.value, effects: { ...changes, sessions: [...(effects?.sessions ?? []), ...(changes.sessions ?? [])] } });
+  return ok({
+    result: answer.value,
+    effects: { ...changes, ...("replace" in intent && { tasks: await tasksForTopic(deps.db, intent.replace) }), sessions: [...(effects?.sessions ?? []), ...(changes.sessions ?? [])] },
+  });
 }
 
 export function topicStart(deps: SessionDeps, caller: SessionCaller, p: z.output<(typeof OPS)["topic/start"]["params"]>, request?: CallRequest): Reply<"topic/start"> {

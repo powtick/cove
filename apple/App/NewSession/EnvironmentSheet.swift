@@ -12,6 +12,7 @@ struct EnvironmentSheet: View {
     @Bindable var model: NewSessionModel
     /// An automation has a switch for a new worktree each time instead (modules.md §2).
     var offersNewWorktree = true
+    var chooseAgent = false
     let onChosen: () -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -42,6 +43,15 @@ struct EnvironmentSheet: View {
                 }
             }
             .toolbar {
+                if chooseAgent && importBrowser == nil {
+                    ToolbarItem(placement: .primaryAction) {
+                        Menu {
+                            NewSessionAgentPicker(model: model, chatOnly: true)
+                        } label: {
+                            Text(verbatim: model.agent?.name ?? String(localized: "Agent"))
+                        }
+                    }
+                }
                 if importBrowser == nil || importBrowser?.location == .thisPC {
                     ToolbarItem(placement: .cancellationAction) {
                         Button {

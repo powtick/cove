@@ -4,15 +4,17 @@
 import { type FirstInput, type InputPart, type JsonObject, jsonEqual } from "@agent-bridge/protocol";
 
 import { type OpParams, type TASK_RUN_REASONS, type TaskAction, TERMINAL_AGENT } from "../../ops/index.js";
-import type { SqlDatabase } from "../../platform/db.js";
+import type { SqlDatabase, SqlRunner } from "../../platform/db.js";
 import { getDevice } from "../db/repos/devices.js";
 import { getNode } from "../db/repos/nodes.js";
 import { sessionFacts } from "../db/repos/sessions.js";
 import { attachmentParts } from "../db/repos/task-facts.js";
+import type { TaskDefinition } from "../db/repos/tasks.js";
 import { findWorktree, workspacePath } from "../db/repos/workspaces.js";
 import type { Principal } from "../gateway/policy/index.js";
 import { jsonObject } from "../handlers/context.js";
 import { getProvider } from "../services/repo.js";
+import { sessionSummary } from "../sessions/model.js";
 
 type CreateAction = Extract<TaskAction, { kind: "create" }>;
 type Reason = (typeof TASK_RUN_REASONS)[number];
@@ -33,7 +35,7 @@ export interface LaunchPorts {
 }
 
 export interface Launch {
-  readonly task: { readonly id: string; readonly name: string; readonly action: TaskAction };
+  readonly task: Pick<TaskDefinition, "name" | "action" | "triggers"> & { readonly id: string };
   readonly run: string;
   /** The session the task goes on in, and whether the hub is closing it. */
   readonly goesOnIn?: { readonly session: string; readonly closing: boolean } | undefined;
@@ -41,9 +43,12 @@ export interface Launch {
 
 export async function launch(ports: LaunchPorts, { task, run, goesOnIn }: Launch): Promise<Answer> {
   const { action } = task;
+  if (!(await allowsEventInput(ports.db, task, goesOnIn?.session))) return { ok: false, error: "invalid_params" };
   const as: Principal = { kind: "task", task: task.id, run };
   if (action.kind === "send") {
-    return ports.prompt(as, jsonObject({ session: action.session, input_id: run, parts: await messageParts(ports.db, action), when_busy: "queue" }));
+    const input = { input_id: run, parts: await messageParts(ports.db, action) };
+    if ((await sessionFacts(ports.db, action.session))?.archived) return ports.resume(as, { session: action.session, request_id: run, first_input: input });
+    return ports.prompt(as, jsonObject({ session: action.session, ...input, when_busy: "queue" }));
   }
   const parts = await messageParts(ports.db, action);
   const answer = goesOnIn && (await goOn(ports, as, goesOnIn, { input_id: run, parts }));
@@ -79,6 +84,20 @@ async function goOn(ports: LaunchPorts, as: Principal, { session, closing }: Non
 
 /** Answers of a session on its way into the archive or out of it: a moment later it can be resumed or written to. */
 export const MOVING: ReadonlySet<string> = new Set(["archived", "not_live", "already_live"]);
+
+/** Event data must go through a message input. Check the effective definition on save and
+ * again before dispatch, including restored tasks and a reused session. */
+export async function allowsEventInput(db: SqlRunner, { triggers, action }: Pick<TaskDefinition, "triggers" | "action">, continued?: string): Promise<boolean> {
+  if (!triggers.some((trigger) => trigger.kind === "event")) return true;
+  return acceptsMessages(db, action, continued);
+}
+export async function acceptsMessages(db: SqlRunner, action: TaskAction, continued?: string) {
+  if (action.kind === "create" && (isCommand(action) || action.config.command !== undefined)) return false;
+  const target = action.kind === "send" ? action.session : continued;
+  if (!target) return true;
+  const summary = await sessionSummary(db, target);
+  return summary !== undefined && summary.agent.id !== TERMINAL_AGENT;
+}
 
 /** Whether the task runs a command in a terminal instead of giving an agent a message. */
 export function isCommand(action: TaskAction): boolean {

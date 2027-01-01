@@ -1,9 +1,10 @@
-import { ArchiveRestore, CalendarClock, ChevronDown, ChevronLeft, Copy, Ellipsis, Folder, MessageSquare, PencilLine, SquarePen, SquareTerminal, X } from "lucide-react";
+import { ArchiveRestore, ChevronDown, ChevronLeft, Copy, Ellipsis, Folder, MessageSquare, PencilLine, SquarePen, SquareTerminal, X, Zap } from "lucide-react";
 import { type ReactNode, useRef } from "react";
 import { useFilePanel } from "../files/home";
 import { togglePanel, useFiles } from "../files/store";
 import { useT } from "../i18n";
 import { AgentMark } from "../marks/AgentMark";
+
 import { LightsSpacer } from "../nav/lights";
 import { currentPlatform } from "../platform";
 import { docksIn, sidebarOf } from "../room";
@@ -66,7 +67,7 @@ export function useFound(id: string | undefined): Found | null {
  * `end`: more at the end of the bar. `aside`: next to another session or a page, so the window's controls do not run into its
  * bar. Whichever of two the pointer or the focus goes to, the keyboard works on.
  */
-export function SessionPane({ found, pane, end, aside = false }: { found: Found; pane: Pane; end?: ReactNode; aside?: boolean }) {
+export function SessionPane({ found, pane, start, end, aside = false }: { found: Found; pane: Pane; start?: ReactNode; end?: ReactNode; aside?: boolean }) {
   const { id } = found.session;
   // Without the width for both, the reader and the file panel take the whole page, their own bar included: one ‹ at the top left.
   const wide = useStore(docksIn);
@@ -79,7 +80,7 @@ export function SessionPane({ found, pane, end, aside = false }: { found: Found;
   const Place = aside ? "section" : "main";
   return (
     <Place data-pane={id} className={PANE} onPointerDownCapture={() => focusPane(aside)} onFocusCapture={() => focusPane(aside)}>
-      {!readerOver && !filesOver && <TitleBar found={found} face={face} covered={enlarged} aside={aside} end={end} />}
+      {!readerOver && !filesOver && <TitleBar found={found} face={face} covered={enlarged} aside={aside} start={start} end={end} />}
       {closedTerminal(found) ? (
         <div className="conversation-column mt-auto pb-3">
           <ClosedBar session={found.session} />
@@ -96,6 +97,7 @@ export function TitleBar({
   face = "chat",
   covered = false,
   aside = false,
+  start,
   end,
   children,
 }: {
@@ -103,6 +105,7 @@ export function TitleBar({
   face?: Face;
   covered?: boolean;
   aside?: boolean;
+  start?: ReactNode;
   end?: ReactNode;
   children?: ReactNode;
 }) {
@@ -115,6 +118,7 @@ export function TitleBar({
       {/* With the sidebar folded the window controls and the fold button run into this bar: start after them. */}
       {!aside && <LightsSpacer />}
       {tier === "narrow" && !aside && <IconButton icon={ChevronLeft} label={t("detail.back")} onClick={back} />}
+      {start}
       {found ? <SessionTitle found={found} /> : (children ?? <span className="flex-1" />)}
       {faces && <FaceSwitch session={found.session.id} face={face} />}
       {found?.live && <FilesButton session={found.session} />}
@@ -246,7 +250,7 @@ export function SessionMenu({ found, later }: { found: Found; later: (fn: () => 
       )}
       <TopicItems session={session} later={later} />
       {session.task && taskName && (
-        <MenuItem icon={CalendarClock} onClick={() => openTask(session.task ?? "")}>
+        <MenuItem icon={Zap} onClick={() => openTask(session.task ?? "")}>
           {t("tasks.fromTask", { name: taskName })}
         </MenuItem>
       )}

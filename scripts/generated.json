@@ -10,7 +10,7 @@
     },
     {
       "name": "notification marks",
-      "sources": ["design/tokens/marks.js", "design/tokens/tokens.json", "scripts/gen-notice-icons.ts"],
+      "sources": ["design/tokens/marks.js", "design/tokens/tokens.json", "desktop/notice-symbol.ts", "desktop/package.json", "scripts/gen-notice-icons.ts"],
       "generate": ["bun", "scripts/gen-notice-icons.ts"],
       "check": ["bun", "scripts/gen-notice-icons.ts", "--check"],
       "outputs": ["desktop/src/shared/notice-icons.json", "apple/NotificationMarks.xcassets/"]

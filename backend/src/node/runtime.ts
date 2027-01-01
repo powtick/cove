@@ -161,7 +161,9 @@ export class NodeRuntime {
       transport: deps.transport,
       control: deps.control,
       sessionAgent: (id) => deps.launcher.liveAgent(id),
-      uploadFile: (path) => deps.fsOps.work.run({ op: "attachment/upload", path }, () => deps.attachments.upload(deps.pathPolicy, path), fileBusy),
+      sessionDirectory: (id) => deps.launcher.cwdOf(id),
+      cancelTransfer: (batch) => deps.attachments.cancelTransfer(batch),
+      uploadFile: (path, transfer) => deps.fsOps.work.run({ op: "attachment/upload", path }, () => deps.attachments.upload(deps.pathPolicy, path, transfer), fileBusy),
       resolveTerminalHook: async (hook) => {
         if (deps.identity.current?.credential === undefined || this.#retiring !== undefined) return;
         return deps.takeover.resolve(hook);

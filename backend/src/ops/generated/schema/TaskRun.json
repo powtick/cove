@@ -17,12 +17,35 @@
       "format": "date-time",
       "description": "RFC 3339 UTC timestamp ending in `Z`, at most millisecond precision."
     },
+    "event": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "count": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "title",
+        "id",
+        "count"
+      ]
+    },
     "trigger": {
       "type": "string",
       "description": "What started the run. Open enum: unknown values must be accepted and kept. Values starting with `_` are reserved for extensions.",
       "examples": [
         "schedule",
-        "manual"
+        "manual",
+        "event"
       ]
     },
     "state": {
@@ -38,7 +61,7 @@
       ]
     },
     "reason": {
-      "description": "Why it failed, stopped or was skipped: `hub_offline`, `still_running`, `hub_restarted`, `cancelled`, `interrupted`, `host_unreachable`, `device_removed`, `node_outdated`, `workspace_gone`, `service_removed`, `agent_unavailable`, `launch_failed`, `session_closed`, `session_error`, `command_failed`, or the name of the error the launch met.",
+      "description": "Why it failed, stopped or was skipped: `topic_gone`, `event_limit`, `event_expired`, `plugin_gone`, `hub_offline`, `still_running`, `hub_restarted`, `cancelled`, `interrupted`, `host_unreachable`, `device_removed`, `node_outdated`, `workspace_gone`, `service_removed`, `agent_unavailable`, `launch_failed`, `session_closed`, `session_error`, `command_failed`, or the name of the error the launch met.",
       "type": "string"
     },
     "session": {

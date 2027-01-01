@@ -1,15 +1,17 @@
 // The hub's `plugins/` directory: what is installed, the libraries' archives, the pictures and the plugins' own data
 // (docs/architecture/storage.md). A folder in `installed/` belongs to one version of one plugin and never changes.
-import { mkdir, readdir, readFile, rename, rm, rmdir, writeFile } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { mkdir, open, readdir, readFile, rename, rm, rmdir, writeFile } from "node:fs/promises";
+import { basename, join, relative } from "node:path";
 import * as z from "zod";
 
 import type { PluginManifest } from "../../../ops/index.js";
 import type { Archive } from "../../../platform/archive.js";
 import type { ChildSpec } from "../../../platform/child.js";
+import { sha256Hex } from "../../../platform/crypto.js";
 import { BUN_EXECUTABLE, type CommandRunner } from "../../../platform/process.js";
-import { PLUGIN_LINE_MAX_BYTES, PLUGIN_PACKAGES_TIMEOUT_MS } from "../../../shared/constants.js";
+import { PLUGIN_ICON_MAX_BYTES, PLUGIN_LINE_MAX_BYTES, PLUGIN_PACKAGES_TIMEOUT_MS } from "../../../shared/constants.js";
 import { type Outcome, ok, refuse } from "../../outcome.js";
+import { normalizeIcon } from "./icon.js";
 import { skillText } from "./package.js";
 
 /** The variable that makes a compiled Bun program behave as `bun` itself. */
@@ -56,6 +58,29 @@ export class PluginFiles {
 
   #path(...parts: string[]): string {
     return join(this.#options.root, ...parts);
+  }
+
+  async rebuildIcon(folder: string, path: string, ground?: string): Promise<string | null> {
+    const dir = this.#path("installed", folder);
+    const name = join(dir, path);
+    if (relative(dir, name).startsWith("..")) return null;
+    try {
+      const handle = await open(name, "r");
+      try {
+        const info = await handle.stat();
+        if (!info.isFile() || info.size > PLUGIN_ICON_MAX_BYTES) return null;
+        const data = new Uint8Array(info.size);
+        await handle.read(data);
+        const png = normalizeIcon(data, ground);
+        const hash = sha256Hex(png);
+        await this.saveIcons(new Map([[hash, png]]));
+        return hash;
+      } finally {
+        await handle.close();
+      }
+    } catch {
+      return null;
+    }
   }
 
   async saveIcons(icons: ReadonlyMap<string, Uint8Array>): Promise<void> {

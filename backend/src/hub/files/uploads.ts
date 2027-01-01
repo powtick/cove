@@ -43,6 +43,10 @@ export interface Cleaned {
 // Control characters (C0, DEL, C1) never belong in a file name a header and an agent will carry.
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
 
+export function validUploadName(name: string) {
+  return name !== "" && [...name].length <= ATTACHMENT_NAME_MAX_CHARS && !CONTROL.test(name);
+}
+
 export class Uploads {
   readonly #deps: UploadDeps;
   /** Uploads a `PATCH` is writing now: a second one at the same time is told the offset to come back with. */
@@ -60,7 +64,7 @@ export class Uploads {
 
   async create(req: { readonly name: string; readonly mime: string; readonly size: number }): Promise<Outcome<UploadOpened>> {
     const name = req.name.trim();
-    if (name === "" || [...name].length > ATTACHMENT_NAME_MAX_CHARS || CONTROL.test(name)) return refuse("invalid_params");
+    if (!validUploadName(name)) return refuse("invalid_params");
     const maxBytes = await this.maxBytes();
     if (req.size > maxBytes) return refuse("attachment_too_large", { max_bytes: maxBytes });
     const now = this.#deps.clock.now();

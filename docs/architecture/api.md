@@ -40,7 +40,7 @@ Authorization is all done once in the gateway, checked against the `ops/` table.
 ### 1.4 Request ids and "unknown result"
 
 - `_cove` write operations that create something or cannot be replayed twice carry `request_id` (a client-generated UUIDv7). The hub records in the `requests` table by "caller + `request_id`": parameter fingerprint, state (`pending` awaiting dispatch / `dispatched` dispatched / `done` / `failed` / `unknown` unknown result), result.
-  - same number, same parameters: return the existing result (still working returns `request_in_progress`, retryable); same number, different parameters: `idempotency_mismatch`.
+  - same number and parameters return the existing result. In-flight calls normally return `request_in_progress`. Repeated `plugin/deliver` calls wait for the same answer. Different parameters give `idempotency_mismatch`.
   - operations whose result contains a secret (`client/create_pairing`'s pairing code, `node/create_join`'s join token) record only state, not the result: calling again with the same number returns `result_unknown { request_id }`, and the secret is returned only the first time.
   - disconnected after dispatch to the node, with no result: marked `unknown`, **not replayed automatically**, returning `result_unknown { request_id }`. Clients check with `_cove/request/get`. A hosted live summary can complete a matching create with `{ session }` even before reconnect. After the node reconnects, the hub verifies by request number with the node, and changes it to `done` / `failed` when it can be determined.
   - the request number is carried along when dispatching to the node: `session/create`'s `idempotency_key`, `session/prompt`'s `input_id`.
@@ -154,10 +154,10 @@ MenuModel = { name, efforts: string[], default_effort: string | null, image_inpu
 ModelFields = MenuModel + { context_window: int, other?: string }
 ProviderModel = ModelFields + { id, provider, version }
 
-Task    = { id, name, triggers: TaskTrigger[], paused: boolean, paused_reason?: "user" | "once_done" | "restored",
+Task    = { id, name, triggers: TaskTrigger[], paused: boolean, paused_reason?: "user" | "once_done" | "restored" | "event_limit",
             action: TaskAction, max_running: 1..10, when_full?: "queue" | "skip", close_session?: boolean, same_session?: boolean, report?: boolean, created_at, updated_at, created_by: Actor, updated_by: Actor, next_at?,
             last_run?: TaskRun, recent_runs: TaskRun[], queued: int, unseen_failure: boolean, version: int }   // last_run: the latest that started. recent_runs: up to 12, newest first, without the queued ones
-TaskTrigger = { kind: "schedule", rule: Rule, timezone }   // a task has one; kinds a client does not know are kept
+TaskTrigger = { kind: "schedule", rule: Rule, timezone } | { kind: "event", plugin, types: string[], sources?: {id,name}[] }  // exactly one
 Rule    = { kind: "daily" | "weekdays", time }         // time = "HH:MM"
         | { kind: "weekly", days: int[], time }        // 0 = Sunday
         | { kind: "every", minutes: int }              // aligned to the hour
@@ -166,8 +166,8 @@ Rule    = { kind: "daily" | "weekdays", time }         // time = "HH:MM"
 TaskAction = { kind: "create", device, agent, form?: "terminal", workspace, worktree?: worktree_id,
                new_worktree: boolean, subdir?, service?: provider_id, config: Record<string, string>,
                prompt: string, attachments: { ref, as: "image" | "attachment", name? }[] }
-           | { kind: "send", session, prompt: string, attachments: { ref, as: "image" | "attachment", name? }[] }
-TaskRun = { id, task, planned_at, trigger: "schedule" | "manual", state: "queued" | "running" | "ok" | "failed" | "stopped" | "skipped",
+           | { kind: "send", session, topic?, prompt: string, attachments: { ref, as: "image" | "attachment", name? }[] }
+TaskRun = { id, task, planned_at, trigger: "schedule" | "manual" | "event", event?: {id,title,count}, state: "queued" | "running" | "ok" | "failed" | "stopped" | "skipped",
             reason?: string, session?, summary?: string, exit_code?: int, started_at?, finished_at? }   // summary: the answer's first sentence, a command's last line, or what went wrong
 ```
 
@@ -247,7 +247,7 @@ Between the hub taking over a `session/create` or `session/resume` request and r
 
 | Operation | Parameters → return | Errors | Who / permission | Page | M | Screen |
 |---|---|---|---|---|---|---|
-| `session/list` | `{ archived?: boolean, include_archived?: boolean, by?, session?, query?: string, device?, topic?, after?, limit? }` → `{ items: CoveSession[], next?, cursor? }`. `archived` defaults to `false`: lists only active, ascending by `(opened_at, id)`; `true`: only archived, descending by `(archived_at, id)`; state changes do not move position. `include_archived: true` lists active and archived together, ascending by open time and id. `by` filters by creator session id before pagination, `session` filters exactly by target session id, `me` takes the authenticated caller's session, and outside a session returns `invalid_params`. `query` filters within this group by title, repository, branch and device name, without changing the order; searching both active and archived calls it twice concurrently. Only the first page without `query` returns `cursor` (the subscription starting point). Temporary terminals are not listed | — | C·CLI | Paginated | M1 | Session list, search, archive |
+| `session/list` | `{ archived?: boolean, include_archived?: boolean, by?, session?, query?: string, recent?, agents_only?, device?, topic?, after?, limit? }` → `{ items: CoveSession[], next?, cursor? }`. `recent` sorts by activity then id, newest first. `agents_only` excludes terminals. `archived` defaults to `false`: lists only active, ascending by `(opened_at, id)`; `true`: only archived, descending by `(archived_at, id)`; state changes do not move position. `include_archived: true` lists active and archived together, ascending by open time and id. `by` filters by creator session id before pagination, `session` filters exactly by target session id, `me` takes the authenticated caller's session, and outside a session returns `invalid_params`. `query` filters within this group by title, repository, branch and device name, without changing the order; searching both active and archived calls it twice concurrently. Only the first page without `query` returns `cursor` (the subscription starting point). Temporary terminals are not listed | — | C·CLI | Paginated | M1 | Session list, search, archive |
 | `session/events` | `{ sessions?: id[], cursor?: Cursor, limit? }` → `{ items, cursor, more, reset }`, reading from the current cursor same-domain session list changes (`session_changed`, `session_removed`) and hosted ABP events (`session_event`). The CLI outputs `ready` on start and `reset` when the cursor is invalid; type names are in `@cove/backend/ops`'s `SESSION_EVENT_TYPES` | — | CLI | — | M3 | Command-line event stream |
 | `session/get` | `{ session }` → `{ session, cursor, inputs, interactions, status? }`, reading pending letters, pending cards and live state from the hosted snapshot | — | CLI | — | M3 | Command-line session view |
 | `session/keys` | `{ session, request_id, keys }` → `{}`, a short connection attaches the terminal, sends keys in order and releases after the target terminal responds; on rejection the common error `conflict` carries the reason | `no_terminal`, `archived` | CLI | — | M3 | Command-line keys |
@@ -376,13 +376,13 @@ When the `automations` module is off, all task operations return `module_disable
 |---|---|---|---|---|---|
 | `task/list` | `{ after?, limit? }` → `{ items: Task[], next?, cursor }` | — | C·CLI | Paginated | Scheduled tasks (list, sidebar rows, red dot) |
 | `task/get` | `{ task }` → `{ task, next_runs: timestamp[] }` (the next 3 computed by the hub) | — | C·CLI | — | Scheduled tasks (task page) |
-| `task/create` | `{ request_id, name, triggers, action, max_running?, when_full?, close_session?, same_session?, report?, paused?: boolean }` → `{ task }` (`max_running` defaults to 1, and stays 1 for a task that writes to a session; `when_full` to `queue`; `close_session` and `same_session` to false: only a task that opens sessions with an agent can set them, and one session needs `max_running` 1) | `invalid_rule { reason }`, `device_not_usable`, `archived`, `attachment_unavailable` | C·CLI | — | Scheduled tasks (create) |
-| `task/update` | `{ task, changes: Partial<{ name, triggers, action, max_running, when_full, close_session, same_session, report }>, version }` → `{ task }` | `invalid_rule`, `device_not_usable`, `archived`, `attachment_unavailable` | C·CLI | — | Scheduled tasks (edit) |
+| `task/create` | `{ request_id, name, triggers, action, max_running?, when_full?, close_session?, same_session?, report?, paused?: boolean }` → `{ task }` (`max_running` defaults to 1, and stays 1 for a task that writes to a session; `when_full` to `queue`; `close_session` and `same_session` to false: only a task that opens sessions with an agent can set them, and one session needs `max_running` 1) | `invalid_rule { reason }`, `device_not_usable`, `attachment_unavailable` | C·CLI | — | Scheduled tasks (create) |
+| `task/update` | `{ task, changes: Partial<{ name, triggers, action, max_running, when_full, close_session, same_session, report }>, version, explicit_change?, request_id? }` → `{ task }` (set the flag to remove an event trigger or topic) | `invalid_rule`, `device_not_usable`, `attachment_unavailable` | C·CLI | keyed with request_id | Scheduled tasks (edit) |
 | `task/delete` | `{ task }` → `{}` (deletes run records too) | — | C·CLI | — | Scheduled tasks |
 | `task/duplicate` | `{ request_id, task }` → `{ task }` (a paused copy) | — | C | — | Scheduled tasks |
 | `task/pause` | `{ task }` → `{ task }` (stops immediately) | — | C·CLI | — | Scheduled tasks |
 | `task/resume` | `{ task }` → `{ task }` (a one-time task whose time has passed cannot be resumed) | `once_done` | C·CLI | — | Scheduled tasks |
-| `task/run` | `{ request_id, task }` → `{ run }` (over `max_running` it is `queued`) | — | C·CLI | — | Scheduled tasks (run now) |
+| `task/run` | `{ request_id, task, event? }` → `{ run }` (event tasks default to the latest match) | `no_matching_event` | C·CLI | — | Scheduled tasks (run now) |
 | `task/cancel_run` | `{ run }` → `{ run }` (takes a queued run out of the queue: `skipped`, reason `cancelled`) | `run_started` | C·CLI | — | Scheduled tasks (queued runs) |
 | `task/runs` | `{ task, after?, limit? }` → `{ items: TaskRun[], next?, cursor }` (newest first) | — | C·CLI | Paginated | Scheduled tasks (run records) |
 | `task/preview` | `{ rule, timezone, count?: 1..10 }` → `{ next: timestamp[] }` (default 3; clients do not compute it themselves) | `invalid_rule { reason }` | C | — | Scheduled tasks (create, edit) |
@@ -402,7 +402,7 @@ When the `automations` module is off, all task operations return `module_disable
 
 ### 3.9 Plugins, topics and the CLI
 
-- The operations, topics and errors of plugins (`_cove/plugin/*`, M5) are in [plugins.md §5](plugins.md#5-operations-topics-and-errors), those of session topics (`_cove/topic/*`, M8) in [topics.md §4](topics.md#4-operations-topic-and-error), those of the inbox (`_cove/inbox/*`, M9) in [inbox.md §4](inbox.md#4-operations-and-topic).
+- The operations, topics and errors of plugins (`_cove/plugin/*`, M5) are in [plugins.md §5](plugins.md#5-operations-topics-and-errors), those of session topics (`_cove/topic/*`, M8) in [topics.md §4](topics.md#4-operations-topic-and-error), those of the inbox (`_cove/inbox/*`, M9) in [inbox.md §4](inbox.md#4-operations-and-topic). Only app clients can fetch a plugin card and decide on the stored arguments with `plugin/approval` and `plugin/answer`. The latter can wait for 60 seconds of execution and session delivery, so the app timeout is 105 seconds. A requesting tool waits up to 15 seconds for preview plus 40 for a quick result. The hub stamps `ext._cove.delivery` with caption `text` and event `cards` only for an input whose id, caller scope and digest match its `plugin/deliver` receipt. Plugin events use the [pending alert payload](push.md#triggers-and-filtering).
 - Descriptions of CLI subcommands (`cove ls`, `cove create`, `cove send` …) are generated from `ops/`, and each call is issued as the operation of the same name or per the whitelist in `ops/abp-policy.ts`; commands such as `cove wait` and `cove close <session>...` combine existing read operations and multiple write calls in the CLI, without a separate interface.
 
 ## 4. Subscriptions and events
@@ -494,7 +494,7 @@ All HTTPS (self-signed certificate, pinned by public key fingerprint on clients 
 | `POST /files/uploads` | Bearer | `{ name, mime, size }` → `201 { upload, offset: 0, max_bytes }` | `attachment_too_large { max_bytes }` | M1 |
 | `PATCH /files/uploads/{upload}` | Bearer | `Upload-Offset` header, body is bytes → `204` + `Upload-Offset`; the last chunk → `200 { ref, kind: "image" \| "file", mime, size, name }` (the hub checks the type by file header) | `offset_mismatch { offset }`, `attachment_too_large` | M1 |
 | `HEAD /files/uploads/{upload}` | Bearer | → `Upload-Offset` (ask how much has been received before resuming) | `not_found` (cleared after `UNSENT_UPLOAD_TTL_MS`) | M1 |
-| `GET /files/{ref}` | Bearer | Supports `Range` → bytes | `not_found` | M1 |
+| `GET /files/{ref}` | Bearer | Supports `Range` → bytes. A `tool-` reference is available only to app clients while its approval is pending | `not_found`, `forbidden` | M1 |
 | `GET /fs/downloads/{download}` | Bearer | Supports `Range` → bytes (a complete read arriving before the first chunk can be relayed in real time, afterwards the staged bytes can be read or resumed) | `not_found`, `expired`, `host_unreachable` | M6 |
 
 `GET /notify` and `POST /presence` are limited to desktop clients. Notification HTTP routes check credentials first, then the module. Error bodies are `{error:{name,retryable,...}}`. Invalid or revoked credentials return 401, and a disabled module returns 409 with `module:"push"`.
@@ -513,7 +513,7 @@ All HTTPS (self-signed certificate, pinned by public key fingerprint on clients 
 | `POST /node/join` | Join token (body) | `{ token, node_version, hostname, platform, arch, os_version, model?, hardware_id?, install }` → `{ credential, device_id, host_id, hub: { id, addrs, relay_addr?, fingerprint } }` (a device re-joining after removal keeps its original `device_id` and `host_id`; duplicate device names get a suffix); errors `token_expired`, `token_used`, `rate_limited` | M1 |
 | `GET /node` | Node credential | WebSocket upgrade, control connection (§6); when the device has been removed, a credential revoked at removal still upgrades, and the hub sends one `node_removed` then closes | M1 |
 | `GET /node/link/{link}` | Node credential | WebSocket upgrade, the raw bytes of one ABP link | M1 |
-| `PUT /node/files/uploads` | Node credential | `?name=file-name` and `Content-Length`, body is file bytes, returning the same `{ ref, kind, mime, size, name }` as client uploads | M3 |
+| `PUT /node/files/uploads` | Node credential | `?name=file-name` with optional `&transfer=id` for a [plugin call](plugins.md#4-tools-for-agents), or `?discard=id` to abandon a batch, and `Content-Length`, body is file bytes, returning the same `{ ref, kind, mime, size, name }` as client uploads | M3 |
 | `GET /node/files/{ref}` | Node credential | → attachment bytes and `Content-Type` (only attachments used by sessions on this node, or attachments of the in-flight launch's first input sent to this node) | M1 |
 | `PUT /node/blobs/{download}` | Node credential | Body is chunked file bytes, limited to the node the slot specifies, `204` on success | M6 |
 | `GET /healthz` | None | → `200 { "status": "ok" }` (does not expose the version) | M1 |

@@ -3,6 +3,7 @@ import { AgentMark, StatusMark } from "../marks/AgentMark";
 import { type Attention, describeRule, shortRule, type Task } from "../shared";
 import { useStore } from "../store";
 import { RowActions, RowEnd } from "../topics/TopicRows";
+import { useEventType } from "./EventFields";
 import { lastRun, lostText, outcomeText, sessionTo } from "./outcome";
 import { RunStrip } from "./RunStrip";
 import { openTask } from "./store";
@@ -22,9 +23,11 @@ function useWhen(task: Task): { readonly text: string; readonly wrong: boolean }
   const t = useT();
   const local = useStore((s) => s.snap.time_zone);
   const lost = useStore((s) => lostText(t, s.snap, task.action));
-  const error = useTaskError(task.id) ?? lost;
+  const catalog = useEventType(task.domain, task.event);
+  const error = useTaskError(task.id) ?? (catalog.missing ? catalog.title : lost);
   if (error) return { text: error, wrong: true };
   if (task.paused) return { text: t("tasks.paused"), wrong: false };
+  if (task.event) return { text: catalog.title, wrong: false };
   const short = shortRule(task.rule, t);
   return { text: task.rule.kind === "cron" && short === t("tasks.short.cron") ? describeRule(task.rule, task.tz, t, local) : short, wrong: false };
 }
@@ -60,7 +63,7 @@ export function TaskRow({ task, held, selected }: { task: Task; held: boolean; s
           </span>
           <span className="flex items-center gap-1 text-caption">
             <span className={`task-when min-w-0 flex-1 truncate ${when.wrong ? "text-err" : "text-text3"}`}>{when.text}</span>
-            {!when.wrong && <RunStrip task={task} next={quiet ? undefined : task.next} />}
+            {!when.wrong && <RunStrip task={task} next={quiet || task.event ? undefined : task.next} />}
           </span>
         </span>
       </span>

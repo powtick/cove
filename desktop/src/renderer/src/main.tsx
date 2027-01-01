@@ -22,8 +22,10 @@ import { scoped } from "./data/view";
 import { dropDrafts } from "./detail/drafts";
 import { useExtras } from "./detail/extras";
 import { dropReadingPlaces } from "./detail/reading";
+import { dismissEvent } from "./events/panel";
 import { openLink } from "./files/links";
 import { changedOnDisk, useFiles } from "./files/store";
+import { openDecision, useInbox } from "./inbox/store";
 import { navigation } from "./navigation";
 import { currentPlatform, inElectron } from "./platform";
 import { previewUpdate } from "./platform/browser";
@@ -95,7 +97,16 @@ if (live) {
   followPanes();
   // A system notification clicked (components §13): its session opens, in its domain. Listened for before the
   // first render, because the click that opened the window is handed over as soon as the page has loaded.
-  currentPlatform().onOpenNotice((target) => (target.task === undefined ? openNotice(target) : openTask(scoped(target.hub_id, target.task))));
+  currentPlatform().onOpenNotice((target) => {
+    if (!target.approval && !target.inbox) return target.task === undefined ? openNotice(target) : openTask(scoped(target.hub_id, target.task));
+    const store = useStore.getState();
+    store.setModule("inbox");
+    store.closeBeside();
+    useInbox.setState({ tab: "todo", type: null });
+    dismissEvent();
+    if (target.inbox) store.setScope(target.hub_id);
+    openDecision(target.approval ? scoped(target.hub_id, target.approval) : undefined);
+  });
   // Where the person is (data/presence.ts): the window's focus here, the computer's input from the main process.
   window.addEventListener("focus", () => usePresence.setState({ focused: true }));
   window.addEventListener("blur", () => usePresence.setState({ focused: false }));

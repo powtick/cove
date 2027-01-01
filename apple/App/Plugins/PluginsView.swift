@@ -172,7 +172,7 @@ private struct PluginRow: View {
         let below = typeSize.isAccessibilitySize
         HStack(spacing: CoveTheme.Space.s1Half) {
             PluginIconView(
-                coordinator: coordinator, domain: domain, icon: plugin.icon, size: CoveTheme.Size.markLarge)
+                coordinator: coordinator, domain: domain, icon: plugin.icon, size: CoveTheme.Size.pluginRow)
             VStack(alignment: .leading, spacing: 0) {
                 Text(verbatim: plugin.name)
                     .font(CoveTheme.Typography.body)
@@ -215,7 +215,7 @@ private struct OfferRow: View {
 
     var body: some View {
         HStack(spacing: CoveTheme.Space.s1Half) {
-            PluginIconView(coordinator: coordinator, domain: domain, icon: offer.icon, size: CoveTheme.Size.markLarge)
+            PluginIconView(coordinator: coordinator, domain: domain, icon: offer.icon, size: CoveTheme.Size.pluginRow)
             VStack(alignment: .leading, spacing: 0) {
                 Text(verbatim: offer.manifest.name)
                     .font(CoveTheme.Typography.body)

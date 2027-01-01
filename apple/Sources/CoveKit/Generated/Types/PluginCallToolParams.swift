@@ -12,12 +12,15 @@ public struct PluginCallToolParams: Codable, Hashable, Sendable {
     public var plugin: String
     public var tool: String
     public var arguments: JSONObject
+    /// Single-use upload batch staged by the authenticated node for this call.
+    public var transfer: String?
 
-    public init(requestID: String, plugin: String, tool: String, arguments: JSONObject) {
+    public init(requestID: String, plugin: String, tool: String, arguments: JSONObject, transfer: String? = nil) {
         self.requestID = requestID
         self.plugin = plugin
         self.tool = tool
         self.arguments = arguments
+        self.transfer = transfer
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -25,6 +28,7 @@ public struct PluginCallToolParams: Codable, Hashable, Sendable {
         case plugin
         case tool
         case arguments
+        case transfer
     }
 
     public init(from decoder: any Decoder) throws {
@@ -33,9 +37,13 @@ public struct PluginCallToolParams: Codable, Hashable, Sendable {
         self.plugin = try c.decode(String.self, forKey: .plugin)
         self.tool = try c.decode(String.self, forKey: .tool)
         self.arguments = try c.decode(JSONObject.self, forKey: .arguments)
+        self.transfer = try c.decodeIfPresent(String.self, forKey: .transfer)
         if self.requestID.utf16.count < 1 { throw schemaViolation("request_id must have at least 1 characters", at: c.codingPath + [CodingKeys.requestID]) }
         if self.plugin.utf16.count < 1 { throw schemaViolation("plugin must have at least 1 characters", at: c.codingPath + [CodingKeys.plugin]) }
         if self.tool.utf16.count < 1 { throw schemaViolation("tool must have at least 1 characters", at: c.codingPath + [CodingKeys.tool]) }
+        if let v = self.transfer {
+            if v.utf16.count < 1 { throw schemaViolation("transfer must have at least 1 characters", at: c.codingPath + [CodingKeys.transfer]) }
+        }
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -44,5 +52,6 @@ public struct PluginCallToolParams: Codable, Hashable, Sendable {
         try c.encode(self.plugin, forKey: .plugin)
         try c.encode(self.tool, forKey: .tool)
         try c.encode(self.arguments, forKey: .arguments)
+        try c.encodeIfPresent(self.transfer, forKey: .transfer)
     }
 }

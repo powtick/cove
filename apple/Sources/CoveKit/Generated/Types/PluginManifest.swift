@@ -9,6 +9,7 @@ public struct PluginManifest: Codable, Hashable, Sendable {
     public var id: String
     public var name: String
     public var description: String
+    public var iconGround: String?
     /// A square PNG in the plugin's folder.
     public var icon: String?
     public var version: String
@@ -31,6 +32,7 @@ public struct PluginManifest: Codable, Hashable, Sendable {
         id: String,
         name: String,
         description: String,
+        iconGround: String? = nil,
         icon: String? = nil,
         version: String,
         cove: String? = nil,
@@ -47,6 +49,7 @@ public struct PluginManifest: Codable, Hashable, Sendable {
         self.id = id
         self.name = name
         self.description = description
+        self.iconGround = iconGround
         self.icon = icon
         self.version = version
         self.cove = cove
@@ -65,6 +68,7 @@ public struct PluginManifest: Codable, Hashable, Sendable {
         case id
         case name
         case description
+        case iconGround = "icon_ground"
         case icon
         case version
         case cove
@@ -84,6 +88,7 @@ public struct PluginManifest: Codable, Hashable, Sendable {
         self.id = try c.decode(String.self, forKey: .id)
         self.name = try c.decode(String.self, forKey: .name)
         self.description = try c.decode(String.self, forKey: .description)
+        self.iconGround = try c.decodeIfPresent(String.self, forKey: .iconGround)
         self.icon = try c.decodeIfPresent(String.self, forKey: .icon)
         self.version = try c.decode(String.self, forKey: .version)
         self.cove = try c.decodeIfPresent(String.self, forKey: .cove)
@@ -125,6 +130,7 @@ public struct PluginManifest: Codable, Hashable, Sendable {
         try c.encode(self.id, forKey: .id)
         try c.encode(self.name, forKey: .name)
         try c.encode(self.description, forKey: .description)
+        try c.encodeIfPresent(self.iconGround, forKey: .iconGround)
         try c.encodeIfPresent(self.icon, forKey: .icon)
         try c.encode(self.version, forKey: .version)
         try c.encodeIfPresent(self.cove, forKey: .cove)

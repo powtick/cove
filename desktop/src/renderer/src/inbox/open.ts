@@ -3,16 +3,33 @@ import { markSeenOnHub } from "../data/actions";
 import { live } from "../data/live";
 import { pointAt } from "../data/notice-open";
 import { keep, lookUp } from "../data/peers";
+import { dismissEvent, showEvent } from "../events/panel";
 import { type Matter, matterSession } from "../shared";
 import { useStore } from "../store";
 import { openTask } from "../tasks/store";
 import { seeSample } from "./sample";
+import { openDecision } from "./store";
 
 /**
  * Opens an entry (inbox §4): its session in the drawer, at the card or the background agent it is about. A run that has
  * no session opens its automation. Looking at it leaves it where it is.
  */
 export function openEntry(entry: Matter): void {
+  if (entry.event && entry.plugin)
+    return showEvent({ domain: entry.domain, plugin: entry.plugin, id: entry.request, entry: entry.id, row: entry.id, title: entry.title, icon: entry.pluginIcon, name: entry.pluginName });
+  dismissEvent();
+  openDecision(entry.card === "plugin" ? entry.id : undefined);
+  if (entry.card === "plugin") {
+    useStore.getState().closeBeside();
+    if (live && entry.session && !matterSession(useStore.getState().snap, entry)) {
+      const session = entry.session;
+      runDetached(
+        "inbox.lookup",
+        lookUp(live, session).then(() => keep(session)),
+      );
+    }
+    return;
+  }
   const { session, task } = entry;
   if (session === undefined) {
     if (task !== undefined) openTask(task);

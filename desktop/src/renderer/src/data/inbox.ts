@@ -7,7 +7,7 @@ import type { Matter } from "../shared";
 import { call } from "./cove";
 import type { HubData, HubDataRuntime } from "./hub";
 import { readyLinkFor } from "./session-actions";
-import { scoped } from "./view";
+import { scoped, unscoped } from "./view";
 
 const KINDS: readonly Matter["kind"][] = ["pending", "error", "done"];
 
@@ -20,6 +20,11 @@ function entryOf(hubId: string, entry: InboxEntry): Matter {
     kind: KINDS.find((known) => known === kind) ?? "done",
     state: state === "later" ? "later" : "open",
     version: entry.version,
+    ...(entry.event && { event: entry.event }),
+    ...(entry.plugin && { plugin: entry.plugin }),
+    ...(entry.plugin_name && { pluginName: entry.plugin_name }),
+    ...(entry.plugin_icon && { pluginIcon: entry.plugin_icon }),
+    ...(entry.device && { device: entry.device }),
     ...(session !== undefined && { session: scoped(hubId, session) }),
     ...(task !== undefined && { task: scoped(hubId, task) }),
     ...(topic !== undefined && { topic: scoped(hubId, topic) }),
@@ -53,9 +58,38 @@ const MARKS = { done: "inbox/done", later: "inbox/later", open: "inbox/restore" 
 
 export const markOp = (to: keyof typeof MARKS): (typeof MARKS)[keyof typeof MARKS] => MARKS[to];
 
-/** Moves an entry the user saw as `version`; returns the version it has then. */
-export async function moveEntryOp(runtime: HubDataRuntime, key: string, version: number, to: keyof typeof MARKS): Promise<number> {
+/** An entry as a mark left it. What a card showed of one becomes an entry of its own where more came in the meantime. */
+export interface Marked {
+  readonly id: string;
+  readonly version: number;
+}
+
+/** Moves an entry the user saw as `version`, or as a card showed it: up to the event `through`. */
+export async function moveEntryOp(runtime: HubDataRuntime, key: string, seen: { readonly version: number } | { readonly through: string }, to: keyof typeof MARKS): Promise<Marked> {
   const { id, link } = readyLinkFor(runtime, key);
-  const { entry } = await call(link, MARKS[to], { entry: id, version });
-  return entry.version;
+  const { entry } = "version" in seen ? await call(link, MARKS[to], { entry: id, ...seen }) : await call(link, to === "later" ? "inbox/later" : "inbox/done", { entry: id, ...seen });
+  return { id: scoped(unscoped(key)?.hub ?? "", entry.id), version: entry.version };
+}
+
+/** What each entry came to with the last mark sent for it: the next one, its undo too, starts there. */
+export class Marks {
+  readonly #sent = new Map<string, Promise<Marked | undefined>>();
+
+  /** `at`: the row it is for. The marks of one row go one after the other. */
+  send(runtime: HubDataRuntime, at: string, entry: Pick<Matter, "id" | "version">, to: keyof typeof MARKS, through?: string): Promise<Marked> {
+    const before = Promise.resolve(this.#sent.get(at));
+    const run = before.then((last) =>
+      through === undefined ? moveEntryOp(runtime, last?.id ?? entry.id, { version: Math.max(entry.version, last?.version ?? 0) }, to) : moveEntryOp(runtime, entry.id, { through }, to),
+    );
+    this.#sent.set(
+      at,
+      run.catch(() => before),
+    );
+    return run;
+  }
+
+  /** Its row can no longer be taken back. */
+  forget(at: string): void {
+    this.#sent.delete(at);
+  }
 }

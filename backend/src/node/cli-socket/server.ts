@@ -1,10 +1,12 @@
 // Local CLI Unix socket server (`~/.cove/node/cli.sock`, mode 0600).
 // Resolves session ids against this node’s running terminals before relaying CLI calls or hooks.
+import { randomUUID } from "node:crypto";
+import { basename, isAbsolute, resolve } from "node:path";
 import type { AgentDefinition } from "@agent-bridge/adapter";
 import { type InputPart, isJsonObject, type JsonValue, JsonValueSchema, METHODS } from "@agent-bridge/protocol";
 import type { UnixLineConnection, UnixLineServer, UnixSocketTransport } from "../../platform/socket.js";
 import { AGENT_HOOKS, agentHooks, hookRule } from "../../shared/agent-hooks.js";
-import { HOOK_MAX_BODY_BYTES } from "../../shared/constants.js";
+import { HOOK_MAX_BODY_BYTES, MAX_ATTACHMENTS_PER_MESSAGE } from "../../shared/constants.js";
 import { runDetached } from "../../shared/detached.js";
 import { errorCodeForLog, type Logger, noopLogger } from "../../shared/log.js";
 import { type CliHookReply, type CliHookRequest, type CliSocketRequest, CliSocketRequestSchema, type CliSocketResponse } from "../../shared/schemas/cli-socket.js";
@@ -18,7 +20,9 @@ export interface CliSocketServerOptions {
   readonly adapters?: readonly AgentDefinition[];
   readonly transport: UnixSocketTransport;
   readonly resolveTerminalHook?: (hook: CliHookRequest) => Promise<string | undefined>;
-  readonly uploadFile?: (path: string) => Promise<{ ok: true; part: InputPart } | { ok: false; error: NodeError }>;
+  readonly sessionDirectory?: (session: string) => string | undefined;
+  readonly cancelTransfer?: (transfer: string) => Promise<void>;
+  readonly uploadFile?: (path: string, transfer?: string) => Promise<{ ok: true; part: InputPart } | { ok: false; error: NodeError }>;
   readonly receiveHook?: (session: string, body: string) => Promise<CliHookReply>;
   readonly sessionAgent?: (session: string) => string | undefined | Promise<string | undefined>;
   readonly control: Pick<ControlLink, "requestCliCall">;
@@ -30,6 +34,8 @@ export class CliSocketServer {
   readonly #hooks: typeof AGENT_HOOKS;
   readonly #transport: UnixSocketTransport;
   readonly #resolveTerminalHook: CliSocketServerOptions["resolveTerminalHook"];
+  readonly #sessionDirectory: CliSocketServerOptions["sessionDirectory"];
+  readonly #cancelTransfer: CliSocketServerOptions["cancelTransfer"];
   readonly #uploadFile: CliSocketServerOptions["uploadFile"];
   readonly #receiveHook: CliSocketServerOptions["receiveHook"];
   readonly #sessionAgent: CliSocketServerOptions["sessionAgent"];
@@ -40,6 +46,8 @@ export class CliSocketServer {
   #server: UnixLineServer | undefined;
 
   constructor(options: CliSocketServerOptions) {
+    this.#sessionDirectory = options.sessionDirectory;
+    this.#cancelTransfer = options.cancelTransfer;
     this.#uploadFile = options.uploadFile;
     this.#socketPath = options.socketPath;
     this.#hooks = options.adapters ? agentHooks(options.adapters) : AGENT_HOOKS;
@@ -121,11 +129,11 @@ export class CliSocketServer {
     }
     let params = req.params;
     if (req.files) {
-      const attached = await this.#attachFiles(req.op, params, req.files);
+      const attached = await this.#attachFiles(req.op, params, req.files, session);
       if (!attached.ok) return { id: req.id, ok: false, error: attached.error };
       params = attached.params;
     }
-    const launched = req.op === "session/create" ? params : createdByTask(req.op, params);
+    const launched = req.op === "session/create" ? params : launchTarget(req.op, params);
     if (isJsonObject(launched) && launched.agent === undefined) {
       if (agent === undefined) return { id: req.id, ok: false, error: { name: "invalid_params", retryable: false, message: "create requires --agent outside a recognized session" } };
       launched.agent = agent;
@@ -135,18 +143,51 @@ export class CliSocketServer {
   }
 
   /** Local files, uploaded through the node: a prompt's go to its parts, a plugin's package is named by its `ref`. */
-  async #attachFiles(op: string, params: JsonValue, files: readonly string[]): Promise<{ ok: true; params: JsonValue } | { ok: false; error: NodeError }> {
+  async #attachFiles(op: string, params: JsonValue, files: readonly string[], session?: string): Promise<{ ok: true; params: JsonValue } | { ok: false; error: NodeError }> {
+    if (op === "plugin/call_tool" && isJsonObject(params)) return this.#toolFiles(params, files, session);
     if (op === "plugin/preview") return this.#attachPackage(params, files);
     const prompt = METHODS["session/prompt"].params.safeParse(params);
-    if (op !== "session/prompt" || !prompt.success || !isJsonObject(params)) return { ok: false, error: { name: "invalid_params" } };
+    if (!isJsonObject(params)) return { ok: false, error: { name: "invalid_params" } };
+    const forwarding = op === "plugin/forward";
+    if (!forwarding && (op !== "session/prompt" || !prompt.success)) return { ok: false, error: { name: "invalid_params" } };
     if (!this.#uploadFile) return { ok: false, error: { name: "host_unreachable" } };
-    const parts = [...prompt.data.parts];
+    const parts: InputPart[] = [];
     for (const file of files) {
       const uploaded = await this.#uploadFile(file);
       if (!uploaded.ok) return uploaded;
       parts.push(uploaded.part);
     }
-    return { ok: true, params: JsonValueSchema.parse({ ...params, ...prompt.data, parts }) };
+    if (forwarding) return { ok: true, params: JsonValueSchema.parse({ ...params, files: parts }) };
+    if (!prompt.success) return { ok: false, error: { name: "invalid_params" } };
+    return {
+      ok: true,
+      params: JsonValueSchema.parse({ ...params, ...prompt.data, parts: [...prompt.data.parts, ...parts] }),
+    };
+  }
+
+  async #toolFiles(params: JsonValue, files: readonly string[], session?: string): Promise<{ ok: true; params: JsonValue } | { ok: false; error: NodeError }> {
+    if (!isJsonObject(params) || files.length > MAX_ATTACHMENTS_PER_MESSAGE) return { ok: false, error: { name: "invalid_params" } };
+    if (!this.#uploadFile) return { ok: false, error: { name: "host_unreachable" } };
+    const cwd = session && this.#sessionDirectory?.(session);
+    const transfer = randomUUID();
+    let complete = false;
+    try {
+      for (const file of files) {
+        const path = isAbsolute(file) ? file : cwd && resolve(cwd, file);
+        if (!path) return { ok: false, error: { name: "invalid_arguments", reason: "Use an absolute file path for " + basename(file) + "." } };
+        const uploaded = await this.#uploadFile(path, transfer);
+        if (!uploaded.ok) {
+          const name = basename(file).replace(/\p{Cc}/gu, "_");
+          const hint = uploaded.error.name === "attachment_too_large" ? "Choose a smaller file." : "Check the path and read permissions. Choose a regular file.";
+          const reason = name + " (" + uploaded.error.name + "). " + hint;
+          return { ok: false, error: { name: "invalid_arguments", reason, message: reason } };
+        }
+      }
+      complete = true;
+      return { ok: true, params: { ...params, transfer } };
+    } finally {
+      if (!complete) await this.#cancelTransfer?.(transfer).catch(() => this.#log.warn("plugin_upload_cancel_failed", {}));
+    }
   }
 
   async #attachPackage(params: JsonValue, files: readonly string[]): Promise<{ ok: true; params: JsonValue } | { ok: false; error: NodeError }> {
@@ -218,8 +259,9 @@ export class CliSocketServer {
 }
 
 /** The session a scheduled task will open, as `cove task create` and `edit` describe it. */
-function createdByTask(op: string, params: JsonValue): JsonValue | undefined {
+function launchTarget(op: string, params: JsonValue): JsonValue | undefined {
   if (!isJsonObject(params)) return undefined;
+  if (op === "plugin/forward" && isJsonObject(params.target) && params.target.kind === "new_session") return params.target;
   const holder = op === "task/create" ? params : op === "task/update" ? params.changes : undefined;
   const action = isJsonObject(holder) ? holder.action : undefined;
   return isJsonObject(action) && action.kind === "create" ? action : undefined;

@@ -1,9 +1,9 @@
 // What a plugin says about itself: `cove-plugin.json`, a library's `cove-library.json`, and the messages of the
 // plugin protocol that carry user-visible data (docs/architecture/plugin-protocol.md). Unknown fields are ignored.
-import { JsonObjectSchema, openEnum } from "@agent-bridge/protocol";
+import { JsonObjectSchema, JsonValueSchema, openEnum } from "@agent-bridge/protocol";
 import * as z from "zod";
-
 import {
+  CARD,
   PLUGIN_EVENT_BODY_MAX_CHARS,
   PLUGIN_EVENT_SUMMARY_MAX_CHARS,
   PLUGIN_EVENT_TITLE_MAX_CHARS,
@@ -13,6 +13,7 @@ import {
   PLUGIN_TEXT_MAX_CHARS,
   PLUGIN_TOOL_NAME_MAX_CHARS,
 } from "../../shared/constants.js";
+import { pluginFileFields } from "./plugin-files.js";
 
 const Text = z.string().trim().min(1).max(PLUGIN_TEXT_MAX_CHARS);
 const Slug = z
@@ -55,10 +56,22 @@ export const PluginToolSchema = z.object({
   title: Text,
   description: z.string().trim().min(1),
   access: openEnum(["read", "write"], "`read` changes nothing outside; everything else, and nothing said, counts as a write.").optional(),
+  choices: z.array(z.string().min(1).max(CARD.id)).max(CARD.blocks).optional(),
+  confirm: z.boolean().optional().describe("Each agent or CLI call needs a separate decision in the app."),
   input_schema: JsonObjectSchema.describe("JSON Schema of the arguments, as in MCP."),
 });
 export type PluginTool = z.infer<typeof PluginToolSchema>;
 
+export function choiceProperty(tool: PluginTool, id: string) {
+  if (pluginFileFields(tool.input_schema).has(id)) return;
+  const props = tool.input_schema.properties;
+  if (!props || typeof props !== "object" || Array.isArray(props) || !Object.hasOwn(props, id) || id === "__proto__") return;
+  const p = props[id];
+  if (!p || typeof p !== "object" || Array.isArray(p)) return;
+  if (p.type === "string") return { multi: false, minimum: 1 };
+  const items = p.items;
+  if (p.type === "array" && items && typeof items === "object" && !Array.isArray(items) && items.type === "string") return { multi: true, minimum: typeof p.minItems === "number" ? p.minItems : 0 };
+}
 function unique<T>(items: readonly T[], key: (item: T) => string): boolean {
   return new Set(items.map(key)).size === items.length;
 }
@@ -68,6 +81,10 @@ export const PluginManifestSchema = z.object({
   id: PluginKey,
   name: Text,
   description: Text,
+  icon_ground: z
+    .string()
+    .regex(/^#[a-fA-F0-9]{6}$/)
+    .optional(),
   icon: z.string().min(1).optional().describe("A square PNG in the plugin's folder."),
   version: z.string().regex(/^\d+\.\d+\.\d+$/),
   cove: z
@@ -91,7 +108,12 @@ export const PluginManifestSchema = z.object({
     .refine((events) => unique(events, (event) => event.type))
     .default([]),
   tools: z
-    .array(PluginToolSchema)
+    .array(
+      PluginToolSchema.refine(
+        (t) => !t.choices || (t.confirm && unique(t.choices, (k) => k) && t.choices.every((id) => choiceProperty(t, id))),
+        "choices must name distinct string or string-array properties of a confirmed tool",
+      ),
+    )
     .max(PLUGIN_FIELDS_MAX)
     .refine((tools) => unique(tools, (tool) => tool.name))
     .default([]),
@@ -122,6 +144,7 @@ export const PluginEventInputSchema = z.object({
   title: clipped(PLUGIN_EVENT_TITLE_MAX_CHARS).refine((title) => title.trim() !== ""),
   summary: clipped(PLUGIN_EVENT_SUMMARY_MAX_CHARS).optional(),
   body: clipped(PLUGIN_EVENT_BODY_MAX_CHARS).optional(),
+  blocks: JsonValueSchema.optional().describe("Optional read-only blocks. Invalid blocks fall back to the body."),
   link: PluginLinkSchema.optional().catch(undefined),
   actor: PluginActorSchema.optional(),
 });

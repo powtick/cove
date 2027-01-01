@@ -6,7 +6,7 @@ import { type Context, type CoveEvent, emit, loginExpired, run } from "./cove.ts
 
 const MINUTE = 60_000;
 let context: Context;
-let notes: { id: string; text: string; at: string }[] = [];
+let notes: { book?: string; id: string; text: string; at: string }[] = [];
 
 /** The event of one minute. Its number is its id and its cursor, so nothing is missing or double after a restart. */
 export function tick(minute: number): CoveEvent {
@@ -83,15 +83,36 @@ if (import.meta.main) {
       { value: "work", label: "Work" },
       { value: "home", label: "Home" },
     ],
+    preview(name, { text }) {
+      if (name !== "add") throw new Error("Unknown action");
+      return {
+        title: "Add a note",
+        verb: "Add",
+        blocks: [
+          { kind: "fields", items: [{ label: "Account", value: context.account?.name ?? "Local" }] },
+          { kind: "text", text: String(text) },
+          {
+            kind: "choice",
+            id: "book",
+            label: "Notebook",
+            options: [
+              { id: "personal", label: "Personal", recommended: true },
+              { id: "work", label: "Work" },
+            ],
+          },
+        ],
+      };
+    },
     tools: {
-      list: () => (notes.length === 0 ? "There are no notes yet." : notes.map((note) => `- ${note.text}`).join("\n")),
-      add: async ({ text }, caller) => {
-        const note = { id: `note-${crypto.randomUUID()}`, text: String(text), at: new Date().toISOString() };
+      list: () => (notes.length === 0 ? "There are no notes yet." : notes.map((note) => `- [${note.book ?? "personal"}] ${note.text}`).join("\n")),
+      add: async ({ text, book = "personal" }, caller) => {
+        if (!caller.approved) throw new Error("Approve the note in Cove first.");
+        const note = { book: String(book), id: `note-${crypto.randomUUID()}`, text: String(text), at: new Date().toISOString() };
         notes.push(note);
         const path = file();
         if (path) await writeFile(path, JSON.stringify(notes));
         console.error(`A note from ${caller.session ?? caller.device ?? "somewhere"}`);
-        await emit({ id: note.id, at: note.at, type: "note_added", source: { id: "notes", name: "Notes" }, title: note.text });
+        await emit({ id: note.id, at: note.at, type: "note_added", source: { id: note.book, name: note.book }, title: note.text });
         return "Added.";
       },
     },

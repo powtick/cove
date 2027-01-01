@@ -77,6 +77,7 @@ export const PostedSchema = z
     interaction_kind: PushBodySchema.shape.interaction_kind,
     background: PushBodySchema.shape.background,
     task: PushBodySchema.shape.task,
+    event: PushBodySchema.shape.event,
     title: z.string().describe("The session's title, or the scheduled task's name."),
     device: z.string().describe("The device's name."),
     preview: z.string().max(NOTIFY_PREVIEW_MAX_CHARS).optional().describe("Short preview of the request, reply or error. For a dialog, only the screen title is shown."),

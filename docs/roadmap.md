@@ -46,6 +46,8 @@ As of 2026-12-14, on the backend and on both the desktop and iPhone apps unless 
 
 ## Later
 
+- **Plugin events**. Reuse one conversation for every update with the same key. Close an Inbox item when it is handled in the original service. Offer sources that have yet to send their first event.
+
 - More agents as ABP adapters arrive.
 - Other terminal managers such as tmux, one terminal host adapter each.
 - Assistant, memory (markdown files with an index) and todos on the hub's operation set.

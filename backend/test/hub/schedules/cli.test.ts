@@ -48,7 +48,7 @@ test("a directory becomes its checkout, a new worktree its repository", async ()
 test("a command keeps its form, an unknown session is refused", async () => {
   expect(await create({ kind: "create", agent: "shell", form: "terminal", place: { cwd: path.home } })).toMatchObject({ action: { agent: "shell", form: "terminal", workspace: ids.plainWorkspace } });
   expect(await create({ kind: "send", session: ids.missing })).toBe("not_found");
-  expect(await create({ kind: "send", session: ids.archivedSession })).toBe("archived");
+  expect(await create({ kind: "send", session: ids.archivedSession })).toMatchObject({ action: { kind: "send", session: ids.archivedSession } });
   expect(await create({ kind: "send", session: ids.session })).toMatchObject({ action: { kind: "send", session: ids.session } });
 });
 

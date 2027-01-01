@@ -75,6 +75,7 @@ export interface Attachment {
   previewText?: string;
 }
 export interface Turn {
+  events?: import("./data/event-delivery").DeliveredEvent[];
   wake?: { source?: string; key?: string; text?: string };
   switched?: { model: string; at: string };
   /** Which turn it is whatever loads above it (in the App: its first item, or the input it shows); the samples' go by their place. */

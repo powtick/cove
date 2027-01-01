@@ -11,12 +11,12 @@ The `cove` command-line tool is forwarded by the local node to the hub for execu
 Sending letters, answering cards, renaming, interrupting and closing go through `cli_call` into the same gateway as the app; the method whitelist is in [API §3.1](api.md#31-abp-native-methods-gateway-authenticates-then-hands-to-the-aggregator).
 
 ```sh
-cove create "task" [--agent claude|codex|agy] [--on device] [--cwd dir] [--worktree name] [--new-worktree [--branch existing | --new-branch new] [--base ref]] [--name name] [--title title] [--mode mode] [--service provider] [--model model] [--effort level] [--report on|off] [--wait]
+cove create "task" [--event plugin:id]... [--agent claude|codex|agy] [--on device] [--cwd dir] [--worktree name] [--new-worktree [--branch existing | --new-branch new] [--base ref]] [--name name] [--title title] [--mode mode] [--service provider] [--model model] [--effort level] [--report on|off] [--wait]
 cove ls [--all] [--by <session>|me]
 cove get [session]
 cove rename <session> <title> [--request-id <id>]
 cove read <session> [--turns N] [--screen]
-cove send <session> "…" [--file path]... [--now] [--report on|off] [--wait]
+cove send (<session>|--topic name-or-id) "…" [--event plugin:id]... [--file path]... [--now] [--report on|off] [--wait]
 cove send --cancel <letter>
 cove wait <session>... [--any] [--timeout seconds]
 cove agent send <session> <agent-id> "message" [--request-id <id>]
@@ -35,9 +35,11 @@ cove repo branches [--query text] [--cwd dir] [--on device] [--limit N] [--after
 cove answer <session> <request> [<option>...] [--text "…"] [--reason "…"] [--persist]
 cove keys <session> <key>...
 cove events [session]...
+cove help [<command>]
 cove --skill
 ```
 
+- **The skill and the help** come from one command table. Every session that opens the skill pays for all of it, so it explains only the commands that sessions use, names the ones that set up or run Cove (`setup` in the table), and stays under the size a test sets. `cove help <command>`, or the command followed by `--help`, prints everything about one command or a group such as `task`, with its errors. `cove help call` lists the operations of `cove call` and `cove help errors` every error and exit code. `cove --help` gives each command one sentence.
 - **Session attribution** is given by `ABP_SESSION_ID`. Commands routed through the node and hooks use `cli.sock` (0600). [Local hub administration](overview.md#one-set-of-operations-many-entry-points) runs under the same system account through a separate socket. The node checks the session number against running local terminals, and the hub then checks the device the session belongs to. If the session number is unknown, has ended, or belongs to another device, the node returns `invalid_credentials`. In that case, check the current terminal's session number and the device the session is on.
 - Takeover does not change the process environment. Ordinary commands inherit the Cove ordinary shell session number and run as that shell session; in an external terminal without a session number they run as the device itself. Only hooks are routed by the terminal's foreground process to the [adopted agent session](sessions.md#how-hooks-attach-and-agents-started-by-hand). The session ID provides attribution, audit identity and context defaults. Agents in sessions and the device owner have identical CLI permissions. See [Identity and entry points](overview.md#one-set-of-operations-many-entry-points).
 - **Use `cove send`, not `hc send`**: to message a Cove session and read replies, always use `cove send`, `cove read`, etc., which record an audit and stamp the source through the hub; the terminal manager's own `hc send` types straight into the terminal and bypasses these. This is stated in `cove --skill`.
@@ -52,7 +54,7 @@ cove --skill
 - **Session addressing**: accepts a session id (such as `s7`) or a name given by `--name` (unique among active sessions in the domain, 1–32 of `a-z 0-9 - _`). A malformed value returns `invalid_params`; a duplicate name returns `name_taken`. Archiving releases the name. On resume, if the original name is free it is kept; if taken, the session continues under its original id, the old session's name is removed, and the response's `dropped_name` returns the original name. Lookup goes by id first, then active sessions; when only archived matches exist, a single match can be operated by name, multiple matches return `conflict`, and an id can be used to specify one. `get` without a session refers to itself; `ls --all` includes archived sessions.
 
 ## Core subcommand semantics
-
+`cove send --topic` addresses the current lead. Both `send` and `create` accept repeated `--event plugin:id`. The CLI uses `plugin/forward` with the authenticated caller, queues a busy target and leaves the owner’s Inbox unchanged. Read the full record with `cove plugin events mail --event id`.
 ### Changing a session title (`rename`)
 
 People and agents can use `cove rename` on any session in the domain, including archived sessions. The CLI joins words with spaces and trims the ends. A blank title returns `invalid_params`. Use `--` before a title that looks like an option.
@@ -94,7 +96,7 @@ cove read "$peer"
   - An offline node or lost connection returns `host_unreachable`. The node refuses to remove the main checkout (`is_main_worktree`) or one with live sessions (`worktree_has_sessions`). For `uncommitted_changes`, save the changes first or pass `--force` to discard them. If Git cannot remove the checkout, `git_failed` carries its message.
 - **`repo branches`**: lists the branches of the project of the current directory (or `--cwd`): local branches first, then remote branches, each sorted by name; a remote branch is written as `<remote>/<branch>`, and when a local branch of the same name exists only the local one is listed; a branch checked out by some worktree carries that worktree's id. `--query` filters by name, `--on` specifies the device, and paging uses `--limit` and `--after`. Not being in a registered project returns `not_found`; an ordinary directory returns `not_a_repo`.
 
-Example: dispatch an agent in a new worktree (the same passage appears in `cove --skill` and `cove --help`). In a registered Git project, list branches, create a branch and worktree with a free name, open a session in it, and wait for this turn to end:
+Example: dispatch an agent in a new worktree (the same passage appears in the `cove` skill and `cove --help`). In a registered Git project, list branches, create a branch and worktree with a free name, open a session in it, and wait for this turn to end:
 
 ```sh
 cove repo branches --limit 5
@@ -102,9 +104,7 @@ cove worktree create --name fix-login --new-branch fix-login
 cove create "Fix the redirect after login" --worktree fix-login --name login
 cove wait login
 ```
-
 You can also create the worktree and open the session in one step:
-
 ```sh
 cove create "Fix the redirect after login" --new-worktree --worktree login-review --new-branch login-review --name review-login
 ```

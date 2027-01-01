@@ -6,7 +6,9 @@ import { fill, type Matter } from "../shared";
  * words it came in. Unlike a notification it names the command or file a permission is for.
  */
 export function entryText(strings: NoticeStrings, entry: Matter): string {
+  if (entry.event) return entry.title;
   const said = entry.preview?.trim();
+  if (entry.card === "plugin" && said) return said;
   if (entry.kind === "pending") {
     if (entry.card === "permission") return said ? fill(strings.inbox.approve, { what: said }) : strings.inbox.approveAny;
     if (entry.card === "question" && said) return said;

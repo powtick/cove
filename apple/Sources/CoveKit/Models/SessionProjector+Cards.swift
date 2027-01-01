@@ -339,7 +339,8 @@ extension SessionProjector {
             result.append(
                 SendingMessageProjection(
                     id: input.id,
-                    text: letterText(extractText(from: input.parts), ext: input.ext),
+                    text: EventDelivery(input.ext)?.preview
+                        ?? letterText(extractText(from: input.parts), ext: input.ext),
                     attachments: extractTimelineAttachments(from: input.parts, inputID: input.id),
                     timestampISO: input.createdAt.rawValue,
                     retryRevision: retryRevision(for: input, pause: snapshot?.session.queuePaused),
@@ -378,7 +379,8 @@ extension SessionProjector {
             result.append(
                 QueuedInputProjection(
                     id: input.id,
-                    text: letterText(extractText(from: input.parts), ext: input.ext),
+                    text: EventDelivery(input.ext)?.preview
+                        ?? letterText(extractText(from: input.parts), ext: input.ext),
                     attachmentCount: countAttachments(in: input.parts),
                     canSteer: canSteer && input.state == .queued && (input.native != true || input.id == last),
                     editable: input.state == .queued && (input.native != true || input.id == last),

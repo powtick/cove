@@ -63,10 +63,10 @@ export function failureText(t: Translate, error: unknown, fallback: string): { r
 }
 
 /** “Lark · Send a message” for `cove: lark__send`; undefined for any other tool, and once the plugin is gone. */
-export function pluginToolName(plugins: readonly Plugin[], mcp: { readonly server: string; readonly tool: string } | undefined): string | undefined {
+export function pluginTool(plugins: readonly Plugin[], mcp: { readonly server: string; readonly tool: string } | undefined) {
   if (mcp?.server !== PLUGIN_TOOL_SERVER) return undefined;
   const at = mcp.tool.indexOf("__");
   const plugin = plugins.find((one) => one.key === mcp.tool.slice(0, at));
   const title = plugin?.tools.find((tool) => tool.name === mcp.tool.slice(at + 2))?.title;
-  return plugin && title ? `${plugin.name} · ${title}` : undefined;
+  return plugin && title ? { icon: plugin.icon, title: plugin.name + " · " + title } : undefined;
 }

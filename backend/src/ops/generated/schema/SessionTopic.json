@@ -11,6 +11,10 @@
     "name": {
       "type": "string"
     },
+    "repo": {
+      "description": "Checkout of the main session, on the destination list.",
+      "type": "string"
+    },
     "home": {
       "$ref": "TopicHome.json"
     },

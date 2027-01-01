@@ -192,17 +192,26 @@ public enum TaskAction: Codable, Hashable, Sendable {
 
     public struct Send: Codable, Hashable, Sendable {
         public var session: String
+        /// Resolve its current main session at launch.
+        public var topic: String?
         public var prompt: String
         public var attachments: [TaskAction.Send.AttachmentSend]
 
-        public init(session: String, prompt: String, attachments: [TaskAction.Send.AttachmentSend]) {
+        public init(
+            session: String,
+            topic: String? = nil,
+            prompt: String,
+            attachments: [TaskAction.Send.AttachmentSend]
+        ) {
             self.session = session
+            self.topic = topic
             self.prompt = prompt
             self.attachments = attachments
         }
 
         private enum CodingKeys: String, CodingKey {
             case session
+            case topic
             case prompt
             case attachments
             case _tag = "kind"
@@ -211,15 +220,20 @@ public enum TaskAction: Codable, Hashable, Sendable {
         public init(from decoder: any Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
             self.session = try c.decode(String.self, forKey: .session)
+            self.topic = try c.decodeIfPresent(String.self, forKey: .topic)
             self.prompt = try c.decode(String.self, forKey: .prompt)
             self.attachments = try c.decode([TaskAction.Send.AttachmentSend].self, forKey: .attachments)
             if self.session.utf16.count < 1 { throw schemaViolation("session must have at least 1 characters", at: c.codingPath + [CodingKeys.session]) }
+            if let v = self.topic {
+                if v.utf16.count < 1 { throw schemaViolation("topic must have at least 1 characters", at: c.codingPath + [CodingKeys.topic]) }
+            }
         }
 
         public func encode(to encoder: any Encoder) throws {
             var c = encoder.container(keyedBy: CodingKeys.self)
             try c.encode("send", forKey: ._tag)
             try c.encode(self.session, forKey: .session)
+            try c.encodeIfPresent(self.topic, forKey: .topic)
             try c.encode(self.prompt, forKey: .prompt)
             try c.encode(self.attachments, forKey: .attachments)
         }

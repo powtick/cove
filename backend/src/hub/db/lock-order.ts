@@ -23,6 +23,7 @@ export const LOCK_ORDER = [
   "plugin_libraries",
   "plugins",
   "plugin_events",
+  "plugin_approvals",
   "updates",
   "update_targets",
   "backups",

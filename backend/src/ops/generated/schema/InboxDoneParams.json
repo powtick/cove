@@ -13,10 +13,14 @@
       "minimum": 1,
       "maximum": 9007199254740991,
       "description": "The object's version as last read; a different one gets `conflict`."
+    },
+    "through": {
+      "description": "The last event seen when opening a plugin card, instead of the list row version.",
+      "type": "string",
+      "minLength": 1
     }
   },
   "required": [
-    "entry",
-    "version"
+    "entry"
   ]
 }

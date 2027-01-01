@@ -5,6 +5,7 @@ import { CliCreateParamsSchema } from "../../ops/cli-create.js";
 import { type CliTaskAction, CliTaskCreateParamsSchema, CliTaskUpdateParamsSchema } from "../../ops/cli-task.js";
 import { type CliHere, CliRepoBranchesParamsSchema, CliWorktreeCreateParamsSchema, CliWorktreeRemoveParamsSchema } from "../../ops/cli-worktree.js";
 import type { NewWorktree, OpParams, Place, TaskAction } from "../../ops/index.js";
+import { eventOf, TERMINAL_AGENT } from "../../ops/index.js";
 import type { SqlRunner } from "../../platform/db.js";
 import { cliLaunchMode } from "../../shared/agent-modes.js";
 import { isAbsolutePathFor, pathComparisonKey, relativePathFor } from "../../shared/path-forms.js";
@@ -13,11 +14,13 @@ import type { CoveWorkspace } from "../../shared/schemas/workspace.js";
 import { getDevice } from "../db/repos/devices.js";
 import { nodeDeviceByRef } from "../db/repos/nodes.js";
 import { resolveSessionRef } from "../db/repos/session-names.js";
+import { getTask } from "../db/repos/tasks.js";
 import { findWorktree, workspacesOf, worktreeDevice } from "../db/repos/workspaces.js";
 import { jsonObject, type NodeDeps } from "../handlers/context.js";
 import { forwardToNode } from "../handlers/worktrees.js";
 import { type Outcome, ok, refuse } from "../outcome.js";
 import { resolveProviderRef } from "../services/repo.js";
+import { namedTopic, triggerRefs } from "./cli-events.js";
 import { deviceOf, type Principal } from "./policy/principal.js";
 
 interface Root {
@@ -183,7 +186,17 @@ export async function cliWorktreeRemoveParams(db: SqlRunner, principal: Principa
 export async function cliTaskParams(deps: NodeDeps & { db: SqlRunner }, principal: Principal, method: "task/create" | "task/update", raw: JsonObject): Promise<Outcome<object>> {
   const parsed = method === "task/create" ? CliTaskCreateParamsSchema.safeParse(raw) : CliTaskUpdateParamsSchema.safeParse(raw);
   if (!parsed.success) return refuse("invalid_params");
+  if ("changes" in parsed.data) {
+    const patched = await editTargets(deps.db, parsed.data);
+    if (!patched.ok) return patched;
+  }
   const holder = "changes" in parsed.data ? parsed.data.changes : parsed.data;
+  const trigger = holder.triggers && eventOf(holder.triggers);
+  if (trigger) {
+    const resolved = await triggerRefs(deps.db, trigger);
+    if (!resolved.ok) return resolved;
+    holder.triggers = [resolved.value];
+  }
   const action = holder.action === undefined ? ok(undefined) : await cliTaskAction(deps, principal, holder.action);
   if (!action.ok) return action;
   const resolved = action.value === undefined ? {} : { action: action.value };
@@ -192,8 +205,7 @@ export async function cliTaskParams(deps: NodeDeps & { db: SqlRunner }, principa
 
 async function cliTaskAction(deps: NodeDeps & { db: SqlRunner }, principal: Principal, action: CliTaskAction): Promise<Outcome<TaskAction>> {
   if (action.kind === "send") {
-    const session = await resolveSessionRef(deps.db, action.session);
-    return session.ok ? ok({ ...action, session: session.value }) : session;
+    return taskTarget(deps.db, action);
   }
   if (!("place" in action)) return ok(action);
   const { kind, prompt, attachments, form, ...launch } = action;
@@ -217,4 +229,32 @@ async function cliTaskAction(deps: NodeDeps & { db: SqlRunner }, principal: Prin
     prompt,
     attachments,
   });
+}
+
+async function taskTarget(db: SqlRunner, action: Extract<CliTaskAction, { kind: "send" }>): Promise<Outcome<TaskAction>> {
+  if (action.topic) {
+    const resolved = await namedTopic(db, action.topic);
+    return resolved.ok ? ok({ ...action, topic: resolved.value.id, session: resolved.value.main_session }) : resolved;
+  }
+  const session = await resolveSessionRef(db, action.session);
+  return session.ok ? ok({ ...action, session: session.value }) : session;
+}
+
+async function editTargets(db: SqlRunner, edit: ReturnType<typeof CliTaskUpdateParamsSchema.parse>): Promise<Outcome<void>> {
+  if (!edit.topic && !edit.sources) return ok(undefined);
+  const current = await getTask(db, edit.task);
+  if (!current) return refuse("not_found");
+  if (edit.sources) {
+    const filter = eventOf(current.triggers);
+    if (!filter || edit.changes.triggers) return refuse("invalid_params", { message: "Use --source with a plugin event trigger." });
+    edit.changes.triggers = [{ ...filter, sources: edit.sources.map((id) => ({ id, name: id })) }];
+    delete edit.sources;
+  }
+  if (edit.topic) {
+    if ((current.action.kind === "create" && current.action.agent === TERMINAL_AGENT) || edit.changes.action) return refuse("invalid_params");
+    const { prompt, attachments } = current.action;
+    edit.changes.action = { kind: "send", topic: edit.topic, session: edit.topic, prompt, attachments };
+    delete edit.topic;
+  }
+  return ok(undefined);
 }

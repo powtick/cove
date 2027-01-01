@@ -1,6 +1,6 @@
 import type { Plugin, PluginLibrary } from "@cove/backend/ops";
 import { ChevronDown, Ellipsis, ExternalLink, Folder, Link, Plus, RefreshCw, Trash2 } from "lucide-react";
-import { type ReactNode, useEffect } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useRef } from "react";
 import { runDetached } from "../../../shared/detached";
 import { useT } from "../i18n";
 import { PageBar } from "../nav/PageBar";
@@ -14,7 +14,7 @@ import { PluginDialogs } from "./Dialogs";
 import { PluginIcon, RowFailure } from "./Parts";
 import { applyRemedy, PluginMenu } from "./PluginMenu";
 import { PluginPage } from "./PluginPage";
-import { addFolder, attempt, loadLibraries, offeredBy, startUpgrade, usePluginPages } from "./store";
+import { addFolder, attempt, loadLibraries, type OpenPage, offeredBy, rowOf, startUpgrade, usePluginPages } from "./store";
 import { remedyLabel, troubleOf } from "./text";
 
 /** A library read longer ago than this is read again when the page opens. */
@@ -36,15 +36,34 @@ export function PluginsMain() {
   );
 }
 
+/** The list comes back as it was left, with the keyboard on the row whose page was open. */
+function useLeft() {
+  const view = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const node = view.current;
+    if (!node) return;
+    const { top, row } = usePluginPages.getState().left;
+    node.scrollTop = top;
+    const opened = row !== undefined && node.querySelector<HTMLElement>(`[data-plugin-row="${CSS.escape(row)}"] > button`);
+    if (opened && document.activeElement === document.body) {
+      opened.focus({ preventScroll: true });
+      opened.scrollIntoView({ block: "nearest" });
+    }
+    return () => usePluginPages.setState({ left: { top: node.scrollTop } });
+  }, []);
+  return view;
+}
+
 function PluginsHome() {
   const t = useT();
   const domains = usePluginDomains();
   const [only] = domains;
   const single = domains.length === 1 && only;
+  const view = useLeft();
   return (
     <>
       <PageBar />
-      <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">
+      <div ref={view} className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">
         <div className="mx-auto flex max-w-gallery flex-col gap-3">
           <header className="flex min-h-heading items-center gap-1 px-1">
             <h1 className="m-0 min-w-0 flex-1 truncate text-h1 text-text">{t("plugins.title")}</h1>
@@ -94,14 +113,7 @@ function DomainPlugins({ domain, name, out }: { domain: string; name: string | n
             {offers.map((offer) => {
               const offered = offeredBy(domain, library, offer);
               return (
-                <Row
-                  key={offer.path}
-                  domain={domain}
-                  icon={offer.icon}
-                  name={offer.manifest.name}
-                  text={offer.manifest.description}
-                  onOpen={() => usePluginPages.getState().show({ kind: "offer", ...offered })}
-                >
+                <Row key={offer.path} page={{ kind: "offer", ...offered }} icon={offer.icon} name={offer.manifest.name} text={offer.manifest.description}>
                   <IconButton icon={Plus} disabled={out} label={t("plugins.installNamed", { name: offer.manifest.name })} onClick={() => usePluginPages.getState().ask({ kind: "install", offered })} />
                 </Row>
               );
@@ -193,7 +205,7 @@ function LibraryHead({ domain, library, out }: { domain: string; library: Plugin
     <>
       <header className="group/head flex min-h-heading items-center gap-tight px-1">
         <h3 className="m-0 min-w-0 truncate text-small font-semibold text-text2">{library.name}</h3>
-        <span className="opacity-0 group-focus-within/head:opacity-100 group-hover/head:opacity-100 has-data-popup-open:opacity-100">
+        <span className="opacity-0 group-has-focus-visible/head:opacity-100 group-hover/head:opacity-100 has-data-popup-open:opacity-100">
           <DropMenu
             label={t("detail.more")}
             className={MENU_BUTTON}
@@ -230,14 +242,19 @@ function PluginGrid({ label, children }: { label: string; children: ReactNode })
 }
 
 /** One plugin: its picture, its name, a line under it, and at most one action. The row itself opens its page. */
-function Row(props: { domain: string; icon: string | undefined; name: string; text: string; wrong?: boolean; faded?: boolean; onOpen: () => void; below?: ReactNode; children?: ReactNode }) {
-  const { domain, icon, name, text, wrong = false, faded = false, onOpen, below, children } = props;
+function Row(props: { page: OpenPage; icon: string | undefined; name: string; text: string; wrong?: boolean; faded?: boolean; below?: ReactNode; children?: ReactNode }) {
+  const { page, icon, name, text, wrong = false, faded = false, below, children } = props;
   return (
     <li className="flex min-w-0 flex-col">
-      <div className="group/row relative flex min-h-group items-center gap-1 rounded-card px-1 py-1 hover:bg-fill">
-        <button type="button" aria-label={name} onClick={onOpen} className="absolute inset-0 rounded-card outline-none focus-visible:inset-ring focus-visible:inset-ring-ring" />
+      <div data-plugin-row={rowOf(page)} className="group/row relative flex min-h-group items-center gap-1 rounded-card px-1 py-1 hover:bg-fill">
+        <button
+          type="button"
+          aria-label={name}
+          onClick={() => usePluginPages.getState().show(page)}
+          className="absolute inset-0 rounded-card outline-none focus-visible:inset-ring focus-visible:inset-ring-ring"
+        />
         <span className={`pointer-events-none flex min-w-0 flex-1 items-center gap-1 ${faded ? "faded" : ""}`}>
-          <PluginIcon domain={domain} icon={icon} />
+          <PluginIcon domain={page.domain} icon={icon} />
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="truncate text-base text-text">{name}</span>
             <span className={`truncate text-small ${wrong ? "text-err" : "text-text2"}`}>{text}</span>
@@ -271,13 +288,12 @@ function InstalledRow({ domain, plugin, out }: { domain: string; plugin: Plugin;
       : null;
   return (
     <Row
-      domain={domain}
+      page={{ kind: "plugin", domain, id: plugin.id }}
       icon={plugin.icon}
       name={plugin.name}
       text={trouble?.text ?? plugin.account?.name ?? plugin.description}
       wrong={trouble !== null && !trouble.quiet}
       faded={out || plugin.state === "disabled"}
-      onOpen={() => usePluginPages.getState().show({ kind: "plugin", domain, id: plugin.id })}
       below={<RowFailure at={at} />}
     >
       {action ? (
@@ -285,7 +301,7 @@ function InstalledRow({ domain, plugin, out }: { domain: string; plugin: Plugin;
           {action.label}
         </Button>
       ) : (
-        <span className="opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 has-data-popup-open:opacity-100">
+        <span className="opacity-0 group-has-focus-visible/row:opacity-100 group-hover/row:opacity-100 has-data-popup-open:opacity-100">
           <PluginMenu domain={domain} plugin={plugin} out={out} />
         </span>
       )}

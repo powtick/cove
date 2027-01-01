@@ -6,6 +6,19 @@ import Testing
 
 @Suite("Who sent a message")
 struct MessageOriginTests {
+    @Test func eventDeliveryRequiresAReceipt() {
+        let card: JSONValue = .object([
+            "id": .string("e"), "plugin": .string("p"), "name": .string("Mail"), "title": .string("Invoice"),
+            "at": .string("2026-12-11T01:00:00Z"),
+        ])
+        let delivery: JSONValue = .object(["text": .string(""), "cards": .array([card])])
+        #expect(EventDelivery(["delivery": delivery]) == nil)
+        let receipt = EventDelivery(["_cove": .object(["delivery": delivery])])
+        #expect(receipt?.text == "")
+        #expect(receipt?.events.first?.title == "Invoice")
+        #expect(receipt?.preview == "Invoice")
+    }
+
     private func project(withPeer: Bool = false, bodies: [ItemBody] = [], status: TurnStatus = .completed)
         -> ProjectedSessionDetail
     {
@@ -269,7 +282,7 @@ struct MessageOriginTests {
 
     @Test func aDeviceIsNamedOnlyWhenItIsNotTheOneReading() throws {
         let origins = try #require(project().turns.first).items.compactMap { item -> TimelineMessageOrigin? in
-            if case .userMessage(_, _, let origin, _, _) = item { return origin }
+            if case .userMessage(_, _, let origin, _, _, _) = item { return origin }
             return nil
         }
         #expect(origins == [.you(deviceName: nil), .you(deviceName: "Mac mini")])

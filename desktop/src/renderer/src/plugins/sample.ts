@@ -1,14 +1,18 @@
 // Plugins in a browser tab (the dev preview): a hub that lives in memory and answers the same requests. Signing in takes
 // any value; `wrong` is refused, to see the step come back with its error.
 import type { OpParams, OpResult, Plugin, PluginEvent, PluginLibrary, PluginLoginStep, PluginManifest, PluginOffer, PluginSettings } from "@cove/backend/ops";
+import { PluginApprovalResultSchema } from "@cove/backend/ops";
 import samplesEn from "@design/fixtures/plugins.en.json";
 import samplesZh from "@design/fixtures/plugins.json";
 import { create } from "zustand";
 import { CoveError } from "../data/link";
+import { eventData, eventDemo, receiptOf, sampleDestinations, sampleHistory } from "../events/sample";
+import { sampleCard } from "../inbox/sampleCard";
 import { recordAction, useStore } from "../store";
 import type { Ask, PluginOp } from "./api";
 
 interface Kept {
+  readonly inbox?: OpResult<"plugin/get">["inbox"];
   readonly manifest: PluginManifest;
   readonly settings: PluginSettings;
   readonly events: readonly PluginEvent[];
@@ -79,6 +83,21 @@ function fresh(): Sample {
       kept[id] = { manifest, settings, has_data, events: kind === "github" ? events.map((event, n) => eventOf(id, n, event)) : [] };
     }
   }
+  if (typeof location !== "undefined" && new URLSearchParams(location.search).has("card") && plugins.studio && manifests.github) {
+    const manifest = {
+      ...manifests.github,
+      name: sampleCard(useStore.getState().lang).plugin,
+      id: "mail",
+      version: "0.2.1",
+      description: sampleCard(useStore.getState().lang).title,
+      tools: [],
+      config: [],
+      hosts: [],
+      events: eventDemo() ? [eventData(useStore.getState().lang).type] : [],
+    };
+    plugins.studio.mail = viewOf("mail", "mail", manifest, { icon: "mail", account: { id: "sample", name: "team@example.org" } });
+    kept.mail = { manifest, settings: {}, inbox: manifest.events.map(({ type }) => ({ type })), events: eventDemo() ? sampleHistory(useStore.getState().lang) : [], has_data: false };
+  }
   return { plugins, kept, libraries: { [library.domain]: [{ ...from, offers }] } };
 }
 
@@ -87,6 +106,26 @@ usePluginSample.setState(fresh());
 useStore.subscribe((s, prev) => {
   if (s.dataset !== prev.dataset || s.lang !== prev.lang) usePluginSample.setState(fresh());
 });
+
+/** Those received up to an event, itself first: they are kept the newest first. */
+export const since = (events: readonly PluginEvent[], through: string) =>
+  events.slice(
+    Math.max(
+      0,
+      events.findIndex((event) => event.id === through),
+    ),
+  );
+
+/** What a card showed of an entry becomes one of its own; what came later stays. */
+export function splitEntry(plugin: string, entry: string, through: string): string {
+  const part = `${entry}/${through}`;
+  const kept = usePluginSample.getState().kept[plugin];
+  if (kept) {
+    const shown = new Set(since(kept.events, through));
+    usePluginSample.setState((s) => ({ kept: { ...s.kept, [plugin]: { ...kept, events: kept.events.map((e) => (e.entry === entry && shown.has(e) ? { ...e, entry: part } : e)) } } }));
+  }
+  return part;
+}
 
 const form = (): PluginLoginStep => ({ kind: "form", fields: data().login });
 
@@ -173,18 +212,58 @@ class Domain {
     return added;
   }
 
-  events({ plugin, type, after, limit = 50 }: OpParams<"plugin/events">): OpResult<"plugin/events"> {
-    const all = (usePluginSample.getState().kept[plugin]?.events ?? []).filter((event) => type === undefined || event.type === type);
+  events({ plugin, type, after, event: id, entry, through, source, key, with_sources, limit = 50 }: OpParams<"plugin/events">): OpResult<"plugin/events"> {
+    const received = usePluginSample.getState().kept[plugin]?.events ?? [];
+    const seen = through === undefined ? received : since(received, through);
+    const ofType = seen.filter((event) => type === undefined || event.type === type);
+    const all = ofType.filter((e) => (!id || id === e.id) && (!entry || e.entry === entry) && (!key || key === e.key) && (!source || source === e.source?.id));
+    const sources = [...new Map(ofType.flatMap((e) => (e.source ? [[e.source.id, e.source] as const] : []))).values()];
     const from = after === undefined ? 0 : all.findIndex((event) => event.id === after) + 1;
     const items = all.slice(from, from + limit);
     const last = items.at(-1);
-    return { items: [...items], cursor: { epoch: 1, seq: 0 }, ...(last && from + limit < all.length && { next: last.id }) };
+    return {
+      items: [...items],
+      total: all.length,
+      ...(with_sources && { sources }),
+      cursor: { epoch: 1, seq: 0 },
+      ...(last && from + limit < all.length && { next: last.id }),
+      ...(id !== undefined && items[0] && this.#about(items[0], received)),
+    };
+  }
+
+  /** What only a card asks for: where an event can go, how many wait with it, and its last hand-over. */
+  #about(event: PluginEvent, received: readonly PluginEvent[]): Partial<OpResult<"plugin/events">> {
+    const { snap, lang } = useStore.getState();
+    const receipt = receiptOf(event.id);
+    return {
+      destinations: sampleDestinations(snap, lang, event, received),
+      ...(event.entry !== undefined && { entry_count: since(received, event.id).filter((e) => e.entry === event.entry).length }),
+      ...(receipt !== undefined && { delivery_id: receipt }),
+    };
   }
 
   test(ref: string, type: string): PluginEvent {
-    const { manifest, events } = usePluginSample.getState().kept[ref] ?? {};
-    const name = manifest?.events.find((one) => one.type === type)?.name ?? type;
-    const event: PluginEvent = { id: `${ref}-test-${events?.length ?? 0}`, plugin: ref, type, at: now(), received_at: now(), title: name, test: true };
+    const { manifest, events, inbox } = usePluginSample.getState().kept[ref] ?? {};
+    const kind = manifest?.events.find((one) => one.type === type);
+    const name = kind?.name ?? type;
+    const rule = inbox?.find((one) => one.type === type);
+
+    const event: PluginEvent = {
+      id: `${ref}-test-${events?.length ?? 0}`,
+      plugin: ref,
+      type,
+      at: now(),
+      received_at: now(),
+      title: name,
+      ...kind?.sample,
+      test: true,
+    };
+    if (rule && (!rule.sources || rule.sources.some((s) => s.id === event.source?.id))) {
+      // One of the same thread joins those that wait.
+      const thread = events?.find((e) => e.entry !== undefined && e.key !== undefined && e.key === event.key && e.source?.id === event.source?.id);
+      event.entry = thread?.entry ?? ref + "-pending-" + events?.length;
+      event.version = 1;
+    }
     this.put(this.find(ref), { events: [event, ...(events ?? [])] });
     return event;
   }
@@ -196,7 +275,7 @@ const ANSWERS: Answers = {
   "plugin/get": (domain, { plugin }) => {
     const kept = usePluginSample.getState().kept[plugin];
     if (!kept) throw new CoveError("not_found");
-    return { plugin: domain.find(plugin), manifest: kept.manifest, settings: kept.settings, has_data: kept.has_data === true };
+    return { plugin: domain.find(plugin), manifest: kept.manifest, settings: kept.settings, inbox: kept.inbox ?? [], has_data: kept.has_data === true };
   },
   "plugin/library_list": (domain) => ({ items: [...domain.libraries()] }),
   "plugin/library_add": (domain, { url }) => ({ library: domain.addLibrary(url) }),
@@ -216,8 +295,15 @@ const ANSWERS: Answers = {
     const manifest = data().newer[found.kind] ?? (data().manifests[found.kind] as PluginManifest);
     return domain.put({ ...found, installed_version: update ?? found.installed_version }, { manifest });
   },
-  "plugin/update": (domain, { plugin, settings, enabled }) => {
+  "plugin/update": (domain, { plugin, settings, enabled, inbox }) => {
     const found = domain.find(plugin);
+    if (inbox) {
+      const kept = usePluginSample.getState().kept[plugin];
+      const { enabled: on, ...rule } = inbox;
+      const rest = (kept?.inbox ?? []).filter((r) => r.type !== rule.type);
+      const events = kept?.events.map((e) => (e.type !== rule.type || (on && (!rule.sources || rule.sources.some((s) => s.id === e.source?.id))) ? e : { ...e, entry: undefined })) ?? [];
+      return domain.put(found, { inbox: on ? [...rest, rule] : rest, events });
+    }
     if (settings) domain.put(found, { settings: settings as PluginSettings });
     return domain.put({ ...found, state: enabled === false ? "disabled" : domain.settled(found) });
   },
@@ -243,7 +329,15 @@ const ANSWERS: Answers = {
   },
   "plugin/recent": (domain, { plugin }) => ({ events: domain.events({ plugin, limit: 3 }).items }),
   "plugin/events": (domain, params) => domain.events(params),
+  // Who got them is worked out where the sample's sessions are (events/sample-delivery.ts).
+  "plugin/deliver": (_, { request_id }) => ({ session: "", input_id: request_id }),
   "plugin/send_test": (domain, { plugin, type }) => ({ event: domain.test(plugin, type) }),
+  "plugin/approval": () => {
+    const result = PluginApprovalResultSchema.safeParse(sampleCard(useStore.getState().lang));
+    if (!result.success) throw new CoveError("bad_response");
+    return result.data;
+  },
+  "plugin/answer": () => ({}),
   "plugin/call_tool": (_, params) => ({ content: [{ type: "text", text: JSON.stringify(params.arguments, null, 2) }] }),
   "plugin/logs": () => ({
     lines: [
@@ -254,10 +348,18 @@ const ANSWERS: Answers = {
 };
 
 /** What only reads, or was not asked by a person, stays out of the record of actions. */
-const QUIET = /\/(get|icon|library_list|events|recent|logs|config_options|preview|library_refresh)$/;
+const QUIET = /\/(approval|get|icon|library_list|events|recent|logs|config_options|preview|library_refresh)$/;
 
 export const sampleAsk: Ask = async (domain, op, params) => {
-  if (!QUIET.test(op)) recordAction({ action: op, domain, ...("plugin" in params && { plugin: String(params.plugin) }), ...("delete_data" in params && { delete_data: true }) });
+  if (!QUIET.test(op))
+    recordAction({
+      action: op,
+      domain,
+      ...("approval" in params && { entry: params.approval }),
+      ...("plugin" in params && { plugin: String(params.plugin) }),
+      ...(op === "plugin/deliver" && { sent: params as OpParams<"plugin/deliver"> }),
+      ...("delete_data" in params && { delete_data: true }),
+    });
   const answer = ANSWERS[op];
   if (!answer) throw new CoveError("not_found");
   return answer(new Domain(domain), params);

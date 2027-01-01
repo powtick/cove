@@ -17,8 +17,8 @@ const StartedResult = create.result.extend({ topic: SessionTopicSchema });
 
 export const TOPIC_OPS = {
   "topic/list": defineOp({
-    description: "The domain's topics, the oldest first.",
-    params: z.object({ ...pageParams }),
+    description: "The domain's topics, oldest first by default. Search by name or repository and use recent for newest activity first.",
+    params: z.object({ query: z.string().optional(), recent: z.boolean().optional(), agents_only: z.boolean().optional(), ...pageParams }),
     result: watchedPage(SessionTopicSchema),
     ...read,
     paged: true,

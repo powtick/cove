@@ -347,7 +347,8 @@ struct ToolStepRowView: View {
     var body: some View {
         // Closures below hold only these values, not `self` with the call's output.
         let label = ToolStepLabel(
-            icon: Self.icon(step.kind), title: model?.title(of: step) ?? step.title, isRunning: isRunning,
+            pluginLogo: model?.pluginLogo(of: step), icon: Self.icon(step.kind),
+            title: model?.title(of: step) ?? step.title, isRunning: isRunning,
             failed: step.status == .failed,
             waiting: step.waitingForAnswer || step.status == .pending, startedAtISO: step.startedAtISO,
             added: step.addedCount, removed: step.removedCount, durationMs: step.durationMs)
@@ -402,7 +403,13 @@ struct ToolStepRowView: View {
     }
 }
 
+extension EnvironmentValues {
+    @Entry var pluginCoordinator: AppCoordinator? = nil
+}
+
 private struct ToolStepLabel: View {
+    @Environment(\.pluginCoordinator) private var coordinator
+    let pluginLogo: (domain: DomainModel, plugin: Plugin)?
     let icon: String
     let title: String
     let isRunning: Bool
@@ -415,13 +422,21 @@ private struct ToolStepLabel: View {
 
     var body: some View {
         HStack(spacing: CoveTheme.Space.s1) {
-            Image(systemName: icon)
-                .foregroundStyle(isRunning ? CoveTheme.Colors.text2 : CoveTheme.Colors.text3)
-                .frame(width: CoveTheme.Size.icon)
-                .overlay(alignment: .bottomTrailing) {
-                    if failed { ToolStatusDot(dot: .error) }
+            Group {
+                if let coordinator, let pluginLogo {
+                    PluginIconView(
+                        coordinator: coordinator, domain: pluginLogo.domain, icon: pluginLogo.plugin.icon,
+                        size: CoveTheme.Size.pluginInline)
+                } else {
+                    Image(systemName: icon)
                 }
-                .accessibilityHidden(true)
+            }
+            .foregroundStyle(isRunning ? CoveTheme.Colors.text2 : CoveTheme.Colors.text3)
+            .frame(width: CoveTheme.Size.icon)
+            .overlay(alignment: .bottomTrailing) {
+                if failed { ToolStatusDot(dot: .error) }
+            }
+            .accessibilityHidden(true)
             if isRunning {
                 Text(title)
                     .truncationMode(.middle)

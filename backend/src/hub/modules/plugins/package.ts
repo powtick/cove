@@ -6,13 +6,14 @@ import { PluginLibraryFileSchema, type PluginManifest, PluginManifestSchema, typ
 import type { Archive } from "../../../platform/archive.js";
 import { sha256Hex } from "../../../platform/crypto.js";
 import { UNRELEASED_VERSION } from "../../../shared/build.js";
-import { PLUGIN_ICON_MAX_BYTES, PLUGIN_SKILL_MAX_BYTES } from "../../../shared/constants.js";
+import { PLUGIN_SKILL_MAX_BYTES } from "../../../shared/constants.js";
 import { compareVersions } from "../../../shared/release.js";
 import { type Outcome, ok, refuse } from "../../outcome.js";
 
 export const MANIFEST_FILE = "cove-plugin.json";
 export const LIBRARY_FILE = "cove-library.json";
-const PNG = [0x89, 0x50, 0x4e, 0x47];
+
+import { normalizeIcon } from "./icon.js";
 
 export interface PackageContent {
   readonly name: string;
@@ -78,10 +79,14 @@ async function readPlugin(archive: Archive, folder: string, path: string, hubVer
     if (skillText(skill) === undefined) return unusable("skill", "it must be a SKILL.md of at most 32 KB that starts with a header with a description");
   }
   if (manifest.icon === undefined) return { ok: true, offer: { path, manifest } };
-  const icon = await archive.bytes(folder + inFolder(manifest.icon));
-  if (icon === undefined) return unusable("icon", `there is no ${manifest.icon}`);
-  if (icon.byteLength > PLUGIN_ICON_MAX_BYTES || PNG.some((byte, i) => icon[i] !== byte)) return unusable("icon", "it must be a PNG of at most 64 KB");
-  return { ok: true, offer: { path, manifest, icon: sha256Hex(icon) }, icon };
+  const original = await archive.bytes(folder + inFolder(manifest.icon));
+  if (original === undefined) return unusable("icon", "there is no " + manifest.icon);
+  try {
+    const icon = normalizeIcon(original, manifest.icon_ground);
+    return { ok: true, offer: { path, manifest, icon: sha256Hex(icon) }, icon };
+  } catch (error) {
+    return unusable("icon", error instanceof Error ? error.message : "invalid PNG");
+  }
 }
 
 /** `reason: "missing"`: neither a library nor a plugin. */

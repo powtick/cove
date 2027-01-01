@@ -3,6 +3,7 @@ import { inputFinal, inputText, knownItemBody, type PendingInput, type SessionSn
 import { letterText } from "@cove/backend/ops";
 import type { StoreApi } from "zustand";
 import type { Turn } from "../conversation";
+import { deliveryPreview, eventDelivery } from "../data/event-delivery";
 import type { FeedState } from "./feed";
 import { awaitingPrompt } from "./launch";
 import { outgoingTranscript } from "./outbox";
@@ -11,7 +12,7 @@ import type { QueuedItem, TimelineContext } from "./timeline";
 function queuedItemOf(p: PendingInput): QueuedItem {
   return {
     id: p.id,
-    text: letterText(inputText(p.parts), p.ext),
+    text: deliveryPreview(p.ext) ?? letterText(inputText(p.parts), p.ext),
     fileCount: p.parts.filter((part) => part.type === "image" || part.type === "attachment").length,
     raw: p,
   };
@@ -80,7 +81,7 @@ function sendingTurnOf(input: PendingInput, ctx: TimelineContext, pause: Session
   return {
     key: `input:${input.id}`,
     from: { kind: "you", device: "", at: input.created_at },
-    text: letterText(inputText(input.parts), input.ext),
+    ...(eventDelivery(input.ext, ctx.hubId) ?? { text: letterText(inputText(input.parts), input.ext) }),
     ...(attachments.length > 0 ? { attachments } : {}),
     ...(input.state === "unknown" || input.state === "failed" ? { unsent: inputFailure(input, ctx, pause) } : { sending: true }),
   };
