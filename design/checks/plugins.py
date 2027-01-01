@@ -515,6 +515,31 @@ async def account_form(browser, base):
         await p.close()
 
 
+async def account_refresh(browser, base):
+    """An arrival during the switch refreshes the new account, even before its first read returns."""
+    p = await open_accounts(browser, base)
+    try:
+        choose = p.locator("[data-filter] button")
+        await p.evaluate("hub.hold('plugin/events')")
+        await choose.click()
+        await p.get_by_role("menuitem", name="team@example.net").last.click()
+        await p.wait_for_function("hub.held['plugin/events'].asked")
+        # Let the refresh overtake the user's read.
+        await p.evaluate("hub.pending = hub.held['plugin/events']; delete hub.held['plugin/events']")
+        await p.get_by_role("button", name="发送测试事件", exact=True).click()
+        await p.get_by_role("menuitem", name="lin@example.com").last.click()
+        await expect(choose).to_contain_text("team@example.net")
+        await p.evaluate("hub.pending.resolve()")
+        await still(p)
+        await expect(choose).to_contain_text("team@example.net")
+        await expect(p.get_by_text("1–10 / 12", exact=True)).to_be_visible()
+        inputs = await p.locator(".event-history [data-entry]").evaluate_all("rows => rows.map(r => r.dataset.entry)")
+        assert inputs == [f"account-event-{i * 3}" for i in range(10)], inputs
+        assert not p.errors, p.errors
+    finally:
+        await p.close()
+
+
 async def account_filter(browser, base):
     p = await open_accounts(browser, base)
     try:
@@ -537,6 +562,12 @@ async def account_filter(browser, base):
                 await p.get_by_role("status").first.wait_for()
                 await expect(choose).to_contain_text("全部")
                 assert await rows.all_text_contents() == before
+                # A later arrival still refreshes the account on screen after a failed switch.
+                await p.get_by_role("button", name="发送测试事件", exact=True).click()
+                await p.get_by_role("menuitem", name="lin@example.com").last.click()
+                await expect(p.get_by_text("1–10 / 37", exact=True)).to_be_visible()
+                await expect(choose).to_contain_text("全部")
+                before = await rows.all_text_contents()
         await expect(choose).to_contain_text("team@example.net")
         await expect(p.get_by_text("1–10 / 12", exact=True)).to_be_visible()
         await account_columns(p, True)
@@ -564,6 +595,7 @@ async def accounts(browser, base):
     await account_layout(browser, base)
     await account_form(browser, base)
     await account_filter(browser, base)
+    await account_refresh(browser, base)
     for failed in (True, False):
         await account_status(browser, base, failed)
     for mode in ("one", "three"):

@@ -1,6 +1,6 @@
 import type { OpResult, Plugin, PluginEvent, PluginEventType } from "@cove/backend/ops";
 import { FlaskConical } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { runDetached } from "../../../shared/detached";
 import { live } from "../data/live";
 import { keep, lookUp } from "../data/peers";
@@ -87,23 +87,36 @@ function EventTypeRow({ domain, plugin, type, rule, open, onToggle }: { domain: 
 function useReceived(domain: string, plugin: Plugin, type: string) {
   const ready = useReady(domain);
   const { id, accounts, version } = plugin;
-  const fetchPage = useCallback(
-    async (after: string | undefined, filter: string | undefined) => ({
-      ...(await ask(domain, "plugin/events", { plugin: id, type, account: filter, limit: PAGE, with_sources: true, after })),
-      filter,
-    }),
+  const first = usePluginPages.getState().place.events;
+  // A refresh can overtake the click. Until a page commits, the list still shows the old account.
+  const wanted = useRef(first?.filter);
+  const read = useCallback(
+    async (after: string | undefined) => {
+      const filter = wanted.current;
+      const result = await ask(domain, "plugin/events", { plugin: id, type, account: filter, limit: PAGE, with_sources: true, after });
+      return { ...result, filter };
+    },
     [domain, id, type],
   );
-  const read = useCallback((after: string | undefined) => fetchPage(after, usePluginPages.getState().place.events?.filter), [fetchPage]);
-  const { page, error, turn } = usePages(read, [undefined], usePluginPages.getState().place.events);
+  const { page, error, turn } = usePages(read, [undefined], first);
   useEffect(() => {
     if (page) leaveAt({ events: page });
   }, [page]);
-  const choose = useCallback((account?: string) => turn([undefined], (after) => fetchPage(after, account)), [turn, fetchPage]);
+  useEffect(() => {
+    if (error !== undefined) wanted.current = page?.filter;
+  }, [error, page]);
+  const choose = useCallback(
+    (account?: string) => {
+      wanted.current = account;
+      turn([undefined]);
+    },
+    [turn],
+  );
   const refresh = useCallback(() => {
     if (!ready) return;
-    const selected = usePluginPages.getState().place.events?.filter;
+    const selected = wanted.current;
     if (selected && (!accounts || accounts.length < 2 || !accounts.some((a) => a.id === selected))) choose();
+    else if (selected !== usePluginPages.getState().place.events?.filter) turn([undefined]);
     else turn();
   }, [ready, turn, accounts, choose]);
   // A changed filter may also have removed the pending labels.

@@ -150,10 +150,39 @@ struct PluginTests {
         await feed.filter("missing")
         #expect(feed.account == nil && feed.failure != nil)
         #expect(feed.items.count == 2 && feed.sources == [source])
+        await feed.reload()
+        #expect(feed.account == nil && feed.failure == nil && feed.items.count == 1)
+        await feed.reached(feed.items[0])
         await feed.filter("B")
         await back.resume(version: 1, accounts: ["A", "B"])
         #expect(feed.account == "B" && feed.items.map(\.id) == ["e3"] && feed.failure == nil)
     }
+    @Test func refreshDuringAccountSwitchUsesTheLatestChoice() async {
+        weak var observed: PluginEventFeed?
+        var reads: [String?] = []
+        let feed = PluginEventFeed { (account, _) async throws(PluginFailure) in
+            reads.append(account)
+            let sequence = reads.count
+            if sequence == 2 {
+                #expect(observed?.account == "A")
+                await observed?.resume(version: 2, accounts: ["A", "B"])
+            }
+            if sequence == 4 { await observed?.reload() }
+            var event = Self.event(sequence)
+            event.account = account.map { PluginAccount(id: $0, name: $0) }
+            return PluginEventsResult(items: [event], cursor: Cursor(epoch: 1, seq: 1))
+        }
+        observed = feed
+        await feed.filter("A")
+        await feed.filter("B")
+        #expect(reads == ["A", "B", "B"])
+        #expect(feed.account == "B" && feed.items.first?.account?.id == "B")
+        #expect(feed.items.first?.id == "e3")
+        await feed.filter(nil)
+        #expect(reads.suffix(2).allSatisfy { $0 == nil })
+        #expect(feed.account == nil && feed.items.first?.id == "e5")
+    }
+
     @Test func eventsAreReadAPageAtATime() async {
         var asked: [String?] = []
         let feed = PluginEventFeed { (_, after) async throws(PluginFailure) in

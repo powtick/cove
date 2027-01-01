@@ -390,6 +390,8 @@ public final class PluginEventFeed {
     private var next: String?
     private var loading = false
     private var request = 0
+    // An arrival may refresh the feed before the selected account's first page has arrived.
+    private var requestedAccount: String?
     private var retry: (account: String?, after: String?)?
     private var version: Int?
     private let read: (_ account: String?, _ after: String?) async throws(PluginFailure) -> PluginEventsResult
@@ -408,7 +410,7 @@ public final class PluginEventFeed {
     }
 
     public func resume(version: Int?, accounts: [String]) async {
-        if let account, accounts.count < 2 || !accounts.contains(account) {
+        if let requestedAccount, accounts.count < 2 || !accounts.contains(requestedAccount) {
             await filter(nil)
         } else if !isLoaded || self.version != version {
             await reload()
@@ -419,7 +421,7 @@ public final class PluginEventFeed {
     /// A new choice supersedes a pending read. Commit the choice and its first page together.
     public func filter(_ id: String?) async { await load(account: id, after: nil) }
 
-    public func reload() async { await filter(account) }
+    public func reload() async { await filter(requestedAccount) }
 
     public func again() async {
         if let retry { await load(account: retry.account, after: retry.after) }
@@ -433,6 +435,7 @@ public final class PluginEventFeed {
     private func load(account: String?, after: String?) async {
         request += 1
         let ticket = request
+        requestedAccount = account
         loading = true
         defer { if ticket == request { loading = false } }
         do {
@@ -447,6 +450,7 @@ public final class PluginEventFeed {
             isLoaded = true
         } catch {
             guard ticket == request else { return }
+            requestedAccount = self.account
             retry = (account, after)
             failure = error
         }

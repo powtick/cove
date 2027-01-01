@@ -28,13 +28,13 @@ export function usePages<T extends Read>(read: (after: string | undefined) => Pr
   const wanted = useRef(first?.trail ?? start);
   const asked = useRef(0);
   const turn = useCallback(
-    (to?: Trail, fetchPage = read) => {
+    (to?: Trail) => {
       const ticket = ++asked.current;
       if (to) wanted.current = to;
       const trail = wanted.current;
       runDetached(
         "plugins.events",
-        fetchPage(trail.at(-1)).then(
+        read(trail.at(-1)).then(
           (result) => {
             if (ticket !== asked.current) return;
             setError(undefined);
