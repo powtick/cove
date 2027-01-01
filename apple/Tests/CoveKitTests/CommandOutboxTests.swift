@@ -128,6 +128,10 @@ struct CommandOutboxTests {
         model.isSending = false
         let ids = model.queuedInputs.map(\.id)
         try #require(ids.count == 2)
+        // The time for automatic retries is over after one wait. InputRetryTests covers the attempts within it.
+        var instant = ContinuousClock.now
+        model.inputTime = InputRetryClock(
+            now: { instant }, sleep: { _ in instant += .milliseconds(SharedConstants.inputRetryWindowMs) })
         try await h.server.reject("session/prompt", with: CoveErrorData(name: "forbidden", retryable: false))
         try await h.server.reject("session/prompt", with: CoveErrorData(name: "queue_full", retryable: true))
         await model.deliverHeldMessages()
