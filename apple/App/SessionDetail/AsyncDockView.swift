@@ -314,7 +314,11 @@ private struct AsyncQuestionCardView: View {
                 Button {
                     // motion: Bottom area growing and shrinking
                     withAnimation(reduceMotion ? nil : .smooth(duration: CoveTheme.Motion.quick)) {
-                        mutate { $0.folded = true }
+                        if model.usesQuestionInbox {
+                            model.dismissAsyncQuestion(message.itemID, later: true)
+                        } else {
+                            mutate { $0.folded = true }
+                        }
                     }
                 } label: {
                     Text("Later")

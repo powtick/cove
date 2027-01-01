@@ -2,6 +2,19 @@ import AgentBridgeKit
 import Foundation
 
 extension SessionDetailModel {
+    internal struct HeldMessage {
+        let bubble: SendingMessageProjection
+        let request: Command
+        var originalAttachments: [DraftAttachmentItem] = []
+        var deferred = true
+
+        var queueRow: QueuedInputProjection {
+            // One on its way to the hub can't be withdrawn until the hub has it.
+            QueuedInputProjection(
+                id: bubble.id, text: bubble.text, attachmentCount: bubble.attachments.count, editable: deferred)
+        }
+    }
+
     /// Sends or queues the current draft text and uploaded attachments.
     ///
     /// Capture the method and input ID once so a command behind another send cannot turn into

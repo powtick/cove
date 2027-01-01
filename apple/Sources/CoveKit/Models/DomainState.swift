@@ -87,6 +87,7 @@ public final class DomainModel: Identifiable {
     public let plugins = DomainPlugins()
     /// Its topics by id, empty while the hub has the module off (docs/architecture/topics.md).
     public internal(set) var topics: [String: SessionTopic] = [:]
+    var inboxTarget: Cursor?
     /// What waits for the user, put off or not, by id (docs/architecture/inbox.md).
     var inbox: [String: InboxEntry] = [:]
     @ObservationIgnored private var cachedTaskNames: [String: String]?
@@ -324,7 +325,10 @@ public final class DomainModel: Identifiable {
         switch event {
         case .stateChanged(let state):
             connectionState = state
-            if state != .connected { finishFileWatches() }
+            if state != .connected {
+                inboxTarget = nil
+                finishFileWatches()
+            }
 
         case .preferredAddress(let address, let pin):
             if record.fingerprint == pin { record.remember(address) }
@@ -339,6 +343,7 @@ public final class DomainModel: Identifiable {
             let resetSet = Set(resets)
             for ack in acks {
                 let key = TopicKey(watchResult: ack)
+                if key.topic == .inbox { inboxTarget = resetSet.contains(key) ? nil : ack.cursor }
                 guard !resetSet.contains(key) else { continue }
                 if !key.topic.supportsReplay || cursors[key] == nil {
                     // Only initialize cursor on fresh watches; replay watches keep their prior cursor
@@ -350,9 +355,9 @@ public final class DomainModel: Identifiable {
         case .topicChanged(let change):
             apply(change)
 
-        case .topicNeedsReset:
-            // Preserve the last consistent in-memory cursor and items until list refetch replaces them.
-            break
+        case .topicNeedsReset(let key):
+            // Preserve the cache, but don't raise cards from it until the replacement is live.
+            if key.topic == .inbox { inboxTarget = nil }
 
         case .hostChanged(let host):
             launchByHost[host.host.id] = nil

@@ -51,7 +51,7 @@ struct ChatTimelineView: View {
             switches: model.switchedMessages,
             listScroll: scroll,
             asyncReplyState: { model.asyncReplyState(for: $0) },
-            isAsyncDismissed: { model.dismissedAsyncQuestions.contains($0) },
+            isAsyncDismissed: { model.activeAsyncQuestion?.itemID != $0 },
             onReplyAsync: !blocked && model.header.canComposePrompt ? { model.openAsyncReply($0) } : nil,
             onReopenAsync: !blocked && model.header.canComposePrompt ? { model.reopenAsyncQuestion($0) } : nil
         )

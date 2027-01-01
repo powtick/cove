@@ -48,7 +48,7 @@ The large image identifies the subject. Sessions use the agent mark alone, appro
 
 - **The third tab**, between “Sessions” and “Manage”, with the system's badge. Large title “Inbox”, the domain filter at the top left as on every tab. Under the title the type menu, a pill as the session list's repositories, then a system segmented control with the three tabs and their counts. In a sidebar too narrow for the counts the tabs go without them.
 - A system `List`, inset grouped, a section for each group. A topic's line unfolds its rows in place.
-- **Tapping a row pushes its session**, over the topic's main one when it is in a topic ([topics.md §8](topics.md#8-iphone-and-ipad)); one step back from a session in no topic is the inbox.
+- **Tapping a row pushes its session**, over the topic's main one when it is in a topic ([topics.md §8](topics.md#8-iphone-and-ipad)); one step back from a session in no topic is the inbox. A question that can wait opens above the composer, including when tapped in Later.
 - **Swiping a row left** shows “Later” (`text3` ground) and “Done” (`ok`), a full swipe does the one at the edge: “Done”, or “Later” for one an agent stands still for. Under Later the first is “Move Back”. The row then stays faded with “Undo” for five seconds, as in §3. VoiceOver has the same as actions of the row.
 - **iPad with its sidebar**: the segmented control at the sidebar's top has “Topics”, “Sessions” and “Inbox”, and the list is in the sidebar; a session opens in the main area.
 - A hub without the inbox in every domain: no tab, no side.
