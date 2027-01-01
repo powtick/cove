@@ -59,7 +59,10 @@ function waiting(rec: MockSessionRecord): Map<string, Found> {
     const body = knownItemBody(item.body);
     if (body?.type === "user_message") {
       const mark = item.ext?._cove_async;
-      if (isJsonObject(mark) && typeof mark.reply_to === "string") answered.add(mark.reply_to);
+      if (isJsonObject(mark) && typeof mark.reply_to === "string") {
+        answered.add(mark.reply_to);
+        continue;
+      }
       const cove = item.ext?._cove;
       const from = isJsonObject(cove) && isJsonObject(cove.from) ? cove.from.kind : undefined;
       if ((from === undefined ? body.origin === "terminal" : from === "device") && item.created_at > replied) replied = item.created_at;

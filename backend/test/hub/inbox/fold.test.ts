@@ -90,6 +90,14 @@ describe("what waits for the person", () => {
     expect(read(ask("two", 2))).toBe(0);
   });
 
+  test("a targeted answer still clears a previous end and error", () => {
+    const { read, listed } = inbox();
+    read(told(notice("done", "end", 1)), told(notice("error", "failure", 2)));
+    expect(listed()).toEqual(["done:end:open", "error:failure:open"]);
+    read({ kind: "moved", at: at(3), person: true, targeted: true });
+    expect(listed()).toEqual([]);
+  });
+
   test("an error goes once the session works again, whoever set it to work", () => {
     const { read, listed } = inbox();
     read(told(notice("error", "turn", 1)));

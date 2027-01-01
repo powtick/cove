@@ -124,12 +124,22 @@ export function deliverFirstInput(state: MockState, listeners: HubListeners, rec
   return { first_input: { input_id: first.input_id, state: "delivered", replayed: false, ext: { _cove: { from: actor } } } };
 }
 
-function promptExt(rec: MockSessionRecord, inputId: string, actor: CoveActor) {
+function promptExt(rec: MockSessionRecord, inputId: string, actor: CoveActor, ext?: unknown) {
   const record = rec.switches?.find((item) => item.input_id === inputId);
-  return { _cove: toJson({ from: actor, ...(record && { service_switch: record }) }) };
+  const reply = isJsonObject(ext) ? ext._cove_async : undefined;
+  return { _cove: toJson({ from: actor, ...(record && { service_switch: record }) }), ...(reply && { _cove_async: reply }) };
 }
 
-function runEchoPrompt(state: MockState, listeners: HubListeners, rec: MockSessionRecord, inputId: string, parts: InputPart[], actor: CoveActor, origin: "client" | "terminal" = "client"): void {
+function runEchoPrompt(
+  state: MockState,
+  listeners: HubListeners,
+  rec: MockSessionRecord,
+  inputId: string,
+  parts: InputPart[],
+  actor: CoveActor,
+  origin: "client" | "terminal" = "client",
+  ext: JsonObject = promptExt(rec, inputId, actor),
+): void {
   const now = nowIso(state);
   const text = partsText(parts);
   const turnId = `t-${rec.turns.length + 1}`;
@@ -156,7 +166,7 @@ function runEchoPrompt(state: MockState, listeners: HubListeners, rec: MockSessi
     fallback: text,
     body: { type: "user_message", text, input_id: inputId, delivery: "prompt", origin },
     source: SOURCE,
-    ext: promptExt(rec, inputId, actor),
+    ext,
   };
   rec.items.push(userItem);
   appendEvent(listeners, rec, { type: "item_added", item: userItem });
@@ -642,7 +652,7 @@ function dispatchAbp(state: MockState, listeners: HubListeners, conn: Connection
         if (!prior) broadcastSession(state, listeners, rec);
         throw new MockError("service_switch_failed", "Model switch failed", { service: record.target.service ?? "subscription", reason: record.reason ?? "invalid_params" });
       }
-      const ext = promptExt(rec, inputId, actor);
+      const ext = promptExt(rec, inputId, actor, params.ext);
       if (prior) {
         const input = rec.inputs.find((item) => item.id === inputId);
         if (input || rec.turns.some((turn) => turn.input === inputId)) return { input_id: inputId, state: input?.state ?? "delivered", replayed: true, ext };
@@ -655,7 +665,7 @@ function dispatchAbp(state: MockState, listeners: HubListeners, conn: Connection
         const available = rec.session.state.activity === "working" && !rec.status?.input_draft && !rec.session.queue_paused && !rec.interactions.some((i) => i.state === "pending");
         if (available && params.when_busy === "steer") {
           if (card?.recall === "all") for (const row of queued(rec).filter((i) => i.native)) deliverInput(state, listeners, rec, row, actor);
-          const item = steerInput(state, listeners, rec, inputId, parts, actor);
+          const item = steerInput(state, listeners, rec, inputId, parts, ext);
           return { input_id: inputId, state: "delivered", item: item.id, replayed: false, ext };
         }
         const pending: PendingInput = {
@@ -676,7 +686,7 @@ function dispatchAbp(state: MockState, listeners: HubListeners, conn: Connection
         return { input_id: inputId, state: "queued", replayed: false, ext, ...(params.when_busy === "steer" ? { now_refused: { name: "not_idle", message: "the terminal is busy" } } : {}) };
       }
 
-      runEchoPrompt(state, listeners, rec, inputId, parts, actor);
+      runEchoPrompt(state, listeners, rec, inputId, parts, actor, "client", ext);
       return { input_id: inputId, state: "delivered", replayed: false, ext };
     }
 
@@ -685,8 +695,9 @@ function dispatchAbp(state: MockState, listeners: HubListeners, conn: Connection
       const inputId = String(params.input_id);
       const parts = params.parts as InputPart[];
       const actor = actorOf(conn);
-      const item = steerInput(state, listeners, rec, inputId, parts, actor);
-      return { input_id: inputId, state: "delivered", item: item.id, replayed: false, ext: { _cove: { from: actor } } };
+      const ext = promptExt(rec, inputId, actor, params.ext);
+      const item = steerInput(state, listeners, rec, inputId, parts, ext);
+      return { input_id: inputId, state: "delivered", item: item.id, replayed: false, ext };
     }
 
     case "session/command": {
@@ -974,7 +985,7 @@ function dispatchAbp(state: MockState, listeners: HubListeners, conn: Connection
   }
 }
 
-function steerInput(state: MockState, listeners: HubListeners, rec: MockSessionRecord, inputId: string, parts: InputPart[], actor: CoveActor): Item {
+function steerInput(state: MockState, listeners: HubListeners, rec: MockSessionRecord, inputId: string, parts: InputPart[], ext: JsonObject): Item {
   const now = nowIso(state);
   const turnId = rec.turns.at(-1)?.id ?? "t1";
   const text = partsText(parts);
@@ -989,7 +1000,7 @@ function steerInput(state: MockState, listeners: HubListeners, rec: MockSessionR
     fallback: text,
     body: { type: "user_message", text, input_id: inputId, delivery: "steer", origin: "client" },
     source: SOURCE,
-    ext: { _cove: toJson({ from: actor }) },
+    ext,
   };
   rec.items.push(item);
   appendEvent(listeners, rec, { type: "item_added", item });
@@ -1015,8 +1026,9 @@ function deliverInput(state: MockState, listeners: HubListeners, rec: MockSessio
   const stamp = input.ext?._cove;
   const actor = isJsonObject(stamp) ? CoveActorSchema.safeParse(stamp.from).data : undefined;
   updateInput(state, listeners, rec, input, { state: "delivered" });
-  if (rec.session.state.activity === "working") steerInput(state, listeners, rec, input.id, input.parts, actor ?? fallback);
-  else runEchoPrompt(state, listeners, rec, input.id, input.parts, actor ?? fallback);
+  const ext = promptExt(rec, input.id, actor ?? fallback, input.ext);
+  if (rec.session.state.activity === "working") steerInput(state, listeners, rec, input.id, input.parts, ext);
+  else runEchoPrompt(state, listeners, rec, input.id, input.parts, actor ?? fallback, "client", ext);
 }
 
 function drainQueue(state: MockState, listeners: HubListeners, rec: MockSessionRecord, actor: CoveActor): void {

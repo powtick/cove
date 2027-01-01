@@ -742,6 +742,25 @@ describe("mock hub /notify (api.md §4.3, §4.4, §5.1)", () => {
     }
   });
 
+  test("the mock inbox keeps the other question until an ordinary message follows a targeted reply", async () => {
+    const hub = new MockHub({ now: () => NOW });
+    const client = await initClient(hub);
+    const session = "0190a8f0-0000-7000-8000-000000000204";
+    const rec = hub.state.sessions.get(session)!;
+    for (const id of ["one", "two"]) {
+      rec.items.push({ ...rec.items[0]!, id, created_at: new Date(NOW - 1000).toISOString(), final: true, body: { type: "agent_message", delivery: "async", text: "", questions: [{ title: id }] } });
+    }
+    syncInbox(hub.state, undefined, rec);
+    const shown = () => [...hub.state.inbox.values()].filter((e) => e.session === session && e.interaction_kind === "question" && e.state === "open").map((e) => e.request);
+    expect(shown()).toEqual(["one", "two"]);
+    const parts = [{ type: "text", text: "Yes" }];
+    const ext = { _cove_async: { reply_to: "two" } };
+    expect(await client.request("session/prompt", { session, input_id: "reply", parts, ext })).toMatchObject({ ok: true });
+    expect(shown()).toEqual(["one"]);
+    expect(await client.request("session/prompt", { session, input_id: "ordinary", parts })).toMatchObject({ ok: true });
+    expect(shown()).toEqual([]);
+  });
+
   test("seeing a session takes how it ended out of the inbox, and nothing else", () => {
     const hub = new MockHub({ now: () => NOW });
     const [a, b] = [...hub.state.sessions.keys()];

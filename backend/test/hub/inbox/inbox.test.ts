@@ -166,6 +166,27 @@ test("a question the agent did not stop for can be ticked off, one it waits for 
   expect(await hub.shown()).toEqual(["pending:card:open"]);
 });
 
+test("an answer retires only its own async question, also after restart or initial inbox fill", async () => {
+  await using cleanup = new AsyncDisposableStack();
+  const hub = await start(cleanup);
+  const question: Item["body"] = { type: "agent_message", text: "", delivery: "async", questions: [{ title: "Which colour?" }] };
+  const answer: Item["body"] = { type: "user_message", text: "Blue", origin: "client" };
+  await hub.says("one", question);
+  await hub.says("two", question);
+  await hub.says("reply", answer, { ...by("device"), ["_cove_async"]: { reply_to: "two" } });
+  expect(await hub.shown()).toEqual(["pending:one:open"]);
+  await hub.restart();
+  expect(await hub.shown()).toEqual(["pending:one:open"]);
+  await hub.says("ordinary", answer, by("device"));
+  expect(await hub.shown()).toEqual([]);
+  await hub.restart(DEFAULT_MODULES.filter((module) => module !== "inbox"));
+  await hub.says("three", question);
+  await hub.says("four", question);
+  await hub.says("later-reply", answer, { ...by("device"), ["_cove_async"]: { reply_to: "four" } });
+  await hub.restart(DEFAULT_MODULES);
+  expect(await hub.shown()).toEqual(["pending:three:open"]);
+});
+
 test("a person's message clears the async question across pages and on upgrade, never the waiting card", async () => {
   await using cleanup = new AsyncDisposableStack();
   const hub = await start(cleanup);

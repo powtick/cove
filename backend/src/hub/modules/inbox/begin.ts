@@ -73,7 +73,7 @@ async function closeRepliedQuestions(db: SqlRunner, now: Date): Promise<void> {
     const session = text(row, "session");
     const item: Item = JSON.parse(text(row, "item"));
     for (const step of stepsOf({ session, epoch: 0, seq: 0, event: { type: "item_added", item } })) {
-      if (step.kind === "moved" && step.person && step.at > (latest.get(session) ?? "")) latest.set(session, step.at);
+      if (step.kind === "moved" && step.person && !step.targeted && step.at > (latest.get(session) ?? "")) latest.set(session, step.at);
     }
   }
   if (!latest.size) return;

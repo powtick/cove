@@ -13,7 +13,7 @@ export type Step =
   | { readonly kind: "asked"; readonly item: string; readonly at: string; readonly title: string }
   | { readonly kind: "answered"; readonly item: string }
   /** The session went on: a new turn, or a message, from the person or somebody else. */
-  | { readonly kind: "moved"; readonly at: string; readonly person: boolean };
+  | { readonly kind: "moved"; readonly at: string; readonly person: boolean; readonly targeted?: true };
 
 export interface About {
   readonly session: string;
@@ -46,7 +46,10 @@ export function stepsOf(env: EventEnvelope): Step[] {
   }
   if (body?.type !== "user_message") return [];
   const answered = answerTo(item);
-  return [...(answered === undefined ? [] : [{ kind: "answered" as const, item: answered }]), { kind: "moved", at: item.created_at, person: byPerson(item, body.origin) }];
+  return [
+    ...(answered === undefined ? [] : [{ kind: "answered" as const, item: answered }]),
+    { kind: "moved", at: item.created_at, person: byPerson(item, body.origin), ...(answered !== undefined && { targeted: true as const }) },
+  ];
 }
 
 /** The question this message answers, as every client marks it (api.md §3.2). */
@@ -79,12 +82,12 @@ function take(now: ReadonlyMap<string, Entry>, step: Step, about: About): Entry[
   }
   if (step.kind === "asked") return asked(now.get(askedKey(about.session, step.item)), step, about);
   if (step.kind === "answered") return gone(now.get(askedKey(about.session, step.item)));
-  // Work can resume after an error without the person. Only their own message settles an end or an async question.
+  // A targeted answer still settles an end or error. Only an ordinary message settles other questions.
   return [...now.values()]
     .filter((entry) => {
       if (entry.session !== about.session || entry.event_at > step.at || entry.interaction_kind === "plugin") return false;
       const question = entry.kind === "pending" && entry.interaction_kind === "question" && !entry.waits;
-      return entry.kind === "error" || (step.person && (entry.kind === "done" || question));
+      return entry.kind === "error" || (step.person && (entry.kind === "done" || (question && !step.targeted)));
     })
     .flatMap(gone);
 }
