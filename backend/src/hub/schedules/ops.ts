@@ -15,6 +15,7 @@ import { lockTopic } from "../db/repos/topics.js";
 import { findWorktree, workspacePath } from "../db/repos/workspaces.js";
 import { commitTx, type Handled, type HandlerDeps, jsonObject } from "../handlers/context.js";
 import { type Outcome, ok, Refused, refusal, refuse } from "../outcome.js";
+import { editedTriggers } from "./edit-trigger.js";
 import { allowsEventInput, isCommand, opensConversation, startsAlike } from "./launch.js";
 import { nextRuns, RuleError } from "./rule.js";
 import { type Schedules, upcoming } from "./service.js";
@@ -73,18 +74,14 @@ export function taskUpdate(deps: TaskDeps, by: CoveActor, p: OpParams<"task/upda
     const before = await getTask(deps.db, p.task);
     if (!before) return refuse("not_found");
     const definition = await redefined(deps.db, before, p.changes);
-    // Clients send the triggers with every edit. The same ones leave the schedule alone, a time that has just come included.
-    const retimed = !jsonEqual(jsonObject(definition).triggers, jsonObject(before).triggers);
-    if (!(await editAllowed(deps.db, before, definition, retimed, p.changes.action))) return refuse("invalid_params");
-    if (dropsSelection(p, before, definition)) return refuse("invalid_params");
-    if (retimed) await checkTrigger(deps.db, definition);
-    const next = retimed ? checkedNext(definition, now) : undefined;
     // A new name or time needs nothing of the action: it may have lost its session or folder meanwhile.
     if (actionChanged(p.changes)) await checkAction(deps, definition, now);
     const stale = await commitTx(deps)(async (tx) => {
-      const resolved = await resolveTarget(tx, definition);
+      const target = await resolveTarget(tx, definition);
       const task = await lockTask(tx, p.task);
       if (task?.version !== p.version) return true;
+      const { resolved, retimed } = await checkEdit(tx, task, target, p);
+      const next = retimed ? checkedNext(resolved, now) : undefined;
       await defineTask(tx, task.id, { ...resolved, by, leaves: !definition.same_session || !startsAlike(task.action, definition.action) }, now);
       if (p.changes.action) await keepForTask(tx, { task: task.id, refs: refsOf(definition.action), newId: deps.newId }, now);
       // A one-time task that is over is armed again by a new time; what the user paused stays paused.
@@ -102,25 +99,22 @@ export function taskUpdate(deps: TaskDeps, by: CoveActor, p: OpParams<"task/upda
   });
 }
 
-async function editAllowed(db: SqlRunner, before: TaskRow, definition: TaskDefinition, retimed: boolean, action: TaskAction | undefined) {
-  if (retimed && isCommand(before.action) && eventOf(definition.triggers)) return false;
-  return (!retimed && !action) || allowsEventInput(db, definition);
+async function checkEdit(tx: SqlRunner, before: TaskRow, target: TaskDefinition, p: OpParams<"task/update">) {
+  const resolved = { ...target, triggers: await editedTriggers(tx, before, p) };
+  // Compare the restored selection. Renaming a task must not rearm it or revalidate a missing source.
+  const retimed = !jsonEqual(jsonObject(resolved).triggers, jsonObject(before).triggers);
+  if (!p.explicit_change && losesTarget(before, resolved)) throw new Refused("invalid_params");
+  if (retimed && isCommand(before.action) && eventOf(resolved.triggers)) throw new Refused("invalid_params");
+  if ((retimed || p.changes.action) && !(await allowsEventInput(tx, resolved))) throw new Refused("invalid_params");
+  if (retimed) await checkTrigger(tx, resolved);
+  return { resolved, retimed };
 }
+
 function armedByEdit(task: TaskRow) {
   return task.paused_reason === null || task.paused_reason === "once_done";
 }
 function actionChanged(changes: OpParams<"task/update">["changes"]) {
   return !!changes.action || SHAPES.some((field) => changes[field] !== undefined);
-}
-function dropsSelection(p: OpParams<"task/update">, before: TaskDefinition, after: TaskDefinition) {
-  return (!p.account_selection && losesAccount(before, after)) || (!p.explicit_change && losesTarget(before, after));
-}
-function losesAccount(before: TaskDefinition, after: TaskDefinition) {
-  const old = eventOf(before.triggers),
-    next = eventOf(after.triggers);
-  if (!old || !next || next.account || next.unavailable) return false;
-  if (old.account || old.unavailable) return true;
-  return old.sources?.some((s) => s.account) && !next.sources?.every((s) => s.account);
 }
 function losesTarget(before: TaskDefinition, after: TaskDefinition) {
   if (eventOf(before.triggers) && !eventOf(after.triggers)) return true;
