@@ -148,8 +148,11 @@ struct PluginTextRow: View {
             .autocorrectionDisabled()
             .multilineTextAlignment(.trailing)
             .registrationField(invalid: invalid)
+            // LabeledContent uses the first baseline even when the label wraps.
+            .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] }
         } label: {
             Text(verbatim: label)
+                .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] }
         }
         // The label is part of the field.
         .contentShape(.rect)
