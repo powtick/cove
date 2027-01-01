@@ -173,11 +173,13 @@ function questionHeader(line: ScreenLine): string {
     .trim();
 }
 
+/** The key hints under the picker. They change while the cursor is on the write-in, which is a text field of its own. */
+const PICKER_FOOTER =
+  /Enter to select · (?:↑\/↓|Tab\/Arrow keys) to navigate|↑\/↓ to navigate · (?:(?:←\/→ to switch · )?(?:enter to select|space to toggle)|enter to (?:submit|confirm)(?: · ctrl\+g to edit in [^·]+)?) · esc to cancel/i;
+
 /** The write path also needs the actual checkbox, write-in and tab rows, which stay out of the recorded dialog. */
 export function questionPicker(lines: readonly ScreenLine[], texts = lines.map((l) => l.text)) {
-  const footer = texts.findIndex((text) =>
-    /Enter to select · (?:↑\/↓|Tab\/Arrow keys) to navigate|↑\/↓ to navigate · (?:←\/→ to switch · )?(?:enter to select|space to toggle) · esc to cancel/i.test(text),
-  );
+  const footer = texts.findIndex((text) => PICKER_FOOTER.test(text));
   if (footer < 0) return;
   const headerAt = texts.findIndex((t, i) => i < footer && /^\s*(?:[☐☒←]\s|Ask · |Ask\s{2,}.+\s+Submit\s*$)/.test(t));
   if (headerAt < 0) return;

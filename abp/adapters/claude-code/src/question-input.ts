@@ -36,8 +36,8 @@ function tabsMatch(line: ScreenLine, questions: Question[], active: string): boo
 }
 
 /** Check all wrapped lines. A line break may split a word or stand for a space. */
-function samePrompt(lines: readonly string[], q: Question): boolean {
-  let rest = flat(q.text);
+function sameText(lines: readonly string[], text: string): boolean {
+  let rest = flat(text);
   for (const line of lines) {
     const part = flat(line);
     if (!rest.startsWith(part)) return false;
@@ -48,7 +48,9 @@ function samePrompt(lines: readonly string[], q: Question): boolean {
 
 /** Match the complete visible choice set by label. Never use a card index as a key. */
 function matches(picker: Picker, lines: string[], q: Question, editing?: string): boolean {
-  const { footer, options, writeIns, promptLines } = picker;
+  const { footer, writeIns, promptLines } = picker;
+  // A long write-in wraps, and a wrapped line may itself look like a numbered row.
+  const options = editing ? picker.options.slice(0, Number(editing)) : picker.options;
   const offered = q.options ?? [];
   if (!offered.length || writeIns.length > 1 || lines.slice(footer + 1).some((line) => line.trim())) return false;
   if (q.mode !== picker.dialog.questions?.[0]?.mode) return false;
@@ -56,7 +58,7 @@ function matches(picker: Picker, lines: string[], q: Question, editing?: string)
   const choices = options.filter((row) => row.number !== editing && !writeIns.includes(row) && row.label !== "Chat about this");
   if (choices.length !== offered.length || new Set(choices.map((row) => optionId(row.label))).size !== offered.length) return false;
   if (!choices.every((row) => (row.checked !== undefined) === (q.mode === "multi") && offered.some((o) => o.id === optionId(row.label) && o.label === row.label))) return false;
-  return samePrompt(promptLines, q);
+  return sameText(promptLines, q.text);
 }
 
 /** A question's tab name, as the Ask bar shows it. */
@@ -192,12 +194,14 @@ function usePicker(ctx: InputContext, interaction: Interaction, answers: readonl
     const header = lines[headerAt]!;
     const legacy = /^\s*←/.test(header.text);
     const tabs = questions.length > 1 || legacy;
+    // On the write-in the arrows move in its text, and the hints leave switching out.
+    const typing = /enter to (?:submit|confirm)\b/i.test(lines[footer]!.text);
     const canSwitch = legacy || /←\/→ to switch/i.test(lines[footer]!.text);
     if (visited.has(picker.dialog.id)) return abort("unexpected", "the question returned to an earlier selection");
     visited.add(picker.dialog.id);
     let active = q;
     if (tabs) {
-      if (!canSwitch) return gone();
+      if (!canSwitch && !typing) return gone();
       if (!tabsMatch(header, questions, q.header ?? "")) {
         const later = questions.slice(1).find((next) => tabsMatch(header, questions, next.header ?? ""));
         if (started || !later) return gone();
@@ -208,15 +212,19 @@ function usePicker(ctx: InputContext, interaction: Interaction, answers: readonl
     } else if (q.header && picker.dialog.title !== q.header) return gone();
     if (!matches(picker, obs.screen.lines, active, field)) return gone();
     if (!answers) {
-      if (writeIns.some((o) => o.selected || o.checked)) return abort("input_draft", "the question has a local write-in");
+      if (writeIns.some((o) => o.checked)) return abort("input_draft", "the question has a local write-in");
       if (!/esc to cancel\s*$/i.test(lines[footer]!.text)) return gone();
       if (active.mode === "single" && options.filter((o) => o.selected).length !== 1) return gone();
       submitted = true;
       return write(keys("escape"));
     }
-    if (active !== q) return writeIns.some((o) => o.selected) ? gone() : write(keys("left"));
-    started = true;
     const answer = answers.find((a) => a.question === q.id);
+    // An empty write-in takes digits and ←/→ as its own: step off it before choosing or switching.
+    // Without tabs, a multiple choice only moves up and down, also across the write-in to Submit.
+    const steps = active === q && (answer?.text || (q.mode === "multi" && !tabs));
+    if (writeIns.some((o) => o.selected && !o.checked) && !steps) return write(keys("up"));
+    if (active !== q) return write(keys("left"));
+    started = true;
     const finish = (key: string): Step => {
       index++;
       visited.clear();
@@ -228,7 +236,7 @@ function usePicker(ctx: InputContext, interaction: Interaction, answers: readonl
     if (!answer) {
       // Skipped: → leaves the tab unanswered. A choice made here at the terminal is not undone.
       if (!tabs) return gone();
-      if (writeIns.some((o) => o.selected || o.checked)) return abort("input_draft", "the question has a local write-in");
+      if (writeIns.some((o) => o.checked)) return abort("input_draft", "the question has a local write-in");
       if (options.some((o) => o.checked) || answeredTab(header, q)) return gone();
       return finish("right");
     }
@@ -237,16 +245,16 @@ function usePicker(ctx: InputContext, interaction: Interaction, answers: readonl
       if (!field) {
         const row = writeIns[0];
         if (!row || options.filter((o) => o.selected).length !== 1) return gone();
-        if (row.selected) return abort("input_draft", "the write-in field is already active");
         field = row.number;
-        return write(keys(field));
+        // Already there and still empty, for instance after an answer that stopped halfway.
+        if (!row.selected) return write(keys(field));
       }
       // The placeholder can disappear on focus, leaving an empty numbered
       // row that the ordinary option parser skips.
       const focused = lines.slice(headerAt + 1, footer).filter((line) => /^\s*❯/.test(line.text));
       const match = /^❯\s+(\d)\.\s*(.*)$/.exec(focused[0]?.text.trim() ?? "");
       if (focused.length !== 1 || match?.[1] !== field) return gone();
-      if (pasted) return match[2] === answer.text ? finish("enter") : gone();
+      if (pasted) return sameText([match[2]!, ...lines.slice(lines.indexOf(focused[0]!) + 1, footer).map((line) => line.text)], answer.text) ? finish("enter") : gone();
       if (match[2] && match[2] !== writeIns[0]?.label) return gone();
       pasted = true;
       return write({ type: "paste", text: answer.text, bracketed: true });
@@ -255,7 +263,7 @@ function usePicker(ctx: InputContext, interaction: Interaction, answers: readonl
     const chosen = answer.options!;
     if (q.mode === "single") {
       const choice = picker.dialog.options.find((o) => o.id === chosen[0]);
-      if (!choice || options.filter((o) => o.selected).length !== 1 || writeIns.some((o) => o.selected)) return gone();
+      if (!choice || options.filter((o) => o.selected).length !== 1) return gone();
       return finish(choice.keys[0]!);
     }
 

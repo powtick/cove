@@ -421,7 +421,17 @@ describe("answering Ask on screen", () => {
   const tabs = recorded("006-two-questions");
   const question = (s: ScreenSnapshot) => parseScreen(s).dialog!.questions![0]!;
   const changed = (s: ScreenSnapshot, from: string, to: string): ScreenSnapshot => ({ ...s, lines: s.lines.map((line) => line.replace(from, to)) });
-  const focus = (s: ScreenSnapshot, number: string) => changed(changed(s, "❯ ", "  "), `    ${number}. `, `  ❯ ${number}. `);
+  /** Moves the cursor. On the write-in, Claude Code 2.1.358 shows the hints of a text field. */
+  const focus = (s: ScreenSnapshot, number: string) => {
+    const moved = changed(changed(s, "❯ ", "  "), `    ${number}. `, `  ❯ ${number}. `);
+    if (!moved.lines.some((line) => /❯ \d\. (?:\[ \] )?Type something else/.test(line))) return moved;
+    return {
+      ...moved,
+      lines: moved.lines.map((line) =>
+        line.replace(/(?:←\/→ to switch · )?(?:enter to select|(space to toggle)) ·/, (_, multi) => `enter to ${multi ? "confirm" : "submit"} · ctrl+g to edit in Vim ·`),
+      ),
+    };
+  };
   const respond = (s: ScreenSnapshot, answers: Answer[], questions: Question[] = [question(s)]) =>
     input.respond!(ctx({ screen_state: parseScreen(s) }), { interaction: interaction("question", [], { questions }), answers });
   const blue = [{ question: "q1", options: ["blue"] }];
@@ -574,6 +584,37 @@ describe("answering Ask on screen", () => {
     expect(reply.step(obs(recorded("003-answered"))).type).toBe("done");
   });
 
+  test("an answer steps off an empty write-in before it presses a number, and fills it where it is", () => {
+    const field = focus(single, "3");
+    const choice = respond(field, blue);
+    expect(acts(choice.step(obs(field)))).toEqual(["keys:up"]);
+    expect(choice.step(obs(field)).type).toBe("wait");
+    expect(acts(choice.step(obs(focus(single, "2"))))).toEqual(["keys:2"]);
+    const box = focus(multi, "4");
+    expect(acts(respond(box, [{ question: "q1", options: ["plum"] }]).step(obs(box)))).toEqual(["keys:up"]);
+    const text = respond(field, other);
+    expect(acts(text.step(obs(field)))).toEqual(["paste:海蓝色"]);
+    expect(acts(text.step(obs(changed(field, "Type something else", "海蓝色"))))).toEqual(["keys:enter"]);
+  });
+
+  test("a long write-in is compared across its wrapped lines, one of which may look like a choice", () => {
+    const text = "先停掉这个分支，再做两件事： 1. 整理清单 2. 等我回来 please keep it short";
+    const wrapped = (...rows: string[]) => {
+      const field = focus(single, "3");
+      const at = field.lines.findIndex((line) => line.includes("❯ 3. "));
+      return { ...field, lines: [...field.lines.slice(0, at), `  ❯ 3. ${rows[0]}`, ...rows.slice(1).map((row) => `       ${row}`), ...field.lines.slice(at + 1)] };
+    };
+    const typed = (...rows: string[]) => {
+      const reply = respond(single, [{ question: "q1", text }]);
+      reply.step(obs(single));
+      expect(acts(reply.step(obs(focus(single, "3"))))).toEqual([`paste:${text}`]);
+      return reply.step(obs(wrapped(...rows)));
+    };
+    expect(acts(typed("先停掉这个分支，再做两", "件事：", "1. 整理清单", "2. 等我回来 please keep", "it short"))).toEqual(["keys:enter"]);
+    expect(typed("先停掉这个分支，再做两", "件事：", "1. 整理清单")).toMatchObject({ type: "abort", abort: { reason: "dialog_gone" } });
+    expect(typed("先停掉这个分支，再做两", "件事：", "1. 整理清单", "2. 等我回来 please keep", "it short too")).toMatchObject({ type: "abort", abort: { reason: "dialog_gone" } });
+  });
+
   const pet = {
     ...question(single),
     id: "q2",
@@ -605,8 +646,8 @@ describe("answering Ask on screen", () => {
     for (const s of [screen("ready"), changed(single, "prefer", "dislike"), changed(single, "2. Blue", "2. Green")]) {
       expect(decline(s, undefined, action).step(showing(s))).toMatchObject({ type: "abort", abort: { reason: "dialog_gone" } });
     }
-    const draft = focus(single, "3");
-    expect(decline(draft, undefined, action).step(showing(draft))).toMatchObject({ type: "abort", abort: { reason: "input_draft" } });
+    const field = focus(single, "3");
+    expect(acts(decline(field, undefined, action).step(showing(field)))).toEqual(["keys:escape"]);
   });
 
   test("decline escapes once on the verified active tab and waits for the picker to close", () => {
@@ -623,14 +664,19 @@ describe("answering Ask on screen", () => {
     }
   });
 
-  test("decline leaves an active write-in alone on any matching tab", () => {
+  test("decline closes the set from an empty write-in and leaves a filled one alone", () => {
     for (const [s, card] of [
       [focus(single, "3"), [question(single)]],
-      [changed(multi, "[ ] Type something else", "[✔] Type something else"), [question(multi)]],
+      [focus(multi, "4"), [question(multi)]],
       [focus(second, "3"), questions],
     ] as const) {
-      expect(decline(s, [...card]).step(obs(s))).toMatchObject({ type: "abort", abort: { reason: "input_draft" } });
+      expect(parseScreen(s).dialog?.kind).toBe("question");
+      expect(acts(decline(s, [...card]).step(obs(s)))).toEqual(["keys:escape"]);
     }
+    const ticked = changed(multi, "[ ] Type something else", "[✔] Type something else");
+    expect(decline(ticked, [question(multi)]).step(obs(ticked))).toMatchObject({ type: "abort", abort: { reason: "input_draft" } });
+    const typed = changed(focus(single, "3"), "Type something else", "local draft");
+    expect(decline(typed).step(obs(typed)).type).toBe("abort");
   });
 
   test("decline sends no keys if the picker, question, choices or tab do not match", () => {
@@ -699,8 +745,8 @@ describe("answering Ask on screen", () => {
   test("a skip never passes over a choice or a write-in made at the terminal", () => {
     const answered: ScreenSnapshot = { ...tabs, lines: tabs.lines.map((line) => line.replace("Ask  Color   Pet", "Ask  Color ✔   Pet")) };
     expect(respond(tabs, [{ question: "q2", options: ["dog"] }], questions).step(obs(answered))).toMatchObject({ type: "abort", abort: { reason: "dialog_gone" } });
-    const draft = focus(tabs, "3");
-    expect(respond(draft, [{ question: "q2", options: ["dog"] }], questions).step(obs(draft))).toMatchObject({ type: "abort", abort: { reason: "input_draft" } });
+    const typed = changed(focus(tabs, "3"), "Type something else", "local draft");
+    expect(respond(typed, [{ question: "q2", options: ["dog"] }], questions).step(obs(typed))).toMatchObject({ type: "abort", abort: { reason: "dialog_gone" } });
     // Every question of a single-question card needs its answer.
     expect(respond(single, []).step(obs(single))).toMatchObject({ type: "abort", abort: { reason: "unexpected" } });
   });

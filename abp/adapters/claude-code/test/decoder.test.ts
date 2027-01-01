@@ -744,6 +744,9 @@ describe("screen rules", () => {
     ["  Ask · Color", "↑/↓ to navigate · enter to select · esc to cancel", "Type something else", "single"],
     ["  Ask · Color", "↑/↓ to navigate · space to toggle · esc to cancel", "Type something else", "multi"],
     ["  Ask  Pet   Color   Submit", "↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel", "Type something else", "single"],
+    ["  Ask · Color", "↑/↓ to navigate · enter to submit · ctrl+g to edit in Vim · esc to cancel", "Type something else", "single"],
+    ["  Ask · Color", "↑/↓ to navigate · enter to submit · esc to cancel", "Type something else", "single"],
+    ["  Ask · Color", "↑/↓ to navigate · enter to confirm · ctrl+g to edit in VS Code · esc to cancel", "Type something else", "multi"],
   ])("recovers the visible question and its free-text choice from %s (%s)", (header, footer, other, mode) => {
     const box = mode === "multi" ? "[ ] " : "";
     const lines = [header, "  Do you want to choose a color?", `  ❯ 1. ${box}Blue`, `    2. ${box}${other}`, footer];

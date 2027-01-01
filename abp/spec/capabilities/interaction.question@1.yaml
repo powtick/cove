@@ -46,7 +46,7 @@ errors:
   invalid_params: Accept lacks exactly one answer per question (with `skip_questions`, lacks any answer or answers a question twice), names an unknown question, a choice or text is invalid, a required answer is empty, or decline or cancel includes answers. The state stays unchanged.
   unknown_interaction: No interaction with this id.
   dialog_gone: The matching question or its choices could not be confirmed on screen.
-  input_draft: A local write-in is active on the matching picker. No key is sent.
+  input_draft: The write-in on the matching picker holds local text. No key is sent.
   capability_missing: The question exceeds the declared parameters or the adapter has no safe way to dismiss it. Use the terminal.
 
 behavior:

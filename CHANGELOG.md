@@ -10,6 +10,10 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ## [Unreleased]
 
+### Fixed
+
+- Writing your own reply to a Claude Code question that has waited a while, choosing several answers or skipping it works again. The question no longer stays open and blocks the session, and long replies go through too.
+
 ## [0.1.28] - 2027-01-01
 
 Version 0.1.27 was a test build and was not published.
