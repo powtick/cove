@@ -47,7 +47,7 @@ struct InboxView: View {
             if page.elsewhere > 0 {
                 Section {
                     Button("\(page.elsewhere) more in other domains") { coordinator.setDomainFilter(nil) }
-                        .buttonStyle(.coveLabelRow)
+                        .buttonStyle(.covePlainRow)
                         .font(CoveTheme.Typography.subheadline)
                         .foregroundStyle(CoveTheme.Colors.text2)
                         .listRowBackground(Color.clear)

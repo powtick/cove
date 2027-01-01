@@ -2,7 +2,7 @@
 // as the page keeps them, and the marks it sends.
 import { expect, test } from "bun:test";
 import type { Snapshot } from "@design/fixtures/attention.js";
-import { inboxMark, inboxView, type Matter, type Moves } from "@design/fixtures/inbox.js";
+import { inboxMark, inboxView, type Matter, type Moves, showQuestion } from "@design/fixtures/inbox.js";
 import cases from "../../design/usecases/inbox.json";
 import { memoryBackend } from "../src/renderer/src/data/cache";
 import { type HubDataRuntime, startHubData } from "../src/renderer/src/data/hub";
@@ -27,9 +27,13 @@ function snapshotOf({ sessions, topics }: Case["input"]): Snapshot {
     worktrees: [],
     sessions: sessions.map((s) => ({ ...place, ...s, title: s.id })),
     archived: [],
-    topics: topics.map((id) => ({ id, domain: "home", name: id, main: "main", open: 1, closed: 0, version: 1 })),
+    topics: topics.map((id) => ({ id, domain: "home", name: id, main: "main", created_at: "2026-12-04T00:00:00Z", open: 1, closed: 0, version: 1 })),
   };
 }
+
+test.each(cases.questions)("automatic async question: $id", ({ enabled, live, state, dismissed, show }) => {
+  expect(showQuestion(enabled, live, state, dismissed)).toBe(show);
+});
 
 test.each(cases.cases.map((c): [string, Case] => [c.id, c]))("the page: %s", (_, { input, expected }) => {
   const entries = (input.entries as Given[]).map(matter);

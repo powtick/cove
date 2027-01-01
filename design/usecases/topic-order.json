@@ -1,0 +1,80 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "newest-across-domains",
+      "input": {
+        "topics": [
+          { "domain": "a", "id": "one", "created_at": "2026-12-05T00:00:00Z" },
+          { "domain": "a", "id": "two", "created_at": "2026-12-08T00:00:00Z" },
+          { "domain": "b", "id": "one", "created_at": "2026-12-08T01:00:00+08:00" },
+          { "domain": "b", "id": "two", "created_at": "2026-12-08T00:00:00Z" }
+        ],
+        "saved": [],
+        "from": 3,
+        "to": 0
+      },
+      "expected": {
+        "live": ["a::two", "b::two", "b::one", "a::one"],
+        "saved": ["a::one", "a::two", "b::two", "b::one"]
+      }
+    },
+    {
+      "id": "new-above-manual-order",
+      "input": {
+        "topics": [
+          { "domain": "a", "id": "old", "created_at": "2026-12-01T00:00:00Z" },
+          { "domain": "a", "id": "new", "created_at": "2026-12-03T00:00:00Z" },
+          { "domain": "b", "id": "new", "created_at": "2026-12-04T00:00:00Z" },
+          { "domain": "a", "id": "next", "created_at": "2026-12-02T00:00:00Z" }
+        ],
+        "saved": ["a::old", "a::next"],
+        "from": 2,
+        "to": 1
+      },
+      "expected": {
+        "live": ["b::new", "a::new", "a::old", "a::next"],
+        "saved": ["b::new", "a::old", "a::new", "a::next"]
+      }
+    },
+    {
+      "id": "first-drag-in-filter-keeps-hidden-slots",
+      "input": {
+        "domain": "a",
+        "topics": [
+          { "domain": "a", "id": "one", "created_at": "2026-12-01T00:00:00Z" },
+          { "domain": "a", "id": "ended", "created_at": "2026-12-02T00:00:00Z", "ended": true },
+          { "domain": "b", "id": "two", "created_at": "2026-12-03T00:00:00Z" },
+          { "domain": "a", "id": "two", "created_at": "2026-12-04T00:00:00Z" }
+        ],
+        "saved": [],
+        "from": 0,
+        "to": 1
+      },
+      "expected": {
+        "live": ["a::two", "a::one"],
+        "saved": ["a::one", "b::two", "a::ended", "a::two"]
+      }
+    },
+    {
+      "id": "new-before-saved-hidden-and-reconnecting",
+      "input": {
+        "domain": "a",
+        "topics": [
+          { "domain": "a", "id": "one", "created_at": "2026-12-01T00:00:00Z" },
+          { "domain": "a", "id": "ended", "created_at": "2026-12-02T00:00:00Z", "ended": true },
+          { "domain": "b", "id": "two", "created_at": "2026-12-03T00:00:00Z" },
+          { "domain": "a", "id": "new", "created_at": "2026-12-05T00:00:00Z" },
+          { "domain": "b", "id": "new", "created_at": "2026-12-04T00:00:00Z" }
+        ],
+        "saved": ["c::offline", "b::two", "a::ended", "a::one"],
+        "from": 1,
+        "to": 0
+      },
+      "expected": {
+        "live": ["a::new", "a::one"],
+        "saved": ["a::one", "b::new", "c::offline", "b::two", "a::ended", "a::new"]
+      }
+    }
+  ]
+}

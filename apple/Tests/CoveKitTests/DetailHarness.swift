@@ -71,6 +71,13 @@ actor SessionMockServer {
     private(set) var receivedTerminalSubscription = false
     private var decoder = FrameDecoder()
     private let sessionID = "sess-1"
+    private var refusals: [(name: String, retryable: Bool)] = []
+    private(set) var deliveredPrompts: [String] = []
+
+    func refusePrompt(_ name: String, retryable: Bool = true) {
+        refusals.append((name, retryable))
+    }
+
     private var rejectPrompts = false
     private var failAnswer = false
     private var rejectConfirmation = false
@@ -277,6 +284,14 @@ actor SessionMockServer {
             let first = ItemContentResult(text: "line-1\n", offset: 0, totalBytes: 14, eof: false)
             return [rpcOK(id, (try? JSONValue(encoding: first)) ?? .object([:]))]
 
+        case "session/prompt" where !refusals.isEmpty:
+            let refusal = refusals.removeFirst()
+            return [
+                rpcErr(
+                    id, code: -32009, name: refusal.name, message: "refused",
+                    extra: ["retryable": .bool(refusal.retryable)])
+            ]
+
         case "session/prompt" where rejectPrompts:
             return [
                 rpcErr(
@@ -285,6 +300,9 @@ actor SessionMockServer {
             ]
 
         case "session/prompt", "session/command":
+            if method == "session/prompt", let input = params["input_id"]?.stringValue {
+                deliveredPrompts.append(input)
+            }
             let receipt = InputReceipt(
                 inputID: params["input_id"]?.stringValue ?? "in-1",
                 state: .delivered,
@@ -480,6 +498,9 @@ struct DetailHarness {
         let detail = SessionDetailModel(
             scopedID: ScopedSessionID(domainID: "hub-1", sessionID: "sess-1"), client: client, domainModel: domainModel,
             fileTransfer: fileTransfer)
+        // Existing manual resend tests start at the end of the automatic retry window.
+        var instant = ContinuousClock.now
+        detail.inputTime = InputRetryClock(now: { instant }, sleep: { _ in instant += .seconds(301) })
         await eventCollector.attach(domainModel: domainModel, detailModel: detail)
         await client.connectOnce()
         await eventCollector.waitUntilConnected()

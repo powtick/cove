@@ -61,6 +61,43 @@ struct TopicCasesTests {
         return try decoder.decode(type, from: data)
     }
 
+    private struct TopicOrderInput: Decodable {
+        struct Item: Decodable {
+            let domain, id, createdAt: String
+            let ended: Bool?
+        }
+        let topics: [Item]
+        let saved: [String]
+        let domain: String?
+        let from, to: Int
+    }
+
+    private struct TopicOrderResult: Decodable {
+        let live, saved: [String]
+    }
+
+    @Test func topicOrder() throws {
+        for test in try load("topic-order.json", TopicOrderInput.self, TopicOrderResult.self) {
+            let input = test.input
+            let topics = input.topics.map {
+                TopicEntry(
+                    id: .init(domainID: $0.domain, topicID: $0.id), name: $0.id, main: $0.id,
+                    createdAt: $0.createdAt, open: $0.ended == true ? 0 : 1)
+            }
+            let layout = NavigationLayout(pins: ["repo"], orders: ["topics": input.saved, "devices": ["mac"]])
+            let list = TopicList(topics, layout: layout, domain: input.domain)
+            #expect(list.live.map(\.id.storageKey) == test.expected.live, "\(test.id)")
+            let place = list.place(at: input.from)
+            let moved = try #require(layout.moving(place, to: input.to))
+            #expect(moved.orders["topics"] == test.expected.saved, "\(test.id)")
+            #expect(moved.orders["devices"] == ["mac"] && moved.pins == ["repo"])
+            #expect(layout.moving(place, to: input.from) == nil)
+            let reopened = TopicList(topics, layout: .parse(moved.data), domain: input.domain)
+            #expect(reopened.live.map(\.id.storageKey) == test.expected.saved.filter(test.expected.live.contains))
+            #expect(reopened.ended == list.ended)
+        }
+    }
+
     private struct SessionList: Decodable {
         struct Home: Decodable {
             struct Case: Decodable {

@@ -1,8 +1,9 @@
 import { useMemo } from "react";
 import type { FolderSource } from "../data/create-ops";
+import { CoveError } from "../data/link";
 import { live } from "../data/live";
 import { repoInputs } from "../data/topic-ops";
-import { foldersAt, HOME, hasChat, hasModel, modelFields, parentPathFor, projectsOn, samePathFor, type Target, type Topic } from "../shared";
+import { foldersAt, HOME, hasChat, hasModel, modelFields, parentPathFor, projectsOn, type Snapshot, samePathFor, type Target, type Topic } from "../shared";
 import type { NewFrom } from "../state";
 import { recordAction, useStore } from "../store";
 import { useHandover } from "../topics/handover";
@@ -75,31 +76,51 @@ function PreviewNewSession({ from, domain, replacing, starting }: { from: NewFro
   );
 }
 
+/** A sample directory can have its own listing, or be a leaf named only in its parent. */
+function sampleFolderExists(snap: Snapshot, machine: string, path: string, platform?: string) {
+  const matches = (entry: { path: string }) => samePathFor(platform, entry.path, path);
+  if (path === HOME || snap.folders?.some((f) => f.machine === machine && matches(f))) return true;
+  const up = parentPathFor(platform, path);
+  const parent = foldersAt(snap, machine, up ?? HOME);
+  return (up ? parent.folders : parent.drives)?.some(matches);
+}
+
 /** “Import Project…” in the sample: the device's folders from the sample, new projects appended in import order. */
 export function useSampleFolders(machine: string) {
   const importProject = useStore((s) => s.importProject);
   return useMemo<FolderSource<Target>>(
     () => ({
-      browse: (path) => {
+      browse: async (path) => {
         const snap = useStore.getState().snap;
         const platform = snap.machines.find((m) => m.id === machine)?.platform;
         const level = foldersAt(snap, machine, path ?? HOME);
-        const imported = projectsOn(snap, machine).some((p) => samePathFor(platform, p.path, level.path));
-        return Promise.resolve({
+        const projects = projectsOn(snap, machine);
+        const imported = projects.some((p) => samePathFor(platform, p.path, level.path));
+        if (path && !imported && !sampleFolderExists(snap, machine, path, platform)) throw new CoveError("not_found");
+        const items = level.folders.map((f) => ({ name: f.name, path: f.path, isRepo: f.git, imported: f.imported }));
+        // A newly created project is absent from the original sample listing.
+        for (const project of projects) {
+          const parent = parentPathFor(platform, project.path);
+          if (parent && samePathFor(platform, parent, level.path) && !items.some((f) => samePathFor(platform, f.path, project.path))) {
+            items.push({ name: project.name, path: project.path, isRepo: !!project.git, imported: true });
+          }
+        }
+        return {
           path: level.path,
           ...(platform === undefined ? {} : { platform }),
           parent: level.parent,
           ...(level.drives ? { drives: level.drives } : {}),
           imported,
-          items: level.folders.map((f) => ({ name: f.name, path: f.path, isRepo: f.git, imported: f.imported })),
-        });
+          items,
+        };
       },
-      add: (path) => {
+      add: async (path, create) => {
         const snap = useStore.getState().snap;
         const platform = snap.machines.find((m) => m.id === machine)?.platform;
         const up = parentPathFor(platform, path) ?? HOME;
-        const git = foldersAt(snap, machine, up).folders.find((f) => samePathFor(platform, f.path, path))?.git ?? false;
-        return Promise.resolve(importProject(machine, path, git));
+        const row = foldersAt(snap, machine, up).folders.find((f) => samePathFor(platform, f.path, path));
+        if (create && (sampleFolderExists(snap, machine, path, platform) || projectsOn(snap, machine).some((p) => samePathFor(platform, p.path, path)))) throw new CoveError("file_exists");
+        return importProject(machine, path, row?.git ?? false);
       },
     }),
     [machine, importProject],

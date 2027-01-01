@@ -239,6 +239,22 @@ struct RootView: View {
         if let splitRoute { routeDestinationView(splitRoute) } else { NothingOpen(tab: shownTab) }
     }
 
+    /// A late reply belongs to the opening that sent it. Leaving the page never brings it back.
+    private func creationPage(_ model: NewSessionModel, route: AppRoute) -> some View {
+        NewSessionView(model: model, onUpdateApp: updateApp) { id in
+            guard shownRoute == route, sizeClass != .regular || splitDetailPath.isEmpty,
+                route != .newSession || coordinator.appStore.selectedDomainID == id.domainID
+            else { return }
+            model.showFirstInput(in: id)
+            if route == .newSession {
+                tab = .sessions
+                if sizeClass == .regular { openRoute(.session(id)) } else { path = [.session(id)] }
+            } else {
+                showTopicMain(id)
+            }
+        }
+    }
+
     private var sessionListScreen: some View {
         SessionListView(
             coordinator: coordinator, wide: sizeClass == .regular,
@@ -293,20 +309,7 @@ struct RootView: View {
                 if sizeClass == .regular { splitRoute = nil } else { managePath.removeAll { $0 == .join } }
             }
         case .newSession:
-            NewSessionView(
-                model: coordinator.newSession,
-                onUpdateApp: updateApp
-            ) { createdID in
-                guard coordinator.appStore.selectedDomainID == createdID.domainID,
-                    shownRoute == .newSession
-                else { return }
-                if sizeClass == .regular {
-                    splitRoute = .session(createdID)
-                } else {
-                    path.removeLast()
-                    path.append(.session(createdID))
-                }
-            }
+            creationPage(coordinator.newSession, route: route)
 
         case .module(let destination):
             ModulePage(
@@ -322,10 +325,10 @@ struct RootView: View {
             TopicRepositoriesView(model: TopicRepositories(coordinator: coordinator, topic: id))
                 .id(id)
         case .newTopic:
-            newTopicPage
+            if let newTopic { creationPage(newTopic, route: route) }
         case .replaceMain:
             if let replacement {
-                NewSessionView(model: replacement, onUpdateApp: updateApp, onCreated: showTopicMain)
+                creationPage(replacement, route: route)
             }
         case .about:
             AboutSettingsView(coordinator: coordinator)

@@ -72,6 +72,9 @@ function errors(): string {
 function constants(): string {
   const fields = Object.entries(ops.SHARED_CONSTANTS).map(([key, value]) => `${camelSnake(key)}: ${value}`);
   return `extension SharedConstants {
+    public static let inputRetryWindowMs = ${ops.INPUT_RETRY_WINDOW_MS}
+    public static let inputRetryFirstMs = ${ops.INPUT_RETRY_FIRST_MS}
+    public static let inputRetryMaxMs = ${ops.INPUT_RETRY_MAX_MS}
     public static let relayDelayMs = ${ops.RELAY_DELAY_MS}
     public static let directRecheckMs = ${ops.DIRECT_RECHECK_MS}
     public static let directStableMs = ${ops.DIRECT_STABLE_MS}

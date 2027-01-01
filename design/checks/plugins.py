@@ -639,7 +639,7 @@ async def accounts(browser, base):
 
 
 CASES = {
-    "D310": ("one installation manages sign-in, removal, grouped sources and filtered event counts across accounts", accounts),
+    "D312": ("one installation manages sign-in, removal, grouped sources and filtered event counts across accounts", accounts),
     "D294": ("the plugin opens a prefilled event automation: its events in one two-level row, saved to the topic that was picked", event_automation),
     "D307": ("Put in Inbox moves at once, the last press counts, and the sources row waits for the hub", event_rule),
     "D306": ("the next page of a plugin's events: the old one stands until it is there or could not be read, with the keyboard still on ›", event_pages),

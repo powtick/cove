@@ -273,6 +273,7 @@ public final class DomainRuntime {
                 if refetchEpochs[key] == epoch {
                     drainingTopics.remove(key)
                     pendingLiveDuringDrain.removeValue(forKey: key)
+                    if key.topic == .inbox { model.inboxTarget = model.cursors[key] }
                     refetchRetryAttempts[key] = 0
                 }
             }

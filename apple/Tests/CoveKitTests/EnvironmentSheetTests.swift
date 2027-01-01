@@ -103,8 +103,10 @@ struct EnvironmentSheetTests {
             ])
     }
 
-    @Test(arguments: [false, true])
-    func importsWithOneRequestAndSelectsByTheReturnedID(git: Bool) async throws {
+    @Test(arguments: ["folder", "git", "new"])
+    func importsWithOneRequestAndSelectsByTheReturnedID(kind: String) async throws {
+        let git = kind == "git"
+        let create = kind == "new"
         let h = try await MenuHarness.connected()
         let model = h.coordinator.newSession
         model.open(from: .home)
@@ -123,15 +125,53 @@ struct EnvironmentSheetTests {
             CoveOps.worktreeList.name,
             with: WorktreeListResult(
                 items: Array(h.domain.workspaces.values) + [imported], cursor: Cursor(epoch: 1, seq: 10)))
-        #expect(await model.importProject(path: path) == nil)
+        #expect(await model.importProject(path: path, create: create) == nil)
         let expected: NewSessionPlace =
             git ? .checkout(projectID: "second", worktreeID: "wt-imported") : .directory(projectID: "second")
         #expect(model.target?.place == expected)
         #expect(model.placeName?.path == path)
         #expect(model.draftText == "work here")
         let calls = await h.server.calls[CoveOps.repoAdd.name]
-        #expect(calls == [.object(["device": .string(device), "path": .string(path)])])
+        var parameters: [String: JSONValue] = ["device": .string(device), "path": .string(path)]
+        if create { parameters["create"] = .bool(true) }
+        #expect(calls == [.object(parameters)])
         #expect(await h.server.sessionCreateCallCount == 0)
+    }
+
+    @Test func aTypedFolderGoesUpToItsOwnParentAndNewProjectsHaveOneName() {
+        let home = ImportFolderPage(path: "/home/me", imported: false, folders: [], next: nil)
+        var browser = ImportFolderBrowser()
+        browser.receive(home)
+        browser.enter(.init(name: "old", path: "/home/me/old", isGitRepo: false))
+        let page = ImportFolderPage(path: "/src/projects", imported: false, folders: [], next: nil)
+        browser.open(page)
+        #expect(browser.page == page)
+        #expect(page.projectPath(named: " My files ") == "/src/projects/My files")
+        for bad in ["", " ", ".", "..", "a/b", "a\\b"] { #expect(page.projectPath(named: bad) == nil) }
+        let up = browser.goUp()
+        #expect(up && browser.path == "/src")
+        browser.open(.init(path: "/home/me/code", imported: false, folders: [], next: nil))
+        _ = browser.goUp()
+        #expect(browser.location == .home)
+        browser.receive(home)
+        let pastHome = browser.goUp()
+        #expect(!pastHome)
+    }
+
+    @Test func aTypedWindowsPathKeepsTheOriginalDriveList() {
+        let drive = DirectoryEntryItem(name: #"D:\"#, path: #"D:\"#, isGitRepo: false)
+        var browser = ImportFolderBrowser()
+        browser.receive(
+            .init(path: #"C:\Users\me"#, platform: .windows, imported: false, folders: [], next: nil, drives: [drive]))
+        let page = ImportFolderPage(path: #"D:\src"#, platform: .windows, imported: false, folders: [], next: nil)
+        browser.open(page)
+        #expect(page.projectPath(named: "app") == #"D:\src\app"#)
+        #expect(page.projectPath(named: "aux") == nil)
+        _ = browser.goUp()
+        #expect(browser.path == drive.path)
+        browser.receive(.init(path: drive.path, platform: .windows, imported: false, folders: [], next: nil))
+        _ = browser.goUp()
+        #expect(browser.location == .thisPC && browser.rows == [drive])
     }
 
     @Test func leavingBeforeImportBeginsDoesNotRegisterAFolder() async throws {

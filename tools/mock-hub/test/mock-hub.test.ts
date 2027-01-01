@@ -16,6 +16,7 @@ import {
   parseConnectLink,
   UploadDoneSchema,
 } from "@cove/backend/ops";
+import { syncInbox } from "../src/inbox.js";
 import { MOCK_DEFAULTS, MockHub, startMockHub } from "../src/index.js";
 import { hostInfoOf } from "../src/state.js";
 
@@ -724,6 +725,63 @@ describe("mock hub /notify (api.md §4.3, §4.4, §5.1)", () => {
     expect(hub.callOp("presence/report", { active: true, foreground_session: b })).toMatchObject({ ok: true });
     expect(await stream.next()).toEqual({ event: "withdrawn", data: { ids: ["n3"] } });
     expect(hub.state.notifications).toEqual([]);
+  });
+
+  test("the mock inbox keeps async questions through other sessions' letters until the person replies", () => {
+    const { state } = new MockHub({ now: () => NOW });
+    const rec = [...state.sessions.values()].find((s) => !s.purpose && !s.archived_at && s.items.length)!;
+    const base = { ...rec.items[0]!, final: true, id: "async-ask", created_at: "2030-01-01T00:00:00Z" };
+    rec.items.push({ ...base, body: { type: "agent_message", delivery: "async", text: "", questions: [{ title: "Ship?" }] } });
+    syncInbox(state, undefined, rec);
+    const entry = [...state.inbox.values()].find((e) => e.request === base.id)!;
+    expect(entry).toMatchObject({ state: "open", interaction_kind: "question", waits: false });
+    for (const kind of ["agent", "device"]) {
+      rec.items.push({ ...base, id: kind, created_at: "2030-01-01T00:01:00Z", body: { type: "user_message", text: "Yes", origin: "client" }, ext: { _cove: { from: { kind } } } });
+      syncInbox(state, undefined, rec);
+      expect(entry.state).toBe(kind === "agent" ? "open" : "gone");
+    }
+  });
+
+  test.each(["session/prompt", "session/steer"])("the mock inbox keeps the other question after a targeted %s until an ordinary message follows", async (method) => {
+    const hub = new MockHub({ now: () => NOW });
+    const client = await initClient(hub);
+    const session = method === "session/steer" ? "0190a8f0-0000-7000-8000-000000000203" : "0190a8f0-0000-7000-8000-000000000204";
+    const rec = hub.state.sessions.get(session)!;
+    for (const id of ["one", "two"]) {
+      rec.items.push({ ...rec.items[0]!, id, created_at: new Date(NOW - 1000).toISOString(), final: true, body: { type: "agent_message", delivery: "async", text: "", questions: [{ title: id }] } });
+    }
+    syncInbox(hub.state, undefined, rec);
+    const shown = () => [...hub.state.inbox.values()].filter((e) => e.session === session && e.interaction_kind === "question" && e.state === "open").map((e) => e.request);
+    expect(shown()).toEqual(["one", "two"]);
+    const parts = [{ type: "text", text: "Yes" }];
+    const ext = { _cove_async: { reply_to: "two" } };
+    expect(await client.request(method, { session, input_id: "reply", parts, ext })).toMatchObject({ ok: true });
+    expect(shown()).toEqual(["one"]);
+    expect(await client.request(method, { session, input_id: "ordinary", parts })).toMatchObject({ ok: true });
+    expect(shown()).toEqual([]);
+  });
+
+  test("the mock inbox compares the queued input time, not the time of delivery", async () => {
+    let time = NOW;
+    const hub = new MockHub({ now: () => time });
+    const client = await initClient(hub);
+    const session = "0190a8f0-0000-7000-8000-000000000203";
+    const rec = hub.state.sessions.get(session)!;
+    const ask = (id: string) => {
+      rec.items.push({ ...rec.items[0]!, id, final: true, created_at: new Date(time).toISOString(), body: { type: "agent_message", delivery: "async", text: "", questions: [{ title: id }] } });
+      syncInbox(hub.state, undefined, rec);
+    };
+    ask("earlier");
+    time += 1000;
+    expect(await client.request("session/prompt", { session, input_id: "queued", parts: [{ type: "text", text: "Blue" }], when_busy: "queue" })).toMatchObject({
+      ok: true,
+      value: { state: "queued" },
+    });
+    time += 1000;
+    ask("later");
+    time += 1000;
+    expect(await client.request("input/send_now", { session, input_id: "queued" })).toMatchObject({ ok: true });
+    expect([...hub.state.inbox.values()].filter((e) => e.session === session && e.interaction_kind === "question" && e.state === "open").map((e) => e.request)).toEqual(["later"]);
   });
 
   test("seeing a session takes how it ended out of the inbox, and nothing else", () => {

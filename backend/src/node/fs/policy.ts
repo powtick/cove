@@ -6,6 +6,7 @@ import { type FileHandle, lstat, readdir, readlink, realpath } from "node:fs/pro
 import { dirname, isAbsolute, join, resolve } from "node:path";
 
 import { errnoCode, type FileIdentity, isAccessDeniedErrno, openDirNoFollow, openFileNoFollow, sameFileIdentity } from "../../platform/safe-fs.js";
+import { expandProjectHome } from "../../shared/project-path.js";
 import { outsideHome } from "../topics/files.js";
 import { canProbeBrowseRepo, deniedRelativePathsFor, isDeniedCanonicalPath, isPathWithin, type NodeFsPlatform, normalizeFsPath } from "./policy-rules.js";
 
@@ -134,6 +135,10 @@ export class PathPolicy {
 
   get homeDir(): string {
     return this.#homeDir;
+  }
+
+  projectPath(path: string): string {
+    return expandProjectHome(this.#platform, this.#homeDir, path);
   }
 
   async canonicalHomeDir(): Promise<string> {

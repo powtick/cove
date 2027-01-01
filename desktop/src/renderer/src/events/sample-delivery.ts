@@ -5,6 +5,7 @@ import { sampleCard } from "../inbox/sampleCard";
 import { since, usePluginSample } from "../plugins/sample";
 import { type Agent, createSession, restoreSession, type Target } from "../shared";
 import { useStore } from "../store";
+import { nextTopicTime } from "../topics/sample";
 import type { Destination } from "./destinations";
 import { receiptOf, sampleReceipts } from "./sample";
 
@@ -33,7 +34,9 @@ export function sampleDelivery(domain: string, plugin: string, params: Params, c
   const { title } = latest;
   const topic = mode === "new_topic" ? id + "-topic" : undefined;
   const next = fresh ? createSession(snap, { ...target, id, agent, title, ...(topic && { topic }) }) : snap.archived.some((s) => s.id === id) ? restoreSession(snap, id, {}) : snap;
-  useStore.setState({ snap: topic ? { ...next, topics: [...(next.topics ?? []), { id: topic, domain, name: title, main: id, open: 1, closed: 0, version: 1 }] } : next });
+  useStore.setState({
+    snap: topic ? { ...next, topics: [...(next.topics ?? []), { id: topic, domain, name: title, main: id, created_at: nextTopicTime(snap), open: 1, closed: 0, version: 1 }] } : next,
+  });
   const cards = events.map((e) => ({
     id: e.id,
     plugin: e.plugin,

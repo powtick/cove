@@ -10,6 +10,30 @@ import XCTest
 /// shown yet, else where it was left, else at its end.
 @MainActor
 final class ChatTimelineOpeningTests: ChatTimelineTestCase {
+    func testFirstMessageIsVisibleDuringInitialPlacement() throws {
+        let model = try makeDetailModel()
+        model.sendingMessages = [
+            SendingMessageProjection(id: "first", text: "Start here", attachments: [], timestampISO: model.nowISO)
+        ]
+        let rows = TimelineRows(turns: [], messages: model.sendingMessages)
+        let scroll = TimelineListScroll()
+        var opened = false
+        let host = UIHostingController(
+            rootView: ScrollViewReader { proxy in
+                Color.clear.onAppear {
+                    scroll.open(model, rows: rows, proxy: proxy)
+                    XCTAssertFalse(scroll.landing, "The initial placement must not hide the first bubble")
+                    opened = true
+                }
+            })
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        defer { window.isHidden = true }
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        waitUntil("opened") { opened }
+    }
+
     func testALongAnswerOpensAtItsStartOnceThenWhereItWasLeft() throws {
         let model = try makeDetailModel()
         model.turns = turns(lastParagraphs: 24)

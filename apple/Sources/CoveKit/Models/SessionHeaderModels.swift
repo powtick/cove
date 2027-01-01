@@ -280,6 +280,7 @@ extension SessionDetailModel {
     /// A topic rename is a change to the topic list, independent of the conversation snapshot.
     public internal(set) var header: SessionHeaderProjection {
         get {
+            if projectedHeader.agentID.isEmpty, let launchHeader { return launchHeader }
             guard let session = domainModel.sessions[sessionID], let name = domainModel.homeName(for: session) else {
                 return projectedHeader
             }

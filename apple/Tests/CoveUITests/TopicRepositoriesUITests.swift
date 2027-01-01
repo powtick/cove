@@ -13,7 +13,7 @@ extension TopicsUITests {
 
     func testTopicRepositories() {
         let app = openTopics()
-        app.buttons["Billing export"].firstMatch.press(forDuration: 1)
+        cardOptions(app)
         let item = app.buttons["Repositories"].firstMatch
         XCTAssertTrue(item.waitForExistence(timeout: 5))
         keep(app, "menu")
@@ -72,8 +72,13 @@ extension TopicsUITests {
         }
         XCTAssertFalse(choice(app, "020", "130").exists)
         keep(app, "choose")
-        app.navigationBars["Add Repository"].buttons.firstMatch.tap()
+        let done = app.navigationBars["Add Repository"].buttons["topic-repositories-done"]
+        XCTAssertEqual(done.label, "Done")
+        done.tap()
         XCTAssertTrue(app.navigationBars["New Topic"].waitForExistence(timeout: 5))
+        let selected = app.descendants(matching: .any)["topic-selected-\(id("020"))::\(id("100"))"].firstMatch
+        XCTAssertTrue(selected.waitForExistence(timeout: 5))
+        XCTAssertTrue(selected.label.contains("harbor"))
         if !add.exists || !add.isHittable { app.buttons["topic-new-session"].firstMatch.swipeUp() }
         XCTAssertTrue(add.waitForExistence(timeout: 5))
         keep(app, "form")
@@ -113,10 +118,12 @@ extension TopicsUITests {
         cancel.tap()
     }
 
-    func testTopicCardMenuScroll() {
+    func testTopicCardSwipeAtLargestSize() {
         let app = openLargeTopics()
-        app.buttons["Billing export"].firstMatch.press(forDuration: 1)
-        checkDissolve(app, "card-scroll")
+        swipeCard(app)
+        keep(app, "card-swipe")
+        app.buttons["Dissolve Topic"].firstMatch.tap()
+        XCTAssertTrue(app.alerts["Dissolve topic “Billing export”?"].waitForExistence(timeout: 5))
     }
 
     func testTopicTreeMenuScroll() {
@@ -134,9 +141,7 @@ extension TopicsUITests {
     private func openRepositories(_ sample: String, ended: Bool = false) -> XCUIApplication {
         let app = openTopics(["-cove-ui-topic-sample", sample])
         if ended { button("Ended", in: app).tap() }
-        let card = app.buttons[ended ? "Dark theme" : "Billing export"].firstMatch
-        XCTAssertTrue(card.waitForExistence(timeout: 5))
-        card.press(forDuration: 1)
+        cardOptions(app, ended ? "Dark theme" : "Billing export")
         let item = app.buttons["Repositories"].firstMatch
         XCTAssertTrue(item.waitForExistence(timeout: 5))
         item.tap()
@@ -164,6 +169,8 @@ extension TopicsUITests {
         XCTAssertTrue(add.waitForExistence(timeout: 5))
         XCTAssertFalse(add.isEnabled)
         keep(app, "offline-picker")
+        app.buttons["topic-repositories-done"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Repositories"].waitForExistence(timeout: 5))
     }
 
     private func saveNote(in app: XCUIApplication) -> XCUIElement {
@@ -214,6 +221,7 @@ extension TopicsUITests {
         start.tap()
         let docs = button("docs", in: app)
         XCTAssertTrue(docs.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["topic-repositories-done"].firstMatch.exists)
         keep(app, "import")
         docs.tap()
         let use = app.buttons["Use this folder"].firstMatch
@@ -227,11 +235,7 @@ extension TopicsUITests {
 
     private func replacement(_ sample: String) -> XCUIApplication {
         let app = openTopics(["-cove-ui-topic-sample", sample])
-        app.buttons["Billing export"].firstMatch.press(forDuration: 1)
-        let replace = app.buttons["Replace Main Session"].firstMatch
-        XCTAssertTrue(replace.waitForExistence(timeout: 5))
-        if !replace.isHittable { app.buttons["Repositories"].firstMatch.swipeUp() }
-        replace.tap()
+        replaceCardMain(app)
         let target = app.buttons["new-target"].firstMatch
         XCTAssertTrue(target.waitForExistence(timeout: 5))
         target.tap()
@@ -259,6 +263,8 @@ extension TopicsUITests {
         app.buttons["new-send"].firstMatch.tap()
         let status = app.staticTexts["Copying the main repository"].firstMatch
         XCTAssertTrue(status.waitForExistence(timeout: 5))
+        let subtitle = app.descendants(matching: .any)["session-subtitle"].firstMatch
+        XCTAssertEqual(subtitle.label, "MacBook Pro")
         let count = app.staticTexts["topic-copy-bytes"].firstMatch
         if let expected {
             XCTAssertTrue(count.waitForExistence(timeout: 5))

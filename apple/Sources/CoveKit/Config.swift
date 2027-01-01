@@ -137,7 +137,7 @@ public actor LocalConfigStore {
         return current
     }
 
-    /// The session list's order and pins on this device, under their own key so a damaged one loses only itself.
+    /// The topic and session lists’ order and pins on this device, under their own key so a damaged one loses only itself.
     public func loadNavigation() -> NavigationLayout {
         switch storage {
         case .memory: memoryNavigation

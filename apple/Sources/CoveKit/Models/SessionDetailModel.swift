@@ -13,8 +13,8 @@ public final class SessionDetailModel: AttachmentComposer {
     public var domainID: String { scopedID.domainID }
     public var sessionID: String { scopedID.sessionID }
 
-    // MARK: Projected Session State
     var projectedHeader: SessionHeaderProjection
+    var launchHeader: SessionHeaderProjection?
     public internal(set) var composerConfig = ComposerConfig(options: [])
     public let modelMenu = ModelMenu()
     public internal(set) var writingModel: ModelSelection?
@@ -132,18 +132,10 @@ public final class SessionDetailModel: AttachmentComposer {
     @ObservationIgnored var onLocalSendFailed: ((String, String) -> Void)?
     @ObservationIgnored var onLocalSendCleared: ((String) -> Void)?
 
-    internal struct HeldMessage {
-        let bubble: SendingMessageProjection
-        let request: Command
-        var originalAttachments: [DraftAttachmentItem] = []
-        var deferred = true
-
-        var queueRow: QueuedInputProjection {
-            // One on its way to the hub can't be withdrawn until the hub has it.
-            QueuedInputProjection(
-                id: bubble.id, text: bubble.text, attachmentCount: bubble.attachments.count, editable: deferred)
-        }
-    }
+    @ObservationIgnored var inputTime = InputRetryClock()
+    @ObservationIgnored weak var questionInbox: InboxModel?
+    var pickedQuestion: QuestionSelection?
+    var hiddenQuestions: Set<String> = []
 
     private(set) var hasSubscribed = false
     private var hasSnapshot = false
@@ -151,6 +143,7 @@ public final class SessionDetailModel: AttachmentComposer {
         scopedID: ScopedSessionID,
         client: DomainClient,
         domainModel: DomainModel,
+        inbox: InboxModel? = nil,
         fileTransfer: FileTransferClient? = nil,
         topicFiles: ScopedTopicID? = nil,
         localDeviceLabel: String = "iPhone"
@@ -159,6 +152,7 @@ public final class SessionDetailModel: AttachmentComposer {
         self.topicFiles = topicFiles
         self.client = client
         self.domainModel = domainModel
+        self.questionInbox = inbox
         self.fileTransfer = fileTransfer
         self.localDeviceLabel = localDeviceLabel
 
@@ -315,6 +309,7 @@ public final class SessionDetailModel: AttachmentComposer {
 
         let wasBlocked = awaitingResend || header.startupBlocked
         if let snapshot {
+            launchHeader = nil
             let update = BackgroundSnapshot(snapshot)
             if snapshot.cursor.epoch != currentEpoch {
                 background = SessionBackground(snapshot: update)
@@ -397,6 +392,9 @@ public final class SessionDetailModel: AttachmentComposer {
         settleLateInput()
         hasMoreBefore = synced && projected.hasMoreBefore
         beforeCursor = projected.beforeCursor
+        if pickedQuestion != nil, hasMoreBefore, !isLoadingHistory {
+            Task { await loadPickedQuestion() }
+        }
         forkedFrom = projected.forkedFrom
         hasSnapshot = synced
         resolveNotification()

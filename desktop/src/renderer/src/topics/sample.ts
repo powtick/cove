@@ -6,13 +6,16 @@ import { useStore } from "../store";
 const all = (snap: Snapshot): Session[] => [...snap.sessions, ...snap.archived];
 const edit = (snap: Snapshot, change: (s: Session) => Session): Snapshot => countedTopics({ ...snap, sessions: snap.sessions.map(change), archived: snap.archived.map(change) });
 
+/** A time later than every topic's, so a new one is listed first. */
+export const nextTopicTime = (snap: Snapshot): string => new Date(Math.max(Date.parse(snap.now), ...(snap.topics ?? []).map((topic) => Date.parse(topic.created_at) + 1))).toISOString();
+
 /** Makes a topic of session `main`; returns its id. */
 export function makeSampleTopic(main: string, name: string, repos?: TopicRepo[], inHome = false): string {
   const { snap } = useStore.getState();
   const machine = all(snap).find((s) => s.id === main)?.machine ?? "";
   const domain = snap.machines.find((m) => m.id === machine)?.domain ?? "";
   const id = `t-${main}`;
-  const topic: Topic = { id, domain, name, main, ...(repos && { repos, home: makeHome(snap, id, machine) }), open: 0, closed: 0, version: 1 };
+  const topic: Topic = { id, domain, name, main, created_at: nextTopicTime(snap), ...(repos && { repos, home: makeHome(snap, id, machine) }), open: 0, closed: 0, version: 1 };
   const inside = takenAlong(snap, main);
   useStore.setState({ snap: edit({ ...snap, topics: [...(snap.topics ?? []), topic] }, (s) => (inside.has(s.id) ? { ...s, topic: id, ...(inHome && s.id === main && homePlace(topic)) } : s)) });
   return id;

@@ -8,6 +8,7 @@ import { type Picked, putBack, restoreDraft } from "../detail/drafts";
 import type { UploadableAttachment } from "./attachments-ops";
 import type { SessionFeeds } from "./feeds";
 import type { HubDataRuntime } from "./hub";
+import { type RetryClock, sendInput, uncertainDelivery } from "./input-retry";
 import { CoveError } from "./link";
 import { isConfirmedLocalSendFailure } from "./local-send-notice";
 import type { ModelChange } from "./model-menu";
@@ -65,6 +66,7 @@ export interface OutboxDeps {
   readonly now: () => number;
   readonly runtime: HubDataRuntime;
   readonly upload: (hubId: string, files: readonly UploadableAttachment[], caps: SessionCaps | undefined) => Promise<InputPart[]>;
+  readonly retryClock?: RetryClock;
   readonly onNotice?: OutboxNoticeSink;
 }
 
@@ -259,7 +261,11 @@ async function deliver(deps: OutboxDeps, key: string, hub: string, message: Outg
     }
     const receipt = o.command
       ? await runSlashCommand(deps.runtime, key, o.command.name, o.command.args, { inputId: o.id })
-      : await sendPrompt(deps.runtime, key, o.parts ?? [], { whenBusy: o.whenBusy, inputId: o.id });
+      : await sendInput(
+          () => sendPrompt(deps.runtime, key, o.parts ?? [], { whenBusy: o.whenBusy, inputId: o.id }),
+          () => head(key)?.id === o.id,
+          deps.retryClock,
+        );
     const record = switchStamp(receipt.ext, o.id);
     if (record && deps.runtime.link(hub)) useOutbox.setState((s) => ({ switched: { ...s.switched, [key]: [...(s.switched[key] ?? []).filter((old) => old.id !== record.id), record] } }));
     if (head(key)?.id !== o.id) return;
@@ -275,8 +281,6 @@ async function deliver(deps: OutboxDeps, key: string, hub: string, message: Outg
     return deliveryFailed(deps, key, o, error);
   }
 }
-
-const uncertain = new Set(["timed_out", "connection_lost", "bad_response", "result_unknown", "delivery_unknown", "delivery_unconfirmed"]);
 
 function deliveryFailed(deps: OutboxDeps, key: string, o: Outgoing, error: unknown) {
   const name = error instanceof CoveError ? error.name : "internal";
@@ -298,7 +302,7 @@ function deliveryFailed(deps: OutboxDeps, key: string, o: Outgoing, error: unkno
     return name;
   }
   // A lost reply is not a rejection. Keep its id and let only the user decide to retry.
-  if (error instanceof CoveError && !error.retryable && !uncertain.has(name) && name !== "not_connected") {
+  if (error instanceof CoveError && !error.retryable && !uncertainDelivery.has(name) && name !== "not_connected") {
     const failed: Outgoing = { ...o, final: true, unsent: name };
     put(key, failed);
     if (isConfirmedLocalSendFailure(failed)) noticeSink(deps)?.failed(key, failed);

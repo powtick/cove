@@ -68,6 +68,73 @@
             ]
         }
 
+        /// Enough live rows for an edge scroll, isolated from the ordinary fixture's session counts.
+        private static func addCards(to topics: inout [SessionTopic], sessions: inout [CoveSession]) {
+            let names = [
+                "Homelab", "Preview environment", "Search", "Notifications", "Release checklist", "Onboarding",
+                "Agent settings", "Terminal", "Inbox", "Build pipeline", "File browser", "Typography", "Deployment",
+                "Keyboard shortcuts", "Sync", "Backups",
+            ]
+            guard let main = sessions.first(where: { $0.summary.id == id("204") }) else { return }
+            for (index, name) in names.enumerated() {
+                var session = main
+                let key = "card-\(index)"
+                session.summary.id = id(String(300 + index))
+                session.topic = key
+                session.homeTopic = nil
+                session.homeName = nil
+                sessions.append(session)
+                let date = "2026-11-\(30 - index)T01:00:00.000Z"
+                topics.append(
+                    SessionTopic(
+                        id: key, name: name, mainSession: session.summary.id, open: 1, waiting: 0, closed: 0,
+                        version: 1, createdAt: .init(rawValue: date), updatedAt: .init(rawValue: date)))
+            }
+        }
+
+        /// CJK fixture with mixed lengths, no preview and all five live states.
+        private static func previews(
+            _ cards: inout [SessionTopic], _ sessions: inout [CoveSession], _ items: inout [InboxEntry]
+        ) {
+            // design-lint: allow H14 CJK topic fixture data
+            let names = ["工作台优化与修复", "插件", "主对话提示", "后台任务被打断后重新连接的提示与恢复方式", "Homelab", "设置"]
+            let words = [
+                // design-lint: allow H14 CJK topic fixture data
+                "正在检查会话页的键盘和返回按钮。整理完录屏再对照输入框的位置。",
+                // design-lint: allow H14 CJK topic fixture data
+                "git merge feat/plugin-polish", "两个分支都合进了临时分支，更新记录也补上了。正在跑最后一轮检查。",
+                // design-lint: allow H14 CJK topic fixture data
+                "连接中断", "浏览器测试通过。", "",
+            ]
+            for index in names.indices {
+                let key = "card-\(index)"
+                guard let card = cards.firstIndex(where: { $0.id == key }),
+                    let row = sessions.firstIndex(where: { $0.topic == key })
+                else { continue }
+                cards[card].name = names[index]
+                var session = sessions[row]
+                let stamp = Date(timeIntervalSinceNow: Double(-600 * (index + 1)))
+                session.summary.lastActivityAt = .init(stamp)
+                session.summary.lastTurn = .init(
+                    status: index == 0 ? .running : .completed, endedAt: index == 0 ? nil : .init(stamp),
+                    reply: words[index])
+                if index == 0 { session.summary.state.activity = .working }
+                if index == 1 { session.summary.pendingInteractions = 1 }
+                if index == 3 { session.summary.state.error = .init(name: "interrupted", message: words[index]) }
+                if index > 3 { session.seenAt = .init(stamp) }
+                if index == 1 || index == 3 {
+                    items.append(
+                        InboxEntry(
+                            id: key, kind: index == 1 ? .pending : .error, state: .open, version: 1,
+                            session: session.summary.id, request: key, occurrence: "",
+                            interactionKind: index == 1 ? "permission" : nil, waits: index == 1,
+                            preview: words[index], title: names[index], at: .init(stamp), seen: false))
+                }
+                sessions[row] = session
+            }
+            cards.removeAll { $0.id == "export" }
+        }
+
         static let sentOutTwice = id("201")
 
         /// What waits in Workshop, and one thing in Lab.
@@ -220,13 +287,18 @@
             let sample = arguments.firstIndex(of: "-cove-ui-topic-sample").flatMap {
                 arguments.dropFirst($0 + 1).first.flatMap(TopicSample.init(rawValue:))
             }
+            let list = arguments.firstIndex(of: "-cove-ui-topic-list").flatMap { arguments.dropFirst($0 + 1).first }
             let primaryDevice = fixture.devices.first?.id
             let domains = ["Workshop", "Lab"].enumerated().compactMap { index, name -> DomainModel? in
                 guard let fingerprint = Fingerprint(digest: Data((0..<32).map { UInt8($0 + index) })) else {
                     return nil
                 }
                 let record = DomainRecord(id: name.lowercased(), name: name, addresses: [], fingerprint: fingerprint)
-                let domain = DomainModel(record: record, now: { Date(timeIntervalSince1970: 0) })
+                // The successful launch shows the live elapsed-time label, just as a connected session does.
+                let domain =
+                    sample == .success
+                    ? DomainModel(record: record)
+                    : DomainModel(record: record, now: { Date(timeIntervalSince1970: 0) })
                 var hello = fixture.hello
                 hello.hub.name = name
                 // Push would ask for permission.
@@ -257,10 +329,16 @@
                     placed[origin].summary.title = "Review the export"
                     placed[origin].summary.state.activity = .idle
                 }
+                var cards = index == 0 && hasTopics ? topics : []
+                if list != nil && !cards.isEmpty { addCards(to: &cards, sessions: &placed) }
+                var items = hasInbox ? inbox(index) : []
+                if index == 0 && arguments.contains("-cove-ui-card-previews") {
+                    previews(&cards, &placed, &items)
+                }
                 let onlyTopics = ProcessInfo.processInfo.arguments.contains(allInTopicsFlag)
                 domain.replaceSessions(onlyTopics ? placed.filter { $0.topic != nil } : placed, cursor: nil)
-                domain.replaceTopics(index == 0 && hasTopics ? topics : [], cursor: nil)
-                domain.replaceInbox(hasInbox ? inbox(index) : [], cursor: nil)
+                domain.replaceTopics(cards, cursor: nil)
+                domain.replaceInbox(items, cursor: nil)
                 let tasks = fixture.tasks.map { task in
                     var task = task
                     // Lab's failed and nobody has looked.
@@ -294,8 +372,10 @@
             let coordinator = AppCoordinator(
                 appStore: AppStore(domains: domains),
                 credentialStore: InMemoryCredentialStore(),
-                configStore: .inMemory(
-                    .init(appearance: ProcessInfo.processInfo.arguments.contains("-cove-ui-dark") ? .dark : .system)),
+                configStore: list.map { LocalConfigStore(suiteName: "cove.ui.cards.\($0)") }
+                    ?? .inMemory(
+                        .init(
+                            appearance: ProcessInfo.processInfo.arguments.contains("-cove-ui-dark") ? .dark : .system)),
                 wsTransport: URLSessionWebSocketTransport()
             )
             if eventDemo, let plugin = domains.first?.plugins.items["mail"] {

@@ -112,12 +112,13 @@ function topicsOf(hubId: string, topics: DomainEntry["data"]["topics"], withRepo
     .map((topic) => topicView(hubId, topic, withRepos));
 }
 
-export function topicView(hubId: string, { id, name, main_session, open, closed, version, home, repos }: SessionTopic, withRepos: boolean): Topic {
+export function topicView(hubId: string, { id, name, main_session, created_at, open, closed, version, home, repos }: SessionTopic, withRepos: boolean): Topic {
   return {
     id: scoped(hubId, id),
     domain: hubId,
     name,
     main: scoped(hubId, main_session),
+    created_at,
     open,
     closed,
     version,

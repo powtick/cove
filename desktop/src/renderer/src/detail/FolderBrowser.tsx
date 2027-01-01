@@ -3,15 +3,16 @@ import { Presence } from "../ui/Presence";
 // the chosen device. Where the folders come from is the caller's: the hub (`_cove/fs/browse`, `_cove/repo/add`) or the
 // sample.
 
+import { validProjectName } from "@cove/backend/ops";
 import { AlertCircle, ChevronLeft, ChevronRight, Folder, FolderGit, HardDrive } from "lucide-react";
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { type KeyboardEvent, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { runDetached } from "../../../shared/detached";
-import { type BrowseEntry, type BrowseLevel, type BrowsePage, browseParent, type FolderSource, folderLevel } from "../data/create-ops";
+import { type BrowseEntry, type BrowseLevel, type BrowsePage, browseParent, type FolderSource, folderLevel, joinNodePath } from "../data/create-ops";
 import { CoveError } from "../data/link";
 import { operationError } from "../data/messages";
 import { useT } from "../i18n";
 import { samePathFor, type Translate } from "../shared";
-import { Button } from "../ui/Form";
+import { Button, TextField } from "../ui/Form";
 import { Icon } from "../ui/Icon";
 import { MiddleText } from "../ui/MiddleText";
 import { Modal } from "../ui/Modal";
@@ -19,6 +20,8 @@ import { Modal } from "../ui/Modal";
 function browseErrorText(t: Translate, error: unknown): string {
   if (error instanceof CoveError) {
     if (error.name === "host_unreachable" || error.name === "not_connected") return t("newSession.deviceOffline");
+    if (error.name === "not_found") return t("detail.folderNotFound");
+    if (error.name === "file_exists") return t("newSession.projectExists");
     return operationError(t, error.name);
   }
   return t("errors.generic");
@@ -46,7 +49,7 @@ export function FolderBrowser<T>({
 
 function Browser<T>({ source, onSelect, onClose }: { source: FolderSource<T>; onSelect: (made: T) => void; onClose: () => void }) {
   const t = useT();
-  const { level, parent, back, canPickCurrent, selected, setSelected, loading, adding, error, load, pickPath } = useFolders(source, onSelect);
+  const { level, parent, back, canPickCurrent, selected, setSelected, loading, adding, error, load, pickPath, draft, editPath } = useFolders(source, onSelect);
   const { path, items, next } = level;
   const list = useRef<HTMLDivElement>(null);
   const id = useId();
@@ -69,9 +72,33 @@ function Browser<T>({ source, onSelect, onClose }: { source: FolderSource<T>; on
     else if (step > 0 && next) runDetached("fs.browse", load(path, next));
   };
   useLayoutEffect(() => {
-    if (!loading && path !== "") list.current?.focus({ preventScroll: true });
+    if (!loading && path !== "" && draft === null) list.current?.focus({ preventScroll: true });
     if (index >= 0) list.current?.children[index]?.scrollIntoView({ block: "nearest" });
-  }, [index, loading, path]);
+  }, [index, loading, path, draft]);
+
+  const navigate = (e: KeyboardEvent<HTMLElement>) => {
+    switch (e.key) {
+      case "ArrowDown":
+        move(1);
+        break;
+      case "ArrowUp":
+        move(-1);
+        break;
+      case "ArrowLeft":
+        back();
+        break;
+      case "ArrowRight":
+        if (choice) enter(choice);
+        break;
+      case "Enter":
+        if (e.target instanceof HTMLButtonElement) return;
+        if (canPick) pickPath(target);
+        break;
+      default:
+        return;
+    }
+    e.preventDefault();
+  };
 
   const action = choice ? (choice.isRepo ? 2 : 1) : 0;
   const labels = [t("newSession.useCurrentFolder"), t("newSession.useFolder"), t("newSession.addRepo")];
@@ -88,37 +115,46 @@ function Browser<T>({ source, onSelect, onClose }: { source: FolderSource<T>; on
         if (!busy) setSelected(row.dataset.browseEntry ?? null);
       }}
       onKeyDown={(e) => {
+        // Events from a nested dialog also bubble through its React parent.
+        if (!(e.target instanceof Node) || !e.currentTarget.contains(e.target) || e.nativeEvent.isComposing) return;
         if (e.key === "Escape") {
           e.preventDefault();
           onClose();
         } else if (!busy && !e.metaKey && !e.ctrlKey && !e.altKey) {
-          switch (e.key) {
-            case "ArrowDown":
-              move(1);
-              break;
-            case "ArrowUp":
-              move(-1);
-              break;
-            case "ArrowLeft":
-              back();
-              break;
-            case "ArrowRight":
-              if (choice) enter(choice);
-              break;
-            case "Enter":
-              if (e.target instanceof HTMLButtonElement) return;
-              if (canPick) pickPath(target);
-              break;
-            default:
-              return;
-          }
-          e.preventDefault();
+          navigate(e);
         }
       }}
     >
       <div className="flex min-h-option items-center gap-1 border-b border-hair2 p-1">
         {path !== null && <Button tone="ghost" icon={ChevronLeft} label={t("newSession.parentFolder")} disabled={!parent || busy} onClick={back} />}
-        <MiddleText className="font-mono text-code text-text2" text={path ?? t("newSession.thisPC")} />
+        {path === null ? (
+          <MiddleText className="font-mono text-code text-text2" text={t("newSession.thisPC")} />
+        ) : (
+          <input
+            aria-label={t("newSession.folderPath")}
+            className="no-drag h-button min-w-0 flex-1 rounded-item bg-fill px-1 font-mono text-code text-text2 outline-none focus:text-text focus:inset-ring focus:inset-ring-ring"
+            value={draft ?? path}
+            readOnly={busy}
+            autoComplete="off"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            onChange={(event) => editPath(event.target.value)}
+            onKeyDown={(event) => {
+              event.stopPropagation();
+              if (event.nativeEvent.isComposing) return;
+              if (event.key === "Escape") {
+                event.preventDefault();
+                editPath(null);
+                list.current?.focus();
+              } else if (event.key === "Enter") {
+                event.preventDefault();
+                const typed = (draft ?? path).trim();
+                if (!busy && typed) runDetached("fs.browse", load(typed));
+              }
+            }}
+          />
+        )}
       </div>
       <Presence className="error-in">
         {error && (
@@ -166,7 +202,8 @@ function Browser<T>({ source, onSelect, onClose }: { source: FolderSource<T>; on
         )}
       </div>
       <footer className="flex items-center justify-between gap-1 border-t border-hair2 px-2 py-1">
-        <MiddleText text={target ?? ""} className="font-mono text-code text-text2" />
+        <MiddleText text={target ?? ""} className="flex-1 font-mono text-code text-text2" />
+        {path && <NewProject key={path} path={path} platform={level.platform} disabled={busy} onOpen={() => editPath(null)} onCreate={(target) => pickPath(target, true)} />}
         <Button tone="primary" disabled={!canPick} onClick={() => pickPath(target)}>
           <span className="grid place-items-center">
             {labels.map((label, i) => (
@@ -181,6 +218,48 @@ function Browser<T>({ source, onSelect, onClose }: { source: FolderSource<T>; on
   );
 }
 
+function NewProject({ path, platform, disabled, onOpen, onCreate }: { path: string; platform: string | undefined; disabled: boolean; onOpen: () => void; onCreate: (path: string) => void }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+  const folder = name.trim();
+  const valid = validProjectName(platform ?? "", folder);
+  const cancel = () => {
+    setOpen(false);
+    setName("");
+  };
+  const create = () => {
+    if (!valid || disabled) return;
+    setOpen(false);
+    onCreate(joinNodePath(path, folder, platform));
+  };
+  return (
+    <>
+      <Button
+        disabled={disabled}
+        onClick={() => {
+          onOpen();
+          setOpen(true);
+        }}
+      >
+        {t("newSession.newProject")}
+      </Button>
+      <Modal open={open} onClose={cancel} label={t("newSession.newProjectTitle")} className="h-fit w-dialog max-w-full gap-2 p-2">
+        <h2 className="m-0 text-small font-semibold text-text">{t("newSession.newProjectTitle")}</h2>
+        <div autoCapitalize="none" autoCorrect="off">
+          <TextField label={t("newSession.name")} value={name} onChange={setName} onEnter={create} autoFocus />
+        </div>
+        <div className="flex justify-end gap-1">
+          <Button onClick={cancel}>{t("tasks.cancel")}</Button>
+          <Button tone="primary" disabled={!valid || disabled} onClick={create}>
+            {t("tasks.create")}
+          </Button>
+        </div>
+      </Modal>
+    </>
+  );
+}
+
 function useFolders<T>(source: FolderSource<T>, onSelect: (made: T) => void) {
   const t = useT();
   const [home, setHome] = useState<BrowsePage>();
@@ -189,6 +268,11 @@ function useFolders<T>(source: FolderSource<T>, onSelect: (made: T) => void) {
   const [loading, setLoading] = useState(false);
   const [adding, setAdding] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [draft, setDraft] = useState<string | null>(null);
+  const editPath = (value: string | null) => {
+    setDraft(value);
+    setError(null);
+  };
   const reqSeq = useRef(0);
 
   const load = useCallback(
@@ -200,7 +284,10 @@ function useFolders<T>(source: FolderSource<T>, onSelect: (made: T) => void) {
         const page = await source.browse(targetPath, after);
         if (seq !== reqSeq.current) return;
         if (targetPath === undefined) setHome(page);
-        if (!after) setSelected(restore ?? null);
+        if (!after) {
+          setDraft(null);
+          setSelected(restore ?? null);
+        }
         setLevel((prev) => folderLevel(prev, targetPath, page, !!after));
       } catch (err) {
         if (seq !== reqSeq.current) return;
@@ -224,25 +311,25 @@ function useFolders<T>(source: FolderSource<T>, onSelect: (made: T) => void) {
     if (typeof parent === "string") {
       runDetached("fs.browse", load(parent, undefined, level.path));
     } else {
-      setError(null);
+      editPath(null);
       setSelected(level.path);
       setLevel(parent);
     }
   };
 
-  const pickPath = (targetPath: string | null) => {
-    if (!targetPath || adding !== null) return;
+  const pickPath = (targetPath: string | null, create = false) => {
+    if (!targetPath || loading || adding !== null) return;
+    editPath(null);
     setAdding(targetPath);
-    setError(null);
     runDetached(
       "repo.add",
       source
-        .add(targetPath)
+        .add(targetPath, create)
         .then((made) => onSelect(made))
         .catch((err: unknown) => setError(browseErrorText(t, err)))
         .finally(() => setAdding(null)),
     );
   };
 
-  return { level, parent, back, canPickCurrent, selected, setSelected, loading, adding, error, load, pickPath };
+  return { level, parent, back, canPickCurrent, selected, setSelected, loading, adding, error, load, pickPath, draft, editPath };
 }

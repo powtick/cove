@@ -5,6 +5,7 @@
 import { type Ext, type InputReceipt, InputReceiptSchema, isJsonObject, knownItemBody, type PendingInput, type SessionSnapshot } from "@agent-bridge/protocol";
 import { create } from "zustand";
 import type { AsyncQuestionItem, AsyncReplyState } from "../conversation";
+import { type RetryClock, sendInput, uncertainDelivery } from "./input-retry";
 import { CoveError } from "./link";
 
 /** Non-`_cove` extension namespace carried verbatim by hub & bridge onto PendingInput and delivered user_message items. */
@@ -360,10 +361,9 @@ export function handleClosedAsyncInput(sessionId: string, input: PendingInput): 
 }
 
 const STEER_FALLBACK_ERRORS = new Set(["not_working", "capability_missing", "method_not_found"]);
-const UNCERTAIN_ASYNC_ERRORS = new Set(["result_unknown", "idempotency_mismatch", "timed_out", "connection_lost", "bad_response"]);
 
 export function isAsyncDeliveryUncertain(err: unknown): boolean {
-  return err instanceof CoveError && UNCERTAIN_ASYNC_ERRORS.has(err.name);
+  return err instanceof CoveError && (uncertainDelivery.has(err.name) || err.name === "idempotency_mismatch");
 }
 
 /** Validates `CoveError.data.current` on `idempotency_mismatch`, accepting only a receipt matching `inputId` and `itemId`. */
@@ -384,6 +384,7 @@ export interface SendAsyncReplyArgs {
   readonly canSteer: boolean;
   readonly canQueue: boolean;
   readonly working: boolean;
+  readonly retryClock?: RetryClock;
   readonly send: AsyncDispatch;
 }
 
@@ -420,9 +421,22 @@ export async function submitAsyncReply(args: SendAsyncReplyArgs): Promise<boolea
   const whenBusy = args.canQueue ? "queue" : "reject";
 
   try {
-    const receipt = await dispatchWithFallback((steer) => args.send({ inputId, parts, ext, steer, whenBusy }), args.working && args.canSteer);
+    let useSteer = args.working && args.canSteer;
+    const dispatch = (steer: boolean) => {
+      useSteer = steer;
+      return args.send({ inputId, parts, ext, steer, whenBusy });
+    };
+    const receipt = await sendInput(
+      () => dispatchWithFallback(dispatch, useSteer),
+      () => {
+        const current = useAsyncState.getState();
+        return !!current.submitting[asyncKey(args.sessionId, args.itemId)] && current.canAnswer(args.sessionId, args.itemId) && current.nextInputId(args.sessionId, args.itemId) === inputId;
+      },
+      args.retryClock,
+    );
     return useAsyncState.getState().receiveReceipt(args.sessionId, args.itemId, receipt);
   } catch (err) {
+    if (!useAsyncState.getState().submitting[asyncKey(args.sessionId, args.itemId)]) return false;
     const existing = existingAsyncReceipt(err, inputId, args.itemId);
     if (existing) return useAsyncState.getState().receiveReceipt(args.sessionId, args.itemId, existing);
     const reason = isAsyncDeliveryUncertain(err) ? "unconfirmed" : errorCodeOf(err);

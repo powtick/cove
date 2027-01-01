@@ -30,7 +30,7 @@ final class TopicsUITests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", start)).firstMatch
     }
 
-    private func sessionPage(_ app: XCUIApplication) -> XCUIElement {
+    func sessionPage(_ app: XCUIApplication) -> XCUIElement {
         app.descendants(matching: .any)["session-title"].firstMatch
     }
 
@@ -66,7 +66,9 @@ final class TopicsUITests: XCTestCase {
         XCTAssertEqual(topics.value as? String, "3 items")
         let card = app.buttons["Billing export"].firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 5))
-        XCTAssertEqual(card.value as? String, "3 needs action, Release getting started guide")
+        let value = card.value as? String ?? ""
+        XCTAssertTrue(value.hasPrefix("3 needs action, Implemented cursor-based CSV streaming"))
+        XCTAssertFalse(value.contains("Release getting started guide"))
         XCTAssertFalse(app.buttons["Dark theme"].exists)
         keep(app, "1-topics")
         button("Ended", in: app).tap()
@@ -197,23 +199,57 @@ final class TopicsUITests: XCTestCase {
         return app
     }
 
-    /// A topic's menu asks before anything goes, and says what becomes of the open sessions.
-    func testCardMenu() {
-        let app = launch()
-        let card = app.buttons["Billing export"].firstMatch
-        XCTAssertTrue(card.waitForExistence(timeout: 10))
-        card.press(forDuration: 1)
-        for item in ["Rename", "Replace Main Session", "Dissolve Topic"] {
-            XCTAssertTrue(app.buttons[item].waitForExistence(timeout: 5), item)
+    /// The wide sidebar also has a More button in its header.
+    private func cardMore(_ app: XCUIApplication) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label == 'More' AND identifier != 'home-more'")).firstMatch
+    }
+
+    func swipeCard(_ app: XCUIApplication, _ title: String = "Billing export") {
+        let card = app.buttons[title].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        card.swipeLeft()
+        let dissolve = app.buttons["Dissolve Topic"].firstMatch
+        let replace = app.buttons["Replace Main Session"].firstMatch
+        let more = cardMore(app)
+        XCTAssertTrue(dissolve.waitForExistence(timeout: 3))
+        XCTAssertTrue(more.isHittable)
+        XCTAssertGreaterThan(dissolve.frame.midX, more.frame.midX)
+        if UIDevice.current.userInterfaceIdiom == .phone || replace.exists {
+            XCTAssertTrue(replace.isHittable)
+            XCTAssertGreaterThan(dissolve.frame.midX, replace.frame.midX)
+            XCTAssertGreaterThan(replace.frame.midX, more.frame.midX)
         }
-        keep(app, "1-menu")
-        app.buttons["Rename"].tap()
+    }
+
+    func replaceCardMain(_ app: XCUIApplication) {
+        swipeCard(app)
+        let replace = app.buttons["Replace Main Session"].firstMatch
+        if !replace.exists { cardMore(app).tap() }
+        XCTAssertTrue(replace.waitForExistence(timeout: 5))
+        replace.tap()
+    }
+
+    func cardOptions(_ app: XCUIApplication, _ title: String = "Billing export") {
+        swipeCard(app, title)
+        cardMore(app).tap()
+        XCTAssertTrue(app.buttons["Rename"].firstMatch.waitForExistence(timeout: 5))
+    }
+
+    /// A full swipe cannot dissolve the topic. The outer button opens the existing confirmation.
+    func testCardSwipe() {
+        let app = openTopics()
+        let card = app.buttons["Billing export"].firstMatch
+        swipeCard(app)
+        keep(app, "1-swipe")
+        cardMore(app).tap()
+        XCTAssertTrue(app.buttons["Repositories"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["Rename"].firstMatch.tap()
         let rename = app.alerts["Rename"]
         XCTAssertTrue(rename.waitForExistence(timeout: 5))
         XCTAssertEqual(rename.textFields.firstMatch.value as? String, "Billing export")
         rename.buttons["Cancel"].tap()
-        card.press(forDuration: 1)
-        app.buttons["Dissolve Topic"].tap()
+        swipeCard(app)
+        app.buttons["Dissolve Topic"].firstMatch.tap()
         let ask = app.alerts["Dissolve topic “Billing export”?"]
         XCTAssertTrue(ask.waitForExistence(timeout: 5))
         XCTAssertTrue(
@@ -225,11 +261,135 @@ final class TopicsUITests: XCTestCase {
         XCTAssertTrue(card.exists)
     }
 
+    private func previewCards(_ size: UIContentSizeCategory = .large) -> XCUIApplication {
+        if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-cove-ui-fixture", "-cove-ui-topics", "-cove-ui-inbox", "-cove-ui-topic-list", UUID().uuidString,
+            "-cove-ui-card-previews", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN",
+            "-UIPreferredContentSizeCategoryName", size.rawValue,
+        ]
+        app.launch()
+        XCTAssertTrue(app.buttons["topic-card"].firstMatch.waitForExistence(timeout: 10))
+        return app
+    }
+
+    private func checkCardHeights(_ size: UIContentSizeCategory) {
+        let app = previewCards(size)
+        let cards = app.buttons.matching(identifier: "topic-card")
+        let first = cards.element(boundBy: 0)
+        XCTAssertTrue(first.waitForExistence(timeout: 10))
+        let height = first.frame.height
+        if size == .large { XCTAssertTrue((74...86).contains(height), "Card height: \(height)") }
+        keep(app, "topics")
+        // After a scroll List exposes a different set of elements. Match by the full spoken name.
+        // design-lint: allow H14 CJK topic fixture data
+        let names = ["插件", "主对话提示", "后台任务被打断后重新连接的提示与恢复方式", "Homelab", "设置"]
+        for (index, name) in names.enumerated() {
+            let card = app.buttons[name].firstMatch
+            for _ in 0..<3 where !card.isHittable {
+                let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
+                let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
+                start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.2)
+            }
+            XCTAssertTrue(card.isHittable, name)
+            XCTAssertEqual(card.frame.height, height, accuracy: 1, name)
+            if index == 2 {
+                // design-lint: allow H14 CJK topic fixture data
+                XCTAssertTrue((card.value as? String ?? "").contains("连接中断"))
+            }
+            if size != .large, index == 3 { keep(app, "topics-scrolled") }
+        }
+    }
+
+    func testCompactCards() { checkCardHeights(.large) }
+    func testCardsAtLargestSize() { checkCardHeights(.accessibilityExtraExtraExtraLarge) }
+
+    func testCardActionsOnThirdTopic() {
+        let app = previewCards()
+        let row = app.buttons.matching(identifier: "topic-card").element(boundBy: 2)
+        let name = row.label
+        let frame = row.frame
+        row.swipeLeft()
+        // design-lint: allow H14 Localized UI assertions
+        let more = app.buttons.matching(NSPredicate(format: "label == %@ AND identifier != 'home-more'", "更多"))
+            .firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 5))
+        XCTAssertGreaterThan(more.frame.minX - frame.minX, 64)
+        keep(app, "swipe")
+        more.tap()
+        // design-lint: allow H14 Localized UI assertions
+        let rename = app.buttons["重命名"].firstMatch
+        XCTAssertTrue(rename.waitForExistence(timeout: 5))
+        keep(app, "options")
+        rename.tap()
+        XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertEqual(app.alerts.textFields.firstMatch.value as? String, name)
+    }
+
+    func testLiftAcrossTopicCards() {
+        let app = previewCards()
+        let cards = app.buttons.matching(identifier: "topic-card")
+        let lifted = cards.element(boundBy: 1)
+        let name = lifted.label
+        let destination = cards.element(boundBy: 3)
+        lifted.press(forDuration: 0.8, thenDragTo: destination, withVelocity: .slow, thenHoldForDuration: 0.4)
+        XCTAssertTrue(waitFor { cards.element(boundBy: 3).label == name })
+        keep(app, "dropped")
+    }
+
+    func testCardDragPersists() {
+        let args = ["-cove-ui-topic-list", UUID().uuidString]
+        let app = openTopics(args)
+        let first = app.buttons["Billing export"].firstMatch
+        let second = app.buttons["Homelab"].firstMatch
+        let third = app.buttons["Preview environment"].firstMatch
+        XCTAssertLessThan(first.frame.minY, second.frame.minY)
+        second.press(forDuration: 0.8, thenDragTo: third, withVelocity: .slow, thenHoldForDuration: 0.4)
+        XCTAssertTrue(waitFor { second.frame.minY > third.frame.minY })
+        XCTAssertTrue(first.isHittable)
+        keep(app, "1-dropped")
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(first.waitForExistence(timeout: 10))
+        XCTAssertLessThan(first.frame.minY, third.frame.minY)
+        XCTAssertLessThan(third.frame.minY, second.frame.minY)
+        second.tap()
+        XCTAssertTrue(sessionPage(app).waitForExistence(timeout: 5))
+    }
+
+    func testCardsScrollAndDragToEdge() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "Narrow page with a tab bar")
+        let app = openTopics(["-cove-ui-topic-list", UUID().uuidString, "-cove-ui-inbox"])
+        let card = app.buttons["Homelab"].firstMatch
+        let first = app.buttons["Billing export"].firstMatch
+        card.swipeUp()
+        XCTAssertTrue(waitFor { !first.isHittable })
+        keep(app, "1-topics-scrolled")
+        app.swipeDown(velocity: .fast)
+        XCTAssertTrue(waitFor { first.isHittable })
+        // Release inside the scrollable area. The tab bar is outside the list.
+        let bottom = app.tabBars.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0))
+            .withOffset(CGVector(dx: 0, dy: -12))
+        card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.8, thenDragTo: bottom, withVelocity: .slow, thenHoldForDuration: 1.2)
+        XCTAssertTrue(waitFor { !first.isHittable })
+        keep(app, "2-bottom")
+        XCTAssertGreaterThan(card.frame.midY, app.frame.midY)
+        let top = app.navigationBars.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 1))
+            .withOffset(CGVector(dx: 0, dy: 12))
+        card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.8, thenDragTo: top, withVelocity: .slow, thenHoldForDuration: 2)
+        keep(app, "3-top")
+        XCTAssertTrue(waitFor { first.isHittable })
+        XCTAssertLessThan(card.frame.minY, app.buttons["Search"].firstMatch.frame.minY)
+    }
+
     /// The name under the agent on the page a topic is started on.
     private func topicName(_ app: XCUIApplication) -> XCUIElement { app.staticTexts["topic-name"].firstMatch }
 
     /// “+”, a name on the sheet or none, then “Next”: the page a topic is started on, ready to write on.
-    private func newTopicPage(_ app: XCUIApplication, named typed: String = "", left: String = "") {
+    func newTopicPage(_ app: XCUIApplication, named typed: String = "", left: String = "") {
         XCTAssertTrue(app.buttons["new-topic"].firstMatch.waitForExistence(timeout: 10))
         app.buttons["new-topic"].firstMatch.tap()
         let next = app.buttons["create-topic"]

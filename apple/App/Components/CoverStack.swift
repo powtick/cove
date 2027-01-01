@@ -40,9 +40,15 @@ struct CoverStack<Tabs: View, Page: View>: UIViewControllerRepresentable {
         guide.wanted = path
         guide.wentBack = { left in path.removeSubrange(left.clamped(to: path.indices)) }
         guide.makePage = { UIHostingController(rootView: cover($0)) }
+        guide.updatePage = { controller, route in
+            (controller as? UIHostingController<Cover>)?.rootView = cover(route)
+        }
         (stack.viewControllers.first as? UIHostingController<Tabs>)?.rootView = tabs
-        for (route, page) in zip(guide.shown, stack.viewControllers.dropFirst()) {
-            (page as? UIHostingController<Cover>)?.rootView = cover(route)
+        for (index, route) in guide.shown.enumerated() {
+            guard path.indices.contains(index), path[index] == route, index + 1 < stack.viewControllers.count else {
+                break
+            }
+            guide.updatePage(stack.viewControllers[index + 1], route)
         }
         guide.follow()
     }
@@ -62,6 +68,7 @@ final class CoverGuide: NSObject, UINavigationControllerDelegate {
     private(set) var shown: [AppRoute] = []
     var wentBack: (Range<Int>) -> Void = { _ in }
     var makePage: (AppRoute) -> UIViewController = { _ in UIViewController() }
+    var updatePage: (UIViewController, AppRoute) -> Void = { _, _ in }
     private weak var stack: UINavigationController?
     private var swipes: [BackSwipe] = []
 
@@ -77,6 +84,18 @@ final class CoverGuide: NSObject, UINavigationControllerDelegate {
         guard let stack, shown != wanted else { return }
         if let moving = stack.transitionCoordinator {
             moving.animate(alongsideTransition: nil) { [weak self] _ in self?.follow() }
+            return
+        }
+        // Creation finishes on the page that sent the first message. Keep its hosting controller and inner
+        // NavigationStack. Replacing the main session from the tree can also retire pages beneath it.
+        if shown.count == stack.viewControllers.count - 1, let source = shown.last, source.startsSession,
+            wanted.count == 1, case .session = wanted[0], let page = stack.topViewController
+        {
+            shown = wanted
+            updatePage(page, wanted[0])
+            if stack.viewControllers.count > 2 {
+                stack.setViewControllers([stack.viewControllers[0], page], animated: false)
+            }
             return
         }
         // A page the finger just took off is still in `shown`, no longer in the stack.

@@ -41,6 +41,7 @@ public struct InboxItem: Identifiable, Hashable, Sendable {
     public private(set) var request: String
     public let occurrence: String
     let card: String?
+    var asyncQuestion: Bool { kind == .pending && card == "question" && !waits }
     public var pluginRequest: Bool { card == "plugin" }
     /// Its agent stands still until it is answered: it cannot be ticked off.
     public let waits: Bool
@@ -176,6 +177,10 @@ public enum InboxRules {
         }
     }
 
+    static func showQuestion(enabled: Bool, live: Bool, state: InboxItem.Place?, dismissed: Bool) -> Bool {
+        enabled ? live && state == .open : !dismissed
+    }
+
     /// The entries with what the user just moved where it went; the hub may not have said so yet.
     static func settled(_ items: [InboxItem], _ moves: Moves) -> [InboxItem] {
         let held = moves.values.filter { holds($0, in: items) }
@@ -292,6 +297,11 @@ extension InboxItem {
 }
 
 extension DomainModel {
+    var inboxLive: Bool {
+        guard let target = inboxTarget, let now = cursors[TopicKey(topic: .inbox)] else { return false }
+        return target.epoch == now.epoch && now.seq >= target.seq
+    }
+
     /// What waits in this domain, in no order.
     var inboxItems: [InboxItem] {
         let known = Set(topics.keys)

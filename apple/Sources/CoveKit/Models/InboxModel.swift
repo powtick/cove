@@ -184,6 +184,10 @@ public final class InboxModel {
         send(InboxMove(item: item, to: target), target)
     }
 
+    func moveQuestion(_ item: InboxItem, to target: InboxMove.Target, failed: @escaping (SessionFailure) -> Void) {
+        send(InboxMove(item: item, to: target), target, failed: failed)
+    }
+
     /// What an event's card showed of its entry, from the latest event it had.
     struct Glimpse {
         let through: String
@@ -208,7 +212,8 @@ public final class InboxModel {
     }
 
     private func send(
-        _ move: InboxMove, _ target: InboxMove.Target, card: (of: InboxItem, through: String)? = nil
+        _ move: InboxMove, _ target: InboxMove.Target, card: (of: InboxItem, through: String)? = nil,
+        failed: ((SessionFailure) -> Void)? = nil
     ) {
         let (item, id) = (move.item, move.item.id)
         turn += 1
@@ -234,12 +239,13 @@ public final class InboxModel {
                 if move.back, let marked, marked.id != item.id.entryID { self?.forget(move) }
                 return marked ?? last
             } catch {
-                self?.refused(move, error)
+                self?.refused(move, error, failed)
                 return last
             }
         }
         sent[id] = run
         timer = Task { [weak self, undoTime] in
+            if item.asyncQuestion { _ = await run.value }
             try? await Task.sleep(for: undoTime)
             self?.forget(move)
         }
@@ -273,10 +279,12 @@ public final class InboxModel {
     }
 
     /// One that came too late (the entry changed, or is over) leaves it as the hub has it: the row shows what is new.
-    private func refused(_ move: InboxMove, _ error: any Error) {
+    private func refused(_ move: InboxMove, _ error: any Error, _ failed: ((SessionFailure) -> Void)?) {
+        guard moves[move.item.id]?.turn == move.turn else { return }
         forget(move)
         guard SessionFailure.rpcError(error)?.matches(.conflict) != true else { return }
-        failure = SessionFailure(action: .changeTopic, error: error, machine: "")
+        let reason = SessionFailure(action: .changeTopic, error: error, machine: "")
+        if let failed { failed(reason) } else { failure = reason }
     }
 
     private func forget(_ move: InboxMove) {
@@ -292,7 +300,9 @@ public final class InboxModel {
         let receipt =
             item.waits
             ? TimelineReceipt.identifier(request: item.request, occurrence: item.occurrence) : nil
-        coordinator.detailModel(for: session)?.openFromPush(rootAgent: item.rootAgent, receiptID: receipt)
+        let detail = coordinator.detailModel(for: session)
+        detail?.openFromPush(rootAgent: item.rootAgent, receiptID: receipt)
+        if item.asyncQuestion { detail?.reopenAsyncQuestion(item.request) }
         guard !item.seen, let client = coordinator.client(for: session.domainID) else { return nil }
         let seen = max(Date(), item.date)
         return Task {

@@ -18,6 +18,7 @@ public struct ScopedTopicID: Hashable, Sendable, Codable {
 public struct TopicEntry: Identifiable, Hashable, Sendable {
     public let id: ScopedTopicID
     public let name: String
+    public let createdAt: String
     /// The session the user talks to, open or closed.
     public let main: ScopedSessionID
     /// How many of its sessions are open and closed, as its hub counts them.
@@ -28,11 +29,13 @@ public struct TopicEntry: Identifiable, Hashable, Sendable {
     public let version: Int
 
     public init(
-        id: ScopedTopicID, name: String, main: String, open: Int = 0, closed: Int = 0, version: Int = 1,
+        id: ScopedTopicID, name: String, main: String, createdAt: String = "", open: Int = 0, closed: Int = 0,
+        version: Int = 1,
         home: TopicHome? = nil, repos: [TopicRepo]? = nil
     ) {
         self.id = id
         self.name = name
+        self.createdAt = createdAt
         self.main = ScopedSessionID(domainID: id.domainID, sessionID: main)
         self.open = open
         self.closed = closed
@@ -45,12 +48,35 @@ public struct TopicEntry: Identifiable, Hashable, Sendable {
         let includeRepositories = domain.hasTopicHomes
         self.init(
             id: ScopedTopicID(domainID: domain.id, topicID: topic.id), name: topic.name, main: topic.mainSession,
-            open: topic.open, closed: topic.closed, version: topic.version,
+            createdAt: topic.createdAt.rawValue, open: topic.open, closed: topic.closed, version: topic.version,
             home: includeRepositories ? topic.home : nil, repos: includeRepositories ? topic.repos : nil)
     }
 
     /// Nothing in it is open any more.
     public var isOver: Bool { open == 0 }
+}
+
+/// The list keeps the complete mixed-domain order even when only some live cards can move.
+public struct TopicList {
+    public let live: [TopicEntry]
+    public let ended: [TopicEntry]
+    private let all: [String]
+
+    public init(_ topics: [TopicEntry], layout: NavigationLayout, domain: String?) {
+        let newest = topics.sorted {
+            let order = SessionStatusRules.compareTimestamps($0.createdAt, $1.createdAt)
+            return order == 0 ? $0.id.storageKey < $1.id.storageKey : order > 0
+        }
+        let ordered = layout.ordered(.topics, newest) { $0.id.storageKey }
+        all = ordered.map(\.id.storageKey)
+        let shown = ordered.filter { domain == nil || domain == $0.id.domainID }
+        live = shown.filter { !$0.isOver }
+        ended = shown.filter(\.isOver)
+    }
+
+    public func place(at index: Int) -> NavigationPlace {
+        NavigationPlace(key: .topics, id: live[index].id.storageKey, all: all, visible: live.map(\.id.storageKey))
+    }
 }
 
 /// A row of a topic's dispatch tree. `open`: not closed; a closed one is in the tree only while something under it is

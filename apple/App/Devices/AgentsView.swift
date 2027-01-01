@@ -134,7 +134,7 @@ private struct AgentRow: View {
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.coveListRow)
+            .buttonStyle(.coveLabelRow)
         } else {
             line {
                 if let state { Text(state).foregroundStyle(CoveTheme.Colors.text2) }

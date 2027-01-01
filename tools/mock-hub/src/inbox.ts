@@ -1,5 +1,6 @@
 // The inbox of the mock hub: the hub's rules (docs/architecture/inbox.md) in short, worked out from a session whenever
 // it changes. What was over before the mock started is history, as on a hub.
+import { isJsonObject, knownEvent, knownItemBody } from "@agent-bridge/protocol";
 import { type InboxEntry, OPS, type OpName, type OpParams } from "@cove/backend/ops";
 
 import { MockError, paginate, toJson } from "./protocol.js";
@@ -45,12 +46,47 @@ function push(state: MockState, listeners: HubListeners, entry: MockInboxEntry):
 /** What waits in a session right now, by the id its entry has. */
 function waiting(rec: MockSessionRecord): Map<string, Found> {
   const cards = rec.interactions.filter((card) => card.state === "pending");
-  return new Map(
+  const result = new Map<string, Found>(
     cards.map((card) => [
       `${rec.id}/${card.id}`,
       { kind: "pending", request: card.id, occurrence: card.occurrence, interaction_kind: card.kind, waits: true, preview: card.subject?.summary || card.prompt || card.title, at: card.created_at },
     ]),
   );
+  const sent = new Map<string, string>();
+  for (const env of rec.events) {
+    if (env.epoch !== rec.epoch || env.event.type !== "input_updated") continue;
+    const event = knownEvent(env.event);
+    if (event?.type === "input_updated") sent.set(event.input.id, event.input.created_at);
+  }
+  let replied = "";
+  const answered = new Set<string>();
+  for (const item of rec.items) {
+    if (item.hidden || item.parent) continue;
+    const body = knownItemBody(item.body);
+    if (body?.type === "user_message") {
+      const mark = item.ext?._cove_async;
+      if (isJsonObject(mark) && typeof mark.reply_to === "string") {
+        answered.add(mark.reply_to);
+        continue;
+      }
+      const cove = item.ext?._cove;
+      const from = isJsonObject(cove) && isJsonObject(cove.from) ? cove.from.kind : undefined;
+      const at = (body.input_id && sent.get(body.input_id)) ?? item.created_at;
+      if ((from === undefined ? body.origin === "terminal" : from === "device") && at > replied) replied = at;
+    }
+    if (body?.type !== "agent_message" || body.delivery !== "async" || !item.final || !body.questions?.length) continue;
+    result.set(`${rec.id}/asked/${item.id}`, {
+      kind: "pending",
+      request: item.id,
+      occurrence: item.created_at,
+      interaction_kind: "question",
+      waits: false,
+      preview: body.questions[0]!.title,
+      at: item.created_at,
+    });
+  }
+  for (const [id, entry] of result) if (!entry.waits && (entry.at <= replied || answered.has(entry.request))) result.delete(id);
+  return result;
 }
 
 /** How its newest turn ended, if that is the person's to know. */

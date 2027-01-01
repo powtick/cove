@@ -9,13 +9,14 @@ import { useOpsState } from "./ops-state";
 import { scoped } from "./view";
 
 /** The card the last clicked notification is about, until its session's page has looked for its receipt. */
-export const useNoticeCard = create<{ readonly panel: { session: string; root: string | undefined } | null; readonly card: { readonly session: string; readonly interaction: string } | null }>()(
-  () => ({ panel: null, card: null }),
-);
+export const useNoticeCard = create<{
+  readonly panel: { session: string; root: string | undefined } | null;
+  readonly card: { readonly session: string; readonly interaction: string; readonly question?: boolean } | null;
+}>()(() => ({ panel: null, card: null }));
 
 /** Where in session `session` its page goes as it opens: to the background agent `root`, to the receipt of a card settled since. */
-export const pointAt = (session: string, root: string | undefined, interaction: string | undefined) =>
-  useNoticeCard.setState({ panel: { session, root }, card: interaction === undefined ? null : { session, interaction } });
+export const pointAt = (session: string, root: string | undefined, interaction: string | undefined, question = false) =>
+  useNoticeCard.setState({ panel: { session, root }, card: interaction === undefined ? null : { session, interaction, ...(question && { question }) } });
 
 export function openNotice(target: NoticeTarget): void {
   const session = scoped(target.hub_id, target.session);

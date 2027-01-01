@@ -61,7 +61,7 @@ struct SessionComposerView: View {
                     .frame(maxWidth: .infinity, minHeight: CoveTheme.Size.hit, alignment: .leading)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.coveInset(CoveTheme.Radius.composer))
+            .buttonStyle(.coveSurface(CoveTheme.Radius.composer))
             .coveDock(cornerRadius: CoveTheme.Radius.composer)
         } else {
             draft

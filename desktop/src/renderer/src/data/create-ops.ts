@@ -139,10 +139,10 @@ export async function browseFoldersOp(runtime: HubDataRuntime, hubId: string, de
 }
 
 /** Registers a directory or Git repository on a node via `_cove/repo/add` and returns the created workspace. */
-export async function addRepoOp(runtime: HubDataRuntime, hubId: string, deviceId: string, path: string): Promise<CoveWorkspace> {
+export async function addRepoOp(runtime: HubDataRuntime, hubId: string, deviceId: string, path: string, create = false): Promise<CoveWorkspace> {
   const link = runtime.link(hubId);
   if (!link?.ready) throw new CoveError("not_connected");
-  const res = await call(link, "repo/add", { device: deviceId, path });
+  const res = await call(link, "repo/add", { device: deviceId, path, ...(create && { create }) });
   if (res.workspace.home_topic) throw new CoveError("topic_home_import");
   return res.workspace;
 }
@@ -153,14 +153,14 @@ export async function addRepoOp(runtime: HubDataRuntime, hubId: string, deviceId
  */
 export interface FolderSource<T> {
   browse(path: string | undefined, after?: string): Promise<BrowsePage>;
-  add(path: string): Promise<T>;
+  add(path: string, create?: boolean): Promise<T>;
 }
 
 /** Browses and imports projects on one device through the hub. */
 export function hubFolders(runtime: HubDataRuntime, hubId: string, deviceId: string): FolderSource<Target> {
   return {
     browse: (path, after) => browseFoldersOp(runtime, hubId, deviceId, { ...(path ? { path } : {}), ...(after ? { after } : {}) }),
-    add: async (path) => targetOfWorkspace(hubId, await addRepoOp(runtime, hubId, deviceId, path), runtime.store.getState().domains[hubId]?.data.devices[deviceId]?.platform),
+    add: async (path, create) => targetOfWorkspace(hubId, await addRepoOp(runtime, hubId, deviceId, path, create), runtime.store.getState().domains[hubId]?.data.devices[deviceId]?.platform),
   };
 }
 

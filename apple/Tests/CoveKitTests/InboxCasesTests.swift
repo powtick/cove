@@ -57,13 +57,28 @@ struct InboxCasesTests {
             let elsewhere: Int
             let mark: Mark
         }
+        struct Question: Decodable {
+            let id: String
+            let enabled, live, dismissed, show: Bool
+            let state: String?
+        }
+        let questions: [Question]
         let cases: [Case]
     }
 
-    private static func cases() throws -> [Fixture.Case] {
+    private static func fixture() throws -> Fixture {
         let root = (0..<4).reduce(URL(fileURLWithPath: #filePath)) { url, _ in url.deletingLastPathComponent() }
         let data = try Data(contentsOf: root.appendingPathComponent("design/usecases/inbox.json"))
-        return try JSONDecoder().decode(Fixture.self, from: data).cases
+        return try JSONDecoder().decode(Fixture.self, from: data)
+    }
+
+    @Test func questions() throws {
+        for q in try Self.fixture().questions {
+            let state: InboxItem.Place? = q.state.map { $0 == "open" ? .open : .later }
+            #expect(
+                InboxRules.showQuestion(enabled: q.enabled, live: q.live, state: state, dismissed: q.dismissed)
+                    == q.show, "\(q.id)")
+        }
     }
 
     private static let tabs: [String: InboxItem.Tab] = ["todo": .todo, "unread": .unread, "later": .later]
@@ -84,7 +99,7 @@ struct InboxCasesTests {
     }
 
     @Test func thePageIsTheOneTheDesktopShows() throws {
-        for test in try Self.cases() {
+        for test in try Self.fixture().cases {
             let input = test.input
             let items = input.entries.map { item($0, input) }
             var moves: InboxRules.Moves = [:]

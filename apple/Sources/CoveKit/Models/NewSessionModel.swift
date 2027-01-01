@@ -36,8 +36,8 @@ public final class NewSessionModel: AttachmentComposer {
     var savedAgent: String?
     public var draftText = ""
     public var attachments: [DraftAttachmentItem] = []
-    public private(set) var creatingSince: Date?
-    public var isCreating: Bool { creatingSince != nil }
+    public private(set) var creatingMessage: SendingMessageProjection?
+    public var isCreating: Bool { creatingMessage != nil }
     /// What the last create or upload failed at, said once under the box.
     public var failure: SessionFailure?
     let noticeGate = ComposerNoticeGate()
@@ -355,7 +355,8 @@ public final class NewSessionModel: AttachmentComposer {
 
     /// One `session/create` (a new worktree made in the same call). Returns the new session, or nil when it did
     /// not start: the failure is said under the box, or an unknown result waits in the coordinator's banner.
-    public func create() async -> ScopedSessionID? {
+    @discardableResult
+    public func create(onCreated: (ScopedSessionID) -> Void = { _ in }) async -> ScopedSessionID? {
         guard canSend, let coordinator, let target, let agent else { return nil }
         let place = NewSessionRules.createPlace(target.place)
         guard place != nil || target.place == .topicHome else { return nil }
@@ -375,11 +376,17 @@ public final class NewSessionModel: AttachmentComposer {
         }
         let machine = machineName(for: target.deviceID)
         let settings = NewSessionRules.launchSettings(agent.launchConfig, picks: picks)
-        creatingSince = domain?.now()
+        guard let domain,
+            let first = SessionWorkspaceService.firstInput(promptText: draftText, attachments: modelAttachments)
+        else { return nil }
+        creatingMessage = SendingMessageProjection(
+            id: first.inputID, text: SessionProjector.extractText(from: first.parts),
+            attachments: SessionProjector.extractTimelineAttachments(from: first.parts, inputID: first.inputID),
+            timestampISO: Timestamp(domain.now()).rawValue)
         failure = nil
         if movesHome { homeCopy = .init(bytes: 0) }
         defer {
-            creatingSince = nil
+            creatingMessage = nil
             homeCopy = nil
         }
         do {
@@ -387,10 +394,9 @@ public final class NewSessionModel: AttachmentComposer {
                 let created = try await coordinator.createSession(
                     domainID: target.domainID,
                     deviceID: target.deviceID,
-                    agentID: agent.id,
+                    submitted: .init(agent: agent.id, text: draftText, attachmentIDs: modelAttachments.map(\.id)),
                     place: place,
-                    promptText: draftText,
-                    attachments: modelAttachments,
+                    firstInput: first,
                     modelSelection: selectedModel,
                     config: settings.isEmpty ? nil : settings,
                     purpose: settledPurpose, repos: settledRepos,
@@ -398,6 +404,7 @@ public final class NewSessionModel: AttachmentComposer {
                 )
             else { return nil }
             await coordinator.rememberLastAgent(agent.id)
+            onCreated(created)
             topicName = ""
             repoDrafts = [:]
             reset()
@@ -422,6 +429,18 @@ public final class NewSessionModel: AttachmentComposer {
             }
             return nil
         }
+    }
+
+    /// Called only by the page that is still on screen. The list row and snapshot can both trail the reply.
+    public func showFirstInput(in id: ScopedSessionID) {
+        guard let message = creatingMessage, let detail = coordinator?.detailModel(for: id),
+            let agent, let target, detail.turns.isEmpty, detail.sendingMessages.isEmpty
+        else { return }
+        detail.replaceLocalSending(message)
+        detail.launchHeader = SessionHeaderProjection(
+            sessionID: id.sessionID, domainID: id.domainID, title: "", agentID: agent.id, agentName: agent.name,
+            deviceID: target.deviceID, deviceName: machineName(for: target.deviceID),
+            isStarting: true, dotState: .running, workingSinceISO: message.timestampISO)
     }
 
     /// A late confirmation must not discard edits made since the request was sent.

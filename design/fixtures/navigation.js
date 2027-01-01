@@ -9,7 +9,7 @@
  * that starts with its device's scoped id), so equal ids on two hubs never meet.
  */
 import { buildTree, groupKey, hasChat } from "./attention.js";
-import { topicOf } from "./topics.js";
+import { isOver, topicOf } from "./topics.js";
 
 /** @typedef {import("./attention.js").Snapshot} Snapshot */
 /** @typedef {import("./attention.js").Tree} Tree */
@@ -23,7 +23,7 @@ import { topicOf } from "./topics.js";
 
 /**
  * This client's order and pins. `orders` maps an order group (`orderKey`) to its item ids, earliest first; ids not in
- * it keep their natural order after the listed ones. `pins` lists pinned repositories (group keys), top first.
+ * it keep their natural order before saved topics and after other saved groups. `pins` lists pinned repositories (group keys), top first.
  * @typedef {{ pins: string[], orders: Record<string, string[]> }} Layout
  */
 
@@ -54,6 +54,7 @@ export function parseLayout(raw) {
 
 /** The order groups: siblings under one parent, the only places an item can move within. */
 export const orderKey = {
+  topics: () => "topics",
   devices: () => "devices",
   /** @param {string} machine */
   repos: (machine) => `repos/${machine}`,
@@ -65,7 +66,7 @@ export const orderKey = {
 };
 
 /**
- * Items in the layout's order for `key`: listed ids first, in their listed order; the rest after them, as they came.
+ * Items in the layout's order for `key`: unlisted items keep their natural order, above saved topics and below other saved siblings.
  * @template T
  * @param {Layout} layout
  * @param {string} key
@@ -75,11 +76,27 @@ export const orderKey = {
  */
 function inOrder(layout, key, items, id) {
   const order = key === orderKey.pins() ? layout.pins : (layout.orders[key] ?? []);
+  const unlisted = key === orderKey.topics() ? -1 : order.length;
   const rank = new Map(order.map((x, i) => [x, i]));
   return items
-    .map((item, i) => ({ item, i, r: rank.get(id(item)) ?? order.length }))
+    .map((item, i) => ({ item, i, r: rank.get(id(item)) ?? unlisted }))
     .sort((a, b) => a.r - b.r || a.i - b.i)
     .map((x) => x.item);
+}
+
+/**
+ * The mixed-domain topic list. Topic ids are already scoped in the snapshot. Filter after ordering so even the first
+ * drag records the slots of ended and filtered topics (design/usecases/topic-order.json).
+ * @param {readonly Topic[]} topics
+ * @param {Layout} layout
+ * @param {string | null} domain
+ */
+export function topicList(topics, layout, domain) {
+  const newest = [...topics].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const ordered = inOrder(layout, orderKey.topics(), newest, (topic) => topic.id);
+  const shown = ordered.filter((topic) => domain === null || topic.domain === domain);
+  const going = shown.filter((topic) => !isOver(topic));
+  return { all: ordered.map((topic) => topic.id), visible: going.map((topic) => topic.id), going, over: shown.filter(isOver), none: shown.length === 0 };
 }
 
 /**
@@ -105,7 +122,8 @@ export function moveItem(layout, key, all, visible, from, to) {
   const shown = new Set(visible);
   const saved = key === orderKey.pins() ? layout.pins : (layout.orders[key] ?? []);
   const known = new Set(saved);
-  const full = [...saved, ...all.filter((id) => !known.has(id))];
+  const unlisted = all.filter((id) => !known.has(id));
+  const full = key === orderKey.topics() ? [...unlisted, ...saved] : [...saved, ...unlisted];
   let i = 0;
   const next = full.map((id) => (shown.has(id) ? (moved[i++] ?? id) : id));
   if (key === orderKey.pins()) return { ...layout, pins: next };

@@ -5,6 +5,7 @@
     { "path": "backend/src/ops/", "why": "the operation table: names, zod schemas, permissions, defaults" },
     { "path": "backend/src/shared/constants.ts", "why": "values shared across the repository" },
     { "path": "backend/src/shared/path-forms.ts", "why": "path syntax, containment and joining rules keyed by platform" },
+    { "path": "backend/src/shared/project-path.ts", "why": "device home expansion and project folder name validation" },
     { "path": "backend/src/shared/launch-env.ts", "why": "filters an inherited environment using an agent's launch profile" },
     { "path": "backend/src/shared/schemas/", "why": "zod schemas of node and hub messages" },
     { "path": "desktop/src/main/update-state.ts", "why": "client release selection and verified download state" },

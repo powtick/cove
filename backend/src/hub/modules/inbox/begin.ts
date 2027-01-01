@@ -4,10 +4,10 @@ import type { EventEnvelope, Interaction, Item } from "@agent-bridge/protocol";
 import type { SqlDatabase, SqlRunner } from "../../../platform/db.js";
 import { priorBackground } from "../../db/abp-store/background.js";
 import { closeSeenEnds } from "../../db/repos/inbox.js";
-import { int, text } from "../../db/repos/row.js";
+import { int, iso, text } from "../../db/repos/row.js";
 import { noticesInOrder } from "../../notices/page.js";
 import { answerTo, type Step, stepsOf } from "./fold.js";
-import type { Inbox } from "./service.js";
+import { type Inbox, messageSentAt } from "./service.js";
 
 /** Before the hub takes anything new: fills in the sessions the inbox has not read yet, and puts its cursor at their end. */
 export async function beginInbox(db: SqlDatabase, inbox: Inbox, domain: string, now: Date): Promise<void> {
@@ -25,6 +25,7 @@ export async function beginInbox(db: SqlDatabase, inbox: Inbox, domain: string, 
   await toEnd(db, now);
   // Ends that were looked at before they left the inbox for it.
   await closeSeenEnds(db, now);
+  await closeRepliedQuestions(db, now);
 }
 
 /** One session, or all that are left. */
@@ -57,4 +58,33 @@ async function askedStill(db: SqlRunner, session: string, epoch: number): Promis
   const items = rows.map((row): Item => JSON.parse(text(row, "item")));
   const answered = new Set(items.map(answerTo));
   return items.flatMap((item) => stepsOf({ session, epoch, seq: 0, event: { type: "item_added", item } })).filter((step) => step.kind === "asked" && !answered.has(step.item));
+}
+
+/** A previous hub may have read past a person's reply. Check only sessions with outstanding async questions,
+ * including the ones just seeded from history. Use the same authorship test as live event folding. */
+async function closeRepliedQuestions(db: SqlRunner, now: Date): Promise<void> {
+  const { rows } = await db.query(
+    `select i.session, i.item, q.earliest from abp_items i join abp_sessions a on a.session = i.session and a.epoch = i.epoch
+     join (select session_id, min(event_at) as earliest from inbox_entries where state in ('open','later') and kind = 'pending' and interaction_kind = 'question' and not waits group by session_id) q
+       on q.session_id = i.session where strpos(i.item, '"type":"user_message"') > 0 order by i.session, i.pos desc, i.seq_id desc`,
+  );
+  const latest = new Map<string, string>();
+  for (const row of rows) {
+    const session = text(row, "session");
+    const item: Item = JSON.parse(text(row, "item"));
+    // Work backwards. An earlier delivery cannot have been sent after the latest known send.
+    if (item.created_at < iso(row, "earliest") || item.created_at <= (latest.get(session) ?? "")) continue;
+    for (const step of stepsOf({ session, epoch: 0, seq: 0, event: { type: "item_added", item } })) {
+      if (step.kind !== "moved" || !step.person || step.targeted) continue;
+      const sent = await messageSentAt(db, session, step);
+      if (sent > (latest.get(session) ?? "")) latest.set(session, sent);
+    }
+  }
+  if (!latest.size) return;
+  await db.query(
+    `update inbox_entries e set state = 'gone', version = e.version + 1, updated_at = $1
+     from jsonb_each_text($2::text::jsonb) m where e.session_id = m.key and e.event_at <= m.value::timestamptz
+       and e.state in ('open','later') and e.kind = 'pending' and e.interaction_kind = 'question' and not e.waits`,
+    [now.toISOString(), JSON.stringify(Object.fromEntries(latest))],
+  );
 }

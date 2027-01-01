@@ -61,6 +61,7 @@ public struct SessionFailure: Hashable, Sendable {
         case deviceOffline(machine: String)
         case dialogGone
         case attachmentExpired
+        case recovering
         case queueFull
         case commandInteractive
         case commandUnknown
@@ -97,7 +98,12 @@ public struct SessionFailure: Hashable, Sendable {
     /// A failed call: the reason comes from the stable error name only, never from the hub's wording.
     public init(action: Action, error: any Error, machine: String) {
         let kind = SessionWorkspaceService.classifyError(error)
-        let reason = action == .send ? Self.sendReason(Self.rpcError(error)?.name) : nil
+        let reason: Reason? =
+            switch action {
+            case .send: Self.sendReason(Self.rpcError(error)?.name)
+            case .importProject where Self.rpcError(error)?.matches(.fileExists) == true: .folderExists
+            default: nil
+            }
         self.init(
             action: action, reason: reason ?? Self.reason(for: kind, machine: machine), details: Self.details(of: error)
         )
@@ -120,6 +126,7 @@ public struct SessionFailure: Hashable, Sendable {
     private static func sendReason(_ name: String?) -> Reason? {
         switch name {
         case CoveErrorName.attachmentUnavailable.rawValue: .attachmentExpired
+        case "store_failed": .recovering
         case InputErrorName.queueFull: .queueFull
         case InputErrorName.commandInteractive: .commandInteractive
         case InputErrorName.commandUnknown: .commandUnknown
@@ -217,10 +224,17 @@ public struct SessionFailure: Hashable, Sendable {
     /// The sentence on screen (no full stop, no error code).
     public var sentence: String {
         guard let reason else { return Self.actionText(action) }
+        if action == .openFolder && reason == .gone {
+            return NSLocalizedString("Couldn't open the folder: it doesn't exist", comment: "")
+        }
+        if action == .importProject && reason == .folderExists {
+            return NSLocalizedString(
+                "Couldn't create the project: a file or folder with that name already exists", comment: "")
+        }
         switch reason {
         case .unknownSubagent, .invalidTarget, .agentNotIdle, .unknownTask, .notStoppable, .stopInvalidTarget,
             .stopAllUnavailable,
-            .switchRefused, .dialogGone, .commandInteractive, .commandUnknown, .unconfirmed:
+            .switchRefused, .dialogGone, .commandInteractive, .commandUnknown, .unconfirmed, .recovering:
             return Self.reasonText(reason)
         default: break
         }
@@ -379,6 +393,7 @@ public struct SessionFailure: Hashable, Sendable {
         case .attachmentExpired: NSLocalizedString("the attachment has expired", comment: "")
         case .commandInteractive: NSLocalizedString("Couldn't run the command: it needs the terminal", comment: "")
         case .commandUnknown: NSLocalizedString("Couldn't run the command: the agent doesn't know it", comment: "")
+        case .recovering: NSLocalizedString("Cove is restoring this session. Try again later", comment: "")
         case .queueFull: NSLocalizedString("the queue is full", comment: "")
         case .switchRefused(let target, let previous, let cause):
             if let previous {

@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { emptyLayout, LAYOUT_STORE, type Layout, moveItem, parseLayout, togglePin } from "../shared";
 
 /*
- * This window's order and pins of the session list (components §1 “Order and pins”). Kept in the renderer's
+ * This window's topic and session list order and pins (components §1 “Order and pins”). Kept in the renderer's
  * `localStorage` only: never sent to a hub, never shared between devices or domains.
  */
 

@@ -1,12 +1,15 @@
 import { ListTree, Plus, Waypoints } from "lucide-react";
-import { type KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type CSSProperties, type KeyboardEvent, type PointerEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { edgeFades } from "../detail/scroll";
 import { useT } from "../i18n";
 import { DomainMark } from "../marks/DomainMark";
 import { NavRow } from "../nav/NavRow";
 import { useShownDomains } from "../nav/scope";
-import { type Topic, topicOf } from "../shared";
+import { orderKey, type Topic, topicOf } from "../shared";
+import { ListMoves } from "../sidebar/ListMoves";
+import { useLayout } from "../sidebar/layout";
 import { SidebarHead, type SidebarVariant } from "../sidebar/SidebarHead";
+import { beginBlockDrag, type DragView, liftOf, rowTops, useSettle } from "../sidebar/tree-drag";
 import { useStore } from "../store";
 import { ContextMenu } from "../ui/ContextMenu";
 import { Icon } from "../ui/Icon";
@@ -30,7 +33,7 @@ const STEP = 8;
  */
 export function TopicsSidebar({ variant }: { variant: SidebarVariant }) {
   const t = useT();
-  const { going, over, none } = useTopics();
+  const { going, over, none, all, visible } = useTopics();
   const page = useStore((s) => s.topicPage);
   const topic = useStore((s) => (page.kind === "topic" || page.kind === "replace" ? topicOf(s.snap, page.id) : undefined));
   const { openGraph } = useStore.getState();
@@ -48,7 +51,50 @@ export function TopicsSidebar({ variant }: { variant: SidebarVariant }) {
   useLayoutEffect(() => {
     if (open) list.current?.querySelector(`[data-topic="${CSS.escape(open)}"]`)?.scrollIntoView({ block: "nearest" });
   }, [open]);
-  const row = (it: Topic, faded = false) => <TopicRow key={it.id} topic={it} selected={it.id === open} faded={faded} />;
+  const [drag, setDrag] = useState<DragView | null>(null);
+  const [said, say] = useState("");
+  const settleFrom = useSettle(list);
+  const focus = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    if (focus.current) {
+      focus.current.focus({ preventScroll: true });
+      focus.current.scrollIntoView({ block: "nearest" });
+      focus.current = null;
+    }
+  });
+  const move = (from: number, slot: number) => {
+    const topic = going[from];
+    if (!topic || !useLayout.getState().move(orderKey.topics(), all, visible, from, slot)) return;
+    say(t("sidebar.moved", { name: topic.name, n: slot + 1, count: going.length }));
+  };
+  const step = (from: number, by: number) => {
+    if (!going[from] || !going[from + by]) return;
+    settleFrom.current = rowTops(list.current);
+    focus.current = list.current?.querySelectorAll<HTMLElement>("[data-slot] [data-row]")[from] ?? null;
+    move(from, from + by);
+  };
+  const press = (e: PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0 || e.ctrlKey || e.metaKey || useStore.getState().renamingTopic || !(e.target instanceof Element)) return;
+    const row = e.target.closest<HTMLElement>("[data-row]")?.closest<HTMLElement>("[data-slot]");
+    if (!row) return;
+    const scroll = e.currentTarget;
+    const top = scroll.getBoundingClientRect().top - scroll.scrollTop;
+    const slots = [...scroll.querySelectorAll<HTMLElement>("[data-slot]")];
+    const from = slots.indexOf(row);
+    const blocks = slots.map((el) => ({ top: el.getBoundingClientRect().top - top, size: el.offsetHeight }));
+    beginBlockDrag(e, { blocks, ranges: slots.map((_, i) => [i, i]), from, setDrag, settleFrom, move: (slot) => move(from, slot) });
+  };
+  const liveRow = (it: Topic, i: number) => {
+    const lift = liftOf(drag, i);
+    const by = drag?.shift && i >= drag.shift.from && i <= drag.shift.to ? drag.shift.by : 0;
+    const style: CSSProperties & Record<"--row-start", string> = { "--row-start": "0px", transform: lift ? undefined : `translateY(${by}px)` };
+    return (
+      <div key={it.id} className="relative" role="none" data-slot={it.id} data-lift={lift} style={style}>
+        <TopicRow topic={it} selected={it.id === open} faded={false} />
+        <ListMoves name={it.name} at={i} count={going.length} step={(by) => step(i, by)} />
+      </div>
+    );
+  };
   const asked = useStore((s) => (menuAt.topic === undefined ? undefined : topicOf(s.snap, menuAt.topic)));
   return (
     <>
@@ -75,20 +121,23 @@ export function TopicsSidebar({ variant }: { variant: SidebarVariant }) {
         menu={asked ? <TopicMenu topic={asked} later={(run) => (later.current = run)} /> : menuAt.session ? treeMenu(menuAt.session, (run) => (later.current = run)) : null}
       >
         {/* biome-ignore lint/a11y/noStaticElementInteractions: the rows are buttons; the arrow keys only move the focus among them. */}
-        <div ref={area} onKeyDown={(e) => walk(e, area.current)} className="flex min-h-0 flex-1 flex-col">
+        <div ref={area} onKeyDown={(e) => walk(e, area.current, visible, step)} className="flex min-h-0 flex-1 flex-col">
           {/* biome-ignore lint/a11y/useSemanticElements: rows with buttons and menus of their own; a <ul> brings nothing but its marker. */}
           <div
             ref={list}
             role="list"
             aria-label={t("nav.topics")}
             data-topic-list=""
+            onPointerDown={press}
             className={`tree-scroll min-h-0 overflow-y-auto pb-1 ${topic ? "topic-list" : "flex-1"}`}
             style={topic && height !== null ? { maxHeight: height } : undefined}
           >
-            {going.map((it) => row(it))}
+            {going.map(liveRow)}
             {over.length > 0 && (
               <Fold icon={ListTree} name={t("topics.over")} count={over.length} open={overOpen} onToggle={() => setOverOpen(!overOpen)}>
-                {over.map((it) => row(it, true))}
+                {over.map((it) => (
+                  <TopicRow key={it.id} topic={it} selected={it.id === open} faded />
+                ))}
               </Fold>
             )}
           </div>
@@ -100,13 +149,22 @@ export function TopicsSidebar({ variant }: { variant: SidebarVariant }) {
           )}
         </div>
       </ContextMenu>
+      <span role="status" className="sr-only">
+        {said}
+      </span>
     </>
   );
 }
 
 /** ↑ and ↓ go to the row above and below; ← folds the sessions a session sent out, → opens them again. */
-function walk(e: KeyboardEvent, area: HTMLElement | null) {
+function walk(e: KeyboardEvent, area: HTMLElement | null, visible: string[], step: (index: number, by: number) => void) {
   if (!(e.target instanceof HTMLElement) || !e.target.matches("[data-row]")) return;
+  if (e.altKey && !e.metaKey && !e.ctrlKey && !e.shiftKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+    const id = e.target.closest<HTMLElement>("[data-slot]")?.dataset.slot;
+    e.preventDefault();
+    if (id) step(visible.indexOf(id), e.key === "ArrowUp" ? -1 : 1);
+    return;
+  }
   if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
     const fold = e.target.closest("[data-session]")?.querySelector<HTMLElement>(`[data-sent-out][aria-expanded=${e.key === "ArrowLeft"}]`);
     if (fold) e.preventDefault();

@@ -95,8 +95,9 @@ public final class AppStore {
         domains.contains { $0.hello == nil ? !$0.topics.isEmpty : $0.hasModule(.topics) }
     }
 
-    /// The shown domains' topics, by domain, the oldest first.
-    public var topics: [TopicEntry] { shownDomains.flatMap(\.topicEntries) }
+    public func topicList(layout: NavigationLayout) -> TopicList {
+        TopicList(domains.flatMap(\.topicEntries), layout: layout, domain: scopeID)
+    }
 
     public func topic(_ id: ScopedTopicID) -> TopicEntry? {
         guard let domain = domain(id: id.domainID) else { return nil }
@@ -105,8 +106,13 @@ public final class AppStore {
 
     /// The topic a session is in, open or closed.
     public func topic(of session: ScopedSessionID) -> TopicEntry? {
-        domain(id: session.domainID)?.sessions[session.sessionID]?.topic.flatMap {
-            topic(ScopedTopicID(domainID: session.domainID, topicID: $0))
+        guard let domain = domain(id: session.domainID) else { return nil }
+        if let row = domain.sessions[session.sessionID] {
+            return row.topic.flatMap { topic(ScopedTopicID(domainID: session.domainID, topicID: $0)) }
+        }
+        // The creation reply can name the main session before the session list has its row.
+        return domain.topics.values.first { $0.mainSession == session.sessionID }.map {
+            TopicEntry(domain: domain, topic: $0)
         }
     }
 

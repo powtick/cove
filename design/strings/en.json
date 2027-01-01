@@ -140,6 +140,7 @@
     "runStarted": "Couldn't remove it: the run has started"
   },
   "sendFailure": {
+    "recovering": "Cove is restoring this session. Try again later",
     "service": "Couldn't send: the model provider could not be switched",
     "timeout": "Couldn't send: the hub didn't respond",
     "offline": "Couldn't send: {machine} is offline",
@@ -1228,6 +1229,9 @@
     "mode": "Permission",
     "model": "Model",
     "importProject": "Import Project…",
+    "newProject": "New Project…",
+    "newProjectTitle": "New Project",
+    "projectExists": "Couldn't create the project: a file or folder with that name already exists",
     "thisPC": "This PC",
     "done": "Done",
     "parentFolder": "Parent folder",

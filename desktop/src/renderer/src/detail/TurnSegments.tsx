@@ -1,7 +1,7 @@
 // Turn segment layout, async message footers, and interaction receipts for `Conversation.tsx`.
 
 import { AlertCircle, Check, Clock, Reply } from "lucide-react";
-import type { RefObject } from "react";
+import { type RefObject, useContext } from "react";
 import { asyncAllowsReply, asyncKey, useAsyncState } from "../data/async-replies";
 import { pinnedStep } from "../data/process";
 import { useT } from "../i18n";
@@ -13,6 +13,7 @@ import { Presence } from "../ui/Presence";
 import { BlockView } from "./Blocks";
 import { Letter } from "./Peers";
 import { type GroupGap, ProcessBlocks } from "./ProcessBlocks";
+import { Questions } from "./QuestionScope";
 import { FoldToggle, ProcessItemView, stepKeyOf } from "./ToolSteps";
 import { YourMessage } from "./YourMessage";
 
@@ -109,16 +110,15 @@ function AsyncMessageFooter({ session, info, interactive }: { session: Session; 
   const t = useT();
   const k = asyncKey(session.id, info.itemId);
   const localReceipt = useAsyncState((s) => s.localReceipts[k]);
-  const dismissed = useAsyncState((s) => s.dismissed[k] === true);
+  const questions = useContext(Questions);
   const openReply = useAsyncState((s) => s.openReply);
-  const reopenQuestion = useAsyncState((s) => s.reopenQuestion);
   const state = info.replyState ?? localReceipt;
   const hasQuestions = Boolean(info.questions?.length);
   const canReply = interactive && asyncAllowsReply(state);
 
   if (!state && !canReply) return null;
   const showReply = canReply && !hasQuestions;
-  const showReopen = canReply && hasQuestions && dismissed;
+  const showReopen = canReply && hasQuestions && !questions.visible(info.itemId);
   if (!state && !showReply && !showReopen) return null;
 
   return (
@@ -139,7 +139,7 @@ function AsyncMessageFooter({ session, info, interactive }: { session: Session; 
         <button
           type="button"
           data-async-reopen={info.itemId}
-          onClick={() => reopenQuestion(session.id, info.itemId)}
+          onClick={() => questions.open(info.itemId)}
           className="flex h-row items-center gap-tight self-start rounded-item px-1 text-caption text-text2 outline-none hover:bg-fill hover:text-text focus-visible:inset-ring focus-visible:inset-ring-ring"
         >
           <Icon icon={Reply} className="size-icon-sm" />

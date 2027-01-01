@@ -16,7 +16,7 @@ const session = (id: string, topic?: string): Session => ({
   opened_at: "",
   ...(topic ? { topic } : {}),
 });
-const topic = (id: string, main: string) => ({ id, domain: "home", name: id, main, open: 1, closed: 0, version: 1 });
+const topic = (id: string, main: string) => ({ id, domain: "home", name: id, main, created_at: "2026-12-04T00:00:00Z", open: 1, closed: 0, version: 1 });
 
 const from = (id: string, module: Module, page: TopicPage = { kind: "topic", id: "t" }, beside?: string) =>
   placeFrom(

@@ -121,7 +121,7 @@ export async function handleFsBrowse(rawParams: JsonValue, options: FsBrowseOpti
 }
 
 async function browsePage(params: OpParams<"fs/browse">, policy: PathPolicy) {
-  const requestedPath = params.path || (await policy.canonicalHomeDir());
+  const requestedPath = params.path ? policy.projectPath(params.path) : await policy.canonicalHomeDir();
   const opened = await policy.openVerifiedDir(requestedPath);
   if (!opened.ok) {
     return { ok: false as const, error: { name: opened.error, retryable: false, message: opened.message } };

@@ -145,11 +145,14 @@ describe("the domain gone (left or unpaired) while a message waits for it", () =
 });
 
 describe("refused when it was sent: it stays as an unsent bubble saying why (states.md §1)", () => {
-  test("to a device that is off: unsent at once, saying so; Deleted takes it away", async () => {
+  test("a device still offline after five minutes leaves one unsent bubble that can be deleted", async () => {
     const h = await setup(ON_BUILD);
     h.wire.hub.setScenario("offline-node");
-    const sent = submitOutgoing(h.deps, h.key, message("are you there", 4));
+    const retryClock = new StepClock();
+    const sent = submitOutgoing({ ...h.deps, retryClock }, h.key, message("are you there", 4));
     await h.wire.settle();
+    expect(outgoingOf(h.key)[0]?.unsent).toBeUndefined();
+    retryClock.advance(300_000);
     await sent;
     expect(h.view().turns.at(-1)).toMatchObject({ text: "are you there", unsent: { code: "host_unreachable" } });
 
@@ -261,6 +264,62 @@ test("losing the link after dispatch doesn't auto-replay; a manual retry keeps t
   expect(requests[1]).toMatchObject({ input_id: o.id, parts: [{ type: "text", text: o.text }, part] });
   expect(uploads).toBe(1);
   expect(h.view().turns.filter((t) => t.key === `input:${o.id}`)).toHaveLength(1);
+});
+
+test("a rejected prompt retries before the next and uploads only once", async () => {
+  const h = await setup(IDLE);
+  const link = h.deps.runtime.link(HUB_ID);
+  if (!link) throw new Error("missing link");
+  const clock = new StepClock();
+  let uploads = 0;
+  const deps = {
+    ...h.deps,
+    retryClock: clock,
+    upload: async () => {
+      uploads++;
+      return [];
+    },
+  };
+  const rpc = spyOn(link, "command").mockRejectedValueOnce(new CoveError("store_failed", {}, true));
+  try {
+    const first = message("keep", 95);
+    const send = submitOutgoing(deps, h.key, first);
+    await h.wire.settle();
+    expect(outgoingOf(h.key)[0]?.unsent).toBeUndefined();
+    expect(rpc).toHaveBeenCalledTimes(1);
+    await submitOutgoing(deps, h.key, message("next", 96));
+    expect(outgoingOf(h.key)[1]?.queued).toBe(true);
+    expect(uploads).toBe(1);
+    clock.advance(1000);
+    await h.wire.settle();
+    await send;
+    expect(rpc.mock.calls[0]).toEqual(rpc.mock.calls[1]);
+    expect(prompts(h.wire.methods)).toBe(2);
+    expect(uploads).toBe(2);
+    expect(h.view().turns.filter((t) => t.text === first.text)).toHaveLength(1);
+  } finally {
+    rpc.mockRestore();
+  }
+});
+
+test("recovery ends at the retry deadline and leaves a single ordinary unsent message", async () => {
+  const h = await setup(IDLE);
+  const link = h.deps.runtime.link(HUB_ID);
+  if (!link) throw new Error("missing link");
+  const retryClock = new StepClock();
+  const rpc = spyOn(link, "command").mockRejectedValue(new CoveError("store_failed", {}, true));
+  try {
+    const first = message("expire", 97);
+    const send = submitOutgoing({ ...h.deps, retryClock }, h.key, first);
+    await h.wire.settle();
+    retryClock.advance(300_000);
+    await send;
+    expect(rpc).toHaveBeenCalledTimes(1);
+    expect(outgoingOf(h.key)).toMatchObject([{ id: first.id, unsent: "store_failed" }]);
+    dropOutgoing(h.key, first.id);
+  } finally {
+    rpc.mockRestore();
+  }
 });
 
 test("deleting a failed prompt sends nothing and the remaining queue can be released explicitly", async () => {

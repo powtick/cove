@@ -10,6 +10,7 @@ struct TopicRepositorySection: View {
         Section("Repositories") {
             ForEach(model.rows, id: \.rowID) { row in
                 RepositoryLabel(name: row.name, detail: "\(row.deviceName) · \(row.path)")
+                    .accessibilityIdentifier("topic-selected-\(row.rowID)")
                     .removeAction(row, in: model)
             }
             NavigationLink {
@@ -165,10 +166,11 @@ private struct RepositoryNote: View {
     }
 }
 
-/// Taps take effect immediately, so Back is the only way out. Import uses the device's existing browser.
+/// Each tap applies immediately. Both Done and Back return to the page that opened the picker.
 private struct TopicRepositoryPicker: View {
     let model: TopicRepositories
     var form: TopicFormModel? = nil
+    @Environment(\.dismiss) private var dismiss
     @State private var importer: NewSessionModel?
     @State private var browser = ImportFolderBrowser()
 
@@ -245,6 +247,12 @@ private struct TopicRepositoryPicker: View {
         .disabled(model.saving)
         .listStyle(.insetGrouped)
         .navigationTitle("Add Repository")
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Done") { dismiss() }
+                    .accessibilityIdentifier("topic-repositories-done")
+            }
+        }
     }
 
     private func choice(_ row: TopicRepo) -> some View {

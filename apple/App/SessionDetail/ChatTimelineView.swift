@@ -51,7 +51,7 @@ struct ChatTimelineView: View {
             switches: model.switchedMessages,
             listScroll: scroll,
             asyncReplyState: { model.asyncReplyState(for: $0) },
-            isAsyncDismissed: { model.dismissedAsyncQuestions.contains($0) },
+            isAsyncDismissed: { model.activeAsyncQuestion?.itemID != $0 },
             onReplyAsync: !blocked && model.header.canComposePrompt ? { model.openAsyncReply($0) } : nil,
             onReopenAsync: !blocked && model.header.canComposePrompt ? { model.reopenAsyncQuestion($0) } : nil
         )
@@ -126,7 +126,7 @@ struct ChatTimelineView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Color.clear.frame(height: CoveTheme.Space.s1Half)
                     Group {
-                        if model.isSubscribing && model.turns.isEmpty { LoadingBarsView() }
+                        if model.isSubscribing && rows.isEmpty { LoadingBarsView() }
                         if let origin = model.forkedFrom { forkedLine(origin) }
                         if model.hasMoreBefore { earlierMessages }
                         switchFailures(after: nil)

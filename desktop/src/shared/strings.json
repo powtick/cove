@@ -142,6 +142,7 @@
       "runStarted": "Couldn't remove it: the run has started"
     },
     "sendFailure": {
+      "recovering": "Cove is restoring this session. Try again later",
       "service": "Couldn't send: the model provider could not be switched",
       "timeout": "Couldn't send: the hub didn't respond",
       "offline": "Couldn't send: {machine} is offline",
@@ -1230,6 +1231,9 @@
       "mode": "Permission",
       "model": "Model",
       "importProject": "Import Project…",
+      "newProject": "New Project…",
+      "newProjectTitle": "New Project",
+      "projectExists": "Couldn't create the project: a file or folder with that name already exists",
       "thisPC": "This PC",
       "done": "Done",
       "parentFolder": "Parent folder",
@@ -1653,6 +1657,7 @@
       "runStarted": "无法取消排队：它已开始运行"
     },
     "sendFailure": {
+      "recovering": "Cove 正在恢复这个会话，稍后再试",
       "service": "没发出：没能切换模型服务",
       "timeout": "没发出：中枢没有回应",
       "offline": "没发出：{machine} 离线",
@@ -2741,6 +2746,9 @@
       "mode": "权限",
       "model": "模型",
       "importProject": "导入项目…",
+      "newProject": "新建项目…",
+      "newProjectTitle": "新建项目",
+      "projectExists": "无法新建项目：已有同名文件或文件夹",
       "thisPC": "此电脑",
       "done": "完成",
       "parentFolder": "上一级目录",

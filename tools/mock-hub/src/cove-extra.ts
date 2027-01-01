@@ -1,3 +1,4 @@
+import { expandProjectHome, projectLocation } from "@cove/backend/ops";
 import { mockSelection } from "./providers.js";
 // Extended `_cove/*` operation handlers (M3, M4, M6): file panel, agent install/login, model services,
 // push/presence, audit & doctor.
@@ -31,6 +32,14 @@ import { branchesOf, changeProjects, registerProject } from "./worktrees.js";
 
 const SECRET_PATH_PARTS = ["/.ssh", "/.aws", "/.gnupg", "/.cove/node", "/.claude", "/.codex", "private-link"];
 const WRITABLE_PREFIXES = ["/home/dev", "/srv/dev", "/fixture/home"];
+
+const BROWSE_HOME = "/home/dev";
+
+function hasDirectory(state: MockState, path: string): boolean {
+  if (path === BROWSE_HOME || state.fs.get(path)?.kind === "dir") return true;
+  const prefix = path.endsWith("/") ? path : `${path}/`;
+  return [...state.fs.keys()].some((key) => key.startsWith(prefix));
+}
 
 function isSecretPath(path: string): boolean {
   return SECRET_PATH_PARTS.some((part) => path === part || path.includes(part));
@@ -209,9 +218,21 @@ export function dispatchExtendedOp(
 
     case "repo/add": {
       const dev = requireOnlineNode(state, String(params.device));
-      const path = String(params.path);
+      const path = expandProjectHome("linux", BROWSE_HOME, String(params.path));
       if (isSecretPath(path)) throw new MockError("path_denied", "secret path is denied");
-      return { handled: true, result: { workspace: registerProject(state, listeners, dev.id, path) } };
+      if (params.create === true) {
+        const location = projectLocation("linux", path);
+        if (!location || params.path === "~") throw new MockError("invalid_params", "invalid project path");
+        if (!hasDirectory(state, location.parent)) throw new MockError("not_found", "parent directory not found");
+        if (state.fs.has(path) || hasDirectory(state, path)) throw new MockError("file_exists", "file or folder already exists");
+        state.fs.set(path, { path, kind: "dir", mtime: nowIso(state) });
+      }
+      try {
+        return { handled: true, result: { workspace: registerProject(state, listeners, dev.id, path) } };
+      } catch (error) {
+        if (params.create === true) state.fs.delete(path);
+        throw error;
+      }
     }
 
     case "repo/remove":
@@ -232,8 +253,9 @@ export function dispatchExtendedOp(
 
     case "fs/browse": {
       requireOnlineNode(state, String(params.device));
-      const basePath = typeof params.path === "string" && params.path.length > 0 ? params.path : "/home/dev";
+      const basePath = typeof params.path === "string" && params.path.length > 0 ? expandProjectHome("linux", BROWSE_HOME, params.path) : BROWSE_HOME;
       if (isSecretPath(basePath)) throw new MockError("path_denied", "secret path is denied");
+      if (!hasDirectory(state, basePath)) throw new MockError("not_found", "directory not found");
       const prefix = basePath.endsWith("/") ? basePath : `${basePath}/`;
       const registered = new Map([...state.workspaces.values()].filter((ws) => ws.device === params.device).map((ws) => [ws.path, ws]));
       const dirs = new Map<string, { name: string; is_repo: boolean; workspace?: string }>();

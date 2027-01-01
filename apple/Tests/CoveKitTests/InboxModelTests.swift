@@ -79,6 +79,80 @@ struct InboxModelTests {
         for mark in inbox.sent.values { _ = await mark.value }
     }
 
+    private func question(_ h: MenuHarness) -> InboxEntry {
+        var row = entry("q", .pending, session: h.detail.sessionID)
+        row.interactionKind = "question"
+        h.detail.asyncQuestions = [.init(itemID: "q", text: "Where?", questions: [.init(title: "Where?")])]
+        h.domain.inboxTarget = Cursor(epoch: 1, seq: 1)
+        h.domain.replaceInbox([row], cursor: h.domain.inboxTarget)
+        return row
+    }
+
+    @Test func questionFollowsReplayCloseAndReentry() async throws {
+        let (h, inbox) = try await harness([])
+        let row = question(h)
+        let detail = h.detail
+        let cursor = Cursor(epoch: 1, seq: 2)
+        h.domain.apply(.topicWatchAcknowledged(acks: [.init(topic: .inbox, cursor: cursor, reset: false)], resets: []))
+        #expect(detail.activeAsyncQuestion == nil)
+        h.domain.replaceInbox([], cursor: cursor)
+        #expect(detail.activeAsyncQuestion == nil)
+        h.domain.apply(inbox: [row], removes: nil)
+        #expect(detail.activeAsyncQuestion?.itemID == "q")
+        await h.server.reject(CoveOps.inboxDone.name, name: "internal")
+        detail.dismissAsyncQuestion("q")
+        #expect(detail.activeAsyncQuestion == nil)
+        await answered(inbox)
+        #expect(detail.activeAsyncQuestion != nil && detail.failure != nil)
+        try await h.server.reply(
+            CoveOps.inboxDone.name, with: InboxDoneResult(entry: entry("q", state: .done, version: 2)))
+        detail.dismissAsyncQuestion("q")
+        await answered(inbox)
+        #expect(await sent(CoveOps.inboxDone.name, h).map { $0["version"]?.intValue } == [1, 1])
+        h.domain.apply(inbox: nil, removes: ["q"])
+        await h.coordinator.releaseDetailModel(for: detail.scopedID)
+        let again = try #require(h.coordinator.detailModel(for: detail.scopedID))
+        again.asyncQuestions = detail.asyncQuestions
+        #expect(again.activeAsyncQuestion == nil)
+        again.reopenAsyncQuestion("q")
+        #expect(again.activeAsyncQuestion?.itemID == "q")
+        again.dismissAsyncQuestion("q")
+        #expect(again.activeAsyncQuestion == nil)
+        #expect(await sent(CoveOps.inboxDone.name, h).count == 2)
+    }
+
+    @Test func questionFollowsLaterManualOpenRestoreAndRemoteClose() async throws {
+        let (h, inbox) = try await harness([])
+        var row = question(h)
+        let detail = h.detail
+        row.state = .later
+        row.version = 2
+        try await h.server.reply(CoveOps.inboxLater.name, with: InboxDoneResult(entry: row))
+        detail.asyncQuestionDrafts["q"] = .init(answers: [.init(text: "Here")])
+        detail.dismissAsyncQuestion("q", later: true)
+        #expect(detail.activeAsyncQuestion == nil)
+        await answered(inbox)
+        #expect(await sent(CoveOps.inboxLater.name, h).map { $0["version"]?.intValue } == [1])
+        h.domain.apply(inbox: [row], removes: nil)
+        #expect(detail.activeAsyncQuestion == nil)
+        await inbox.open(try item("q", h))?.value
+        #expect(detail.activeAsyncQuestion?.itemID == "q")
+        detail.dismissAsyncQuestion("q", later: true)
+        #expect(detail.activeAsyncQuestion == nil)
+        row.state = .open
+        row.version = 3
+        h.domain.apply(inbox: [row], removes: nil)
+        #expect(detail.activeAsyncQuestion?.itemID == "q")
+        #expect(detail.asyncQuestionDrafts["q"]?.answers.first?.text == "Here")
+        h.domain.apply(inbox: nil, removes: ["q"])
+        #expect(detail.activeAsyncQuestion == nil)
+        detail.reopenAsyncQuestion("q")
+        h.domain.apply(.stateChanged(.disconnected))
+        detail.dismissAsyncQuestion("q")
+        #expect(detail.activeAsyncQuestion == nil)
+        #expect(await sent(CoveOps.inboxDone.name, h).isEmpty)
+    }
+
     @Test func aSlowPluginDecisionIsNeverTreatedAsAnUnsentAnswer() {
         #expect(CoveOps.pluginAnswer.timeoutMs > CoveOps.pluginCallTool.timeoutMs)
         #expect(InboxModel.decisionUncertain(CoveCallError.timedOut))

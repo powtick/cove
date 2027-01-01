@@ -175,7 +175,8 @@ async def windows_mention_and_new_session(browser, base):
         await code_row.dblclick()
         compass_row = by_attr(dialog, "data-browse-entry", r"~\code\compass")
         await compass_row.wait_for()
-        assert await dialog.locator("header, .font-mono").first.inner_text() == r"~\code"
+        field = dialog.get_by_role("textbox", name="目录路径")
+        assert await field.input_value() == r"~\code"
         beacon_row = by_attr(dialog, "data-browse-entry", r"~\code\beacon")
         assert "已导入" in await beacon_row.inner_text()
 
@@ -189,14 +190,14 @@ async def windows_mention_and_new_session(browser, base):
         await compass_row.wait_for()
         await compass_row.click()
         assert await dialog.locator("footer [title]").get_attribute("title") == r"~\code\compass"
-        await dialog.locator("footer button").click()
+        await dialog.locator("footer button").last.click()
         await dialog.wait_for(state="detached")
         imports = await pg.evaluate("window.coveDebug.log().filter(x => x.action === 'import_project').map(x => [x.machine, x.path])")
         assert imports == [["win-pc", r"~\code\compass"]], imports
         assert await pg.locator("main [data-target-row] button").all_text_contents() == ["Windows PC", "compass"]
         # This PC is local and can't itself be imported. A drive is selectable and enterable.
         up = dialog.get_by_role("button", name="上一级目录")
-        action = dialog.locator("footer button")
+        action = dialog.locator("footer button").last
         title = dialog.locator(".font-mono").first
         await pg.click('main [aria-label="项目"]')
         await pg.get_by_role("menuitem", name="导入项目…").click()
@@ -204,9 +205,11 @@ async def windows_mention_and_new_session(browser, base):
         await expect_ui(up).to_be_enabled()
         assert await action.inner_text() == "使用当前目录" and await action.is_disabled()
         await pg.keyboard.press("Enter")
-        await expect_ui(title).to_have_text("~")
+        await expect_ui(field).to_have_value("~")
         await up.click()
         await expect_ui(title).to_have_text("此电脑")
+        await expect_ui(field).to_have_count(0)
+        await expect_ui(dialog.get_by_role("button", name="新建项目…")).to_have_count(0)
         await expect_ui(up).to_have_count(0)
         await expect_ui(dialog.locator(".lucide-hard-drive")).to_have_count(3)
         assert await action.inner_text() == "使用当前目录" and await action.is_disabled()
@@ -216,11 +219,12 @@ async def windows_mention_and_new_session(browser, base):
         assert await action.inner_text() == "选择" and await action.is_enabled()
         assert await dialog.locator("footer [title]").get_attribute("title") == "D:\\"
         await pg.keyboard.press("ArrowRight")
-        await expect_ui(title).to_have_text("D:\\")
+        await expect_ui(field).to_have_value("D:\\")
         await pg.keyboard.press("ArrowLeft")
         await expect_ui(drive).to_have_attribute("aria-selected", "true")
         await drive.dblclick()
-        await by_attr(dialog, "data-browse-entry", r"D:\code").dblclick()
+        await field.fill(r"D:\code")
+        await field.press("Enter")
         await by_attr(dialog, "data-browse-entry", r"D:\code\atlas").click()
         await pg.keyboard.press("Enter")
         await dialog.wait_for(state="detached")
@@ -242,7 +246,7 @@ async def windows_mention_and_new_session(browser, base):
         await root.click()
         assert "已导入" in await root.inner_text() and await action.is_disabled()
         await root.dblclick()
-        await expect_ui(title).to_have_text("E:\\")
+        await expect_ui(field).to_have_value("E:\\")
         await expect_ui(action).to_be_disabled()
         await up.click()
         await expect_ui(root).to_have_attribute("aria-selected", "true")
@@ -259,7 +263,7 @@ async def windows_mention_and_new_session(browser, base):
         await by_attr(dialog, "data-browse-entry", "~/code").wait_for()
         await expect_ui(up).to_be_disabled()
         await pg.keyboard.press("ArrowLeft")
-        await expect_ui(title).to_have_text("~")
+        await expect_ui(field).to_have_value("~")
         await expect_ui(action).to_be_disabled()
         assert not pg.errors, pg.errors
     finally:

@@ -20,7 +20,7 @@ public final class AppCoordinator {
     public let appUpdate: AppUpdate
 
     public private(set) var preferences: LocalPreferences = LocalPreferences()
-    /// This device's order and pins of the session list (design/components.md §1 “Order and pins”).
+    /// This device's topic and session list order and pins (design/components.md §1 “Order and pins”).
     public private(set) var navigationLayout = NavigationLayout()
     /// The last write of ``navigationLayout``, the next one waiting for it.
     @ObservationIgnored private(set) var navigationWrite: Task<Void, Never>?
@@ -260,7 +260,7 @@ public final class AppCoordinator {
         if let existing = openSessions[scopedID] { return existing }
         guard let runtime = runtimes[scopedID.domainID] else { return nil }
         let model = SessionDetailModel(
-            scopedID: scopedID, client: runtime.client, domainModel: runtime.model,
+            scopedID: scopedID, client: runtime.client, domainModel: runtime.model, inbox: inbox,
             fileTransfer: fileTransferClient, localDeviceLabel: localDeviceLabel)
         model.modelMenu.coordinator = self
         model.onLocalSendFailed = { [weak self, weak model] inputID, reason in

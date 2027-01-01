@@ -45,15 +45,15 @@ function ImportRepo({ machine, onSelect, onClose }: { machine: Machine; onSelect
     if (at && runtime)
       return {
         browse: (path, after) => browseFoldersOp(runtime, at.hub, at.id, { ...(path && { path }), ...(after && { after }) }),
-        add: async (path) => {
-          const ws = await addRepoOp(runtime, at.hub, at.id, path);
+        add: async (path, create) => {
+          const ws = await addRepoOp(runtime, at.hub, at.id, path, create);
           return repoOf(machine, { machine: machine.id, id: ws.id, name: projectName(ws), path: ws.path });
         },
       };
     return {
       browse: sample.browse,
-      add: async (path) => {
-        const made = await sample.add(path);
+      add: async (path, create) => {
+        const made = await sample.add(path, create);
         return repoOf(machine, { machine: machine.id, name: made.repo, path, ...(made.project && { id: made.project }) });
       },
     };

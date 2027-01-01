@@ -101,7 +101,7 @@ public enum CoveOps {
     public static let repoMove = CoveMethod<RepoMoveParams, Empty>(name: "_cove/repo/move")
     /// Unregisters a project on its device, keeping its directory, worktrees and archived sessions.
     public static let repoRemove = CoveMethod<RepoRemoveParams, Empty>(name: "_cove/repo/remove")
-    /// Registers a directory on a device as a workspace.
+    /// Registers a directory on a device as a workspace. With create, makes only the final folder under an existing parent.
     public static let repoAdd = CoveMethod<RepoAddParams, RepoAddResult>(name: "_cove/repo/add")
     /// Lists directories for Import Project, starting at home. On Windows the first home page includes available drive roots (`drives`).
     public static let fsBrowse = CoveMethod<FsBrowseParams, FsBrowseResult>(name: "_cove/fs/browse")
@@ -422,6 +422,9 @@ extension CoveErrorName {
 }
 
 extension SharedConstants {
+    public static let inputRetryWindowMs = 300000
+    public static let inputRetryFirstMs = 1000
+    public static let inputRetryMaxMs = 15000
     public static let relayDelayMs = 2000
     public static let directRecheckMs = 30000
     public static let directStableMs = 120000

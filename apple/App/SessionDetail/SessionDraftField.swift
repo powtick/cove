@@ -48,8 +48,7 @@ struct SessionDraftField: UIViewRepresentable {
                 ?? NSRange(location: end, length: 0)
             view.scrollRangeToVisible(view.selectedRange)
         }
-        if focused && enabled && !view.isFirstResponder { view.becomeFirstResponder() }
-        if !focused && view.isFirstResponder { view.resignFirstResponder() }
+        view.requestFocus { [weak coordinator] in coordinator?.field.focused }
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: DraftTextView, context: Context) -> CGSize? {
@@ -88,7 +87,7 @@ struct SessionDraftField: UIViewRepresentable {
     }
 }
 
-final class DraftTextView: UITextView {
+final class DraftTextView: DeferredFocusTextView {
     var suggesting = false
     var submitSlash = false
     var onKey: ((KeyEquivalent) -> Void)?

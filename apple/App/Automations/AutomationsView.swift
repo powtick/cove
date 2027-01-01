@@ -99,7 +99,7 @@ struct AutomationsView: View {
                 AutomationRow(
                     coordinator: coordinator, domain: domain, task: task, failure: coordinator.automationFailure(id))
             }
-            .buttonStyle(.coveListRow)
+            .buttonStyle(.coveLabelRow)
             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                 Button("Delete") { deleting = id }
                     .tint(CoveTheme.Colors.err)

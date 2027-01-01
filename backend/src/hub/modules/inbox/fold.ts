@@ -13,7 +13,7 @@ export type Step =
   | { readonly kind: "asked"; readonly item: string; readonly at: string; readonly title: string }
   | { readonly kind: "answered"; readonly item: string }
   /** The session went on: a new turn, or a message, from the person or somebody else. */
-  | { readonly kind: "moved"; readonly at: string; readonly person: boolean };
+  | { readonly kind: "moved"; readonly at: string; readonly person: boolean; readonly targeted?: true; readonly input?: string; readonly sentAt?: string };
 
 export interface About {
   readonly session: string;
@@ -46,7 +46,10 @@ export function stepsOf(env: EventEnvelope): Step[] {
   }
   if (body?.type !== "user_message") return [];
   const answered = answerTo(item);
-  return [...(answered === undefined ? [] : [{ kind: "answered" as const, item: answered }]), { kind: "moved", at: item.created_at, person: byPerson(item, body.origin) }];
+  return [
+    ...(answered === undefined ? [] : [{ kind: "answered" as const, item: answered }]),
+    { kind: "moved", at: item.created_at, person: byPerson(item, body.origin), ...(answered !== undefined && { targeted: true as const }), ...(body.input_id && { input: body.input_id }) },
+  ];
 }
 
 /** The question this message answers, as every client marks it (api.md §3.2). */
@@ -79,9 +82,14 @@ function take(now: ReadonlyMap<string, Entry>, step: Step, about: About): Entry[
   }
   if (step.kind === "asked") return asked(now.get(askedKey(about.session, step.item)), step, about);
   if (step.kind === "answered") return gone(now.get(askedKey(about.session, step.item)));
-  // Work goes on after an error, whoever sees to it. An end is taken note of by the person's own next message.
+  // A targeted answer still settles an end or error. Only an ordinary message settles other questions.
   return [...now.values()]
-    .filter((entry) => entry.interaction_kind !== "plugin" && entry.session === about.session && entry.event_at <= step.at && (entry.kind === "error" || (entry.kind === "done" && step.person)))
+    .filter((entry) => {
+      if (entry.session !== about.session || entry.event_at > step.at || entry.interaction_kind === "plugin") return false;
+      const question = entry.kind === "pending" && entry.interaction_kind === "question" && !entry.waits;
+      if (question) return step.person && !step.targeted && entry.event_at <= (step.sentAt ?? step.at);
+      return entry.kind === "error" || (step.person && entry.kind === "done");
+    })
     .flatMap(gone);
 }
 

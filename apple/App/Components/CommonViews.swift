@@ -144,10 +144,11 @@ struct AttachmentChipStripView: View {
                         )
                     }
                 }
-                .padding(.horizontal, CoveTheme.Space.s1Half)
-                .padding(.vertical, CoveTheme.Space.tight)
+                .padding(.horizontal, submitted ? 0 : CoveTheme.Space.s1Half)
+                .padding(.vertical, submitted ? 0 : CoveTheme.Space.tight)
             }
             .defaultScrollAnchor(submitted ? .trailing : .leading)
+            .fixedSize(horizontal: false, vertical: submitted)
         }
     }
 }

@@ -249,6 +249,8 @@ async def making(browser, base):
         await pg.keyboard.press("Escape")
         await still(pg)
         assert await dialog.count() == 0 and await fresh.get_attribute("aria-current") is None, "Esc leaves the page as it was"
+        await pg.locator("[data-topic=t-lists] [data-row]").press("Alt+ArrowUp")
+        await still(pg)
         await start()
         assert await fresh.get_attribute("aria-current") == "page", "the row of the page on screen"
         assert await name.inner_text() == "新话题" and await name.locator("input").count() == 0, "the name was asked already"
@@ -288,6 +290,7 @@ async def making(browser, base):
         await still(pg)
         state = await pg.evaluate(f"(() => {{ const s = {ST}; const topic = s.snap.topics.at(-1); return [s.topicPage.id === topic.id, topic.name, topic.domain]; }})()")
         assert state == [True, "导出进度条", "lab"], state
+        assert await pg.locator("[data-topic]").first.get_attribute("data-topic") == await pg.evaluate(f"{ST}.topicPage.id")
         assert await pg.evaluate(f"{ST}.detail") == before, "the sessions page stays where it was"
         assert await box.input_value() == "" and "给导出加上进度条" in await pg.locator("main").inner_text()
 
@@ -542,7 +545,58 @@ async def graph(browser, base):
         await pg.context.close()
 
 
+async def topic_order(browser, base):
+    pg = await opened(browser, base)
+    try:
+        ids = "[...document.querySelectorAll('[data-topic]')].map(row => row.dataset.topic)"
+        saved = "JSON.parse(localStorage.getItem('cove.navigation.v1'))?.orders.topics"
+        current = "[data-topic] [aria-current]"
+        initial = ["t-export", "t-plugins", "t-lists"]
+        assert await pg.evaluate(ids) == initial
+        start = await pg.evaluate("window.coveDebug.log().length")
+        chosen = await pg.locator(current).evaluate("el => el.closest('[data-topic]').dataset.topic")
+        row = pg.locator("[data-topic=t-lists] [data-row]")
+        await row.focus()
+        await row.press("Alt+ArrowUp")
+        await still(pg)
+        assert await pg.evaluate(ids) == ["t-export", "t-lists", "t-plugins"]
+        assert await row.evaluate("e => e === document.activeElement")
+        await row.press("Alt+ArrowDown")
+        await still(pg)
+        assert await pg.evaluate(ids) == initial
+        for cancel in [True, False]:
+            source = await row.bounding_box()
+            target = await pg.locator("[data-topic=t-export]").bounding_box()
+            x = source["x"] + source["width"] / 2
+            await pg.mouse.move(x, source["y"] + source["height"] / 2)
+            await pg.mouse.down()
+            await pg.mouse.move(x, target["y"] + target["height"] / 3, steps=5)
+            await pg.wait_for_selector("[data-lift=only] [data-topic=t-lists]")
+            if cancel:
+                await pg.keyboard.press("Escape")
+            await pg.mouse.up()
+            await still(pg)
+            assert await pg.evaluate(ids) == (initial if cancel else ["t-lists", "t-export", "t-plugins"])
+            assert await pg.locator(current).evaluate("el => el.closest('[data-topic]').dataset.topic") == chosen
+        assert await pg.evaluate("window.coveDebug.log().length") == start
+        order = await pg.evaluate(saved)
+        assert len(order) == 4, order
+        await pg.get_by_role("button", name="已结束 1").click()
+        ended = pg.locator("[data-topic=t-deps] [data-row]")
+        await ended.press("Alt+ArrowUp")
+        assert await ended.evaluate("el => !el.closest('[data-slot]')")
+        assert await pg.evaluate(saved) == order
+        await pg.reload()
+        await row.wait_for()
+        await still(pg)
+        assert await pg.evaluate(ids) == ["t-lists", "t-export", "t-plugins"]
+        await shot(pg, "desktop-topics")
+    finally:
+        await pg.close()
+
+
 CASES = {
+    "D310": ("a live topic reorders by keyboard and drag without opening it, cancels on Esc and keeps its place on reload", topic_order),
     "D250": ("a topic's list, its dispatch tree and two sessions side by side: files stay in their pane, the drawer stays with its topic, Back and Esc close it", side_by_side),
     "D251": ("two sessions share the window from 1116 on, below that the sidebar gives way, and where two do not fit the drawer covers the main one", widths),
     "D252": ("New Topic asks what leads it: a new session, on any domain's device, named by hand or by its first words; or one that is there, chosen from a menu or on its own", making),

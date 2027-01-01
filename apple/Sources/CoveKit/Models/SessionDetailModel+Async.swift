@@ -91,10 +91,55 @@ extension SessionDetailModel {
         asyncErrors[itemID] = nil
     }
 
+    struct QuestionSelection: Equatable {
+        let id: String
+        let place: InboxItem.Place?
+        let version: Int?
+
+        init(_ id: String, _ entry: InboxItem?) {
+            self.id = id
+            place = entry?.place
+            version = entry?.version
+        }
+    }
+
+    public var usesQuestionInbox: Bool {
+        domainModel.hello?.modules.contains(.inbox) ?? (domainModel.cursors[TopicKey(topic: .inbox)] != nil)
+    }
+
+    private var questionEntries: [InboxItem] {
+        InboxRules.settled(domainModel.inboxItems, questionInbox?.moves ?? [:])
+            .filter { $0.session == scopedID && $0.asyncQuestion }
+    }
+
     public var activeAsyncQuestion: TimelineAsyncMessage? {
-        asyncQuestions.last { q in
-            q.replyState?.allowsReply != false && canAnswerAsync(q.itemID)
-                && !dismissedAsyncQuestions.contains(q.itemID)
+        guard !asyncQuestions.isEmpty else { return nil }
+        let entries = questionEntries
+        var latest: TimelineAsyncMessage?
+        for q in asyncQuestions.reversed() {
+            let id = q.itemID
+            guard q.replyState?.allowsReply != false, canAnswerAsync(id) else { continue }
+            let entry = entries.first { $0.request == id }
+            if pickedQuestion == QuestionSelection(id, entry) { return q }
+            if latest == nil, !hiddenQuestions.contains(id),
+                InboxRules.showQuestion(
+                    enabled: usesQuestionInbox, live: domainModel.inboxLive,
+                    state: entry?.place, dismissed: dismissedAsyncQuestions.contains(id))
+            {
+                latest = q
+            }
+        }
+        return latest
+    }
+
+    /// Opening a row from Later can target an older question outside the subscribed tail.
+    func loadPickedQuestion() async {
+        guard let id = pickedQuestion?.id else { return }
+        while !Task.isCancelled, pickedQuestion?.id == id, hasMoreBefore, !isLoadingHistory,
+            let cursor = beforeCursor, !asyncQuestions.contains(where: { $0.itemID == id })
+        {
+            await loadOlderHistory()
+            guard !historyFailed, beforeCursor != cursor else { return }
         }
     }
 
@@ -111,12 +156,32 @@ extension SessionDetailModel {
         asyncReplyTarget = nil
     }
 
-    public func dismissAsyncQuestion(_ itemID: String) {
-        dismissedAsyncQuestions.insert(itemID)
+    public func dismissAsyncQuestion(_ itemID: String, later: Bool = false) {
+        let previous = pickedQuestion
+        pickedQuestion = nil
         clearAsyncError(for: itemID)
+        guard usesQuestionInbox else {
+            dismissedAsyncQuestions.insert(itemID)
+            return
+        }
+        guard domainModel.isReachable, domainModel.inboxLive, let questionInbox else {
+            hiddenQuestions.insert(itemID)
+            return
+        }
+        guard let entry = questionEntries.first(where: { $0.request == itemID }),
+            !later || entry.place != .later
+        else { return }
+        questionInbox.moveQuestion(entry, to: later ? .later : .done) { [weak self] reason in
+            if self?.pickedQuestion == nil { self?.pickedQuestion = previous }
+            self?.failure = reason
+        }
     }
 
     public func reopenAsyncQuestion(_ itemID: String) {
+        pickedQuestion = QuestionSelection(itemID, questionEntries.first { $0.request == itemID })
+        asyncReplyTarget = nil
+        hiddenQuestions.remove(itemID)
+        if hasMoreBefore { Task { await loadPickedQuestion() } }
         dismissedAsyncQuestions.remove(itemID)
         asyncQuestionDrafts[itemID]?.folded = false
     }

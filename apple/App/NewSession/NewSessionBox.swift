@@ -91,7 +91,17 @@ struct NewSessionBox: View {
 
     private var content: some View {
         VStack(alignment: .leading, spacing: CoveTheme.Space.tight) {
-            message
+            if model.isCreating, let agent = model.agent {
+                Text("Reply to \(agent.name)")
+                    .font(CoveTheme.Typography.body)
+                    .foregroundStyle(CoveTheme.Colors.text3)
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, CoveTheme.Space.s2)
+                    .padding(.top, CoveTheme.Space.s1Half)
+            } else {
+                message
+            }
             controls
                 .padding(.bottom, CoveTheme.Space.tight)
         }

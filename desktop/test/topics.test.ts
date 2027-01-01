@@ -2,7 +2,9 @@
 // the window keeps them.
 import { expect, test } from "bun:test";
 import type { Snapshot } from "@design/fixtures/attention.js";
+import { moveItem, orderKey, parseLayout, topicList } from "@design/fixtures/navigation.js";
 import { dispatchRow, dispatchTree, isOver, outsideTopics, type TopicNode, topicCandidates, topicState } from "@design/fixtures/topics.js";
+import ordering from "../../design/usecases/topic-order.json";
 import cases from "../../design/usecases/topics.json";
 
 type Case = (typeof cases.cases)[number];
@@ -31,7 +33,16 @@ function snapshotOf(sessions: readonly Given[], topic: { main: string }): Snapsh
     ...(attention === "done" ? {} : { seen_at: SINCE }),
   }));
   const open = made.filter((s) => s.closed_at === undefined);
-  const topics = ["t", "u"].map((id) => ({ id, domain: "home", name: id, main: topic.main, open: open.filter((s) => s.topic === id).length, closed: 0, version: 1 }));
+  const topics = ["t", "u"].map((id) => ({
+    id,
+    domain: "home",
+    name: id,
+    main: topic.main,
+    created_at: "2026-12-04T00:00:00Z",
+    open: open.filter((s) => s.topic === id).length,
+    closed: 0,
+    version: 1,
+  }));
   return {
     now: SINCE,
     time_zone: "UTC",
@@ -94,3 +105,26 @@ test("sessions that sent others out can become a topic; what is in one, or sent 
   );
   expect(topicCandidates(snap, 5).map(({ session, sent }) => [session.id, sent])).toEqual([["lead", 2]]);
 });
+
+for (const { id, input, expected } of ordering.cases) {
+  test("topic order: " + id, () => {
+    const topics = input.topics.map((item) => ({
+      ...item,
+      id: item.domain + "::" + item.id,
+      name: item.id,
+      main: item.id,
+      open: "ended" in item && item.ended ? 0 : 1,
+      closed: 0,
+      version: 1,
+    }));
+    const layout = { pins: ["repo"], orders: { topics: input.saved, devices: ["mac"] } };
+    const scope = input.domain ?? null;
+    const list = topicList(topics, layout, scope);
+    expect(list.visible).toEqual(expected.live);
+    const moved = moveItem(layout, orderKey.topics(), list.all, list.visible, input.from, input.to);
+    expect(moved).toEqual({ pins: ["repo"], orders: { topics: expected.saved, devices: ["mac"] } });
+    const reopened = topicList(topics, parseLayout(moved), scope);
+    expect(reopened.visible).toEqual(expected.saved.filter((id) => expected.live.includes(id)));
+    expect(reopened.over).toEqual(list.over);
+  });
+}

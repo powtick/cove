@@ -18,6 +18,7 @@ import { TASK_OPS } from "./task.js";
 import { TOPIC_OPS } from "./topic.js";
 import { WORKTREE_OPS } from "./worktree.js";
 
+export { expandProjectHome, projectLocation, validProjectName } from "../shared/project-path.js";
 export { backgroundSummary, backgroundTask, isTaskGroupKind, monitorText, taskLines } from "./background.js";
 
 export const OPS = {
@@ -49,6 +50,9 @@ export {
   DIRECT_BACKOFF_MAX_MS,
   DIRECT_RECHECK_MS,
   DIRECT_STABLE_MS,
+  INPUT_RETRY_FIRST_MS,
+  INPUT_RETRY_MAX_MS,
+  INPUT_RETRY_WINDOW_MS,
   NOTIFY_HEARTBEAT_MS,
   PAIRING_CODE_TTL_MS,
   PRESENCE_REPORT_INTERVAL_MS,

@@ -25,6 +25,10 @@ Files are on the node, and clients connect only to the hub. Viewing and modifyin
   - CodeMirror 6 is the mainstream choice in comparable desktop products, supports per-need packaging and is small. Monaco is large and unusable on phones.
   - the phone does not run an editor inside a web view. The system text view comes with the input method, selection and find-and-replace; comparable products that let users edit files on a phone also use system text controls.
 
+For project import the node expands the first component `~` to its own home in both `fs/browse` and `repo/add`. Absolute paths use the device’s separators. The browser opens a typed path only after a successful page read.
+
+`repo/add` normally registers an existing directory. With `create: true` it opens the existing parent, checks the same allowed paths as import, creates the final directory exclusively and registers it without initializing Git. A name must be a single nonempty component other than `.` or `..`. Neither slash is allowed in a name. An existing entry yields `file_exists`. If registration fails, the node checks the parent and directory identities again and removes only its own still-empty directory.
+
 On the import directory page, the hub fills in project ids for the current directory and each registered subdirectory. The node reports the verified real path for symlinks. Rows are sorted by directory name, a page is filled from after the cursor and one extra visible directory peeked at to decide whether there is a next page. Only rows to be returned on this page have Git marks looked up.
 
 On the first home page a Windows node also probes drive roots A through Z under the node's two-operation limit. At the shared deadline the node drops queued probes and returns the roots it could open and verify in time, in letter order. A probe still waiting on a drive keeps its slot until it finishes. The hub matches these roots to projects by real path in the same query and sends the drive letters to clients. Entering or importing a drive checks the path again.

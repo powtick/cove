@@ -88,7 +88,7 @@ struct ModelForm: View {
                 }
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.coveInset(CoveTheme.Radius.field))
+        .buttonStyle(.coveSurface(CoveTheme.Radius.field))
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 

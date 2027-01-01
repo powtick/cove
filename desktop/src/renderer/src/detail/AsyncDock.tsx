@@ -1,14 +1,26 @@
 import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CircleHelp, PenLine, Reply, X } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useContext, useEffect, useRef } from "react";
 import { runDetached } from "../../../shared/detached";
 import type { AsyncMessageInfo, AsyncQuestionItem } from "../conversation";
 import { asyncAllowsReply, asyncKey, EMPTY_ANSWER, formatAsyncAnswer, useAsyncState } from "../data/async-replies";
 import { sendAsyncReply } from "../data/async-send";
+import { sendFailure } from "../data/messages";
 import type { SessionCaps } from "../data/timeline";
 import { useT } from "../i18n";
 import type { Session } from "../shared";
+import { useStore } from "../store";
 import { Icon } from "../ui/Icon";
 import { Button, HeadButton } from "./CardParts";
+
+import { Questions } from "./QuestionScope";
+
+function AnswerError({ session, error }: { session: Session; error: string }) {
+  const t = useT();
+  const machine = useStore((s) => s.snap.machines.find((m) => m.id === session.machine)?.name ?? session.machine);
+  if (error === "unconfirmed") return t("async.unconfirmed");
+  if (error === "failed" || error === "send_failed") return t("async.sendFailed");
+  return sendFailure(t, error, { machine, agent: t(`agent.${session.agent}`) });
+}
 
 interface AsyncDockProps {
   session: Session;
@@ -26,7 +38,7 @@ interface AsyncDockProps {
  */
 export function AsyncDock({ session, questions, hasBlockingCard, canCompose, working, caps }: AsyncDockProps) {
   const replyTarget = useAsyncState((s) => s.replyTarget[session.id]);
-  const dismissed = useAsyncState((s) => s.dismissed);
+  const scope = useContext(Questions);
   const localReceipts = useAsyncState((s) => s.localReceipts);
 
   if (hasBlockingCard || !canCompose) return null;
@@ -45,10 +57,11 @@ export function AsyncDock({ session, questions, hasBlockingCard, canCompose, wor
     );
   }
 
-  const active = [...(questions ?? [])].reverse().find((q) => {
+  const available = questions?.filter((q) => {
     const k = asyncKey(session.id, q.itemId);
-    return asyncAllowsReply(q.replyState ?? localReceipts[k]) && !dismissed[k];
+    return asyncAllowsReply(q.replyState ?? localReceipts[k]) && scope.visible(q.itemId);
   });
+  const active = available?.find((q) => q.itemId === scope.target) ?? available?.at(-1);
 
   if (!active?.questions?.length) return null;
 
@@ -97,7 +110,7 @@ function AsyncReplyCard({ session, itemId, preview, working, canSteer, canQueue 
       <div className="truncate text-caption text-text2">{preview}</div>
       {error && (
         <div className="text-caption text-err" data-async-error={error === "unconfirmed" ? "unconfirmed" : "failed"}>
-          {t(error === "unconfirmed" ? "async.unconfirmed" : "async.sendFailed")}
+          <AnswerError session={session} error={error} />
         </div>
       )}
       <div className="flex items-center gap-1 border-t border-hair pt-1">
@@ -105,6 +118,7 @@ function AsyncReplyCard({ session, itemId, preview, working, canSteer, canQueue 
         <textarea
           ref={fieldRef}
           rows={1}
+          disabled={submitting}
           value={draft}
           aria-label={t("async.replyPlaceholder")}
           // design-lint: allow H13 (non-blocking async reply field, states.md §4)
@@ -122,7 +136,7 @@ function AsyncReplyCard({ session, itemId, preview, working, canSteer, canQueue 
           className="min-w-0 flex-1 resize-none bg-transparent text-small text-text outline-none placeholder:text-text3"
         />
         <Button primary disabled={!draft.trim() || submitting} onClick={send}>
-          {t("detail.send")}
+          {t(submitting ? "async.sending" : "detail.send")}
         </Button>
       </div>
     </section>
@@ -150,7 +164,7 @@ function AsyncQuestionCard({
   const submitting = useAsyncState((s) => s.submitting[k] === true);
   const error = useAsyncState((s) => s.errors[k]);
   const updateQuestion = useAsyncState((s) => s.updateQuestion);
-  const dismissQuestion = useAsyncState((s) => s.dismissQuestion);
+  const scope = useContext(Questions);
 
   const index = Math.min(draft?.index ?? 0, questions.length - 1);
   const folded = draft?.folded === true;
@@ -166,6 +180,7 @@ function AsyncQuestionCard({
   const isLast = index === questions.length - 1;
 
   const setFolded = (next: boolean) => updateQuestion(session.id, itemId, questions.length, (d) => ({ ...d, folded: next }));
+  const later = () => (scope.enabled ? scope.close(itemId, "later") : setFolded(true));
   const setIndex = (next: number) => updateQuestion(session.id, itemId, questions.length, (d) => ({ ...d, index: next }));
   const toggleOption = (optIndex: number) =>
     updateQuestion(session.id, itemId, questions.length, (d) => ({
@@ -211,8 +226,8 @@ function AsyncQuestionCard({
             <HeadButton icon={ChevronRight} label={t("card.next")} disabled={isLast} onClick={() => setIndex(index + 1)} />
           </>
         )}
-        <HeadButton icon={X} label={t("detail.skip")} onClick={() => dismissQuestion(session.id, itemId)} />
-        <HeadButton icon={ChevronDown} label={t("async.later")} onClick={() => setFolded(true)} />
+        <HeadButton icon={X} label={t("detail.skip")} onClick={() => scope.close(itemId, "done")} />
+        <HeadButton icon={ChevronDown} label={t("async.later")} onClick={later} />
       </div>
       <div className="text-small font-semibold text-text select-text">{q.title}</div>
       {q.options && q.options.length > 0 && (
@@ -223,6 +238,7 @@ function AsyncQuestionCard({
               <button
                 key={key}
                 type="button"
+                disabled={submitting}
                 aria-pressed={picked}
                 data-async-choice={order}
                 onClick={() => toggleOption(order)}
@@ -242,13 +258,14 @@ function AsyncQuestionCard({
       )}
       {error && (
         <div className="text-caption text-err" data-async-error={error === "unconfirmed" ? "unconfirmed" : "failed"}>
-          {t(error === "unconfirmed" ? "async.unconfirmed" : "async.sendFailed")}
+          <AnswerError session={session} error={error} />
         </div>
       )}
       <div className="flex items-center gap-1 pt-tight">
         <Icon icon={PenLine} className="size-icon-sm shrink-0 text-text3" />
         <textarea
           rows={1}
+          disabled={submitting}
           value={currentAnswer.text}
           aria-label={t("card.writeOwn")}
           // design-lint: allow H13 (non-blocking async question custom input, states.md §4)
@@ -265,12 +282,12 @@ function AsyncQuestionCard({
           }}
           className="min-w-0 flex-1 resize-none bg-transparent text-small text-text outline-none placeholder:text-text3"
         />
-        <Button onClick={() => setFolded(true)}>{t("async.later")}</Button>
-        {several && !isLast && !canSubmit ? (
+        <Button onClick={later}>{t("async.later")}</Button>
+        {several && !isLast && !canSubmit && !submitting ? (
           <Button onClick={() => setIndex(index + 1)}>{t("detail.next")}</Button>
         ) : (
           <Button primary disabled={!canSubmit} onClick={submit}>
-            {t("async.answer")}
+            {t(submitting ? "async.sending" : "async.answer")}
           </Button>
         )}
       </div>

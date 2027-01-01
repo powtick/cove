@@ -2,6 +2,19 @@ import AgentBridgeKit
 import Foundation
 
 extension SessionDetailModel {
+    internal struct HeldMessage {
+        let bubble: SendingMessageProjection
+        let request: Command
+        var originalAttachments: [DraftAttachmentItem] = []
+        var deferred = true
+
+        var queueRow: QueuedInputProjection {
+            // One on its way to the hub can't be withdrawn until the hub has it.
+            QueuedInputProjection(
+                id: bubble.id, text: bubble.text, attachmentCount: bubble.attachments.count, editable: deferred)
+        }
+    }
+
     /// Sends or queues the current draft text and uploaded attachments.
     ///
     /// Capture the method and input ID once so a command behind another send cannot turn into
@@ -188,7 +201,7 @@ extension SessionDetailModel {
         let pending = pendingModel
         let target = change.map(composerConfig.modelLabel)
         do {
-            let receipt: InputReceipt = try await client.callABP(request)
+            let receipt = try await sendInput(request)
             onLocalSendCleared?(bubble.id)
             switches.merge(receipt.ext, inputID: bubble.id)
             if let change {
@@ -343,28 +356,28 @@ extension SessionDetailModel {
             .init(session: sessionID, inputID: inputID, parts: parts, ext: ext))
 
         do {
-            let receipt: InputReceipt
-            if header.isWorking && header.capabilities.canSteer && !header.capabilities.queueJoinsTurn
+            let steer =
+                header.isWorking && header.capabilities.canSteer && !header.capabilities.queueJoinsTurn
                 && pendingCard == nil && header.queuePause == nil
-            {
-                do {
-                    receipt = try await client.callABP(steerCommand)
-                } catch {
-                    guard Self.isSteerFallbackError(error) else { throw error }
-                    receipt = try await client.callABP(promptCommand)
-                }
-            } else {
-                receipt = try await client.callABP(promptCommand)
+            let receipt = try await sendInput(
+                steer ? steerCommand : promptCommand, fallback: steer ? promptCommand : nil
+            ) {
+                self.canAnswerAsync(itemID) && self.nextAsyncInputID(for: itemID) == inputID
             }
             await refreshFromClient()
             return receiveAsyncReply(receipt, for: itemID)
         } catch {
+            // An answer delivered elsewhere while waiting takes precedence over this earlier refusal.
+            guard inputID == nextAsyncInputID(for: itemID), canAnswerAsync(itemID) else { return false }
             await refreshFromClient()
             if let receipt = Self.existingAsyncReceipt(error, id: inputID, target: itemID) {
                 return receiveAsyncReply(receipt, for: itemID)
             }
             guard inputID == nextAsyncInputID(for: itemID), canAnswerAsync(itemID) else { return false }
-            asyncErrors[itemID] = Self.isAsyncDeliveryUncertain(error) ? "unconfirmed" : error.localizedDescription
+            let reason = SessionFailure(action: .send, error: error, machine: header.deviceName)
+            asyncErrors[itemID] =
+                Self.isAsyncDeliveryUncertain(error)
+                ? "unconfirmed" : (reason.reason == nil ? "failed" : reason.sentence)
             return false
         }
     }
@@ -373,7 +386,11 @@ extension SessionDetailModel {
         guard let error = error as? CoveCallError else { return false }
         switch error {
         case .timedOut, .disconnected, .decodingFailed: return true
-        case .rpc(let rpc): return ["result_unknown", "idempotency_mismatch", "timed_out"].contains(rpc.name ?? "")
+        case .rpc(let rpc):
+            return [
+                "result_unknown", "idempotency_mismatch", "timed_out", "connection_lost", "bad_response",
+                "delivery_timeout", "delivery_unknown", "delivery_unconfirmed",
+            ].contains(rpc.name ?? "")
         default: return false
         }
     }

@@ -1,6 +1,6 @@
 import Foundation
 
-/// This device's order and pins of the session list (design/components.md §1 “Order and pins”), kept by
+/// This device's topic and session list order and pins (design/components.md §1 “Order and pins”), kept by
 /// `LocalConfigStore` under ``storeKey`` and never sent to a hub. Every id is domain-qualified, so the same id on two
 /// hubs is two items; the same shape as the desktop's `cove.navigation.v1` (`design/fixtures/navigation.js`).
 public struct NavigationLayout: Codable, Equatable, Sendable {
@@ -29,13 +29,14 @@ public struct NavigationLayout: Codable, Equatable, Sendable {
 
     public var data: Data? { try? JSONEncoder().encode(self) }
 
-    /// The ids of a sibling group in this layout's order: listed ones first, the rest after them as they came.
+    /// Unlisted items keep their natural order, before saved topics and after other saved siblings.
     public func ordered<T>(_ key: OrderKey, _ items: [T], id: (T) -> String) -> [T] {
         let order = key == .pins ? pins : orders[key.rawValue] ?? []
         let rank = Dictionary(order.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
+        let unlisted = key == .topics ? -1 : order.count
         return items.enumerated()
             .sorted {
-                (rank[id($0.element)] ?? order.count, $0.offset) < (rank[id($1.element)] ?? order.count, $1.offset)
+                (rank[id($0.element)] ?? unlisted, $0.offset) < (rank[id($1.element)] ?? unlisted, $1.offset)
             }
             .map(\.element)
     }
@@ -53,8 +54,10 @@ public struct NavigationLayout: Codable, Equatable, Sendable {
         let shown = Set(visible)
         let saved = place.key == .pins ? pins : orders[place.key.rawValue] ?? []
         let known = Set(saved)
+        let unlisted = place.all.filter { !known.contains($0) }
+        let full = place.key == .topics ? unlisted + saved : saved + unlisted
         var next = moved.makeIterator()
-        let all = (saved + place.all.filter { !known.contains($0) }).map { shown.contains($0) ? next.next() ?? $0 : $0 }
+        let all = full.map { shown.contains($0) ? next.next() ?? $0 : $0 }
         var layout = self
         if place.key == .pins { layout.pins = all } else { layout.orders[place.key.rawValue] = all }
         return layout
@@ -71,6 +74,7 @@ public struct NavigationLayout: Codable, Equatable, Sendable {
 /// A group of siblings, the only place an item can move within.
 public struct OrderKey: Hashable, Sendable {
     public let rawValue: String
+    public static let topics = OrderKey(rawValue: "topics")
     public static let pins = OrderKey(rawValue: "pins")
     /// Every device, whatever its domain.
     public static let devices = OrderKey(rawValue: "devices")

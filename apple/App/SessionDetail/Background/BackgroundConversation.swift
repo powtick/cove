@@ -115,7 +115,7 @@ private struct BackgroundThread: View {
             }
         }
         .scrollDismissesKeyboard(.interactively)
-        .simultaneousGesture(TapGesture().onEnded { hideKeyboard() })
+        .simultaneousGesture(TapGesture().onEnded { dismissSessionKeyboard() })
         .onAppear {
             if let agent, let saved = model.positions[agent] { position = saved }
         }
@@ -198,10 +198,6 @@ private struct BackgroundThread: View {
                 }
             }
         }
-    }
-
-    private func hideKeyboard() {
-        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     }
 }
 
@@ -326,6 +322,8 @@ private struct BackgroundDock: View {
                 .frame(minHeight: CoveTheme.Size.hit)
                 .accessibilityIdentifier("background.draft")
                 Button {
+                    // Ends marked text first, so the send reads and clears all of the draft.
+                    dismissSessionKeyboard()
                     model.send(to: agent)
                 } label: {
                     Image(systemName: "arrow.up")

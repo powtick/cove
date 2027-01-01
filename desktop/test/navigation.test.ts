@@ -327,7 +327,7 @@ function snapshotOf({
       ...(attention === "done" ? {} : { seen_at: s.opened_at }),
     })),
     archived: [],
-    topics: topics.map((id) => ({ id, domain: "home", name: id, main: "", open: 1, closed: 0, version: 1 })),
+    topics: topics.map((id) => ({ id, domain: "home", name: id, main: "", created_at: "2026-12-04T00:00:00Z", open: 1, closed: 0, version: 1 })),
   };
 }
 
