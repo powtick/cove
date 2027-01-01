@@ -6,7 +6,7 @@ import { insertNode } from "../../../src/hub/db/repos/nodes.js";
 import { desktopSnapshot } from "../../../src/hub/db/repos/notifications.js";
 import { eventPage, listPluginEvents } from "../../../src/hub/db/repos/plugin-events.js";
 import { recoverPluginNotices } from "../../../src/hub/db/repos/plugin-notices.js";
-import { inboxChange, resolveForward, triggerRefs } from "../../../src/hub/gateway/cli-events.js";
+import { eventSourceId, inboxChange, resolveForward, triggerRefs } from "../../../src/hub/gateway/cli-events.js";
 import { decideOp } from "../../../src/hub/gateway/policy/index.js";
 import { Inbox } from "../../../src/hub/modules/inbox/service.js";
 import { Deliveries } from "../../../src/hub/modules/plugins/deliver.js";
@@ -432,4 +432,21 @@ test("a single card read includes availability and the current destination for t
   expect(await read()).toEqual({ ...none, has_sessions: true });
   await db.query("update nodes set removed_at=$1", [now.toISOString()]);
   expect(await read()).toEqual(none);
+});
+
+test("CLI account validation precedes source resolution even for two identical inboxes", async () => {
+  const f = await fixture();
+  const plugin = await f.installed();
+  await f.signIn(plugin);
+  const other = (await f.service.begin(await f.row()))!;
+  await f.signIn(other, { id: "team", name: "Work" });
+  const source = { id: "INBOX", name: "Inbox" };
+  for (const slot of [plugin, other]) await f.service.keep(slot, { ...event, id: "same", source }, false);
+  expect(await eventSourceId(f.db, plugin, event.type, source.id)).toMatchObject({ ok: false, error: "conflict" });
+  expect(await eventSourceId(f.db, plugin, event.type, source.name, "Work")).toEqual(ok("INBOX"));
+  const bad = await eventSourceId(f.db, plugin, event.type, source.id, "missing");
+  expect(bad).toMatchObject({ ok: false, error: "invalid_arguments" });
+  expect(JSON.stringify(bad)).toContain("Work (team)");
+  const rule = await inboxChange(f.db, { plugin, type: event.type, enabled: true, account: "Work", request_id: "route" });
+  expect(rule).toMatchObject({ ok: true, value: { inbox: { account: "team", enabled: true } } });
 });

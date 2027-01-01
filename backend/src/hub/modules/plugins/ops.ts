@@ -165,7 +165,7 @@ export function pluginUpgrade(deps: PluginOpDeps, p: OpParams<"plugin/upgrade">)
 // -------------------------------------------------------------------- one plugin
 
 export function pluginUpdate(deps: PluginOpDeps, p: OpParams<"plugin/update">): Reply<"plugin/update"> {
-  if (p.inbox && (p.settings !== undefined || p.enabled !== undefined)) return Promise.resolve(refuse("invalid_settings", { field: "inbox" }));
+  if (p.inbox && (p.account !== undefined || p.settings !== undefined || p.enabled !== undefined)) return Promise.resolve(refuse("invalid_settings", { field: "inbox" }));
   return onAccount(deps, p, async (row) => {
     const settings = p.settings === undefined ? undefined : PluginSettingsSchema.safeParse(p.settings);
     const bad = settings && (settings.success ? badSetting(row.manifest, settings.data) : String(settings.error.issues[0]?.path[0]));

@@ -33,7 +33,10 @@ async function sources(db: SqlRunner, plugin: string, types: string[], refs: str
 export async function eventSourceId(db: SqlRunner, plugin: string, type: string | undefined, ref: string, account?: string) {
   const row = await findPlugin(db, plugin);
   if (!row) return refuse("not_found");
-  const selected = await sources(db, row.id, type ? [type] : [], [ref], account ? identify(await identities(db, row), account)?.account?.id : undefined);
+  const slots = account ? await identities(db, row) : [];
+  const owner = account ? identify(slots, account)?.account?.id : undefined;
+  if (account && !owner) return refuse("invalid_arguments", { reason: "Choose account: " + choices(slots) });
+  const selected = await sources(db, row.id, type ? [type] : [], [ref], owner);
   return selected.ok ? ok(selected.value[0]?.id ?? ref) : selected;
 }
 
