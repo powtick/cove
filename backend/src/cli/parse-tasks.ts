@@ -163,6 +163,7 @@ function parseTaskEdit(args: readonly string[], meta: CliGlobalMeta, opts: Parse
       task,
       request_id: f.values["--request-id"] ?? opts.generateRequestId(),
       explicit_change: true,
+      ...(f.values["--event"] && { account_selection: true }),
       changes: fields,
       ...(f.repeated["--source"] && !f.values["--event"] && { sources: f.repeated["--source"] }),
       version: version.value,

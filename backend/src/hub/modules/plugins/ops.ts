@@ -18,7 +18,7 @@ import type { PluginModule } from "./module.js";
 import { argumentProblem, selector, toolCaller, toolResult } from "./tools.js";
 import { pluginState } from "./view.js";
 
-export type PluginOpDeps = Pick<HandlerDeps, "db" | "clock" | "newId" | "cursor" | "hub"> & { readonly module: PluginModule };
+export type PluginOpDeps = Pick<HandlerDeps, "db" | "clock" | "newId" | "cursor" | "hub"> & { readonly module: PluginModule; readonly client?: string | undefined };
 type Reply<N extends keyof typeof PLUGIN_OPS> = Promise<Outcome<Handled<OpResult<N>>>>;
 
 function page<T extends { readonly id: string }>(rows: readonly T[], limit: number): { items: T[]; next?: string } {
@@ -37,10 +37,21 @@ async function onPlugin<R>(deps: Pick<PluginOpDeps, "db">, ref: string, run: (ro
   return row === undefined ? refuse("not_found") : run(row);
 }
 
-async function onAccount<R>(deps: PluginOpDeps, p: { plugin: string; account?: string | undefined }, run: (row: PluginRow) => Promise<Outcome<Handled<R>>>): Promise<Outcome<Handled<R>>> {
+async function onAccount<R>(
+  deps: Pick<PluginOpDeps, "db" | "client">,
+  p: { plugin: string; account?: string | undefined; shared?: boolean | undefined },
+  run: (row: PluginRow) => Promise<Outcome<Handled<R>>>,
+): Promise<Outcome<Handled<R>>> {
   return onPlugin(deps, p.plugin, async (root) => {
-    const row = p.account ? identify(await identities(deps.db, root), p.account) : root;
-    return row ? run(row) : refuse("not_found", { message: "Choose account: " + choices(await identities(deps.db, root)) });
+    if (!p.account && (p.shared || !root.manifest.login)) return run(root);
+    const rows = await identities(deps.db, root);
+    if (!p.account) {
+      if (rows.length === 1 && rows[0]) return run(rows[0]);
+      if (!rows.length || deps.client) return run(root);
+      return refuse("invalid_arguments", { reason: "Choose account: " + choices(rows) });
+    }
+    const row = identify(rows, p.account);
+    return row ? run(row) : refuse("not_found", { message: "Choose account: " + choices(rows) });
   });
 }
 async function pluginResult(deps: PluginOpDeps, id: string, effects = true): Promise<Outcome<Handled<OpResult<"plugin/restart">>>> {
@@ -62,7 +73,7 @@ export async function pluginList(deps: PluginOpDeps, p: OpParams<"plugin/list">)
 }
 
 export function pluginGet(deps: PluginOpDeps, p: OpParams<"plugin/get">): Reply<"plugin/get"> {
-  return onAccount(deps, p, async (row) => {
+  return onAccount(deps, { ...p, shared: true }, async (row) => {
     const [plugin] = await deps.module.plugins.views([installation(row)]);
     if (plugin === undefined) return refuse("not_found");
     // Older event cards use this installation-wide field for every event.
@@ -166,7 +177,7 @@ export function pluginUpgrade(deps: PluginOpDeps, p: OpParams<"plugin/upgrade">)
 
 export function pluginUpdate(deps: PluginOpDeps, p: OpParams<"plugin/update">): Reply<"plugin/update"> {
   if (p.inbox && (p.account !== undefined || p.settings !== undefined || p.enabled !== undefined)) return Promise.resolve(refuse("invalid_settings", { field: "inbox" }));
-  return onAccount(deps, p, async (row) => {
+  return onAccount(deps, { ...p, shared: !!p.inbox }, async (row) => {
     const settings = p.settings === undefined ? undefined : PluginSettingsSchema.safeParse(p.settings);
     const bad = settings && (settings.success ? badSetting(row.manifest, settings.data) : String(settings.error.issues[0]?.path[0]));
     if (bad !== undefined) return refuse("invalid_settings", { field: bad });
@@ -260,7 +271,7 @@ export function pluginEvents(deps: PluginOpDeps, p: OpParams<"plugin/events">, t
   });
 }
 
-export function pluginSendTest(deps: PluginOpDeps, p: OpParams<"plugin/send_test">): Reply<"plugin/send_test"> {
+export function pluginSendTest(deps: Pick<PluginOpDeps, "db" | "client" | "clock" | "newId"> & { module: Pick<PluginModule, "plugins"> }, p: OpParams<"plugin/send_test">): Reply<"plugin/send_test"> {
   return onAccount(deps, p, async (row) => {
     const type = row.manifest.events.find((one) => one.type === p.type);
     if (type === undefined) return refuse("not_found");

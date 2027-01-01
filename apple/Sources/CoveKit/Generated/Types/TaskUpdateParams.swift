@@ -9,6 +9,8 @@ public struct TaskUpdateParams: Codable, Hashable, Sendable {
     /// Client-made UUIDv7. Repeating it with the same params returns the first result; with other
     /// params, `idempotency_mismatch`.
     public var requestID: String?
+    /// The editor understands account restrictions and intentionally replaces them.
+    public var accountSelection: Bool?
     /// Explicitly replace an event trigger or remove a topic destination.
     public var explicitChange: Bool?
     public var changes: TaskUpdateParams.Changes
@@ -18,12 +20,14 @@ public struct TaskUpdateParams: Codable, Hashable, Sendable {
     public init(
         task: String,
         requestID: String? = nil,
+        accountSelection: Bool? = nil,
         explicitChange: Bool? = nil,
         changes: TaskUpdateParams.Changes,
         version: Int
     ) {
         self.task = task
         self.requestID = requestID
+        self.accountSelection = accountSelection
         self.explicitChange = explicitChange
         self.changes = changes
         self.version = version
@@ -32,6 +36,7 @@ public struct TaskUpdateParams: Codable, Hashable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case task
         case requestID = "request_id"
+        case accountSelection = "account_selection"
         case explicitChange = "explicit_change"
         case changes
         case version
@@ -41,6 +46,7 @@ public struct TaskUpdateParams: Codable, Hashable, Sendable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.task = try c.decode(String.self, forKey: .task)
         self.requestID = try c.decodeIfPresent(String.self, forKey: .requestID)
+        self.accountSelection = try c.decodeIfPresent(Bool.self, forKey: .accountSelection)
         self.explicitChange = try c.decodeIfPresent(Bool.self, forKey: .explicitChange)
         self.changes = try c.decode(TaskUpdateParams.Changes.self, forKey: .changes)
         self.version = try c.decode(Int.self, forKey: .version)
@@ -56,6 +62,7 @@ public struct TaskUpdateParams: Codable, Hashable, Sendable {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(self.task, forKey: .task)
         try c.encodeIfPresent(self.requestID, forKey: .requestID)
+        try c.encodeIfPresent(self.accountSelection, forKey: .accountSelection)
         try c.encodeIfPresent(self.explicitChange, forKey: .explicitChange)
         try c.encode(self.changes, forKey: .changes)
         try c.encode(self.version, forKey: .version)

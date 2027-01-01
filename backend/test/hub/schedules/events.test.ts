@@ -184,3 +184,21 @@ test("removing an account skips its queued group even when a new account takes i
   expect((await runs())[1]).toMatchObject({ state: "skipped", reason: "account_removed" });
   expect(hub.launched).toHaveLength(1);
 });
+
+test("old app edits cannot widen account-only or unavailable triggers even with explicit_change", async () => {
+  const { hub, task } = await setup(inWorkspace, false, { ...trigger, account: "u1" });
+  const edit = async () => taskUpdate(hub.deps, hub.by, { task, version: (await hub.view(task)).task.version, explicit_change: true, changes: { name: "Changed", triggers: [trigger] } });
+  expect(await edit()).toMatchObject({ ok: false, error: "invalid_params" });
+  await hub.db.transaction((tx) => bindRoutes(tx, plugin, "u1", "u1"));
+  expect(await edit()).toMatchObject({ ok: false, error: "invalid_params" });
+  expect(await taskUpdate(hub.deps, hub.by, { task, version: (await hub.view(task)).task.version, account_selection: true, changes: { triggers: [trigger] } })).toMatchObject({ ok: true });
+});
+test("original automation sources survive storage and rebinding to a legacy edit", async () => {
+  const sources = [{ id: "INBOX", name: "Inbox", account: "u1" }];
+  const { hub, task } = await setup(inWorkspace, false, { ...trigger, account: "u1", sources });
+  const raw = async () => (await hub.db.query("select triggers->0->'sources' as s from tasks where id=$1", [task])).rows[0]?.s;
+  expect(await raw()).toEqual(sources);
+  await hub.db.query(`update tasks set triggers=jsonb_set(triggers,'{0,sources}','[{"id":"changed","name":"Work"}]'::jsonb) where id=$1`, [task]);
+  await hub.db.transaction((tx) => bindRoutes(tx, plugin, "u1"));
+  expect(await raw()).toEqual([{ id: "changed", name: "Work", account: "u1" }]);
+});

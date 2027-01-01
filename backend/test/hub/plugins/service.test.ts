@@ -3,7 +3,7 @@ import { deliveryEvents } from "../../../src/hub/db/repos/plugin-deliveries.js";
 import { eventPage } from "../../../src/hub/db/repos/plugin-events.js";
 import { inboxRules } from "../../../src/hub/db/repos/plugin-inbox.js";
 import { accountRows } from "../../../src/hub/db/repos/plugins.js";
-import { pluginCallTool } from "../../../src/hub/modules/plugins/ops.js";
+import { pluginCallTool, pluginSendTest } from "../../../src/hub/modules/plugins/ops.js";
 import { ToolUploads } from "../../../src/hub/modules/plugins/uploads.js";
 // Plugins against a real database, with their processes in memory: what is stored, what survives a failure.
 
@@ -654,4 +654,57 @@ test("legacy credentials, saved routes, inbox and a pending approval survive the
   expect((await listEntries(f.db, undefined, 100)).filter((e) => e.plugin_account === ada.name)).toHaveLength(2);
   await f.gate.answer({ approval: f.id, allow: true });
   expect(f.calls()).toHaveLength(1);
+});
+
+test("legacy folders stay literal for the original account, even in a mixed rule and after another restart", async () => {
+  const { db, id, service, rootRow } = await pair();
+  const folder = { id: "INBOX", name: "Inbox" };
+  const sources = ["u1", "u2"].map((account) => ({ ...folder, account }));
+  await service.events.configure(id, { type: "message", enabled: true, sources }, rootRow.version);
+  for (let iteration = 0; iteration < 2; iteration++) {
+    const raw = await db.query("select sources from plugin_inbox_types where plugin_id=$1", [id]);
+    expect(raw.rows[0]?.sources).toEqual([sources[0], { id: 'cove:account:[null,"u2","INBOX",false]', name: "Inbox" }]);
+    expect(await inboxRules(db, id)).toEqual([{ type: "message", sources }]);
+    await db.transaction((tx) => bindLegacy(tx, rootRow));
+  }
+  const current = (await findPlugin(db, id))!;
+  await service.events.configure(id, { type: "message", enabled: true, account: "u1" }, current.version);
+  expect((await db.query("select sources from plugin_inbox_types where plugin_id=$1", [id])).rows[0]?.sources).toBeNull();
+  expect(await inboxRules(db, id)).toEqual([{ type: "message", account: "u1" }]);
+  await db.query(`update plugin_inbox_types set sources='[{"id":"Work","name":"Invoices"}]'::jsonb where plugin_id=$1`, [id]);
+  await db.transaction((tx) => bindLegacy(tx, current));
+  expect((await inboxRules(db, id))[0]?.sources).toEqual([{ id: "Work", name: "Invoices", account: "u1" }]);
+});
+
+test("a CLI test event never uses an empty slot and an older app keeps the original account", async () => {
+  const f = await pair();
+  const send = (client?: string) => pluginSendTest({ db: f.db, newId: f.newId, clock: f.clock, module: { plugins: f.service }, client }, { plugin: f.id, type: "message", request_id: f.newId() });
+  expect(await send()).toMatchObject({ ok: false, error: "invalid_arguments" });
+  expect(JSON.stringify(await send())).toContain("Bob (u2)");
+  expect(await send("old")).toMatchObject({ ok: true, value: { result: { event: { account: ada } } } });
+  await f.service.removeAccount(f.rootRow, f.rootRow, true);
+  expect(await send()).toMatchObject({ ok: true, value: { result: { event: { account: bob } } } });
+});
+test("the installation state follows the remaining account after the first one is removed", async () => {
+  const f = await pair();
+  await f.service.removeAccount(f.rootRow, f.rootRow, true);
+  expect((await f.view(f.id)).state).toBe("running");
+  await f.service.apply(f.slot, { enabled: false });
+  expect((await f.view(f.id)).state).toBe("disabled");
+});
+test("an upgrade that breaks only the second account restores both original runtimes", async () => {
+  const f = await pair();
+  const good = f.fake.behaviour;
+  let broken = true;
+  f.fake.behaviour = (method, params) => {
+    if (broken && method === "initialize" && JSON.stringify(params.account).includes("u2")) {
+      broken = false;
+      return { error: "second failed" };
+    }
+    return good(method, params);
+  };
+  const before = await f.row();
+  expect(await f.service.upgrade(before, await unpacked({ version: "1.2.0" }), null)).toMatchObject({ ok: false, error: "plugin_failed" });
+  expect(await f.folders()).toEqual([before.folder]);
+  expect((await f.view(f.id)).accounts?.map((a) => a.state)).toEqual(["running", "running"]);
 });

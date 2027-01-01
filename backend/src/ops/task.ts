@@ -68,6 +68,7 @@ export const TASK_OPS = {
     params: z.object({
       task: Id,
       request_id: RequestId.optional(),
+      account_selection: z.boolean().optional().describe("The editor understands account restrictions and intentionally replaces them."),
       explicit_change: z.boolean().optional().describe("Explicitly replace an event trigger or remove a topic destination."),
       changes: z
         .object({

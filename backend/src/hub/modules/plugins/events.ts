@@ -43,7 +43,7 @@ export class PluginEvents {
       if (rule.account && !accounts.includes(rule.account)) return "invalid" as const;
       if (rule.sources?.some((s) => (s.account ? !accounts.includes(s.account) : accounts.length > 1 && !rule.account))) return "invalid" as const;
       const sources = rule.sources?.map((s) => ({ ...s, account: s.account ?? rule.account ?? accounts[0] }));
-      const ids = await setInboxRule(tx, plugin, { ...rule, sources }, clock.now());
+      const ids = await setInboxRule(tx, plugin, { ...rule, sources }, clock.now(), row.account?.id);
       await changePlugin(tx, plugin, {}, clock.now());
       return ids;
     });

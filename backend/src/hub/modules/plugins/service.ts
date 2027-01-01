@@ -193,14 +193,17 @@ export class Plugins extends PluginCatalog {
         await files.remove(folder.value);
         return refuse("not_found");
       }
-      const started = await (await this.#order(row.id)).started;
+      const slots = await accountRows(this.#deps.db, [row.id]);
+      const startSlots = () => Promise.all(slots.map((slot) => this.#inTurn(slot.id, async () => (await this.#order(slot.id)).started)));
+      const primary = await (await this.#order(row.id)).started;
+      const started = primary.ok ? ((await startSlots()).find((result) => !result.ok) ?? primary) : primary;
       if (started.ok) {
-        for (const slot of await accountRows(this.#deps.db, [row.id])) await this.restart(slot.id);
         await files.remove(before.folder);
         return ok(row.id);
       }
       await this.#change(row.id, { folder: before.folder, manifest: before.manifest, icon: before.icon, library: before.library });
       await (await this.#order(row.id)).started;
+      if (primary.ok) await startSlots();
       await files.remove(folder.value);
       return refuse("plugin_failed", { reason: started.reason });
     });

@@ -250,7 +250,7 @@ public final class AutomationEditorModel: Identifiable {
                     report: reports)
                 _ = try await client.call(
                     CoveOps.taskUpdate,
-                    .init(task: original.id, explicitChange: true, changes: changes, version: original.version))
+                    .init(task: original.id, accountSelection: true, explicitChange: true, changes: changes, version: original.version))
             } else {
                 _ = try await client.call(
                     CoveOps.taskCreate,

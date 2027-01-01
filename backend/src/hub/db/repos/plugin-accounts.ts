@@ -3,7 +3,7 @@ import * as z from "zod";
 import { eventOf, type PluginAccount, PluginAccountSchema, type PluginEvent, TaskTriggerSchema } from "../../../ops/index.js";
 import type { SqlRunner } from "../../../platform/db.js";
 import { accountRows, type PluginRow } from "./plugins.js";
-import { json, text } from "./row.js";
+import { json, text, textOrNull } from "./row.js";
 
 export async function identities(db: SqlRunner, root: PluginRow) {
   const rows = [root, ...(await accountRows(db, [root.id]))];
@@ -30,14 +30,19 @@ export interface Route {
 // Older hubs compare source ids literally. Use an opaque nonempty list even for
 // an account with unrestricted folders, and for a route that has lost its last account.
 const prefix = "cove:account:";
-export function storeRoute<T extends Route>(rule: T) {
-  if (!rule.account && !rule.unavailable && !rule.sources?.some((s) => s.account)) return rule;
-  const sources = (rule.sources ?? [{ id: "", name: rule.account ?? "Unavailable" }]).map((s) => ({
-    id: prefix + JSON.stringify([rule.account ?? null, s.account ?? null, s.id || null, rule.unavailable ?? false]),
-    name: s.name,
-  }));
+export function storeRoute<T extends Route>(rule: T, first?: string) {
+  if (!rule.unavailable && !rule.sources && (!rule.account || rule.account === first)) return rule;
+  const sources = (rule.sources ?? [{ id: "", name: rule.account ?? "Unavailable" }]).map((s) => {
+    const owner = s.account ?? rule.account ?? first;
+    if (!rule.unavailable && owner === first && (!rule.account || rule.account === first)) return owner ? { ...s, account: owner } : s;
+    return {
+      id: prefix + JSON.stringify([rule.account ?? null, s.account ?? null, s.id || null, rule.unavailable ?? false]),
+      name: s.name,
+    };
+  });
   return { ...rule, sources };
 }
+
 export function readRoute<T extends Route>(rule: T): T {
   if (!rule.sources) return rule;
   const result = { ...rule };
@@ -66,22 +71,34 @@ export function matchesRoute(route: Route, e: PluginEvent) {
   );
 }
 
+function boundRoute(input: Route, first?: string, remove?: string): Route | undefined {
+  const route = readRoute(input);
+  if (!route.sources && !route.account) return;
+  const sources = route.sources?.map((s) => (s.account || !first ? s : { ...s, account: route.account ?? first })).filter((s) => !remove || s.account !== remove);
+  if ((remove && route.account === remove) || sources?.length === 0) return { unavailable: true };
+  return storeRoute({ ...route, sources }, first);
+}
+
+async function bindInbox(tx: SqlRunner, plugin: string, bind: (r: Route) => Route | undefined) {
+  const rules = await tx.query("select type,sources,account_id from plugin_inbox_types where plugin_id=$1 and (sources is not null or account_id is not null) for update", [plugin]);
+  for (const r of rules.rows) {
+    const v = bind({ account: textOrNull(r, "account_id") ?? undefined, sources: z.array(PluginAccountSchema).nullish().parse(json(r, "sources")) ?? undefined });
+    if (v?.unavailable) await tx.query("delete from plugin_inbox_types where plugin_id=$1 and type=$2", [plugin, text(r, "type")]);
+    else if (v)
+      await tx.query("update plugin_inbox_types set sources=$3::text::jsonb,account_id=$4 where plugin_id=$1 and type=$2", [
+        plugin,
+        text(r, "type"),
+        v.sources ? JSON.stringify(v.sources) : null,
+        v.sources ? null : (v.account ?? null),
+      ]);
+  }
+}
+
 /** Bind old single-account filters before a second identity can use them.
  * Removing the last selected account never broadens a route. */
 export async function bindRoutes(tx: SqlRunner, plugin: string, first: string | undefined, remove?: string) {
-  const bind = (input: Route): Route | undefined => {
-    const route = readRoute(input);
-    if (!route.sources && !route.account) return;
-    const sources = route.sources?.map((s) => (s.account || !first ? s : { ...s, account: first })).filter((s) => !remove || s.account !== remove);
-    if ((remove && route.account === remove) || sources?.length === 0) return { unavailable: true };
-    return storeRoute({ ...route, sources });
-  };
-  const rules = await tx.query("select type,sources from plugin_inbox_types where plugin_id=$1 and sources is not null for update", [plugin]);
-  for (const r of rules.rows) {
-    const v = bind({ sources: z.array(PluginAccountSchema).parse(json(r, "sources")) });
-    if (v?.unavailable) await tx.query("delete from plugin_inbox_types where plugin_id=$1 and type=$2", [plugin, text(r, "type")]);
-    else if (v) await tx.query("update plugin_inbox_types set sources=$3::text::jsonb where plugin_id=$1 and type=$2", [plugin, text(r, "type"), JSON.stringify(v.sources)]);
-  }
+  const bind = (r: Route) => boundRoute(r, first, remove);
+  await bindInbox(tx, plugin, bind);
   const tasks = await tx.query("select id,triggers from tasks where triggers->0->>'kind'='event' and triggers->0->>'plugin'=$1 order by id for update", [plugin]);
   for (const r of tasks.rows) {
     const t = eventOf(z.array(TaskTriggerSchema).parse(json(r, "triggers")));

@@ -9,21 +9,22 @@ import type { PluginRow } from "./plugins.js";
 import { IDS, idList, int, json, text, textOrNull } from "./row.js";
 
 export async function inboxRules(db: SqlRunner, plugin: string): Promise<PluginInboxRule[]> {
-  const { rows } = await db.query("select type,sources from plugin_inbox_types where plugin_id=$1 order by type", [plugin]);
-  return rows.map((row) => readRoute(PluginInboxRuleSchema.parse({ type: text(row, "type"), sources: json(row, "sources") ?? undefined })));
+  const { rows } = await db.query("select type,sources,account_id from plugin_inbox_types where plugin_id=$1 order by type", [plugin]);
+  return rows.map((row) => readRoute(PluginInboxRuleSchema.parse({ type: text(row, "type"), account: textOrNull(row, "account_id") ?? undefined, sources: json(row, "sources") ?? undefined })));
 }
 
 function memberships(rows: readonly SqlRow[]) {
   return [...new Set(rows.flatMap((r) => textOrNull(r, "inbox_entry") ?? []))];
 }
 
-export async function setInboxRule(tx: SqlRunner, plugin: string, rule: PluginInboxRule & { enabled: boolean }, now: Date) {
+export async function setInboxRule(tx: SqlRunner, plugin: string, rule: PluginInboxRule & { enabled: boolean }, now: Date, first?: string) {
   const { type, sources, enabled } = rule;
+  const stored = storeRoute(rule, first);
   if (enabled)
     await tx.query(
-      `insert into plugin_inbox_types(plugin_id,type,sources) values($1,$2,$3::text::jsonb)
- on conflict(plugin_id,type) do update set sources=excluded.sources`,
-      [plugin, type, storeRoute(rule).sources ? JSON.stringify(storeRoute(rule).sources) : null],
+      `insert into plugin_inbox_types(plugin_id,type,sources,account_id) values($1,$2,$3::text::jsonb,$4)
+ on conflict(plugin_id,type) do update set sources=excluded.sources,account_id=excluded.account_id`,
+      [plugin, type, stored.sources ? JSON.stringify(stored.sources) : null, stored.sources ? null : (rule.account ?? null)],
     );
   else await tx.query("delete from plugin_inbox_types where plugin_id=$1 and type=$2", [plugin, type]);
   if (enabled && !sources && !rule.account) return [];

@@ -4,6 +4,7 @@ import { CoveActorSchema, eventOf, TASK_WHEN_FULL, type TaskAction, TaskActionSc
 import type { CoveActor } from "../../../ops/types/actor.js";
 import type { SqlRow, SqlRunner } from "../../../platform/db.js";
 import { readRoute, storeRoute } from "./plugin-accounts.js";
+import { findPlugin } from "./plugins.js";
 import { first, IDS, idList, int, iso, isoOrNull, json, text, textOrNull } from "./row.js";
 
 /** Why a task does not run by itself; `null` while it does. */
@@ -87,6 +88,13 @@ export async function listTasks(db: SqlRunner, after: string | undefined, limit:
   return (await db.query(`select ${COLUMNS} from tasks where ($1::text is null or id > $1) order by id limit $2`, [after ?? null, limit])).rows.map(taskRow);
 }
 
+async function storedTriggers(tx: SqlRunner, triggers: TaskDefinition["triggers"]) {
+  const event = eventOf(triggers);
+  if (!event) return JSON.stringify(triggers);
+  const root = await findPlugin(tx, event.plugin);
+  return JSON.stringify([storeRoute(event, root?.account?.id)]);
+}
+
 export async function insertTask(
   tx: SqlRunner,
   task: TaskDefinition & { readonly id: string; readonly paused: boolean; readonly next_at: Date | undefined; readonly by: CoveActor },
@@ -98,12 +106,7 @@ export async function insertTask(
     [
       task.id,
       task.name,
-      JSON.stringify(
-        task.triggers.map((t) => {
-          const event = eventOf([t]);
-          return event ? storeRoute(event) : t;
-        }),
-      ),
+      await storedTriggers(tx, task.triggers),
       JSON.stringify(task.action),
       task.max_running,
       task.when_full,
@@ -126,12 +129,7 @@ export async function defineTask(tx: SqlRunner, id: string, task: TaskDefinition
     [
       id,
       task.name,
-      JSON.stringify(
-        task.triggers.map((t) => {
-          const event = eventOf([t]);
-          return event ? storeRoute(event) : t;
-        }),
-      ),
+      await storedTriggers(tx, task.triggers),
       JSON.stringify(task.action),
       task.max_running,
       task.when_full,

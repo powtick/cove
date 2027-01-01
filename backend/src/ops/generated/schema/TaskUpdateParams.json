@@ -13,6 +13,10 @@
       "minLength": 1,
       "description": "Client-made UUIDv7. Repeating it with the same params returns the first result; with other params, `idempotency_mismatch`."
     },
+    "account_selection": {
+      "description": "The editor understands account restrictions and intentionally replaces them.",
+      "type": "boolean"
+    },
     "explicit_change": {
       "description": "Explicitly replace an event trigger or remove a topic destination.",
       "type": "boolean"

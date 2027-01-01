@@ -45,7 +45,7 @@ export async function saveTaskOp(
     report: !quiet,
   };
   const { task } = was
-    ? await call(link, "task/update", { task: readyLinkFor(runtime, was.id).id, changes: set, explicit_change: true, version: was.version ?? 1 })
+    ? await call(link, "task/update", { task: readyLinkFor(runtime, was.id).id, changes: set, explicit_change: true, account_selection: true, version: was.version ?? 1 })
     : await call(link, "task/create", { request_id: requestId, ...set });
   return scoped(hubId, task.id);
 }

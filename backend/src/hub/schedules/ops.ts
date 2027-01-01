@@ -76,7 +76,7 @@ export function taskUpdate(deps: TaskDeps, by: CoveActor, p: OpParams<"task/upda
     // Clients send the triggers with every edit. The same ones leave the schedule alone, a time that has just come included.
     const retimed = !jsonEqual(jsonObject(definition).triggers, jsonObject(before).triggers);
     if (!(await editAllowed(deps.db, before, definition, retimed, p.changes.action))) return refuse("invalid_params");
-    if (!p.explicit_change && losesTarget(before, definition)) return refuse("invalid_params");
+    if (dropsSelection(p, before, definition)) return refuse("invalid_params");
     if (retimed) await checkTrigger(deps.db, definition);
     const next = retimed ? checkedNext(definition, now) : undefined;
     // A new name or time needs nothing of the action: it may have lost its session or folder meanwhile.
@@ -111,6 +111,16 @@ function armedByEdit(task: TaskRow) {
 }
 function actionChanged(changes: OpParams<"task/update">["changes"]) {
   return !!changes.action || SHAPES.some((field) => changes[field] !== undefined);
+}
+function dropsSelection(p: OpParams<"task/update">, before: TaskDefinition, after: TaskDefinition) {
+  return (!p.account_selection && losesAccount(before, after)) || (!p.explicit_change && losesTarget(before, after));
+}
+function losesAccount(before: TaskDefinition, after: TaskDefinition) {
+  const old = eventOf(before.triggers),
+    next = eventOf(after.triggers);
+  if (!old || !next || next.account || next.unavailable) return false;
+  if (old.account || old.unavailable) return true;
+  return old.sources?.some((s) => s.account) && !next.sources?.every((s) => s.account);
 }
 function losesTarget(before: TaskDefinition, after: TaskDefinition) {
   if (eventOf(before.triggers) && !eventOf(after.triggers)) return true;

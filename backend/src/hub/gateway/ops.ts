@@ -223,7 +223,7 @@ function onTasks<R>(ctx: OpContext, run: (deps: TaskDeps) => Promise<Outcome<Han
 
 function onPlugins<R>(ctx: OpContext, run: (deps: PluginOpDeps) => Promise<Outcome<Handled<R>>>): Promise<Outcome<Handled<R>>> {
   const { plugins } = ctx.deps;
-  return plugins ? run({ ...ctx.deps, module: plugins }) : Promise.resolve(refuse("internal"));
+  return plugins ? run({ ...ctx.deps, module: plugins, client: ctx.caller.client }) : Promise.resolve(refuse("internal"));
 }
 
 /** Session handlers take the actor stamped as the creator. */

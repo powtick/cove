@@ -20,3 +20,6 @@ create unique index plugin_accounts_signing_in on plugin_accounts(plugin_id) whe
 alter table plugin_events add column account_id text, add column account_name text, add column provider_event_id text;
 create index plugin_events_account on plugin_events(plugin_id,account_id,type,id desc);
 alter table inbox_entries add column plugin_account text;
+
+-- A folder-free first-account rule must still look unrestricted to 0.1.28.
+alter table plugin_inbox_types add column account_id text;

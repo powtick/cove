@@ -51,6 +51,13 @@ export abstract class PluginCatalog {
           { ...slot.account, slot: slot.id, version: slot.version, state: duplicate ? "failed" : current.state, problem: duplicate ? "duplicate_account" : current.problem, login: current.login },
         ];
       });
+      const members = plugin.accounts.filter((a) => a.problem !== "duplicate_account");
+      const active = members.find((a) => a.state === "running") ?? members.find((a) => a.state !== "disabled") ?? members[0];
+      if (active) {
+        plugin.state = active.state;
+        plugin.problem = active.problem;
+        if (active.state !== "login_expired") delete plugin.last_event_at;
+      }
       return plugin;
     });
   }
