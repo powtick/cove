@@ -68,6 +68,16 @@ final class InboxUITests: XCTestCase {
         for _ in 0..<4 where !target.isHittable { app.swipeUp() }
     }
 
+    /// XCTest can report a row of a plugin's card underneath the pinned footer as hittable.
+    private func revealAboveFooter(_ target: XCUIElement, in app: XCUIApplication) {
+        let session = app.buttons["View session here"].firstMatch
+        for _ in 0..<6 {
+            if target.isHittable && target.frame.maxY < session.frame.minY - 4 { break }
+            let start = session.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 50, dy: -40))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -230)))
+        }
+    }
+
     private func pluginEvents(_ app: XCUIApplication) {
         app.tabBars.buttons["Manage"].tap()
         let plugins = app.buttons["Plugins"].firstMatch
@@ -329,8 +339,9 @@ final class InboxUITests: XCTestCase {
             request.tap()
             let radio = app.buttons["approval-option-second"]
             XCTAssertTrue(radio.waitForExistence(timeout: 5))
-            reveal(radio, in: app)
+            revealAboveFooter(radio, in: app)
             radio.tap()
+            XCTAssertTrue(radio.isSelected)
             let revision = app.descendants(matching: .any)["plugin-revision"].firstMatch
             revision.tap()
             revision.typeText("Monday")
@@ -343,12 +354,7 @@ final class InboxUITests: XCTestCase {
             let file = app.buttons["approval-file-tool-demo"].firstMatch
             XCTAssertTrue(file.waitForExistence(timeout: 5))
             let session = app.buttons["View session here"].firstMatch
-            // XCTest can report a row underneath the pinned footer as hittable.
-            for _ in 0..<6 {
-                if file.isHittable && file.frame.maxY < session.frame.minY - 4 { break }
-                let start = session.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 50, dy: -40))
-                start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -230)))
-            }
+            revealAboveFooter(file, in: app)
             XCTAssertTrue(file.isHittable)
             XCTAssertLessThan(file.frame.maxY, session.frame.minY)
             let before = file.frame.minY

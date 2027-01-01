@@ -371,14 +371,13 @@ final class HomeTabsUITests: XCTestCase {
         row("GitHub").tap()
         XCTAssertTrue(app.buttons["Settings"].waitForExistence(timeout: 5))
         app.navigationBars["GitHub"].buttons["More"].tap()
-        for item in ["Restart", "Add Account", "Turn Off", "Sign Out", "Remove"] {
+        for item in ["Restart", "Turn Off", "Sign Out", "Remove"] {
             XCTAssertTrue(app.buttons[item].waitForExistence(timeout: 5), item)
         }
+        // A hub without several accounts offers none here; PluginAccountUITests covers the others.
+        XCTAssertFalse(app.buttons["Add Account"].exists)
         // Removing asks the hub first what the plugin saved, and the sample data has no hub.
         keep(app, "3-menu")
-        app.buttons["Add Account"].tap()
-        XCTAssertTrue(app.navigationBars["Add a GitHub Account"].waitForExistence(timeout: 5))
-        XCTAssertEqual(app.textFields["Short name"].value as? String, "github-2")
     }
 
     /// A notification of an automation opens its page in Manage over the list, whatever was on screen.
