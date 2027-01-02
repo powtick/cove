@@ -128,11 +128,22 @@ The `ios` job archives and checks the iOS app and its notification extension. Wh
 | --- | --- |
 | [GitHub Releases](https://github.com/powtick/cove/releases) | `vX.Y.Z` at the checked commit, `cove-<platform>` for macOS and Linux on arm64 and x64, their `.sig` and `.sshsig` files, `manifest.json`, `install-hub.sh`, `Dockerfile.hub` and `THIRD_PARTY_NOTICES.md`. With `mac=true`, check for `Cove-X.Y.Z-arm64.dmg`, `.dmg.sha256`, `.zip` and `.zip.sshsig` with that version. The notes identify the iOS build. |
 | GHCR | `ghcr.io/powtick/cove-hub:X.Y.Z` for `linux/amd64` and `linux/arm64`. After the first push, set the `cove-hub` package visibility to Public and verify an anonymous pull. |
-| TestFlight | The iOS app and its embedded notification service, distributed to the internal group. The archive and IPA stay out of the public release. |
+| TestFlight | The iOS app and its embedded notification service, distributed to the internal group. The archive and IPA stay out of the public release. Its debug symbols are in the GitHub Release as `Cove-iOS-X.Y.Z-BUILD.dSYMs.zip`. |
 
 To check the Mac download, put the DMG and its checksum in one folder and run `shasum -a 256 -c Cove-X.Y.Z-arm64.dmg.sha256` with the actual version. For downloaded `cove` executables, both installers verify the binary against the embedded release key. OpenSSL checks the raw Ed25519 `.sig`. Where OpenSSL cannot load the Ed25519 key, as with the system LibreSSL on macOS, the installers use `ssh-keygen -Y verify` to verify the OpenSSH `.sshsig` against the same key in the `cove-release` namespace. Installation stops if verification fails or a required verifier or signature is missing. The node updater keeps checking the raw Ed25519 signature; the hub checks the raw signature and every OpenSSH signature before caching a release.
 
 The third-party notices travel with every product: each `cove` executable embeds them (`cove notices`), the hub image has `/app/THIRD_PARTY_NOTICES.md`, the Mac app has `Contents/Resources/THIRD_PARTY_NOTICES.md` and the iOS app `THIRD_PARTY_NOTICES.md` at the root of its bundle. The packaging scripts compare the bundled copies byte for byte with the repository's file and stop before upload when one is missing, empty or different.
+
+### Read an iOS crash report
+
+A report from a device (`.ips`) names addresses, not lines. Download `Cove-iOS-X.Y.Z-BUILD.dSYMs.zip` from the release whose version and build the report names, unpack it and run on a Mac with Xcode:
+
+```sh
+python3 "$(xcode-select -p)/../SharedFrameworks/CoreSymbolicationDT.framework/Resources/CrashSymbolicator.py" \
+  -d dSYMs -o crash.txt --pretty Cove.ips
+```
+
+The workflow compares the build ids of the symbols with those of the app before it uploads. Releases up to 0.1.29 have no such file.
 
 ### Recover from a failed run
 

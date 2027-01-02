@@ -11,6 +11,13 @@ while IFS= read -r file; do
   assets+=("$PWD/$file")
 done <<< "$files"
 ios="iOS on internal TestFlight, build $IOS_BUILD"
+# The app itself stays in TestFlight. Its symbols turn a crash report of this build into lines of code.
+symbols="$RUNNER_TEMP/symbols/Cove-iOS-$COVE_APP_VERSION-$IOS_BUILD.dSYMs.zip"
+if [[ ! -s "$symbols" ]]; then
+  echo "Expected the debug symbols of iOS build $IOS_BUILD" >&2
+  exit 1
+fi
+assets+=("$symbols")
 
 case "$INCLUDE_MAC" in
   true)

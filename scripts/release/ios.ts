@@ -110,6 +110,26 @@ export function archiveArgs(path: string, build: ArchiveBuild & ReturnType<typeo
   ];
 }
 
+/** The architectures and ids `dwarfdump --uuid` prints for a binary or its symbols. */
+export function buildIds(text: string): string[] {
+  return [...text.matchAll(/^UUID: ([0-9A-F-]{36}) \((\w+)\)/gm)].map(([, id, arch]) => `${arch} ${id}`).sort();
+}
+
+/** Crash reports name the build id of each binary. Only the symbols of the same build turn their addresses into lines. */
+function verifySymbols(path: string, bundle: string, name: string): void {
+  const symbols = join(path, "dSYMs", `${basename(bundle)}.dSYM`, "Contents/Resources/DWARF", name);
+  const [binary, kept] = [join(bundle, name), symbols].map((file) => buildIds(run("dwarfdump", ["--uuid", file], { capture: true })));
+  if (!binary?.length || String(binary) !== String(kept)) throw new Error(`The archive's symbols do not match ${basename(bundle)}.`);
+}
+
+/** Packs the symbols of the uploaded build, so that a later crash report can be read. */
+export function saveSymbols(path: string, dir: string, version: string, number: string, execute = run): string {
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const zip = join(dir, `${APP_NAME}-iOS-${version}-${number}.dSYMs.zip`);
+  execute("ditto", ["-c", "-k", "--norsrc", "--keepParent", join(path, "dSYMs"), zip]);
+  return zip;
+}
+
 function archive(work: string, build: ArchiveBuild & ReturnType<typeof xcodeSettings>): string {
   const { version, number } = build;
   const properties = run("sips", ["-g", "pixelWidth", "-g", "pixelHeight", "-g", "hasAlpha", icon], { capture: true });
@@ -132,6 +152,8 @@ function verifyArchive(work: string, path: string, build: ArchiveBuild & { team:
   checkInfo(readPlist(join(app, "Info.plist")), build);
   checkService(readPlist(join(service, "Info.plist")), build);
   accessSync(join(service, "NotificationService"));
+  verifySymbols(path, app, APP_NAME);
+  verifySymbols(path, service, "NotificationService");
   for (const bundle of [app, service]) {
     accessSync(join(bundle, "Assets.car"));
     accessSync(join(bundle, "zh-Hans.lproj/Localizable.strings"));
@@ -188,6 +210,7 @@ async function release(args: string[]): Promise<void> {
     console.log(`Uploading ${version} (${number}) to internal TestFlight…`);
     if (key) console.log(`After upload, resume group assignment with COVE_APP_VERSION=${version} bun run ios:testflight ${ASSIGN} ${number}.`);
     uploadArchive(path, options, join(work, `upload-${number}`), key);
+    if (Bun.env.COVE_IOS_SYMBOLS) saveSymbols(path, Bun.env.COVE_IOS_SYMBOLS, version, number);
     await verifyDistribution();
     if (mode.kind !== "upload") publishArchive(work, path);
     if (Bun.env.GITHUB_ACTIONS === "true" && Bun.env.GITHUB_OUTPUT) appendFileSync(Bun.env.GITHUB_OUTPUT, `build=${number}\n`);

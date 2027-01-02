@@ -43,6 +43,7 @@ const sha = "a".repeat(40);
 const repo = "owner/repository";
 const name = "Signed image";
 const update = `Cove-${version}-arm64.zip`;
+const symbols = `Cove-iOS-${version}-1000.42.1.dSYMs.zip`;
 let dir: string;
 
 beforeEach(() => {
@@ -265,20 +266,23 @@ test("publishing downloads and opens the Mac artifact only when requested", () =
   expect(downloads.map((step) => [step.if, step.with?.["artifact-ids"]])).toEqual([
     [undefined, `\${{ needs.backend.outputs.artifact }}`],
     [undefined, `\${{ needs.image.outputs.artifact }}`],
+    [undefined, `\${{ needs.testflight.outputs.symbols }}`],
     ["inputs.mac", `\${{ needs.mac.outputs.artifact }}`],
   ]);
   writeFileSync(join(dir, "bun"), '#!/bin/sh\nprintf "%s\\n" "$*" >> "$HOME/calls"\n');
   const calls = join(dir, "calls");
   expect(run("publish", "stage.ts open", { INCLUDE_MAC: "false" })).toBe(0);
-  expect(readFileSync(calls, "utf8")).toBe("scripts/release/stage.ts open backend\nscripts/release/stage.ts open image\n");
+  expect(readFileSync(calls, "utf8")).toBe("scripts/release/stage.ts open backend\nscripts/release/stage.ts open image\nscripts/release/stage.ts open symbols\n");
   rmSync(calls);
   expect(run("publish", "stage.ts open")).toBe(0);
-  expect(readFileSync(calls, "utf8")).toBe("scripts/release/stage.ts open backend\nscripts/release/stage.ts open image\nscripts/release/stage.ts open mac\n");
+  expect(readFileSync(calls, "utf8")).toBe("scripts/release/stage.ts open backend\nscripts/release/stage.ts open image\nscripts/release/stage.ts open symbols\nscripts/release/stage.ts open mac\n");
 });
 
 function backendAssets() {
   const assets = join(dir, "backend/assets");
   releaseAttachments(assets, version, releaseSigner({ HOME: dir }), (target, file) => writeFileSync(file, target));
+  mkdirSync(join(dir, "symbols"));
+  writeFileSync(join(dir, "symbols", symbols), "symbols");
   return assets;
 }
 
@@ -348,6 +352,8 @@ test.each([true, false])("publishing requires a fresh tag, verified iOS build an
   if (mac) macAssets();
   const env = { INCLUDE_MAC: String(mac) };
   expect(run("publish", "matching-refs", { ...env, IOS_BUILD: "" })).not.toBe(0);
+  // The symbols must be those of the build that was uploaded.
+  expect(run("publish", "matching-refs", { ...env, IOS_BUILD: "1000.42.2" })).not.toBe(0);
   expect(run("publish", "matching-refs", { ...env, COVE_APP_VERSION: "1.2.4" })).not.toBe(0);
   const binary = join(assets, "cove-macos-arm64");
   const original = readFileSync(binary);
@@ -368,6 +374,7 @@ test.each([true, false])("publishing uploads exactly the selected assets and mat
     macAssets();
     expected.push(`${name}.dmg`, `${name}.dmg.sha256`, update, `${update}.sshsig`);
   }
+  expected.push(symbols);
   const env = { INCLUDE_MAC: String(mac) };
   expect(run("publish", "matching-refs", env)).toBe(0);
   expect(run("publish", "gh release create", env)).toBe(0);
@@ -415,6 +422,8 @@ test("a release with the Mac app requires one intact DMG and its checksum", () =
 });
 
 test("a partial re-run never re-uploads the previous attempt's iOS archive", () => {
+  // The symbols follow the archive that is uploaded, whichever run built it.
+  expect(jobs.testflight.steps.find((step) => step.id === "distribute")?.run).toContain('COVE_IOS_SYMBOLS="$RUNNER_TEMP/symbols"');
   expect(run("testflight", "ios:testflight")).toBe(0);
   expect(readFileSync(join(dir, "args"), "utf8")).toBe(`run\nios:testflight\n--upload\n${dir}/ios\n`);
   expect(run("testflight", "ios:testflight", { GITHUB_RUN_ATTEMPT: "2" })).toBe(0);

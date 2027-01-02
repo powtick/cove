@@ -1,8 +1,11 @@
 import { expect, test } from "bun:test";
 import { generateKeyPairSync, verify } from "node:crypto";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { APP_NAME, NOTICES } from "./common.js";
 import { type ApiRequest, destination, distribute, token } from "./connect.js";
-import { archiveArgs, checkEntitlements, checkInfo, checkService, exportOptions, iosMode, uploadArchive } from "./ios.js";
+import { archiveArgs, buildIds, checkEntitlements, checkInfo, checkService, exportOptions, iosMode, saveSymbols, uploadArchive } from "./ios.js";
 import { projectText, readProject, xcodeSettings } from "./xcode.js";
 
 const bundleId = "org.example.cove";
@@ -101,6 +104,23 @@ test("only the host owns production APNs and credentials, both signatures grant 
       expect(() => checkEntitlements({ ...app, "aps-environment": value }, service, bundleId, team)).toThrow("aps-environment");
     }
   }
+});
+
+test("the symbols kept are those of the uploaded build, compared by build id", () => {
+  const line = (id: string, arch: string, file: string) => `UUID: ${id} (${arch}) ${file}\n`;
+  const [one, two] = ["0B3F1C52-6C2E-3B0A-9E51-2F0A6C1D7E11", "9A3F1C52-6C2E-3B0A-9E51-2F0A6C1D7E22"];
+  expect(buildIds(line(one, "arm64", "Cove.app/Cove"))).toEqual(buildIds(line(one, "arm64", "Cove.app.dSYM/Contents/Resources/DWARF/Cove")));
+  expect(buildIds(line(two, "arm64e", "a") + line(one, "arm64", "a"))).toEqual([`arm64 ${one}`, `arm64e ${two}`]);
+  expect(buildIds("warning: no debug symbols")).toEqual([]);
+  const calls: string[][] = [];
+  const dir = mkdtempSync(join(tmpdir(), "cove-symbols-"));
+  const zip = saveSymbols("/a/Cove.xcarchive", join(dir, "symbols"), "1.2.3", "1000.42.1", (command, args) => {
+    calls.push([command, ...args]);
+    return "";
+  });
+  rmSync(dir, { recursive: true });
+  expect(zip).toEndWith("/symbols/Cove-iOS-1.2.3-1000.42.1.dSYMs.zip");
+  expect(calls).toEqual([["ditto", "-c", "-k", "--norsrc", "--keepParent", "/a/Cove.xcarchive/dSYMs", zip]]);
 });
 
 test("an archive must embed the matching service with the same version and build", () => {

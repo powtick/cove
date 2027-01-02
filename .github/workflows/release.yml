@@ -305,6 +305,7 @@ jobs:
       ARCHIVE_ATTEMPT: ${{ needs.ios.outputs.attempt }}
     outputs:
       build: ${{ steps.distribute.outputs.build }}
+      symbols: ${{ steps.symbols.outputs.artifact-id }}
     steps:
       - *select-xcode
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -346,6 +347,8 @@ jobs:
           COVE_ASC_GROUP_ID: ${{ vars.COVE_ASC_GROUP_ID }}
         run: |
           set -euo pipefail
+          # Of the archive that is uploaded: a partial re-run builds another one.
+          export COVE_IOS_SYMBOLS="$RUNNER_TEMP/symbols"
           if [[ $ARCHIVE_ATTEMPT == "$GITHUB_RUN_ATTEMPT" ]]; then
             bun run ios:testflight --upload "$RUNNER_TEMP/ios"
           else
@@ -354,6 +357,18 @@ jobs:
       - name: Delete the temporary API key
         if: always() && steps.signing.outcome != 'skipped'
         run: bun --conditions=source scripts/release/signing.ts cleanup
+      - name: Encrypt the debug symbols for transfer
+        env:
+          COVE_RELEASE_ARTIFACT_KEY: ${{ secrets.COVE_RELEASE_ARTIFACT_KEY }}
+        run: bun scripts/release/stage.ts seal symbols
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: symbols
+        with:
+          name: symbols-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/symbols.sealed
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
 
   publish:
     needs: [verify, backend, image, mac, testflight]
@@ -390,6 +405,11 @@ jobs:
           path: ${{ runner.temp }}
           merge-multiple: true
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.testflight.outputs.symbols }}
+          path: ${{ runner.temp }}
+          merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         if: inputs.mac
         with:
           artifact-ids: ${{ needs.mac.outputs.artifact }}
@@ -402,6 +422,7 @@ jobs:
           set -euo pipefail
           bun scripts/release/stage.ts open backend
           bun scripts/release/stage.ts open image
+          bun scripts/release/stage.ts open symbols
           if [[ $INCLUDE_MAC == true ]]; then
             bun scripts/release/stage.ts open mac
           fi
