@@ -68,6 +68,10 @@ final class InboxUITests: XCTestCase {
         for _ in 0..<4 where !target.isHittable { app.swipeUp() }
     }
 
+    /// A tap lasts 66 ms. Just after the simulator starts, the app can hear of it only once it is over, and no switch takes
+    /// it then. A short hold gives it time.
+    private func turn(_ toggle: XCUIElement) { toggle.switches.firstMatch.press(forDuration: 0.2) }
+
     /// XCTest can report a row of a plugin's card underneath the pinned footer as hittable.
     private func revealAboveFooter(_ target: XCUIElement, in app: XCUIApplication) {
         let session = app.buttons["View session here"].firstMatch
@@ -192,9 +196,9 @@ final class InboxUITests: XCTestCase {
                 XCTAssertEqual(waits.frame.height, given.frame.height, accuracy: 0.5)
             }
             keep(style + "-events")
-            toggle.switches.firstMatch.tap()
+            turn(toggle)
             XCTAssertTrue(sources.waitForNonExistence(timeout: 5))
-            toggle.switches.firstMatch.tap()
+            turn(toggle)
             XCTAssertTrue(sources.waitForExistence(timeout: 5))
             let test = app.buttons["Send Test Event"].firstMatch
             reveal(test, in: app)
