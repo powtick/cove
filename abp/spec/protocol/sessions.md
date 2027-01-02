@@ -247,7 +247,7 @@ Rules (conformance tests each of them):
 - What cannot be told is `unknown`. The bridge never guesses, and never reports that a turn completed without evidence.
 - When `presence` is `exited`, `activity` is `idle`. When `presence` is `detached` or `unknown`, `activity` is `unknown`.
 - `error` is cleared when a new turn starts.
-- When the evidence is older than `stale_after_ms` (a bridge setting, default 30 minutes), the bridge sends `session_updated` with `fresh: false`, and turns `working` or `waiting` into `unknown`. This rule is the same for every agent, and the bridge applies it.
+- When the evidence is older than `stale_after_ms` (a bridge setting, default 30 minutes), the bridge sends `session_updated` with `fresh: false`, and turns `working` or `waiting` into `unknown`. Not while the agent still shows it in the bridge's own terminal: an open interaction or dialog keeps the session `waiting`, and a screen that shows work keeps it `working`, however long ago either began. This rule is the same for every agent, and the bridge applies it.
 - A session the bridge only observes (`origin.kind: "external"`) is `live` while its hooks arrive, with the activity they show. When they stay away longer than `stale_after_ms`, its `presence` becomes `unknown` too; the next hook makes it `live` and fresh again.
 - When a bridge loads a session after a restart, it sends a numbered `session_updated` with `fresh: false` until new evidence arrives. It is stored and broadcast, so clients that take a snapshot and clients that replay see the same thing.
 - The end of a turn and the end of the work are different: a turn that ended while background work still runs is `activity: "idle"` with `background.count > 0`.

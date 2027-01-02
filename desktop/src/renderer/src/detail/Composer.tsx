@@ -69,7 +69,7 @@ function BusyActions({
           {t("detail.queue")}
         </button>
       )}
-      {working && canInterrupt ? (
+      {canInterrupt && (working || !hasContent) ? (
         <button
           type="button"
           aria-label={t("detail.interrupt")}

@@ -161,7 +161,7 @@ While working, Return or Queue creates one row per input. As soon as the termina
 
 ## 4. Interrupt
 
-Running → tap the square button or ⌘. → 1 `session/interrupt` → “Interrupting” in place, the square button greyed, tapping again or pressing ⌘. again sends nothing → on receiving the result, write “This turn was interrupted”, the status dot on the mark disappears and the mark fades (idle). A stop leaves the agent in charge of its queue. Restore only the confirmed returns in the interrupt response on the requesting device, as for ×. A stop from the terminal leaves its draft there.
+Running, or waiting on a card with an empty draft → tap the square button or ⌘. → 1 `session/interrupt` → “Interrupting” in place, the square button greyed, tapping again or pressing ⌘. again sends nothing → on receiving the result, write “This turn was interrupted”, the status dot on the mark disappears and the mark fades (idle). A stop leaves the agent in charge of its queue. Restore only the confirmed returns in the interrupt response on the requesting device, as for ×. A stop from the terminal leaves its draft there.
 
 ## 5. Conversation ↔ terminal (desktop)
 

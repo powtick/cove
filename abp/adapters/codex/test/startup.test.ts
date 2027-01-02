@@ -240,3 +240,18 @@ test("a native trust interaction supersedes the warning and a local answer still
   await world.screen(session, JSON.parse(readFileSync(join(import.meta.dir, "screens/ready.json"), "utf8")) as ScreenSnapshot);
   expect(world.typed(session)).toBe("first prompt\r");
 });
+
+test("a command may run for hours: the session is working for as long as the screen shows it", async () => {
+  const { world, session, view } = await launch({ version: fixtureVersion, wait: false });
+  const recorded = JSON.parse(readFileSync(join(import.meta.dir, "../../../fixtures/codex", fixtureVersion, "queue-recalled/screens/001-queued.json"), "utf8")) as ScreenSnapshot;
+  await world.output(session, "\x1b]7501;state=working:app=codex\x1b\\");
+  await world.screen(session, recorded);
+  for (let i = 0; i < 4; i++) {
+    await world.advance(31 * 60_000);
+    expect(view().session.state).toMatchObject({ presence: "live", activity: "working", fresh: true });
+  }
+  // Nothing shows it any more and nothing said that it ended.
+  await world.screen(session, { ...recorded, lines: recorded.lines.map((line) => (/Working \(/.test(line) ? "" : line)) });
+  await world.advance(31 * 60_000);
+  expect(view().session.state).toMatchObject({ activity: "unknown", fresh: false });
+});

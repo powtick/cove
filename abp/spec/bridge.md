@@ -380,7 +380,7 @@ What ABP gives is a classification: every method a client may call has exactly o
 | `tail_turns` | 20 | Most turns in a snapshot by default. |
 | `history_page_turns` | 20 | Turns per `session/history` page by default. |
 | `max_item_text` | 64 KiB | Longest text of one bounded field, in bytes; a longer one keeps its start and its end. |
-| `stale_after_ms` | 30 minutes | Evidence older than this marks the session state as possibly out of date. |
+| `stale_after_ms` | 30 minutes | Evidence older than this marks the session state as possibly out of date, unless the agent's terminal still shows it. |
 | `replay_max` | 500 | Most events replayed on a resume; more gives a snapshot. |
 | `max_input_bytes` | 256 KiB | Largest input, all parts together. |
 | `max_ext_bytes` | 16 KiB | Largest serialized `ext` of one call. |

@@ -192,6 +192,26 @@ export const interactionCases: CapabilityCase[] = [
 
   define({
     card: "interaction.question@1",
+    title: "a question left open for hours keeps the session waiting, with its turn",
+    needs: ["deliver", "question"],
+    run: async (ctx) => {
+      const { world, script } = ctx;
+      const session = await script.start(world);
+      const phone = await world.connect("phone");
+      await phone.subscribe(session);
+      await script.deliver!(world, session, "ask me");
+      await script.question!(world, session, "q-1");
+      const state = () => phone.snapshot(session).session.state;
+      const { turn } = state();
+      for (const minutes of [31, 31]) {
+        await world.advance(minutes * 60_000);
+        equal([state().presence, state().activity, state().fresh, state().turn], ["live", "waiting", true, turn], "it still waits for the answer");
+      }
+    },
+  }),
+
+  define({
+    card: "interaction.question@1",
     title: "one answer per question, options from the question; the answer is typed",
     needs: ["deliver", "question"],
     run: async (ctx) => {

@@ -13,6 +13,8 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 ### Fixed
 
 - Taking back a long letter with a picture that waits in Codex works. Before, the letter stayed in the input box and held up every letter after it.
+- A session stays stoppable while it waits for you. The stop button is there next to a question or permission card too, as long as you have typed nothing, and a question that waited half an hour no longer turns the session’s state into “unknown”.
+- After an upgrade sessions can be used again much sooner. Reading their history again took three minutes with several open sessions.
 
 ## [0.1.30] - 2027-01-02
 

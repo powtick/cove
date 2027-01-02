@@ -365,6 +365,7 @@ actor SessionMockServer {
             capabilities: Capabilities([
                 "session.prompt@1": [:],
                 "session.steering@1": [:],
+                "session.interrupt@1": [:],
                 "session.queue_edit@1": [:],
                 "session.rewind@1": [:],
                 "session.fork@1": [:],

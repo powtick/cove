@@ -160,9 +160,15 @@ extension SessionDetailModel {
         queuedInputs.removeAll { ids.contains($0.id) }
     }
 
-    /// Interrupts the currently running turn (`session/interrupt`).
+    /// Whether there is a turn to stop, also while it waits for an answer.
+    public var canInterrupt: Bool {
+        header.capabilities.canInterrupt && !header.isCached
+            && (header.isWorking || (pendingCard != nil && turns.contains { $0.status == .running }))
+    }
+
+    /// Interrupts the turn that runs or waits for an answer (`session/interrupt`).
     public func interrupt() async {
-        guard !header.isCached, !isInterrupting, header.isWorking else { return }
+        guard canInterrupt, !isInterrupting else { return }
         isInterrupting = true
         failure = nil
         do {

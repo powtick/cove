@@ -100,6 +100,7 @@
     "session.agent_message@1: a directed message reaches the selected child without entering the parent queue": "codex does not declare session.agent_message@1",
     "interaction.permission@1: a held hook that runs out of budget goes back with no decision and the interaction is a new occurrence": "codex holds no hook for a remote answer",
     "interaction.edit_input@1: approving with edited parameters answers the hook with them and marks the resolution edited": "codex does not declare interaction.edit_input@1",
+    "interaction.question@1: a question left open for hours keeps the session waiting, with its turn": "codex does not offer interaction.question@1 on 0.180.0",
     "interaction.question@1: one answer per question, options from the question; the answer is typed": "codex does not offer interaction.question@1 on 0.180.0",
     "interaction.question@1: decline settles the whole question without answers": "codex does not offer interaction.question@1 on 0.180.0",
     "interaction.question@1: cancel settles the whole question without answers": "codex does not offer interaction.question@1 on 0.180.0",

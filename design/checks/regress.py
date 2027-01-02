@@ -314,7 +314,10 @@ async def desktop(browser, base: str) -> None:
     order = await pg.evaluate("(() => { const a = document.querySelector('.bottom-area'); const card = a?.querySelector('.ask-card'); const box = a?.querySelector('textarea'); return !!(card && box && (card.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING)); })()")
     ok("D4 the question card is in the bottom area, above the composer", order)
     box = pg.locator(".bottom-area textarea")
+    stop = pg.locator(".bottom-area").get_by_role("button", name="中断", exact=True)
+    empty = await stop.count() == 1 and await stop.is_enabled()
     await box.fill("先看一下现有的组件")
+    ok("D4 with a card the stop button stands beside the composer until there is a draft", empty and await stop.count() == 0, empty)
     queue_button = await pg.get_by_role("button", name="排队").count()
     await box.press("Enter")
     await settled(pg)
@@ -974,7 +977,7 @@ async def desktop(browser, base: str) -> None:
 
     # D82 the composer's bottom row wraps at narrow widths (components §7 “In a narrow window or with large text the right group wraps as a whole”): at 400 wide the new session page doesn't fit, agent, model and send move as a whole to the next line,
     # still right-aligned, the whole send button inside the box; session s01's composer (model, send) likewise; at 1280 wide they stay on one line
-    composer_row = """(() => { const send = document.querySelector('main [aria-label="发送"]'), group = send.parentElement, row = group.closest('div');
+    composer_row = """(() => { const send = document.querySelector('main [aria-label="发送"], main [aria-label="中断"]'), group = send.parentElement, row = group.closest('div');
       const s = send.getBoundingClientRect(), g = group.getBoundingClientRect(), r = row.getBoundingClientRect(), first = row.firstElementChild.getBoundingClientRect();
       const mid = (b) => b.top + b.height / 2, pad = parseFloat(getComputedStyle(row).paddingRight);
       return { inside: s.left >= r.left && s.right <= r.right, together: [...group.children].every((k) => Math.abs(mid(k.getBoundingClientRect()) - mid(s)) < 0.5),
@@ -2919,7 +2922,7 @@ async def check_d66(browser, base):
         await settled(pg)
     except Exception as err:  # a control the layout should have is missing: noted, the check fails instead of hanging
         walked = str(err).splitlines()[0]
-    session_row = ["权限", "模型", "发送"]
+    session_row = ["权限", "模型", "中断"]  # s01 waits on a card
     ok(
         "D66 the composer follows Codex: settings' “General” has no switches and no “Default permission mode”; s01's bottom left reads “Manual”, the bottom right before sending “Opus 5.5 high” (the agent's default, the effort its raw value in a secondary color), no agent;"
         "the model menu lists Claude's four subscription models first, then the two DeepSeek models registered in 工坊 (grouping see D98), picking Sonnet 5.5 → high yields “Sonnet 5.5 high”, picking Haiku 5.5 writes only the name; the new session page has only device and project, above the composer, outside it,"

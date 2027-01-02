@@ -1961,6 +1961,14 @@ export class BridgeEngine {
     return out as SessionState;
   }
 
+  /** Whether an agent in our own terminal still shows what it does, however long ago that began: a question stays open, a command runs for hours. */
+  #showsActivity(s: S): boolean {
+    const state = s.tl.session.state;
+    if (s.spec.external || state.presence !== "live") return false;
+    if (state.activity === "waiting") return s.tl.openInteractions().length > 0 || !!s.screenState?.dialog;
+    return state.activity === "working" && s.screenState?.busy === true;
+  }
+
   /** Changes the state (merging with the current one). */
   #setState(s: S, change: Partial<SessionState>): void {
     const current = s.tl.session.state;
@@ -4889,11 +4897,12 @@ export class BridgeEngine {
         s.typing = undefined;
         this.#updateStatus(s, { session: s.id, typing: null });
       }
-      // Evidence too old: the state may be out of date. A session the bridge only observes may be gone: its presence cannot be told.
+      // Evidence too old: the state may be out of date, unless the agent still shows it. A session the bridge only observes may be gone: its presence cannot be told.
       const state = s.tl.session.state;
       if (state.fresh && now - s.evidenceMs >= this.#cfg("stale_after_ms", 30 * 60_000)) {
         const observed = s.spec.external === true && state.presence === "live";
-        this.#setState(s, { fresh: false, ...(state.activity === "working" || state.activity === "waiting" ? { activity: "unknown" } : {}), ...(observed ? { presence: "unknown" } : {}) });
+        if (this.#showsActivity(s)) s.evidenceMs = now;
+        else this.#setState(s, { fresh: false, ...(state.activity === "working" || state.activity === "waiting" ? { activity: "unknown" } : {}), ...(observed ? { presence: "unknown" } : {}) });
       }
       // Closing: the normal exit took too long.
       if (s.stopAtMs !== undefined && s.stopAtMs <= now) {

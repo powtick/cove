@@ -145,11 +145,11 @@ struct SessionComposerView: View {
         .disabled(model.switchingTo != nil)
     }
 
-    /// Idle: send. Running: interrupt, and with a draft “Queue” beside it.
+    /// Idle: send. Running: interrupt, and with a draft “Queue” beside it. Waiting for an answer: interrupt until there is a draft.
     @ViewBuilder
     private var trailingControls: some View {
         let working = model.header.isWorking
-        if working && model.header.capabilities.canInterrupt && !model.header.isCached {
+        if model.canInterrupt && (working || !hasDraftContent) {
             ComposerRoundButton(systemImage: "stop.fill", enabled: !model.isInterrupting) {
                 Task { await model.interrupt() }
             }

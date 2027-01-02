@@ -403,7 +403,7 @@ public final class SessionDetailModel: AttachmentComposer {
         if wasBlocked && !awaitingResend && header.canSendPrompt {
             Task { await deliverHeldMessages() }
         }
-        if !header.isWorking {
+        if !canInterrupt {
             isInterrupting = false
         }
     }

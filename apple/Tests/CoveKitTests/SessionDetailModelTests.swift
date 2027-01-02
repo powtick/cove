@@ -304,6 +304,17 @@ struct SessionDetailModelTests {
         await harness.client.disconnect()
     }
 
+    @Test @MainActor func aTurnThatWaitsForAnAnswerCanBeStopped() async throws {
+        let harness = await DetailHarness.connected()
+        let detail = harness.detail
+        #expect(detail.pendingCard != nil && !detail.header.isWorking)
+        #expect(detail.canInterrupt)
+        await detail.interrupt()
+        #expect(detail.isInterrupting)
+        #expect(await harness.server.receivedMethods.filter { $0 == "session/interrupt" }.count == 1)
+        await harness.client.disconnect()
+    }
+
     @Test @MainActor func subscribeProjectsTimelineCardsAndPaginationWithoutTerminal() async throws {
         let harness = await DetailHarness.connected()
         let client = harness.client
