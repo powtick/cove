@@ -1,0 +1,23 @@
+{
+  "agent": "codex",
+  "agent_version": "0.180.0",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "A long message with a picture, queued through the client while a turn runs, then cancelled: Codex takes it back into the composer, which has room only for its end, and the composer is cleared.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "gpt-6-luna low",
+  "permissions": "allow",
+  "session": "01a2d587-7f26-711f-81a2-c55065144023",
+  "notes": [
+    "animations off (tui.animations=false)",
+    "session/prompt: ok",
+    "session/prompt: ok",
+    "input/cancel: ok"
+  ]
+}

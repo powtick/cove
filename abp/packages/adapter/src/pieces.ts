@@ -79,7 +79,7 @@ function composePieces(parts: readonly InputPart[], attachments: Readonly<Record
 }
 
 /** Whether a word is an absolute POSIX or Windows path (drive letter or UNC). */
-function isAbsolutePath(word: string): boolean {
+export function isAbsolutePath(word: string): boolean {
   return /^\/\S*\/\S*$/.test(word) || /^[A-Za-z]:[\\/]\S*$/.test(word) || /^\\\\\S+\\\S+$/.test(word);
 }
 

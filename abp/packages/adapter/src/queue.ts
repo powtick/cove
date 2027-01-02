@@ -1,6 +1,6 @@
 import { parseKeyPress } from "@agent-bridge/term";
 import type { InputStrategy } from "./input.js";
-import { IMAGE_MARK, inputMatchText } from "./pieces.js";
+import { IMAGE_MARK, inputMatchText, isAbsolutePath } from "./pieces.js";
 import type { ScreenState } from "./screen.js";
 import { sendKeys, strategy, toPresses } from "./steps.js";
 
@@ -17,17 +17,63 @@ function matches(row: string, full: string): boolean {
   return queueText(row) === queueText(full) || (!!row.match(IMAGE_MARK) && queueText(inputMatchText(row)) === queueText(inputMatchText(full)));
 }
 
+/** A typed text without its whitespace, and where its absolute paths begin and end there. */
+interface Typed {
+  readonly text: string;
+  readonly paths: ReadonlyMap<number, number>;
+}
+
+function typed(input: string): Typed {
+  const paths = new Map<number, number>();
+  let text = "";
+  for (const word of input.split(/\s+/u)) {
+    if (isAbsolutePath(word)) paths.set(text.length, text.length + word.length);
+    text += word;
+  }
+  return { text, paths };
+}
+
+/** Where a piece seen on screen ends in the typed text when it begins at `at`, or -1. An image stands as `[Image #N]` in the place of its path. */
+function endOf(piece: string, { text, paths }: Typed, at: number): number {
+  if (text.startsWith(piece, at)) return at + piece.length;
+  const [first = "", ...rest] = piece.split(/\[Image#\d+\]/u);
+  if (!rest.length || !text.startsWith(first, at)) return -1;
+  let end = at + first.length;
+  for (const part of rest) {
+    const after = paths.get(end);
+    if (after === undefined || !text.startsWith(part, after)) return -1;
+    end = after + part.length;
+  }
+  return end;
+}
+
+/** The end of the first place from `from` on that shows the piece, or -1. */
+function find(piece: string, full: Typed, from = 0): number {
+  const head = piece.split("[Image#", 1)[0];
+  for (const start of head ? occurrences(full.text, head, from) : full.paths.keys()) {
+    const end = start < from ? -1 : endOf(piece, full, start);
+    if (end >= 0) return end;
+  }
+  return -1;
+}
+
+function* occurrences(text: string, part: string, from: number): Generator<number> {
+  for (let at = text.indexOf(part, from); at >= 0; at = text.indexOf(part, at + 1)) yield at;
+}
+
 export function queueTextMatches(row: string, text: string): boolean {
   if (matches(row, text)) return true;
   const visible = queueText(row);
-  return visible.length > 1 && visible.endsWith("…") && queueText(text).startsWith(visible.slice(0, -1));
+  return visible.length > 1 && visible.endsWith("…") && endOf(visible.slice(0, -1), typed(text), 0) >= 0;
 }
+
+const contains = (visible: string, part: string): boolean => !!part && visible.includes(part);
 
 /** Call only after checking that the corresponding queue rows disappeared. */
 export function queueDraftMatches(input: ScreenState["input"], expected: string, mode: "verify" | "clear" | "observe" = "verify"): boolean {
   if (!input?.ready || input.empty !== false || !input.text) return false;
   const visible = queueText(input.text);
-  const full = queueText(expected);
+  const full = typed(expected);
   if (!visible) return false;
   if (matches(input.text, expected)) return true;
   if (input.fragments) {
@@ -35,15 +81,14 @@ export function queueDraftMatches(input: ScreenState["input"], expected: string,
     let offset = 0;
     for (const fragment of input.fragments) {
       const part = queueText(fragment);
-      const start = full.indexOf(part, offset);
-      if (!part || start < 0) return false;
-      offset = start + part.length;
+      offset = part ? find(part, full, offset) : -1;
+      if (offset < 0) return false;
     }
     return true;
   }
-  if (input.clipped && full.includes(visible)) return true;
-  if (mode === "observe") return !!full && visible.includes(full);
-  return mode === "clear" && full.startsWith(visible);
+  if (input.clipped && find(visible, full) >= 0) return true;
+  if (mode === "observe") return contains(visible, full.text) || (!!input.text.match(IMAGE_MARK) && contains(queueText(inputMatchText(input.text)), queueText(inputMatchText(expected))));
+  return mode === "clear" && endOf(visible, full, 0) >= 0;
 }
 
 // The same redraw allowance as a dialog dismissal. This only bounds a single edit step.

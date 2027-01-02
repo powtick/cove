@@ -1,0 +1,29 @@
+{
+  "actions": [
+    {
+      "at_ms": 1372,
+      "session": "01a2d587-7f26-711f-81a2-c55065144023",
+      "action": "paste",
+      "text": "Run the shell command `sleep 45`, then reply with the word FIRST.",
+      "bytes": "G1syMDB+UnVuIHRoZSBzaGVsbCBjb21tYW5kIGBzbGVlcCA0NWAsIHRoZW4gcmVwbHkgd2l0aCB0aGUgd29yZCBGSVJTVC4bWzIwMX4="
+    },
+    {
+      "at_ms": 1381,
+      "session": "01a2d587-7f26-711f-81a2-c55065144023",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 55133,
+      "session": "01a2d587-7f26-711f-81a2-c55065144023",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}

@@ -244,6 +244,45 @@ export default function record(kit: RecordKit): RecordProfile {
           await r.exit();
         },
       },
+      {
+        name: "queue-recalled",
+        description:
+          "A long message with a picture, queued through the client while a turn runs, then cancelled: Codex takes it back into the composer, which has room only for its end, and the composer is cleared.",
+        async run(r) {
+          await r.launch({ mode: "new" });
+          await r.ready();
+          await r.agent.dialect.afterStart?.(r);
+          const mark = r.oscMark();
+          const started = r.hookMark();
+          await r.submit("Run the shell command `sleep 45`, then reply with the word FIRST.");
+          await r.toolRunning(mark, started);
+          await r.rec.until("the bridge to see the agent work", () => r.rec.engine.session(r.main)?.state.activity === "working", 30_000);
+          const ref = "pixel-1";
+          const upload = join(r.ws.parent, "pixel.png");
+          writeFileSync(upload, Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEklEQVR4nGP4z8DAAMIM/4EAAB/uBfsL2WiLAAAAAElFTkSuQmCC", "base64"));
+          r.uploads.set(ref, upload);
+          const lines = Array.from({ length: 48 }, (_, i) => `${i + 1}. Keep rule ${i + 1} of /srv/plans/a-long-name-for-a-plan.md in mind.`);
+          const send = (input_id: string, parts: unknown[]) => r.client("session/prompt", { session: r.main, input_id, parts, when_busy: "queue" });
+          await send("queued-first", [{ type: "text", text: "Say the word TWO." }]);
+          await send("queued-long", [
+            { type: "text", text: lines.join("\n") },
+            { type: "image", ref, mime: "image/png", name: "pixel.png" },
+            { type: "text", text: "End of the rules." },
+          ]);
+          await r.waitScreen(/Keep rule 1 of/, 20_000);
+          const phone = await r.phone();
+          await r.rec.until("the long message in Codex's queue", () => phone.engine.session(r.main)?.inputs.some((i) => i.id === "queued-long" && i.native && i.state === "queued") ?? false, 20_000);
+          await r.snap("queued");
+          await r.client("input/cancel", { session: r.main, input_id: "queued-long" });
+          await r.waitScreenGone(/Keep rule/, 10_000);
+          await r.p().emulator.drained();
+          await r.snap("recalled");
+          await r.waitScreen(/• TWO/, 120_000);
+          await r.quiet();
+          await r.snap("answered");
+          await r.exit();
+        },
+      },
     ],
     adapter: codex,
     short: "codex",

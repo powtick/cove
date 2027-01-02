@@ -22,6 +22,7 @@ import {
   type Observation,
   optionId,
   pasteAndSubmit,
+  queueTextMatches,
   recalledDraft,
   rpcRequest,
   sendKeys,
@@ -536,6 +537,28 @@ test("a clipped queue preview is insufficient to clear or submit a different dra
     const edit = recalledDraft(["a much longer original message"], { submit });
     expect(edit.step({ ...base, screen_state: { input: { ready: true, empty: false, text: "a much…" } } })).toMatchObject({ type: "abort", abort: { reason: "input_not_editable" } });
   }
+});
+
+test("the visible part of a long draft is recognized with its pictures", () => {
+  const long = Array.from({ length: 40 }, (_, i) => `${i + 1}. 第 ${i + 1} 条，照 /srv/plans/very-long-plan-name.md 做。`).join("\n");
+  const text = `<letter>\n${long}\n见图 /node/staged/a.png 和 /node/staged/b.png </letter>`;
+  const clipped = (visible: string) => ({ ready: true, empty: false, clipped: true as const, text: visible });
+  const step = (input: ReturnType<typeof clipped>) => recalledDraft([text], {}).step({ ...base, screen: screenFromText(80, 1, ""), screen_state: { input } }).type;
+  // The terminal wraps a path anywhere and shows a picture as its number.
+  const tail = "40. 第 40 条，照 /srv/plans/very-lo  \nng-plan-name.md 做。\n见图 [Image #1] 和 [Image #2]  </letter>";
+  expect(step(clipped(tail))).toBe("do");
+  expect(step(clipped("[Image #2]  </letter>"))).toBe("do");
+  expect(step(clipped(tail.replace("第 40 条", "第 41 条")))).toBe("abort");
+  // A picture stands only where the text has a path.
+  expect(step(clipped("40. 第 [Image #1] 条"))).toBe("abort");
+  expect(step(clipped("见图 [Image #1] </letter>"))).toBe("abort");
+  // Clearing goes on once the last picture is gone.
+  const edit = recalledDraft([text], {});
+  const at = (input: ReturnType<typeof clipped>) => edit.step({ ...base, screen: screenFromText(80, 1, ""), screen_state: { input }, screen_changed: true }).type;
+  for (const visible of [tail, "40. 第 40 条，照 /srv/plans/very-lo  \nng-plan-name.md 做。\n见图 [Image #1] 和", "39. 第 39 条，照"]) expect(at(clipped(visible))).toBe("do");
+  // A cut-off preview that already shows a picture is that message too.
+  expect(queueTextMatches("见图 [Image #1] 后面还有很…", "见图 /node/staged/a.png 后面还有很多字")).toBe(true);
+  expect(queueTextMatches("见图 [Image #1] 后面没有…", "见图 /node/staged/a.png 后面还有很多字")).toBe(false);
 });
 
 test("the recall limit counts double-width cells at the observed terminal width", () => {

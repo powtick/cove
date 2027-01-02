@@ -10,6 +10,10 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ## [Unreleased]
 
+### Fixed
+
+- Taking back a long letter with a picture that waits in Codex works. Before, the letter stayed in the input box and held up every letter after it.
+
 ## [0.1.30] - 2027-01-02
 
 ### Fixed
