@@ -10,6 +10,8 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ## [Unreleased]
 
+## [0.1.29] - 2027-01-02
+
 ### Added
 
 - Sign in to multiple accounts in one plugin. Manage each account separately, filter events and automations by account, and see which account a request uses. iPhone and iPad can also try tools and read plugin logs.
@@ -563,7 +565,8 @@ This first public release has no Mac app. [Build it from source](README.md#build
   password are encrypted with a recovery key; the database dump and attachments are not. Restoring is not
   available yet.
 
-[Unreleased]: https://github.com/powtick/cove/compare/v0.1.28...HEAD
+[Unreleased]: https://github.com/powtick/cove/compare/v0.1.29...HEAD
+[0.1.29]: https://github.com/powtick/cove/compare/v0.1.28...v0.1.29
 [0.1.28]: https://github.com/powtick/cove/compare/v0.1.26...v0.1.28
 [0.1.26]: https://github.com/powtick/cove/compare/v0.1.25...v0.1.26
 [0.1.25]: https://github.com/powtick/cove/compare/v0.1.24...v0.1.25
