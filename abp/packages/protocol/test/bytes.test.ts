@@ -48,3 +48,28 @@ test("streaming decoder keeps split sequences", () => {
   expect(d.push(Uint8Array.of(0x61, 0xff, 0x62, 0xe2, 0x82))).toBe("a�b");
   expect(d.finish()).toBe("�");
 });
+
+test("any bytes, in chunks of any size, decode as the encoding standard says", () => {
+  // Sequences that are whole, cut off, overlong, surrogates, out of range and stray, in every order a small generator makes.
+  const pieces = ["61", "c3a9", "e282ac", "f09f9880", "efbbbf", "c3", "e282", "f09f98", "80", "c0af", "eda080", "f4908080", "ff", "e0809f"].map((hex) =>
+    Uint8Array.from(hex.match(/../g)!, (b) => Number.parseInt(b, 16)),
+  );
+  let seed = 7;
+  const next = (n: number) => {
+    seed = (seed * 1103515245 + 12345) % 2147483648;
+    return seed % n;
+  };
+  for (let round = 0; round < 400; round++) {
+    const bytes = Uint8Array.from(Array.from({ length: 1 + next(12) }, () => [...pieces[next(pieces.length)]!]).flat());
+    const expected = new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes);
+    expect(utf8Decode(bytes)).toBe(expected);
+    const size = 1 + next(5);
+    const decoder = new Utf8Decoder();
+    let text = "";
+    for (let i = 0; i < bytes.length; i += size) text += decoder.push(bytes.subarray(i, i + size));
+    expect(text + decoder.finish()).toBe(expected);
+    const valid = !expected.includes("\ufffd");
+    expect(utf8DecodeStrict(bytes)).toBe(valid ? expected : undefined);
+    expect(decoder.errors > 0).toBe(!valid);
+  }
+});

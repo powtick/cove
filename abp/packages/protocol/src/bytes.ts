@@ -1,5 +1,5 @@
 /**
- * Byte helpers that do not depend on any runtime: UTF-8 and base64.
+ * Byte helpers that work in every JavaScript runtime: UTF-8 and base64.
  *
  * UTF-8 decoding replaces each maximal invalid subsequence with U+FFFD, the
  * same way every conforming decoder does, so text derived from bytes is
@@ -8,33 +8,27 @@
 
 const REPLACEMENT = 0xfffd;
 
+// Every JavaScript runtime has these two; the types of the language alone do not name them.
+declare const TextEncoder: new () => { encode(text: string): Uint8Array };
+declare const TextDecoder: new (label: "utf-8", options: { readonly fatal: true; readonly ignoreBOM: true }) => { decode(bytes: Uint8Array): string };
+
+const encoder = new TextEncoder();
+const strict = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+
 /** Encodes a string as UTF-8. Lone surrogates become U+FFFD. */
 export function utf8Encode(text: string): Uint8Array {
-  const out: number[] = [];
-  for (let i = 0; i < text.length; i++) {
-    let cp = text.charCodeAt(i);
-    if (cp >= 0xd800 && cp <= 0xdbff) {
-      const next = i + 1 < text.length ? text.charCodeAt(i + 1) : 0;
-      if (next >= 0xdc00 && next <= 0xdfff) {
-        cp = 0x10000 + ((cp - 0xd800) << 10) + (next - 0xdc00);
-        i++;
-      } else {
-        cp = REPLACEMENT;
-      }
-    } else if (cp >= 0xdc00 && cp <= 0xdfff) {
-      cp = REPLACEMENT;
-    }
-    if (cp < 0x80) {
-      out.push(cp);
-    } else if (cp < 0x800) {
-      out.push(0xc0 | (cp >> 6), 0x80 | (cp & 0x3f));
-    } else if (cp < 0x10000) {
-      out.push(0xe0 | (cp >> 12), 0x80 | ((cp >> 6) & 0x3f), 0x80 | (cp & 0x3f));
-    } else {
-      out.push(0xf0 | (cp >> 18), 0x80 | ((cp >> 12) & 0x3f), 0x80 | ((cp >> 6) & 0x3f), 0x80 | (cp & 0x3f));
-    }
+  return encoder.encode(text);
+}
+
+/** Where the last whole sequence ends: a chunk can cut one off. */
+function wholeEnd(bytes: Uint8Array): number {
+  for (let i = bytes.length - 1; i >= 0 && i > bytes.length - 4; i--) {
+    const b = bytes[i]!;
+    if ((b & 0xc0) === 0x80) continue;
+    const length = b >= 0xf0 ? 4 : b >= 0xe0 ? 3 : b >= 0xc0 ? 2 : 1;
+    return i + length > bytes.length ? i : bytes.length;
   }
-  return Uint8Array.from(out);
+  return bytes.length;
 }
 
 /**
@@ -56,6 +50,17 @@ export class Utf8Decoder {
 
   /** Decodes as much of the pending bytes plus `bytes` as possible. */
   push(bytes: Uint8Array): string {
+    let text = "";
+    let at = 0;
+    while (this.#needed > 0 && at < bytes.length) text += this.#decode(bytes.subarray(at, ++at));
+    const rest = at === 0 ? bytes : bytes.subarray(at);
+    // The runtime decodes what is whole and valid far faster. The rest goes byte by byte.
+    const end = wholeEnd(rest);
+    const whole = end > 0 ? utf8DecodeStrict(rest.subarray(0, end)) : undefined;
+    return text + (whole === undefined ? this.#decode(rest) : whole + this.#decode(rest.subarray(end)));
+  }
+
+  #decode(bytes: Uint8Array): string {
     const units: number[] = [];
     const emit = (cp: number): void => {
       if (cp >= 0x10000) {
@@ -141,9 +146,11 @@ export function utf8Decode(bytes: Uint8Array): string {
 
 /** Decodes UTF-8, or returns `undefined` if the bytes are not valid UTF-8. */
 export function utf8DecodeStrict(bytes: Uint8Array): string | undefined {
-  const decoder = new Utf8Decoder();
-  const text = decoder.push(bytes) + decoder.finish();
-  return decoder.errors === 0 ? text : undefined;
+  try {
+    return strict.decode(bytes);
+  } catch {
+    return undefined;
+  }
 }
 
 const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
