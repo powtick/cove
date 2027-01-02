@@ -25,10 +25,11 @@ struct InboxView: View {
         let page = inbox.page
         let shown = page.groups.flatMap(\.rows).map(\.id)
         List {
-            Section { InboxFilters(coordinator: coordinator, page: page) }
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets())
-                .listRowSeparator(.hidden)
+            // A header, not a row: a group cuts its rows to its own corners, which are larger than these controls'.
+            Section {
+            } header: {
+                InboxFilters(coordinator: coordinator, page: page).listRowInsets(EdgeInsets())
+            }
             if page.groups.isEmpty { InboxEmpty(tab: inbox.tab, source: inbox.source) }
             ForEach(page.groups) { group in
                 Section {

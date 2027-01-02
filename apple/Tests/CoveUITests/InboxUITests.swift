@@ -576,8 +576,48 @@ final class InboxUITests: XCTestCase {
         }
     }
 
+    /// No corner is cut off: both ends of the control, as drawn, look the same from the top down as from the bottom up.
+    private func whole(_ control: XCUIElement, in app: XCUIApplication, line: UInt = #line) throws {
+        // A sideways window's picture lies on its side.
+        let screen = XCUIScreen.main.screenshot().image
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = screen.scale
+        let upright = UIGraphicsImageRenderer(size: screen.size, format: format).image { _ in screen.draw(at: .zero) }
+        let image = try XCTUnwrap(upright.cgImage)
+        let (width, height) = (image.width, image.height)
+        let context = try XCTUnwrap(
+            CGContext(
+                data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width,
+                space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue))
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        let pixels = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
+        func apart(_ one: (x: Int, y: Int), _ other: (x: Int, y: Int)) -> Bool {
+            abs(Int(pixels[one.y * width + one.x]) - Int(pixels[other.y * width + other.x])) > 3
+        }
+
+        let (frame, scale) = (control.frame, CGFloat(width) / app.frame.width)
+        let (from, to) = (Int((frame.minX - 4) * scale), Int((frame.maxX + 4) * scale))
+        let (middle, inside) = (Int(frame.midY * scale), Int((frame.maxX - frame.height / 2) * scale))
+        let page = (x: from, y: middle)
+        let top = try XCTUnwrap((0..<middle).last { !apart((inside, $0), page) }) + 1
+        let bottom = try XCTUnwrap((middle..<height).first { !apart((inside, $0), page) }) - 1
+        let leading = try XCTUnwrap((from..<to).first { apart(($0, middle), page) })
+        let trailing = try XCTUnwrap((from..<to).last { apart(($0, middle), page) })
+        // No farther in than this, where the words begin.
+        let depth = (bottom - top + 1) / 4
+        let ends = [("leading", leading..<leading + depth), ("trailing", trailing + 1 - depth..<trailing + 1)]
+        for (end, columns) in ends {
+            let rows = 0..<(bottom - top + 1) / 2
+            let uneven = rows.reduce(0) { sum, row in
+                sum + columns.count { apart(($0, top + row), ($0, bottom - row)) }
+            }
+            let share = Double(uneven) / Double(rows.count * columns.count)
+            XCTAssertLessThan(share, 0.01, "\(control.identifier) is cut off at its \(end) end", line: line)
+        }
+    }
+
     /// The number is on the inbox alone; the rows stand by what they came from, a topic's behind its line.
-    func testThePage() {
+    func testThePage() throws {
         let app = launch()
         if !wide {
             let tab = app.tabBars.buttons["Inbox"]
@@ -593,6 +633,8 @@ final class InboxUITests: XCTestCase {
         XCTAssertEqual([0, 1, 2].map { side(app, $0).label }, names)
         XCTAssertTrue(row("Keep the old name?", in: app).exists, "Every domain's are here")
         keep("1-inbox")
+        try whole(app.segmentedControls["inbox-tabs"], in: app)
+        try whole(app.buttons["inbox-type"].firstMatch, in: app)
         let topic = app.buttons["inbox-topic"].firstMatch
         XCTAssertEqual(topic.label, "Billing export")
         XCTAssertFalse(row("14 tests failed", in: app).exists)
