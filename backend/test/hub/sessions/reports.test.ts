@@ -6,14 +6,14 @@ import { insertSession } from "../../../src/hub/db/repos/session-writes.js";
 import { dispatchLetter } from "../../../src/hub/gateway/cli-letter.js";
 import type { NodeAnswer } from "../../../src/hub/handlers/context.js";
 import { readLetter } from "../../../src/hub/handlers/read.js";
-import { planDelegation, recordDelegation, reportWait } from "../../../src/hub/sessions/delegations.js";
+import { planDelegation, recordDelegation, reportWait, takenBack } from "../../../src/hub/sessions/delegations.js";
 import type { SessionDeps } from "../../../src/hub/sessions/deps.js";
 import { InFlightLaunches } from "../../../src/hub/sessions/launches.js";
 import { reportJobHandlers } from "../../../src/hub/sessions/reports.js";
 import { starterOf, tellEnd } from "../../../src/hub/sessions/starter.js";
 import { beginMove } from "../../../src/hub/topics/moving.js";
 import { COVE_EXT } from "../../../src/ops/types/session.js";
-import { REPORT_DRAFT_MS, REPORT_WAIT_MS } from "../../../src/shared/constants.js";
+import { REPORT_DRAFT_MS, REPORT_WAIT_MS, REPORT_WITHDRAWN_MS } from "../../../src/shared/constants.js";
 import { ids, now } from "../../contract/fixtures.js";
 import { hubDatabaseTemplate } from "../../contract/hub-database.js";
 import { type TestDatabase, useDatabaseTemplate } from "../../db/database.js";
@@ -271,13 +271,29 @@ test("a later turn that was not reported to the sender does not hide an unmatche
   expect(bodies()[0]).toContain("unconfirmed");
 });
 
-test("a letter whose text went back into the composer is reported once that draft was sent", async () => {
-  for (const input of ["sent", "dropped", "given back"]) await delegate("A", "B", input);
+test("letters someone else took back give their sender one report, and none for what the sender took back itself", async () => {
+  for (const input of ["one", "two", "own"]) await delegate("A", "B", input);
+  await delegate("C", "B", "other");
+  for (const input of ["one", "two", "own", "other"])
+    await deps.db.query("insert into abp_events values('B',1,$1,$2)", [++seq, JSON.stringify({ event: { input: { id: input, state: "cancelled", returned: true, updated_at: now } } })]);
+  await takenBack(deps.db, "B", "A", ["own", "other"]);
+  for (const input of ["one", "two", "other"]) expect(await processInput("B", input)).toBe("again");
+  at += REPORT_WITHDRAWN_MS;
+  for (const input of ["one", "two", "own", "other"]) expect(await processInput("B", input)).toBe("done");
+  expect(sent.map((p) => p.session)).toEqual(["A", "C"]);
+  for (const body of bodies()) expect(body).toMatch(/— withdrawn\..*taken back before the agent read it/);
+  // A report that is taken back has nobody waiting for an answer to it.
+  await delegate("A", "B", "report/r");
+  await letter("report/r", "cancelled", later(-60));
+  expect(await processInput("B", "report/r")).toBe("done");
+  expect(sent).toHaveLength(2);
+});
+
+test("a letter whose text went back into the composer is reported once that draft was sent or given up", async () => {
+  for (const input of ["sent", "dropped"]) await delegate("A", "B", input);
   const at0 = at;
   await letter("sent", "cancelled", later(0));
   await letter("dropped", "cancelled", later(0));
-  await deps.db.query("insert into abp_events values('B',1,$1,$2)", [++seq, JSON.stringify({ event: { input: { id: "given back", state: "cancelled", returned: true, updated_at: now } } })]);
-  expect(await processInput("B", "given back")).toBe("done");
   for (const input of ["sent", "dropped"]) expect(await processInput("B", input)).toBe("again");
   // The message names the letter, which itself stays cancelled.
   await turn("B", "sent", "t");
@@ -287,7 +303,8 @@ test("a letter whose text went back into the composer is reported once that draf
   expect(bodies()[0]).toContain("completed");
   at = at0 + REPORT_DRAFT_MS;
   expect(await processInput("B", "dropped")).toBe("done");
-  expect(sent).toHaveLength(1);
+  expect(bodies()[1]).toContain("withdrawn");
+  expect(sent).toHaveLength(2);
 });
 
 test("a letter that never reached the agent is still reported as failed, with the reason", async () => {

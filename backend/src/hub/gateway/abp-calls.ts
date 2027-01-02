@@ -11,6 +11,7 @@ import { jsonObject } from "../handlers/context.js";
 import { executePendingServiceSwitch } from "../handlers/switch-service.js";
 import { type Outcome, ok, refuse } from "../outcome.js";
 import { archiveOrphanClose } from "../sessions/archive.js";
+import { takenBack } from "../sessions/delegations.js";
 import { recordFork } from "../sessions/fork.js";
 import { authoredInput } from "../sessions/letter.js";
 import { modelInput, sessionImages } from "../sessions/model.js";
@@ -173,6 +174,7 @@ export class AbpCalls {
     }
     const error = "error" in message ? abpErrorName(message.error.data) : undefined;
     if ("result" in message && f.session && f.answer) await this.#deps.push?.answered(f.session, f.answer.interaction, f.answer.occurrence);
+    if ("result" in message && f.session && principal.kind === "agent") await takenBack(this.#deps.db, f.session, principal.session, withdrawnInputs(f, message.result));
     const orphan = await this.#archiveMissingClose(f, error);
     if (f.category !== undefined && f.category !== "read") {
       await auditAbp(this.#deps, { principal, method: f.method, category: f.category, session: f.session, requestId: f.requestId, error: orphan ? undefined : error });
@@ -202,6 +204,13 @@ export class AbpCalls {
     await this.#applyEffects(archived.effects);
     return true;
   }
+}
+
+/** The inputs a cancel or an interrupt took out of the queue, as far as the caller is told. */
+function withdrawnInputs({ method, requestId }: ForwardedAbp, result: unknown): string[] {
+  if (method !== "input/cancel" && method !== "session/interrupt") return [];
+  const returned = isJsonObject(result) && Array.isArray(result.returned) ? result.returned : [];
+  return [method === "input/cancel" ? requestId : undefined, ...returned.map((input) => (isJsonObject(input) ? input.id : undefined))].filter((id) => typeof id === "string");
 }
 
 /**

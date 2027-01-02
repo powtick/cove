@@ -647,6 +647,12 @@ conversationTest(
     await notice(phone, "session/event", { session, event: { type: "input_updated", input: { id: held.input_id, state: "queued" } } });
     expect((await cli(["get"])).inputs.some((input: { id: string }) => input.id === held.input_id)).toBe(true);
     await cli(["send", "--cancel", held.input_id]);
+    // Only the sender's own withdrawal needs no report. The user takes the other one back.
+    for (const id of ["own", "other"]) await cli(["send", session, id, "--report", "on", "--request-id", id]);
+    await cli(["send", "--cancel", `${session}:own`]);
+    await phone.call("input/cancel", { session, input_id: `${session}:other` });
+    const open = await f.db.query("select input_id,finished from delegations where session_id=$1 and input_id in ($2,$3) order by input_id desc", [session, `${session}:own`, `${session}:other`]);
+    expect(open.rows.map((row) => row.finished)).toEqual([true, false]);
     const result = await cli(["answer", session, ref, "--text", "Orange"]);
     expect(result.resolution.ext._cove).toMatchObject({ by: { kind: "agent", session, via: "cli" } });
     expect(JSON.parse((await response)!.body).hookSpecificOutput.decision.updatedInput.answers).toEqual({ "Which color?": "Orange" });

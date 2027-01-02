@@ -4,7 +4,7 @@
 import { type PendingInput, type Turn, TurnSchema } from "@agent-bridge/protocol";
 import { letterParts } from "../../ops/letter.js";
 import type { SqlRunner } from "../../platform/db.js";
-import { REPORT_DRAFT_MS, REPORT_POLL_MS, REPORT_REPLY_CHARS } from "../../shared/constants.js";
+import { REPORT_DRAFT_MS, REPORT_POLL_MS, REPORT_REPLY_CHARS, REPORT_WITHDRAWN_MS } from "../../shared/constants.js";
 import type { JobRow } from "../db/repos/jobs.js";
 import { letterDelivery, letterReplies } from "../db/repos/letter.js";
 import { first, int, json, text } from "../db/repos/row.js";
@@ -44,15 +44,23 @@ async function resolved({ db, clock }: SessionDeps, session: string, input: stri
 
 /** What became of a letter that no turn is known for. */
 function unmatched(session: string, input: string, letter: PendingInput | undefined, closed: string | undefined, now: Date) {
-  if (letter?.state === "cancelled") {
-    const over = closed || letter.returned || now.getTime() - Date.parse(letter.updated_at) >= REPORT_DRAFT_MS;
-    return over ? ("cancelled" as const) : undefined;
-  }
+  if (letter?.state === "cancelled") return withdrawn(input, letter, closed !== undefined, now);
   if (letter?.state === "failed" || (closed && !letter)) return { turn: "input/" + input, status: "failed", phase: "final", reply: "The letter did not reach the agent." };
   if (!closed || !letter) return;
   // Nothing tells which turn took the letter, or whether one did. All such letters share one report per closing.
   const reply = `The session closed before Cove could tell what became of a letter you sent. The agent may have handled it. Check with cove read ${session}.`;
   return { turn: "unconfirmed/" + closed, status: "unconfirmed", phase: "final", reply, since: letter.updated_at };
+}
+
+/** Someone other than its sender took the letter back: the sender's own is finished in `takenBack`. */
+function withdrawn(input: string, letter: PendingInput, closed: boolean, now: Date) {
+  // A report went to a sender that is not waiting for an answer to it.
+  if (input.startsWith(REPORT_PREFIX)) return "cancelled" as const;
+  const age = now.getTime() - Date.parse(letter.updated_at);
+  if (age < (closed || letter.returned ? REPORT_WITHDRAWN_MS : REPORT_DRAFT_MS)) return;
+  // One stop takes back the whole queue at the same moment.
+  const reply = "A letter you sent was taken back before the agent read it, most likely by the user. Any others queued with it were taken back too. Check with the user before sending it again.";
+  return { turn: "withdrawn/" + letter.updated_at, status: "withdrawn", phase: "final", reply };
 }
 
 /** Whether the recipient already has the result of the session's last turn, and that turn began after `since`. */

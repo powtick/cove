@@ -434,3 +434,5 @@ export const REPORT_WAIT_MS = 12000;
 export const REPORT_REPLY_CHARS = 2000;
 /** How long a cancelled letter can still be sent from the composer its text went back to. */
 export const REPORT_DRAFT_MS = 10 * MINUTE_MS;
+/** A sender that takes its own letter back is noted just after the letter is cancelled. */
+export const REPORT_WITHDRAWN_MS = 2 * REPORT_POLL_MS;

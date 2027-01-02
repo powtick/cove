@@ -6,7 +6,7 @@ import type { SqlRunner } from "../../platform/db.js";
 import { REPORT_POLL_MS, REPORT_WAIT_MS } from "../../shared/constants.js";
 import { insertJob } from "../db/repos/jobs.js";
 import { letterDelivery } from "../db/repos/letter.js";
-import { first, json, text, textOrNull } from "../db/repos/row.js";
+import { first, IDS, idList, json, text, textOrNull } from "../db/repos/row.js";
 import { JOB_KINDS } from "../jobs/kinds.js";
 import { ok } from "../outcome.js";
 import type { SessionDeps } from "./deps.js";
@@ -71,6 +71,11 @@ export async function recordDelegation(tx: SqlRunner, deps: Deps, session: strin
     now,
   );
   return true;
+}
+
+/** A sender that took its own letters back is not told about them. */
+export async function takenBack(db: SqlRunner, session: string, sender: string, inputs: readonly string[]) {
+  if (inputs.length) await db.query(`update delegations set finished=true where session_id=$2 and sender=$3 and input_id in ${IDS}`, [idList(inputs), session, sender]);
 }
 
 // Acknowledging a question never consumes the eventual result. A receipt can win the
