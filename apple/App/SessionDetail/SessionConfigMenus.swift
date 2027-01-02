@@ -109,8 +109,10 @@ struct ComposerConfigPills<Leading: View, Trailing: View>: View {
     private func pill<Content: View>(chevron: Bool, @ViewBuilder _ content: () -> Content) -> some View {
         ChoicePill(
             chevron: chevron ? CoveTheme.Colors.text3 : nil,
-            inset: launch ? CoveTheme.Space.tight : CoveTheme.Space.s1, content: content
-        )
+            inset: launch ? CoveTheme.Space.tight : CoveTheme.Space.s1
+        ) {
+            content().padding(.vertical, CoveTheme.Space.tight)
+        }
         .font(launch ? CoveTheme.Typography.footnote : CoveTheme.Typography.subheadline)
     }
 }

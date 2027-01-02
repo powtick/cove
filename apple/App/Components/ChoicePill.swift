@@ -17,7 +17,6 @@ struct ChoicePill<Content: View>: View {
         }
         .lineLimit(1)
         .padding(.horizontal, inset)
-        .padding(.vertical, CoveTheme.Space.tight)
         .frame(minWidth: CoveTheme.Size.hit, minHeight: CoveTheme.Size.hit)
         .contentShape(Rectangle())
     }
