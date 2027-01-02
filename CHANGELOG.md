@@ -16,6 +16,7 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 - When you stop a session or take back a letter that waits there, the session that sent it is told. Before, it went on waiting for a result.
 - Closing a session that finished its work no longer sends “failed” reports to the session that gave it the work. If Cove cannot tell what became of a letter when its session closes, the sender gets one report that says so.
 - When a session passes a local file path without uploading the file after a Cove upgrade, the error now tells the agent how to retry.
+- On iPhone and iPad, “New Session” above an event's message box is easier to press. Before, a press just beside it, or on the upper edge of the box, opened the environment.
 
 ## [0.1.29] - 2027-01-02
 
