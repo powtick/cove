@@ -71,15 +71,20 @@ struct CardInput: View {
     let label: LocalizedStringKey
     @Binding var text: String
     var focus: FocusState<Bool>.Binding?
+    @FocusState private var own: Bool
     @Environment(\.isEnabled) private var enabled
     var body: some View {
+        let focus = focus ?? $own
         HStack {
             Image(systemName: "pencil").foregroundStyle(CoveTheme.Colors.text2)
-            let field = TextField(label, text: $text, axis: .vertical).accessibilityIdentifier("plugin-revision")
+            TextField(label, text: $text, axis: .vertical).accessibilityIdentifier("plugin-revision")
                 .lineLimit(1...3)
-            if let focus { field.focused(focus) } else { field }
+                .focused(focus)
         }.padding(.horizontal, CoveTheme.Space.s2).frame(minHeight: CoveTheme.Size.hit)
             .background(CoveTheme.Colors.fill, in: RoundedRectangle(cornerRadius: CoveTheme.Radius.card))
+            // All of the box writes: where it took no press, the button over it did.
+            .contentShape(Rectangle())
+            .onTapGesture { focus.wrappedValue = true }
             .opacity(enabled ? 1 : CoveTheme.Opacity.disabled)
     }
 }

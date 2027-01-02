@@ -14,6 +14,7 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 - A message sent to a working agent is no longer lost from view in these cases, and its sender gets the result: Codex joins several queued messages into one after an interrupt, a long draft hides part of the Codex queue, or a Claude Code message carries many screenshots. Claude Code results with many images are shown again too, without the images that do not fit.
 - Closing a session that finished its work no longer sends “failed” reports to the session that gave it the work. If Cove cannot tell what became of a letter when its session closes, the sender gets one report that says so.
+- On iPhone and iPad, “New Session” above an event's message box is easier to press. Before, a press just beside it, or on the upper edge of the box, opened the environment.
 
 ## [0.1.29] - 2027-01-02
 

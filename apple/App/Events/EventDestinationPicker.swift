@@ -2,7 +2,7 @@ import CoveKit
 import SwiftUI
 
 /// Where something goes (design/inbox.md §6), on an event's card and in an automation. “Existing” only leads to the list
-/// of what there is, `listing`: until one is picked there, nothing changed.
+/// of what there is, `listing`: until one is picked there, nothing changed. It stands in a `ChoicePillRow`.
 struct EventDestinationPicker: View {
     @Binding var destination: EventDestination
     let offers: EventOffers
@@ -46,10 +46,7 @@ struct EventDestinationPicker: View {
                 }
             }
         } label: {
-            HStack(spacing: CoveTheme.Space.tight) {
-                Text(name).lineLimit(1)
-                Image(systemName: "chevron.down")
-            }.frame(minHeight: CoveTheme.Size.hit)
+            ChoicePill { Text(name) }
         }
         .menuOrder(.fixed)
         .accessibilityIdentifier("event-destination")
@@ -57,11 +54,10 @@ struct EventDestinationPicker: View {
             Button {
                 listing = mode == .topic ? .topic : .session
             } label: {
-                HStack(spacing: CoveTheme.Space.tight) {
+                ChoicePill {
                     if let agent = selected.agent { AgentMarkImage(agentID: agent) }
-                    Text(verbatim: selected.title.isEmpty ? String(localized: "Untitled") : selected.title).lineLimit(1)
-                    Image(systemName: "chevron.down")
-                }.frame(minHeight: CoveTheme.Size.hit)
+                    Text(verbatim: selected.title.isEmpty ? String(localized: "Untitled") : selected.title)
+                }
             }.accessibilityIdentifier("event-existing")
         }
     }

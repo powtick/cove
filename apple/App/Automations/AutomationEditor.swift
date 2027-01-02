@@ -93,11 +93,6 @@ private struct AutomationActionFields: View {
     let chooseEnvironment: () -> Void
     @State private var offers = EventOffers()
 
-    private func target(_ domain: DomainModel) -> some View {
-        EventDestinationPicker(
-            destination: $model.destination, offers: offers, topics: domain.hasModule(.topics), automation: true,
-            listing: $listing)
-    }
     private var chip: AutomationEventTitle? {
         guard let coordinator = model.coordinator, let domain = model.domain, let event = model.event else {
             return nil
@@ -114,12 +109,12 @@ private struct AutomationActionFields: View {
         Section("Action") {
             // A command's terminal ends with it: there is nothing to go on in.
             if !model.isCommand, let coordinator = model.coordinator, let domain = model.domain {
-                ViewThatFits(in: .horizontal) {
-                    HStack { target(domain) }.fixedSize(horizontal: true, vertical: false)
-                    VStack(alignment: .leading) { target(domain) }
+                ChoicePillRow {
+                    EventDestinationPicker(
+                        destination: $model.destination, offers: offers, topics: domain.hasModule(.topics),
+                        automation: true, listing: $listing)
                 }
-                .buttonStyle(.cove)
-                .font(CoveTheme.Typography.subheadline).foregroundStyle(CoveTheme.Colors.text2)
+                .font(CoveTheme.Typography.subheadline)
                 .task(id: domain.id) { offers = await coordinator.destinationOffers(in: domain) }
             }
             if !model.writes {

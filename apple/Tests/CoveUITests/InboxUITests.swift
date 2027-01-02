@@ -128,6 +128,100 @@ final class InboxUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Topic"].waitForExistence(timeout: 5))
     }
 
+    /// Three points inside each of its edges a button opens what is its own, and neither the keyboard nor its neighbor.
+    private func pressEdges(
+        _ button: XCUIElement, in app: XCUIApplication, opens its: XCUIElement, back: () -> Void, ready: () -> Void = {}
+    ) {
+        let frame = button.frame
+        XCTAssertTrue(frame.width >= 44 && frame.height >= 44, "\(button.label) is \(frame)")
+        for (x, y) in [
+            (frame.minX + 3, frame.midY), (frame.maxX - 3, frame.midY), (frame.midX, frame.minY + 3),
+            (frame.midX, frame.maxY - 3),
+        ] {
+            ready()
+            app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: y)).tap()
+            XCTAssertTrue(its.waitForExistence(timeout: 3), "\(button.label) \(frame) is not pressed at \(x), \(y)")
+            XCTAssertFalse(app.keyboards.firstMatch.exists)
+            back()
+            XCTAssertTrue(its.waitForNonExistence(timeout: 5))
+        }
+    }
+
+    /// A press beside the menu, which is at the other side; one on the status bar leaves it open.
+    private func leaveMenu(_ app: XCUIApplication) {
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.3)).tap()
+    }
+
+    /// The next button starts where this one ends, beside it or under it. A system button takes presses some way outside
+    /// its edges, a menu takes none, so in a gap between them the wrong one opened.
+    private func touching(_ one: XCUIElement, _ next: XCUIElement) {
+        let (a, b) = (one.frame, next.frame)
+        XCTAssertFalse(a.insetBy(dx: 0.5, dy: 0.5).intersects(b), "\(a) is over \(b)")
+        XCTAssertTrue(abs(a.maxX - b.minX) < 1 || abs(a.maxY - b.minY) < 1, "a gap between \(a) and \(b)")
+    }
+
+    /// The two buttons over a box: as large as a finger, side by side or one under the other, and none over the next.
+    func testDestinationEdges() throws {
+        try XCTSkipIf(wide, "Inbox and Manage tabs on iPhone")
+        for style in ["light", "largest"] {
+            let extra =
+                style == "largest"
+                ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] : []
+            let app = launch(["-cove-ui-events"] + extra)
+            pluginEvents(app)
+            let mail = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Ari Chen")).firstMatch
+            reveal(mail, in: app)
+            mail.tap()
+            let field = box(app)
+            XCTAssertTrue(field.waitForExistence(timeout: 6))
+            field.tap()
+            field.typeText("Ask for Monday")
+            // What is written stays when the card is closed: opened again it has the buttons, and no keyboard.
+            let down = {
+                guard app.keyboards.firstMatch.exists else { return }
+                app.buttons["Close"].firstMatch.tap()
+                XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+                mail.tap()
+                XCTAssertTrue(app.buttons["event-destination"].firstMatch.waitForExistence(timeout: 5))
+            }
+            down()
+            let menu = app.buttons["event-destination"].firstMatch
+            let place = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Claude Code · ")).firstMatch
+            touching(menu, place)
+            keep(style + "-edges")
+            let topic = app.buttons["Topic"].firstMatch
+            pressEdges(menu, in: app, opens: topic, back: { leaveMenu(app) })
+            let environment = app.navigationBars["Choose Environment"]
+            let write = { _ = app.keyboards.firstMatch.waitForExistence(timeout: 3) }
+            let close = {
+                environment.buttons["Close"].firstMatch.tap()
+                write()
+            }
+            pressEdges(place, in: app, opens: environment, back: close, ready: down)
+            down()
+            // The box is the next below them: its upper edge writes.
+            let top = min(field.frame.minY, field.frame.midY - 22) + 3
+            app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: place.frame.midX, dy: top)).tap()
+            XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+            XCTAssertFalse(environment.exists)
+            down()
+            openTopics(app)
+            selectBilling(app)
+            write()
+            down()
+            let existing = app.buttons["event-existing"].firstMatch
+            touching(menu, existing)
+            keep(style + "-edges-existing")
+            let list = app.navigationBars["Topic"]
+            let leave = {
+                list.buttons.firstMatch.tap()
+                write()
+            }
+            pressEdges(existing, in: app, opens: list, back: leave, ready: down)
+            app.terminate()
+        }
+    }
+
     func testEventAutomation() throws {
         try XCTSkipIf(wide, "Inbox and Manage tabs on iPhone")
         for style in ["light", "dark", "largest"] {
@@ -166,6 +260,12 @@ final class InboxUITests: XCTestCase {
             openTopics(app, automation: true)
             selectBilling(app)
             keep(style + "-automation-topic")
+            // Alone in its row the button says it is as large as the row, so both are looked at together.
+            let existing = app.buttons["event-existing"].firstMatch
+            touching(menu, existing)
+            pressEdges(menu, in: app, opens: app.buttons["Topic"].firstMatch, back: { leaveMenu(app) })
+            let list = app.navigationBars["Topic"]
+            pressEdges(existing, in: app, opens: list, back: { list.buttons.firstMatch.tap() })
             app.terminate()
         }
     }

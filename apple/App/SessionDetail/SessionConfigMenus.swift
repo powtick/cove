@@ -107,19 +107,11 @@ struct ComposerConfigPills<Leading: View, Trailing: View>: View {
     }
 
     private func pill<Content: View>(chevron: Bool, @ViewBuilder _ content: () -> Content) -> some View {
-        HStack(spacing: CoveTheme.Space.tight) {
-            content()
-            if chevron {
-                Image(systemName: "chevron.down")
-                    .foregroundStyle(CoveTheme.Colors.text3)
-            }
-        }
+        ChoicePill(
+            chevron: chevron ? CoveTheme.Colors.text3 : nil,
+            inset: launch ? CoveTheme.Space.tight : CoveTheme.Space.s1, content: content
+        )
         .font(launch ? CoveTheme.Typography.footnote : CoveTheme.Typography.subheadline)
-        .lineLimit(1)
-        .padding(.horizontal, launch ? CoveTheme.Space.tight : CoveTheme.Space.s1)
-        .padding(.vertical, CoveTheme.Space.tight)
-        .frame(minWidth: CoveTheme.Size.hit, minHeight: CoveTheme.Size.hit)
-        .contentShape(Rectangle())
     }
 }
 

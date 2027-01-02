@@ -121,7 +121,7 @@ private struct EventAnswer: View {
             if let since = draft.sending, new {
                 WorkingStatusRow(detail: String(localized: "Creating session"), sinceISO: since.ISO8601Format())
             }
-            if model.answering { target }
+            if model.answering { ChoicePillRow { pills }.font(CoveTheme.Typography.footnote) }
             if let failure = draft.failure {
                 CardFailure(
                     sentence: draft.unanswered
@@ -171,16 +171,7 @@ private struct EventAnswer: View {
         }
     }
 
-    private var target: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: CoveTheme.Space.s2) { chips }
-            VStack(alignment: .leading, spacing: 0) { chips }
-        }
-        .buttonStyle(.cove)
-        .font(CoveTheme.Typography.footnote).foregroundStyle(CoveTheme.Colors.text2)
-    }
-
-    @ViewBuilder private var chips: some View {
+    @ViewBuilder private var pills: some View {
         EventDestinationPicker(
             destination: $model.destination, offers: model.content?.offers ?? .init(),
             topics: model.domain.hasModule(.topics), listing: $listing)
@@ -192,11 +183,7 @@ private struct EventAnswer: View {
                 let label = [box.agent?.name, box.label?.device, box.usesTopicHome ? nil : box.label?.project]
                     .compactMap(\.self)
                     .joined(separator: " · ")
-                HStack(spacing: CoveTheme.Space.tight) {
-                    Text(verbatim: label.isEmpty ? String(localized: "Choose Environment") : label).lineLimit(1)
-                    Image(systemName: "chevron.down")
-                }
-                .frame(minHeight: CoveTheme.Size.hit)
+                ChoicePill { Text(verbatim: label.isEmpty ? String(localized: "Choose Environment") : label) }
             }
         }
     }
