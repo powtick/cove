@@ -40,10 +40,26 @@ async function resolved(db: SqlRunner, session: string, input: string, wake?: { 
   if (!turn || !delivery) {
     if (delivery?.input.state === "cancelled") return "cancelled";
     if (!delivery && input.startsWith(REPORT_PREFIX)) return;
-    if (delivery?.input.state === "failed" || (await sessionFacts(db, session))?.archived) return { turn: "input/" + input, status: "failed", phase: "final", reply: "" };
+    const closed = first((await db.query("select archived_at::text as at from sessions where id=$1 and archived_at is not null", [session])).rows);
+    if (delivery?.input.state === "failed" || (closed && !delivery)) return { turn: "input/" + input, status: "failed", phase: "final", reply: "The letter did not reach the agent." };
+    // No record tells which turn took the letter, or whether one did. All such letters share one report per closing.
+    if (closed && delivery) return { turn: "unconfirmed/" + text(closed, "at"), status: "unconfirmed", phase: "final", reply: unconfirmed(session), since: delivery.input.updated_at };
     return;
   }
   return turnResult(db, session, delivery.epoch, turn);
+}
+
+const unconfirmed = (session: string) => `The session closed before Cove could tell what became of a letter you sent. The agent may have handled it. Check with cove read ${session}.`;
+
+/** Whether the recipient already has the result of the session's last turn, and that turn began after `since`. */
+async function heardLast(db: SqlRunner, session: string, recipient: string, since: string) {
+  const { rows } = await db.query(
+    `with latest as (select id,abp_projection(turn)->>'started_at' as started from abp_turns where session=$1 order by epoch desc,pos desc,seq_id desc limit 1)
+ select 1 from latest join turn_reports r on r.session_id=$1 and r.turn_id=latest.id and r.recipient=$2 and r.phase='final'
+ where latest.started::timestamptz>$3::timestamptz`,
+    [session, recipient, since],
+  );
+  return rows.length > 0;
 }
 
 async function turnResult(db: SqlRunner, session: string, epoch: number, turn: Turn) {
@@ -98,7 +114,7 @@ async function reserve(deps: SessionDeps, session: string, input: string, result
   const paths = "epoch" in result && result.epoch !== undefined ? await turnRoutes(deps.db, session, result.turn, result.epoch) : route;
   const body = await message(deps.db, session, result);
   for (const recipient of new Set(route.map((path) => path[0]))) {
-    if (!recipient) continue;
+    if (!recipient || ("since" in result && result.since && (await heardLast(deps.db, session, recipient, result.since)))) continue;
     const target = await destination(deps.db, recipient);
     if (!target) continue;
     const tail = paths.filter((path) => path[0] === recipient && path.length > 1).map((path) => path.slice(1));

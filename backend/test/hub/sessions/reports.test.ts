@@ -74,11 +74,11 @@ async function summary(id: string, activity: string, since = now, background = 0
   ]);
 }
 
-async function turn(session: string, input: string, id: string, status = "completed", reply = "answer") {
+async function turn(session: string, input: string, id: string, status = "completed", reply = "answer", startedAt = now) {
   const pos = ++seq;
   const item = "item-" + pos;
   await deps.db.query("insert into abp_events values($1,1,$2,$3)", [session, pos, JSON.stringify({ event: { input: { id: input, state: "delivered", item } } })]);
-  await deps.db.query("insert into abp_turns(session,epoch,id,pos,turn) values($1,1,$2,$3,$4) on conflict do nothing", [session, id, pos, JSON.stringify({ id, status })]);
+  await deps.db.query("insert into abp_turns(session,epoch,id,pos,turn) values($1,1,$2,$3,$4) on conflict do nothing", [session, id, pos, JSON.stringify({ id, status, started_at: startedAt })]);
   await deps.db.query(
     `insert into abp_items(session,epoch,id,turn,pos,item)
  values($1,1,$2,$3,$4,$5),($1,1,$6,$3,$4,$7)`,
@@ -222,6 +222,64 @@ test("a wait on an individual failed input suppresses the failure letter", async
   at += REPORT_WAIT_MS + 1;
   expect(await processInput("B", "given")).toBe("done");
   expect(sent).toHaveLength(0);
+});
+
+async function letter(input: string, state: string, updatedAt: string) {
+  await deps.db.query("insert into abp_events values('B',1,$1,$2)", [++seq, JSON.stringify({ event: { input: { id: input, state, updated_at: updatedAt } } })]);
+}
+async function close(session: string, closed = now) {
+  await deps.db.query("update sessions set archived_at=$2 where id=$1", [session, closed]);
+}
+const later = (minutes: number) => new Date(Date.parse(now) + minutes * 60_000).toISOString();
+const bodies = () => sent.map((p) => JSON.stringify(p.parts));
+
+test("closing a session whose last result arrived says nothing about letters it could not match before", async () => {
+  for (const input of ["one", "two", "last"]) await delegate("A", "B", input);
+  for (const input of ["one", "two"]) await letter(input, "unknown", later(1));
+  await turn("B", "last", "t", "completed", "answer", later(2));
+  expect(await processInput("B", "last")).toBe("done");
+  for (const input of ["one", "two"]) expect(await processInput("B", input)).toBe("again");
+  await close("B");
+  for (const input of ["one", "two"]) expect(await processInput("B", input)).toBe("done");
+  expect(bodies()).toHaveLength(1);
+  expect(bodies()[0]).toContain("completed");
+});
+
+test("letters without a known outcome share one unconfirmed report per closing", async () => {
+  for (const input of ["last", "one", "two"]) await delegate("A", "B", input);
+  await delegate("C", "B", "other");
+  await turn("B", "last", "t", "completed", "answer", later(1));
+  expect(await processInput("B", "last")).toBe("done");
+  for (const input of ["one", "two", "other"]) await letter(input, "unknown", later(2));
+  await close("B");
+  for (const input of ["one", "two", "other"]) expect(await processInput("B", input)).toBe("done");
+  expect(sent.map((p) => p.session)).toEqual(["A", "A", "C"]);
+  for (const body of bodies().slice(1)) expect(body).toMatch(/— unconfirmed\..*cove read B/);
+  await close("B", later(5));
+  await delegate("A", "B", "three");
+  await letter("three", "unknown", later(4));
+  expect(await processInput("B", "three")).toBe("done");
+  expect(sent).toHaveLength(4);
+});
+
+test("a later turn that was not reported to the sender does not hide an unmatched letter", async () => {
+  await delegate("A", "B", "one");
+  await letter("one", "unknown", later(1));
+  await turn("B", "typed", "t", "completed", "answer", later(2));
+  await close("B");
+  expect(await processInput("B", "one")).toBe("done");
+  expect(bodies()[0]).toContain("unconfirmed");
+});
+
+test("a letter that never reached the agent is still reported as failed, with the reason", async () => {
+  await delegate("A", "B", "refused");
+  await letter("refused", "failed", later(1));
+  expect(await processInput("B", "refused")).toBe("done");
+  await delegate("A", "B", "lost");
+  await close("B");
+  expect(await processInput("B", "lost")).toBe("done");
+  expect(sent).toHaveLength(2);
+  for (const body of bodies()) expect(body).toMatch(/— failed\..*did not reach the agent/);
 });
 
 test("moving main holds reports until failure or successful redirection", async () => {
