@@ -56,8 +56,53 @@ export interface TranscriptSource {
   ident?(first_record: Uint8Array): string;
 }
 
-/** Records larger than this are dropped (a `record_dropped` raw record says where). */
+/** A stored record is at most this large. A larger one is stored without the image data that does not fit ({@link trimRecord}). */
 export const MAX_RECORD_BYTES = 2 * 1024 * 1024;
+/** The longest record the bridge reads to trim it. A longer one is dropped (a `record_dropped` raw record says where). */
+export const MAX_READ_RECORD_BYTES = 32 * 1024 * 1024;
+
+/** Shorter runs of base64 characters are text, a path or an id. */
+const MIN_DATA_BYTES = 4096;
+const BASE64 = new Uint8Array(256);
+for (const char of "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=") BASE64[char.charCodeAt(0)] = 1;
+
+/**
+ * The record with base64 data left out until it fits `max`: from the first
+ * image on, those that fit stay. The rest of the record is unchanged, so its
+ * text still decodes. Nothing when it is too large even without them.
+ */
+export function trimRecord(record: Uint8Array, max: number = MAX_RECORD_BYTES): Uint8Array | undefined {
+  if (record.length <= max) return record;
+  const runs: [start: number, end: number][] = [];
+  let room = max - record.length;
+  for (let i = 0; i < record.length; i++) {
+    if (!BASE64[record[i]!]) continue;
+    const start = i;
+    while (i < record.length && BASE64[record[i]!]) i++;
+    if (i - start < MIN_DATA_BYTES) continue;
+    runs.push([start, i]);
+    room += i - start;
+  }
+  if (room < 0) return undefined;
+  const parts: Uint8Array[] = [];
+  let at = 0;
+  for (const [start, end] of runs) {
+    if (end - start <= room) {
+      room -= end - start;
+      continue;
+    }
+    parts.push(record.subarray(at, start));
+    at = end;
+  }
+  parts.push(record.subarray(at));
+  const out = new Uint8Array(parts.reduce((n, part) => n + part.length, 0));
+  let offset = 0;
+  for (const part of parts) {
+    out.set(part, offset);
+    offset += part.length;
+  }
+  return out;
+}
 
 /**
  * Splits on `\n`. Each complete line is one record (without the newline;

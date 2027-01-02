@@ -209,6 +209,10 @@ A submitted write retains its ordinary deadline until the screen or an agent rec
 
 A native row can disappear before its delivery is recorded. If disappearance alone suggested promotion, a matching queue row restores the input to `queued` at its screen position, ahead of held inputs, without typing again. Insert each new or returning row immediately after the preceding visible queued row, or at the front if there is none. Other rows may disappear in the same frame. A promotion key or a match in the steering area confirms promotion even when an old queue preview lingers. A group shortcut confirms the entire native queue, including rows whose promotion was only inferred. A single-row shortcut confirms only its target. Preserve that distinction through [delivery records](adapter.md#raw-records) on reattachment.
 
+An inferred promotion can outlast its wait and become `unknown` while the agent still holds the row. A matching row in the queue or the steering area takes it back from there as well.
+
+A tall draft or a long queue can leave the terminal no room for every row (`ScreenState.queue.clipped`). Rows after the last visible one stay `queued` while it lasts, and a prompt that left the composer joins them at the end. Whether they were taken is decided on the next screen that shows the whole queue, or by the agent's records.
+
 During a native edit the bridge rechecks every targeted input before each step. A delivery or a local edit invalidates the operation before a recovered history entry can be cleared or submitted.
 
 ### Recording while the store cannot be read

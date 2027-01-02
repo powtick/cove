@@ -210,19 +210,24 @@ public struct ScreenState: Codable, Hashable, Sendable {
         public var edit: String?
         public var promote: [String]?
         public var submit: String?
+        /// The terminal has no room for the whole queue: the last row may be cut off and more may
+        /// follow it.
+        public var clipped: Bool?
 
         public init(
             rows: [String],
             steering: [String]? = nil,
             edit: String? = nil,
             promote: [String]? = nil,
-            submit: String? = nil
+            submit: String? = nil,
+            clipped: Bool? = nil
         ) {
             self.rows = rows
             self.steering = steering
             self.edit = edit
             self.promote = promote
             self.submit = submit
+            self.clipped = clipped
         }
 
         private enum CodingKeys: String, CodingKey {
@@ -231,6 +236,7 @@ public struct ScreenState: Codable, Hashable, Sendable {
             case edit
             case promote
             case submit
+            case clipped
         }
 
         public init(from decoder: any Decoder) throws {
@@ -240,6 +246,10 @@ public struct ScreenState: Codable, Hashable, Sendable {
             self.edit = try c.decodeIfPresent(String.self, forKey: .edit)
             self.promote = try c.decodeIfPresent([String].self, forKey: .promote)
             self.submit = try c.decodeIfPresent(String.self, forKey: .submit)
+            self.clipped = try c.decodeIfPresent(Bool.self, forKey: .clipped)
+            if let v = self.clipped {
+                if v != true { throw schemaViolation("clipped must be true", at: c.codingPath + [CodingKeys.clipped]) }
+            }
         }
 
         public func encode(to encoder: any Encoder) throws {
@@ -249,6 +259,7 @@ public struct ScreenState: Codable, Hashable, Sendable {
             try c.encodeIfPresent(self.edit, forKey: .edit)
             try c.encodeIfPresent(self.promote, forKey: .promote)
             try c.encodeIfPresent(self.submit, forKey: .submit)
+            try c.encodeIfPresent(self.clipped, forKey: .clipped)
         }
     }
 

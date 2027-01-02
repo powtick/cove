@@ -1,8 +1,9 @@
 /** The driver keeps every store append in seq order, whatever order I/O completes in. */
-import { expect, spyOn, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
+import { MAX_READ_RECORD_BYTES } from "@agent-bridge/adapter";
 import echo from "@agent-bridge/adapter-echo";
 import { type AgentFs, Bridge, BridgeEngine, type BridgeNotice, type Store } from "@agent-bridge/bridge";
-import { utf8Encode } from "@agent-bridge/protocol";
+import { rawRecordText, utf8Encode } from "@agent-bridge/protocol";
 
 import { MemoryStore } from "../src/index.js";
 
@@ -369,5 +370,73 @@ test("re-decoding on a decoder version change preserves metadata edits including
     title_source: "user",
     archived_at: finalArchivedAt,
     ext: { _stay: { n: 1 }, _added: { ok: true } },
+  });
+});
+
+describe("long records", () => {
+  /** A file of plain characters, read without encoding it each time. */
+  function bigFile(...parts: string[]) {
+    let bytes = Buffer.from(parts.join(""), "latin1");
+    const reads: number[] = [];
+    return {
+      reads,
+      append: (text: string) => {
+        bytes = Buffer.concat([bytes, Buffer.from(text, "latin1")]);
+      },
+      read: async (_path: string, offset: number, length: number) => {
+        reads.push(length);
+        return new Uint8Array(bytes.subarray(offset, offset + length));
+      },
+      stat: async () => ({ size: bytes.length, file_id: "1" }),
+      write: async () => undefined,
+    };
+  }
+  const spec = { id: "s1", agent: "echo", source: "terminal", native_id: "e-1", transcript_path: path } as const;
+  const NEXT = LINE.replace("m1", "m2");
+
+  test("a record with images over the limit is stored with its text, and read in growing pieces", async () => {
+    const long = `${JSON.stringify({ type: "agent", id: "m3", text: "see", images: ["A", "B", "C"].map((c) => c.repeat(1_000_000)) })}\n`;
+    const store = new MemoryStore();
+    const fs = bigFile(LINE, long, NEXT);
+    const { bridge, notices } = setup(store, fs);
+    await bridge.openSession(spec);
+    await bridge.idle();
+    const records = (await store.readRaw("s1")).map((r) => [r.label, r.file?.offset, rawRecordText(r)!] as const);
+    expect(records.map(([label, offset]) => [label, offset])).toEqual([
+      [undefined, 0],
+      [undefined, LINE.length],
+      [undefined, LINE.length + long.length],
+    ]);
+    const stored = JSON.parse(records[1]![2]);
+    expect(stored).toMatchObject({ id: "m3", text: "see" });
+    expect(stored.images.map((i: string) => i.length)).toEqual([1_000_000, 1_000_000, 0]);
+    expect(notices.flatMap((n) => (n.kind === "diagnostic" && n.diagnostic.code.startsWith("record_") ? [n.diagnostic.code] : []))).toEqual(["record_trimmed"]);
+    expect(fs.reads.length).toBeLessThan(12);
+    expect((await store.head("s1")).cursors[path]?.offset).toBe(LINE.length + long.length + NEXT.length);
+  });
+
+  test.each([false, true])("a record too long to read is dropped whole and the next one is read (restarted in the middle of it: %s)", async (restarted) => {
+    const store = new MemoryStore();
+    const start = "x".repeat(MAX_READ_RECORD_BYTES + 200_000);
+    const fs = bigFile(LINE, start);
+    let { bridge } = setup(store, fs);
+    await bridge.openSession(spec);
+    await bridge.idle();
+    expect((await store.head("s1")).cursors[path]?.offset).toBe(LINE.length);
+    fs.append(`end\n${NEXT}`);
+    if (restarted) {
+      ({ bridge } = setup(store, fs));
+      // The agent still runs: the bridge follows its file again.
+      await bridge.openSession({ ...spec, terminal: { writable: true, cols: 80, rows: 24 } });
+    }
+    await bridge.fileChanged(path);
+    await bridge.idle();
+    const dropped = { path, offset: LINE.length, length: start.length + 3 };
+    const records = (await store.readRaw("s1")).map((r) => [r.label, rawRecordText(r)]);
+    expect(records).toEqual([
+      [undefined, LINE.trimEnd()],
+      ["record_dropped", JSON.stringify(dropped)],
+      [undefined, NEXT.trimEnd()],
+    ]);
   });
 });

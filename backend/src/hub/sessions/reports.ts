@@ -1,10 +1,10 @@
 // One durable job follows each delegated input. The outbox freezes the text
 // and ABP input id before sending. A replacement main can take pending mail.
 
-import { type Turn, TurnSchema } from "@agent-bridge/protocol";
+import { type PendingInput, type Turn, TurnSchema } from "@agent-bridge/protocol";
 import { letterParts } from "../../ops/letter.js";
 import type { SqlRunner } from "../../platform/db.js";
-import { REPORT_POLL_MS, REPORT_REPLY_CHARS } from "../../shared/constants.js";
+import { REPORT_DRAFT_MS, REPORT_POLL_MS, REPORT_REPLY_CHARS } from "../../shared/constants.js";
 import type { JobRow } from "../db/repos/jobs.js";
 import { letterDelivery, letterReplies } from "../db/repos/letter.js";
 import { first, int, json, text } from "../db/repos/row.js";
@@ -29,27 +29,31 @@ async function destination(db: SqlRunner, session: string) {
   }
 }
 
-async function resolved(db: SqlRunner, session: string, input: string, wake?: { epoch: number; turn: string }) {
+async function resolved({ db, clock }: SessionDeps, session: string, input: string, wake?: { epoch: number; turn: string }) {
   if (wake) {
     const row = first((await db.query("select turn from abp_turns where session=$1 and epoch=$2 and id=$3", [session, wake.epoch, wake.turn])).rows);
     if (!row) return "cancelled" as const;
     return turnResult(db, session, wake.epoch, TurnSchema.parse(json(row, "turn")));
   }
   const delivery = await letterDelivery(db, session, input);
-  const turn = delivery?.turn;
-  if (!turn || !delivery) {
-    if (delivery?.input.state === "cancelled") return "cancelled";
-    if (!delivery && input.startsWith(REPORT_PREFIX)) return;
-    const closed = first((await db.query("select archived_at::text as at from sessions where id=$1 and archived_at is not null", [session])).rows);
-    if (delivery?.input.state === "failed" || (closed && !delivery)) return { turn: "input/" + input, status: "failed", phase: "final", reply: "The letter did not reach the agent." };
-    // No record tells which turn took the letter, or whether one did. All such letters share one report per closing.
-    if (closed && delivery) return { turn: "unconfirmed/" + text(closed, "at"), status: "unconfirmed", phase: "final", reply: unconfirmed(session), since: delivery.input.updated_at };
-    return;
-  }
-  return turnResult(db, session, delivery.epoch, turn);
+  if (delivery?.turn) return turnResult(db, session, delivery.epoch, delivery.turn);
+  if (!delivery && input.startsWith(REPORT_PREFIX)) return;
+  const closed = first((await db.query("select archived_at::text as at from sessions where id=$1 and archived_at is not null", [session])).rows);
+  return unmatched(session, input, delivery?.input, closed ? text(closed, "at") : undefined, clock.now());
 }
 
-const unconfirmed = (session: string) => `The session closed before Cove could tell what became of a letter you sent. The agent may have handled it. Check with cove read ${session}.`;
+/** What became of a letter that no turn is known for. */
+function unmatched(session: string, input: string, letter: PendingInput | undefined, closed: string | undefined, now: Date) {
+  if (letter?.state === "cancelled") {
+    const over = closed || letter.returned || now.getTime() - Date.parse(letter.updated_at) >= REPORT_DRAFT_MS;
+    return over ? ("cancelled" as const) : undefined;
+  }
+  if (letter?.state === "failed" || (closed && !letter)) return { turn: "input/" + input, status: "failed", phase: "final", reply: "The letter did not reach the agent." };
+  if (!closed || !letter) return;
+  // Nothing tells which turn took the letter, or whether one did. All such letters share one report per closing.
+  const reply = `The session closed before Cove could tell what became of a letter you sent. The agent may have handled it. Check with cove read ${session}.`;
+  return { turn: "unconfirmed/" + closed, status: "unconfirmed", phase: "final", reply, since: letter.updated_at };
+}
 
 /** Whether the recipient already has the result of the session's last turn, and that turn began after `since`. */
 async function heardLast(db: SqlRunner, session: string, recipient: string, since: string) {
@@ -215,7 +219,7 @@ async function processReport(deps: SessionDeps, session: string, input: string):
   if (!row) return done;
   let finished = row.finished === true;
   if (!finished) {
-    const result = await resolved(db, session, input, row.wake_epoch == null ? undefined : { epoch: int(row, "wake_epoch"), turn: text(row, "turn_id") });
+    const result = await resolved(deps, session, input, row.wake_epoch == null ? undefined : { epoch: int(row, "wake_epoch"), turn: text(row, "turn_id") });
     if (result) {
       finished = result === "cancelled" || result.phase === "final";
       if (result !== "cancelled") await reserve(deps, session, input, result, RouteSchema.parse(json(row, "route")));

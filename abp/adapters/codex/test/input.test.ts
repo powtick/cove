@@ -859,6 +859,16 @@ test("two identical /ps rows allow the explicit bulk request only", () => {
   expect(steps.at(-1)?.type).toBe("done");
 });
 
+test("a queue without its edit key does not fit the terminal, and its last row may be cut off", () => {
+  const rows = ["• Queued follow-up inputs", "  ↳ A", "  ↳ B begins"];
+  const draft = ["› 1. The draft ↑", "  2. goes on"];
+  expect(parseScreen(frame(...rows, ...draft))).toMatchObject({ queue: { rows: ["A", "B begins…"], clipped: true }, input: { clipped: true } });
+  // The draft takes all the room. Codex draws the queue again once it is gone.
+  expect(parseScreen(frame(...draft)).queue).toEqual({ rows: [], clipped: true });
+  expect(parseScreen(frame("› short", tierStatus())).queue).toBeUndefined();
+  expect(parseScreen(frame(...rows.slice(0, 2), "    ⇧← edit last queued message", ...draft)).queue).toEqual({ rows: ["A"], edit: "shift+left" });
+});
+
 test("native follow-ups and steers have separate rows and only the recalled text is submitted", () => {
   const working = frame(
     "• Messages to be submitted after next tool call (press esc to interrupt and send immediately)",

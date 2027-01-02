@@ -119,6 +119,11 @@
         },
         "submit": {
           "type": "string"
+        },
+        "clipped": {
+          "description": "The terminal has no room for the whole queue: the last row may be cut off and more may follow it.",
+          "type": "boolean",
+          "const": true
         }
       },
       "required": [

@@ -25,7 +25,7 @@ import {
   type InputStrategy,
   joinPath,
   MAX_HISTORY_DEPTH,
-  MAX_RECORD_BYTES,
+  MAX_READ_RECORD_BYTES,
   manifestOf,
   manifestStatus,
   type NativeSessionInfo,
@@ -54,6 +54,7 @@ import {
   type TextInputRequest,
   type TranscriptFile,
   transcriptAccepts,
+  trimRecord,
 } from "@agent-bridge/adapter";
 import {
   AbpErrorCode,
@@ -268,6 +269,8 @@ type UpgradeFacts = Pick<SessionPatch, (typeof UPGRADE_FIELDS)[number]> & { inpu
 interface FileState extends TranscriptFile {
   cursor: FileCursor;
   buffer: Uint8Array;
+  /** Bytes after the cursor that were thrown away: the start of a record too long to read whole. */
+  skipped: number;
   reading: boolean;
   requestedAt: number;
   /** A read is due regardless of whether the next stat reports growth. */
@@ -464,11 +467,15 @@ interface S {
   readonly deliveryDeadlines: Map<string, { stage: DeliveryStage; atMs: number }>;
   /** Native rows whose only evidence of promotion was disappearing from the queue. */
   readonly inferredSteers: Set<string>;
+  /** Inferred promotions the bridge stopped waiting for. Their rows can still come back. */
+  readonly lapsedSteers: Set<string>;
   /** Queued input ids, in order. */
   queue: string[];
   /** Native rows already attributed on the previous screen, including rows awaiting redraw after delivery. */
   localQueueInput?: boolean;
   visibleQueue?: { id: string; text: string }[];
+  /** Queued rows below the part of the queue the terminal has room for. */
+  hiddenQueue?: Set<string>;
   visibleSteering?: { id: string; text: string }[];
   editingQueue?: boolean;
   /** What each input types, by id (kept while it is not over). */
@@ -1112,6 +1119,7 @@ export class BridgeEngine {
       idem: new Map(),
       deliveryDeadlines: new Map(),
       inferredSteers: new Set(),
+      lapsedSteers: new Set(),
       queue: [],
       inputPlans: new Map(),
       terminalRows: new Set(),
@@ -1414,6 +1422,7 @@ export class BridgeEngine {
       const input = s.tl.inputs.get(id);
       if (!input?.native || input.state !== "sending") s.inferredSteers.delete(id);
     }
+    for (const id of s.lapsedSteers) if (s.tl.inputs.get(id)?.state !== "unknown") s.lapsedSteers.delete(id);
     // The surviving terminal owns its queue. Reconstruct pending plans without retyping them.
     for (const input of s.tl.openInputs()) {
       if (input.native && live) {
@@ -1707,6 +1716,7 @@ export class BridgeEngine {
   #processEnded(s: S, reason?: string, exit?: SessionExit): void {
     this.#endStartupWait(s);
     delete s.visibleQueue;
+    delete s.hiddenQueue;
     delete s.visibleSteering;
     for (const input of s.tl.openInputs()) if (input.native && input.state === "queued") this.#releaseNative(s, input);
     if (s.queue.length) this.#pauseQueue(s, "exited");
@@ -2399,8 +2409,11 @@ export class BridgeEngine {
       const value = data?.ok && isJsonObject(data.value) ? data.value : undefined;
       if (typeof value?.input_id !== "string") return;
       if (record.label === "delivery") {
-        if (value.action === "steering" && value.inferred === true) s.inferredSteers.add(value.input_id);
-        else s.inferredSteers.delete(value.input_id);
+        const id = value.input_id;
+        if (value.action === "unknown" && s.inferredSteers.has(id)) s.lapsedSteers.add(id);
+        else s.lapsedSteers.delete(id);
+        if (value.action === "steering" && value.inferred === true) s.inferredSteers.add(id);
+        else s.inferredSteers.delete(id);
         return;
       }
       if (record.label === "terminal_queue") s.terminalRows.add(value.input_id);
@@ -2902,7 +2915,7 @@ export class BridgeEngine {
   }
 
   /** Changes a pending input and emits it. */
-  #setInput(s: S, id: string, change: Partial<PendingInput>): PendingInput | undefined {
+  #setInput(s: S, id: string, change: Partial<PendingInput>, draft = false): PendingInput | undefined {
     const input = s.tl.inputs.get(id);
     if (!input) return undefined;
     const next: PendingInput = { ...input, ...change, updated_at: this.#at() };
@@ -2912,13 +2925,20 @@ export class BridgeEngine {
     if (next.state !== "failed" && next.state !== "unknown" && change.error === undefined) delete next.error;
     this.#emit(s, { type: "input_updated", input: next });
     const autoReleased = change.error?.name === "timed_out" && s.deliveryDeadlines.get(id)?.stage === "verified";
+    if (next.state === "unknown" && s.inferredSteers.has(id)) s.lapsedSteers.add(id);
+    else if (next.state !== "unknown") s.lapsedSteers.delete(id);
     if (next.state !== "sending") {
       s.deliveryDeadlines.delete(id);
       s.inferredSteers.delete(id);
     }
     // Start or cancel the decoder's late match window at the same point on replay.
     if ((input.state === "sending" && next.state === "unknown") || ((input.state === "unknown" || input.native) && next.state === "cancelled")) {
-      this.#appendRaw(s, "input", { text: JSON.stringify({ kind: "delivery", input_id: id, action: next.state, ...(autoReleased && { auto_released: true }) }) }, { label: "delivery" });
+      this.#appendRaw(
+        s,
+        "input",
+        { text: JSON.stringify({ kind: "delivery", input_id: id, action: next.state, ...(autoReleased && { auto_released: true }), ...(draft && { draft }) }) },
+        { label: "delivery" },
+      );
     }
     if (next.state === "delivered" || next.state === "failed" || next.state === "cancelled") {
       s.inputPlans.delete(id);
@@ -3018,7 +3038,8 @@ export class BridgeEngine {
 
   #native(s: S, id: string, evidence: "native" | "missing" | "steering", index?: number): void {
     const input = s.tl.inputs.get(id);
-    if (!input || !(input.state === "sending" || (input.native && input.state === "queued"))) return;
+    const back = input?.state === "unknown" && s.lapsedSteers.has(id) && evidence !== "missing";
+    if (!input || !(back || input.state === "sending" || (input.native && input.state === "queued"))) return;
     const steer = evidence !== "native";
     const unchanged = input.native && (input.state === "sending") === steer;
     // A lingering preview cannot undo a promotion key or a row seen in the steering area.
@@ -3063,7 +3084,10 @@ export class BridgeEngine {
   }
 
   #rowMatches(s: S, input: PendingInput, text: string): boolean {
-    return queueTextMatches(text, this.#rowText(s, input)) || (input.parts.some((part) => part.type === "image") && queueTextMatches(text, inputText(input.parts)));
+    const own = this.#rowText(s, input);
+    // A row typed at the terminal is known only as the preview first showed it, perhaps cut off.
+    if (s.terminalRows.has(input.id) && own.endsWith("…") && queueTextMatches(own, text)) return true;
+    return queueTextMatches(text, own) || (input.parts.some((part) => part.type === "image") && queueTextMatches(text, inputText(input.parts)));
   }
 
   #terminalRow(s: S, text: string, index: number, kind: "prompt" | "steer"): string {
@@ -3098,6 +3122,8 @@ export class BridgeEngine {
     const allowLocal = s.localQueueInput || (s.spec.reattach !== undefined && s.visibleQueue === undefined);
     if (screen.input.empty) delete s.localQueueInput;
     const native = this.#nativeRows(s);
+    const lapsed = s.tl.openInputs().filter((i) => s.lapsedSteers.has(i.id));
+    const clipped = screen.queue?.clipped === true;
     const used = new Set<string>();
     const visible: { id: string; text: string }[] = [];
     let insertAt = 0;
@@ -3106,6 +3132,11 @@ export class BridgeEngine {
       const same = old && old.text === text && !used.has(old.id) && (previous.length === rows.length || s.tl.inputs.get(old.id)?.state === "queued");
       const match = native.find((i) => !used.has(i.id) && this.#rowMatches(s, i, text));
       let id = same ? old.id : match?.id;
+      const back = id ? undefined : lapsed.find((i) => !used.has(i.id) && this.#rowMatches(s, i, text));
+      if (back) {
+        id = back.id;
+        this.#native(s, id, "native", insertAt);
+      }
       if (!id) {
         const writes = s.tl.openInputs().filter((i) => !used.has(i.id) && i.state === "sending" && canClaim(i, text));
         const sent = writes.find((i) => this.#rowMatches(s, i, text)) ?? (!allowLocal ? writes.find((i) => !i.native && s.deliveryDeadlines.has(i.id)) : undefined);
@@ -3132,7 +3163,7 @@ export class BridgeEngine {
       // The first screen after reattaching may already show a promotion.
       const matches = (i: PendingInput) => !used.has(i.id) && this.#rowMatches(s, i, text);
       const open = s.tl.openInputs().filter((i) => canClaim(i, text));
-      const match = open.find((i) => i.state === "sending" && matches(i)) ?? open.find((i) => i.native && i.state === "queued" && matches(i));
+      const match = open.find((i) => i.state === "sending" && matches(i)) ?? open.find((i) => i.native && i.state === "queued" && matches(i)) ?? lapsed.find(matches);
       const write = match ?? (!allowLocal ? open.find((i) => i.state === "sending" && !i.native && !used.has(i.id) && s.deliveryDeadlines.has(i.id)) : undefined);
       if (!same && !write && !allowLocal) return [];
       const id = same ? old.id : (write?.id ?? this.#terminalRow(s, text, index, "steer"));
@@ -3140,24 +3171,41 @@ export class BridgeEngine {
       used.add(id);
       return [{ id, text }];
     });
+    const hidden = new Set<string>();
+    if (clipped) {
+      const last = Math.max(-1, ...visible.map((row) => s.queue.indexOf(row.id)));
+      for (const i of native) if (!used.has(i.id) && s.queue.indexOf(i.id) > last) hidden.add(i.id);
+      // A prompt the composer let go of joins the end of a queue that has no room to show it.
+      const sent = visible.length > 0 && screen.input.empty ? s.tl.openInputs().find((i) => this.#joinedUnseen(s, i, used)) : undefined;
+      if (sent) {
+        this.#native(s, sent.id, "native");
+        hidden.add(sent.id);
+      }
+    }
+    const before = s.hiddenQueue;
+    s.hiddenQueue = hidden;
     // Only infer a promotion after accounting for both visible areas.
-    const missing = native.filter((i) => !used.has(i.id) && previous.some((row) => row.id === i.id));
+    const missing = native.filter((i) => !used.has(i.id) && !hidden.has(i.id) && (before?.has(i.id) || previous.some((row) => row.id === i.id)));
     if (missing.length) {
       const matched = queueDraftMatches(screen.input, missing.map((i) => this.#rowText(s, i)).join("\n"), "observe");
       // A recall began with an empty composer. Even an unreadable new draft
       // accounts for the vanished targets, but cannot be cleared or returned.
       for (const i of missing) {
         const inDraft = screen.input.empty === false && recalled.some((row) => row.id === i.id) && !steering.some((text) => this.#rowMatches(s, i, text));
-        if (matched || inDraft) this.#setInput(s, i.id, { state: "cancelled" });
+        if (matched || inDraft) this.#setInput(s, i.id, { state: "cancelled" }, true);
         else this.#native(s, i.id, "missing");
       }
       this.#renumber(s);
     }
     for (const i of s.tl.openInputs()) {
       if (!i.native) continue;
-      if (used.has(i.id)) s.deliveryDeadlines.delete(i.id);
+      if (used.has(i.id) || s.hiddenQueue?.has(i.id)) s.deliveryDeadlines.delete(i.id);
       else if (i.state === "sending" && !s.deliveryDeadlines.has(i.id)) this.#awaitDelivery(s, i.id, "taken");
     }
+  }
+
+  #joinedUnseen(s: S, input: PendingInput, used: ReadonlySet<string>): boolean {
+    return input.state === "sending" && !input.native && !used.has(input.id) && s.inputPlans.get(input.id)?.kind === "prompt" && s.deliveryDeadlines.has(input.id);
   }
 
   #withdraw(s: S, rows: PendingInput[], returned: boolean): PendingInput[] {
@@ -4203,6 +4251,7 @@ export class BridgeEngine {
       ...(request.key === undefined ? {} : { key: request.key }),
       cursor,
       buffer: new Uint8Array(),
+      skipped: 0,
       reading: false,
       requestedAt: 0,
       readPending: false,
@@ -4244,8 +4293,10 @@ export class BridgeEngine {
     if (!file.readPending || (s.phase !== "ready" && s.phase !== "recording" && !s.redecoding)) return;
     file.reading = true;
     file.readPending = false;
-    file.requestedAt = file.checking ? 0 : file.cursor.offset + file.buffer.length;
-    this.#out.push({ type: "read_file", path: file.path, offset: file.requestedAt, length: this.#readChunk(), session: s.id });
+    file.requestedAt = file.checking ? 0 : file.cursor.offset + file.skipped + file.buffer.length;
+    // A long record is read in growing pieces, so that its start is not copied and searched over and over.
+    const length = file.checking ? this.#readChunk() : Math.max(this.#readChunk(), file.buffer.length);
+    this.#out.push({ type: "read_file", path: file.path, offset: file.requestedAt, length, session: s.id });
   }
 
   #fileOf(path: string): { s: S; file: FileState } | undefined {
@@ -4270,7 +4321,7 @@ export class BridgeEngine {
     file.statting = false;
     file.lastPollMs = this.#nowMs;
     if (size === undefined) return this.#continueFile(s, file);
-    const end = file.cursor.offset + file.buffer.length;
+    const end = file.cursor.offset + file.skipped + file.buffer.length;
     const replaced = file.cursor.file_id !== undefined && fileId !== undefined && fileId !== file.cursor.file_id;
     const check = file.checking;
     if (check || size < file.cursor.offset || replaced) {
@@ -4313,11 +4364,13 @@ export class BridgeEngine {
       this.#diagnostic({ code: "transcript_reset", severity: "info", session: s.id, message: `${file.path} was replaced or truncated; reading it again`, data: { path: file.path } });
       file.cursor = { offset: 0, ...(check.fileId === undefined ? {} : { file_id: check.fileId }) };
       file.buffer = new Uint8Array();
+      file.skipped = 0;
       this.#storeCursor(s, file);
       return this.#requestRead(s, file);
     }
     if (bytes.length > 0) {
       file.buffer = concatBytes(file.buffer, bytes);
+      this.#skipRecord(s, file);
       let result: SplitResult;
       try {
         result = split(file.buffer, file);
@@ -4335,24 +4388,66 @@ export class BridgeEngine {
         // Stored before a restart whose cursor was not stored: the decoder has it already.
         if (start <= (s.storedStarts.get(file.path) ?? -1)) continue;
         s.storedStarts.set(file.path, start);
-        if (record.length > MAX_RECORD_BYTES) {
-          this.#appendRaw(s, "transcript", { text: JSON.stringify({ path: file.path, offset: start, length: record.length }) }, { label: "record_dropped" });
-          this.#diagnostic({ code: "record_dropped", severity: "warning", session: s.id, message: `a ${record.length}-byte record in ${file.path} was dropped` });
-        } else {
-          this.#appendRaw(s, "transcript", rawDataFromBytes(record), {
+        const kept = this.#trimRecord(s, file.path, record);
+        if (kept === undefined) this.#dropRecord(s, file.path, start, record.length);
+        else {
+          this.#appendRaw(s, "transcript", rawDataFromBytes(kept), {
             label: file.role === "main" ? undefined! : file.key === undefined ? file.role : `${file.role}:${file.key}`,
             file: { path: file.path, offset: start },
           });
         }
       }
-      // A record that grows past the limit without ending is dropped whole as well.
-      if (result.consumed === 0 && file.buffer.length > MAX_RECORD_BYTES) result = { records: [], consumed: file.buffer.length };
+      // The cursor stays before a record that is too long, so that a restart does not begin in the middle of it.
+      if (result.consumed === 0 && file.buffer.length > MAX_READ_RECORD_BYTES) {
+        file.skipped += file.buffer.length;
+        file.buffer = new Uint8Array();
+      }
       file.buffer = file.buffer.slice(result.consumed);
       file.cursor = { ...file.cursor, offset: file.cursor.offset + result.consumed };
       if (result.consumed > 0) this.#storeCursor(s, file);
     }
     if (bytes.length >= this.#readChunk()) file.readPending = true;
     this.#continueFile(s, file);
+  }
+
+  /** Goes on past the end of a record whose start was thrown away. */
+  #skipRecord(s: S, file: FileState): void {
+    if (file.skipped === 0) return;
+    const end = file.buffer.indexOf(0x0a);
+    if (end < 0) {
+      file.skipped += file.buffer.length;
+      file.buffer = new Uint8Array();
+      return;
+    }
+    const start = file.cursor.offset;
+    const length = file.skipped + end;
+    if (start > (s.storedStarts.get(file.path) ?? -1)) {
+      s.storedStarts.set(file.path, start);
+      this.#dropRecord(s, file.path, start, length);
+    }
+    file.buffer = file.buffer.slice(end + 1);
+    file.skipped = 0;
+    file.cursor = { ...file.cursor, offset: start + length + 1 };
+    this.#storeCursor(s, file);
+  }
+
+  /** A record as it is stored: image data that does not fit is left out. Nothing when the rest is too large as well. */
+  #trimRecord(s: S, path: string, record: Uint8Array): Uint8Array | undefined {
+    const kept = record.length > MAX_READ_RECORD_BYTES ? undefined : trimRecord(record);
+    if (kept && kept.length < record.length) {
+      this.#diagnostic({
+        code: "record_trimmed",
+        severity: "info",
+        session: s.id,
+        message: `${record.length - kept.length} bytes of image data in a ${record.length}-byte record in ${path} were left out`,
+      });
+    }
+    return kept;
+  }
+
+  #dropRecord(s: S, path: string, offset: number, length: number): void {
+    this.#appendRaw(s, "transcript", { text: JSON.stringify({ path, offset, length }) }, { label: "record_dropped" });
+    this.#diagnostic({ code: "record_dropped", severity: "warning", session: s.id, message: `a ${length}-byte record in ${path} was dropped` });
   }
 
   // ------------------------------------------------------------------ other sessions' files (a fork's history)
@@ -4415,7 +4510,8 @@ export class BridgeEngine {
         let at = 0;
         for (const record of result.records) {
           const start = indexOfRecord(read.buffer, record, at);
-          if (record.length <= MAX_RECORD_BYTES) this.#appendRaw(s, "transcript", rawDataFromBytes(record), { label: `base:${read.native}`, file: { path, offset: read.offset + start } });
+          const kept = this.#trimRecord(s, path, record);
+          if (kept) this.#appendRaw(s, "transcript", rawDataFromBytes(kept), { label: `base:${read.native}`, file: { path, offset: read.offset + start } });
           at = start + record.length;
         }
         read.buffer = read.buffer.slice(result.consumed);

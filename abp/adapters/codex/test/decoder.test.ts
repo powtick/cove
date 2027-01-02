@@ -9,7 +9,7 @@ import { join } from "node:path";
 
 import { decoderName, lastIndex, resolveProfile } from "@agent-bridge/adapter";
 import { blankSession, decodeSnapshot } from "@agent-bridge/conformance";
-import { type RawRecord, RawRecordSchema, rawRecordText } from "@agent-bridge/protocol";
+import { type ItemBody, type RawRecord, RawRecordSchema, rawRecordText } from "@agent-bridge/protocol";
 
 import { cellCalls, codex, codexDecoder, HOOK_EVENTS, ITEM_TYPES, LINE_TYPES, lineKey, parseApplyPatch } from "../src/index.js";
 
@@ -1138,4 +1138,35 @@ test("a successful native update_plan exposes its steps without starting plan ap
   call("clear", []);
   result("clear");
   expect(decode(log.records).session.todos?.entries).toEqual([]);
+});
+
+test("a queue given back after an interrupt and sent as one message delivers each of its inputs", () => {
+  const log = meta(new Log());
+  const letters = {
+    a: ["Look at this  /tmp/shot-a.png  </letter>", "Look at this  [Image #1]  </letter>"],
+    b: ["No image", "No image"],
+    c: ["Two\n/tmp/b.png /tmp/c.png", "Two\n[Image #2] [Image #3]"],
+  };
+  for (const [id, [text]] of Object.entries(letters)) {
+    log.input("prompt", { input_id: id, text, ext: { _from: id } });
+    log.input("delivery", { input_id: id, action: "native" });
+  }
+  for (const id of Object.keys(letters)) log.input("delivery", { input_id: id, action: "steering", inferred: true });
+  const text = [...Object.values(letters).map(([, recorded]) => recorded), "and my own line"].join("\n");
+  log.event({ type: "task_started", turn_id: "t1", turn_attribution: { turn_trigger: "user" } });
+  const images = [1, 2, 3].map((n) => ({ type: "local_image", path: `/tmp/codex-clipboard-${n}.png` }));
+  log.event({ type: "item_completed", turn_id: "t1", item: { type: "UserMessage", id: "u1", content: [...images, { type: "text", text }] } });
+  const snapshot = decode(log.records);
+  const seq = log.records.at(-1)!.seq;
+  const messages = snapshot.items.flatMap(({ id, body, ext }) => {
+    const message = body.type === "user_message" ? (body as Extract<ItemBody, { type: "user_message" }>) : undefined;
+    return message ? [[id, message.input_id, message.origin, message.text, message.attachments?.map((a) => a.ref) ?? [], ext]] : [];
+  });
+  expect(messages).toEqual([
+    ["u1", "a", "client", letters.a[1], [`raw:${seq}:0`], { _from: "a" }],
+    ["u1-part-1", "b", "client", "No image", [], { _from: "b" }],
+    ["u1-part-2", "c", "client", letters.c[1], [`raw:${seq}:1`, `raw:${seq}:2`], { _from: "c" }],
+    ["u1-part-3", undefined, "terminal", "and my own line", [], undefined],
+  ]);
+  expect(snapshot.turns.map((t) => t.input)).toEqual(["a"]);
 });

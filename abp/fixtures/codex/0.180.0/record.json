@@ -3,7 +3,7 @@
   "version": "0.180.0",
   "platform": "linux-x64",
   "model": "gpt-6-luna low",
-  "date": "2026-12-31T21:20:23.476Z",
+  "date": "2027-01-02T02:56:01.919Z",
   "scenarios": [
     {
       "scenario": "prompt-and-answer",
@@ -267,6 +267,10 @@
     },
     {
       "scenario": "apply-patch",
+      "ok": true
+    },
+    {
+      "scenario": "queue-returned",
       "ok": true
     }
   ],

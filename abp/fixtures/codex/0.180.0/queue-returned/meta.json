@@ -1,0 +1,26 @@
+{
+  "agent": "codex",
+  "agent_version": "0.180.0",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "Six inputs queued through the client while a turn runs, a draft that leaves no room for all of them, then an interrupt at the terminal: Codex puts the queue back into the composer and Enter sends it as one message.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "gpt-6-luna low",
+  "permissions": "allow",
+  "session": "01a2d453-17e3-72ef-9105-0d8dc7bf0c14",
+  "notes": [
+    "animations off (tui.animations=false)",
+    "session/prompt: ok",
+    "session/prompt: ok",
+    "session/prompt: ok",
+    "session/prompt: ok",
+    "session/prompt: ok",
+    "session/prompt: ok"
+  ]
+}

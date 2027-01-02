@@ -144,7 +144,7 @@ export const echo = defineAgent({
               const steering = screen.lines.flatMap((line) => (line.startsWith("steering: ") ? [line.slice(10)] : []));
               const typed = last.startsWith(">") ? last.slice(1).trim() : undefined;
               return {
-                ...(rows.length || steering.length ? { queue: { rows, steering } } : {}),
+                ...(rows.length || steering.length ? { queue: { rows, steering, ...(screen.lines.includes("queue clipped") && { clipped: true as const }) } } : {}),
                 ...(typed === undefined ? {} : { input: { ready: true, empty: typed === "", ...(typed === "" ? {} : { text: typed }) } }),
                 busy: last.includes("working"),
               };

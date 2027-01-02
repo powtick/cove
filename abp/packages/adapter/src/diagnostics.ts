@@ -18,6 +18,7 @@ export const DIAGNOSTIC_CODES = [
   "hook_hold_expired",
   "foreign_native_id",
   "record_dropped",
+  "record_trimmed",
   "adapter_failed",
   "session_refused",
   "store_failed",

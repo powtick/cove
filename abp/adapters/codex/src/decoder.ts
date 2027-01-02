@@ -96,7 +96,7 @@ import {
 import { STOPPING_TERMINALS } from "./screen.js";
 
 /** Version of the terminal decoder, stamped into item sources. */
-export const DECODER_VERSION = "1.1.13";
+export const DECODER_VERSION = "1.1.14";
 
 /** How long a plan menu that left the screen waits for what Codex does next (implement, or stay in plan mode). */
 export const PLAN_ANSWER_MS = 5_000;
@@ -240,6 +240,18 @@ function windowName(minutes: number | undefined): string {
 /** The title of a web search: what it looks for, or that it looks. */
 const searchTitle = (query: string | undefined): string => (query ? `Search the web: ${query}` : "Search the web");
 
+/** Codex numbers the images of a message from 1, in order. One that no part names stays with the first. */
+function imagesByMessage(messages: readonly string[], images: readonly Attachment[]): Attachment[][] {
+  const named = messages.map((text) => new Set([...text.matchAll(/\[Image #(\d+)\]/g)].map((m) => Number(m[1]))));
+  const owner = images.map((_, i) =>
+    Math.max(
+      0,
+      named.findIndex((numbers) => numbers.has(i + 1)),
+    ),
+  );
+  return messages.map((_, n) => images.filter((_, i) => owner[i] === n));
+}
+
 /** Makes the terminal decoder for one session. */
 export function codexDecoder(name: string, agentVersion?: string): Decoder {
   return new CodexDecoder(name, agentVersion);
@@ -255,6 +267,8 @@ class CodexDecoder implements Decoder {
   /** Turns by id, in the order they started (a rewind removes a suffix of this order). */
   readonly #turns = new Map<string, TurnRec>();
   readonly #ledger = new InputLedger(inputMatchText);
+  /** The last turn was interrupted and nothing was sent since: the next message can hold the whole queue. */
+  #queueReturned = false;
   /** A slash command whose turn has not started yet (its user message goes into it). */
   #command: { text: string; seq: number; at: string } | undefined;
 
@@ -1015,6 +1029,7 @@ class CodexDecoder implements Decoder {
         const id = str(payload.turn_id);
         if (id !== undefined && this.#tracker.current?.id !== id && this.#turns.has(id)) return;
         this.#endTurn(at, "interrupted", "transcript", { stop_reason: "cancelled" });
+        this.#queueReturned = true;
         return;
       }
       case "item_completed":
@@ -1548,7 +1563,10 @@ class CodexDecoder implements Decoder {
     });
     if (this.#planGone && text.trim() === IMPLEMENT) this.#planSettled("allow", at);
     // A client's input, or feedback a client's answer sent after staying in plan mode.
-    const delivered = this.#replaying ? {} : this.#ledger.clientMessage(text);
+    // After an interrupt Codex puts its whole queue back into the composer, and sends it as one message.
+    const messages = this.#replaying ? [text] : this.#ledger.merged(text, this.#queueReturned);
+    this.#queueReturned = false;
+    const delivered = this.#replaying ? {} : this.#ledger.clientMessage(messages[0]!);
     const matched = delivered.input;
     let turn: string;
     const rec = turnId === undefined ? undefined : this.#turns.get(turnId);
@@ -1570,18 +1588,23 @@ class CodexDecoder implements Decoder {
         this.#core.emit(event);
       }
     }
-    this.#core.put(
-      this.#core.newItem(
-        id,
-        turn,
-        { kind: "user" },
-        this.#userBody(text, (matched && !matched.terminal) || delivered.answer ? "client" : "terminal", steer ? "steer" : "prompt", matched?.input_id, attachments),
-        text,
-        record,
-        at,
-        matched?.ext ? { ext: matched.ext } : {},
-      ),
-    );
+    const pictures = messages.length > 1 ? imagesByMessage(messages, attachments) : [attachments];
+    for (const [n, message] of messages.entries()) {
+      const delivery = n === 0 ? delivered : this.#ledger.clientMessage(message);
+      const input = delivery.input;
+      this.#core.put(
+        this.#core.newItem(
+          n === 0 ? id : `${id}-part-${n}`,
+          turn,
+          { kind: "user" },
+          this.#userBody(message, (input && !input.terminal) || delivery.answer ? "client" : "terminal", steer ? "steer" : "prompt", input?.input_id, pictures[n]!),
+          message,
+          record,
+          at,
+          input?.ext ? { ext: input.ext } : {},
+        ),
+      );
+    }
   }
 
   /** A nested command's result: it goes into the cell that ran it. */

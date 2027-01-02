@@ -338,7 +338,7 @@ export function parseScreen(screen: ScreenSnapshot): ScreenState {
     ...(mode ? { mode } : {}),
     ...(plan === undefined ? {} : { settings: { collaboration: plan ? "plan" : "default" } }),
   };
-  const queue = nativeQueue(screen.lines, input.top);
+  const queue = nativeQueue(screen.lines, input.top, input.box?.clipped === true);
   return { ...(queue ? { queue } : {}), input: input.box, ...(Object.keys(observed).length > 0 ? { observed } : {}), busy: seen.busy };
 }
 
@@ -419,7 +419,7 @@ export const rewound = (screen: ScreenSnapshot | undefined): boolean => (screen?
 /** Native acknowledgement of the bulk command. */
 export const STOPPING_TERMINALS = "Stopping all background terminals.";
 
-function nativeQueue(lines: readonly string[], top: number): ScreenState["queue"] {
+function nativeQueue(lines: readonly string[], top: number, tall: boolean): ScreenState["queue"] {
   const rows: string[] = [];
   const steering: string[] = [];
   const hint = lines
@@ -446,6 +446,9 @@ function nativeQueue(lines: readonly string[], top: number): ScreenState["queue"
     else if (/^ {4}\S/.test(line) && group.length) group[group.length - 1] += "\n" + line.slice(4).trimEnd();
     else if (line.trim()) group = undefined;
   }
-  if (!rows.length && !steering.length && (!hint || hint === "tab")) return;
-  return { rows, ...(steering.length ? { steering } : {}), ...(edit ? { edit } : {}), ...(hint ? { submit: queueShortcut(hint, "tab") } : {}) };
+  // The edit key is the last line of the queue. Without it the rows do not all fit above the composer.
+  const clipped = !edit && (rows.length > 0 || tall);
+  if (!rows.length && !steering.length && !clipped && (!hint || hint === "tab")) return;
+  if (clipped && rows.length && !rows.at(-1)!.endsWith("…")) rows.push(`${rows.pop()}…`);
+  return { rows, ...(clipped ? { clipped: true as const } : {}), ...(steering.length ? { steering } : {}), ...(edit ? { edit } : {}), ...(hint ? { submit: queueShortcut(hint, "tab") } : {}) };
 }

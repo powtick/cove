@@ -317,6 +317,10 @@ test.each(["local", "remote"])("a %s stop merges the queue with the existing dra
   await screen("> A B my draft");
   expect(phone.snapshot(session).inputs).toEqual([]);
   expect(world.typed(session)).not.toContain("\x15");
+  // Sent from the composer, a message still says which input it was.
+  await echoScript.deliver!(world, session, "A");
+  expect(phone.snapshot(session).items.at(-1)?.body).toMatchObject({ type: "user_message", text: "A", input_id: "A" });
+  expect(await phone.call("session/prompt", { session, input_id: "A", parts: [{ type: "text", text: "A" }] })).toMatchObject({ replayed: true, state: "cancelled" });
 });
 
 test("a successful stop is acknowledged even when the restored content cannot be cleared", async () => {
@@ -546,4 +550,76 @@ test("a user message delivers a restored native row without a second write", asy
   expect(await prompt("A")).toMatchObject({ replayed: true, state: "delivered" });
   expect(phone.snapshot(session).inputs).toMatchObject([{ id: "B", state: "queued", position: 1 }]);
   expect(world.typed(session)).toBe("A\tB\t");
+});
+
+const states = (client: { snapshot(session: string): { inputs: readonly { id: string; state: string; position?: number | undefined; native?: boolean | undefined }[] } }, session: string) =>
+  client.snapshot(session).inputs.map((i) => [i.id, i.state, i.position, !!i.native]);
+
+test("rows the terminal has no room for stay queued, and count as taken only once the whole queue shows them gone", async () => {
+  const { world, session, phone, screen } = await nativeSession();
+  const queued = [
+    ["A", "queued", 1, true],
+    ["B", "queued", 2, true],
+  ];
+  await screen("queued: A\nqueue clipped\n> a tall draft");
+  await world.advance(700_000);
+  expect(states(phone, session)).toEqual(queued);
+  await screen("queued: A\nqueued: B\n> draft");
+  expect(states(phone, session)).toEqual(queued);
+  await screen("queued: A\nqueue clipped\n> a tall draft");
+  await screen("queued: A\n> draft");
+  expect(states(phone, session).sort()).toEqual([
+    ["A", "queued", 1, true],
+    ["B", "sending", undefined, true],
+  ]);
+  expect(world.typed(session)).toBe("A\tB\t");
+});
+
+test("a prompt sent into a queue that has no room for it is not given up", async () => {
+  const { world, session, phone, screen, prompt } = await nativeSession();
+  await screen("queued: A\nqueue clipped\n>");
+  await prompt("C");
+  expect(world.typed(session)).toBe("A\tB\tC\t");
+  await screen("queued: A\nqueue clipped\n> ");
+  await world.advance(60_000);
+  expect(states(phone, session).at(-1)).toEqual(["C", "queued", 3, true]);
+  await screen("queued: A\nqueued: B\nqueued: C\n>");
+  expect(states(phone, session).map(([id]) => id)).toEqual(["A", "B", "C"]);
+});
+
+test.each([false, true])("a row that comes back after the bridge stopped waiting for it is queued again (restarted: %s)", async (restarted) => {
+  const first = await nativeSession();
+  const { session } = first;
+  await first.screen("queued: B\n>");
+  await first.world.advance(700_000);
+  expect(states(first.phone, session).find(([id]) => id === "A")).toEqual(["A", "unknown", undefined, false]);
+  let world = first.world;
+  let client = first.phone;
+  if (restarted) {
+    world = first.world.restart();
+    await world.open({ ...first.world.specs.get(session)!, reattach: { run: first.phone.snapshot(session).session.run!.id } });
+    client = await world.connect("desk");
+    await client.subscribe(session);
+  }
+  await world.screen(session, screenFromText(80, 24, "queued: A\nqueued: B\n>"));
+  expect(states(client, session).sort()).toEqual([
+    ["A", "queued", 1, true],
+    ["B", "queued", 2, true],
+  ]);
+  await echoScript.deliver!(world, session, "A");
+  expect(states(client, session)).toEqual([["B", "queued", 1, true]]);
+  expect(world.typed(session)).toBe(restarted ? "" : "A\tB\t");
+});
+
+test("a row typed at the terminal stays one row when more of it comes into view", async () => {
+  const { world, session, phone, screen } = await nativeSession();
+  for (const row of ["typed…\nqueue clipped", "typed here…", "typed here at the desk"]) {
+    await world.bridge.onLocalInput(session);
+    await screen(`queued: A\nqueued: B\nqueued: ${row}\n>`);
+  }
+  expect(states(phone, session).map(([id, state]) => [String(id).startsWith("terminal-") ? "terminal" : id, state])).toEqual([
+    ["A", "queued"],
+    ["B", "queued"],
+    ["terminal", "queued"],
+  ]);
 });

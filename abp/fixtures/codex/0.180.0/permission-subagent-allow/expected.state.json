@@ -716,7 +716,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.13",
+        "decoder_version": "1.1.14",
         "channel": "transcript",
         "records": [
           23
@@ -767,7 +767,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.13",
+        "decoder_version": "1.1.14",
         "channel": "transcript",
         "records": [
           26,
@@ -807,7 +807,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.13",
+        "decoder_version": "1.1.14",
         "channel": "transcript",
         "records": [
           36,
@@ -837,7 +837,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.13",
+        "decoder_version": "1.1.14",
         "channel": "transcript",
         "records": [
           66
@@ -892,7 +892,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.13",
+        "decoder_version": "1.1.14",
         "channel": "transcript",
         "records": [
           70,
@@ -920,7 +920,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.13",
+        "decoder_version": "1.1.14",
         "channel": "hook",
         "records": [
           72
@@ -948,7 +948,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.13",
+        "decoder_version": "1.1.14",
         "channel": "transcript",
         "records": [
           88
@@ -973,7 +973,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.13",
+        "decoder_version": "1.1.14",
         "channel": "transcript",
         "records": [
           99
@@ -1035,7 +1035,7 @@
       "created_at": "2026-12-31T21:16:38.220Z",
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.13",
+        "decoder_version": "1.1.14",
         "channel": "hook",
         "records": [
           72

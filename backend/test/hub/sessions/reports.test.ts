@@ -13,7 +13,7 @@ import { reportJobHandlers } from "../../../src/hub/sessions/reports.js";
 import { starterOf, tellEnd } from "../../../src/hub/sessions/starter.js";
 import { beginMove } from "../../../src/hub/topics/moving.js";
 import { COVE_EXT } from "../../../src/ops/types/session.js";
-import { REPORT_WAIT_MS } from "../../../src/shared/constants.js";
+import { REPORT_DRAFT_MS, REPORT_WAIT_MS } from "../../../src/shared/constants.js";
 import { ids, now } from "../../contract/fixtures.js";
 import { hubDatabaseTemplate } from "../../contract/hub-database.js";
 import { type TestDatabase, useDatabaseTemplate } from "../../db/database.js";
@@ -269,6 +269,25 @@ test("a later turn that was not reported to the sender does not hide an unmatche
   await close("B");
   expect(await processInput("B", "one")).toBe("done");
   expect(bodies()[0]).toContain("unconfirmed");
+});
+
+test("a letter whose text went back into the composer is reported once that draft was sent", async () => {
+  for (const input of ["sent", "dropped", "given back"]) await delegate("A", "B", input);
+  const at0 = at;
+  await letter("sent", "cancelled", later(0));
+  await letter("dropped", "cancelled", later(0));
+  await deps.db.query("insert into abp_events values('B',1,$1,$2)", [++seq, JSON.stringify({ event: { input: { id: "given back", state: "cancelled", returned: true, updated_at: now } } })]);
+  expect(await processInput("B", "given back")).toBe("done");
+  for (const input of ["sent", "dropped"]) expect(await processInput("B", input)).toBe("again");
+  // The message names the letter, which itself stays cancelled.
+  await turn("B", "sent", "t");
+  await letter("sent", "cancelled", later(0));
+  expect(await processInput("B", "sent")).toBe("done");
+  expect(bodies()).toHaveLength(1);
+  expect(bodies()[0]).toContain("completed");
+  at = at0 + REPORT_DRAFT_MS;
+  expect(await processInput("B", "dropped")).toBe("done");
+  expect(sent).toHaveLength(1);
 });
 
 test("a letter that never reached the agent is still reported as failed, with the reason", async () => {

@@ -195,6 +195,55 @@ export default function record(kit: RecordKit): RecordProfile {
           await r.exit();
         },
       },
+      {
+        name: "queue-returned",
+        description:
+          "Six inputs queued through the client while a turn runs, a draft that leaves no room for all of them, then an interrupt at the terminal: Codex puts the queue back into the composer and Enter sends it as one message.",
+        async run(r) {
+          await r.launch({ mode: "new" });
+          await r.ready();
+          await r.agent.dialect.afterStart?.(r);
+          const mark = r.oscMark();
+          const started = r.hookMark();
+          // A quiet turn: the bridge sees the screen once it settles.
+          await r.submit("Run the shell command `sleep 60`, then reply with the word FIRST.");
+          await r.toolRunning(mark, started);
+          await r.rec.until("the bridge to see the agent work", () => r.rec.engine.session(r.main)?.state.activity === "working", 30_000);
+          const words = ["ONE", "TWO", "THREE", "FOUR", "FIVE", "SIX"];
+          for (const word of words)
+            await r.client("session/prompt", {
+              session: r.main,
+              input_id: `queued-${word.toLowerCase()}`,
+              parts: [{ type: "text", text: `Say the word ${word}.\nUse capital letters.\nAdd nothing.` }],
+              when_busy: "queue",
+              ext: { _test: { from: word } },
+            });
+          await r.waitScreen(/Say the word SIX/, 20_000);
+          await r.snap("queued");
+          for (let line = 1; line <= 24; line++) {
+            r.type(`draft line ${line}`);
+            r.keys("ctrl+j");
+          }
+          await r.waitScreen(/draft line 24/, 10_000);
+          await r.p().emulator.drained();
+          await r.snap("clipped");
+          r.keys("ctrl+c");
+          await r.waitScreenGone(/draft line/, 10_000);
+          await r.waitScreen(/Say the word SIX/, 10_000);
+          await r.snap("drawn-again");
+          r.keys("escape");
+          await r.waitScreen(/[›»] Say the word ONE/, 20_000);
+          await r.p().emulator.drained();
+          await r.snap("returned");
+          const sent = r.oscMark();
+          const hooks = r.hookMark();
+          r.keys("enter");
+          await r.turnDone(sent, hooks);
+          await r.quiet();
+          await r.snap("answered");
+          await r.exit();
+        },
+      },
     ],
     adapter: codex,
     short: "codex",

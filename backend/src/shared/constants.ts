@@ -432,3 +432,5 @@ export const CARD = { blocks: 64, items: 100, label: 256, title: 4096, verb: 16,
 export const REPORT_POLL_MS = 3000;
 export const REPORT_WAIT_MS = 12000;
 export const REPORT_REPLY_CHARS = 2000;
+/** How long a cancelled letter can still be sent from the composer its text went back to. */
+export const REPORT_DRAFT_MS = 10 * MINUTE_MS;

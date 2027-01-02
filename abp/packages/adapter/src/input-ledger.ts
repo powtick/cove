@@ -30,6 +30,8 @@ export interface InputRecordData {
   readonly action?: string;
   /** A steering record inferred only from a missing row. A later native record can correct it. */
   readonly inferred?: boolean;
+  /** A cancelled input whose text is back in the composer. The person can still send it. */
+  readonly draft?: boolean;
   /** For a finished rewind (`action: "done"`): the first turn it removed. */
   readonly to?: string;
   /** For a finished fork inside the agent's UI (`kind: "fork"`, `action: "done"`): the original session's native id. */
@@ -58,6 +60,8 @@ const MATCH_WINDOW_MS = 60_000;
 export const TAKEN_TIMEOUT_MS = 10 * 60_000;
 
 interface Candidate {
+  /** Its place in write order. */
+  readonly order: number;
   readonly message: ClientMessage;
   /** Actions type adapter-specific keys and have no text to compare. */
   readonly text: string | undefined;
@@ -65,11 +69,18 @@ interface Candidate {
   readonly lateWindowMs: number;
   expiresAt: number;
   state: "written" | "taken" | "unknown" | "released" | "native" | "steering";
+  /** Its row only disappeared from the queue: no proof that the agent took it. */
+  inferred?: boolean;
+  /** The bridge stopped waiting for it, but its text can still arrive: the agent holds the row, or the person the draft. */
+  lapsed?: "inferred" | "draft" | undefined;
 }
 
 /** Match recorded user messages to writes, including steers that overtake queued prompts. */
 export class InputLedger {
   readonly #pending: Candidate[] = [];
+  /** Writes local typing made uncertain. The agent's queue can still show that it has them. */
+  readonly #aside = new Map<string, Candidate>();
+  #order = 0;
   readonly #answers = new Map<string, Ext>();
   readonly #unmatched: string[] = [];
 
@@ -87,6 +98,7 @@ export class InputLedger {
         if (pending.state === "native" || pending.state === "steering") continue;
         this.#recordUnmatched(pending);
         this.#pending.splice(i, 1);
+        if (pending.state === "written" && pending.message.input) this.#aside.set(pending.message.input.input_id, pending);
       }
       return;
     }
@@ -95,12 +107,25 @@ export class InputLedger {
     // A long delivery timeout can put this transition exactly at the initial expiry.
     // Apply it before aging candidates, without reopening a spent match.
     if (data?.kind === "delivery" && typeof data.input_id === "string") {
+      const aside = this.#aside.get(data.input_id);
+      if (aside) {
+        this.#aside.delete(data.input_id);
+        if (data.action === "native" || data.action === "steering") this.#pending.splice(this.#pending.filter((p) => p.order < aside.order).length, 0, aside);
+      }
       const index = this.#pending.findIndex((p) => p.message.input?.input_id === data.input_id);
       const pending = this.#pending[index];
-      if (pending && data.action === "cancelled") this.#pending.splice(index, 1);
-      else if (pending && (data.action === "native" || data.action === "steering")) {
+      if (pending && data.action === "cancelled" && data.draft !== true) this.#pending.splice(index, 1);
+      else if (pending && data.action === "cancelled") {
+        pending.state = "steering";
+        pending.expiresAt = Infinity;
+        pending.lapsed = "draft";
+      } else if (pending && (data.action === "native" || data.action === "steering")) {
         pending.state = data.action;
         pending.expiresAt = Infinity;
+        pending.inferred = data.inferred === true;
+        pending.lapsed = undefined;
+      } else if (pending?.inferred && data.action === "unknown") {
+        pending.lapsed = "inferred";
       } else if (pending && data.action === "unknown" && pending.state !== "unknown" && pending.state !== "released") {
         pending.state = data.auto_released === true && now !== undefined && Number.isFinite(now) ? "released" : "unknown";
         if (now !== undefined) pending.expiresAt = now + pending.lateWindowMs;
@@ -135,10 +160,11 @@ export class InputLedger {
     // deadline. A new identical submission owns any text-only confirmation.
     for (let i = this.#pending.length - 1; i >= 0; i--) {
       const old = this.#pending[i]!;
-      if (old.state === "unknown" || (old.state === "released" && (normalized === undefined || old.text === normalized))) this.#pending.splice(i, 1);
+      const same = normalized === undefined || old.text === normalized;
+      if (old.state === "unknown" || (same && (old.state === "released" || old.lapsed))) this.#pending.splice(i, 1);
     }
     const expiresAt = now === undefined ? Infinity : now + Math.max(MATCH_WINDOW_MS, timeoutMs);
-    this.#pending.push({ message, original: text, text: normalized, expiresAt, lateWindowMs: Math.max(TAKEN_TIMEOUT_MS, timeoutMs), state: "written" });
+    this.#pending.push({ order: this.#order++, message, original: text, text: normalized, expiresAt, lateWindowMs: Math.max(TAKEN_TIMEOUT_MS, timeoutMs), state: "written" });
   }
 
   /** Queue evidence can precede earlier user lines. Reserve one input per enqueue without consuming its user message. */
@@ -166,6 +192,8 @@ export class InputLedger {
       if (steer >= 0) index = steer;
     }
     if (index >= 0) return this.#pending.splice(index, 1)[0]!.message;
+    // The composer was sent with another text, so the draft is gone.
+    for (let i = this.#pending.length - 1; i >= 0; i--) if (this.#pending[i]!.lapsed === "draft") this.#pending.splice(i, 1);
     const first = this.#pending[0];
     if (first && first.state !== "native" && first.state !== "steering") this.#recordUnmatched(this.#pending.shift()!);
     return {};
@@ -184,6 +212,53 @@ export class InputLedger {
       if (!target.startsWith(joined)) break;
     }
     return [text];
+  }
+
+  /**
+   * The parts of a message that joins several queued prompts line by line, as
+   * an agent writes it after giving its queue back to the composer: the
+   * recorded text of each prompt, then what the person had typed. Each part of
+   * a prompt then matches its own input. Any other message is one part.
+   * `returned` says that the agent gave its queue back just before, which its
+   * record of the message can show sooner than the screen does.
+   */
+  merged(text: string, returned = false): string[] {
+    const rows = this.#pending.filter((p) => p.text && (p.state === "native" || p.state === "steering"));
+    const lines = text.split("\n");
+    const parts: string[] = [];
+    let at = 0;
+    let gone = true;
+    while (at < lines.length) {
+      let best: { row: Candidate; end: number } | undefined;
+      for (const row of rows) {
+        const end = this.#linesOf(lines, at, row.text!);
+        if (end !== undefined && end > (best?.end ?? 0)) best = { row, end };
+      }
+      if (!best) break;
+      rows.splice(rows.indexOf(best.row), 1);
+      parts.push(lines.slice(at, best.end).join("\n"));
+      at = best.end;
+      gone &&= best.row.state === "steering";
+    }
+    const rest = lines.slice(at).join("\n");
+    if (this.normalizeRecorded(rest)) {
+      // A prompt still in the queue can begin like a message of its own.
+      if (!gone && !returned) return [text];
+      parts.push(rest);
+    }
+    return parts.length > 1 ? parts : [text];
+  }
+
+  /** Where the lines from `at` that say `want` end, with those after them that say nothing to compare (an image alone). */
+  #linesOf(lines: readonly string[], at: number, want: string): number | undefined {
+    let said = "";
+    for (let i = at; i < lines.length; i++) {
+      const line = this.normalizeRecorded(lines[i]!);
+      if (said === want && line) return i;
+      if (line) said += (said && " ") + line;
+      if (!want.startsWith(said)) return undefined;
+    }
+    return said === want ? lines.length : undefined;
   }
 
   #recordUnmatched(pending: Candidate): void {

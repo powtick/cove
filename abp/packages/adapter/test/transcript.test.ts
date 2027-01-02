@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { utf8Decode, utf8Encode } from "@agent-bridge/protocol";
 
-import { baseName, dirName, joinPath, pathWithin, recordDigest, scopedPath, splitLines, transcriptAccepts, underHome } from "../src/index.js";
+import { baseName, dirName, joinPath, pathWithin, recordDigest, scopedPath, splitLines, transcriptAccepts, trimRecord, underHome } from "../src/index.js";
 
 test("pathWithin accepts only absolute paths strictly inside a root", () => {
   const roots = ["/path/to/user/.agent/projects"];
@@ -54,4 +54,19 @@ test("joinPath uses the base path's separators on POSIX and Windows", () => {
   expect(joinPath("C:/Users/Me", ".gemini/config", "hooks.json")).toBe("C:\\Users\\Me\\.gemini\\config\\hooks.json");
   expect(joinPath("\\\\server\\share", "dir", "file")).toBe("\\\\server\\share\\dir\\file");
   expect(joinPath("C:\\", "a")).toBe("C:\\a");
+});
+
+test("a record over the limit keeps its text and the images that fit", () => {
+  const image = (char: string, size: number) => ({ type: "image", source: { type: "base64", media_type: "image/png", data: char.repeat(size) } });
+  const record = (...images: object[]) => utf8Encode(JSON.stringify({ text: "看这几张图", images, path: "/a/b.png" }));
+  const images = (bytes: Uint8Array | undefined) => JSON.parse(utf8Decode(bytes!)).images.map((i: ReturnType<typeof image>) => i.source.data.length);
+  const all = record(image("A", 6000), image("B", 9000), image("C", 5000));
+  expect(trimRecord(all, all.length)).toBe(all);
+  const some = trimRecord(all, 12_000);
+  expect(images(some)).toEqual([6000, 0, 5000]);
+  expect(JSON.parse(utf8Decode(some!))).toMatchObject({ text: "看这几张图", path: "/a/b.png" });
+  expect(images(trimRecord(all, 1000))).toEqual([0, 0, 0]);
+  // Short runs are not images, and text alone can be too long.
+  expect(trimRecord(record(image("A", 4000)), 3000)).toBeUndefined();
+  expect(trimRecord(utf8Encode(JSON.stringify({ text: "word ".repeat(2000) })), 3000)).toBeUndefined();
 });

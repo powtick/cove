@@ -290,6 +290,95 @@ describe("decoder helpers", () => {
     expect(ledger.userMessage("c")).toBeUndefined();
   });
 
+  describe("a message that joins queued prompts", () => {
+    const queued = (texts: Record<string, string>, action = "steering") => {
+      const ledger = new InputLedger();
+      let seq = 0;
+      for (const [id, text] of Object.entries(texts)) {
+        ledger.note(input(++seq, { input_id: id, text }));
+        ledger.note(input(++seq, { input_id: id, action, ...(action === "steering" && { inferred: true }) }, "delivery"));
+      }
+      return ledger;
+    };
+    const ids = (ledger: InputLedger, text: string) => ledger.merged(text).map((part) => [part, ledger.userMessage(part)?.input_id]);
+
+    test("has one part per prompt in the order it was joined, then the person's own text", () => {
+      const texts = { a: "first\n\nline two", b: "second", c: "third" };
+      expect(ids(queued(texts), "first\n\nline two\nsecond\nthird")).toEqual([
+        ["first\n\nline two", "a"],
+        ["second", "b"],
+        ["third", "c"],
+      ]);
+      expect(ids(queued(texts), "third\nfirst\n\nline two\nand mine")).toEqual([
+        ["third", "c"],
+        ["first\n\nline two", "a"],
+        ["and mine", undefined],
+      ]);
+    });
+
+    test("prefers the longest prompt that fits", () => {
+      expect(ids(queued({ short: "go", long: "go\nnow" }), "go\nnow\ngo")).toEqual([
+        ["go\nnow", "long"],
+        ["go", "short"],
+      ]);
+    });
+
+    test("is left whole when it only begins like a prompt still in the queue", () => {
+      const text = "yes\nbut later";
+      expect(queued({ a: "yes" }, "native").merged(text)).toEqual([text]);
+      expect(queued({ a: "yes", b: "no" }, "native").merged("yes\nno")).toEqual(["yes", "no"]);
+      expect(queued({ a: "yes" }).merged("yes, but later")).toEqual(["yes, but later"]);
+      expect(queued({ a: "yes" }).merged("yes\n")).toEqual(["yes\n"]);
+      expect(new InputLedger().merged(text)).toEqual([text]);
+      // The agent's record of it can come before the screen shows the queue gone.
+      expect(queued({ a: "yes" }, "native").merged(text, true)).toEqual(["yes", "but later"]);
+    });
+  });
+
+  test("a cancelled input matches while its text is back in the composer, until another message is sent", () => {
+    const ledger = new InputLedger();
+    for (const [i, id] of ["a", "b"].entries()) {
+      ledger.note(input(3 * i + 1, { input_id: id, text: `text ${id}` }));
+      ledger.note(input(3 * i + 2, { input_id: id, action: "native" }, "delivery"));
+      ledger.note(input(3 * i + 3, { input_id: id, action: "cancelled", draft: true }, "delivery"));
+    }
+    ledger.note(input(7, {}, "local_input"));
+    const parts = ledger.merged("text a\ntext b\nand mine");
+    expect(parts.map((part) => ledger.userMessage(part)?.input_id)).toEqual(["a", "b", undefined]);
+    ledger.note(input(8, { input_id: "c", text: "text c" }));
+    ledger.note(input(9, { input_id: "c", action: "native" }, "delivery"));
+    ledger.note(input(10, { input_id: "c", action: "cancelled", draft: true }, "delivery"));
+    expect(ledger.userMessage("text c, edited")).toBeUndefined();
+    expect(ledger.userMessage("text c")).toBeUndefined();
+  });
+
+  test("a write that local typing made uncertain counts again in its place once the queue shows it", () => {
+    const ledger = new InputLedger();
+    ledger.note(input(1, { input_id: "typed", text: "same" }));
+    ledger.note(input(2, {}, "local_input"));
+    ledger.note(input(3, { input_id: "next", text: "same" }));
+    ledger.note(input(4, { input_id: "next", action: "native" }, "delivery"));
+    ledger.note(input(5, { input_id: "typed", action: "native" }, "delivery"));
+    ledger.note(input(6, {}, "local_input"));
+    expect(ledger.userMessage("same")?.input_id).toBe("typed");
+    expect(ledger.userMessage("same")?.input_id).toBe("next");
+  });
+
+  test("an inferred promotion the bridge gave up still matches, until the same text is sent again", () => {
+    const give = (ledger: InputLedger) => {
+      ledger.note({ ...input(1, { input_id: "old", text: "go on" }), observed_at: "2026-01-01T00:00:00Z" });
+      ledger.note({ ...input(2, { input_id: "old", action: "steering", inferred: true }, "delivery"), observed_at: "2026-01-01T00:01:00Z" });
+      ledger.note({ ...input(3, { input_id: "old", action: "unknown" }, "delivery"), observed_at: "2026-01-01T00:11:00Z" });
+      ledger.note({ ...input(4, { input_id: "other", text: "else" }), observed_at: "2026-01-01T02:00:00Z" });
+      return ledger;
+    };
+    expect(give(new InputLedger()).userMessage("go on")?.input_id).toBe("old");
+    const again = give(new InputLedger());
+    again.note({ ...input(5, { input_id: "new", text: "go on" }), observed_at: "2026-01-01T02:00:01Z" });
+    expect(again.userMessage("go on")?.input_id).toBe("new");
+    expect(again.userMessage("go on")).toBeUndefined();
+  });
+
   test("a mismatch consumes just the head, a local keystroke clears every remaining candidate", () => {
     const ledger = new InputLedger();
     for (const [i, id] of ["a", "b", "c", "d"].entries()) ledger.note(input(i + 1, { input_id: id, text: id }));

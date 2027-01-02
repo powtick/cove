@@ -67,6 +67,7 @@ export const ScreenStateSchema = z
         edit: z.string().optional(),
         promote: z.array(z.string()).optional(),
         submit: z.string().optional(),
+        clipped: z.literal(true).optional().describe("The terminal has no room for the whole queue: the last row may be cut off and more may follow it."),
       })
       .optional()
       .describe("Native queued rows, pending steers and shortcuts as shown by the terminal."),
