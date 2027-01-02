@@ -160,6 +160,7 @@ test("direct calls, malformed input, cancelled and abandoned node uploads leave 
     expect((await f.request("/node/files/uploads?transfer=big&name=big", nodeSecret(device), bytes, tooLarge)).ok).toBe(false);
     expect((await f.app.gateway.calls.call(actor, "plugin/call_tool", { request_id: "raw", plugin: f.plugin, tool: "send", arguments: { copy: "/etc/passwd" } })).outcome).toMatchObject({
       error: "invalid_arguments",
+      data: { reason: expect.stringMatching(/file was not uploaded.*Cove.*upgraded.*cove plugin call.*reopen the session/i) },
     });
     expect(f.calls).toHaveLength(1);
   } finally {

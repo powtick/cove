@@ -90,7 +90,7 @@ export class ToolUploads {
     let seen = 0;
     const mapped = mapPluginFiles(tool.input_schema, args, (slot, index) => {
       const file = files[index];
-      if (!file || slot !== String(index)) throw new Error("Supply a local file path using cove mcp or cove plugin call.");
+      if (!file || slot !== String(index)) throw new Error("The file was not uploaded. Cove may have been upgraded while this session was open. Retry with cove plugin call or reopen the session.");
       seen++;
       return this.file(file);
     });
