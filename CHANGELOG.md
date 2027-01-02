@@ -10,6 +10,8 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ## [Unreleased]
 
+## [0.1.30] - 2027-01-02
+
 ### Fixed
 
 - A message sent to a working agent is no longer lost from view in these cases, and its sender gets the result: Codex joins several queued messages into one after an interrupt, a long draft hides part of the Codex queue, or a Claude Code message carries many screenshots. Claude Code results with many images are shown again too, without the images that do not fit.
@@ -573,7 +575,8 @@ This first public release has no Mac app. [Build it from source](README.md#build
   password are encrypted with a recovery key; the database dump and attachments are not. Restoring is not
   available yet.
 
-[Unreleased]: https://github.com/powtick/cove/compare/v0.1.29...HEAD
+[Unreleased]: https://github.com/powtick/cove/compare/v0.1.30...HEAD
+[0.1.30]: https://github.com/powtick/cove/compare/v0.1.29...v0.1.30
 [0.1.29]: https://github.com/powtick/cove/compare/v0.1.28...v0.1.29
 [0.1.28]: https://github.com/powtick/cove/compare/v0.1.26...v0.1.28
 [0.1.26]: https://github.com/powtick/cove/compare/v0.1.25...v0.1.26
